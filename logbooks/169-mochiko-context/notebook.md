@@ -816,3 +816,18 @@ On 159 documents at d768, strength 1.5 vs the full mean changes 4K/16K/64K/full/
 Use `history_transfer` in place of `history_contrast` with `--anchor cut --strength 1`, `--anchor cut --strength .5` and `--anchor matched --strength .5`. Analyze with `contrast_effect --matched` and the same anchor and strength. Register the d2048 cut control using the direct-parent training flags and `--history chunks65k`, with saves 8, 16, 32, 64 and 128. Expected artifact suffix d6eab949. The 44 tests on these paths passed. Earlier train57 suite passed 673, skipped one.
 
 On MRCR the averaged d2048 saves at 5120 and 6144 give full PPL 1.039526 and 1.039699, respectively. Full BPB changes by .000050 [−.000055,+.000159]. Averaging removes most of the difference between the raw endpoints.
+
+### 2026-12-24 06:21 UTC - Separate optimizer scaling from the sampling decision
+
+The inherited MuonH schedule changes appreciably. Reconstruct the rates from `ladder_schedule(_extension_layout(size, LCE_65K, None).rung)` in the training driver. Set schedule_extension from `lce_continuation(steps, phase)`, call `optimizer.lr_scheduler(steps)` at the absolute start. The first 65K update starts from the 4K model. At 262K the counter continues from the handoff. Training uses 4,194,304 tokens per update throughout.
+
+| Width | 4K steps | Direct 65K handoff | First LR 65K | First LR 262K | Nominal 262K updates | FLOPs per update ratio 262K/65K |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| d768 | 11420 | 256 | .00079095 | .00075023 | 95 | 2.596 |
+| d1024 | 30552 | 512 | .00050951 | .00048991 | 254 | 2.652 |
+| d1536 | 90767 | 1664 | .00030393 | .00029113 | 754 | 2.557 |
+| d2048 | 220788 | 4096 | .00020234 | .00019372 | 1833 | 2.386 |
+
+The fixed settings on the main ladder are within-cell long-document odds (16×), QK (1.48), log slope (.2 above 16384), and the data shuffle. At d2048 update 1024, 8× minus 16× in 4K/full/G4 is −.000100/+.000874/−.000973 on 79 and +.000428/+.000703/−.000275 on 238. The fractional forecasts got full and gain directions right twice. At d1536 update 256, 32× vs 16× costs .000655 and .000697 at 4K and changes full +.000337 and +.000133 respectively. The 79-document forecast picked the wrong winner. Test d1024 on the 159 documents with contrast strength 1.25, copying the observed d768 contrast changes as the forecast against the ordinary full mean.
+
+For the fixed 65K boundary comparison run `boundary_transfer --panel cross --recipient d1536 --target 64 --mean` and repeat with `--panel b262`. Verify the d1024 forecast as a replay of the notebook calculations. Use `--verify` only for measured cut models. For d1536 128 predict from the d1536 64 contrast with `--from-64` before scoring the longer cut. Keep the prior average-of-widths rule primary for d2048 at 64 and d1536 as donor for d2048 128. The eight synthetic tests passed. Launch index through 06:19 now covers 2369 records, 96 snapshots and 34 panels.

@@ -1,6 +1,6 @@
 # Mochiko context launch manifest
 
-This index covers 2296 of 2296 scripted attempts. Monitoring states through 2026-12-24 05:31 UTC include 18 failed, 20 killed, 14 running, 2244 succeeded. Each job ID identifies a separate launch, including failed attempts and retries. The machine columns describe requested capacity. A coordinator can fail before its workers start.
+This index covers 2369 of 2369 scripted attempts. Monitoring states through 2026-12-24 06:19 UTC include 18 failed, 20 killed, 10 running, 2321 succeeded. Each job ID identifies a separate launch, including failed attempts and retries. The machine columns describe requested capacity. A coordinator can fail before its workers start.
 
 ## Replay conventions
 
@@ -37,6 +37,8 @@ P  python -m logbooks.169-mochiko-context.pool_audit --size SIZE FLAGS --corpus 
 A  python -m logbooks.169-mochiko-context.train --version 2026.12.23 --size SIZE FLAGS
 G  python -m logbooks.169-mochiko-context.agent_score --corpus PANEL --size SIZE --stage STAGE --out JOB.jsonl FLAGS
 M  python -m logbooks.169-mochiko-context.measure --corpus PANEL --size SIZE --stage STAGE --out JOB.jsonl FLAGS
+HC python -m logbooks.169-mochiko-context.history_contrast (use M arguments, add strength times the full − cut change to the four-save cut mean)
+HT python -m logbooks.169-mochiko-context.history_transfer (use M arguments, add strength times the full − anchor change to the four-save compute-matched mean)
 TM python -m logbooks.169-mochiko-context.temporal_mean (use M arguments, average the four absolute --steps from this checkpoint's trajectory, following registered restarts)
 QB python -m logbooks.169-mochiko-context.bias_transplant (use M arguments with --donor-checkpoint)
 Z  python -m logbooks.169-mochiko-context.interpolate (use M arguments, interpolate from the 65K parent, matched peer or earlier save)
@@ -143,7 +145,10 @@ Training starts from the final 4K checkpoint for 16K and direct 65K, or a 16K ch
 | train54 | `3633ba48f22314fa9a02898a034a1ba9a415ea9e` |
 | train55 | `841ae0def54dac76c499addeeeefd2acf1682d3f` |
 | train56 | `c79445b6947afcf7aa1772aac386c60d583a5aa6` |
+| train57 | `8c682d0c08b6e4246af3838113bdcf6a513f325b` |
+| train58 | `4801d33444f158d913b8f75a2afc8fbe7f59977d` |
 | train6 | `5df31e1dafc67e189d51e86486a09a2c7798a3eb` |
+| train60 | `2076409704b0bf0fbf89d7dc76842b2fa1fd0859` |
 | train7 | `62630376c2eec7db15e4a82c028027b341fffcae` |
 | train8 | `2ead7642e8098ed1fa9eba625b3588d01e48367b` |
 
@@ -386,345 +391,374 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | F137 | `--phase 16k --updates 256 --at-update 8 --at-update 32 --at-update 128 --long-weight 4 --wandb-mode offline --data-seed 169` |
 | F138 | `--phase 16k --updates 256 --at-update 8 --at-update 32 --at-update 128 --long-weight 4 --wandb-mode offline --data-seed 169 --attention growing` |
 | F139 | `--phase 16k --updates 256 --at-update 8 --at-update 32 --at-update 128 --long-weight 64 --wandb-mode offline` |
-| F140 | `--phase 262k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention inherit --continue-after 32` |
-| F141 | `--phase 262k --updates 254 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit` |
-| F142 | `--phase 262k --updates 254 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --attention growing` |
-| F143 | `--phase 262k --updates 254 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline` |
-| F144 | `--phase 262k --updates 256 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention inherit --lr-multiplier 0.25` |
-| F145 | `--phase 262k --updates 32 --at-update 8 --at-update 16 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention growing` |
-| F146 | `--phase 262k --updates 32 --at-update 8 --at-update 16 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention inherit` |
-| F147 | `--phase 262k --updates 32 --at-update 8 --at-update 16 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-65k-16g` |
-| F148 | `--phase 262k --updates 33 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --attention growing` |
-| F149 | `--phase 262k --updates 33 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 4 --wandb-mode offline` |
-| F150 | `--phase 262k --updates 64 --at-update 1 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit --history chunks65k` |
-| F151 | `--phase 262k --updates 64 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit --history chunks65k` |
-| F152 | `--phase 262k --updates 64 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --attention growing --lr-multiplier 4` |
-| F153 | `--phase 262k --updates 754 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --attention growing` |
-| F154 | `--phase 262k --updates 754 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit` |
-| F155 | `--phase 262k --updates 754 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline` |
-| F156 | `--phase 262k --updates 95 --at-update 1 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit` |
-| F157 | `--phase 262k --updates 95 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing` |
-| F158 | `--phase 262k --updates 95 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline` |
-| F159 | `--phase 65k --updates 1024 --at-update 128 --at-update 256 --at-update 512 --at-update 768 --long-weight 32 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
-| F160 | `--phase 65k --updates 1024 --at-update 128 --at-update 256 --at-update 512 --at-update 768 --long-weight 4 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
-| F161 | `--phase 65k --updates 1024 --at-update 128 --at-update 256 --at-update 512 --at-update 768 --long-weight 8 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
-| F162 | `--phase 65k --updates 1024 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --mesh 4 1 --continue-after 128` |
-| F163 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 896 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --continue-after 768` |
-| F164 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline` |
-| F165 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --data-seed 169 --attention growing` |
-| F166 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention early --continue-after 128` |
-| F167 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention growing` |
-| F168 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --data-seed 169` |
-| F169 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 1 --wandb-mode offline --continue-after 128` |
-| F170 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --continue-after 128 --attention growing` |
-| F171 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --mesh 4 1 --continue-after 128` |
-| F172 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --continue-after 128` |
-| F173 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 112 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
-| F174 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 80 --at-update 96 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
-| F175 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 96 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
-| F176 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --mesh 1 1 --attention growing` |
-| F177 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
-| F178 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --mesh 4 1` |
-| F179 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --at-update 96 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.15 --mesh 2 1` |
-| F180 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --at-update 96 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.35 --mesh 2 1` |
-| F181 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 1 --wandb-mode offline` |
-| F182 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline` |
-| F183 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing` |
-| F184 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing --history row` |
-| F185 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing --intact-plan slots-d768-u128-a.npz e865366848e0521e2c86aa969a37344c69c9d38b0006a47cd81f3c7242c36b53` |
-| F186 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing --intact-plan slots-d768-u128-a.npz e865366848e0521e2c86aa969a37344c69c9d38b0006a47cd81f3c7242c36b53 --intact-source natural-s171-2048-b.npz b75b3a286f41ff743b01eb3da84944a8ade431617c70041fa41fccb8761b9834` |
-| F187 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distant-choice restricted` |
-| F188 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distant-choice unrestricted` |
-| F189 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distill adaptive` |
-| F190 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distill ce` |
-| F191 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distill constant` |
-| F192 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expand-global-kv` |
-| F193 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.35` |
-| F194 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.35 --mesh 2 1` |
-| F195 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.5` |
-| F196 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 0.5` |
-| F197 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 2` |
-| F198 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 4` |
-| F199 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --history-gradient aligned` |
-| F200 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --history-gradient rotated` |
-| F201 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --query-gate-scale -0.1` |
-| F202 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --query-gate-scale 0.1` |
-| F203 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --relabel swap` |
-| F204 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --relabel swap --audit-tail-rows 128` |
-| F205 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --relabel weight` |
-| F206 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --router-bias frozen` |
-| F207 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --mesh 4 1` |
-| F208 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline` |
-| F209 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --lr-multiplier .31648` |
-| F210 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention early` |
-| F211 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing` |
-| F212 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --history row` |
-| F213 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --long-pool-min 262144` |
-| F214 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --prefix-factor 4` |
-| F215 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --prefix-factor 4 --audit-tail-rows 128` |
-| F216 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --tail-factor 3` |
-| F217 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --tail-factor 3 --audit-tail-rows 128` |
-| F218 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --mesh 4 1` |
-| F219 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 64 --wandb-mode offline` |
-| F220 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --continue-after 1024` |
-| F221 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --data-seed 169 --attention growing --continue-after 1024` |
-| F222 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention growing --continue-after 1024` |
-| F223 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --data-seed 169 --continue-after 1024` |
-| F224 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --attention growing --continue-after 128 --continue-after 1024` |
-| F225 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --continue-after 128 --continue-after 1024` |
-| F226 | `--phase 65k --updates 184 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline --from-16k 4 1153 --from-16k-continue-after 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 512 --from-16k-at-update 1024` |
-| F227 | `--phase 65k --updates 184 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline --from-16k 4 1153 --from-16k-continue-after 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing` |
-| F228 | `--phase 65k --updates 2048 --at-update 512 --at-update 1024 --at-update 1850 --long-weight 8 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing` |
-| F229 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing` |
-| F230 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing --cooldown 1850 192 .0155` |
-| F231 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --at-update 1024 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing --continue-after 512` |
-| F232 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --at-update 1024 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --continue-after 512` |
-| F233 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention anchored` |
-| F234 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --adam-lr-multiplier .25` |
-| F235 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
-| F236 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
-| F237 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-bank-lr-multiplier .25` |
-| F238 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-bank-lr-multiplier .25 --adam-lr-multiplier .25` |
-| F239 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 2 --continue-after 128` |
-| F240 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 4 --continue-after 128` |
-| F241 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --lr-multiplier .25` |
-| F242 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 32 --wandb-mode offline --direct-from-4k --attention growing` |
-| F243 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline --direct-from-4k --attention growing` |
-| F244 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing` |
-| F245 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
-| F246 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
-| F247 | `--phase 65k --updates 2560 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1280 --at-update 1536 --at-update 1664 --at-update 1792 --at-update 2048 --at-update 2304 --long-weight 16 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing --continue-after 768` |
-| F248 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline` |
-| F249 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --direct-from-4k --attention anchored` |
-| F250 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
-| F251 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
-| F252 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 32 --wandb-mode offline --direct-from-4k --attention growing` |
-| F253 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --data-seed 169` |
-| F254 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --data-seed 169 --attention growing` |
-| F255 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --direct-from-4k --attention growing` |
-| F256 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing` |
-| F257 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
-| F258 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
-| F259 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 1 --wandb-mode offline --continue-after 128` |
-| F260 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 16 --wandb-mode offline --continue-after 128 --attention growing` |
-| F261 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 4 --wandb-mode offline --continue-after 128` |
-| F262 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 4 --wandb-mode offline --continue-after 128 --attention growing` |
-| F263 | `--phase 65k --updates 4096 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --at-update 2048 --at-update 2176 --at-update 2304 --at-update 2362 --at-update 2560 --at-update 3072 --at-update 3386 --at-update 3584 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing --continue-after 2048` |
-| F264 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expand-global-kv --continue-after 128` |
-| F265 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024` |
-| F266 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing` |
-| F267 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 1 1 --attention growing` |
-| F268 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 2 1 --attention growing` |
-| F269 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 2 1 --step-diagnostic --attention growing` |
-| F270 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 2 1 --step-diagnostic --attention growing --gram-product dense` |
-| F271 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --from-16k 4 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --attention growing` |
-| F272 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --mesh 4 2 --attention growing` |
-| F273 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --mesh 4 4` |
-| F274 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --mesh 4 4 --attention growing` |
-| F275 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024` |
-| F276 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing` |
-| F277 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --from-16k 4 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128` |
-| F278 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --mesh 4 4` |
-| F279 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --mesh 4 4 --attention growing` |
-| F280 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --continue-after 384` |
-| F281 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --attention growing --continue-after 128 --continue-after 384` |
-| F282 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention growing --continue-after 128 --continue-after 384` |
-| F283 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --continue-after 128 --continue-after 384` |
-| F284 | `--phase 65k --updates 6144 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --at-update 2048 --at-update 2176 --at-update 2304 --at-update 2362 --at-update 2560 --at-update 3072 --at-update 3386 --at-update 3584 --at-update 4096 --at-update 4352 --at-update 4608 --at-update 4864 --at-update 5120 --at-update 5376 --at-update 5632 --at-update 5888 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing --continue-after 2048 --continue-after 4096` |
-| F285 | `--phase 65k --updates 640 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --from-16k 4 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-restore-update 128 --attention growing` |
-| F286 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing` |
-| F287 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --cooldown 128 32 .0155 --cool-to-update 256` |
-| F288 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --cooldown 512 64 .0155` |
-| F289 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --cooldown 64 16 .0155 --cool-to-update 128` |
-| F290 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --curriculum long-first 128 256` |
-| F291 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --curriculum short-first 128 256` |
-| F292 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
-| F293 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing --cooldown 512 64 .0155` |
-| F294 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 4 --wandb-mode offline --direct-from-4k` |
-| F295 | `--qk 1.3 --log-scale 4608 .2 1` |
-| F296 | `--qk 1.3 --log-scale 4608 .20 1` |
-| F297 | `--qk 1.3 --log-scale 4608 .20 1 --conditions 4k 16k --batch-tokens 32768` |
-| F298 | `--qk 1.3 --log-scale 4608 .20 1 --sources book code agent` |
-| F299 | `--qk 1.3 --log-scale 4608 .20 1 --token-losses` |
-| F300 | `--qk 1.3 --log-scale 4608 0.17105210486051683 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F301 | `--qk 1.3 --log-scale 4608 0.17105210486051683 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F302 | `--qk 1.30 --log-scale 1536 0.105 1 --batch-tokens 32768` |
-| F303 | `--qk 1.30 --log-scale 4608 .20 1` |
-| F304 | `--qk 1.38 --log-scale 4608 0.14 1 --batch-tokens 32768` |
-| F305 | `--qk 1.48` |
-| F306 | `--qk 1.48 --batch-tokens 32768` |
-| F307 | `--qk 1.48 --log-scale 16384 .2 1 --sources book code lookup mrcr` |
-| F308 | `--qk 1.48 --log-scale 16384 .20 1` |
-| F309 | `--qk 1.48 --log-scale 16384 .20 1 --conditions 4k 16k 65k --batch-tokens 32768` |
-| F310 | `--qk 1.48 --log-scale 16384 .20 1 --conditions swapped --sources book code` |
-| F311 | `--qk 1.48 --log-scale 16384 .20 1 --queries 512` |
-| F312 | `--qk 1.48 --log-scale 16384 .20 1 --recent-beta -0.125` |
-| F313 | `--qk 1.48 --log-scale 16384 .20 1 --recent-beta 0.125` |
-| F314 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F315 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
-| F316 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --history-guard 0 --similarity-scale 16 --token-losses --conditions 4k 16k 32k 64k 128k full` |
-| F317 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F318 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F319 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F320 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 64k full` |
-| F321 | `--qk 1.48 --log-scale 16384 .20 1 --sources book agent --conditions 4k 16k 32k full --token-losses` |
-| F322 | `--qk 1.48 --log-scale 16384 .20 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --similarity-scale 16 --token-losses` |
-| F323 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F324 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --history-guard 0 --similarity-scale 16 --token-losses --conditions 4k 16k 32k 64k 128k full` |
-| F325 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k 32k full --token-losses` |
-| F326 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F327 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F328 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F329 | `--qk 1.48 --log-scale 16384 .20 1 --tail-slope 0` |
-| F330 | `--qk 1.48 --log-scale 16384 .20 1 --tail-slope 0.1` |
-| F331 | `--qk 1.48 --log-scale 16384 .20 1 --tail-slope 0.3` |
-| F332 | `--qk 1.48 --log-scale 5632 .113 1` |
-| F333 | `--qk 1.48 --log-scale 5632 .113 1 --conditions 4k 16k 65k --batch-tokens 32768` |
-| F334 | `--qk 1.48 --log-scale 5632 .113 1 --conditions 4k full --sources book code --per-source 8 --batch-tokens 16384 --history-guard 0 --similarity-scale 16 --arm blend_0125 --repeats 3` |
-| F335 | `--qk 1.48 --log-scale 5632 .113 1 --conditions swapped --sources book` |
-| F336 | `--qk 1.48 --log-scale 5632 .113 1 --conditions swapped --sources book code` |
-| F337 | `--qk 1.48 --log-scale 5632 .113 1 --conditions swapped --sources code` |
-| F338 | `--qk 1.48 --log-scale 5632 .113 1 --continuous-cache --sources book code --conditions 4k 16k full` |
-| F339 | `--qk 1.48 --log-scale 5632 .113 1 --sources agent` |
-| F340 | `--qk 1.48 --log-scale 5632 .113 1 --sources agent --conditions 4k 16k 32k full` |
-| F341 | `--qk 1.48 --log-scale 5632 .113 1 --sources book` |
-| F342 | `--qk 1.48 --log-scale 5632 .113 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F343 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent` |
-| F344 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
-| F345 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .125` |
-| F346 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .25` |
-| F347 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code` |
-| F348 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full` |
-| F349 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0` |
-| F350 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --similarity-scale 16 --token-losses --entropy-coefficient .25` |
-| F351 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
-| F352 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .125` |
-| F353 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .25` |
-| F354 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0 --sampling spread` |
-| F355 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.001 --sampling recent` |
-| F356 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.001 --sampling spread` |
-| F357 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.004 --sampling recent` |
-| F358 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.004 --sampling spread` |
-| F359 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.016 --sampling spread` |
-| F360 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 16384` |
-| F361 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 4096` |
-| F362 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --similarity-scale 32` |
-| F363 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --similarity-scale 8` |
-| F364 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions full --history-guard 0` |
-| F365 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr` |
-| F366 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --depth-ramp -.08` |
-| F367 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --depth-ramp .08` |
-| F368 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-0.npz` |
-| F369 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-128.npz` |
-| F370 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-32.npz` |
-| F371 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-512.npz` |
-| F372 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-l-a-128.npz` |
-| F373 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-l-a-32.npz` |
-| F374 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-l-a-512.npz` |
-| F375 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-0.npz` |
-| F376 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-128.npz` |
-| F377 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-32.npz` |
-| F378 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-512.npz` |
-| F379 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --uniform-ramp -.08` |
-| F380 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --uniform-ramp .08` |
-| F381 | `--qk 1.48 --log-scale 5632 .113 1 --sources code` |
-| F382 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
-| F383 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .125` |
-| F384 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .25` |
-| F385 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F386 | `--qk 1.48 --log-scale 5632 .113 1 --token-losses --sources book code lookup mrcr` |
-| F387 | `--qk 1.48 --log-scale 8192 0.14 1 --batch-tokens 32768` |
-| F388 | `--qk 1.66 --log-scale 32768 .10 1` |
-| F389 | `--qk 1.66 --log-scale 32768 0.2025 1 --sources book code lookup mrcr` |
-| F390 | `--qk 1.66 --log-scale 65536 .1 2` |
-| F391 | `--qk 1.66 --log-scale 65536 .20 1` |
-| F392 | `--queries 512` |
-| F393 | `--rate .003 --save 0 1 --smoke` |
-| F394 | `--rate .003 --save 0 32 128 512` |
-| F395 | `--rate .01 --save 0 32 128 512` |
-| F396 | `--seed 170 --rows 512` |
-| F397 | `--seed 171 --rows 2048` |
-| F398 | `--sources agent` |
-| F399 | `--sources agent --conditions 4k 16k 32k full` |
-| F400 | `--sources book --batch-tokens 16384 --token-losses` |
-| F401 | `--sources book --conditions 4k 16k 32k 64k 128k full --token-losses` |
-| F402 | `--sources book --conditions 4k 16k 32k full --token-losses` |
-| F403 | `--sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F404 | `--sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 64k full` |
-| F405 | `--sources book --token-losses` |
-| F406 | `--sources book agent` |
-| F407 | `--sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
-| F408 | `--sources book agent --conditions 4k 16k 32k full --token-losses` |
-| F409 | `--sources book code --conditions 4k 16k 32k full` |
-| F410 | `--sources book code --conditions 4k 16k 32k full --history-guard 0` |
-| F411 | `--sources book code --conditions 4k 16k 32k full --history-guard 0 --similarity-scale 16 --token-losses` |
-| F412 | `--sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
-| F413 | `--sources book code --conditions 4k 16k full --per-source 1 --qk 1.48 --log-scale 16384 .20 1 --token-losses` |
-| F414 | `--sources book code --conditions 4k 16k full --per-source 1 --qk 1.48 --log-scale 16384 .20 1 --token-losses --global-kv clone` |
-| F415 | `--sources book code --token-losses` |
-| F416 | `--sources book code agent` |
-| F417 | `--sources book code lookup mrcr` |
-| F418 | `--sources book code lookup mrcr --log-scale 16384 0.2 1` |
-| F419 | `--sources book code lookup mrcr --qk 1.3 --log-scale 4608 0.17105210486051683 1 --token-losses` |
-| F420 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .2 1` |
-| F421 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1` |
-| F422 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses` |
-| F423 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --global-kv expanded` |
-| F424 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --query-gate-scale -0.1` |
-| F425 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --query-gate-scale 0.1` |
-| F426 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --recent-beta -0.125` |
-| F427 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --recent-beta 0.125` |
-| F428 | `--sources book code lookup mrcr --qk 1.48 --log-scale 5632 .113 1` |
-| F429 | `--sources book code lookup mrcr --qk 1.48 --log-scale 5632 .113 1 --token-losses` |
-| F430 | `--sources book code lookup mrcr --token-losses` |
-| F431 | `--sources code --batch-tokens 16384 --token-losses` |
-| F432 | `--sources code --conditions 4k 16k 32k 64k 128k full --token-losses` |
-| F433 | `--sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
-| F434 | `--sources code --conditions 4k 16k 32k full --token-losses` |
-| F435 | `--sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F436 | `--steps 11452 11484 11548 11676 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F437 | `--steps 11452 11484 11548 11676 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F438 | `--steps 11452 11484 11548 11676 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F439 | `--steps 11676 11804 11932 12188 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F440 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F441 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
-| F442 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F443 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F444 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F445 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F446 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F447 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F448 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F449 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F450 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F451 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F452 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F453 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F454 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F455 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F456 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F457 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
-| F458 | `--steps 30808 30936 31064 31320 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F459 | `--steps 30808 30936 31064 31320 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F460 | `--steps 30808 30936 31064 31320 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F461 | `--steps 31072 31080 31096 31128 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F462 | `--steps 31072 31080 31096 31128 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
-| F463 | `--steps 31072 31080 31096 31128 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
-| F464 | `--steps 31096 31128 31192 31318 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
-| F465 | `--steps 91023 91151 91279 91535 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F466 | `--steps 92047 92303 92559 92815 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F467 | `--steps 92047 92303 92559 92815 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F468 | `--steps 92047 92303 92559 92815 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F469 | `--steps 92559 92815 93071 93327 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
-| F470 | `--steps 92559 92815 93071 93327 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
-| F471 | `--steps 92559 92815 93071 93327 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
-| F472 | `--token-losses` |
-| F473 | `--token-losses --conditions 4k full --sources book code agent` |
-| F474 | `--token-losses --conditions 4k full --sources book code agent --batch-tokens 32768` |
-| F475 | `--updates 128 --intact-plan slots-d768-u128-a.npz e865366848e0521e2c86aa969a37344c69c9d38b0006a47cd81f3c7242c36b53 --intact-source natural-s171-2048-b.npz b75b3a286f41ff743b01eb3da84944a8ade431617c70041fa41fccb8761b9834` |
-| F476 | `--updates 128 --long-weight 4 --long-pool-min 262144` |
-| F477 | `--updates 128 --max-pairs 1024` |
-| F478 | `--updates 256 --at-update 32 --at-update 128` |
+| F140 | `--phase 262k --updates 128 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit --history chunks65k` |
+| F141 | `--phase 262k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention inherit --continue-after 32` |
+| F142 | `--phase 262k --updates 254 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit` |
+| F143 | `--phase 262k --updates 254 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --attention growing` |
+| F144 | `--phase 262k --updates 254 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline` |
+| F145 | `--phase 262k --updates 256 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention inherit --lr-multiplier 0.25` |
+| F146 | `--phase 262k --updates 32 --at-update 8 --at-update 16 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention growing` |
+| F147 | `--phase 262k --updates 32 --at-update 8 --at-update 16 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-65k-16g --attention inherit` |
+| F148 | `--phase 262k --updates 32 --at-update 8 --at-update 16 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-65k-16g` |
+| F149 | `--phase 262k --updates 33 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --attention growing` |
+| F150 | `--phase 262k --updates 33 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 4 --wandb-mode offline` |
+| F151 | `--phase 262k --updates 64 --at-update 1 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit --history chunks65k` |
+| F152 | `--phase 262k --updates 64 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit --history chunks65k` |
+| F153 | `--phase 262k --updates 64 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --long-weight 16 --wandb-mode offline --attention growing --lr-multiplier 4` |
+| F154 | `--phase 262k --updates 754 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --attention growing` |
+| F155 | `--phase 262k --updates 754 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit` |
+| F156 | `--phase 262k --updates 754 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline` |
+| F157 | `--phase 262k --updates 95 --at-update 1 --at-update 2 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --from-direct-65k --attention inherit` |
+| F158 | `--phase 262k --updates 95 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing` |
+| F159 | `--phase 262k --updates 95 --at-update 4 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline` |
+| F160 | `--phase 65k --updates 1024 --at-update 128 --at-update 256 --at-update 512 --at-update 768 --long-weight 32 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
+| F161 | `--phase 65k --updates 1024 --at-update 128 --at-update 256 --at-update 512 --at-update 768 --long-weight 4 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
+| F162 | `--phase 65k --updates 1024 --at-update 128 --at-update 256 --at-update 512 --at-update 768 --long-weight 8 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
+| F163 | `--phase 65k --updates 1024 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --mesh 4 1 --continue-after 128` |
+| F164 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 896 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --continue-after 768` |
+| F165 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline` |
+| F166 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --data-seed 169 --attention growing` |
+| F167 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention early --continue-after 128` |
+| F168 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention growing` |
+| F169 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --data-seed 169` |
+| F170 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 1 --wandb-mode offline --continue-after 128` |
+| F171 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --continue-after 128 --attention growing` |
+| F172 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --mesh 4 1 --continue-after 128` |
+| F173 | `--phase 65k --updates 1024 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --continue-after 128` |
+| F174 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 112 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
+| F175 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 80 --at-update 96 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
+| F176 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 96 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
+| F177 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --mesh 1 1 --attention growing` |
+| F178 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --mesh 4 1 --attention growing` |
+| F179 | `--phase 65k --updates 128 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --mesh 4 1` |
+| F180 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --at-update 96 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.15 --mesh 2 1` |
+| F181 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --at-update 96 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.35 --mesh 2 1` |
+| F182 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 1 --wandb-mode offline` |
+| F183 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline` |
+| F184 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing` |
+| F185 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing --history row` |
+| F186 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing --intact-plan slots-d768-u128-a.npz e865366848e0521e2c86aa969a37344c69c9d38b0006a47cd81f3c7242c36b53` |
+| F187 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --attention growing --intact-plan slots-d768-u128-a.npz e865366848e0521e2c86aa969a37344c69c9d38b0006a47cd81f3c7242c36b53 --intact-source natural-s171-2048-b.npz b75b3a286f41ff743b01eb3da84944a8ade431617c70041fa41fccb8761b9834` |
+| F188 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distant-choice restricted` |
+| F189 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distant-choice unrestricted` |
+| F190 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distill adaptive` |
+| F191 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distill ce` |
+| F192 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --distill constant` |
+| F193 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expand-global-kv` |
+| F194 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.35` |
+| F195 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.35 --mesh 2 1` |
+| F196 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-capacity 1.5` |
+| F197 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 0.5` |
+| F198 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 2` |
+| F199 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 4` |
+| F200 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --history-gradient aligned` |
+| F201 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --history-gradient rotated` |
+| F202 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --query-gate-scale -0.1` |
+| F203 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --query-gate-scale 0.1` |
+| F204 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --relabel swap` |
+| F205 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --relabel swap --audit-tail-rows 128` |
+| F206 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --relabel weight` |
+| F207 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --router-bias frozen` |
+| F208 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 16 --wandb-mode offline --mesh 4 1` |
+| F209 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline` |
+| F210 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --lr-multiplier .31648` |
+| F211 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention early` |
+| F212 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing` |
+| F213 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --history row` |
+| F214 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --long-pool-min 262144` |
+| F215 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --prefix-factor 4` |
+| F216 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --prefix-factor 4 --audit-tail-rows 128` |
+| F217 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --tail-factor 3` |
+| F218 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --attention growing --tail-factor 3 --audit-tail-rows 128` |
+| F219 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 4 --wandb-mode offline --mesh 4 1` |
+| F220 | `--phase 65k --updates 128 --at-update 8 --at-update 32 --at-update 64 --long-weight 64 --wandb-mode offline` |
+| F221 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --continue-after 1024` |
+| F222 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --data-seed 169 --attention growing --continue-after 1024` |
+| F223 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention growing --continue-after 1024` |
+| F224 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --data-seed 169 --continue-after 1024` |
+| F225 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --attention growing --continue-after 128 --continue-after 1024` |
+| F226 | `--phase 65k --updates 1429 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --continue-after 128 --continue-after 1024` |
+| F227 | `--phase 65k --updates 184 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline --from-16k 4 1153 --from-16k-continue-after 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 512 --from-16k-at-update 1024` |
+| F228 | `--phase 65k --updates 184 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline --from-16k 4 1153 --from-16k-continue-after 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing` |
+| F229 | `--phase 65k --updates 2048 --at-update 512 --at-update 1024 --at-update 1850 --long-weight 8 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing` |
+| F230 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing` |
+| F231 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing --cooldown 1850 192 .0155` |
+| F232 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --at-update 1024 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing --continue-after 512` |
+| F233 | `--phase 65k --updates 2048 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --at-update 1024 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --continue-after 512` |
+| F234 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention anchored` |
+| F235 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --adam-lr-multiplier .25` |
+| F236 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
+| F237 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
+| F238 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-bank-lr-multiplier .25` |
+| F239 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expert-bank-lr-multiplier .25 --adam-lr-multiplier .25` |
+| F240 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 2 --continue-after 128` |
+| F241 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --global-attention-lr-multiplier 4 --continue-after 128` |
+| F242 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --lr-multiplier .25` |
+| F243 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 32 --wandb-mode offline --direct-from-4k --attention growing` |
+| F244 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 4 --wandb-mode offline --direct-from-4k --attention growing` |
+| F245 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing` |
+| F246 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
+| F247 | `--phase 65k --updates 256 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
+| F248 | `--phase 65k --updates 2560 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1280 --at-update 1536 --at-update 1664 --at-update 1792 --at-update 2048 --at-update 2304 --long-weight 16 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing --continue-after 768` |
+| F249 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline` |
+| F250 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --direct-from-4k --attention anchored` |
+| F251 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
+| F252 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
+| F253 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 32 --wandb-mode offline --direct-from-4k --attention growing` |
+| F254 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --data-seed 169` |
+| F255 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --data-seed 169 --attention growing` |
+| F256 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --direct-from-4k --attention growing` |
+| F257 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing` |
+| F258 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65537` |
+| F259 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 8 --wandb-mode offline --direct-from-4k --attention growing --data-seed 65538` |
+| F260 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 1 --wandb-mode offline --continue-after 128` |
+| F261 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 16 --wandb-mode offline --continue-after 128 --attention growing` |
+| F262 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 4 --wandb-mode offline --continue-after 128` |
+| F263 | `--phase 65k --updates 384 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --long-weight 4 --wandb-mode offline --continue-after 128 --attention growing` |
+| F264 | `--phase 65k --updates 4096 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --at-update 2048 --at-update 2176 --at-update 2304 --at-update 2362 --at-update 2560 --at-update 3072 --at-update 3386 --at-update 3584 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing --continue-after 2048` |
+| F265 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --expand-global-kv --continue-after 128` |
+| F266 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024` |
+| F267 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing` |
+| F268 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 1 1 --attention growing` |
+| F269 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 2 1 --attention growing` |
+| F270 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 2 1 --step-diagnostic --attention growing` |
+| F271 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --accelerator GB200 --mesh 2 1 --step-diagnostic --attention growing --gram-product dense` |
+| F272 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --from-16k 4 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --attention growing` |
+| F273 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --mesh 4 2 --attention growing` |
+| F274 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --mesh 4 4` |
+| F275 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 16 --wandb-mode offline --mesh 4 4 --attention growing` |
+| F276 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024` |
+| F277 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --accelerator GB200 --from-16k 4 2048 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-at-update 256 --from-16k-at-update 512 --from-16k-at-update 1024 --attention growing` |
+| F278 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --from-16k 4 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128` |
+| F279 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --mesh 4 4` |
+| F280 | `--phase 65k --updates 512 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --long-weight 4 --wandb-mode offline --mesh 4 4 --attention growing` |
+| F281 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --continue-after 384` |
+| F282 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 16 --wandb-mode offline --attention growing --continue-after 128 --continue-after 384` |
+| F283 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --attention growing --continue-after 128 --continue-after 384` |
+| F284 | `--phase 65k --updates 534 --at-update 8 --at-update 32 --at-update 64 --at-update 256 --at-update 512 --long-weight 4 --wandb-mode offline --continue-after 128 --continue-after 384` |
+| F285 | `--phase 65k --updates 6144 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --at-update 768 --at-update 1024 --at-update 1466 --at-update 1536 --at-update 1594 --at-update 1850 --at-update 2048 --at-update 2176 --at-update 2304 --at-update 2362 --at-update 2560 --at-update 3072 --at-update 3386 --at-update 3584 --at-update 4096 --at-update 4352 --at-update 4608 --at-update 4864 --at-update 5120 --at-update 5376 --at-update 5632 --at-update 5888 --long-weight 16 --wandb-mode offline --accelerator GB200 --direct-from-4k --attention growing --continue-after 2048 --continue-after 4096` |
+| F286 | `--phase 65k --updates 640 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --from-16k 4 256 --from-16k-at-update 8 --from-16k-at-update 32 --from-16k-at-update 128 --from-16k-restore-update 128 --attention growing` |
+| F287 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing` |
+| F288 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --cooldown 128 32 .0155 --cool-to-update 256` |
+| F289 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --cooldown 512 64 .0155` |
+| F290 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --cooldown 64 16 .0155 --cool-to-update 128` |
+| F291 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --curriculum long-first 128 256` |
+| F292 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --direct-from-4k --attention growing --curriculum short-first 128 256` |
+| F293 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing` |
+| F294 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 16 --wandb-mode offline --mesh 4 4 --direct-from-4k --attention growing --cooldown 512 64 .0155` |
+| F295 | `--phase 65k --updates 768 --at-update 8 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 384 --at-update 512 --long-weight 4 --wandb-mode offline --direct-from-4k` |
+| F296 | `--qk 1.3 --log-scale 4608 .2 1` |
+| F297 | `--qk 1.3 --log-scale 4608 .20 1` |
+| F298 | `--qk 1.3 --log-scale 4608 .20 1 --conditions 4k 16k --batch-tokens 32768` |
+| F299 | `--qk 1.3 --log-scale 4608 .20 1 --sources book code agent` |
+| F300 | `--qk 1.3 --log-scale 4608 .20 1 --token-losses` |
+| F301 | `--qk 1.3 --log-scale 4608 0.17105210486051683 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F302 | `--qk 1.3 --log-scale 4608 0.17105210486051683 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F303 | `--qk 1.30 --log-scale 1536 0.105 1 --batch-tokens 32768` |
+| F304 | `--qk 1.30 --log-scale 4608 .20 1` |
+| F305 | `--qk 1.38 --log-scale 4608 0.14 1 --batch-tokens 32768` |
+| F306 | `--qk 1.48` |
+| F307 | `--qk 1.48 --batch-tokens 32768` |
+| F308 | `--qk 1.48 --log-scale 16384 .2 1 --sources book code lookup mrcr` |
+| F309 | `--qk 1.48 --log-scale 16384 .20 1` |
+| F310 | `--qk 1.48 --log-scale 16384 .20 1 --conditions 4k 16k 65k --batch-tokens 32768` |
+| F311 | `--qk 1.48 --log-scale 16384 .20 1 --conditions swapped --sources book code` |
+| F312 | `--qk 1.48 --log-scale 16384 .20 1 --queries 512` |
+| F313 | `--qk 1.48 --log-scale 16384 .20 1 --recent-beta -0.125` |
+| F314 | `--qk 1.48 --log-scale 16384 .20 1 --recent-beta 0.125` |
+| F315 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F316 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F317 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --history-guard 0 --similarity-scale 16 --token-losses --conditions 4k 16k 32k 64k 128k full` |
+| F318 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F319 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F320 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F321 | `--qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 64k full` |
+| F322 | `--qk 1.48 --log-scale 16384 .20 1 --sources book agent --conditions 4k 16k 32k full --token-losses` |
+| F323 | `--qk 1.48 --log-scale 16384 .20 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --similarity-scale 16 --token-losses` |
+| F324 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F325 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --history-guard 0 --similarity-scale 16 --token-losses --conditions 4k 16k 32k 64k 128k full` |
+| F326 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k 32k full --token-losses` |
+| F327 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F328 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F329 | `--qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F330 | `--qk 1.48 --log-scale 16384 .20 1 --tail-slope 0` |
+| F331 | `--qk 1.48 --log-scale 16384 .20 1 --tail-slope 0.1` |
+| F332 | `--qk 1.48 --log-scale 16384 .20 1 --tail-slope 0.3` |
+| F333 | `--qk 1.48 --log-scale 5632 .113 1` |
+| F334 | `--qk 1.48 --log-scale 5632 .113 1 --conditions 4k 16k 65k --batch-tokens 32768` |
+| F335 | `--qk 1.48 --log-scale 5632 .113 1 --conditions 4k full --sources book code --per-source 8 --batch-tokens 16384 --history-guard 0 --similarity-scale 16 --arm blend_0125 --repeats 3` |
+| F336 | `--qk 1.48 --log-scale 5632 .113 1 --conditions swapped --sources book` |
+| F337 | `--qk 1.48 --log-scale 5632 .113 1 --conditions swapped --sources book code` |
+| F338 | `--qk 1.48 --log-scale 5632 .113 1 --conditions swapped --sources code` |
+| F339 | `--qk 1.48 --log-scale 5632 .113 1 --continuous-cache --sources book code --conditions 4k 16k full` |
+| F340 | `--qk 1.48 --log-scale 5632 .113 1 --sources agent` |
+| F341 | `--qk 1.48 --log-scale 5632 .113 1 --sources agent --conditions 4k 16k 32k full` |
+| F342 | `--qk 1.48 --log-scale 5632 .113 1 --sources book` |
+| F343 | `--qk 1.48 --log-scale 5632 .113 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F344 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent` |
+| F345 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
+| F346 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .125` |
+| F347 | `--qk 1.48 --log-scale 5632 .113 1 --sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .25` |
+| F348 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code` |
+| F349 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full` |
+| F350 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0` |
+| F351 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --similarity-scale 16 --token-losses --entropy-coefficient .25` |
+| F352 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
+| F353 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .125` |
+| F354 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .25` |
+| F355 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0 --sampling spread` |
+| F356 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.001 --sampling recent` |
+| F357 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.001 --sampling spread` |
+| F358 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.004 --sampling recent` |
+| F359 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.004 --sampling spread` |
+| F360 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses --rate 0.016 --sampling spread` |
+| F361 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 16384` |
+| F362 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --history-guard 4096` |
+| F363 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --similarity-scale 32` |
+| F364 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions 4k 16k 32k full --similarity-scale 8` |
+| F365 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code --conditions full --history-guard 0` |
+| F366 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr` |
+| F367 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --depth-ramp -.08` |
+| F368 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --depth-ramp .08` |
+| F369 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-0.npz` |
+| F370 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-128.npz` |
+| F371 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-32.npz` |
+| F372 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-h-a-512.npz` |
+| F373 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-l-a-128.npz` |
+| F374 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-l-a-32.npz` |
+| F375 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-l-a-512.npz` |
+| F376 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-0.npz` |
+| F377 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-128.npz` |
+| F378 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-32.npz` |
+| F379 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --query-adapter cg169-qa-fit-d768-s-a-512.npz` |
+| F380 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --uniform-ramp -.08` |
+| F381 | `--qk 1.48 --log-scale 5632 .113 1 --sources book code lookup mrcr --uniform-ramp .08` |
+| F382 | `--qk 1.48 --log-scale 5632 .113 1 --sources code` |
+| F383 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
+| F384 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .125` |
+| F385 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses --batch-tokens 16384 --coefficient .25` |
+| F386 | `--qk 1.48 --log-scale 5632 .113 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F387 | `--qk 1.48 --log-scale 5632 .113 1 --token-losses --sources book code lookup mrcr` |
+| F388 | `--qk 1.48 --log-scale 8192 0.14 1 --batch-tokens 32768` |
+| F389 | `--qk 1.66 --log-scale 32768 .10 1` |
+| F390 | `--qk 1.66 --log-scale 32768 0.2025 1 --sources book code lookup mrcr` |
+| F391 | `--qk 1.66 --log-scale 65536 .1 2` |
+| F392 | `--qk 1.66 --log-scale 65536 .20 1` |
+| F393 | `--queries 512` |
+| F394 | `--rate .003 --save 0 1 --smoke` |
+| F395 | `--rate .003 --save 0 32 128 512` |
+| F396 | `--rate .01 --save 0 32 128 512` |
+| F397 | `--seed 170 --rows 512` |
+| F398 | `--seed 171 --rows 2048` |
+| F399 | `--sources agent` |
+| F400 | `--sources agent --conditions 4k 16k 32k full` |
+| F401 | `--sources book --batch-tokens 16384 --token-losses` |
+| F402 | `--sources book --conditions 4k 16k 32k 64k 128k full --token-losses` |
+| F403 | `--sources book --conditions 4k 16k 32k full --token-losses` |
+| F404 | `--sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F405 | `--sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 64k full` |
+| F406 | `--sources book --token-losses` |
+| F407 | `--sources book agent` |
+| F408 | `--sources book agent --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
+| F409 | `--sources book agent --conditions 4k 16k 32k full --token-losses` |
+| F410 | `--sources book code --conditions 4k 16k 32k full` |
+| F411 | `--sources book code --conditions 4k 16k 32k full --history-guard 0` |
+| F412 | `--sources book code --conditions 4k 16k 32k full --history-guard 0 --similarity-scale 16 --token-losses` |
+| F413 | `--sources book code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
+| F414 | `--sources book code --conditions 4k 16k full --per-source 1 --qk 1.48 --log-scale 16384 .20 1 --token-losses` |
+| F415 | `--sources book code --conditions 4k 16k full --per-source 1 --qk 1.48 --log-scale 16384 .20 1 --token-losses --global-kv clone` |
+| F416 | `--sources book code --token-losses` |
+| F417 | `--sources book code agent` |
+| F418 | `--sources book code lookup mrcr` |
+| F419 | `--sources book code lookup mrcr --log-scale 16384 0.2 1` |
+| F420 | `--sources book code lookup mrcr --qk 1.3 --log-scale 4608 0.17105210486051683 1 --token-losses` |
+| F421 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .2 1` |
+| F422 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1` |
+| F423 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses` |
+| F424 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --global-kv expanded` |
+| F425 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --query-gate-scale -0.1` |
+| F426 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --query-gate-scale 0.1` |
+| F427 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --recent-beta -0.125` |
+| F428 | `--sources book code lookup mrcr --qk 1.48 --log-scale 16384 .20 1 --token-losses --recent-beta 0.125` |
+| F429 | `--sources book code lookup mrcr --qk 1.48 --log-scale 5632 .113 1` |
+| F430 | `--sources book code lookup mrcr --qk 1.48 --log-scale 5632 .113 1 --token-losses` |
+| F431 | `--sources book code lookup mrcr --token-losses` |
+| F432 | `--sources code --batch-tokens 16384 --token-losses` |
+| F433 | `--sources code --conditions 4k 16k 32k 64k 128k full --token-losses` |
+| F434 | `--sources code --conditions 4k 16k 32k full --history-guard 0 --token-losses` |
+| F435 | `--sources code --conditions 4k 16k 32k full --token-losses` |
+| F436 | `--sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F437 | `--steps 11452 11484 11548 11676 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F438 | `--steps 11452 11484 11548 11676 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F439 | `--steps 11452 11484 11548 11676 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F440 | `--steps 11676 11804 11932 12188 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F441 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --anchor cut --strength 0.5 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F442 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --anchor cut --strength 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F443 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --anchor matched --strength 0.5 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F444 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F445 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F446 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F447 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 0.5 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F448 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 1.25 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F449 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 1.25 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F450 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 1.25 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F451 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 1.5 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F452 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 1.5 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F453 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 1.5 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F454 | `--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .20 1 --strength 2 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F455 | `--steps 11697 11718 11759 11842 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F456 | `--steps 11697 11718 11759 11842 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F457 | `--steps 11697 11718 11759 11842 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F458 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F459 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F460 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F461 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F462 | `--steps 223860 224174 224372 224884 --qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F463 | `--steps 224900 224916 224948 225012 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F464 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1` |
+| F465 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F466 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F467 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F468 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F469 | `--steps 225140 225396 225652 225908 --qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F470 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1` |
+| F471 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F472 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources book --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F473 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F474 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F475 | `--steps 226164 226420 226676 226932 --qk 1.48 --log-scale 16384 .20 1 --sources code --history-guard 0 --similarity-scale 16 --token-losses --batch-tokens 16384 --conditions 4k 16k 32k full` |
+| F476 | `--steps 30808 30936 31064 31320 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F477 | `--steps 30808 30936 31064 31320 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F478 | `--steps 30808 30936 31064 31320 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F479 | `--steps 31072 31080 31096 31128 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F480 | `--steps 31072 31080 31096 31128 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F481 | `--steps 31072 31080 31096 31128 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F482 | `--steps 31085 31106 31149 31234 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F483 | `--steps 31085 31106 31149 31234 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F484 | `--steps 31085 31106 31149 31234 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F485 | `--steps 31096 31128 31192 31318 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F486 | `--steps 91023 91151 91279 91535 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F487 | `--steps 92047 92303 92559 92815 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F488 | `--steps 92047 92303 92559 92815 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F489 | `--steps 92047 92303 92559 92815 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F490 | `--steps 92439 92447 92463 92495 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F491 | `--steps 92439 92447 92463 92495 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F492 | `--steps 92439 92447 92463 92495 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F493 | `--steps 92447 92463 92495 92559 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F494 | `--steps 92447 92463 92495 92559 --qk 1.48 --log-scale 16384 .20 1 --sources book --batch-tokens 16384 --conditions 4k 64k full` |
+| F495 | `--steps 92447 92463 92495 92559 --qk 1.48 --log-scale 16384 .20 1 --sources code --batch-tokens 16384 --conditions 4k 16k 32k 64k 128k full` |
+| F496 | `--steps 92559 92815 93071 93327 --qk 1.48 --log-scale 16384 .20 1 --sources book --conditions 4k 16k full --batch-tokens 16384` |
+| F497 | `--steps 92559 92815 93071 93327 --qk 1.48 --log-scale 16384 .20 1 --sources book code lookup mrcr --token-losses` |
+| F498 | `--steps 92559 92815 93071 93327 --qk 1.48 --log-scale 16384 .20 1 --sources code --conditions 4k 16k full --batch-tokens 16384` |
+| F499 | `--token-losses` |
+| F500 | `--token-losses --conditions 4k full --sources book code agent` |
+| F501 | `--token-losses --conditions 4k full --sources book code agent --batch-tokens 32768` |
+| F502 | `--updates 128 --intact-plan slots-d768-u128-a.npz e865366848e0521e2c86aa969a37344c69c9d38b0006a47cd81f3c7242c36b53 --intact-source natural-s171-2048-b.npz b75b3a286f41ff743b01eb3da84944a8ade431617c70041fa41fccb8761b9834` |
+| F503 | `--updates 128 --long-weight 4 --long-pool-min 262144` |
+| F504 | `--updates 128 --max-pairs 1024` |
+| F505 | `--updates 256 --at-update 32 --at-update 128` |
+| F506 | `--wandb-mode offline --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control --at-update 21 --at-update 42 --at-update 83 --updates 166` |
+| F507 | `--wandb-mode offline --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control --at-update 21 --at-update 42 --at-update 85 --updates 170` |
 
 ## Training artifacts
 
@@ -766,159 +800,163 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | K34 | `cg169-d1024-65k-x16-512-direct4k-growing-kv1to2-from128-172282fd` |
 | K35 | `cg169-d1024-65k-x16-512-p256-growing-319fb8f5` |
 | K36 | `cg169-d1024-65k-x16-640-p128-growing-693ae728` |
-| K37 | `cg169-d1024-65k-x16-768-direct4k-growing-c986e1cf` |
-| K38 | `cg169-d1024-65k-x16-768-direct4k-growing-cool64-from512-34d9c64f` |
-| K39 | `cg169-d1024-65k-x32-384-direct4k-growing-c91d6455` |
-| K40 | `cg169-d1024-65k-x4-1024-4c4963ec` |
-| K41 | `cg169-d1024-65k-x4-1024-early-from128-0e73abfd` |
-| K42 | `cg169-d1024-65k-x4-1024-from128-024c8e0d` |
-| K43 | `cg169-d1024-65k-x4-1024-growing-5c6482fa` |
-| K44 | `cg169-d1024-65k-x4-128-54fd1d59` |
-| K45 | `cg169-d1024-65k-x4-128-early-8e15024e` |
-| K46 | `cg169-d1024-65k-x4-1429-from1024-07280659` |
-| K47 | `cg169-d1024-65k-x4-1429-from1024-84038fb2` |
-| K48 | `cg169-d1024-65k-x4-1429-growing-from1024-618e7204` |
-| K49 | `cg169-d1024-65k-x4-384-direct4k-growing-593fc808` |
-| K50 | `cg169-d1024-65k-x4-512-p256-202ed4a0` |
-| K51 | `cg169-d1024-65k-x4-768-direct4k-a6b153fd` |
-| K52 | `cg169-d1024-65k-x8-384-direct4k-growing-0b945e4e` |
-| K53 | `cg169-d1024-65k-x8-384-direct4k-growing-aa13be90` |
-| K54 | `cg169-d1024-65k-x8-384-direct4k-growing-e143041f` |
-| K55 | `cg169-d1536-16k-x1-256-n4cp1-186af3c0` |
-| K56 | `cg169-d1536-16k-x16-256-n4cp1-25f40583` |
-| K57 | `cg169-d1536-262k-x16-754-direct65-inherit-18aeecf6` |
-| K58 | `cg169-d1536-262k-x16-754-growing-8b776e41` |
-| K59 | `cg169-d1536-262k-x4-754-6d8e74c6` |
-| K60 | `cg169-d1536-65k-x16-1024-n4cp1-from128-4e41a03b` |
-| K61 | `cg169-d1536-65k-x16-128-n4cp1-bf01be3f` |
-| K62 | `cg169-d1536-65k-x16-2560-direct4k-growing-n4cp4-from768-28e69004` |
-| K63 | `cg169-d1536-65k-x16-512-growing-n4cp4-3939bd67` |
-| K64 | `cg169-d1536-65k-x16-512-n4cp4-7ad5d3af` |
-| K65 | `cg169-d1536-65k-x16-768-direct4k-growing-n4cp4-0ac666d2` |
-| K66 | `cg169-d1536-65k-x16-768-direct4k-growing-n4cp4-cool64-from512-ba9e81e4` |
-| K67 | `cg169-d1536-65k-x4-1024-direct4k-growing-n4cp4-286a4a74` |
-| K68 | `cg169-d1536-65k-x4-1024-n4cp1-from128-21875b89` |
-| K69 | `cg169-d1536-65k-x4-128-n4cp1-4cd795a8` |
-| K70 | `cg169-d1536-65k-x4-512-growing-n4cp4-6c1067e3` |
-| K71 | `cg169-d1536-65k-x4-512-n4cp4-3b448820` |
-| K72 | `cg169-d1536-65k-x8-1024-direct4k-growing-n4cp4-6b7ba32f` |
-| K73 | `cg169-d2048-16k-x1-256-gb200-4b5203ca` |
-| K74 | `cg169-d2048-16k-x16-2048-growing-gb200-990270aa` |
-| K75 | `cg169-d2048-16k-x16-256-gb200-e20d4b0d` |
-| K76 | `cg169-d2048-16k-x4-2048-gb200-486cb765` |
-| K77 | `cg169-d2048-262k-x16-128-s224884-inherit-gb200-from32-74b57db0` |
-| K78 | `cg169-d2048-262k-x16-256-s224884-inherit-lr0p25-gb200-b135d21a` |
-| K79 | `cg169-d2048-262k-x16-32-s224884-growing-gb200-869f8c8e` |
-| K80 | `cg169-d2048-262k-x16-32-s224884-inherit-gb200-e06c562e` |
-| K81 | `cg169-d2048-262k-x4-32-s224884-gb200-cd10bd4f` |
-| K82 | `cg169-d2048-65k-x16-2048-direct4k-growing-gb200-b696bd7f` |
-| K83 | `cg169-d2048-65k-x16-2048-direct4k-growing-gb200-cool192-from1850-b7c950f1` |
-| K84 | `cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148` |
-| K85 | `cg169-d2048-65k-x16-4096-direct4k-growing-gb200-from2048-8d8ebbf4` |
-| K86 | `cg169-d2048-65k-x16-512-p2048-gb200-13e81c70` |
-| K87 | `cg169-d2048-65k-x16-512-p2048-growing-gb200-629d81bb` |
-| K88 | `cg169-d2048-65k-x16-6144-direct4k-growing-gb200-from4096-d3b77102` |
-| K89 | `cg169-d2048-65k-x4-128-p2048-lr0p31648-gb200-e1b29a07` |
-| K90 | `cg169-d2048-65k-x4-2048-p2048-gb200-from512-76afebe7` |
-| K91 | `cg169-d2048-65k-x4-512-p2048-gb200-3a5e25c1` |
-| K92 | `cg169-d2048-65k-x4-512-p2048-growing-gb200-bfcdf408` |
-| K93 | `cg169-d512-16k-x1-256-f6559370` |
-| K94 | `cg169-d512-16k-x16-256-distant16-3da4ce0c` |
-| K95 | `cg169-d512-16k-x16-256-distant4-81f5ab19` |
-| K96 | `cg169-d512-16k-x16-256-f49dfb37` |
-| K97 | `cg169-d512-16k-x16-256-growing-20bde503` |
-| K98 | `cg169-d512-16k-x16-256-growing-54b8d883` |
-| K99 | `cg169-d512-16k-x16-256-lr2-31bbe88a` |
-| K100 | `cg169-d512-16k-x16-256-replay0p02-3697b212` |
-| K101 | `cg169-d512-16k-x4-1153-from256-4824810c` |
-| K102 | `cg169-d512-16k-x4-256-50ec29f7` |
-| K103 | `cg169-d512-16k-x4-256-951ae02a` |
-| K104 | `cg169-d512-16k-x4-256-growing-e2ea021b` |
-| K105 | `cg169-d512-16k-x4-256-growing-e47430a8` |
-| K106 | `cg169-d512-16k-x4-256-growing-lr0p75-aa6905db` |
-| K107 | `cg169-d512-16k-x64-256-9bdbc3d5` |
-| K108 | `cg169-d512-262k-x16-33-growing-73bb272f` |
-| K109 | `cg169-d512-262k-x4-33-2ebd5969` |
-| K110 | `cg169-d512-65k-x1-128-de778bdb` |
-| K111 | `cg169-d512-65k-x16-128-0f9db6a4` |
-| K112 | `cg169-d512-65k-x16-128-growing-98f75f67` |
-| K113 | `cg169-d512-65k-x4-128-54fd1d59` |
-| K114 | `cg169-d512-65k-x4-184-p1153-a5c2447e` |
-| K115 | `cg169-d512-65k-x4-184-p1153-growing-ed0cdeae` |
-| K116 | `cg169-d512-65k-x64-128-98bff48f` |
-| K117 | `cg169-d768-16k-x1-256-f6559370` |
-| K118 | `cg169-d768-16k-x16-256-f49dfb37` |
-| K119 | `cg169-d768-16k-x16-256-growing-20bde503` |
-| K120 | `cg169-d768-16k-x4-256-951ae02a` |
-| K121 | `cg169-d768-16k-x4-256-growing-e47430a8` |
-| K122 | `cg169-d768-262k-x16-64-direct65-inherit-chunks65k-9506cf60` |
-| K123 | `cg169-d768-262k-x16-95-direct65-inherit-f5196a23` |
-| K124 | `cg169-d768-262k-x16-95-growing-0beff900` |
-| K125 | `cg169-d768-262k-x4-95-73a1bcf6` |
-| K126 | `cg169-d768-65k-x1-128-de778bdb` |
-| K127 | `cg169-d768-65k-x1-384-from128-77837f35` |
-| K128 | `cg169-d768-65k-x16-128-direct4k-growing-cap1p35-8116130b` |
-| K129 | `cg169-d768-65k-x16-128-direct4k-growing-cap1p5-e0c21905` |
-| K130 | `cg169-d768-65k-x16-128-direct4k-growing-choicerestricted-0780f186` |
-| K131 | `cg169-d768-65k-x16-128-direct4k-growing-choiceunrestricted-e2edaee2` |
-| K132 | `cg169-d768-65k-x16-128-direct4k-growing-cool16-from64-1f69d044` |
-| K133 | `cg169-d768-65k-x16-128-direct4k-growing-distilladaptive-20e2160e` |
-| K134 | `cg169-d768-65k-x16-128-direct4k-growing-distillce-cdd66793` |
-| K135 | `cg169-d768-65k-x16-128-direct4k-growing-distillconstant-a2c14c33` |
-| K136 | `cg169-d768-65k-x16-128-direct4k-growing-frozenqb-9a2b82ff` |
-| K137 | `cg169-d768-65k-x16-128-direct4k-growing-gattn0p5-8491d2ae` |
-| K138 | `cg169-d768-65k-x16-128-direct4k-growing-gattn2-d3246fa6` |
-| K139 | `cg169-d768-65k-x16-128-direct4k-growing-gattn4-064fdf3e` |
-| K140 | `cg169-d768-65k-x16-128-direct4k-growing-hgradaligned-c5306fcc` |
-| K141 | `cg169-d768-65k-x16-128-direct4k-growing-hgradrotated-95db044c` |
-| K142 | `cg169-d768-65k-x16-128-direct4k-growing-qgate0p1-96f01e9b` |
-| K143 | `cg169-d768-65k-x16-128-direct4k-growing-qgatem0p1-8c36539e` |
-| K144 | `cg169-d768-65k-x16-128-direct4k-growing-relabelswap-e688949b` |
-| K145 | `cg169-d768-65k-x16-128-direct4k-growing-relabelweight-75a69cd1` |
-| K146 | `cg169-d768-65k-x16-128-growing-98f75f67` |
-| K147 | `cg169-d768-65k-x16-128-growing-intact-08130c98` |
-| K148 | `cg169-d768-65k-x16-128-growing-natural-3f0d7bcc` |
-| K149 | `cg169-d768-65k-x16-128-growing-row-9012cd0f` |
-| K150 | `cg169-d768-65k-x16-256-direct4k-anchored-fff6175f` |
-| K151 | `cg169-d768-65k-x16-256-direct4k-growing-5c9011ed` |
-| K152 | `cg169-d768-65k-x16-256-direct4k-growing-7bdfe500` |
-| K153 | `cg169-d768-65k-x16-256-direct4k-growing-adam0p25-1a63a3ba` |
-| K154 | `cg169-d768-65k-x16-256-direct4k-growing-bank0p25-8091303d` |
-| K155 | `cg169-d768-65k-x16-256-direct4k-growing-bank0p25-adam0p25-9bca3e0c` |
-| K156 | `cg169-d768-65k-x16-256-direct4k-growing-gattn2-from128-7e564366` |
-| K157 | `cg169-d768-65k-x16-256-direct4k-growing-gattn4-from128-675b5ed0` |
-| K158 | `cg169-d768-65k-x16-256-direct4k-growing-long-first-from128-0cd9a842` |
-| K159 | `cg169-d768-65k-x16-256-direct4k-growing-lr0p25-28c3d59c` |
-| K160 | `cg169-d768-65k-x16-256-direct4k-growing-short-first-from128-2ce41459` |
-| K161 | `cg169-d768-65k-x16-384-76c8b9cb` |
-| K162 | `cg169-d768-65k-x16-384-growing-from128-adf862dd` |
-| K163 | `cg169-d768-65k-x16-512-p256-growing-069beaa2` |
-| K164 | `cg169-d768-65k-x16-534-from384-6a03547f` |
-| K165 | `cg169-d768-65k-x16-534-growing-from384-4186e0ed` |
-| K166 | `cg169-d768-65k-x16-640-p128-growing-f819934c` |
-| K167 | `cg169-d768-65k-x16-768-direct4k-growing-cool64-from512-177bf895` |
-| K168 | `cg169-d768-65k-x16-768-direct4k-growing-f72c2318` |
-| K169 | `cg169-d768-65k-x32-256-direct4k-growing-fc77569f` |
-| K170 | `cg169-d768-65k-x4-128-54fd1d59` |
-| K171 | `cg169-d768-65k-x4-128-early-8e15024e` |
-| K172 | `cg169-d768-65k-x4-128-growing-d1f511ff` |
-| K173 | `cg169-d768-65k-x4-128-growing-pool262144-16679cbc` |
-| K174 | `cg169-d768-65k-x4-128-growing-prefix4-86555cc4` |
-| K175 | `cg169-d768-65k-x4-128-growing-row-6c5eb72b` |
-| K176 | `cg169-d768-65k-x4-128-growing-tail3-f2831894` |
-| K177 | `cg169-d768-65k-x4-256-direct4k-growing-51b941fa` |
-| K178 | `cg169-d768-65k-x4-384-bd2fc568` |
-| K179 | `cg169-d768-65k-x4-384-from128-82189c0f` |
-| K180 | `cg169-d768-65k-x4-384-growing-7e3fe02f` |
-| K181 | `cg169-d768-65k-x4-384-growing-from128-5e1ee3ab` |
-| K182 | `cg169-d768-65k-x4-512-p256-3971053a` |
-| K183 | `cg169-d768-65k-x4-534-from384-91165031` |
-| K184 | `cg169-d768-65k-x4-534-growing-from384-59d2cffa` |
-| K185 | `cg169-d768-65k-x4-768-direct4k-ea09aa31` |
-| K186 | `cg169-d768-65k-x8-256-direct4k-growing-56414960` |
-| K187 | `cg169-d768-65k-x8-256-direct4k-growing-a67c0350` |
-| K188 | `cg169-d768-65k-x8-256-direct4k-growing-d08783fd` |
-| K189 | `mochiko-d1024-ctx4k` |
+| K37 | `cg169-d1024-65k-x16-682-direct4k-growing-matched-from512-547a8914` |
+| K38 | `cg169-d1024-65k-x16-768-direct4k-growing-c986e1cf` |
+| K39 | `cg169-d1024-65k-x16-768-direct4k-growing-cool64-from512-34d9c64f` |
+| K40 | `cg169-d1024-65k-x32-384-direct4k-growing-c91d6455` |
+| K41 | `cg169-d1024-65k-x4-1024-4c4963ec` |
+| K42 | `cg169-d1024-65k-x4-1024-early-from128-0e73abfd` |
+| K43 | `cg169-d1024-65k-x4-1024-from128-024c8e0d` |
+| K44 | `cg169-d1024-65k-x4-1024-growing-5c6482fa` |
+| K45 | `cg169-d1024-65k-x4-128-54fd1d59` |
+| K46 | `cg169-d1024-65k-x4-128-early-8e15024e` |
+| K47 | `cg169-d1024-65k-x4-1429-from1024-07280659` |
+| K48 | `cg169-d1024-65k-x4-1429-from1024-84038fb2` |
+| K49 | `cg169-d1024-65k-x4-1429-growing-from1024-618e7204` |
+| K50 | `cg169-d1024-65k-x4-384-direct4k-growing-593fc808` |
+| K51 | `cg169-d1024-65k-x4-512-p256-202ed4a0` |
+| K52 | `cg169-d1024-65k-x4-768-direct4k-a6b153fd` |
+| K53 | `cg169-d1024-65k-x8-384-direct4k-growing-0b945e4e` |
+| K54 | `cg169-d1024-65k-x8-384-direct4k-growing-aa13be90` |
+| K55 | `cg169-d1024-65k-x8-384-direct4k-growing-e143041f` |
+| K56 | `cg169-d1536-16k-x1-256-n4cp1-186af3c0` |
+| K57 | `cg169-d1536-16k-x16-256-n4cp1-25f40583` |
+| K58 | `cg169-d1536-262k-x16-754-direct65-inherit-18aeecf6` |
+| K59 | `cg169-d1536-262k-x16-754-growing-8b776e41` |
+| K60 | `cg169-d1536-262k-x4-754-6d8e74c6` |
+| K61 | `cg169-d1536-65k-x16-1024-n4cp1-from128-4e41a03b` |
+| K62 | `cg169-d1536-65k-x16-128-n4cp1-bf01be3f` |
+| K63 | `cg169-d1536-65k-x16-2560-direct4k-growing-n4cp4-from768-28e69004` |
+| K64 | `cg169-d1536-65k-x16-512-growing-n4cp4-3939bd67` |
+| K65 | `cg169-d1536-65k-x16-512-n4cp4-7ad5d3af` |
+| K66 | `cg169-d1536-65k-x16-768-direct4k-growing-n4cp4-0ac666d2` |
+| K67 | `cg169-d1536-65k-x16-768-direct4k-growing-n4cp4-cool64-from512-ba9e81e4` |
+| K68 | `cg169-d1536-65k-x32-1024-direct4k-growing-n4cp4-30edcb34` |
+| K69 | `cg169-d1536-65k-x4-1024-direct4k-growing-n4cp4-286a4a74` |
+| K70 | `cg169-d1536-65k-x4-1024-n4cp1-from128-21875b89` |
+| K71 | `cg169-d1536-65k-x4-128-n4cp1-4cd795a8` |
+| K72 | `cg169-d1536-65k-x4-512-growing-n4cp4-6c1067e3` |
+| K73 | `cg169-d1536-65k-x4-512-n4cp4-3b448820` |
+| K74 | `cg169-d1536-65k-x8-1024-direct4k-growing-n4cp4-6b7ba32f` |
+| K75 | `cg169-d2048-16k-x1-256-gb200-4b5203ca` |
+| K76 | `cg169-d2048-16k-x16-2048-growing-gb200-990270aa` |
+| K77 | `cg169-d2048-16k-x16-256-gb200-e20d4b0d` |
+| K78 | `cg169-d2048-16k-x4-2048-gb200-486cb765` |
+| K79 | `cg169-d2048-262k-x16-128-s224884-inherit-gb200-from32-74b57db0` |
+| K80 | `cg169-d2048-262k-x16-256-s224884-inherit-lr0p25-gb200-b135d21a` |
+| K81 | `cg169-d2048-262k-x16-32-s224884-growing-gb200-869f8c8e` |
+| K82 | `cg169-d2048-262k-x16-32-s224884-inherit-gb200-e06c562e` |
+| K83 | `cg169-d2048-262k-x4-32-s224884-gb200-cd10bd4f` |
+| K84 | `cg169-d2048-65k-x16-2048-direct4k-growing-gb200-b696bd7f` |
+| K85 | `cg169-d2048-65k-x16-2048-direct4k-growing-gb200-cool192-from1850-b7c950f1` |
+| K86 | `cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148` |
+| K87 | `cg169-d2048-65k-x16-4096-direct4k-growing-gb200-from2048-8d8ebbf4` |
+| K88 | `cg169-d2048-65k-x16-512-p2048-gb200-13e81c70` |
+| K89 | `cg169-d2048-65k-x16-512-p2048-growing-gb200-629d81bb` |
+| K90 | `cg169-d2048-65k-x16-6144-direct4k-growing-gb200-from4096-d3b77102` |
+| K91 | `cg169-d2048-65k-x4-128-p2048-lr0p31648-gb200-e1b29a07` |
+| K92 | `cg169-d2048-65k-x4-2048-p2048-gb200-from512-76afebe7` |
+| K93 | `cg169-d2048-65k-x4-512-p2048-gb200-3a5e25c1` |
+| K94 | `cg169-d2048-65k-x4-512-p2048-growing-gb200-bfcdf408` |
+| K95 | `cg169-d2048-65k-x8-2048-direct4k-growing-gb200-8008b133` |
+| K96 | `cg169-d512-16k-x1-256-f6559370` |
+| K97 | `cg169-d512-16k-x16-256-distant16-3da4ce0c` |
+| K98 | `cg169-d512-16k-x16-256-distant4-81f5ab19` |
+| K99 | `cg169-d512-16k-x16-256-f49dfb37` |
+| K100 | `cg169-d512-16k-x16-256-growing-20bde503` |
+| K101 | `cg169-d512-16k-x16-256-growing-54b8d883` |
+| K102 | `cg169-d512-16k-x16-256-lr2-31bbe88a` |
+| K103 | `cg169-d512-16k-x16-256-replay0p02-3697b212` |
+| K104 | `cg169-d512-16k-x4-1153-from256-4824810c` |
+| K105 | `cg169-d512-16k-x4-256-50ec29f7` |
+| K106 | `cg169-d512-16k-x4-256-951ae02a` |
+| K107 | `cg169-d512-16k-x4-256-growing-e2ea021b` |
+| K108 | `cg169-d512-16k-x4-256-growing-e47430a8` |
+| K109 | `cg169-d512-16k-x4-256-growing-lr0p75-aa6905db` |
+| K110 | `cg169-d512-16k-x64-256-9bdbc3d5` |
+| K111 | `cg169-d512-262k-x16-33-growing-73bb272f` |
+| K112 | `cg169-d512-262k-x4-33-2ebd5969` |
+| K113 | `cg169-d512-65k-x1-128-de778bdb` |
+| K114 | `cg169-d512-65k-x16-128-0f9db6a4` |
+| K115 | `cg169-d512-65k-x16-128-growing-98f75f67` |
+| K116 | `cg169-d512-65k-x4-128-54fd1d59` |
+| K117 | `cg169-d512-65k-x4-184-p1153-a5c2447e` |
+| K118 | `cg169-d512-65k-x4-184-p1153-growing-ed0cdeae` |
+| K119 | `cg169-d512-65k-x64-128-98bff48f` |
+| K120 | `cg169-d768-16k-x1-256-f6559370` |
+| K121 | `cg169-d768-16k-x16-256-f49dfb37` |
+| K122 | `cg169-d768-16k-x16-256-growing-20bde503` |
+| K123 | `cg169-d768-16k-x4-256-951ae02a` |
+| K124 | `cg169-d768-16k-x4-256-growing-e47430a8` |
+| K125 | `cg169-d768-262k-x16-64-direct65-inherit-chunks65k-9506cf60` |
+| K126 | `cg169-d768-262k-x16-95-direct65-inherit-f5196a23` |
+| K127 | `cg169-d768-262k-x16-95-growing-0beff900` |
+| K128 | `cg169-d768-262k-x4-95-73a1bcf6` |
+| K129 | `cg169-d768-65k-x1-128-de778bdb` |
+| K130 | `cg169-d768-65k-x1-384-from128-77837f35` |
+| K131 | `cg169-d768-65k-x16-128-direct4k-growing-cap1p35-8116130b` |
+| K132 | `cg169-d768-65k-x16-128-direct4k-growing-cap1p5-e0c21905` |
+| K133 | `cg169-d768-65k-x16-128-direct4k-growing-choicerestricted-0780f186` |
+| K134 | `cg169-d768-65k-x16-128-direct4k-growing-choiceunrestricted-e2edaee2` |
+| K135 | `cg169-d768-65k-x16-128-direct4k-growing-cool16-from64-1f69d044` |
+| K136 | `cg169-d768-65k-x16-128-direct4k-growing-distilladaptive-20e2160e` |
+| K137 | `cg169-d768-65k-x16-128-direct4k-growing-distillce-cdd66793` |
+| K138 | `cg169-d768-65k-x16-128-direct4k-growing-distillconstant-a2c14c33` |
+| K139 | `cg169-d768-65k-x16-128-direct4k-growing-frozenqb-9a2b82ff` |
+| K140 | `cg169-d768-65k-x16-128-direct4k-growing-gattn0p5-8491d2ae` |
+| K141 | `cg169-d768-65k-x16-128-direct4k-growing-gattn2-d3246fa6` |
+| K142 | `cg169-d768-65k-x16-128-direct4k-growing-gattn4-064fdf3e` |
+| K143 | `cg169-d768-65k-x16-128-direct4k-growing-hgradaligned-c5306fcc` |
+| K144 | `cg169-d768-65k-x16-128-direct4k-growing-hgradrotated-95db044c` |
+| K145 | `cg169-d768-65k-x16-128-direct4k-growing-qgate0p1-96f01e9b` |
+| K146 | `cg169-d768-65k-x16-128-direct4k-growing-qgatem0p1-8c36539e` |
+| K147 | `cg169-d768-65k-x16-128-direct4k-growing-relabelswap-e688949b` |
+| K148 | `cg169-d768-65k-x16-128-direct4k-growing-relabelweight-75a69cd1` |
+| K149 | `cg169-d768-65k-x16-128-growing-98f75f67` |
+| K150 | `cg169-d768-65k-x16-128-growing-intact-08130c98` |
+| K151 | `cg169-d768-65k-x16-128-growing-natural-3f0d7bcc` |
+| K152 | `cg169-d768-65k-x16-128-growing-row-9012cd0f` |
+| K153 | `cg169-d768-65k-x16-256-direct4k-anchored-fff6175f` |
+| K154 | `cg169-d768-65k-x16-256-direct4k-growing-5c9011ed` |
+| K155 | `cg169-d768-65k-x16-256-direct4k-growing-7bdfe500` |
+| K156 | `cg169-d768-65k-x16-256-direct4k-growing-adam0p25-1a63a3ba` |
+| K157 | `cg169-d768-65k-x16-256-direct4k-growing-bank0p25-8091303d` |
+| K158 | `cg169-d768-65k-x16-256-direct4k-growing-bank0p25-adam0p25-9bca3e0c` |
+| K159 | `cg169-d768-65k-x16-256-direct4k-growing-gattn2-from128-7e564366` |
+| K160 | `cg169-d768-65k-x16-256-direct4k-growing-gattn4-from128-675b5ed0` |
+| K161 | `cg169-d768-65k-x16-256-direct4k-growing-long-first-from128-0cd9a842` |
+| K162 | `cg169-d768-65k-x16-256-direct4k-growing-lr0p25-28c3d59c` |
+| K163 | `cg169-d768-65k-x16-256-direct4k-growing-short-first-from128-2ce41459` |
+| K164 | `cg169-d768-65k-x16-384-76c8b9cb` |
+| K165 | `cg169-d768-65k-x16-384-growing-from128-adf862dd` |
+| K166 | `cg169-d768-65k-x16-422-direct4k-growing-matched-from256-4b70e260` |
+| K167 | `cg169-d768-65k-x16-512-p256-growing-069beaa2` |
+| K168 | `cg169-d768-65k-x16-534-from384-6a03547f` |
+| K169 | `cg169-d768-65k-x16-534-growing-from384-4186e0ed` |
+| K170 | `cg169-d768-65k-x16-640-p128-growing-f819934c` |
+| K171 | `cg169-d768-65k-x16-768-direct4k-growing-cool64-from512-177bf895` |
+| K172 | `cg169-d768-65k-x16-768-direct4k-growing-f72c2318` |
+| K173 | `cg169-d768-65k-x32-256-direct4k-growing-fc77569f` |
+| K174 | `cg169-d768-65k-x4-128-54fd1d59` |
+| K175 | `cg169-d768-65k-x4-128-early-8e15024e` |
+| K176 | `cg169-d768-65k-x4-128-growing-d1f511ff` |
+| K177 | `cg169-d768-65k-x4-128-growing-pool262144-16679cbc` |
+| K178 | `cg169-d768-65k-x4-128-growing-prefix4-86555cc4` |
+| K179 | `cg169-d768-65k-x4-128-growing-row-6c5eb72b` |
+| K180 | `cg169-d768-65k-x4-128-growing-tail3-f2831894` |
+| K181 | `cg169-d768-65k-x4-256-direct4k-growing-51b941fa` |
+| K182 | `cg169-d768-65k-x4-384-bd2fc568` |
+| K183 | `cg169-d768-65k-x4-384-from128-82189c0f` |
+| K184 | `cg169-d768-65k-x4-384-growing-7e3fe02f` |
+| K185 | `cg169-d768-65k-x4-384-growing-from128-5e1ee3ab` |
+| K186 | `cg169-d768-65k-x4-512-p256-3971053a` |
+| K187 | `cg169-d768-65k-x4-534-from384-91165031` |
+| K188 | `cg169-d768-65k-x4-534-growing-from384-59d2cffa` |
+| K189 | `cg169-d768-65k-x4-768-direct4k-ea09aa31` |
+| K190 | `cg169-d768-65k-x8-256-direct4k-growing-56414960` |
+| K191 | `cg169-d768-65k-x8-256-direct4k-growing-a67c0350` |
+| K192 | `cg169-d768-65k-x8-256-direct4k-growing-d08783fd` |
+| K193 | `mochiko-d1024-ctx4k` |
 
 ## Training attempts
 
@@ -928,322 +966,327 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-tr1024-16-x16-a | train2 | R05 | 4×8 H100, CP1 | d1024 | F125 | K02 | succeeded |
 | cg169-tr1024-16-x16-grow-a | train7 | R05 | 4×8 H100, CP1 | d1024 | F128 | K03 | succeeded |
 | cg169-tr1024-16-x4-a | train7 | R05 | 4×8 H100, CP1 | d1024 | F134 | K04 | succeeded |
-| cg169-tr1024-262-x16-direct65-chunks65k-to64-a | train55 | R05 | 2×8 H100, CP8 | d1024 | F151 | K07 | succeeded |
-| cg169-tr1024-262-x16-direct65-inherit-to254-a | train53 | R05 | 2×8 H100, CP8 | d1024 | F141 | K05 | succeeded |
-| cg169-tr1024-262-x16-grow-lr4-to64-a | train27 | R05 | 2×8 H100, CP8 | d1024 | F152 | K08 | succeeded |
-| cg169-tr1024-262-x16-grow-to254-a | train27 | R05 | 2×8 H100, CP8 | d1024 | F142 | K06 | succeeded |
-| cg169-tr1024-262-x4-to254-a | train27 | R05 | 2×8 H100, CP8 | d1024 | F143 | K09 | succeeded |
-| cg169-tr1024-65-x1-a | train4 | R05 | 1×8 H100, CP1 | d1024 | F181 | K11 | succeeded |
-| cg169-tr1024-65-x1-to1024-a | train8 | R13 | 1×8 H100, CP1 | d1024 | F169 | K10 | succeeded |
-| cg169-tr1024-65-x16-anchored-direct-odds-a | train52 | R03 | 1×8 H100, CP1 | d1024 | F249 | K31 | succeeded |
-| cg169-tr1024-65-x16-cool32-direct-a | train46 | R05 | 1×8 H100, CP1 | d1024 | F287 | K28 | succeeded |
-| cg169-tr1024-65-x16-cool64-direct-a | train45 | R05 | 1×8 H100, CP1 | d1024 | F288 | K38 | succeeded |
-| cg169-tr1024-65-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d1024 | F183 | K24 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-cap1p15-n2cp1-to128-b | train34 | R09 | 2×8 H100, CP1 | d1024 | F179 | K21 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-cap1p35-n2cp1-to128-a | train32 | R05 | 2×8 H100, CP1 | d1024 | F194 | – | killed |
-| cg169-tr1024-65-x16-grow-direct-cap1p35-n2cp1-to128-b | train34 | R09 | 2×8 H100, CP1 | d1024 | F180 | K16 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-cap1p35-to128-a | train32 | R05 | 1×8 H100, CP1 | d1024 | F193 | – | failed |
-| cg169-tr1024-65-x16-grow-direct-frozenqb-to128-a | train29 | R05 | 1×8 H100, CP1 | d1024 | F206 | K17 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-gattn2-to128-a | train35 | R05 | 1×8 H100, CP1 | d1024 | F197 | K18 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-gattn4-to128-a | train35 | R05 | 1×8 H100, CP1 | d1024 | F198 | K19 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-kv-to128-a | train33 | R05 | 1×8 H100, CP1 | d1024 | F192 | K20 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-kv-to512-a | train33 | R05 | 1×8 H100, CP1 | d1024 | F264 | K34 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-relabelswap-to128-a | train38 | R05 | 1×8 H100, CP1 | d1024 | F203 | K22 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-relabelweight-to128-a | train38 | R05 | 1×8 H100, CP1 | d1024 | F205 | K23 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F250 | K33 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F251 | K32 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-to1024-a | train47 | R05 | 1×8 H100, CP1 | d1024 | F163 | K13 | succeeded |
-| cg169-tr1024-65-x16-grow-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d1024 | F286 | K37 | succeeded |
-| cg169-tr1024-65-x16-grow-long-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d1024 | F290 | K29 | succeeded |
-| cg169-tr1024-65-x16-grow-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F271 | K35 | succeeded |
-| cg169-tr1024-65-x16-grow-parent128-to640-a | train26 | R05 | 1×8 H100, CP1 | d1024 | F285 | K36 | succeeded |
-| cg169-tr1024-65-x16-grow-seed169-to1024-a | train17 | R05 | 1×8 H100, CP1 | d1024 | F165 | K14 | succeeded |
-| cg169-tr1024-65-x16-grow-seed169-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F221 | K27 | succeeded |
-| cg169-tr1024-65-x16-grow-short-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d1024 | F291 | K30 | succeeded |
-| cg169-tr1024-65-x16-grow-to1024-a | train8 | R13 | 1×8 H100, CP1 | d1024 | F170 | K15 | succeeded |
-| cg169-tr1024-65-x16-grow-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F224 | K26 | succeeded |
-| cg169-tr1024-65-x16-std-to1024-a | train10 | R05 | 1×8 H100, CP1 | d1024 | F164 | K12 | succeeded |
-| cg169-tr1024-65-x16-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F220 | K25 | succeeded |
-| cg169-tr1024-65-x32-grow-direct-odds-up-a | train47 | R03 | 1×8 H100, CP1 | d1024 | F252 | K39 | succeeded |
-| cg169-tr1024-65-x4-a | train7 | R05 | 1×8 H100, CP1 | d1024 | F208 | K44 | succeeded |
-| cg169-tr1024-65-x4-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d1024 | F294 | K51 | succeeded |
-| cg169-tr1024-65-x4-early-a | train13 | R05 | 1×8 H100, CP1 | d1024 | F210 | K45 | succeeded |
-| cg169-tr1024-65-x4-early-to1024-a | train14 | R05 | 1×8 H100, CP1 | d1024 | F166 | K41 | succeeded |
-| cg169-tr1024-65-x4-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d1024 | F255 | K49 | succeeded |
-| cg169-tr1024-65-x4-grow-to1024-a | train10 | R05 | 1×8 H100, CP1 | d1024 | F167 | K43 | succeeded |
-| cg169-tr1024-65-x4-grow-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F222 | K48 | succeeded |
-| cg169-tr1024-65-x4-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F277 | K50 | succeeded |
-| cg169-tr1024-65-x4-seed169-to1024-a | train17 | R05 | 1×8 H100, CP1 | d1024 | F168 | K40 | succeeded |
-| cg169-tr1024-65-x4-seed169-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F223 | K47 | succeeded |
-| cg169-tr1024-65-x4-to1024-a | train8 | R13 | 1×8 H100, CP1 | d1024 | F172 | K42 | succeeded |
-| cg169-tr1024-65-x4-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F225 | K46 | succeeded |
-| cg169-tr1024-65-x8-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d1024 | F256 | K52 | succeeded |
-| cg169-tr1024-65-x8-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F257 | K54 | succeeded |
-| cg169-tr1024-65-x8-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F258 | K53 | succeeded |
+| cg169-tr1024-262-x16-direct65-chunks65k-to64-a | train55 | R05 | 2×8 H100, CP8 | d1024 | F152 | K07 | succeeded |
+| cg169-tr1024-262-x16-direct65-inherit-to254-a | train53 | R05 | 2×8 H100, CP8 | d1024 | F142 | K05 | succeeded |
+| cg169-tr1024-262-x16-grow-lr4-to64-a | train27 | R05 | 2×8 H100, CP8 | d1024 | F153 | K08 | succeeded |
+| cg169-tr1024-262-x16-grow-to254-a | train27 | R05 | 2×8 H100, CP8 | d1024 | F143 | K06 | succeeded |
+| cg169-tr1024-262-x4-to254-a | train27 | R05 | 2×8 H100, CP8 | d1024 | F144 | K09 | succeeded |
+| cg169-tr1024-65-x1-a | train4 | R05 | 1×8 H100, CP1 | d1024 | F182 | K11 | succeeded |
+| cg169-tr1024-65-x1-to1024-a | train8 | R13 | 1×8 H100, CP1 | d1024 | F170 | K10 | succeeded |
+| cg169-tr1024-65-x16-anchored-direct-odds-a | train52 | R03 | 1×8 H100, CP1 | d1024 | F250 | K31 | succeeded |
+| cg169-tr1024-65-x16-cool32-direct-a | train46 | R05 | 1×8 H100, CP1 | d1024 | F288 | K28 | succeeded |
+| cg169-tr1024-65-x16-cool64-direct-a | train45 | R05 | 1×8 H100, CP1 | d1024 | F289 | K39 | succeeded |
+| cg169-tr1024-65-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d1024 | F184 | K24 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-cap1p15-n2cp1-to128-b | train34 | R09 | 2×8 H100, CP1 | d1024 | F180 | K21 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-cap1p35-n2cp1-to128-a | train32 | R05 | 2×8 H100, CP1 | d1024 | F195 | – | killed |
+| cg169-tr1024-65-x16-grow-direct-cap1p35-n2cp1-to128-b | train34 | R09 | 2×8 H100, CP1 | d1024 | F181 | K16 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-cap1p35-to128-a | train32 | R05 | 1×8 H100, CP1 | d1024 | F194 | – | failed |
+| cg169-tr1024-65-x16-grow-direct-frozenqb-to128-a | train29 | R05 | 1×8 H100, CP1 | d1024 | F207 | K17 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-gattn2-to128-a | train35 | R05 | 1×8 H100, CP1 | d1024 | F198 | K18 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-gattn4-to128-a | train35 | R05 | 1×8 H100, CP1 | d1024 | F199 | K19 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-kv-to128-a | train33 | R05 | 1×8 H100, CP1 | d1024 | F193 | K20 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-kv-to512-a | train33 | R05 | 1×8 H100, CP1 | d1024 | F265 | K34 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-relabelswap-to128-a | train38 | R05 | 1×8 H100, CP1 | d1024 | F204 | K22 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-relabelweight-to128-a | train38 | R05 | 1×8 H100, CP1 | d1024 | F206 | K23 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F251 | K33 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F252 | K32 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-to1024-a | train47 | R05 | 1×8 H100, CP1 | d1024 | F164 | K13 | succeeded |
+| cg169-tr1024-65-x16-grow-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d1024 | F287 | K38 | succeeded |
+| cg169-tr1024-65-x16-grow-long-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d1024 | F291 | K29 | succeeded |
+| cg169-tr1024-65-x16-grow-matched-a | train57 | R03 | 1×8 H100, CP1 | d1024 | F507 | K37 | succeeded |
+| cg169-tr1024-65-x16-grow-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F272 | K35 | succeeded |
+| cg169-tr1024-65-x16-grow-parent128-to640-a | train26 | R05 | 1×8 H100, CP1 | d1024 | F286 | K36 | succeeded |
+| cg169-tr1024-65-x16-grow-seed169-to1024-a | train17 | R05 | 1×8 H100, CP1 | d1024 | F166 | K14 | succeeded |
+| cg169-tr1024-65-x16-grow-seed169-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F222 | K27 | succeeded |
+| cg169-tr1024-65-x16-grow-short-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d1024 | F292 | K30 | succeeded |
+| cg169-tr1024-65-x16-grow-to1024-a | train8 | R13 | 1×8 H100, CP1 | d1024 | F171 | K15 | succeeded |
+| cg169-tr1024-65-x16-grow-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F225 | K26 | succeeded |
+| cg169-tr1024-65-x16-std-to1024-a | train10 | R05 | 1×8 H100, CP1 | d1024 | F165 | K12 | succeeded |
+| cg169-tr1024-65-x16-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F221 | K25 | succeeded |
+| cg169-tr1024-65-x32-grow-direct-odds-up-a | train47 | R03 | 1×8 H100, CP1 | d1024 | F253 | K40 | succeeded |
+| cg169-tr1024-65-x4-a | train7 | R05 | 1×8 H100, CP1 | d1024 | F209 | K45 | succeeded |
+| cg169-tr1024-65-x4-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d1024 | F295 | K52 | succeeded |
+| cg169-tr1024-65-x4-early-a | train13 | R05 | 1×8 H100, CP1 | d1024 | F211 | K46 | succeeded |
+| cg169-tr1024-65-x4-early-to1024-a | train14 | R05 | 1×8 H100, CP1 | d1024 | F167 | K42 | succeeded |
+| cg169-tr1024-65-x4-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d1024 | F256 | K50 | succeeded |
+| cg169-tr1024-65-x4-grow-to1024-a | train10 | R05 | 1×8 H100, CP1 | d1024 | F168 | K44 | succeeded |
+| cg169-tr1024-65-x4-grow-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F223 | K49 | succeeded |
+| cg169-tr1024-65-x4-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F278 | K51 | succeeded |
+| cg169-tr1024-65-x4-seed169-to1024-a | train17 | R05 | 1×8 H100, CP1 | d1024 | F169 | K41 | succeeded |
+| cg169-tr1024-65-x4-seed169-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F224 | K48 | succeeded |
+| cg169-tr1024-65-x4-to1024-a | train8 | R13 | 1×8 H100, CP1 | d1024 | F173 | K43 | succeeded |
+| cg169-tr1024-65-x4-to1429-a | train22 | R05 | 1×8 H100, CP1 | d1024 | F226 | K47 | succeeded |
+| cg169-tr1024-65-x8-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d1024 | F257 | K53 | succeeded |
+| cg169-tr1024-65-x8-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F258 | K55 | succeeded |
+| cg169-tr1024-65-x8-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d1024 | F259 | K54 | succeeded |
 | cg169-tr1536-16-x1-a | train2 | R05 | 8×8 H100, CP1 | d1536 | F120 | – | killed |
 | cg169-tr1536-16-x1-b | train2 | R09 | 8×8 H100, CP1 | d1536 | F120 | – | killed |
-| cg169-tr1536-16-x1-block-a | train7 | R10 | 4×8 H100, CP1 | d1536 | F118 | K55 | succeeded |
+| cg169-tr1536-16-x1-block-a | train7 | R10 | 4×8 H100, CP1 | d1536 | F118 | K56 | succeeded |
 | cg169-tr1536-16-x1-c | train6 | R09 | 4×8 H100, CP1 | d1536 | F123 | – | killed |
 | cg169-tr1536-16-x1-cp4-a | train7 | R09 | 4×8 H100, CP4 | d1536 | F124 | – | killed |
 | cg169-tr1536-16-x1-d | train6 | R08 | 4×8 H100, CP1 | d1536 | F123 | – | killed |
 | cg169-tr1536-16-x1-gb-a | train7 | R42 | 8×4 GB200, CP1 | d1536 | F122 | – | killed |
-| cg169-tr1536-16-x16-block-a | train7 | R10 | 4×8 H100, CP1 | d1536 | F119 | K56 | succeeded |
+| cg169-tr1536-16-x16-block-a | train7 | R10 | 4×8 H100, CP1 | d1536 | F119 | K57 | succeeded |
 | cg169-tr1536-16-x16-gb-a | train7 | R42 | 8×4 GB200, CP1 | d1536 | F127 | – | killed |
-| cg169-tr1536-262-x16-direct65-inherit-to754-a | train53 | R13 | 4×8 H100, CP4 | d1536 | F154 | – | running |
-| cg169-tr1536-262-x16-grow-to754-a | train27 | R05 | 4×8 H100, CP4 | d1536 | F153 | K58 | succeeded |
-| cg169-tr1536-262-x4-to754-a | train27 | R05 | 4×8 H100, CP4 | d1536 | F155 | K59 | succeeded |
-| cg169-tr1536-65-x16-cool64-direct-a | train45 | R05 | 4×8 H100, CP4 | d1536 | F293 | K66 | succeeded |
-| cg169-tr1536-65-x16-grow-cp2-a | train17 | R10 | 4×8 H100, CP2 | d1536 | F272 | – | killed |
-| cg169-tr1536-65-x16-grow-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F274 | K63 | succeeded |
-| cg169-tr1536-65-x16-grow-dense-gb-a | train20 | R42 | 4×4 GB200, CP1 | d1536 | F270 | – | killed |
-| cg169-tr1536-65-x16-grow-diag-gb-a | train18 | R42 | 4×4 GB200, CP1 | d1536 | F269 | – | killed |
-| cg169-tr1536-65-x16-grow-direct-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F292 | K65 | succeeded |
-| cg169-tr1536-65-x16-grow-direct-to2560-cp4-a | train47 | R12 | 4×8 H100, CP4 | d1536 | F247 | K62 | succeeded |
-| cg169-tr1536-65-x16-grow-n1-gb-a | train15 | R42 | 2×4 GB200, CP1 | d1536 | F267 | – | killed |
-| cg169-tr1536-65-x16-grow-n2-gb-a | train15 | R42 | 4×4 GB200, CP1 | d1536 | F268 | – | killed |
-| cg169-tr1536-65-x16-grow-nolt-cp1-a | train15 | R07 | 4×8 H100, CP1 | d1536 | F173 | – | killed |
-| cg169-tr1536-65-x16-grow-serial-cp1-b | train15 | R41 | 4×8 H100, CP1 | d1536 | F175 | – | killed |
-| cg169-tr1536-65-x16-grow-serial-cp1-c | train15 | R06 | 4×8 H100, CP1 | d1536 | F174 | – | killed |
-| cg169-tr1536-65-x16-grow-serial-cp1-n1-a | train15 | R06 | 1×8 H100, CP1 | d1536 | F176 | – | killed |
-| cg169-tr1536-65-x16-grow-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F177 | – | killed |
-| cg169-tr1536-65-x16-std-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F207 | K61 | succeeded |
-| cg169-tr1536-65-x16-std-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F273 | K64 | succeeded |
-| cg169-tr1536-65-x16-to1024-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F171 | K60 | succeeded |
-| cg169-tr1536-65-x32-grow-direct-odds-up-a | train47 | R11 | 4×8 H100, CP4 | d1536 | F159 | – | running |
-| cg169-tr1536-65-x4-block-a | train7 | R10 | 4×8 H100, CP4 | d1536 | F208 | – | killed |
-| cg169-tr1536-65-x4-cp1-a | train13 | R10 | 4×8 H100, CP1 | d1536 | F218 | – | killed |
-| cg169-tr1536-65-x4-grow-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F279 | K70 | succeeded |
-| cg169-tr1536-65-x4-grow-direct-odds-a | train47 | R11 | 4×8 H100, CP4 | d1536 | F160 | K67 | succeeded |
-| cg169-tr1536-65-x4-std-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F278 | K71 | succeeded |
-| cg169-tr1536-65-x4-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F178 | K69 | succeeded |
-| cg169-tr1536-65-x4-to1024-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F162 | K68 | succeeded |
-| cg169-tr1536-65-x8-grow-direct-odds-a | train47 | R11 | 4×8 H100, CP4 | d1536 | F161 | K72 | succeeded |
-| cg169-tr2048-16-x1-gb-a | train7 | R42 | 16×4 GB200, CP1 | d2048 | F121 | K73 | succeeded |
-| cg169-tr2048-16-x16-gb-a | train7 | R42 | 16×4 GB200, CP1 | d2048 | F126 | K75 | succeeded |
-| cg169-tr2048-16-x16-grow-to2048-gb-a | train8 | R43 | 16×4 GB200, CP1 | d2048 | F116 | K74 | succeeded |
-| cg169-tr2048-16-x4-to2048-gb-a | train8 | R43 | 16×4 GB200, CP1 | d2048 | F117 | K76 | succeeded |
-| cg169-tr2048-262-x16-growing-to32-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F145 | K79 | succeeded |
-| cg169-tr2048-262-x16-inherit-quarter-to256-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F144 | K78 | succeeded |
-| cg169-tr2048-262-x16-inherit-to128-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F140 | K77 | succeeded |
-| cg169-tr2048-262-x16-inherit-to32-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F146 | K80 | succeeded |
-| cg169-tr2048-262-x4-standard-to32-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F147 | K81 | succeeded |
-| cg169-tr2048-65-x16-cool192-direct-gb-a | train45 | R42 | 16×4 GB200, CP1 | d2048 | F230 | K83 | succeeded |
-| cg169-tr2048-65-x16-grow-direct-to2048-gb-a | train26 | R42 | 16×4 GB200, CP1 | d2048 | F229 | K82 | succeeded |
-| cg169-tr2048-65-x16-grow-direct-to4096-gb-a | train26 | R42 | 16×4 GB200, CP1 | d2048 | F263 | K85 | succeeded |
-| cg169-tr2048-65-x16-grow-direct-to6144-gb-a | train47 | R42 | 16×4 GB200, CP1 | d2048 | F284 | K88 | succeeded |
-| cg169-tr2048-65-x16-grow-to2048-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F231 | K84 | succeeded |
-| cg169-tr2048-65-x16-grow-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F266 | K87 | succeeded |
-| cg169-tr2048-65-x16-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F265 | K86 | succeeded |
-| cg169-tr2048-65-x4-grow-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F276 | K92 | succeeded |
-| cg169-tr2048-65-x4-lr316-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F209 | K89 | succeeded |
-| cg169-tr2048-65-x4-to2048-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F232 | K90 | succeeded |
-| cg169-tr2048-65-x4-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F275 | K91 | succeeded |
-| cg169-tr2048-65-x8-grow-direct-gb-odds-a | train47 | R42 | 16×4 GB200, CP1 | d2048 | F228 | – | running |
-| cg169-tr512-16-x1-a | train2 | R05 | 1×8 H100, CP1 | d512 | F120 | K93 | succeeded |
-| cg169-tr512-16-x16-a | train2 | R05 | 1×8 H100, CP1 | d512 | F125 | K96 | succeeded |
-| cg169-tr512-16-x16-agent-a | train7 | R05 | 1×8 H100, CP1 | d512 | F129 | K98 | succeeded |
-| cg169-tr512-16-x16-dist16-a | train5 | R05 | 1×8 H100, CP1 | d512 | F130 | K94 | succeeded |
-| cg169-tr512-16-x16-dist4-a | train5 | R05 | 1×8 H100, CP1 | d512 | F131 | K95 | succeeded |
-| cg169-tr512-16-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d512 | F128 | K97 | succeeded |
-| cg169-tr512-16-x16-lr2-a | train10 | R05 | 1×8 H100, CP1 | d512 | F132 | K99 | succeeded |
-| cg169-tr512-16-x16-replay-a | train11 | R05 | 1×8 H100, CP1 | d512 | F133 | K100 | succeeded |
-| cg169-tr512-16-x4-a | train4 | R05 | 1×8 H100, CP1 | d512 | F134 | K103 | succeeded |
-| cg169-tr512-16-x4-grow-a | train17 | R05 | 1×8 H100, CP1 | d512 | F135 | K105 | succeeded |
+| cg169-tr1536-262-x16-direct65-chunks65k-to128-a | train60 | R13 | 4×8 H100, CP4 | d1536 | F140 | – | running |
+| cg169-tr1536-262-x16-direct65-inherit-to754-a | train53 | R13 | 4×8 H100, CP4 | d1536 | F155 | – | running |
+| cg169-tr1536-262-x16-grow-to754-a | train27 | R05 | 4×8 H100, CP4 | d1536 | F154 | K59 | succeeded |
+| cg169-tr1536-262-x4-to754-a | train27 | R05 | 4×8 H100, CP4 | d1536 | F156 | K60 | succeeded |
+| cg169-tr1536-65-x16-cool64-direct-a | train45 | R05 | 4×8 H100, CP4 | d1536 | F294 | K67 | succeeded |
+| cg169-tr1536-65-x16-grow-cp2-a | train17 | R10 | 4×8 H100, CP2 | d1536 | F273 | – | killed |
+| cg169-tr1536-65-x16-grow-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F275 | K64 | succeeded |
+| cg169-tr1536-65-x16-grow-dense-gb-a | train20 | R42 | 4×4 GB200, CP1 | d1536 | F271 | – | killed |
+| cg169-tr1536-65-x16-grow-diag-gb-a | train18 | R42 | 4×4 GB200, CP1 | d1536 | F270 | – | killed |
+| cg169-tr1536-65-x16-grow-direct-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F293 | K66 | succeeded |
+| cg169-tr1536-65-x16-grow-direct-to2560-cp4-a | train47 | R12 | 4×8 H100, CP4 | d1536 | F248 | K63 | succeeded |
+| cg169-tr1536-65-x16-grow-n1-gb-a | train15 | R42 | 2×4 GB200, CP1 | d1536 | F268 | – | killed |
+| cg169-tr1536-65-x16-grow-n2-gb-a | train15 | R42 | 4×4 GB200, CP1 | d1536 | F269 | – | killed |
+| cg169-tr1536-65-x16-grow-nolt-cp1-a | train15 | R07 | 4×8 H100, CP1 | d1536 | F174 | – | killed |
+| cg169-tr1536-65-x16-grow-serial-cp1-b | train15 | R41 | 4×8 H100, CP1 | d1536 | F176 | – | killed |
+| cg169-tr1536-65-x16-grow-serial-cp1-c | train15 | R06 | 4×8 H100, CP1 | d1536 | F175 | – | killed |
+| cg169-tr1536-65-x16-grow-serial-cp1-n1-a | train15 | R06 | 1×8 H100, CP1 | d1536 | F177 | – | killed |
+| cg169-tr1536-65-x16-grow-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F178 | – | killed |
+| cg169-tr1536-65-x16-std-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F208 | K62 | succeeded |
+| cg169-tr1536-65-x16-std-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F274 | K65 | succeeded |
+| cg169-tr1536-65-x16-to1024-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F172 | K61 | succeeded |
+| cg169-tr1536-65-x32-grow-direct-odds-up-a | train47 | R11 | 4×8 H100, CP4 | d1536 | F160 | – | running |
+| cg169-tr1536-65-x4-block-a | train7 | R10 | 4×8 H100, CP4 | d1536 | F209 | – | killed |
+| cg169-tr1536-65-x4-cp1-a | train13 | R10 | 4×8 H100, CP1 | d1536 | F219 | – | killed |
+| cg169-tr1536-65-x4-grow-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F280 | K72 | succeeded |
+| cg169-tr1536-65-x4-grow-direct-odds-a | train47 | R11 | 4×8 H100, CP4 | d1536 | F161 | K69 | succeeded |
+| cg169-tr1536-65-x4-std-cp4-a | train38 | R05 | 4×8 H100, CP4 | d1536 | F279 | K73 | succeeded |
+| cg169-tr1536-65-x4-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F179 | K71 | succeeded |
+| cg169-tr1536-65-x4-to1024-sync-cp1-a | train15 | R10 | 4×8 H100, CP1 | d1536 | F163 | K70 | succeeded |
+| cg169-tr1536-65-x8-grow-direct-odds-a | train47 | R11 | 4×8 H100, CP4 | d1536 | F162 | K74 | succeeded |
+| cg169-tr2048-16-x1-gb-a | train7 | R42 | 16×4 GB200, CP1 | d2048 | F121 | K75 | succeeded |
+| cg169-tr2048-16-x16-gb-a | train7 | R42 | 16×4 GB200, CP1 | d2048 | F126 | K77 | succeeded |
+| cg169-tr2048-16-x16-grow-to2048-gb-a | train8 | R43 | 16×4 GB200, CP1 | d2048 | F116 | K76 | succeeded |
+| cg169-tr2048-16-x4-to2048-gb-a | train8 | R43 | 16×4 GB200, CP1 | d2048 | F117 | K78 | succeeded |
+| cg169-tr2048-262-x16-growing-to32-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F146 | K81 | succeeded |
+| cg169-tr2048-262-x16-inherit-quarter-to256-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F145 | K80 | succeeded |
+| cg169-tr2048-262-x16-inherit-to128-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F141 | K79 | succeeded |
+| cg169-tr2048-262-x16-inherit-to32-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F147 | K82 | succeeded |
+| cg169-tr2048-262-x4-standard-to32-gb-a | train28 | R42 | 16×4 GB200, CP4 | d2048 | F148 | K83 | succeeded |
+| cg169-tr2048-65-x16-cool192-direct-gb-a | train45 | R42 | 16×4 GB200, CP1 | d2048 | F231 | K85 | succeeded |
+| cg169-tr2048-65-x16-grow-direct-to2048-gb-a | train26 | R42 | 16×4 GB200, CP1 | d2048 | F230 | K84 | succeeded |
+| cg169-tr2048-65-x16-grow-direct-to4096-gb-a | train26 | R42 | 16×4 GB200, CP1 | d2048 | F264 | K87 | succeeded |
+| cg169-tr2048-65-x16-grow-direct-to6144-gb-a | train47 | R42 | 16×4 GB200, CP1 | d2048 | F285 | K90 | succeeded |
+| cg169-tr2048-65-x16-grow-to2048-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F232 | K86 | succeeded |
+| cg169-tr2048-65-x16-grow-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F267 | K89 | succeeded |
+| cg169-tr2048-65-x16-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F266 | K88 | succeeded |
+| cg169-tr2048-65-x4-grow-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F277 | K94 | succeeded |
+| cg169-tr2048-65-x4-lr316-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F210 | K91 | succeeded |
+| cg169-tr2048-65-x4-to2048-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F233 | K92 | succeeded |
+| cg169-tr2048-65-x4-to512-gb-a | train10 | R42 | 16×4 GB200, CP1 | d2048 | F276 | K93 | succeeded |
+| cg169-tr2048-65-x8-grow-direct-gb-odds-a | train47 | R42 | 16×4 GB200, CP1 | d2048 | F229 | – | running |
+| cg169-tr512-16-x1-a | train2 | R05 | 1×8 H100, CP1 | d512 | F120 | K96 | succeeded |
+| cg169-tr512-16-x16-a | train2 | R05 | 1×8 H100, CP1 | d512 | F125 | K99 | succeeded |
+| cg169-tr512-16-x16-agent-a | train7 | R05 | 1×8 H100, CP1 | d512 | F129 | K101 | succeeded |
+| cg169-tr512-16-x16-dist16-a | train5 | R05 | 1×8 H100, CP1 | d512 | F130 | K97 | succeeded |
+| cg169-tr512-16-x16-dist4-a | train5 | R05 | 1×8 H100, CP1 | d512 | F131 | K98 | succeeded |
+| cg169-tr512-16-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d512 | F128 | K100 | succeeded |
+| cg169-tr512-16-x16-lr2-a | train10 | R05 | 1×8 H100, CP1 | d512 | F132 | K102 | succeeded |
+| cg169-tr512-16-x16-replay-a | train11 | R05 | 1×8 H100, CP1 | d512 | F133 | K103 | succeeded |
+| cg169-tr512-16-x4-a | train4 | R05 | 1×8 H100, CP1 | d512 | F134 | K106 | succeeded |
+| cg169-tr512-16-x4-grow-a | train17 | R05 | 1×8 H100, CP1 | d512 | F135 | K108 | succeeded |
 | cg169-tr512-16-x4-grow-lr75-s169-a | train17 | R05 | 1×8 H100, CP1 | d512 | F136 | – | failed |
-| cg169-tr512-16-x4-grow-s169-a | train17 | R05 | 1×8 H100, CP1 | d512 | F138 | K104 | succeeded |
-| cg169-tr512-16-x4-std-s169-a | train17 | R05 | 1×8 H100, CP1 | d512 | F137 | K102 | succeeded |
-| cg169-tr512-16-x4-to1153-a | train13 | R05 | 1×8 H100, CP1 | d512 | F115 | K101 | succeeded |
-| cg169-tr512-16-x64-a | train4 | R05 | 1×8 H100, CP1 | d512 | F139 | K107 | succeeded |
-| cg169-tr512-262-x16-grow-to33-a | train27 | R05 | 1×8 H100, CP4 | d512 | F148 | K108 | succeeded |
-| cg169-tr512-262-x4-to33-a | train27 | R05 | 1×8 H100, CP4 | d512 | F149 | K109 | succeeded |
-| cg169-tr512-65-x1-a | train2 | R05 | 1×8 H100, CP1 | d512 | F181 | K110 | succeeded |
-| cg169-tr512-65-x16-a | train2 | R05 | 1×8 H100, CP1 | d512 | F182 | K111 | succeeded |
-| cg169-tr512-65-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d512 | F183 | K112 | succeeded |
-| cg169-tr512-65-x4-a | train4 | R05 | 1×8 H100, CP1 | d512 | F208 | K113 | succeeded |
-| cg169-tr512-65-x4-full-a | train14 | R05 | 1×8 H100, CP1 | d512 | F226 | K114 | succeeded |
-| cg169-tr512-65-x4-grow-full-a | train14 | R05 | 1×8 H100, CP1 | d512 | F227 | K115 | succeeded |
-| cg169-tr512-65-x64-a | train4 | R05 | 1×8 H100, CP1 | d512 | F219 | K116 | succeeded |
-| cg169-tr512-base-a | train1 | R02 | 1×8 H100, CP1 | d512 | F478 | – | failed |
-| cg169-tr768-16-x1-a | train2 | R05 | 2×8 H100, CP1 | d768 | F120 | K117 | succeeded |
-| cg169-tr768-16-x16-a | train2 | R05 | 2×8 H100, CP1 | d768 | F125 | K118 | succeeded |
-| cg169-tr768-16-x16-grow-a | train7 | R05 | 2×8 H100, CP1 | d768 | F128 | K119 | succeeded |
-| cg169-tr768-16-x4-a | train7 | R05 | 2×8 H100, CP1 | d768 | F134 | K120 | succeeded |
-| cg169-tr768-16-x4-grow-a | train17 | R05 | 2×8 H100, CP1 | d768 | F135 | K121 | succeeded |
-| cg169-tr768-262-x16-direct65-chunks65k-to64-a | train55 | R05 | 2×8 H100, CP8 | d768 | F150 | K122 | succeeded |
-| cg169-tr768-262-x16-direct65-inherit-to95-a | train53 | R05 | 2×8 H100, CP8 | d768 | F156 | K123 | succeeded |
-| cg169-tr768-262-x16-grow-to95-a | train27 | R05 | 2×8 H100, CP8 | d768 | F157 | K124 | succeeded |
-| cg169-tr768-262-x4-to95-a | train27 | R05 | 2×8 H100, CP8 | d768 | F158 | K125 | succeeded |
-| cg169-tr768-65-x1-a | train4 | R05 | 1×8 H100, CP1 | d768 | F181 | K126 | succeeded |
-| cg169-tr768-65-x1-to384-a | train8 | R05 | 1×8 H100, CP1 | d768 | F259 | K127 | succeeded |
-| cg169-tr768-65-x16-anchored-direct-odds-a | train52 | R03 | 1×8 H100, CP1 | d768 | F233 | K150 | succeeded |
-| cg169-tr768-65-x16-choicerestricted-a | train48 | R04 | 1×8 H100, CP1 | d768 | F187 | K130 | succeeded |
-| cg169-tr768-65-x16-choiceunrestricted-a | train48 | R04 | 1×8 H100, CP1 | d768 | F188 | K131 | succeeded |
-| cg169-tr768-65-x16-cool16-direct-a | train46 | R05 | 1×8 H100, CP1 | d768 | F289 | K132 | succeeded |
-| cg169-tr768-65-x16-cool64-direct-a | train45 | R05 | 1×8 H100, CP1 | d768 | F288 | K167 | succeeded |
-| cg169-tr768-65-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d768 | F183 | K146 | succeeded |
-| cg169-tr768-65-x16-grow-direct-adam-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F234 | K153 | succeeded |
-| cg169-tr768-65-x16-grow-direct-all-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F241 | K159 | succeeded |
-| cg169-tr768-65-x16-grow-direct-bank-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F237 | K154 | succeeded |
-| cg169-tr768-65-x16-grow-direct-both-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F238 | K155 | succeeded |
-| cg169-tr768-65-x16-grow-direct-cap1p35-to128-a | train32 | R05 | 1×8 H100, CP1 | d768 | F193 | K128 | succeeded |
-| cg169-tr768-65-x16-grow-direct-cap1p5-to128-a | train32 | R05 | 1×8 H100, CP1 | d768 | F195 | K129 | succeeded |
-| cg169-tr768-65-x16-grow-direct-dadaptive-to128-a | train30 | R05 | 1×8 H100, CP1 | d768 | F189 | K133 | succeeded |
-| cg169-tr768-65-x16-grow-direct-dce-to128-a | train30 | R05 | 1×8 H100, CP1 | d768 | F190 | K134 | succeeded |
-| cg169-tr768-65-x16-grow-direct-dconstant-to128-a | train31 | R05 | 1×8 H100, CP1 | d768 | F191 | K135 | succeeded |
-| cg169-tr768-65-x16-grow-direct-frozenqb-to128-a | train29 | R05 | 1×8 H100, CP1 | d768 | F206 | K136 | succeeded |
-| cg169-tr768-65-x16-grow-direct-gattn0p5-to128-a | train35 | R05 | 1×8 H100, CP1 | d768 | F196 | K137 | succeeded |
-| cg169-tr768-65-x16-grow-direct-gattn2-to128-a | train35 | R05 | 1×8 H100, CP1 | d768 | F197 | K138 | succeeded |
-| cg169-tr768-65-x16-grow-direct-gattn2-to256-a | train35 | R05 | 1×8 H100, CP1 | d768 | F239 | K156 | succeeded |
-| cg169-tr768-65-x16-grow-direct-gattn4-to128-a | train35 | R05 | 1×8 H100, CP1 | d768 | F198 | K139 | succeeded |
-| cg169-tr768-65-x16-grow-direct-gattn4-to256-a | train35 | R05 | 1×8 H100, CP1 | d768 | F240 | K157 | succeeded |
-| cg169-tr768-65-x16-grow-direct-hgradaligned-to128-a | train39 | R05 | 1×8 H100, CP1 | d768 | F199 | K140 | succeeded |
-| cg169-tr768-65-x16-grow-direct-hgradrotated-to128-a | train39 | R05 | 1×8 H100, CP1 | d768 | F200 | K141 | succeeded |
-| cg169-tr768-65-x16-grow-direct-qgate0p1-to128-a | train37 | R05 | 1×8 H100, CP1 | d768 | F202 | K142 | succeeded |
-| cg169-tr768-65-x16-grow-direct-qgatem0p1-to128-a | train37 | R05 | 1×8 H100, CP1 | d768 | F201 | K143 | succeeded |
-| cg169-tr768-65-x16-grow-direct-relabelswap-to128-a | train38 | R05 | 1×8 H100, CP1 | d768 | F203 | K144 | succeeded |
-| cg169-tr768-65-x16-grow-direct-relabelweight-to128-a | train38 | R05 | 1×8 H100, CP1 | d768 | F205 | K145 | succeeded |
-| cg169-tr768-65-x16-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d768 | F235 | K151 | succeeded |
-| cg169-tr768-65-x16-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d768 | F236 | K152 | succeeded |
-| cg169-tr768-65-x16-grow-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d768 | F286 | K168 | succeeded |
-| cg169-tr768-65-x16-grow-intact-u128-a | intact4 | R05 | 1×8 H100, CP1 | d768 | F185 | K147 | succeeded |
-| cg169-tr768-65-x16-grow-long-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d768 | F290 | K158 | succeeded |
-| cg169-tr768-65-x16-grow-natural-u128-a | intact4 | R05 | 1×8 H100, CP1 | d768 | F186 | K148 | succeeded |
-| cg169-tr768-65-x16-grow-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d768 | F271 | K163 | succeeded |
-| cg169-tr768-65-x16-grow-parent128-to640-a | train26 | R05 | 1×8 H100, CP1 | d768 | F285 | K166 | succeeded |
-| cg169-tr768-65-x16-grow-row-a | train21 | R05 | 1×8 H100, CP1 | d768 | F184 | K149 | succeeded |
-| cg169-tr768-65-x16-grow-short-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d768 | F291 | K160 | succeeded |
-| cg169-tr768-65-x16-grow-to384-a | train8 | R05 | 1×8 H100, CP1 | d768 | F260 | K162 | succeeded |
-| cg169-tr768-65-x16-grow-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F281 | K165 | succeeded |
-| cg169-tr768-65-x16-to384-a | train10 | R05 | 1×8 H100, CP1 | d768 | F248 | K161 | succeeded |
-| cg169-tr768-65-x16-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F280 | K164 | succeeded |
-| cg169-tr768-65-x32-grow-direct-odds-up-a | train47 | R03 | 1×8 H100, CP1 | d768 | F242 | K169 | succeeded |
-| cg169-tr768-65-x4-a | train7 | R05 | 1×8 H100, CP1 | d768 | F208 | K170 | succeeded |
-| cg169-tr768-65-x4-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d768 | F294 | K185 | succeeded |
-| cg169-tr768-65-x4-early-a | train13 | R05 | 1×8 H100, CP1 | d768 | F210 | K171 | succeeded |
-| cg169-tr768-65-x4-grow-a | train7 | R05 | 1×8 H100, CP1 | d768 | F211 | K172 | succeeded |
-| cg169-tr768-65-x4-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d768 | F243 | K177 | succeeded |
-| cg169-tr768-65-x4-grow-pool262144-a | train16 | R05 | 1×8 H100, CP1 | d768 | F213 | K173 | succeeded |
-| cg169-tr768-65-x4-grow-prefix4-a | train24 | R05 | 1×8 H100, CP1 | d768 | F214 | K174 | succeeded |
-| cg169-tr768-65-x4-grow-row-a | train21 | R05 | 1×8 H100, CP1 | d768 | F212 | K175 | succeeded |
-| cg169-tr768-65-x4-grow-seed169-a | train12 | R05 | 1×8 H100, CP1 | d768 | F254 | K180 | succeeded |
-| cg169-tr768-65-x4-grow-tail3-a | train12 | R05 | 1×8 H100, CP1 | d768 | F216 | K176 | succeeded |
-| cg169-tr768-65-x4-grow-to384-a | train10 | R05 | 1×8 H100, CP1 | d768 | F262 | K181 | succeeded |
-| cg169-tr768-65-x4-grow-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F282 | K184 | succeeded |
-| cg169-tr768-65-x4-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d768 | F277 | K182 | succeeded |
-| cg169-tr768-65-x4-seed169-a | train12 | R05 | 1×8 H100, CP1 | d768 | F253 | K178 | succeeded |
-| cg169-tr768-65-x4-to384-a | train8 | R05 | 1×8 H100, CP1 | d768 | F261 | K179 | succeeded |
-| cg169-tr768-65-x4-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F283 | K183 | succeeded |
-| cg169-tr768-65-x8-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d768 | F244 | K188 | succeeded |
-| cg169-tr768-65-x8-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d768 | F245 | K187 | succeeded |
-| cg169-tr768-65-x8-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d768 | F246 | K186 | succeeded |
+| cg169-tr512-16-x4-grow-s169-a | train17 | R05 | 1×8 H100, CP1 | d512 | F138 | K107 | succeeded |
+| cg169-tr512-16-x4-std-s169-a | train17 | R05 | 1×8 H100, CP1 | d512 | F137 | K105 | succeeded |
+| cg169-tr512-16-x4-to1153-a | train13 | R05 | 1×8 H100, CP1 | d512 | F115 | K104 | succeeded |
+| cg169-tr512-16-x64-a | train4 | R05 | 1×8 H100, CP1 | d512 | F139 | K110 | succeeded |
+| cg169-tr512-262-x16-grow-to33-a | train27 | R05 | 1×8 H100, CP4 | d512 | F149 | K111 | succeeded |
+| cg169-tr512-262-x4-to33-a | train27 | R05 | 1×8 H100, CP4 | d512 | F150 | K112 | succeeded |
+| cg169-tr512-65-x1-a | train2 | R05 | 1×8 H100, CP1 | d512 | F182 | K113 | succeeded |
+| cg169-tr512-65-x16-a | train2 | R05 | 1×8 H100, CP1 | d512 | F183 | K114 | succeeded |
+| cg169-tr512-65-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d512 | F184 | K115 | succeeded |
+| cg169-tr512-65-x4-a | train4 | R05 | 1×8 H100, CP1 | d512 | F209 | K116 | succeeded |
+| cg169-tr512-65-x4-full-a | train14 | R05 | 1×8 H100, CP1 | d512 | F227 | K117 | succeeded |
+| cg169-tr512-65-x4-grow-full-a | train14 | R05 | 1×8 H100, CP1 | d512 | F228 | K118 | succeeded |
+| cg169-tr512-65-x64-a | train4 | R05 | 1×8 H100, CP1 | d512 | F220 | K119 | succeeded |
+| cg169-tr512-base-a | train1 | R02 | 1×8 H100, CP1 | d512 | F505 | – | failed |
+| cg169-tr768-16-x1-a | train2 | R05 | 2×8 H100, CP1 | d768 | F120 | K120 | succeeded |
+| cg169-tr768-16-x16-a | train2 | R05 | 2×8 H100, CP1 | d768 | F125 | K121 | succeeded |
+| cg169-tr768-16-x16-grow-a | train7 | R05 | 2×8 H100, CP1 | d768 | F128 | K122 | succeeded |
+| cg169-tr768-16-x4-a | train7 | R05 | 2×8 H100, CP1 | d768 | F134 | K123 | succeeded |
+| cg169-tr768-16-x4-grow-a | train17 | R05 | 2×8 H100, CP1 | d768 | F135 | K124 | succeeded |
+| cg169-tr768-262-x16-direct65-chunks65k-to64-a | train55 | R05 | 2×8 H100, CP8 | d768 | F151 | K125 | succeeded |
+| cg169-tr768-262-x16-direct65-inherit-to95-a | train53 | R05 | 2×8 H100, CP8 | d768 | F157 | K126 | succeeded |
+| cg169-tr768-262-x16-grow-to95-a | train27 | R05 | 2×8 H100, CP8 | d768 | F158 | K127 | succeeded |
+| cg169-tr768-262-x4-to95-a | train27 | R05 | 2×8 H100, CP8 | d768 | F159 | K128 | succeeded |
+| cg169-tr768-65-x1-a | train4 | R05 | 1×8 H100, CP1 | d768 | F182 | K129 | succeeded |
+| cg169-tr768-65-x1-to384-a | train8 | R05 | 1×8 H100, CP1 | d768 | F260 | K130 | succeeded |
+| cg169-tr768-65-x16-anchored-direct-odds-a | train52 | R03 | 1×8 H100, CP1 | d768 | F234 | K153 | succeeded |
+| cg169-tr768-65-x16-choicerestricted-a | train48 | R04 | 1×8 H100, CP1 | d768 | F188 | K133 | succeeded |
+| cg169-tr768-65-x16-choiceunrestricted-a | train48 | R04 | 1×8 H100, CP1 | d768 | F189 | K134 | succeeded |
+| cg169-tr768-65-x16-cool16-direct-a | train46 | R05 | 1×8 H100, CP1 | d768 | F290 | K135 | succeeded |
+| cg169-tr768-65-x16-cool64-direct-a | train45 | R05 | 1×8 H100, CP1 | d768 | F289 | K171 | succeeded |
+| cg169-tr768-65-x16-grow-a | train4 | R05 | 1×8 H100, CP1 | d768 | F184 | K149 | succeeded |
+| cg169-tr768-65-x16-grow-direct-adam-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F235 | K156 | succeeded |
+| cg169-tr768-65-x16-grow-direct-all-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F242 | K162 | succeeded |
+| cg169-tr768-65-x16-grow-direct-bank-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F238 | K157 | succeeded |
+| cg169-tr768-65-x16-grow-direct-both-to256-a | train25 | R05 | 1×8 H100, CP1 | d768 | F239 | K158 | succeeded |
+| cg169-tr768-65-x16-grow-direct-cap1p35-to128-a | train32 | R05 | 1×8 H100, CP1 | d768 | F194 | K131 | succeeded |
+| cg169-tr768-65-x16-grow-direct-cap1p5-to128-a | train32 | R05 | 1×8 H100, CP1 | d768 | F196 | K132 | succeeded |
+| cg169-tr768-65-x16-grow-direct-dadaptive-to128-a | train30 | R05 | 1×8 H100, CP1 | d768 | F190 | K136 | succeeded |
+| cg169-tr768-65-x16-grow-direct-dce-to128-a | train30 | R05 | 1×8 H100, CP1 | d768 | F191 | K137 | succeeded |
+| cg169-tr768-65-x16-grow-direct-dconstant-to128-a | train31 | R05 | 1×8 H100, CP1 | d768 | F192 | K138 | succeeded |
+| cg169-tr768-65-x16-grow-direct-frozenqb-to128-a | train29 | R05 | 1×8 H100, CP1 | d768 | F207 | K139 | succeeded |
+| cg169-tr768-65-x16-grow-direct-gattn0p5-to128-a | train35 | R05 | 1×8 H100, CP1 | d768 | F197 | K140 | succeeded |
+| cg169-tr768-65-x16-grow-direct-gattn2-to128-a | train35 | R05 | 1×8 H100, CP1 | d768 | F198 | K141 | succeeded |
+| cg169-tr768-65-x16-grow-direct-gattn2-to256-a | train35 | R05 | 1×8 H100, CP1 | d768 | F240 | K159 | succeeded |
+| cg169-tr768-65-x16-grow-direct-gattn4-to128-a | train35 | R05 | 1×8 H100, CP1 | d768 | F199 | K142 | succeeded |
+| cg169-tr768-65-x16-grow-direct-gattn4-to256-a | train35 | R05 | 1×8 H100, CP1 | d768 | F241 | K160 | succeeded |
+| cg169-tr768-65-x16-grow-direct-hgradaligned-to128-a | train39 | R05 | 1×8 H100, CP1 | d768 | F200 | K143 | succeeded |
+| cg169-tr768-65-x16-grow-direct-hgradrotated-to128-a | train39 | R05 | 1×8 H100, CP1 | d768 | F201 | K144 | succeeded |
+| cg169-tr768-65-x16-grow-direct-qgate0p1-to128-a | train37 | R05 | 1×8 H100, CP1 | d768 | F203 | K145 | succeeded |
+| cg169-tr768-65-x16-grow-direct-qgatem0p1-to128-a | train37 | R05 | 1×8 H100, CP1 | d768 | F202 | K146 | succeeded |
+| cg169-tr768-65-x16-grow-direct-relabelswap-to128-a | train38 | R05 | 1×8 H100, CP1 | d768 | F204 | K147 | succeeded |
+| cg169-tr768-65-x16-grow-direct-relabelweight-to128-a | train38 | R05 | 1×8 H100, CP1 | d768 | F206 | K148 | succeeded |
+| cg169-tr768-65-x16-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d768 | F236 | K154 | succeeded |
+| cg169-tr768-65-x16-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d768 | F237 | K155 | succeeded |
+| cg169-tr768-65-x16-grow-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d768 | F287 | K172 | succeeded |
+| cg169-tr768-65-x16-grow-intact-u128-a | intact4 | R05 | 1×8 H100, CP1 | d768 | F186 | K150 | succeeded |
+| cg169-tr768-65-x16-grow-long-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d768 | F291 | K161 | succeeded |
+| cg169-tr768-65-x16-grow-matched-a | train57 | R03 | 1×8 H100, CP1 | d768 | F506 | K166 | succeeded |
+| cg169-tr768-65-x16-grow-natural-u128-a | intact4 | R05 | 1×8 H100, CP1 | d768 | F187 | K151 | succeeded |
+| cg169-tr768-65-x16-grow-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d768 | F272 | K167 | succeeded |
+| cg169-tr768-65-x16-grow-parent128-to640-a | train26 | R05 | 1×8 H100, CP1 | d768 | F286 | K170 | succeeded |
+| cg169-tr768-65-x16-grow-row-a | train21 | R05 | 1×8 H100, CP1 | d768 | F185 | K152 | succeeded |
+| cg169-tr768-65-x16-grow-short-first-u128-256-a | train50 | R03 | 1×8 H100, CP1 | d768 | F292 | K163 | succeeded |
+| cg169-tr768-65-x16-grow-to384-a | train8 | R05 | 1×8 H100, CP1 | d768 | F261 | K165 | succeeded |
+| cg169-tr768-65-x16-grow-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F282 | K169 | succeeded |
+| cg169-tr768-65-x16-to384-a | train10 | R05 | 1×8 H100, CP1 | d768 | F249 | K164 | succeeded |
+| cg169-tr768-65-x16-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F281 | K168 | succeeded |
+| cg169-tr768-65-x32-grow-direct-odds-up-a | train47 | R03 | 1×8 H100, CP1 | d768 | F243 | K173 | succeeded |
+| cg169-tr768-65-x4-a | train7 | R05 | 1×8 H100, CP1 | d768 | F209 | K174 | succeeded |
+| cg169-tr768-65-x4-direct-to768-a | train23 | R05 | 1×8 H100, CP1 | d768 | F295 | K189 | succeeded |
+| cg169-tr768-65-x4-early-a | train13 | R05 | 1×8 H100, CP1 | d768 | F211 | K175 | succeeded |
+| cg169-tr768-65-x4-grow-a | train7 | R05 | 1×8 H100, CP1 | d768 | F212 | K176 | succeeded |
+| cg169-tr768-65-x4-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d768 | F244 | K181 | succeeded |
+| cg169-tr768-65-x4-grow-pool262144-a | train16 | R05 | 1×8 H100, CP1 | d768 | F214 | K177 | succeeded |
+| cg169-tr768-65-x4-grow-prefix4-a | train24 | R05 | 1×8 H100, CP1 | d768 | F215 | K178 | succeeded |
+| cg169-tr768-65-x4-grow-row-a | train21 | R05 | 1×8 H100, CP1 | d768 | F213 | K179 | succeeded |
+| cg169-tr768-65-x4-grow-seed169-a | train12 | R05 | 1×8 H100, CP1 | d768 | F255 | K184 | succeeded |
+| cg169-tr768-65-x4-grow-tail3-a | train12 | R05 | 1×8 H100, CP1 | d768 | F217 | K180 | succeeded |
+| cg169-tr768-65-x4-grow-to384-a | train10 | R05 | 1×8 H100, CP1 | d768 | F263 | K185 | succeeded |
+| cg169-tr768-65-x4-grow-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F283 | K188 | succeeded |
+| cg169-tr768-65-x4-p256-to512-a | train22 | R05 | 1×8 H100, CP1 | d768 | F278 | K186 | succeeded |
+| cg169-tr768-65-x4-seed169-a | train12 | R05 | 1×8 H100, CP1 | d768 | F254 | K182 | succeeded |
+| cg169-tr768-65-x4-to384-a | train8 | R05 | 1×8 H100, CP1 | d768 | F262 | K183 | succeeded |
+| cg169-tr768-65-x4-to534-a | train22 | R05 | 1×8 H100, CP1 | d768 | F284 | K187 | succeeded |
+| cg169-tr768-65-x8-grow-direct-odds-a | train47 | R03 | 1×8 H100, CP1 | d768 | F245 | K192 | succeeded |
+| cg169-tr768-65-x8-grow-direct-s65537-a | train49 | R03 | 1×8 H100, CP1 | d768 | F246 | K191 | succeeded |
+| cg169-tr768-65-x8-grow-direct-s65538-a | train49 | R03 | 1×8 H100, CP1 | d768 | F247 | K190 | succeeded |
 
 ## Attention fits
 
 | Job | Snapshot | Profile | Cmd | Size | Flags | K/STEP | State |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| cg169-ga-fit-d768-high-a | adapter4 | R30 | GT | d768 | F395 | K168/11548 | succeeded |
-| cg169-ga-fit-d768-low-a | adapter4 | R30 | GT | d768 | F394 | K168/11548 | succeeded |
-| cg169-ga-fit-d768-smoke-a | adapter4 | R30 | GT | d768 | F393 | K168/11548 | succeeded |
-| cg169-qa-fit-d768-h-a | adapter2 | R38 | F | d768 | F59 | K172/14897 | succeeded |
-| cg169-qa-fit-d768-l-a | adapter2 | R38 | F | d768 | F58 | K172/14897 | succeeded |
-| cg169-qa-fit-d768-s-a | adapter2 | R38 | F | d768 | F60 | K172/14897 | succeeded |
-| cg169-sb-fit-d2048-4-u512-a | train42 | R18 | BT | d2048 | F392 | K91/223348 | succeeded |
-| cg169-sb-fit-d2048-4-u512-cal | train43 | R18 | CT | d2048 | – | K91/223348 | succeeded |
-| cg169-sb-fit-d2048-4-u512-knn | train47 | R18 | JT | d2048 | – | K91/223348 | succeeded |
-| cg169-sb-fit-d768-16gd4k-u128-a | train42 | R25 | BT | d768 | F311 | K168/11548 | succeeded |
-| cg169-sb-fit-d768-16gd4k-u128-cal | train43 | R25 | CT | d768 | F308 | K168/11548 | succeeded |
-| cg169-sb-fit-d768-16gd4k-u128-knn | train47 | R25 | JT | d768 | F308 | K168/11548 | succeeded |
+| cg169-ga-fit-d768-high-a | adapter4 | R30 | GT | d768 | F396 | K172/11548 | succeeded |
+| cg169-ga-fit-d768-low-a | adapter4 | R30 | GT | d768 | F395 | K172/11548 | succeeded |
+| cg169-ga-fit-d768-smoke-a | adapter4 | R30 | GT | d768 | F394 | K172/11548 | succeeded |
+| cg169-qa-fit-d768-h-a | adapter2 | R38 | F | d768 | F59 | K176/14897 | succeeded |
+| cg169-qa-fit-d768-l-a | adapter2 | R38 | F | d768 | F58 | K176/14897 | succeeded |
+| cg169-qa-fit-d768-s-a | adapter2 | R38 | F | d768 | F60 | K176/14897 | succeeded |
+| cg169-sb-fit-d2048-4-u512-a | train42 | R18 | BT | d2048 | F393 | K93/223348 | succeeded |
+| cg169-sb-fit-d2048-4-u512-cal | train43 | R18 | CT | d2048 | – | K93/223348 | succeeded |
+| cg169-sb-fit-d2048-4-u512-knn | train47 | R18 | JT | d2048 | – | K93/223348 | succeeded |
+| cg169-sb-fit-d768-16gd4k-u128-a | train42 | R25 | BT | d768 | F312 | K172/11548 | succeeded |
+| cg169-sb-fit-d768-16gd4k-u128-cal | train43 | R25 | CT | d768 | F309 | K172/11548 | succeeded |
+| cg169-sb-fit-d768-16gd4k-u128-knn | train47 | R25 | JT | d768 | F309 | K172/11548 | succeeded |
 
 ## CPU checks
 
 | Job | Snapshot | Profile | Cmd | Size | Flags | State |
 | --- | --- | --- | --- | --- | --- | --- |
-| cg169-audit-pool-d768-a | train17 | R01 | P | d768 | F476 | succeeded |
-| cg169-audit-prefix-d768-f4-a | train24 | R14 | A | d768 | F215 | succeeded |
-| cg169-audit-relabel-d768-a | train38 | R14 | A | d768 | F204 | succeeded |
-| cg169-audit-tail-d768-a | train12 | R14 | A | d768 | F217 | succeeded |
-| cg169-icheck-d768-u128-a | intact4 | R01 | I | d768 | F475 | succeeded |
-| cg169-natural-s171-2048-a | intact1 | R01 | N | - | F397 | failed |
-| cg169-natural-s171-2048-b | intact2 | R01 | N | - | F397 | succeeded |
-| cg169-qa-rows-s170-a | adapter1 | R01 | R | d768 | F396 | succeeded |
-| cg169-slots-d768-u128-a | intact3 | R01 | H | d768 | F477 | succeeded |
+| cg169-audit-pool-d768-a | train17 | R01 | P | d768 | F503 | succeeded |
+| cg169-audit-prefix-d768-f4-a | train24 | R14 | A | d768 | F216 | succeeded |
+| cg169-audit-relabel-d768-a | train38 | R14 | A | d768 | F205 | succeeded |
+| cg169-audit-tail-d768-a | train12 | R14 | A | d768 | F218 | succeeded |
+| cg169-icheck-d768-u128-a | intact4 | R01 | I | d768 | F502 | succeeded |
+| cg169-natural-s171-2048-a | intact1 | R01 | N | - | F398 | failed |
+| cg169-natural-s171-2048-b | intact2 | R01 | N | - | F398 | succeeded |
+| cg169-qa-rows-s170-a | adapter1 | R01 | R | d768 | F397 | succeeded |
+| cg169-slots-d768-u128-a | intact3 | R01 | H | d768 | F504 | succeeded |
 
 ## Evaluation attempts
 
 | Job | Snapshot | Profile | Cmd | Panel | Size | Stage | Flags | K/STEP | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| cg169-agdev-d1024-65x16gd4k-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F309 | K37/30680 | succeeded |
-| cg169-agdev-d1024-65x16gd4kgattn2-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F309 | K18/30680 | succeeded |
-| cg169-agdev-d1024-65x16gd4kgattn4-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F309 | K19/30680 | succeeded |
+| cg169-agdev-d1024-65x16gd4k-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F310 | K38/30680 | succeeded |
+| cg169-agdev-d1024-65x16gd4kgattn2-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F310 | K18/30680 | succeeded |
+| cg169-agdev-d1024-65x16gd4kgattn4-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F310 | K19/30680 | succeeded |
 | cg169-agdev-d1024-65x16gd4kpeerhalf-u128-a | train41 | R36 | Z | D04 | d1024 | ctx65k | F88 | K22/30680 | succeeded |
-| cg169-agdev-d1024-65x16gd4krelabelswap-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F309 | K22/30680 | succeeded |
-| cg169-agdev-d1024-65x16gd4krelabelweight-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F309 | K23/30680 | succeeded |
-| cg169-agdev-d1024-65x16gr-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F333 | K15/40536 | succeeded |
-| cg169-agdev-d1024-65x16gr-u128-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F333 | K24/39640 | succeeded |
-| cg169-agdev-d1024-65x16gr-u256-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F333 | K15/39768 | succeeded |
-| cg169-agdev-d1024-65x16gr-u512-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F333 | K15/40024 | succeeded |
-| cg169-agdev-d1024-65x16gsr-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F333 | K14/40536 | succeeded |
-| cg169-agdev-d1024-65x16gsr-u1429-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F333 | K27/40941 | succeeded |
-| cg169-agdev-d1024-65x4-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K42/40536 | succeeded |
-| cg169-agdev-d1024-65x4-u128-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K44/39640 | succeeded |
-| cg169-agdev-d1024-65x4-u256-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K42/39768 | succeeded |
-| cg169-agdev-d1024-65x4-u512-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K42/40024 | succeeded |
-| cg169-agdev-d1024-65x4s-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K40/40536 | succeeded |
-| cg169-agdev-d1024-65x4s-u1429-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K47/40941 | succeeded |
-| cg169-agdev-d2048-16x16g-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx16k | F297 | K74/222836 | succeeded |
-| cg169-agdev-d2048-16x4-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx16k | F15 | K76/222836 | succeeded |
-| cg169-agdev-d2048-65x16gd4k-u1024-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F309 | K82/221812 | succeeded |
-| cg169-agdev-d2048-65x16gd4k-u128-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F309 | K82/220916 | succeeded |
-| cg169-agdev-d2048-65x16gd4k-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F309 | K82/222836 | succeeded |
-| cg169-agdev-d2048-65x16gd4k-u256-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F309 | K82/221044 | succeeded |
-| cg169-agdev-d2048-65x16gd4k-u4096-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F309 | K85/224884 | succeeded |
-| cg169-agdev-d2048-65x16gd4k-u512-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F309 | K82/221300 | succeeded |
-| cg169-agdev-d2048-65x16gr-u1024-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F333 | K84/223860 | succeeded |
-| cg169-agdev-d2048-65x16gr-u128-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F333 | K87/222964 | succeeded |
-| cg169-agdev-d2048-65x16gr-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F333 | K84/224884 | succeeded |
-| cg169-agdev-d2048-65x16gr-u256-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F333 | K87/223092 | succeeded |
-| cg169-agdev-d2048-65x16gr-u512-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F333 | K87/223348 | succeeded |
-| cg169-agdev-d2048-65x4-u128-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F16 | K91/222964 | succeeded |
-| cg169-agdev-d2048-65x4-u256-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F16 | K91/223092 | succeeded |
-| cg169-agdev-d2048-65x4-u512-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F16 | K91/223348 | succeeded |
-| cg169-agdev-d768-65x16gd4k-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F309 | K168/11548 | succeeded |
-| cg169-agdev-d768-65x16gd4kgattn2-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F309 | K138/11548 | succeeded |
-| cg169-agdev-d768-65x16gd4kgattn4-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F309 | K139/11548 | succeeded |
-| cg169-agdev-d768-65x16gd4kpeerhalf-u128-a | train41 | R36 | Z | D04 | d768 | ctx65k | F107 | K144/11548 | succeeded |
-| cg169-agdev-d768-65x16gd4kpeerwhalf-u128-a | train41 | R36 | Z | D04 | d768 | ctx65k | F113 | K145/11548 | succeeded |
-| cg169-agdev-d768-65x16gd4krelabelswap-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F309 | K144/11548 | succeeded |
-| cg169-agdev-d768-65x16gd4krelabelweight-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F309 | K145/11548 | succeeded |
-| cg169-agdev-d768-65x16gr-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F333 | K146/14897 | succeeded |
-| cg169-agdev-d768-65x16gr-u256-a | eval12 | R36 | G | D04 | d768 | ctx65k | F333 | K162/15025 | succeeded |
-| cg169-agdev-d768-65x16gr-u512-a | eval12 | R36 | G | D04 | d768 | ctx65k | F333 | K165/15281 | succeeded |
-| cg169-agdev-d768-65x4-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F16 | K170/14897 | succeeded |
-| cg169-agdev-d768-65x4-u256-a | eval12 | R36 | G | D04 | d768 | ctx65k | F16 | K179/15025 | succeeded |
-| cg169-agdev-d768-65x4-u512-a | eval12 | R36 | G | D04 | d768 | ctx65k | F16 | K183/15281 | succeeded |
+| cg169-agdev-d1024-65x16gd4krelabelswap-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F310 | K22/30680 | succeeded |
+| cg169-agdev-d1024-65x16gd4krelabelweight-u128-a | eval12 | R36 | G | D04 | d1024 | ctx65k | F310 | K23/30680 | succeeded |
+| cg169-agdev-d1024-65x16gr-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F334 | K15/40536 | succeeded |
+| cg169-agdev-d1024-65x16gr-u128-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F334 | K24/39640 | succeeded |
+| cg169-agdev-d1024-65x16gr-u256-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F334 | K15/39768 | succeeded |
+| cg169-agdev-d1024-65x16gr-u512-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F334 | K15/40024 | succeeded |
+| cg169-agdev-d1024-65x16gsr-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F334 | K14/40536 | succeeded |
+| cg169-agdev-d1024-65x16gsr-u1429-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F334 | K27/40941 | succeeded |
+| cg169-agdev-d1024-65x4-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K43/40536 | succeeded |
+| cg169-agdev-d1024-65x4-u128-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K45/39640 | succeeded |
+| cg169-agdev-d1024-65x4-u256-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K43/39768 | succeeded |
+| cg169-agdev-d1024-65x4-u512-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K43/40024 | succeeded |
+| cg169-agdev-d1024-65x4s-u1024-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K41/40536 | succeeded |
+| cg169-agdev-d1024-65x4s-u1429-a | eval12 | R29 | G | D04 | d1024 | ctx65k | F16 | K48/40941 | succeeded |
+| cg169-agdev-d2048-16x16g-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx16k | F298 | K76/222836 | succeeded |
+| cg169-agdev-d2048-16x4-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx16k | F15 | K78/222836 | succeeded |
+| cg169-agdev-d2048-65x16gd4k-u1024-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F310 | K84/221812 | succeeded |
+| cg169-agdev-d2048-65x16gd4k-u128-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F310 | K84/220916 | succeeded |
+| cg169-agdev-d2048-65x16gd4k-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F310 | K84/222836 | succeeded |
+| cg169-agdev-d2048-65x16gd4k-u256-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F310 | K84/221044 | succeeded |
+| cg169-agdev-d2048-65x16gd4k-u4096-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F310 | K87/224884 | succeeded |
+| cg169-agdev-d2048-65x16gd4k-u512-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F310 | K84/221300 | succeeded |
+| cg169-agdev-d2048-65x16gr-u1024-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F334 | K86/223860 | succeeded |
+| cg169-agdev-d2048-65x16gr-u128-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F334 | K89/222964 | succeeded |
+| cg169-agdev-d2048-65x16gr-u2048-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F334 | K86/224884 | succeeded |
+| cg169-agdev-d2048-65x16gr-u256-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F334 | K89/223092 | succeeded |
+| cg169-agdev-d2048-65x16gr-u512-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F334 | K89/223348 | succeeded |
+| cg169-agdev-d2048-65x4-u128-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F16 | K93/222964 | succeeded |
+| cg169-agdev-d2048-65x4-u256-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F16 | K93/223092 | succeeded |
+| cg169-agdev-d2048-65x4-u512-a | eval12 | R18 | G | D04 | d2048 | ctx65k | F16 | K93/223348 | succeeded |
+| cg169-agdev-d768-65x16gd4k-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F310 | K172/11548 | succeeded |
+| cg169-agdev-d768-65x16gd4kgattn2-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F310 | K141/11548 | succeeded |
+| cg169-agdev-d768-65x16gd4kgattn4-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F310 | K142/11548 | succeeded |
+| cg169-agdev-d768-65x16gd4kpeerhalf-u128-a | train41 | R36 | Z | D04 | d768 | ctx65k | F107 | K147/11548 | succeeded |
+| cg169-agdev-d768-65x16gd4kpeerwhalf-u128-a | train41 | R36 | Z | D04 | d768 | ctx65k | F113 | K148/11548 | succeeded |
+| cg169-agdev-d768-65x16gd4krelabelswap-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F310 | K147/11548 | succeeded |
+| cg169-agdev-d768-65x16gd4krelabelweight-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F310 | K148/11548 | succeeded |
+| cg169-agdev-d768-65x16gr-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F334 | K149/14897 | succeeded |
+| cg169-agdev-d768-65x16gr-u256-a | eval12 | R36 | G | D04 | d768 | ctx65k | F334 | K165/15025 | succeeded |
+| cg169-agdev-d768-65x16gr-u512-a | eval12 | R36 | G | D04 | d768 | ctx65k | F334 | K169/15281 | succeeded |
+| cg169-agdev-d768-65x4-u128-a | eval12 | R36 | G | D04 | d768 | ctx65k | F16 | K174/14897 | succeeded |
+| cg169-agdev-d768-65x4-u256-a | eval12 | R36 | G | D04 | d768 | ctx65k | F16 | K183/15025 | succeeded |
+| cg169-agdev-d768-65x4-u512-a | eval12 | R36 | G | D04 | d768 | ctx65k | F16 | K187/15281 | succeeded |
 | cg169-agdev-q2b-a | eval12 | R37 | G | D04 | 2B | qwen | F16 | – | succeeded |
 | cg169-agdev-q35-a | eval12 | R15 | G | D04 | 35B-A3B | qwen | F16 | – | succeeded |
 | cg169-b262-d1024-262-a | eval11 | R38 | M | D13 | d1024 | ctx262k | – | – | succeeded |
-| cg169-b262-d1024-262x16dir-u128-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31192 | succeeded |
-| cg169-b262-d1024-262x16dir-u16-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31080 | succeeded |
-| cg169-b262-d1024-262x16dir-u2-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31066 | succeeded |
-| cg169-b262-d1024-262x16dir-u254-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31318 | succeeded |
-| cg169-b262-d1024-262x16dir-u32-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31096 | succeeded |
-| cg169-b262-d1024-262x16dir-u4-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31068 | succeeded |
-| cg169-b262-d1024-262x16dir-u64-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31128 | succeeded |
-| cg169-b262-d1024-262x16dir-u8-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K05/31072 | succeeded |
-| cg169-b262-d1024-262x16dirmean-u254-a | train54 | R27 | TM | D13 | d1024 | ctx262k | F464 | K05/31318 | succeeded |
-| cg169-b262-d1024-262x16dirmean-u64-a | train54 | R27 | TM | D13 | d1024 | ctx262k | F462 | K05/31128 | succeeded |
-| cg169-b262-d1024-262x16g-u128-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F391 | K06/41069 | succeeded |
-| cg169-b262-d1024-262x16g-u16-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F391 | K06/40957 | succeeded |
-| cg169-b262-d1024-262x16g-u254-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F391 | K06/41195 | succeeded |
-| cg169-b262-d1024-262x16g-u32-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F391 | K06/40973 | succeeded |
-| cg169-b262-d1024-262x16g-u4-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F391 | K06/40945 | succeeded |
-| cg169-b262-d1024-262x16g-u64-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F391 | K06/41005 | succeeded |
-| cg169-b262-d1024-262x16g-u8-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F391 | K06/40949 | succeeded |
-| cg169-b262-d1024-262x16glr4-u16-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F391 | K08/40957 | succeeded |
-| cg169-b262-d1024-262x16glr4-u32-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F391 | K08/40973 | succeeded |
-| cg169-b262-d1024-262x16glr4-u4-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F391 | K08/40945 | succeeded |
-| cg169-b262-d1024-262x16glr4-u64-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F391 | K08/41005 | succeeded |
-| cg169-b262-d1024-262x16glr4-u8-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F391 | K08/40949 | succeeded |
+| cg169-b262-d1024-262x16chunk-u64-a | train56 | R27 | M | D13 | d1024 | ctx262k | F316 | K07/31128 | succeeded |
+| cg169-b262-d1024-262x16chunkmean-u64-a | train56 | R27 | TM | D13 | d1024 | ctx262k | F480 | K07/31128 | succeeded |
+| cg169-b262-d1024-262x16dir-u128-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31192 | succeeded |
+| cg169-b262-d1024-262x16dir-u16-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31080 | succeeded |
+| cg169-b262-d1024-262x16dir-u2-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31066 | succeeded |
+| cg169-b262-d1024-262x16dir-u254-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31318 | succeeded |
+| cg169-b262-d1024-262x16dir-u32-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31096 | succeeded |
+| cg169-b262-d1024-262x16dir-u4-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31068 | succeeded |
+| cg169-b262-d1024-262x16dir-u64-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31128 | succeeded |
+| cg169-b262-d1024-262x16dir-u8-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K05/31072 | succeeded |
+| cg169-b262-d1024-262x16dirmean-u254-a | train54 | R27 | TM | D13 | d1024 | ctx262k | F485 | K05/31318 | succeeded |
+| cg169-b262-d1024-262x16dirmean-u64-a | train54 | R27 | TM | D13 | d1024 | ctx262k | F480 | K05/31128 | succeeded |
+| cg169-b262-d1024-262x16g-u128-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F392 | K06/41069 | succeeded |
+| cg169-b262-d1024-262x16g-u16-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F392 | K06/40957 | succeeded |
+| cg169-b262-d1024-262x16g-u254-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F392 | K06/41195 | succeeded |
+| cg169-b262-d1024-262x16g-u32-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F392 | K06/40973 | succeeded |
+| cg169-b262-d1024-262x16g-u4-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F392 | K06/40945 | succeeded |
+| cg169-b262-d1024-262x16g-u64-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F392 | K06/41005 | succeeded |
+| cg169-b262-d1024-262x16g-u8-a | eval11 | R38 | M | D13 | d1024 | ctx262k | F392 | K06/40949 | succeeded |
+| cg169-b262-d1024-262x16glr4-u16-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F392 | K08/40957 | succeeded |
+| cg169-b262-d1024-262x16glr4-u32-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F392 | K08/40973 | succeeded |
+| cg169-b262-d1024-262x16glr4-u4-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F392 | K08/40945 | succeeded |
+| cg169-b262-d1024-262x16glr4-u64-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F392 | K08/41005 | succeeded |
+| cg169-b262-d1024-262x16glr4-u8-a | eval11 | R24 | M | D13 | d1024 | ctx262k | F392 | K08/40949 | succeeded |
 | cg169-b262-d1024-262x4-u128-a | eval11 | R38 | M | D13 | d1024 | ctx262k | – | K09/41069 | succeeded |
 | cg169-b262-d1024-262x4-u16-a | eval11 | R38 | M | D13 | d1024 | ctx262k | – | K09/40957 | succeeded |
 | cg169-b262-d1024-262x4-u254-a | eval11 | R38 | M | D13 | d1024 | ctx262k | – | K09/41195 | succeeded |
@@ -1252,132 +1295,150 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-b262-d1024-262x4-u64-a | eval11 | R38 | M | D13 | d1024 | ctx262k | – | K09/41005 | succeeded |
 | cg169-b262-d1024-262x4-u8-a | eval11 | R38 | M | D13 | d1024 | ctx262k | – | K09/40949 | succeeded |
 | cg169-b262-d1024-65-a | eval11 | R38 | M | D13 | d1024 | ctx65k | – | – | succeeded |
-| cg169-b262-d1024-65dir-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K37/31064 | succeeded |
-| cg169-b262-d1024-65dir-u1024-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K13/31576 | succeeded |
-| cg169-b262-d1024-65dir-u768-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K37/31320 | succeeded |
-| cg169-b262-d1024-65dir-u896-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F308 | K13/31448 | succeeded |
-| cg169-b262-d1024-65l200-a | eval11 | R38 | M | D13 | d1024 | ctx65k | F391 | – | succeeded |
-| cg169-b262-d1024-65pub-a | eval11 | R38 | M | D13 | d1024 | ctx65k | F390 | – | succeeded |
-| cg169-b262-d1024-65x16g-u1429-a | eval11 | R30 | M | D13 | d1024 | ctx65k | F308 | K27/40941 | succeeded |
-| cg169-b262-d1024-65x4-u1429-a | eval11 | R30 | M | D13 | d1024 | ctx65k | – | K47/40941 | succeeded |
-| cg169-b262-d1024-65x4l-u1429-a | eval11 | R30 | M | D13 | d1024 | ctx65k | F79 | K47/40941 | succeeded |
+| cg169-b262-d1024-65dir-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K38/31064 | succeeded |
+| cg169-b262-d1024-65dir-u1024-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K13/31576 | succeeded |
+| cg169-b262-d1024-65dir-u768-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K38/31320 | succeeded |
+| cg169-b262-d1024-65dir-u896-a | eval11 | R34 | M | D13 | d1024 | ctx262k | F309 | K13/31448 | succeeded |
+| cg169-b262-d1024-65l200-a | eval11 | R38 | M | D13 | d1024 | ctx65k | F392 | – | succeeded |
+| cg169-b262-d1024-65matched-u64-a | train57 | R27 | M | D13 | d1024 | ctx262k | F316 | K37/31234 | succeeded |
+| cg169-b262-d1024-65matchedmean-u64-a | train57 | R27 | TM | D13 | d1024 | ctx262k | F483 | K37/31234 | succeeded |
+| cg169-b262-d1024-65pub-a | eval11 | R38 | M | D13 | d1024 | ctx65k | F391 | – | succeeded |
+| cg169-b262-d1024-65x16g-u1429-a | eval11 | R30 | M | D13 | d1024 | ctx65k | F309 | K27/40941 | succeeded |
+| cg169-b262-d1024-65x4-u1429-a | eval11 | R30 | M | D13 | d1024 | ctx65k | – | K48/40941 | succeeded |
+| cg169-b262-d1024-65x4l-u1429-a | eval11 | R30 | M | D13 | d1024 | ctx65k | F79 | K48/40941 | succeeded |
 | cg169-b262-d1536-262-a | eval8 | R30 | M | D13 | d1536 | ctx262k | – | – | succeeded |
-| cg169-b262-d1536-262x16dir-u16-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K57/92447 | succeeded |
-| cg169-b262-d1536-262x16dir-u4-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K57/92435 | succeeded |
-| cg169-b262-d1536-262x16dir-u8-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K57/92439 | succeeded |
-| cg169-b262-d1536-262x16g-u128-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/121759 | succeeded |
-| cg169-b262-d1536-262x16g-u16-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/121647 | succeeded |
-| cg169-b262-d1536-262x16g-u256-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/121887 | succeeded |
-| cg169-b262-d1536-262x16g-u32-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/121663 | succeeded |
-| cg169-b262-d1536-262x16g-u4-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/121635 | succeeded |
-| cg169-b262-d1536-262x16g-u512-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/122143 | succeeded |
-| cg169-b262-d1536-262x16g-u64-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/121695 | succeeded |
-| cg169-b262-d1536-262x16g-u754-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/122385 | succeeded |
-| cg169-b262-d1536-262x16g-u754-e100-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F388 | K58/122385 | succeeded |
-| cg169-b262-d1536-262x16g-u8-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F391 | K58/121639 | succeeded |
-| cg169-b262-d1536-262x4-u128-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/121759 | succeeded |
-| cg169-b262-d1536-262x4-u16-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/121647 | succeeded |
-| cg169-b262-d1536-262x4-u256-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/121887 | succeeded |
-| cg169-b262-d1536-262x4-u32-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/121663 | succeeded |
-| cg169-b262-d1536-262x4-u4-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/121635 | succeeded |
-| cg169-b262-d1536-262x4-u512-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/122143 | succeeded |
-| cg169-b262-d1536-262x4-u64-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/121695 | succeeded |
-| cg169-b262-d1536-262x4-u754-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/122385 | succeeded |
-| cg169-b262-d1536-262x4-u754-e100-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F388 | K59/122385 | succeeded |
-| cg169-b262-d1536-262x4-u8-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K59/121639 | succeeded |
+| cg169-b262-d1536-262x16dir-u128-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K58/92559 | succeeded |
+| cg169-b262-d1536-262x16dir-u16-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K58/92447 | succeeded |
+| cg169-b262-d1536-262x16dir-u256-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K58/92687 | succeeded |
+| cg169-b262-d1536-262x16dir-u32-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K58/92463 | succeeded |
+| cg169-b262-d1536-262x16dir-u4-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K58/92435 | succeeded |
+| cg169-b262-d1536-262x16dir-u64-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K58/92495 | succeeded |
+| cg169-b262-d1536-262x16dir-u8-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K58/92439 | succeeded |
+| cg169-b262-d1536-262x16dirmean-u128-a | train54 | R33 | TM | D13 | d1536 | ctx262k | F494 | K58/92559 | succeeded |
+| cg169-b262-d1536-262x16dirmean-u64-a | train54 | R33 | TM | D13 | d1536 | ctx262k | F491 | K58/92495 | succeeded |
+| cg169-b262-d1536-262x16g-u128-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/121759 | succeeded |
+| cg169-b262-d1536-262x16g-u16-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/121647 | succeeded |
+| cg169-b262-d1536-262x16g-u256-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/121887 | succeeded |
+| cg169-b262-d1536-262x16g-u32-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/121663 | succeeded |
+| cg169-b262-d1536-262x16g-u4-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/121635 | succeeded |
+| cg169-b262-d1536-262x16g-u512-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/122143 | succeeded |
+| cg169-b262-d1536-262x16g-u64-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/121695 | succeeded |
+| cg169-b262-d1536-262x16g-u754-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/122385 | succeeded |
+| cg169-b262-d1536-262x16g-u754-e100-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F389 | K59/122385 | succeeded |
+| cg169-b262-d1536-262x16g-u8-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F392 | K59/121639 | succeeded |
+| cg169-b262-d1536-262x4-u128-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/121759 | succeeded |
+| cg169-b262-d1536-262x4-u16-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/121647 | succeeded |
+| cg169-b262-d1536-262x4-u256-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/121887 | succeeded |
+| cg169-b262-d1536-262x4-u32-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/121663 | succeeded |
+| cg169-b262-d1536-262x4-u4-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/121635 | succeeded |
+| cg169-b262-d1536-262x4-u512-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/122143 | succeeded |
+| cg169-b262-d1536-262x4-u64-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/121695 | succeeded |
+| cg169-b262-d1536-262x4-u754-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/122385 | succeeded |
+| cg169-b262-d1536-262x4-u754-e100-a | eval11 | R30 | M | D13 | d1536 | ctx262k | F389 | K60/122385 | succeeded |
+| cg169-b262-d1536-262x4-u8-a | eval11 | R30 | M | D13 | d1536 | ctx262k | – | K60/121639 | succeeded |
 | cg169-b262-d1536-65-a | eval8 | R30 | M | D13 | d1536 | ctx65k | – | – | succeeded |
-| cg169-b262-d1536-65dir-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K62/92431 | succeeded |
-| cg169-b262-d1536-65dir-u1792-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K62/92559 | succeeded |
-| cg169-b262-d1536-65dir-u2048-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K62/92815 | succeeded |
-| cg169-b262-d1536-65dir-u2304-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K62/93071 | succeeded |
-| cg169-b262-d1536-65dir-u2560-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F308 | K62/93327 | succeeded |
-| cg169-b262-d1536-65e100-a | eval11 | R30 | M | D13 | d1536 | ctx65k | F388 | – | succeeded |
+| cg169-b262-d1536-65dir-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K63/92431 | succeeded |
+| cg169-b262-d1536-65dir-u1792-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K63/92559 | succeeded |
+| cg169-b262-d1536-65dir-u2048-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K63/92815 | succeeded |
+| cg169-b262-d1536-65dir-u2304-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K63/93071 | succeeded |
+| cg169-b262-d1536-65dir-u2560-a | eval11 | R28 | M | D13 | d1536 | ctx262k | F309 | K63/93327 | succeeded |
+| cg169-b262-d1536-65e100-a | eval11 | R30 | M | D13 | d1536 | ctx65k | F389 | – | succeeded |
 | cg169-b262-d1536-65l200-a | eval8 | R30 | M | D13 | d1536 | ctx65k | F79 | – | succeeded |
-| cg169-b262-d1536-65pub-a | eval11 | R30 | M | D13 | d1536 | ctx65k | F390 | – | succeeded |
-| cg169-b262-d2048-262x16g-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F391 | K79/224916 | succeeded |
-| cg169-b262-d2048-262x16g-u32-ih-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K79/224916 | succeeded |
-| cg169-b262-d2048-262x16ih-u128-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K77/225012 | succeeded |
-| cg169-b262-d2048-262x16ih-u16-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K80/224900 | succeeded |
-| cg169-b262-d2048-262x16ih-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K80/224916 | succeeded |
-| cg169-b262-d2048-262x16ih-u64-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K77/224948 | succeeded |
-| cg169-b262-d2048-262x16ih-u8-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K80/224892 | succeeded |
-| cg169-b262-d2048-262x16q-u128-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K78/225012 | succeeded |
-| cg169-b262-d2048-262x16q-u16-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K78/224900 | succeeded |
-| cg169-b262-d2048-262x16q-u256-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K78/225140 | succeeded |
-| cg169-b262-d2048-262x16q-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K78/224916 | succeeded |
-| cg169-b262-d2048-262x16q-u64-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K78/224948 | succeeded |
-| cg169-b262-d2048-262x16q-u8-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K78/224892 | succeeded |
-| cg169-b262-d2048-262x4-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | – | K81/224916 | succeeded |
-| cg169-b262-d2048-262x4-u32-ih-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K81/224916 | succeeded |
-| cg169-b262-d2048-65dir-a | eval11 | R17 | M | D13 | d2048 | ctx262k | F308 | K85/224884 | succeeded |
-| cg169-b262-d2048-65dir-u4352-a | eval11 | R17 | M | D13 | d2048 | ctx262k | F308 | K88/225140 | succeeded |
-| cg169-b262-d2048-65dir-u4608-a | eval11 | R17 | M | D13 | d2048 | ctx262k | F308 | K88/225396 | succeeded |
-| cg169-b262-d2048-65er-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F332 | K84/224884 | succeeded |
-| cg169-b262-d2048-65ih-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F308 | K84/224884 | succeeded |
-| cg169-b262-d2048-65ih-recentn125-a | train34 | R19 | M | D13 | d2048 | ctx262k | F312 | K84/224884 | succeeded |
-| cg169-b262-d2048-65ih-recentp125-a | train34 | R19 | M | D13 | d2048 | ctx262k | F313 | K84/224884 | succeeded |
-| cg169-b262-d2048-65ih-slope0-a | eval20 | R19 | M | D13 | d2048 | ctx262k | F329 | K84/224884 | succeeded |
-| cg169-b262-d2048-65ih-slope100-a | eval20 | R19 | M | D13 | d2048 | ctx262k | F330 | K84/224884 | succeeded |
-| cg169-b262-d2048-65ih-slope300-a | eval20 | R19 | M | D13 | d2048 | ctx262k | F331 | K84/224884 | succeeded |
-| cg169-b262-d2048-65l200-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F391 | K84/224884 | succeeded |
-| cg169-b262-d2048-65pub-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F390 | K84/224884 | succeeded |
-| cg169-b262-d2048-65x16g-u512-a | eval11 | R19 | M | D13 | d2048 | ctx65k | F308 | K87/223348 | succeeded |
-| cg169-b262-d2048-65x4-u512-a | eval11 | R19 | M | D13 | d2048 | ctx65k | – | K91/223348 | succeeded |
-| cg169-b262-d2048-65x4l-u512-a | eval11 | R19 | M | D13 | d2048 | ctx65k | F79 | K91/223348 | succeeded |
+| cg169-b262-d1536-65pub-a | eval11 | R30 | M | D13 | d1536 | ctx65k | F391 | – | succeeded |
+| cg169-b262-d2048-262x16g-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F392 | K81/224916 | succeeded |
+| cg169-b262-d2048-262x16g-u32-ih-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K81/224916 | succeeded |
+| cg169-b262-d2048-262x16ih-u128-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K79/225012 | succeeded |
+| cg169-b262-d2048-262x16ih-u16-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K82/224900 | succeeded |
+| cg169-b262-d2048-262x16ih-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K82/224916 | succeeded |
+| cg169-b262-d2048-262x16ih-u64-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K79/224948 | succeeded |
+| cg169-b262-d2048-262x16ih-u8-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K82/224892 | succeeded |
+| cg169-b262-d2048-262x16ihmean-u128-a | train54 | R17 | TM | D13 | d2048 | ctx262k | F463 | K79/225012 | succeeded |
+| cg169-b262-d2048-262x16q-u128-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K80/225012 | succeeded |
+| cg169-b262-d2048-262x16q-u16-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K80/224900 | succeeded |
+| cg169-b262-d2048-262x16q-u256-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K80/225140 | succeeded |
+| cg169-b262-d2048-262x16q-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K80/224916 | succeeded |
+| cg169-b262-d2048-262x16q-u64-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K80/224948 | succeeded |
+| cg169-b262-d2048-262x16q-u8-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K80/224892 | succeeded |
+| cg169-b262-d2048-262x4-u32-a | eval11 | R19 | M | D13 | d2048 | ctx262k | – | K83/224916 | succeeded |
+| cg169-b262-d2048-262x4-u32-ih-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K83/224916 | succeeded |
+| cg169-b262-d2048-65dir-a | eval11 | R17 | M | D13 | d2048 | ctx262k | F309 | K87/224884 | succeeded |
+| cg169-b262-d2048-65dir-u4352-a | eval11 | R17 | M | D13 | d2048 | ctx262k | F309 | K90/225140 | succeeded |
+| cg169-b262-d2048-65dir-u4608-a | eval11 | R17 | M | D13 | d2048 | ctx262k | F309 | K90/225396 | succeeded |
+| cg169-b262-d2048-65er-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F333 | K86/224884 | succeeded |
+| cg169-b262-d2048-65ih-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F309 | K86/224884 | succeeded |
+| cg169-b262-d2048-65ih-recentn125-a | train34 | R19 | M | D13 | d2048 | ctx262k | F313 | K86/224884 | succeeded |
+| cg169-b262-d2048-65ih-recentp125-a | train34 | R19 | M | D13 | d2048 | ctx262k | F314 | K86/224884 | succeeded |
+| cg169-b262-d2048-65ih-slope0-a | eval20 | R19 | M | D13 | d2048 | ctx262k | F330 | K86/224884 | succeeded |
+| cg169-b262-d2048-65ih-slope100-a | eval20 | R19 | M | D13 | d2048 | ctx262k | F331 | K86/224884 | succeeded |
+| cg169-b262-d2048-65ih-slope300-a | eval20 | R19 | M | D13 | d2048 | ctx262k | F332 | K86/224884 | succeeded |
+| cg169-b262-d2048-65l200-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F392 | K86/224884 | succeeded |
+| cg169-b262-d2048-65pub-a | eval11 | R19 | M | D13 | d2048 | ctx262k | F391 | K86/224884 | succeeded |
+| cg169-b262-d2048-65x16g-u512-a | eval11 | R19 | M | D13 | d2048 | ctx65k | F309 | K89/223348 | succeeded |
+| cg169-b262-d2048-65x4-u512-a | eval11 | R19 | M | D13 | d2048 | ctx65k | – | K93/223348 | succeeded |
+| cg169-b262-d2048-65x4l-u512-a | eval11 | R19 | M | D13 | d2048 | ctx65k | F79 | K93/223348 | succeeded |
 | cg169-b262-d512-262-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | – | succeeded |
-| cg169-b262-d512-262x16g-u16-a | eval11 | R38 | M | D13 | d512 | ctx262k | F391 | K108/5283 | succeeded |
-| cg169-b262-d512-262x16g-u32-a | eval11 | R38 | M | D13 | d512 | ctx262k | F391 | K108/5299 | succeeded |
-| cg169-b262-d512-262x16g-u33-a | eval11 | R38 | M | D13 | d512 | ctx262k | F391 | K108/5300 | succeeded |
-| cg169-b262-d512-262x16g-u4-a | eval11 | R38 | M | D13 | d512 | ctx262k | F391 | K108/5271 | succeeded |
-| cg169-b262-d512-262x16g-u8-a | eval11 | R38 | M | D13 | d512 | ctx262k | F391 | K108/5275 | succeeded |
-| cg169-b262-d512-262x4-u16-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K109/5283 | succeeded |
-| cg169-b262-d512-262x4-u32-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K109/5299 | succeeded |
-| cg169-b262-d512-262x4-u33-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K109/5300 | succeeded |
-| cg169-b262-d512-262x4-u4-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K109/5271 | succeeded |
-| cg169-b262-d512-262x4-u8-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K109/5275 | succeeded |
+| cg169-b262-d512-262x16g-u16-a | eval11 | R38 | M | D13 | d512 | ctx262k | F392 | K111/5283 | succeeded |
+| cg169-b262-d512-262x16g-u32-a | eval11 | R38 | M | D13 | d512 | ctx262k | F392 | K111/5299 | succeeded |
+| cg169-b262-d512-262x16g-u33-a | eval11 | R38 | M | D13 | d512 | ctx262k | F392 | K111/5300 | succeeded |
+| cg169-b262-d512-262x16g-u4-a | eval11 | R38 | M | D13 | d512 | ctx262k | F392 | K111/5271 | succeeded |
+| cg169-b262-d512-262x16g-u8-a | eval11 | R38 | M | D13 | d512 | ctx262k | F392 | K111/5275 | succeeded |
+| cg169-b262-d512-262x4-u16-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K112/5283 | succeeded |
+| cg169-b262-d512-262x4-u32-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K112/5299 | succeeded |
+| cg169-b262-d512-262x4-u33-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K112/5300 | succeeded |
+| cg169-b262-d512-262x4-u4-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K112/5271 | succeeded |
+| cg169-b262-d512-262x4-u8-a | eval11 | R38 | M | D13 | d512 | ctx262k | – | K112/5275 | succeeded |
 | cg169-b262-d512-65-a | eval11 | R38 | M | D13 | d512 | ctx65k | – | – | succeeded |
-| cg169-b262-d512-65l200-a | eval11 | R38 | M | D13 | d512 | ctx65k | F391 | – | succeeded |
-| cg169-b262-d512-65pub-a | eval11 | R38 | M | D13 | d512 | ctx65k | F390 | – | succeeded |
+| cg169-b262-d512-65l200-a | eval11 | R38 | M | D13 | d512 | ctx65k | F392 | – | succeeded |
+| cg169-b262-d512-65pub-a | eval11 | R38 | M | D13 | d512 | ctx65k | F391 | – | succeeded |
 | cg169-b262-d768-262-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | – | succeeded |
-| cg169-b262-d768-262x16chunk-u64-a | train56 | R23 | M | D13 | d768 | ctx262k | F315 | K122/11740 | succeeded |
-| cg169-b262-d768-262x16chunkmean-u64-a | train56 | R23 | TM | D13 | d768 | ctx262k | F441 | K122/11740 | succeeded |
-| cg169-b262-d768-262x16dir-u1-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11677 | succeeded |
-| cg169-b262-d768-262x16dir-u16-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11692 | succeeded |
-| cg169-b262-d768-262x16dir-u2-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11678 | succeeded |
-| cg169-b262-d768-262x16dir-u32-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11708 | succeeded |
-| cg169-b262-d768-262x16dir-u4-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11680 | succeeded |
-| cg169-b262-d768-262x16dir-u64-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11740 | succeeded |
-| cg169-b262-d768-262x16dir-u8-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11684 | succeeded |
-| cg169-b262-d768-262x16dir-u95-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K123/11771 | succeeded |
-| cg169-b262-d768-262x16dirmean-u64-a | train54 | R23 | TM | D13 | d768 | ctx262k | F441 | K123/11740 | succeeded |
-| cg169-b262-d768-262x16g-u16-a | eval11 | R38 | M | D13 | d768 | ctx262k | F391 | K124/15319 | succeeded |
-| cg169-b262-d768-262x16g-u32-a | eval11 | R38 | M | D13 | d768 | ctx262k | F391 | K124/15335 | succeeded |
-| cg169-b262-d768-262x16g-u4-a | eval11 | R38 | M | D13 | d768 | ctx262k | F391 | K124/15307 | succeeded |
-| cg169-b262-d768-262x16g-u64-a | eval11 | R38 | M | D13 | d768 | ctx262k | F391 | K124/15367 | succeeded |
-| cg169-b262-d768-262x16g-u8-a | eval11 | R38 | M | D13 | d768 | ctx262k | F391 | K124/15311 | succeeded |
-| cg169-b262-d768-262x16g-u95-a | eval11 | R38 | M | D13 | d768 | ctx262k | F391 | K124/15398 | succeeded |
-| cg169-b262-d768-262x4-u16-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K125/15319 | succeeded |
-| cg169-b262-d768-262x4-u32-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K125/15335 | succeeded |
-| cg169-b262-d768-262x4-u4-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K125/15307 | succeeded |
-| cg169-b262-d768-262x4-u64-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K125/15367 | succeeded |
-| cg169-b262-d768-262x4-u8-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K125/15311 | succeeded |
-| cg169-b262-d768-262x4-u95-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K125/15398 | succeeded |
+| cg169-b262-d768-262x16chunk-u64-a | train56 | R23 | M | D13 | d768 | ctx262k | F316 | K125/11740 | succeeded |
+| cg169-b262-d768-262x16chunkmean-u64-a | train56 | R23 | TM | D13 | d768 | ctx262k | F445 | K125/11740 | succeeded |
+| cg169-b262-d768-262x16contrast-u64-g125-a | train58 | R27 | HC | D13 | d768 | ctx262k | F449 | K126/11740 | succeeded |
+| cg169-b262-d768-262x16contrast-u64-g150-a | train58 | R27 | HC | D13 | d768 | ctx262k | F452 | K126/11740 | succeeded |
+| cg169-b262-d768-262x16contrast-u64-g200-a | train58 | R27 | HC | D13 | d768 | ctx262k | F454 | K126/11740 | succeeded |
+| cg169-b262-d768-262x16contrast-u64-g50-a | train58 | R27 | HC | D13 | d768 | ctx262k | F447 | K126/11740 | succeeded |
+| cg169-b262-d768-262x16dir-u1-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11677 | succeeded |
+| cg169-b262-d768-262x16dir-u16-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11692 | succeeded |
+| cg169-b262-d768-262x16dir-u2-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11678 | succeeded |
+| cg169-b262-d768-262x16dir-u32-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11708 | succeeded |
+| cg169-b262-d768-262x16dir-u4-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11680 | succeeded |
+| cg169-b262-d768-262x16dir-u64-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11740 | succeeded |
+| cg169-b262-d768-262x16dir-u8-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11684 | succeeded |
+| cg169-b262-d768-262x16dir-u95-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K126/11771 | succeeded |
+| cg169-b262-d768-262x16dirmean-u64-a | train54 | R23 | TM | D13 | d768 | ctx262k | F445 | K126/11740 | succeeded |
+| cg169-b262-d768-262x16g-u16-a | eval11 | R38 | M | D13 | d768 | ctx262k | F392 | K127/15319 | succeeded |
+| cg169-b262-d768-262x16g-u32-a | eval11 | R38 | M | D13 | d768 | ctx262k | F392 | K127/15335 | succeeded |
+| cg169-b262-d768-262x16g-u4-a | eval11 | R38 | M | D13 | d768 | ctx262k | F392 | K127/15307 | succeeded |
+| cg169-b262-d768-262x16g-u64-a | eval11 | R38 | M | D13 | d768 | ctx262k | F392 | K127/15367 | succeeded |
+| cg169-b262-d768-262x16g-u8-a | eval11 | R38 | M | D13 | d768 | ctx262k | F392 | K127/15311 | succeeded |
+| cg169-b262-d768-262x16g-u95-a | eval11 | R38 | M | D13 | d768 | ctx262k | F392 | K127/15398 | succeeded |
+| cg169-b262-d768-262x16transfer-u64-cut-g100-a | train60 | R27 | HT | D13 | d768 | ctx262k | F442 | K126/11740 | running |
+| cg169-b262-d768-262x16transfer-u64-cut-g50-a | train60 | R27 | HT | D13 | d768 | ctx262k | F441 | K126/11740 | running |
+| cg169-b262-d768-262x16transfer-u64-matched-g50-a | train60 | R27 | HT | D13 | d768 | ctx262k | F443 | K126/11740 | running |
+| cg169-b262-d768-262x4-u16-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K128/15319 | succeeded |
+| cg169-b262-d768-262x4-u32-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K128/15335 | succeeded |
+| cg169-b262-d768-262x4-u4-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K128/15307 | succeeded |
+| cg169-b262-d768-262x4-u64-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K128/15367 | succeeded |
+| cg169-b262-d768-262x4-u8-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K128/15311 | succeeded |
+| cg169-b262-d768-262x4-u95-a | eval11 | R38 | M | D13 | d768 | ctx262k | – | K128/15398 | succeeded |
 | cg169-b262-d768-65-a | eval11 | R38 | M | D13 | d768 | ctx65k | – | – | succeeded |
-| cg169-b262-d768-65dir-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K168/11676 | succeeded |
-| cg169-b262-d768-65dir-u384-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K168/11804 | succeeded |
-| cg169-b262-d768-65dir-u512-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K168/11932 | succeeded |
-| cg169-b262-d768-65dir-u768-a | eval11 | R34 | M | D13 | d768 | ctx262k | F308 | K168/12188 | succeeded |
-| cg169-b262-d768-65l200-a | eval11 | R38 | M | D13 | d768 | ctx65k | F391 | – | succeeded |
-| cg169-b262-d768-65pub-a | eval11 | R38 | M | D13 | d768 | ctx65k | F390 | – | succeeded |
-| cg169-b262-q2b-tok | eval19 | R39 | M | D13 | 2B | qwen | F405 | – | succeeded |
+| cg169-b262-d768-65dir-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K172/11676 | succeeded |
+| cg169-b262-d768-65dir-u384-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K172/11804 | succeeded |
+| cg169-b262-d768-65dir-u512-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K172/11932 | succeeded |
+| cg169-b262-d768-65dir-u768-a | eval11 | R34 | M | D13 | d768 | ctx262k | F309 | K172/12188 | succeeded |
+| cg169-b262-d768-65l200-a | eval11 | R38 | M | D13 | d768 | ctx65k | F392 | – | succeeded |
+| cg169-b262-d768-65matched-u64-a | train57 | R23 | M | D13 | d768 | ctx262k | F316 | K166/11842 | succeeded |
+| cg169-b262-d768-65matchedmean-u64-a | train57 | R23 | TM | D13 | d768 | ctx262k | F456 | K166/11842 | succeeded |
+| cg169-b262-d768-65pub-a | eval11 | R38 | M | D13 | d768 | ctx65k | F391 | – | succeeded |
+| cg169-b262-q2b-tok | eval19 | R39 | M | D13 | 2B | qwen | F406 | – | succeeded |
 | cg169-b262-q35-a | eval11 | R16 | M | D13 | 35B-A3B | qwen | F09 | – | failed |
 | cg169-b262-q35-b | eval19 | R16 | M | D13 | 35B-A3B | qwen | F09 | – | succeeded |
-| cg169-bias65-d1024-65x16gr-u1024-a | bias1 | R38 | B | D02 | d1024 | ctx65k | F348 | K15/40536 | succeeded |
-| cg169-bias65-d2048-65x16gr-u512-a | bias1 | R19 | B | D02 | d2048 | ctx65k | F348 | K87/223348 | succeeded |
-| cg169-bias65-d2048-65x4-u512-a | bias1 | R19 | B | D02 | d2048 | ctx65k | F409 | K91/223348 | succeeded |
-| cg169-bias65-d768-65x4gr-u128-a | bias1 | R38 | B | D02 | d768 | ctx65k | F348 | K172/14897 | succeeded |
-| cg169-biasa65-d2048-65x16gr-u512-a | bias1 | R19 | B | D03 | d2048 | ctx65k | F340 | K87/223348 | succeeded |
-| cg169-biasa65-d2048-65x4-u512-a | bias1 | R19 | B | D03 | d2048 | ctx65k | F399 | K91/223348 | succeeded |
+| cg169-bias65-d1024-65x16gr-u1024-a | bias1 | R38 | B | D02 | d1024 | ctx65k | F349 | K15/40536 | succeeded |
+| cg169-bias65-d2048-65x16gr-u512-a | bias1 | R19 | B | D02 | d2048 | ctx65k | F349 | K89/223348 | succeeded |
+| cg169-bias65-d2048-65x4-u512-a | bias1 | R19 | B | D02 | d2048 | ctx65k | F410 | K93/223348 | succeeded |
+| cg169-bias65-d768-65x4gr-u128-a | bias1 | R38 | B | D02 | d768 | ctx65k | F349 | K176/14897 | succeeded |
+| cg169-biasa65-d2048-65x16gr-u512-a | bias1 | R19 | B | D03 | d2048 | ctx65k | F341 | K89/223348 | succeeded |
+| cg169-biasa65-d2048-65x4-u512-a | bias1 | R19 | B | D03 | d2048 | ctx65k | F400 | K93/223348 | succeeded |
 | cg169-c16-d1536-16-a | eval8 | R30 | C | D05 | d1536 | ctx16k | – | – | succeeded |
 | cg169-c16-d1536-262-a | eval8 | R30 | C | D05 | d1536 | ctx262k | – | – | succeeded |
 | cg169-c16-d1536-4-a | eval8 | R30 | C | D05 | d1536 | ctx4k | – | – | succeeded |
@@ -1390,211 +1451,230 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-c65-d1536-65-a | eval8 | R30 | C | D06 | d1536 | ctx65k | – | – | succeeded |
 | cg169-c65-q08-a | eval8 | R39 | C | D06 | 0.8B | qwen | – | – | succeeded |
 | cg169-c65-q2b-a | eval8 | R39 | C | D06 | 2B | qwen | – | – | succeeded |
-| cg169-cache65-d1024-65x16gr-u1024-a | cache3 | R38 | M | D02 | d1024 | ctx65k | F338 | K15/40536 | succeeded |
-| cg169-cache65-d1024-65x4-u1024-a | cache3 | R38 | M | D02 | d1024 | ctx65k | F26 | K42/40536 | succeeded |
-| cg169-cache65-d2048-65x16gr-u512-a | cache3 | R19 | M | D02 | d2048 | ctx65k | F338 | K87/223348 | succeeded |
-| cg169-cache65-d2048-65x4-u512-a | cache3 | R19 | M | D02 | d2048 | ctx65k | F26 | K91/223348 | succeeded |
-| cg169-cache65-d768-65x4gr-u128-a | cache1 | R38 | M | D02 | d768 | ctx65k | F338 | K172/14897 | failed |
-| cg169-cache65-d768-65x4gr-u128-b | cache2 | R38 | M | D02 | d768 | ctx65k | F338 | K172/14897 | failed |
-| cg169-cache65-d768-65x4gr-u128-c | cache3 | R38 | M | D02 | d768 | ctx65k | F338 | K172/14897 | succeeded |
-| cg169-checkbias65-d1024-65x16gr-u1024-a | bias2 | R38 | V | D02 | d1024 | ctx65k | F347 | K15/40536 | succeeded |
-| cg169-checkbias65-d2048-65x16gr-u512-a | bias2 | R19 | V | D02 | d2048 | ctx65k | F347 | K87/223348 | succeeded |
-| cg169-checkbias65-d768-65x4gr-u128-a | bias2 | R38 | V | D02 | d768 | ctx65k | F347 | K172/14897 | succeeded |
-| cg169-checkbiasc65-d1024-65x16gr-u1024-fg0 | bias6 | R38 | Y | D02 | d1024 | ctx65k | F364 | K15/40536 | succeeded |
-| cg169-checkbiasc65-d2048-65x16gr-u512-fg0 | bias6 | R19 | Y | D02 | d2048 | ctx65k | F364 | K87/223348 | succeeded |
-| cg169-checkbiasc65-d2048-65x16gr-u512-g0 | bias5 | R19 | Y | D02 | d2048 | ctx65k | F364 | K87/223348 | succeeded |
-| cg169-checkbiasc65-d768-65x4gr-u128-fg0 | bias6 | R38 | Y | D02 | d768 | ctx65k | F364 | K172/14897 | succeeded |
-| cg169-checkbiasc65-d768-65x4gr-u128-g0 | bias5 | R38 | Y | D02 | d768 | ctx65k | F364 | K172/14897 | failed |
-| cg169-checkcache-d2048-16gr-u512-a | cache4 | R19 | K | D02 | d2048 | ctx65k | F347 | K87/223348 | succeeded |
-| cg169-checkcache-d768-4gr-u128-a | cache4 | R38 | K | D02 | d768 | ctx65k | F347 | K172/14897 | succeeded |
-| cg169-cond65-d1024-65x16gr-u1024-a | bias3 | R38 | D | D02 | d1024 | ctx65k | F348 | K15/40536 | succeeded |
-| cg169-cond65-d1024-65x16gr-u1024-fg0 | bias6 | R38 | D | D02 | d1024 | ctx65k | F349 | K15/40536 | succeeded |
-| cg169-cond65-d1024-65x16gr-u1024-g0 | bias4 | R38 | D | D02 | d1024 | ctx65k | F349 | K15/40536 | succeeded |
-| cg169-cond65-d1024-65x16gr-u1024-g4 | bias4 | R38 | D | D02 | d1024 | ctx65k | F361 | K15/40536 | succeeded |
-| cg169-cond65-d1024-65x16gr-u1024-t32 | bias4 | R38 | D | D02 | d1024 | ctx65k | F362 | K15/40536 | succeeded |
-| cg169-cond65-d1024-65x16gr-u1024-t8 | bias4 | R38 | D | D02 | d1024 | ctx65k | F363 | K15/40536 | succeeded |
-| cg169-cond65-d1024-65x16gr-u1024-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F351 | K15/40536 | succeeded |
-| cg169-cond65-d1024-65x16gr-u128-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F351 | K24/39640 | succeeded |
-| cg169-cond65-d1024-65x16gr-u256-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F351 | K15/39768 | succeeded |
-| cg169-cond65-d1024-65x16gr-u512-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F351 | K15/40024 | succeeded |
-| cg169-cond65-d1024-65x16gsr-u1429-tok | bias6 | R38 | D | D02 | d1024 | ctx65k | F351 | K27/40941 | succeeded |
-| cg169-cond65-d1024-65x4s-u1429-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F412 | K47/40941 | succeeded |
-| cg169-cond65-d2048-65x16g-u1024-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K84/223860 | succeeded |
-| cg169-cond65-d2048-65x16g-u2048-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K84/224884 | succeeded |
-| cg169-cond65-d2048-65x16g-u512-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K87/223348 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u1024-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K82/221812 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u1850-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K82/222638 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u2048-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K82/222836 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u2362-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K85/223150 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u3072-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K85/223860 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u3386-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K85/224174 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u4096-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K85/224884 | succeeded |
-| cg169-cond65-d2048-65x16gd4k-u512-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F322 | K82/221300 | succeeded |
-| cg169-cond65-d2048-65x16gr-u1024-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F351 | K84/223860 | succeeded |
-| cg169-cond65-d2048-65x16gr-u128-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F351 | K87/222964 | succeeded |
-| cg169-cond65-d2048-65x16gr-u2048-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F351 | K84/224884 | succeeded |
-| cg169-cond65-d2048-65x16gr-u256-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F351 | K87/223092 | succeeded |
-| cg169-cond65-d2048-65x16gr-u512-a | bias4 | R19 | D | D02 | d2048 | ctx65k | F348 | K87/223348 | succeeded |
-| cg169-cond65-d2048-65x16gr-u512-fg0 | bias6 | R19 | D | D02 | d2048 | ctx65k | F349 | K87/223348 | succeeded |
-| cg169-cond65-d2048-65x16gr-u512-g0 | bias4 | R19 | D | D02 | d2048 | ctx65k | F349 | K87/223348 | succeeded |
-| cg169-cond65-d2048-65x16gr-u512-tok | bias6 | R19 | D | D02 | d2048 | ctx65k | F351 | K87/223348 | succeeded |
-| cg169-cond65-d2048-65x4-u1024-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F411 | K90/223860 | succeeded |
-| cg169-cond65-d2048-65x4-u2048-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F411 | K90/224884 | succeeded |
-| cg169-cond65-d2048-65x4-u512-a | bias4 | R19 | D | D02 | d2048 | ctx65k | F409 | K91/223348 | succeeded |
-| cg169-cond65-d2048-65x4-u512-fg0 | bias6 | R19 | D | D02 | d2048 | ctx65k | F410 | K91/223348 | succeeded |
-| cg169-cond65-d2048-65x4-u512-g0 | bias4 | R19 | D | D02 | d2048 | ctx65k | F410 | K91/223348 | succeeded |
-| cg169-cond65-d2048-65x4-u512-tok | bias6 | R19 | D | D02 | d2048 | ctx65k | F412 | K91/223348 | succeeded |
-| cg169-cond65-d768-65x16gr-u128-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F351 | K146/14897 | succeeded |
-| cg169-cond65-d768-65x16gr-u256-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F351 | K162/15025 | succeeded |
-| cg169-cond65-d768-65x16gr-u512-ent25 | bias9 | R38 | D | D02 | d768 | ctx65k | F350 | K165/15281 | succeeded |
-| cg169-cond65-d768-65x16gr-u512-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F351 | K165/15281 | succeeded |
-| cg169-cond65-d768-65x16gr-u534-tok | bias6 | R38 | D | D02 | d768 | ctx65k | F351 | K165/15303 | succeeded |
-| cg169-cond65-d768-65x4-u534-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F412 | K183/15303 | succeeded |
-| cg169-cond65-d768-65x4gr-u128-a | bias3 | R38 | D | D02 | d768 | ctx65k | F348 | K172/14897 | succeeded |
-| cg169-cond65-d768-65x4gr-u128-fg0 | bias6 | R38 | D | D02 | d768 | ctx65k | F349 | K172/14897 | succeeded |
-| cg169-cond65-d768-65x4gr-u128-g0 | bias4 | R38 | D | D02 | d768 | ctx65k | F349 | K172/14897 | succeeded |
-| cg169-cond65-d768-65x4gr-u128-g4 | bias4 | R38 | D | D02 | d768 | ctx65k | F361 | K172/14897 | succeeded |
-| cg169-cond65-d768-65x4gr-u128-t32 | bias4 | R38 | D | D02 | d768 | ctx65k | F362 | K172/14897 | succeeded |
-| cg169-cond65-d768-65x4gr-u128-t8 | bias4 | R38 | D | D02 | d768 | ctx65k | F363 | K172/14897 | succeeded |
-| cg169-condb262-d1536-262x4-u256-a | eval19 | R32 | D | D13 | d1536 | ctx262k | F404 | K59/121887 | succeeded |
-| cg169-condb262-d2048-65ih-a | eval19 | R20 | D | D13 | d2048 | ctx262k | F320 | K84/224884 | succeeded |
-| cg169-condcrossbooks262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D07 | d2048 | ctx262k | F98 | K77/225012 | succeeded |
-| cg169-condcrossbooks262-d2048-65dir-tok | train54 | R17 | D | D07 | d2048 | ctx262k | F316 | K85/224884 | succeeded |
-| cg169-condcrossbooks262-d2048-65ih-tok | train34 | R19 | D | D07 | d2048 | ctx262k | F318 | K84/224884 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16g-u1024-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K84/223860 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16g-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K84/224884 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16g-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K87/223348 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u1850-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K82/222638 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K82/222836 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u2362-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K85/223150 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u3072-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K85/223860 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u3386-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K85/224174 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u4096-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K85/224884 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u4352-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/225140 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u4608-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/225396 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u4864-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/225652 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K82/221300 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u5120-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/225908 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u5376-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/226164 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u5632-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/226420 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u5888-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/226676 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4k-u6144-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F319 | K88/226932 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D08 | d2048 | ctx65k | F444 | K85/224884 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gr-u1024-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F342 | K84/223860 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gr-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F342 | K84/224884 | succeeded |
-| cg169-condcrossbooks65-d2048-65x16gr-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F342 | K87/223348 | succeeded |
-| cg169-condcrossbooks65-d2048-65x4-u1024-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F403 | K90/223860 | succeeded |
-| cg169-condcrossbooks65-d2048-65x4-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F403 | K90/224884 | succeeded |
-| cg169-condcrossbooks65-d2048-65x4-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F403 | K91/223348 | succeeded |
-| cg169-condfresh262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D09 | d2048 | ctx262k | F99 | K77/225012 | succeeded |
-| cg169-condfresh262-d2048-65ih-tok | train51 | R17 | D | D09 | d2048 | ctx262k | F327 | K84/224884 | succeeded |
-| cg169-condfresh65-d2048-65x16gd4k-u4096-tok | train51 | R17 | D | D10 | d2048 | ctx65k | F328 | K85/224884 | succeeded |
-| cg169-condfresh65-d2048-65x16gd4k-u5120-tok | train56 | R17 | D | D10 | d2048 | ctx65k | F328 | K88/225908 | running |
-| cg169-condfresh65-d2048-65x16gd4k-u5632-tok | train56 | R17 | D | D10 | d2048 | ctx65k | F328 | K88/226420 | running |
-| cg169-condfresh65-d2048-65x16gd4k-u6144-tok | train56 | R17 | D | D10 | d2048 | ctx65k | F328 | K88/226932 | succeeded |
-| cg169-condfresh65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D10 | d2048 | ctx65k | F447 | K85/224884 | succeeded |
-| cg169-condfresh65-d2048-65x16gd4kmean-u5120-tok | train56 | R17 | TM | D10 | d2048 | ctx65k | F452 | K88/225908 | running |
-| cg169-condfresh65-d2048-65x16gd4kmean-u6144-tok | train56 | R17 | TM | D10 | d2048 | ctx65k | F457 | K88/226932 | running |
-| cg169-condh65-d1024-65x16gsr-u1429-tok | bias7 | R38 | D | D12 | d1024 | ctx65k | F344 | K27/40941 | succeeded |
-| cg169-condh65-d1024-65x4s-u1429-tok | bias7 | R38 | D | D12 | d1024 | ctx65k | F407 | K47/40941 | succeeded |
-| cg169-condh65-d2048-65x16gr-u1024-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F344 | K84/223860 | succeeded |
-| cg169-condh65-d2048-65x16gr-u128-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F344 | K87/222964 | succeeded |
-| cg169-condh65-d2048-65x16gr-u2048-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F344 | K84/224884 | succeeded |
-| cg169-condh65-d2048-65x16gr-u512-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F344 | K87/223348 | succeeded |
-| cg169-condh65-d2048-65x4-u512-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F407 | K91/223348 | succeeded |
-| cg169-condh65-d768-65x16gr-u534-tok | bias7 | R38 | D | D12 | d768 | ctx65k | F344 | K165/15303 | succeeded |
-| cg169-condh65-d768-65x4-u534-tok | bias7 | R38 | D | D12 | d768 | ctx65k | F407 | K183/15303 | succeeded |
-| cg169-condnewbooks262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D14 | d2048 | ctx262k | F98 | K77/225012 | succeeded |
-| cg169-condnewbooks262-d2048-65ih-tok | train51 | R17 | D | D14 | d2048 | ctx262k | F318 | K84/224884 | succeeded |
-| cg169-condnewbooks65-d2048-65x16gd4k-u4096-tok | train51 | R17 | D | D15 | d2048 | ctx65k | F319 | K85/224884 | succeeded |
-| cg169-condnewbooks65-d2048-65x16gd4k-u5120-tok | train56 | R17 | D | D15 | d2048 | ctx65k | F319 | K88/225908 | running |
-| cg169-condnewbooks65-d2048-65x16gd4k-u5632-tok | train56 | R17 | D | D15 | d2048 | ctx65k | F319 | K88/226420 | running |
-| cg169-condnewbooks65-d2048-65x16gd4k-u6144-tok | train56 | R17 | D | D15 | d2048 | ctx65k | F319 | K88/226932 | succeeded |
-| cg169-condnewbooks65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D15 | d2048 | ctx65k | F444 | K85/224884 | succeeded |
-| cg169-condnewbooks65-d2048-65x16gd4kmean-u5120-tok | train56 | R17 | TM | D15 | d2048 | ctx65k | F449 | K88/225908 | running |
-| cg169-condnewbooks65-d2048-65x16gd4kmean-u6144-tok | train56 | R17 | TM | D15 | d2048 | ctx65k | F454 | K88/226932 | running |
-| cg169-condp65-d1024-65x16gsr-u1429-tok | bias7 | R38 | D | D19 | d1024 | ctx65k | F382 | K27/40941 | succeeded |
-| cg169-condp65-d1024-65x4s-u1429-tok | bias7 | R38 | D | D19 | d1024 | ctx65k | F433 | K47/40941 | succeeded |
-| cg169-condp65-d2048-65x16gr-u1024-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F382 | K84/223860 | succeeded |
-| cg169-condp65-d2048-65x16gr-u128-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F382 | K87/222964 | succeeded |
-| cg169-condp65-d2048-65x16gr-u2048-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F382 | K84/224884 | succeeded |
-| cg169-condp65-d2048-65x16gr-u512-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F382 | K87/223348 | succeeded |
-| cg169-condp65-d2048-65x4-u512-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F433 | K91/223348 | succeeded |
-| cg169-condp65-d768-65x16gr-u534-tok | bias7 | R38 | D | D19 | d768 | ctx65k | F382 | K165/15303 | succeeded |
-| cg169-condp65-d768-65x4-u534-tok | bias7 | R38 | D | D19 | d768 | ctx65k | F433 | K183/15303 | succeeded |
-| cg169-condproject262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D20 | d2048 | ctx262k | F99 | K77/225012 | succeeded |
-| cg169-condproject262-d2048-65dir-tok | train54 | R17 | D | D20 | d2048 | ctx262k | F324 | K85/224884 | succeeded |
-| cg169-condproject262-d2048-65ih-tok | train34 | R19 | D | D20 | d2048 | ctx262k | F327 | K84/224884 | succeeded |
-| cg169-condproject65-d2048-65x16g-u1024-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K84/223860 | succeeded |
-| cg169-condproject65-d2048-65x16g-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K84/224884 | succeeded |
-| cg169-condproject65-d2048-65x16g-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K87/223348 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u1850-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K82/222638 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K82/222836 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u2362-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K85/223150 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u3072-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K85/223860 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u3386-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K85/224174 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u4096-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K85/224884 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u4352-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/225140 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u4608-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/225396 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u4864-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/225652 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K82/221300 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u5120-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/225908 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u5376-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/226164 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u5632-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/226420 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u5888-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/226676 | succeeded |
-| cg169-condproject65-d2048-65x16gd4k-u6144-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F328 | K88/226932 | succeeded |
-| cg169-condproject65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D21 | d2048 | ctx65k | F447 | K85/224884 | succeeded |
-| cg169-condproject65-d2048-65x16gr-u1024-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F385 | K84/223860 | succeeded |
-| cg169-condproject65-d2048-65x16gr-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F385 | K84/224884 | succeeded |
-| cg169-condproject65-d2048-65x16gr-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F385 | K87/223348 | succeeded |
-| cg169-condproject65-d2048-65x4-u1024-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F435 | K90/223860 | succeeded |
-| cg169-condproject65-d2048-65x4-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F435 | K90/224884 | succeeded |
-| cg169-condproject65-d2048-65x4-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F435 | K91/223348 | succeeded |
-| cg169-condrb262-d2048-65ih-a | eval19 | R20 | D | D22 | d2048 | ctx262k | F318 | K84/224884 | succeeded |
-| cg169-cost-d2048-65x16gr-u512-a | train25 | R19 | W | D02 | d2048 | ctx65k | F334 | K87/223348 | succeeded |
-| cg169-crossbooks262-d1024-262x16dir-u64-a | train54 | R27 | M | D07 | d1024 | ctx262k | F314 | K05/31128 | succeeded |
-| cg169-crossbooks262-d1024-262x16dirmean-u64-a | train54 | R27 | TM | D07 | d1024 | ctx262k | F461 | K05/31128 | succeeded |
-| cg169-crossbooks262-d1024-65dir-a | train54 | R27 | M | D07 | d1024 | ctx262k | F314 | K37/31064 | succeeded |
-| cg169-crossbooks262-d1024-65dir-u768-a | train54 | R27 | M | D07 | d1024 | ctx262k | F314 | K37/31320 | succeeded |
-| cg169-crossbooks262-d2048-262x16ih-u128-a | eval11 | R19 | M | D07 | d2048 | ctx262k | F308 | K77/225012 | succeeded |
-| cg169-crossbooks262-d2048-262x16ih-u32-a | eval11 | R19 | M | D07 | d2048 | ctx262k | F308 | K80/224916 | succeeded |
-| cg169-crossbooks262-d768-262x16chunk-u64-a | train56 | R23 | M | D07 | d768 | ctx262k | F314 | K122/11740 | running |
-| cg169-crossbooks262-d768-262x16chunkmean-u64-a | train56 | R23 | TM | D07 | d768 | ctx262k | F440 | K122/11740 | running |
-| cg169-crossbooks262-d768-262x16dir-u64-a | train54 | R23 | M | D07 | d768 | ctx262k | F314 | K123/11740 | succeeded |
-| cg169-crossbooks262-d768-262x16dirmean-u64-a | train54 | R23 | TM | D07 | d768 | ctx262k | F440 | K123/11740 | succeeded |
-| cg169-crossbooks262-d768-65dir-a | train54 | R23 | M | D07 | d768 | ctx262k | F314 | K168/11676 | succeeded |
-| cg169-crossbooks262-d768-65dir-u384-a | train54 | R23 | M | D07 | d768 | ctx262k | F314 | K168/11804 | succeeded |
-| cg169-crossbooks262-d768-65dir-u512-a | train54 | R23 | M | D07 | d768 | ctx262k | F314 | K168/11932 | succeeded |
-| cg169-crossbooks262-q08-tok | eval19 | R39 | M | D07 | 0.8B | qwen | F400 | – | succeeded |
-| cg169-crossbooks262-q2b-tok | eval19 | R39 | M | D07 | 2B | qwen | F401 | – | succeeded |
-| cg169-crossbooks262-q35-tok | eval19 | R16 | M | D07 | 35B-A3B | qwen | F400 | – | succeeded |
-| cg169-crossbooks65-q2b-tok | eval19 | R39 | M | D08 | 2B | qwen | F402 | – | succeeded |
+| cg169-cache65-d1024-65x16gr-u1024-a | cache3 | R38 | M | D02 | d1024 | ctx65k | F339 | K15/40536 | succeeded |
+| cg169-cache65-d1024-65x4-u1024-a | cache3 | R38 | M | D02 | d1024 | ctx65k | F26 | K43/40536 | succeeded |
+| cg169-cache65-d2048-65x16gr-u512-a | cache3 | R19 | M | D02 | d2048 | ctx65k | F339 | K89/223348 | succeeded |
+| cg169-cache65-d2048-65x4-u512-a | cache3 | R19 | M | D02 | d2048 | ctx65k | F26 | K93/223348 | succeeded |
+| cg169-cache65-d768-65x4gr-u128-a | cache1 | R38 | M | D02 | d768 | ctx65k | F339 | K176/14897 | failed |
+| cg169-cache65-d768-65x4gr-u128-b | cache2 | R38 | M | D02 | d768 | ctx65k | F339 | K176/14897 | failed |
+| cg169-cache65-d768-65x4gr-u128-c | cache3 | R38 | M | D02 | d768 | ctx65k | F339 | K176/14897 | succeeded |
+| cg169-checkbias65-d1024-65x16gr-u1024-a | bias2 | R38 | V | D02 | d1024 | ctx65k | F348 | K15/40536 | succeeded |
+| cg169-checkbias65-d2048-65x16gr-u512-a | bias2 | R19 | V | D02 | d2048 | ctx65k | F348 | K89/223348 | succeeded |
+| cg169-checkbias65-d768-65x4gr-u128-a | bias2 | R38 | V | D02 | d768 | ctx65k | F348 | K176/14897 | succeeded |
+| cg169-checkbiasc65-d1024-65x16gr-u1024-fg0 | bias6 | R38 | Y | D02 | d1024 | ctx65k | F365 | K15/40536 | succeeded |
+| cg169-checkbiasc65-d2048-65x16gr-u512-fg0 | bias6 | R19 | Y | D02 | d2048 | ctx65k | F365 | K89/223348 | succeeded |
+| cg169-checkbiasc65-d2048-65x16gr-u512-g0 | bias5 | R19 | Y | D02 | d2048 | ctx65k | F365 | K89/223348 | succeeded |
+| cg169-checkbiasc65-d768-65x4gr-u128-fg0 | bias6 | R38 | Y | D02 | d768 | ctx65k | F365 | K176/14897 | succeeded |
+| cg169-checkbiasc65-d768-65x4gr-u128-g0 | bias5 | R38 | Y | D02 | d768 | ctx65k | F365 | K176/14897 | failed |
+| cg169-checkcache-d2048-16gr-u512-a | cache4 | R19 | K | D02 | d2048 | ctx65k | F348 | K89/223348 | succeeded |
+| cg169-checkcache-d768-4gr-u128-a | cache4 | R38 | K | D02 | d768 | ctx65k | F348 | K176/14897 | succeeded |
+| cg169-cond65-d1024-65x16gr-u1024-a | bias3 | R38 | D | D02 | d1024 | ctx65k | F349 | K15/40536 | succeeded |
+| cg169-cond65-d1024-65x16gr-u1024-fg0 | bias6 | R38 | D | D02 | d1024 | ctx65k | F350 | K15/40536 | succeeded |
+| cg169-cond65-d1024-65x16gr-u1024-g0 | bias4 | R38 | D | D02 | d1024 | ctx65k | F350 | K15/40536 | succeeded |
+| cg169-cond65-d1024-65x16gr-u1024-g4 | bias4 | R38 | D | D02 | d1024 | ctx65k | F362 | K15/40536 | succeeded |
+| cg169-cond65-d1024-65x16gr-u1024-t32 | bias4 | R38 | D | D02 | d1024 | ctx65k | F363 | K15/40536 | succeeded |
+| cg169-cond65-d1024-65x16gr-u1024-t8 | bias4 | R38 | D | D02 | d1024 | ctx65k | F364 | K15/40536 | succeeded |
+| cg169-cond65-d1024-65x16gr-u1024-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F352 | K15/40536 | succeeded |
+| cg169-cond65-d1024-65x16gr-u128-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F352 | K24/39640 | succeeded |
+| cg169-cond65-d1024-65x16gr-u256-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F352 | K15/39768 | succeeded |
+| cg169-cond65-d1024-65x16gr-u512-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F352 | K15/40024 | succeeded |
+| cg169-cond65-d1024-65x16gsr-u1429-tok | bias6 | R38 | D | D02 | d1024 | ctx65k | F352 | K27/40941 | succeeded |
+| cg169-cond65-d1024-65x4s-u1429-tok | bias7 | R38 | D | D02 | d1024 | ctx65k | F413 | K48/40941 | succeeded |
+| cg169-cond65-d2048-65x16g-u1024-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K86/223860 | succeeded |
+| cg169-cond65-d2048-65x16g-u2048-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K86/224884 | succeeded |
+| cg169-cond65-d2048-65x16g-u512-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K89/223348 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u1024-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K84/221812 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u1850-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K84/222638 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u2048-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K84/222836 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u2362-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K87/223150 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u3072-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K87/223860 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u3386-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K87/224174 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u4096-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K87/224884 | succeeded |
+| cg169-cond65-d2048-65x16gd4k-u512-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F323 | K84/221300 | succeeded |
+| cg169-cond65-d2048-65x16gr-u1024-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F352 | K86/223860 | succeeded |
+| cg169-cond65-d2048-65x16gr-u128-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F352 | K89/222964 | succeeded |
+| cg169-cond65-d2048-65x16gr-u2048-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F352 | K86/224884 | succeeded |
+| cg169-cond65-d2048-65x16gr-u256-tok | bias7 | R19 | D | D02 | d2048 | ctx65k | F352 | K89/223092 | succeeded |
+| cg169-cond65-d2048-65x16gr-u512-a | bias4 | R19 | D | D02 | d2048 | ctx65k | F349 | K89/223348 | succeeded |
+| cg169-cond65-d2048-65x16gr-u512-fg0 | bias6 | R19 | D | D02 | d2048 | ctx65k | F350 | K89/223348 | succeeded |
+| cg169-cond65-d2048-65x16gr-u512-g0 | bias4 | R19 | D | D02 | d2048 | ctx65k | F350 | K89/223348 | succeeded |
+| cg169-cond65-d2048-65x16gr-u512-tok | bias6 | R19 | D | D02 | d2048 | ctx65k | F352 | K89/223348 | succeeded |
+| cg169-cond65-d2048-65x4-u1024-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F412 | K92/223860 | succeeded |
+| cg169-cond65-d2048-65x4-u2048-tok | train34 | R19 | D | D02 | d2048 | ctx65k | F412 | K92/224884 | succeeded |
+| cg169-cond65-d2048-65x4-u512-a | bias4 | R19 | D | D02 | d2048 | ctx65k | F410 | K93/223348 | succeeded |
+| cg169-cond65-d2048-65x4-u512-fg0 | bias6 | R19 | D | D02 | d2048 | ctx65k | F411 | K93/223348 | succeeded |
+| cg169-cond65-d2048-65x4-u512-g0 | bias4 | R19 | D | D02 | d2048 | ctx65k | F411 | K93/223348 | succeeded |
+| cg169-cond65-d2048-65x4-u512-tok | bias6 | R19 | D | D02 | d2048 | ctx65k | F413 | K93/223348 | succeeded |
+| cg169-cond65-d768-65x16gr-u128-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F352 | K149/14897 | succeeded |
+| cg169-cond65-d768-65x16gr-u256-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F352 | K165/15025 | succeeded |
+| cg169-cond65-d768-65x16gr-u512-ent25 | bias9 | R38 | D | D02 | d768 | ctx65k | F351 | K169/15281 | succeeded |
+| cg169-cond65-d768-65x16gr-u512-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F352 | K169/15281 | succeeded |
+| cg169-cond65-d768-65x16gr-u534-tok | bias6 | R38 | D | D02 | d768 | ctx65k | F352 | K169/15303 | succeeded |
+| cg169-cond65-d768-65x4-u534-tok | bias7 | R38 | D | D02 | d768 | ctx65k | F413 | K187/15303 | succeeded |
+| cg169-cond65-d768-65x4gr-u128-a | bias3 | R38 | D | D02 | d768 | ctx65k | F349 | K176/14897 | succeeded |
+| cg169-cond65-d768-65x4gr-u128-fg0 | bias6 | R38 | D | D02 | d768 | ctx65k | F350 | K176/14897 | succeeded |
+| cg169-cond65-d768-65x4gr-u128-g0 | bias4 | R38 | D | D02 | d768 | ctx65k | F350 | K176/14897 | succeeded |
+| cg169-cond65-d768-65x4gr-u128-g4 | bias4 | R38 | D | D02 | d768 | ctx65k | F362 | K176/14897 | succeeded |
+| cg169-cond65-d768-65x4gr-u128-t32 | bias4 | R38 | D | D02 | d768 | ctx65k | F363 | K176/14897 | succeeded |
+| cg169-cond65-d768-65x4gr-u128-t8 | bias4 | R38 | D | D02 | d768 | ctx65k | F364 | K176/14897 | succeeded |
+| cg169-condb262-d1536-262x4-u256-a | eval19 | R32 | D | D13 | d1536 | ctx262k | F405 | K60/121887 | succeeded |
+| cg169-condb262-d2048-65ih-a | eval19 | R20 | D | D13 | d2048 | ctx262k | F321 | K86/224884 | succeeded |
+| cg169-condcrossbooks262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D07 | d2048 | ctx262k | F98 | K79/225012 | succeeded |
+| cg169-condcrossbooks262-d2048-65dir-tok | train54 | R17 | D | D07 | d2048 | ctx262k | F317 | K87/224884 | succeeded |
+| cg169-condcrossbooks262-d2048-65ih-tok | train34 | R19 | D | D07 | d2048 | ctx262k | F319 | K86/224884 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16g-u1024-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K86/223860 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16g-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K86/224884 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16g-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K89/223348 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u1850-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K84/222638 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K84/222836 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u2362-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K87/223150 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u3072-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K87/223860 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u3386-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K87/224174 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u4096-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K87/224884 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u4352-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/225140 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u4608-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/225396 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u4864-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/225652 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K84/221300 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u5120-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/225908 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u5376-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/226164 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u5632-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/226420 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u5888-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/226676 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4k-u6144-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F320 | K90/226932 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D08 | d2048 | ctx65k | F459 | K87/224884 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gr-u1024-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F343 | K86/223860 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gr-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F343 | K86/224884 | succeeded |
+| cg169-condcrossbooks65-d2048-65x16gr-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F343 | K89/223348 | succeeded |
+| cg169-condcrossbooks65-d2048-65x4-u1024-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F404 | K92/223860 | succeeded |
+| cg169-condcrossbooks65-d2048-65x4-u2048-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F404 | K92/224884 | succeeded |
+| cg169-condcrossbooks65-d2048-65x4-u512-tok | train34 | R19 | D | D08 | d2048 | ctx65k | F404 | K93/223348 | succeeded |
+| cg169-condfresh262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D09 | d2048 | ctx262k | F99 | K79/225012 | succeeded |
+| cg169-condfresh262-d2048-65dir-tok | train54 | R17 | D | D09 | d2048 | ctx262k | F325 | K87/224884 | succeeded |
+| cg169-condfresh262-d2048-65ih-tok | train51 | R17 | D | D09 | d2048 | ctx262k | F328 | K86/224884 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4k-u4096-tok | train51 | R17 | D | D10 | d2048 | ctx65k | F329 | K87/224884 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4k-u4608-tok | train56 | R17 | D | D10 | d2048 | ctx65k | F329 | K90/225396 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4k-u5120-tok | train56 | R17 | D | D10 | d2048 | ctx65k | F329 | K90/225908 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4k-u5632-tok | train56 | R17 | D | D10 | d2048 | ctx65k | F329 | K90/226420 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4k-u6144-tok | train56 | R17 | D | D10 | d2048 | ctx65k | F329 | K90/226932 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D10 | d2048 | ctx65k | F462 | K87/224884 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4kmean-u5120-tok | train56 | R17 | TM | D10 | d2048 | ctx65k | F469 | K90/225908 | succeeded |
+| cg169-condfresh65-d2048-65x16gd4kmean-u6144-tok | train56 | R17 | TM | D10 | d2048 | ctx65k | F475 | K90/226932 | succeeded |
+| cg169-condh65-d1024-65x16gsr-u1429-tok | bias7 | R38 | D | D12 | d1024 | ctx65k | F345 | K27/40941 | succeeded |
+| cg169-condh65-d1024-65x4s-u1429-tok | bias7 | R38 | D | D12 | d1024 | ctx65k | F408 | K48/40941 | succeeded |
+| cg169-condh65-d2048-65x16gr-u1024-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F345 | K86/223860 | succeeded |
+| cg169-condh65-d2048-65x16gr-u128-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F345 | K89/222964 | succeeded |
+| cg169-condh65-d2048-65x16gr-u2048-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F345 | K86/224884 | succeeded |
+| cg169-condh65-d2048-65x16gr-u512-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F345 | K89/223348 | succeeded |
+| cg169-condh65-d2048-65x4-u512-tok | bias7 | R19 | D | D12 | d2048 | ctx65k | F408 | K93/223348 | succeeded |
+| cg169-condh65-d768-65x16gr-u534-tok | bias7 | R38 | D | D12 | d768 | ctx65k | F345 | K169/15303 | succeeded |
+| cg169-condh65-d768-65x4-u534-tok | bias7 | R38 | D | D12 | d768 | ctx65k | F408 | K187/15303 | succeeded |
+| cg169-condnewbooks262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D14 | d2048 | ctx262k | F98 | K79/225012 | succeeded |
+| cg169-condnewbooks262-d2048-65dir-tok | train54 | R17 | D | D14 | d2048 | ctx262k | F317 | K87/224884 | succeeded |
+| cg169-condnewbooks262-d2048-65ih-tok | train51 | R17 | D | D14 | d2048 | ctx262k | F319 | K86/224884 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4k-u4096-tok | train51 | R17 | D | D15 | d2048 | ctx65k | F320 | K87/224884 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4k-u4608-tok | train56 | R17 | D | D15 | d2048 | ctx65k | F320 | K90/225396 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4k-u5120-tok | train56 | R17 | D | D15 | d2048 | ctx65k | F320 | K90/225908 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4k-u5632-tok | train56 | R17 | D | D15 | d2048 | ctx65k | F320 | K90/226420 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4k-u6144-tok | train56 | R17 | D | D15 | d2048 | ctx65k | F320 | K90/226932 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D15 | d2048 | ctx65k | F459 | K87/224884 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4kmean-u5120-tok | train56 | R17 | TM | D15 | d2048 | ctx65k | F466 | K90/225908 | succeeded |
+| cg169-condnewbooks65-d2048-65x16gd4kmean-u6144-tok | train56 | R17 | TM | D15 | d2048 | ctx65k | F472 | K90/226932 | succeeded |
+| cg169-condp65-d1024-65x16gsr-u1429-tok | bias7 | R38 | D | D19 | d1024 | ctx65k | F383 | K27/40941 | succeeded |
+| cg169-condp65-d1024-65x4s-u1429-tok | bias7 | R38 | D | D19 | d1024 | ctx65k | F434 | K48/40941 | succeeded |
+| cg169-condp65-d2048-65x16gr-u1024-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F383 | K86/223860 | succeeded |
+| cg169-condp65-d2048-65x16gr-u128-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F383 | K89/222964 | succeeded |
+| cg169-condp65-d2048-65x16gr-u2048-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F383 | K86/224884 | succeeded |
+| cg169-condp65-d2048-65x16gr-u512-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F383 | K89/223348 | succeeded |
+| cg169-condp65-d2048-65x4-u512-tok | bias7 | R19 | D | D19 | d2048 | ctx65k | F434 | K93/223348 | succeeded |
+| cg169-condp65-d768-65x16gr-u534-tok | bias7 | R38 | D | D19 | d768 | ctx65k | F383 | K169/15303 | succeeded |
+| cg169-condp65-d768-65x4-u534-tok | bias7 | R38 | D | D19 | d768 | ctx65k | F434 | K187/15303 | succeeded |
+| cg169-condproject262-d2048-262x16ih-u128-all62-tok | train51 | R17 | Z | D20 | d2048 | ctx262k | F99 | K79/225012 | succeeded |
+| cg169-condproject262-d2048-65dir-tok | train54 | R17 | D | D20 | d2048 | ctx262k | F325 | K87/224884 | succeeded |
+| cg169-condproject262-d2048-65ih-tok | train34 | R19 | D | D20 | d2048 | ctx262k | F328 | K86/224884 | succeeded |
+| cg169-condproject65-d2048-65x16g-u1024-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K86/223860 | succeeded |
+| cg169-condproject65-d2048-65x16g-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K86/224884 | succeeded |
+| cg169-condproject65-d2048-65x16g-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K89/223348 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u1850-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K84/222638 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K84/222836 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u2362-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K87/223150 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u3072-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K87/223860 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u3386-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K87/224174 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u4096-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K87/224884 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u4352-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/225140 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u4608-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/225396 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u4864-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/225652 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K84/221300 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u5120-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/225908 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u5376-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/226164 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u5632-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/226420 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u5888-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/226676 | succeeded |
+| cg169-condproject65-d2048-65x16gd4k-u6144-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F329 | K90/226932 | succeeded |
+| cg169-condproject65-d2048-65x16gd4kmean-u4096-tok | train51 | R17 | TM | D21 | d2048 | ctx65k | F462 | K87/224884 | succeeded |
+| cg169-condproject65-d2048-65x16gr-u1024-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F386 | K86/223860 | succeeded |
+| cg169-condproject65-d2048-65x16gr-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F386 | K86/224884 | succeeded |
+| cg169-condproject65-d2048-65x16gr-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F386 | K89/223348 | succeeded |
+| cg169-condproject65-d2048-65x4-u1024-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F436 | K92/223860 | succeeded |
+| cg169-condproject65-d2048-65x4-u2048-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F436 | K92/224884 | succeeded |
+| cg169-condproject65-d2048-65x4-u512-tok | train34 | R19 | D | D21 | d2048 | ctx65k | F436 | K93/223348 | succeeded |
+| cg169-condrb262-d2048-65ih-a | eval19 | R20 | D | D22 | d2048 | ctx262k | F319 | K86/224884 | succeeded |
+| cg169-cost-d2048-65x16gr-u512-a | train25 | R19 | W | D02 | d2048 | ctx65k | F335 | K89/223348 | succeeded |
+| cg169-crossbooks262-d1024-262x16chunk-u64-a | train56 | R27 | M | D07 | d1024 | ctx262k | F315 | K07/31128 | succeeded |
+| cg169-crossbooks262-d1024-262x16chunkmean-u64-a | train56 | R27 | TM | D07 | d1024 | ctx262k | F479 | K07/31128 | succeeded |
+| cg169-crossbooks262-d1024-262x16dir-u64-a | train54 | R27 | M | D07 | d1024 | ctx262k | F315 | K05/31128 | succeeded |
+| cg169-crossbooks262-d1024-262x16dirmean-u64-a | train54 | R27 | TM | D07 | d1024 | ctx262k | F479 | K05/31128 | succeeded |
+| cg169-crossbooks262-d1024-65dir-a | train54 | R27 | M | D07 | d1024 | ctx262k | F315 | K38/31064 | succeeded |
+| cg169-crossbooks262-d1024-65dir-u768-a | train54 | R27 | M | D07 | d1024 | ctx262k | F315 | K38/31320 | succeeded |
+| cg169-crossbooks262-d1024-65matched-u64-a | train57 | R27 | M | D07 | d1024 | ctx262k | F315 | K37/31234 | running |
+| cg169-crossbooks262-d1024-65matchedmean-u64-a | train57 | R27 | TM | D07 | d1024 | ctx262k | F482 | K37/31234 | running |
+| cg169-crossbooks262-d1536-262x16dir-u128-a | train54 | R33 | M | D07 | d1536 | ctx262k | F315 | K58/92559 | succeeded |
+| cg169-crossbooks262-d1536-262x16dir-u64-a | train54 | R33 | M | D07 | d1536 | ctx262k | F315 | K58/92495 | succeeded |
+| cg169-crossbooks262-d1536-262x16dirmean-u128-a | train54 | R33 | TM | D07 | d1536 | ctx262k | F493 | K58/92559 | succeeded |
+| cg169-crossbooks262-d1536-262x16dirmean-u64-a | train54 | R33 | TM | D07 | d1536 | ctx262k | F490 | K58/92495 | succeeded |
+| cg169-crossbooks262-d1536-65dir-a | train54 | R33 | M | D07 | d1536 | ctx262k | F315 | K63/92431 | succeeded |
+| cg169-crossbooks262-d1536-65dir-u1792-a | train54 | R33 | M | D07 | d1536 | ctx262k | F315 | K63/92559 | succeeded |
+| cg169-crossbooks262-d1536-65dir-u2048-a | train54 | R33 | M | D07 | d1536 | ctx262k | F315 | K63/92815 | succeeded |
+| cg169-crossbooks262-d2048-262x16ih-u128-a | eval11 | R19 | M | D07 | d2048 | ctx262k | F309 | K79/225012 | succeeded |
+| cg169-crossbooks262-d2048-262x16ih-u32-a | eval11 | R19 | M | D07 | d2048 | ctx262k | F309 | K82/224916 | succeeded |
+| cg169-crossbooks262-d768-262x16chunk-u64-a | train56 | R23 | M | D07 | d768 | ctx262k | F315 | K125/11740 | succeeded |
+| cg169-crossbooks262-d768-262x16chunkmean-u64-a | train56 | R23 | TM | D07 | d768 | ctx262k | F444 | K125/11740 | succeeded |
+| cg169-crossbooks262-d768-262x16contrast-u64-g125-a | train58 | R27 | HC | D07 | d768 | ctx262k | F448 | K126/11740 | succeeded |
+| cg169-crossbooks262-d768-262x16contrast-u64-g150-a | train58 | R27 | HC | D07 | d768 | ctx262k | F451 | K126/11740 | succeeded |
+| cg169-crossbooks262-d768-262x16dir-u64-a | train54 | R23 | M | D07 | d768 | ctx262k | F315 | K126/11740 | succeeded |
+| cg169-crossbooks262-d768-262x16dirmean-u64-a | train54 | R23 | TM | D07 | d768 | ctx262k | F444 | K126/11740 | succeeded |
+| cg169-crossbooks262-d768-65dir-a | train54 | R23 | M | D07 | d768 | ctx262k | F315 | K172/11676 | succeeded |
+| cg169-crossbooks262-d768-65dir-u384-a | train54 | R23 | M | D07 | d768 | ctx262k | F315 | K172/11804 | succeeded |
+| cg169-crossbooks262-d768-65dir-u512-a | train54 | R23 | M | D07 | d768 | ctx262k | F315 | K172/11932 | succeeded |
+| cg169-crossbooks262-d768-65matched-u64-a | train57 | R23 | M | D07 | d768 | ctx262k | F315 | K166/11842 | succeeded |
+| cg169-crossbooks262-d768-65matchedmean-u64-a | train57 | R23 | TM | D07 | d768 | ctx262k | F455 | K166/11842 | succeeded |
+| cg169-crossbooks262-q08-tok | eval19 | R39 | M | D07 | 0.8B | qwen | F401 | – | succeeded |
+| cg169-crossbooks262-q2b-tok | eval19 | R39 | M | D07 | 2B | qwen | F402 | – | succeeded |
+| cg169-crossbooks262-q35-tok | eval19 | R16 | M | D07 | 35B-A3B | qwen | F401 | – | succeeded |
+| cg169-crossbooks65-q2b-tok | eval19 | R39 | M | D08 | 2B | qwen | F403 | – | succeeded |
 | cg169-e16-d1024-16-a | eval1 | R38 | M | D01 | d1024 | ctx16k | – | – | failed |
 | cg169-e16-d1024-16-b | eval2 | R38 | M | D01 | d1024 | ctx16k | F12 | – | succeeded |
 | cg169-e16-d1024-262-a | eval1 | R38 | M | D01 | d1024 | ctx262k | – | – | failed |
 | cg169-e16-d1024-262-b | eval2 | R38 | M | D01 | d1024 | ctx262k | F12 | – | succeeded |
 | cg169-e16-d1024-4-a | eval1 | R38 | M | D01 | d1024 | ctx4k | – | – | failed |
 | cg169-e16-d1024-4-b | eval2 | R38 | M | D01 | d1024 | ctx4k | F12 | – | succeeded |
-| cg169-e16-d1024-4q148-a | eval1 | R38 | M | D01 | d1024 | ctx4k | F305 | – | failed |
-| cg169-e16-d1024-4q148-b | eval2 | R38 | M | D01 | d1024 | ctx4k | F306 | – | succeeded |
+| cg169-e16-d1024-4q148-a | eval1 | R38 | M | D01 | d1024 | ctx4k | F306 | – | failed |
+| cg169-e16-d1024-4q148-b | eval2 | R38 | M | D01 | d1024 | ctx4k | F307 | – | succeeded |
 | cg169-e16-d1024-65-a | eval1 | R38 | M | D01 | d1024 | ctx65k | – | – | failed |
 | cg169-e16-d1024-65-b | eval2 | R38 | M | D01 | d1024 | ctx65k | F12 | – | succeeded |
 | cg169-e16-d1536-16-a | eval5 | R30 | M | D01 | d1536 | ctx16k | F12 | – | succeeded |
 | cg169-e16-d1536-262-a | eval5 | R30 | M | D01 | d1536 | ctx262k | F12 | – | succeeded |
 | cg169-e16-d1536-4-a | eval3 | R30 | M | D01 | d1536 | ctx4k | F12 | – | succeeded |
-| cg169-e16-d1536-4q148-a | eval3 | R30 | M | D01 | d1536 | ctx4k | F306 | – | succeeded |
+| cg169-e16-d1536-4q148-a | eval3 | R30 | M | D01 | d1536 | ctx4k | F307 | – | succeeded |
 | cg169-e16-d1536-65-a | eval5 | R30 | M | D01 | d1536 | ctx65k | F12 | – | succeeded |
 | cg169-e16-d2048-4-a | eval3 | R19 | M | D01 | d2048 | ctx4k | – | – | succeeded |
-| cg169-e16-d2048-4q148-a | eval6 | R19 | M | D01 | d2048 | ctx4k | F305 | – | succeeded |
+| cg169-e16-d2048-4q148-a | eval6 | R19 | M | D01 | d2048 | ctx4k | F306 | – | succeeded |
 | cg169-e16-d512-16-a | eval1 | R38 | M | D01 | d512 | ctx16k | – | – | succeeded |
 | cg169-e16-d512-262-a | eval1 | R38 | M | D01 | d512 | ctx262k | – | – | succeeded |
 | cg169-e16-d512-4-a | eval1 | R38 | M | D01 | d512 | ctx4k | – | – | succeeded |
-| cg169-e16-d512-4q148-a | eval1 | R38 | M | D01 | d512 | ctx4k | F305 | – | succeeded |
+| cg169-e16-d512-4q148-a | eval1 | R38 | M | D01 | d512 | ctx4k | F306 | – | succeeded |
 | cg169-e16-d512-65-a | eval1 | R38 | M | D01 | d512 | ctx65k | – | – | succeeded |
 | cg169-e16-d768-16-a | eval1 | R38 | M | D01 | d768 | ctx16k | – | – | succeeded |
 | cg169-e16-d768-262-a | eval1 | R38 | M | D01 | d768 | ctx262k | – | – | succeeded |
 | cg169-e16-d768-4-a | eval1 | R38 | M | D01 | d768 | ctx4k | – | – | succeeded |
-| cg169-e16-d768-4q148-a | eval1 | R38 | M | D01 | d768 | ctx4k | F305 | – | succeeded |
+| cg169-e16-d768-4q148-a | eval1 | R38 | M | D01 | d768 | ctx4k | F306 | – | succeeded |
 | cg169-e16-d768-65-a | eval1 | R38 | M | D01 | d768 | ctx65k | – | – | succeeded |
 | cg169-e16-q08-a | eval1 | R40 | M | D01 | 0.8B | qwen | – | – | failed |
 | cg169-e16-q08-b | eval1 | R39 | M | D01 | 0.8B | qwen | – | – | failed |
@@ -1602,37 +1682,37 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-e16-q2b-a | eval2 | R26 | M | D01 | 2B | qwen | – | – | succeeded |
 | cg169-e16-q35-a | eval7 | R15 | M | D01 | 35B-A3B | qwen | F08 | – | succeeded |
 | cg169-e16-q9b-a | eval2 | R26 | M | D01 | 9B | qwen | – | – | succeeded |
-| cg169-e65-d1024-16-a | eval4 | R38 | M | D02 | d1024 | ctx16k | F417 | – | succeeded |
-| cg169-e65-d1024-262-a | eval4 | R38 | M | D02 | d1024 | ctx262k | F417 | – | succeeded |
-| cg169-e65-d1024-4-a | eval4 | R38 | M | D02 | d1024 | ctx4k | F417 | – | succeeded |
-| cg169-e65-d1024-65-a | eval4 | R38 | M | D02 | d1024 | ctx65k | F417 | – | succeeded |
-| cg169-e65-d1536-16-a | eval5 | R30 | M | D02 | d1536 | ctx16k | F417 | – | succeeded |
-| cg169-e65-d1536-262-a | eval5 | R30 | M | D02 | d1536 | ctx262k | F417 | – | succeeded |
-| cg169-e65-d1536-4-a | eval4 | R30 | M | D02 | d1536 | ctx4k | F417 | – | succeeded |
-| cg169-e65-d1536-65-a | eval5 | R30 | M | D02 | d1536 | ctx65k | F417 | – | succeeded |
-| cg169-e65-d2048-4-a | eval4 | R19 | M | D02 | d2048 | ctx4k | F417 | – | succeeded |
-| cg169-e65-d512-16-a | eval2 | R38 | M | D02 | d512 | ctx16k | F417 | – | succeeded |
-| cg169-e65-d512-262-a | eval2 | R38 | M | D02 | d512 | ctx262k | F417 | – | succeeded |
-| cg169-e65-d512-4-a | eval2 | R38 | M | D02 | d512 | ctx4k | F417 | – | succeeded |
-| cg169-e65-d512-65-a | eval2 | R38 | M | D02 | d512 | ctx65k | F417 | – | succeeded |
-| cg169-e65-d768-16-a | eval2 | R38 | M | D02 | d768 | ctx16k | F417 | – | succeeded |
-| cg169-e65-d768-262-a | eval2 | R38 | M | D02 | d768 | ctx262k | F417 | – | succeeded |
-| cg169-e65-d768-4-a | eval2 | R38 | M | D02 | d768 | ctx4k | F417 | – | succeeded |
-| cg169-e65-d768-65-a | eval2 | R38 | M | D02 | d768 | ctx65k | F417 | – | succeeded |
-| cg169-e65-q08-a | eval2 | R39 | M | D02 | 0.8B | qwen | F417 | – | failed |
-| cg169-e65-q08-b | eval5 | R39 | M | D02 | 0.8B | qwen | F417 | – | succeeded |
-| cg169-e65-q2b-a | eval2 | R39 | M | D02 | 2B | qwen | F417 | – | failed |
-| cg169-e65-q2b-b | eval5 | R39 | M | D02 | 2B | qwen | F417 | – | succeeded |
-| cg169-e65-q2b-tok | eval11 | R39 | M | D02 | 2B | qwen | F415 | – | succeeded |
+| cg169-e65-d1024-16-a | eval4 | R38 | M | D02 | d1024 | ctx16k | F418 | – | succeeded |
+| cg169-e65-d1024-262-a | eval4 | R38 | M | D02 | d1024 | ctx262k | F418 | – | succeeded |
+| cg169-e65-d1024-4-a | eval4 | R38 | M | D02 | d1024 | ctx4k | F418 | – | succeeded |
+| cg169-e65-d1024-65-a | eval4 | R38 | M | D02 | d1024 | ctx65k | F418 | – | succeeded |
+| cg169-e65-d1536-16-a | eval5 | R30 | M | D02 | d1536 | ctx16k | F418 | – | succeeded |
+| cg169-e65-d1536-262-a | eval5 | R30 | M | D02 | d1536 | ctx262k | F418 | – | succeeded |
+| cg169-e65-d1536-4-a | eval4 | R30 | M | D02 | d1536 | ctx4k | F418 | – | succeeded |
+| cg169-e65-d1536-65-a | eval5 | R30 | M | D02 | d1536 | ctx65k | F418 | – | succeeded |
+| cg169-e65-d2048-4-a | eval4 | R19 | M | D02 | d2048 | ctx4k | F418 | – | succeeded |
+| cg169-e65-d512-16-a | eval2 | R38 | M | D02 | d512 | ctx16k | F418 | – | succeeded |
+| cg169-e65-d512-262-a | eval2 | R38 | M | D02 | d512 | ctx262k | F418 | – | succeeded |
+| cg169-e65-d512-4-a | eval2 | R38 | M | D02 | d512 | ctx4k | F418 | – | succeeded |
+| cg169-e65-d512-65-a | eval2 | R38 | M | D02 | d512 | ctx65k | F418 | – | succeeded |
+| cg169-e65-d768-16-a | eval2 | R38 | M | D02 | d768 | ctx16k | F418 | – | succeeded |
+| cg169-e65-d768-262-a | eval2 | R38 | M | D02 | d768 | ctx262k | F418 | – | succeeded |
+| cg169-e65-d768-4-a | eval2 | R38 | M | D02 | d768 | ctx4k | F418 | – | succeeded |
+| cg169-e65-d768-65-a | eval2 | R38 | M | D02 | d768 | ctx65k | F418 | – | succeeded |
+| cg169-e65-q08-a | eval2 | R39 | M | D02 | 0.8B | qwen | F418 | – | failed |
+| cg169-e65-q08-b | eval5 | R39 | M | D02 | 0.8B | qwen | F418 | – | succeeded |
+| cg169-e65-q2b-a | eval2 | R39 | M | D02 | 2B | qwen | F418 | – | failed |
+| cg169-e65-q2b-b | eval5 | R39 | M | D02 | 2B | qwen | F418 | – | succeeded |
+| cg169-e65-q2b-tok | eval11 | R39 | M | D02 | 2B | qwen | F416 | – | succeeded |
 | cg169-e65-q35-a | eval11 | R15 | M | D02 | 35B-A3B | qwen | F10 | – | succeeded |
-| cg169-e65-q35-tok | eval11 | R15 | M | D02 | 35B-A3B | qwen | F415 | – | succeeded |
+| cg169-e65-q35-tok | eval11 | R15 | M | D02 | 35B-A3B | qwen | F416 | – | succeeded |
 | cg169-eB262-q2b-a | eval8 | R39 | M | D13 | 2B | qwen | – | – | succeeded |
-| cg169-eH16-d2048-16x16g-u2048-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F298 | K74/222836 | succeeded |
-| cg169-eH16-d2048-16x16g-u256-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F298 | K74/221044 | succeeded |
-| cg169-eH16-d2048-16x4-u2048-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F416 | K76/222836 | succeeded |
-| cg169-eH16-d2048-16x4-u256-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F416 | K76/221044 | succeeded |
-| cg169-eH16-q2b-a | eval11 | R39 | M | D11 | 2B | qwen | F416 | – | succeeded |
-| cg169-eH16-q35-a | eval11 | R15 | M | D11 | 35B-A3B | qwen | F416 | – | succeeded |
+| cg169-eH16-d2048-16x16g-u2048-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F299 | K76/222836 | succeeded |
+| cg169-eH16-d2048-16x16g-u256-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F299 | K76/221044 | succeeded |
+| cg169-eH16-d2048-16x4-u2048-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F417 | K78/222836 | succeeded |
+| cg169-eH16-d2048-16x4-u256-a | eval11 | R19 | M | D11 | d2048 | ctx16k | F417 | K78/221044 | succeeded |
+| cg169-eH16-q2b-a | eval11 | R39 | M | D11 | 2B | qwen | F417 | – | succeeded |
+| cg169-eH16-q35-a | eval11 | R15 | M | D11 | 35B-A3B | qwen | F417 | – | succeeded |
 | cg169-eH65-q08-a | eval6 | R39 | M | D12 | 0.8B | qwen | – | – | succeeded |
 | cg169-eH65-q2b-a | eval6 | R39 | M | D12 | 2B | qwen | – | – | succeeded |
 | cg169-ea65-d1024-16-a | eval5 | R38 | M | D03 | d1024 | ctx16k | – | – | succeeded |
@@ -1653,96 +1733,96 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-ea65-d768-65-a | eval5 | R38 | M | D03 | d768 | ctx65k | – | – | succeeded |
 | cg169-ea65-q08-a | eval5 | R39 | M | D03 | 0.8B | qwen | – | – | succeeded |
 | cg169-ea65-q2b-a | eval5 | R39 | M | D03 | 2B | qwen | – | – | succeeded |
-| cg169-eh65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F321 | K37/30680 | succeeded |
-| cg169-eh65-d1024-65x16gd4kcap1p15m-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F321 | K21/30680 | succeeded |
-| cg169-eh65-d1024-65x16gd4kcap1p35m-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F321 | K16/30680 | succeeded |
-| cg169-eh65-d1024-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F321 | K18/30680 | succeeded |
-| cg169-eh65-d1024-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F321 | K19/30680 | succeeded |
+| cg169-eh65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F322 | K38/30680 | succeeded |
+| cg169-eh65-d1024-65x16gd4kcap1p15m-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F322 | K21/30680 | succeeded |
+| cg169-eh65-d1024-65x16gd4kcap1p35m-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F322 | K16/30680 | succeeded |
+| cg169-eh65-d1024-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F322 | K18/30680 | succeeded |
+| cg169-eh65-d1024-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F322 | K19/30680 | succeeded |
 | cg169-eh65-d1024-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D12 | d1024 | ctx65k | F85 | K22/30680 | succeeded |
-| cg169-eh65-d1024-65x16gd4kqb-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F321 | K17/30680 | succeeded |
-| cg169-eh65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F321 | K168/11548 | succeeded |
-| cg169-eh65-d768-65x16gd4kcap1p35-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F321 | K128/11548 | succeeded |
-| cg169-eh65-d768-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F321 | K138/11548 | succeeded |
-| cg169-eh65-d768-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F321 | K139/11548 | succeeded |
-| cg169-eh65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D12 | d768 | ctx65k | F104 | K144/11548 | succeeded |
-| cg169-eh65-d768-65x16gd4kqb-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F321 | K136/11548 | succeeded |
-| cg169-eh65-q2b-tok | eval11 | R39 | M | D12 | 2B | qwen | F408 | – | succeeded |
-| cg169-eh65-q35-tok | eval11 | R15 | M | D12 | 35B-A3B | qwen | F408 | – | succeeded |
-| cg169-ep65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F325 | K37/30680 | succeeded |
-| cg169-ep65-d1024-65x16gd4kcap1p15m-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F325 | K21/30680 | succeeded |
-| cg169-ep65-d1024-65x16gd4kcap1p35m-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F325 | K16/30680 | succeeded |
-| cg169-ep65-d1024-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F325 | K18/30680 | succeeded |
-| cg169-ep65-d1024-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F325 | K19/30680 | succeeded |
+| cg169-eh65-d1024-65x16gd4kqb-u128-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F322 | K17/30680 | succeeded |
+| cg169-eh65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F322 | K172/11548 | succeeded |
+| cg169-eh65-d768-65x16gd4kcap1p35-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F322 | K131/11548 | succeeded |
+| cg169-eh65-d768-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F322 | K141/11548 | succeeded |
+| cg169-eh65-d768-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F322 | K142/11548 | succeeded |
+| cg169-eh65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D12 | d768 | ctx65k | F104 | K147/11548 | succeeded |
+| cg169-eh65-d768-65x16gd4kqb-u128-a | eval11 | R38 | M | D12 | d768 | ctx65k | F322 | K139/11548 | succeeded |
+| cg169-eh65-q2b-tok | eval11 | R39 | M | D12 | 2B | qwen | F409 | – | succeeded |
+| cg169-eh65-q35-tok | eval11 | R15 | M | D12 | 35B-A3B | qwen | F409 | – | succeeded |
+| cg169-ep65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F326 | K38/30680 | succeeded |
+| cg169-ep65-d1024-65x16gd4kcap1p15m-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F326 | K21/30680 | succeeded |
+| cg169-ep65-d1024-65x16gd4kcap1p35m-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F326 | K16/30680 | succeeded |
+| cg169-ep65-d1024-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F326 | K18/30680 | succeeded |
+| cg169-ep65-d1024-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F326 | K19/30680 | succeeded |
 | cg169-ep65-d1024-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D19 | d1024 | ctx65k | F87 | K22/30680 | succeeded |
-| cg169-ep65-d1024-65x16gd4kqb-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F325 | K17/30680 | succeeded |
-| cg169-ep65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F325 | K168/11548 | succeeded |
-| cg169-ep65-d768-65x16gd4kcap1p35-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F325 | K128/11548 | succeeded |
-| cg169-ep65-d768-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F325 | K138/11548 | succeeded |
-| cg169-ep65-d768-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F325 | K139/11548 | succeeded |
-| cg169-ep65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D19 | d768 | ctx65k | F106 | K144/11548 | succeeded |
-| cg169-ep65-d768-65x16gd4kqb-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F325 | K136/11548 | succeeded |
-| cg169-ep65-q2b-tok | eval11 | R39 | M | D19 | 2B | qwen | F434 | – | succeeded |
-| cg169-ep65-q35-tok | eval11 | R15 | M | D19 | 35B-A3B | qwen | F434 | – | succeeded |
-| cg169-fresh262-q2b-tok | eval19 | R35 | M | D09 | 2B | qwen | F432 | – | succeeded |
-| cg169-fresh65-q2b-tok | eval19 | R35 | M | D10 | 2B | qwen | F434 | – | succeeded |
-| cg169-ga65-d768-high-u128-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F01 | K168/11548 | succeeded |
-| cg169-ga65-d768-high-u32-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F02 | K168/11548 | succeeded |
-| cg169-ga65-d768-high-u512-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F03 | K168/11548 | succeeded |
-| cg169-ga65-d768-low-u0-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F04 | K168/11548 | succeeded |
-| cg169-ga65-d768-low-u128-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F05 | K168/11548 | succeeded |
-| cg169-ga65-d768-low-u32-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F06 | K168/11548 | succeeded |
-| cg169-ga65-d768-low-u512-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F07 | K168/11548 | succeeded |
+| cg169-ep65-d1024-65x16gd4kqb-u128-a | eval11 | R38 | M | D19 | d1024 | ctx65k | F326 | K17/30680 | succeeded |
+| cg169-ep65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F326 | K172/11548 | succeeded |
+| cg169-ep65-d768-65x16gd4kcap1p35-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F326 | K131/11548 | succeeded |
+| cg169-ep65-d768-65x16gd4kgattn2-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F326 | K141/11548 | succeeded |
+| cg169-ep65-d768-65x16gd4kgattn4-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F326 | K142/11548 | succeeded |
+| cg169-ep65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D19 | d768 | ctx65k | F106 | K147/11548 | succeeded |
+| cg169-ep65-d768-65x16gd4kqb-u128-a | eval11 | R38 | M | D19 | d768 | ctx65k | F326 | K139/11548 | succeeded |
+| cg169-ep65-q2b-tok | eval11 | R39 | M | D19 | 2B | qwen | F435 | – | succeeded |
+| cg169-ep65-q35-tok | eval11 | R15 | M | D19 | 35B-A3B | qwen | F435 | – | succeeded |
+| cg169-fresh262-q2b-tok | eval19 | R35 | M | D09 | 2B | qwen | F433 | – | succeeded |
+| cg169-fresh65-q2b-tok | eval19 | R35 | M | D10 | 2B | qwen | F435 | – | succeeded |
+| cg169-ga65-d768-high-u128-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F01 | K172/11548 | succeeded |
+| cg169-ga65-d768-high-u32-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F02 | K172/11548 | succeeded |
+| cg169-ga65-d768-high-u512-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F03 | K172/11548 | succeeded |
+| cg169-ga65-d768-low-u0-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F04 | K172/11548 | succeeded |
+| cg169-ga65-d768-low-u128-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F05 | K172/11548 | succeeded |
+| cg169-ga65-d768-low-u32-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F06 | K172/11548 | succeeded |
+| cg169-ga65-d768-low-u512-a | adapter4 | R30 | GS | D02 | d768 | ctx65k | F07 | K172/11548 | succeeded |
 | cg169-h65-d1536-16-a | eval6 | R30 | M | D12 | d1536 | ctx16k | – | – | succeeded |
 | cg169-h65-d1536-16l200-a | eval6 | R30 | M | D12 | d1536 | ctx16k | F65 | – | succeeded |
 | cg169-h65-d1536-65-a | eval6 | R30 | M | D12 | d1536 | ctx65k | – | – | succeeded |
-| cg169-head65-d1024-65x16gr-u1024-a | head1 | R38 | J | D02 | d1024 | ctx65k | F360 | K15/40536 | succeeded |
-| cg169-head65-d2048-65x16gr-u512-a | head1 | R19 | J | D02 | d2048 | ctx65k | F360 | K87/223348 | succeeded |
-| cg169-head65-d768-65x4gr-u128-a | head1 | R38 | J | D02 | d768 | ctx65k | F360 | K172/14897 | succeeded |
+| cg169-head65-d1024-65x16gr-u1024-a | head1 | R38 | J | D02 | d1024 | ctx65k | F361 | K15/40536 | succeeded |
+| cg169-head65-d2048-65x16gr-u512-a | head1 | R19 | J | D02 | d2048 | ctx65k | F361 | K89/223348 | succeeded |
+| cg169-head65-d768-65x4gr-u128-a | head1 | R38 | J | D02 | d768 | ctx65k | F361 | K176/14897 | succeeded |
 | cg169-ib262-d1024-262x4-u254-all25-a | eval16 | R30 | Z | D13 | d1024 | ctx262k | F31 | K09/41195 | succeeded |
 | cg169-ib262-d1024-262x4-u254-all50-a | eval16 | R30 | Z | D13 | d1024 | ctx262k | F32 | K09/41195 | succeeded |
 | cg169-ib262-d1024-262x4-u254-all75-a | eval16 | R30 | Z | D13 | d1024 | ctx262k | F33 | K09/41195 | succeeded |
 | cg169-ib262-d1024-262x4-u254-all75e100-a | eval16 | R30 | Z | D13 | d1024 | ctx262k | F34 | K09/41195 | succeeded |
 | cg169-ib262-d1024-262x4-u254-all75l150-a | eval16 | R30 | Z | D13 | d1024 | ctx262k | F37 | K09/41195 | succeeded |
-| cg169-ib262-d1536-262x16g-u754-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F35 | K58/122385 | succeeded |
-| cg169-ib262-d1536-262x16g-u754-all75e100-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F34 | K58/122385 | succeeded |
-| cg169-ib262-d1536-262x4-u128-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K59/121759 | succeeded |
-| cg169-ib262-d1536-262x4-u256-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K59/121887 | succeeded |
-| cg169-ib262-d1536-262x4-u256-all75e100-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F34 | K59/121887 | succeeded |
-| cg169-ib262-d1536-262x4-u256-all75l150-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F37 | K59/121887 | succeeded |
-| cg169-ib262-d1536-262x4-u512-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K59/122143 | succeeded |
-| cg169-ib262-d1536-262x4-u754-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K59/122385 | succeeded |
-| cg169-ib262-d1536-262x4-u754-all75e100-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F34 | K59/122385 | succeeded |
-| cg169-ib262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D13 | d2048 | ctx262k | F100 | K77/225012 | succeeded |
-| cg169-ib262-d2048-262x16ih-u32-all75-a | train41 | R19 | Z | D13 | d2048 | ctx262k | F100 | K80/224916 | succeeded |
-| cg169-ib262-d768-262x4-u95-all50-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F32 | K125/15398 | succeeded |
-| cg169-ib262-d768-262x4-u95-all75-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F33 | K125/15398 | succeeded |
-| cg169-ib262-d768-262x4-u95-all75e100-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F34 | K125/15398 | succeeded |
-| cg169-ib262-d768-262x4-u95-all75l100-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F36 | K125/15398 | succeeded |
-| cg169-ib262-d768-262x4-u95-all75l150-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F37 | K125/15398 | succeeded |
-| cg169-ib262-d768-262x4-u95-all75l200-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F38 | K125/15398 | succeeded |
-| cg169-ib262-d768-262x4-u95-attention100-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F39 | K125/15398 | succeeded |
-| cg169-icrossbooks262-d2048-262x16ih-u128-all62-a | train41 | R19 | Z | D07 | d2048 | ctx262k | F97 | K77/225012 | succeeded |
-| cg169-icrossbooks262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D07 | d2048 | ctx262k | F100 | K77/225012 | succeeded |
-| cg169-iproject262-d2048-262x16ih-u128-all62-a | train41 | R19 | Z | D20 | d2048 | ctx262k | F97 | K77/225012 | succeeded |
-| cg169-iproject262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D20 | d2048 | ctx262k | F100 | K77/225012 | succeeded |
+| cg169-ib262-d1536-262x16g-u754-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F35 | K59/122385 | succeeded |
+| cg169-ib262-d1536-262x16g-u754-all75e100-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F34 | K59/122385 | succeeded |
+| cg169-ib262-d1536-262x4-u128-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K60/121759 | succeeded |
+| cg169-ib262-d1536-262x4-u256-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K60/121887 | succeeded |
+| cg169-ib262-d1536-262x4-u256-all75e100-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F34 | K60/121887 | succeeded |
+| cg169-ib262-d1536-262x4-u256-all75l150-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F37 | K60/121887 | succeeded |
+| cg169-ib262-d1536-262x4-u512-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K60/122143 | succeeded |
+| cg169-ib262-d1536-262x4-u754-all75-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F33 | K60/122385 | succeeded |
+| cg169-ib262-d1536-262x4-u754-all75e100-a | eval16 | R30 | Z | D13 | d1536 | ctx262k | F34 | K60/122385 | succeeded |
+| cg169-ib262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D13 | d2048 | ctx262k | F100 | K79/225012 | succeeded |
+| cg169-ib262-d2048-262x16ih-u32-all75-a | train41 | R19 | Z | D13 | d2048 | ctx262k | F100 | K82/224916 | succeeded |
+| cg169-ib262-d768-262x4-u95-all50-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F32 | K128/15398 | succeeded |
+| cg169-ib262-d768-262x4-u95-all75-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F33 | K128/15398 | succeeded |
+| cg169-ib262-d768-262x4-u95-all75e100-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F34 | K128/15398 | succeeded |
+| cg169-ib262-d768-262x4-u95-all75l100-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F36 | K128/15398 | succeeded |
+| cg169-ib262-d768-262x4-u95-all75l150-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F37 | K128/15398 | succeeded |
+| cg169-ib262-d768-262x4-u95-all75l200-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F38 | K128/15398 | succeeded |
+| cg169-ib262-d768-262x4-u95-attention100-a | eval16 | R38 | Z | D13 | d768 | ctx262k | F39 | K128/15398 | succeeded |
+| cg169-icrossbooks262-d2048-262x16ih-u128-all62-a | train41 | R19 | Z | D07 | d2048 | ctx262k | F97 | K79/225012 | succeeded |
+| cg169-icrossbooks262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D07 | d2048 | ctx262k | F100 | K79/225012 | succeeded |
+| cg169-iproject262-d2048-262x16ih-u128-all62-a | train41 | R19 | Z | D20 | d2048 | ctx262k | F97 | K79/225012 | succeeded |
+| cg169-iproject262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D20 | d2048 | ctx262k | F100 | K79/225012 | succeeded |
 | cg169-irb262-d1024-262x4-u254-all25-a | eval16 | R30 | Z | D22 | d1024 | ctx262k | F31 | K09/41195 | succeeded |
 | cg169-irb262-d1024-262x4-u254-all75-a | eval16 | R30 | Z | D22 | d1024 | ctx262k | F33 | K09/41195 | succeeded |
 | cg169-irb262-d1024-262x4-u254-all75e100-a | eval16 | R30 | Z | D22 | d1024 | ctx262k | F34 | K09/41195 | succeeded |
 | cg169-irb262-d1024-262x4-u254-all75l150-a | eval16 | R30 | Z | D22 | d1024 | ctx262k | F37 | K09/41195 | succeeded |
-| cg169-irb262-d1536-262x16g-u754-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F35 | K58/122385 | succeeded |
-| cg169-irb262-d1536-262x16g-u754-all75e100-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F34 | K58/122385 | succeeded |
-| cg169-irb262-d1536-262x4-u128-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F33 | K59/121759 | succeeded |
-| cg169-irb262-d1536-262x4-u256-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F33 | K59/121887 | succeeded |
-| cg169-irb262-d1536-262x4-u256-all75e100-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F34 | K59/121887 | succeeded |
-| cg169-irb262-d1536-262x4-u256-all75l150-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F37 | K59/121887 | succeeded |
-| cg169-irb262-d1536-262x4-u754-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F33 | K59/122385 | succeeded |
-| cg169-irb262-d1536-262x4-u754-all75e100-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F34 | K59/122385 | succeeded |
-| cg169-irb262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D22 | d2048 | ctx262k | F100 | K77/225012 | succeeded |
-| cg169-irb262-d768-262x4-u95-all75-a | eval16 | R38 | Z | D22 | d768 | ctx262k | F33 | K125/15398 | succeeded |
-| cg169-irb262-d768-262x4-u95-all75e100-a | eval16 | R38 | Z | D22 | d768 | ctx262k | F34 | K125/15398 | succeeded |
-| cg169-irb262-d768-262x4-u95-all75l150-a | eval16 | R38 | Z | D22 | d768 | ctx262k | F37 | K125/15398 | succeeded |
-| cg169-kv65-d1024-4k-clone-a | train33 | R38 | M | D02 | d1024 | ctx65k | F414 | K189/30552 | succeeded |
-| cg169-kv65-d1024-4k-tied-a | train33 | R38 | M | D02 | d1024 | ctx65k | F413 | K189/30552 | succeeded |
+| cg169-irb262-d1536-262x16g-u754-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F35 | K59/122385 | succeeded |
+| cg169-irb262-d1536-262x16g-u754-all75e100-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F34 | K59/122385 | succeeded |
+| cg169-irb262-d1536-262x4-u128-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F33 | K60/121759 | succeeded |
+| cg169-irb262-d1536-262x4-u256-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F33 | K60/121887 | succeeded |
+| cg169-irb262-d1536-262x4-u256-all75e100-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F34 | K60/121887 | succeeded |
+| cg169-irb262-d1536-262x4-u256-all75l150-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F37 | K60/121887 | succeeded |
+| cg169-irb262-d1536-262x4-u754-all75-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F33 | K60/122385 | succeeded |
+| cg169-irb262-d1536-262x4-u754-all75e100-a | eval16 | R30 | Z | D22 | d1536 | ctx262k | F34 | K60/122385 | succeeded |
+| cg169-irb262-d2048-262x16ih-u128-all75-a | train41 | R19 | Z | D22 | d2048 | ctx262k | F100 | K79/225012 | succeeded |
+| cg169-irb262-d768-262x4-u95-all75-a | eval16 | R38 | Z | D22 | d768 | ctx262k | F33 | K128/15398 | succeeded |
+| cg169-irb262-d768-262x4-u95-all75e100-a | eval16 | R38 | Z | D22 | d768 | ctx262k | F34 | K128/15398 | succeeded |
+| cg169-irb262-d768-262x4-u95-all75l150-a | eval16 | R38 | Z | D22 | d768 | ctx262k | F37 | K128/15398 | succeeded |
+| cg169-kv65-d1024-4k-clone-a | train33 | R38 | M | D02 | d1024 | ctx65k | F415 | K193/30552 | succeeded |
+| cg169-kv65-d1024-4k-tied-a | train33 | R38 | M | D02 | d1024 | ctx65k | F414 | K193/30552 | succeeded |
 | cg169-l16-d1024-16f4608a100-a | eval6 | R30 | M | D01 | d1024 | ctx16k | F72 | – | succeeded |
 | cg169-l16-d1024-16x16-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F17 | K02/30808 | succeeded |
 | cg169-l16-d1024-4f4608a200-a | eval6 | R38 | M | D01 | d1024 | ctx4k | F74 | – | succeeded |
@@ -1751,14 +1831,14 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-l16-d1536-16f8192a140-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F13 | – | succeeded |
 | cg169-l16-d1536-4f4608a200-a | eval6 | R30 | M | D01 | d1536 | ctx4k | F74 | – | succeeded |
 | cg169-l16-d1536-4f4608a300-a | eval6 | R30 | M | D01 | d1536 | ctx4k | F76 | – | succeeded |
-| cg169-l16-d2048-16x16-u256-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F18 | K75/221044 | succeeded |
+| cg169-l16-d2048-16x16-u256-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F18 | K77/221044 | succeeded |
 | cg169-l16-d2048-4f4608a200-a | eval6 | R19 | M | D01 | d2048 | ctx4k | F73 | – | succeeded |
 | cg169-l16-d2048-4f4608a300-a | eval6 | R19 | M | D01 | d2048 | ctx4k | F75 | – | succeeded |
 | cg169-l16-d2048-4f4608a400-a | eval8 | R19 | M | D01 | d2048 | ctx4k | F77 | – | succeeded |
 | cg169-l16-d512-16f4608a100-a | eval6 | R38 | M | D01 | d512 | ctx16k | F71 | – | succeeded |
 | cg169-l16-d512-16f4608a200-a | eval6 | R38 | M | D01 | d512 | ctx16k | F73 | – | succeeded |
 | cg169-l16-d512-16f4608a50-a | eval6 | R38 | M | D01 | d512 | ctx16k | F70 | – | succeeded |
-| cg169-l16-d512-16x16-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | F17 | K96/4186 | succeeded |
+| cg169-l16-d512-16x16-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | F17 | K99/4186 | succeeded |
 | cg169-l16-d512-4f4608a100-a | eval6 | R38 | M | D01 | d512 | ctx4k | F71 | – | succeeded |
 | cg169-l16-d512-4f4608a200-a | eval6 | R38 | M | D01 | d512 | ctx4k | F73 | – | succeeded |
 | cg169-l16-d512-4f4608a50-a | eval6 | R38 | M | D01 | d512 | ctx4k | F70 | – | succeeded |
@@ -1771,386 +1851,394 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-l65-d1536-16f16384a150-a | eval6 | R30 | M | D02 | d1536 | ctx16k | F64 | – | succeeded |
 | cg169-l65-d1536-16f16384a200-a | eval6 | R30 | M | D02 | d1536 | ctx16k | F68 | – | succeeded |
 | cg169-l65-d1536-16f16384a50-a | eval6 | R30 | M | D02 | d1536 | ctx16k | F62 | – | succeeded |
-| cg169-l65-d2048-16x4-u2048-a0-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F417 | K76/222836 | succeeded |
-| cg169-l65-d2048-16x4-u2048-a20-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F418 | K76/222836 | succeeded |
-| cg169-l65-d2048-16x4-u256-a0-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F417 | K76/221044 | succeeded |
-| cg169-l65-d2048-16x4-u256-a20-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F418 | K76/221044 | succeeded |
+| cg169-l65-d2048-16x4-u2048-a0-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F418 | K78/222836 | succeeded |
+| cg169-l65-d2048-16x4-u2048-a20-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F419 | K78/222836 | succeeded |
+| cg169-l65-d2048-16x4-u256-a0-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F418 | K78/221044 | succeeded |
+| cg169-l65-d2048-16x4-u256-a20-a | eval11 | R19 | M | D02 | d2048 | ctx16k | F419 | K78/221044 | succeeded |
 | cg169-l65-d512-16f16384a200-a | eval6 | R38 | M | D02 | d512 | ctx16k | F61 | – | succeeded |
 | cg169-l65-d768-16f16384a200-a | eval6 | R38 | M | D02 | d768 | ctx16k | F61 | – | succeeded |
 | cg169-la65-d1536-16f16384a200-a | eval6 | R30 | M | D03 | d1536 | ctx16k | F69 | – | succeeded |
-| cg169-lcrossbooks65-d1024-65x16ad4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F300 | K31/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16ad4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F300 | K31/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16ad4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F300 | K31/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16ad4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F300 | K31/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16ad4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F300 | K31/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16ad4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F300 | K31/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16ad4kqg-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K31/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u1024-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K13/31576 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u512-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/31064 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u768-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/31320 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K37/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4k-u896-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K13/31448 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4kcool-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K28/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4kcool-u768-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K38/31320 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4klf128-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K29/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4kmean-u768-a | train49 | R27 | TM | D08 | d1024 | ctx65k | F458 | K37/31320 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4kqa-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F300 | K37/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K33/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K33/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K33/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K33/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K33/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K33/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K32/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K32/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K32/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K32/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K32/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K32/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x16gd4ksf128-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K30/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x32gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K39/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x32gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K39/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x32gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K39/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x32gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K39/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x32gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K39/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x32gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K39/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x4gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K49/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x4gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K49/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x4gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K49/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x4gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K49/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x4gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K49/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x4gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K49/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K52/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K52/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K52/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K52/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K52/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K52/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K54/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K54/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K54/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K54/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K54/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K54/30560 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K53/30680 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K53/30808 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K53/30584 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K53/30936 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K53/30616 | succeeded |
-| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F317 | K53/30560 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u1024-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/91791 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u128-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/90895 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u1280-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/92047 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u1536-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/92303 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u1664-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/92431 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u1792-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/92559 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u2048-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/92815 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u2304-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/93071 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u256-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/91023 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u2560-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K62/93327 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u32-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/90799 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u384-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/91151 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u512-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/91279 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u64-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/90831 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/91535 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4k-u8-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K65/90775 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4kcool-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K66/91535 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4kmean-u2048-a | train49 | R33 | TM | D08 | d1536 | ctx65k | F466 | K62/92815 | succeeded |
-| cg169-lcrossbooks65-d1536-65x16gd4kmean-u2560-a | train49 | R33 | TM | D08 | d1536 | ctx65k | F469 | K62/93327 | succeeded |
-| cg169-lcrossbooks65-d1536-65x4gd4k-u1024-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K67/91791 | succeeded |
-| cg169-lcrossbooks65-d1536-65x4gd4k-u128-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K67/90895 | succeeded |
-| cg169-lcrossbooks65-d1536-65x4gd4k-u256-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K67/91023 | succeeded |
-| cg169-lcrossbooks65-d1536-65x4gd4k-u512-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K67/91279 | succeeded |
-| cg169-lcrossbooks65-d1536-65x4gd4k-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K67/91535 | succeeded |
-| cg169-lcrossbooks65-d1536-65x8gd4k-u1024-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K72/91791 | succeeded |
-| cg169-lcrossbooks65-d1536-65x8gd4k-u128-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K72/90895 | succeeded |
-| cg169-lcrossbooks65-d1536-65x8gd4k-u256-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K72/91023 | succeeded |
-| cg169-lcrossbooks65-d1536-65x8gd4k-u512-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K72/91279 | succeeded |
-| cg169-lcrossbooks65-d1536-65x8gd4k-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F317 | K72/91535 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F317 | K82/221812 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F317 | K82/220916 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F317 | K82/221044 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4k-u32-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F317 | K82/220820 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4k-u64-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F317 | K82/220852 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4kcool-u2048-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F317 | K83/222836 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4kmean-u4096-a | train49 | R17 | TM | D08 | d2048 | ctx65k | F443 | K85/224884 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4kmean-u5120-a | train49 | R17 | TM | D08 | d2048 | ctx65k | F448 | K88/225908 | succeeded |
-| cg169-lcrossbooks65-d2048-65x16gd4kmean-u6144-a | train49 | R17 | TM | D08 | d2048 | ctx65k | F453 | K88/226932 | succeeded |
-| cg169-lcrossbooks65-d768-65x16ad4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F300 | K150/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x16ad4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F300 | K150/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16ad4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F300 | K150/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x16ad4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F300 | K150/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x16ad4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F300 | K150/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x16ad4kqg-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K150/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u384-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/11804 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u512-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/11932 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u768-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/12188 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K168/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kchoicerestricted-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K130/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kchoicerestricted-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K130/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kchoiceunrestricted-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K131/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kchoiceunrestricted-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K131/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kcool-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K132/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kcool-u768-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K167/12188 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4klf128-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K158/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kmean-u256-a | train49 | R23 | TM | D08 | d768 | ctx65k | F436 | K168/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4kqa-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F300 | K168/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65537-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K151/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65537-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K151/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65537-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K151/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65537-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K151/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65537-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K151/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65538-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K152/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65538-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K152/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65538-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K152/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65538-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K152/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ks65538-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K152/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x16gd4ksf128-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K160/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x32gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K169/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x32gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K169/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x32gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K169/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x32gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K169/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x32gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K169/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x4gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K177/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x4gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K177/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x4gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K177/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x4gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K177/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x4gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K177/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K188/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K188/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K188/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K188/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K188/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65537-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K187/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65537-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K187/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65537-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K187/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65537-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K187/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65537-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K187/11428 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65538-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K186/11548 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65538-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K186/11676 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65538-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K186/11452 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65538-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K186/11484 | succeeded |
-| cg169-lcrossbooks65-d768-65x8gd4ks65538-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F317 | K186/11428 | succeeded |
-| cg169-lproject65-d1024-65x16ad4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F301 | K31/30680 | succeeded |
-| cg169-lproject65-d1024-65x16ad4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F301 | K31/30808 | succeeded |
-| cg169-lproject65-d1024-65x16ad4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F301 | K31/30584 | succeeded |
-| cg169-lproject65-d1024-65x16ad4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F301 | K31/30936 | succeeded |
-| cg169-lproject65-d1024-65x16ad4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F301 | K31/30616 | succeeded |
-| cg169-lproject65-d1024-65x16ad4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F301 | K31/30560 | succeeded |
-| cg169-lproject65-d1024-65x16ad4kqg-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K31/30808 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u1024-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K13/31576 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/30680 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/30808 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/30584 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/30936 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u512-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/31064 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/30616 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u768-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/31320 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K37/30560 | succeeded |
-| cg169-lproject65-d1024-65x16gd4k-u896-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K13/31448 | succeeded |
-| cg169-lproject65-d1024-65x16gd4kcool-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K28/30808 | succeeded |
-| cg169-lproject65-d1024-65x16gd4kcool-u768-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K38/31320 | succeeded |
-| cg169-lproject65-d1024-65x16gd4klf128-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K29/30808 | succeeded |
-| cg169-lproject65-d1024-65x16gd4kmean-u768-a | train49 | R27 | TM | D21 | d1024 | ctx65k | F460 | K37/31320 | succeeded |
-| cg169-lproject65-d1024-65x16gd4kqa-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F301 | K37/30808 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65537-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K33/30680 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65537-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K33/30808 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65537-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K33/30584 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65537-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K33/30936 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65537-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K33/30616 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65537-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K33/30560 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65538-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K32/30680 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65538-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K32/30808 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65538-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K32/30584 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65538-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K32/30936 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65538-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K32/30616 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ks65538-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K32/30560 | succeeded |
-| cg169-lproject65-d1024-65x16gd4ksf128-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K30/30808 | succeeded |
-| cg169-lproject65-d1024-65x32gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K39/30680 | succeeded |
-| cg169-lproject65-d1024-65x32gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K39/30808 | succeeded |
-| cg169-lproject65-d1024-65x32gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K39/30584 | succeeded |
-| cg169-lproject65-d1024-65x32gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K39/30936 | succeeded |
-| cg169-lproject65-d1024-65x32gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K39/30616 | succeeded |
-| cg169-lproject65-d1024-65x32gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K39/30560 | succeeded |
-| cg169-lproject65-d1024-65x4gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K49/30680 | succeeded |
-| cg169-lproject65-d1024-65x4gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K49/30808 | succeeded |
-| cg169-lproject65-d1024-65x4gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K49/30584 | succeeded |
-| cg169-lproject65-d1024-65x4gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K49/30936 | succeeded |
-| cg169-lproject65-d1024-65x4gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K49/30616 | succeeded |
-| cg169-lproject65-d1024-65x4gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K49/30560 | succeeded |
-| cg169-lproject65-d1024-65x8gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K52/30680 | succeeded |
-| cg169-lproject65-d1024-65x8gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K52/30808 | succeeded |
-| cg169-lproject65-d1024-65x8gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K52/30584 | succeeded |
-| cg169-lproject65-d1024-65x8gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K52/30936 | succeeded |
-| cg169-lproject65-d1024-65x8gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K52/30616 | succeeded |
-| cg169-lproject65-d1024-65x8gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K52/30560 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65537-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K54/30680 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65537-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K54/30808 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65537-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K54/30584 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65537-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K54/30936 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65537-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K54/30616 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65537-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K54/30560 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65538-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K53/30680 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65538-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K53/30808 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65538-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K53/30584 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65538-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K53/30936 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65538-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K53/30616 | succeeded |
-| cg169-lproject65-d1024-65x8gd4ks65538-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F326 | K53/30560 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u1024-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/91791 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u128-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/90895 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u1280-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/92047 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u1536-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/92303 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u1664-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/92431 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u1792-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/92559 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u2048-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/92815 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u2304-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/93071 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u256-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/91023 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u2560-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K62/93327 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u32-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/90799 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u384-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/91151 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u512-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/91279 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u64-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/90831 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/91535 | succeeded |
-| cg169-lproject65-d1536-65x16gd4k-u8-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K65/90775 | succeeded |
-| cg169-lproject65-d1536-65x16gd4kcool-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K66/91535 | succeeded |
-| cg169-lproject65-d1536-65x16gd4kmean-u2048-a | train49 | R33 | TM | D21 | d1536 | ctx65k | F468 | K62/92815 | succeeded |
-| cg169-lproject65-d1536-65x16gd4kmean-u2560-a | train49 | R33 | TM | D21 | d1536 | ctx65k | F471 | K62/93327 | succeeded |
-| cg169-lproject65-d1536-65x4gd4k-u1024-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K67/91791 | succeeded |
-| cg169-lproject65-d1536-65x4gd4k-u128-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K67/90895 | succeeded |
-| cg169-lproject65-d1536-65x4gd4k-u256-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K67/91023 | succeeded |
-| cg169-lproject65-d1536-65x4gd4k-u512-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K67/91279 | succeeded |
-| cg169-lproject65-d1536-65x4gd4k-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K67/91535 | succeeded |
-| cg169-lproject65-d1536-65x8gd4k-u1024-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K72/91791 | succeeded |
-| cg169-lproject65-d1536-65x8gd4k-u128-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K72/90895 | succeeded |
-| cg169-lproject65-d1536-65x8gd4k-u256-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K72/91023 | succeeded |
-| cg169-lproject65-d1536-65x8gd4k-u512-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K72/91279 | succeeded |
-| cg169-lproject65-d1536-65x8gd4k-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F326 | K72/91535 | succeeded |
-| cg169-lproject65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F326 | K82/221812 | succeeded |
-| cg169-lproject65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F326 | K82/220916 | succeeded |
-| cg169-lproject65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F326 | K82/221044 | succeeded |
-| cg169-lproject65-d2048-65x16gd4k-u32-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F326 | K82/220820 | succeeded |
-| cg169-lproject65-d2048-65x16gd4k-u64-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F326 | K82/220852 | succeeded |
-| cg169-lproject65-d2048-65x16gd4kcool-u2048-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F326 | K83/222836 | succeeded |
-| cg169-lproject65-d2048-65x16gd4kmean-u4096-a | train49 | R17 | TM | D21 | d2048 | ctx65k | F446 | K85/224884 | succeeded |
-| cg169-lproject65-d2048-65x16gd4kmean-u5120-a | train49 | R17 | TM | D21 | d2048 | ctx65k | F451 | K88/225908 | succeeded |
-| cg169-lproject65-d2048-65x16gd4kmean-u6144-a | train49 | R17 | TM | D21 | d2048 | ctx65k | F456 | K88/226932 | succeeded |
-| cg169-lproject65-d768-65x16ad4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F301 | K150/11548 | succeeded |
-| cg169-lproject65-d768-65x16ad4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F301 | K150/11676 | succeeded |
-| cg169-lproject65-d768-65x16ad4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F301 | K150/11452 | succeeded |
-| cg169-lproject65-d768-65x16ad4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F301 | K150/11484 | succeeded |
-| cg169-lproject65-d768-65x16ad4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F301 | K150/11428 | succeeded |
-| cg169-lproject65-d768-65x16ad4kqg-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K150/11676 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/11548 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/11676 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/11452 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u384-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/11804 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u512-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/11932 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/11484 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u768-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/12188 | succeeded |
-| cg169-lproject65-d768-65x16gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K168/11428 | succeeded |
-| cg169-lproject65-d768-65x16gd4kchoicerestricted-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K130/11548 | succeeded |
-| cg169-lproject65-d768-65x16gd4kchoicerestricted-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K130/11484 | succeeded |
-| cg169-lproject65-d768-65x16gd4kchoiceunrestricted-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K131/11548 | succeeded |
-| cg169-lproject65-d768-65x16gd4kchoiceunrestricted-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K131/11484 | succeeded |
-| cg169-lproject65-d768-65x16gd4kcool-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K132/11548 | succeeded |
-| cg169-lproject65-d768-65x16gd4kcool-u768-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K167/12188 | succeeded |
-| cg169-lproject65-d768-65x16gd4klf128-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K158/11676 | succeeded |
-| cg169-lproject65-d768-65x16gd4kmean-u256-a | train49 | R23 | TM | D21 | d768 | ctx65k | F438 | K168/11676 | succeeded |
-| cg169-lproject65-d768-65x16gd4kqa-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F301 | K168/11676 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65537-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K151/11548 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65537-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K151/11676 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65537-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K151/11452 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65537-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K151/11484 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65537-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K151/11428 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65538-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K152/11548 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65538-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K152/11676 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65538-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K152/11452 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65538-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K152/11484 | succeeded |
-| cg169-lproject65-d768-65x16gd4ks65538-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K152/11428 | succeeded |
-| cg169-lproject65-d768-65x16gd4ksf128-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K160/11676 | succeeded |
-| cg169-lproject65-d768-65x32gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K169/11548 | succeeded |
-| cg169-lproject65-d768-65x32gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K169/11676 | succeeded |
-| cg169-lproject65-d768-65x32gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K169/11452 | succeeded |
-| cg169-lproject65-d768-65x32gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K169/11484 | succeeded |
-| cg169-lproject65-d768-65x32gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K169/11428 | succeeded |
-| cg169-lproject65-d768-65x4gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K177/11548 | succeeded |
-| cg169-lproject65-d768-65x4gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K177/11676 | succeeded |
-| cg169-lproject65-d768-65x4gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K177/11452 | succeeded |
-| cg169-lproject65-d768-65x4gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K177/11484 | succeeded |
-| cg169-lproject65-d768-65x4gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K177/11428 | succeeded |
-| cg169-lproject65-d768-65x8gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K188/11548 | succeeded |
-| cg169-lproject65-d768-65x8gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K188/11676 | succeeded |
-| cg169-lproject65-d768-65x8gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K188/11452 | succeeded |
-| cg169-lproject65-d768-65x8gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K188/11484 | succeeded |
-| cg169-lproject65-d768-65x8gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K188/11428 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65537-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K187/11548 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65537-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K187/11676 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65537-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K187/11452 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65537-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K187/11484 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65537-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K187/11428 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65538-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K186/11548 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65538-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K186/11676 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65538-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K186/11452 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65538-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K186/11484 | succeeded |
-| cg169-lproject65-d768-65x8gd4ks65538-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F326 | K186/11428 | succeeded |
-| cg169-ml65-d768-65x16gr-u512-recent1-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F355 | K165/15281 | succeeded |
-| cg169-ml65-d768-65x16gr-u512-recent4-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F357 | K165/15281 | succeeded |
-| cg169-ml65-d768-65x16gr-u512-spread0-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F354 | K165/15281 | succeeded |
-| cg169-ml65-d768-65x16gr-u512-spread1-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F356 | K165/15281 | succeeded |
-| cg169-ml65-d768-65x16gr-u512-spread16-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F359 | K165/15281 | succeeded |
-| cg169-ml65-d768-65x16gr-u512-spread4-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F358 | K165/15281 | succeeded |
-| cg169-newbooks262-q2b-tok | eval19 | R35 | M | D14 | 2B | qwen | F401 | – | succeeded |
-| cg169-newbooks65-q2b-tok | eval19 | R35 | M | D15 | 2B | qwen | F402 | – | succeeded |
-| cg169-newton65-d1024-65x16gr-u512-a | eval18 | R30 | NW | D02 | d1024 | ctx65k | F353 | K15/40024 | succeeded |
-| cg169-newton65-d2048-65x16gr-u512-a | eval18 | R19 | NW | D02 | d2048 | ctx65k | F352 | K87/223348 | succeeded |
-| cg169-newton65-d768-65x16gr-u512-a | eval17 | R38 | NW | D02 | d768 | ctx65k | F353 | K165/15281 | failed |
-| cg169-newton65-d768-65x16gr-u512-b | eval18 | R38 | NW | D02 | d768 | ctx65k | F353 | K165/15281 | succeeded |
-| cg169-newtonh65-d1024-65x16gsr-u1429-a | eval18 | R30 | NW | D12 | d1024 | ctx65k | F346 | K27/40941 | succeeded |
-| cg169-newtonh65-d2048-65x16gr-u512-a | eval18 | R19 | NW | D12 | d2048 | ctx65k | F345 | K87/223348 | succeeded |
-| cg169-newtonh65-d768-65x16gr-u534-a | eval18 | R38 | NW | D12 | d768 | ctx65k | F346 | K165/15303 | succeeded |
-| cg169-newtonp65-d1024-65x16gsr-u1429-a | eval18 | R30 | NW | D19 | d1024 | ctx65k | F384 | K27/40941 | succeeded |
-| cg169-newtonp65-d2048-65x16gr-u512-a | eval18 | R19 | NW | D19 | d2048 | ctx65k | F383 | K87/223348 | succeeded |
-| cg169-newtonp65-d768-65x16gr-u534-a | eval18 | R38 | NW | D19 | d768 | ctx65k | F384 | K165/15303 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16ad4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F301 | K31/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16ad4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F301 | K31/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16ad4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F301 | K31/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16ad4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F301 | K31/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16ad4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F301 | K31/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16ad4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F301 | K31/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16ad4kqg-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K31/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u1024-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K13/31576 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u512-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/31064 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u768-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/31320 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K38/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4k-u896-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K13/31448 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4kcool-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K28/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4kcool-u768-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K39/31320 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4klf128-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K29/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4kmean-u768-a | train49 | R27 | TM | D08 | d1024 | ctx65k | F476 | K38/31320 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4kqa-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F301 | K38/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K33/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K33/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K33/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K33/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K33/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65537-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K33/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K32/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K32/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K32/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K32/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K32/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ks65538-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K32/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x16gd4ksf128-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K30/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x32gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K40/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x32gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K40/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x32gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K40/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x32gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K40/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x32gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K40/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x32gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K40/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x4gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K50/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x4gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K50/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x4gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K50/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x4gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K50/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x4gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K50/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x4gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K50/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4k-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K53/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4k-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K53/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4k-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K53/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4k-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K53/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4k-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K53/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4k-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K53/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K55/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K55/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K55/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K55/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K55/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65537-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K55/30560 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u128-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K54/30680 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u256-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K54/30808 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u32-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K54/30584 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u384-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K54/30936 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u64-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K54/30616 | succeeded |
+| cg169-lcrossbooks65-d1024-65x8gd4ks65538-u8-a | eval11 | R21 | M | D08 | d1024 | ctx65k | F318 | K54/30560 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u1024-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/91791 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u128-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/90895 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u1280-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/92047 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u1536-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/92303 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u1664-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/92431 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u1792-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/92559 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u2048-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/92815 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u2304-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/93071 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u256-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/91023 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u2560-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K63/93327 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u32-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/90799 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u384-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/91151 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u512-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/91279 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u64-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/90831 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/91535 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4k-u8-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K66/90775 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4kcool-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K67/91535 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4kmean-u2048-a | train49 | R33 | TM | D08 | d1536 | ctx65k | F487 | K63/92815 | succeeded |
+| cg169-lcrossbooks65-d1536-65x16gd4kmean-u2560-a | train49 | R33 | TM | D08 | d1536 | ctx65k | F496 | K63/93327 | succeeded |
+| cg169-lcrossbooks65-d1536-65x32gd4k-u128-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K68/90895 | succeeded |
+| cg169-lcrossbooks65-d1536-65x32gd4k-u256-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K68/91023 | succeeded |
+| cg169-lcrossbooks65-d1536-65x4gd4k-u1024-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K69/91791 | succeeded |
+| cg169-lcrossbooks65-d1536-65x4gd4k-u128-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K69/90895 | succeeded |
+| cg169-lcrossbooks65-d1536-65x4gd4k-u256-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K69/91023 | succeeded |
+| cg169-lcrossbooks65-d1536-65x4gd4k-u512-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K69/91279 | succeeded |
+| cg169-lcrossbooks65-d1536-65x4gd4k-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K69/91535 | succeeded |
+| cg169-lcrossbooks65-d1536-65x8gd4k-u1024-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K74/91791 | succeeded |
+| cg169-lcrossbooks65-d1536-65x8gd4k-u128-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K74/90895 | succeeded |
+| cg169-lcrossbooks65-d1536-65x8gd4k-u256-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K74/91023 | succeeded |
+| cg169-lcrossbooks65-d1536-65x8gd4k-u512-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K74/91279 | succeeded |
+| cg169-lcrossbooks65-d1536-65x8gd4k-u768-a | eval11 | R31 | M | D08 | d1536 | ctx65k | F318 | K74/91535 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K84/221812 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K84/220916 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K84/221044 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4k-u32-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K84/220820 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4k-u64-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K84/220852 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4kcool-u2048-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K85/222836 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4kmean-u4096-a | train49 | R17 | TM | D08 | d2048 | ctx65k | F458 | K87/224884 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4kmean-u5120-a | train49 | R17 | TM | D08 | d2048 | ctx65k | F465 | K90/225908 | succeeded |
+| cg169-lcrossbooks65-d2048-65x16gd4kmean-u6144-a | train49 | R17 | TM | D08 | d2048 | ctx65k | F471 | K90/226932 | succeeded |
+| cg169-lcrossbooks65-d2048-65x8gd4k-u1024-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K95/221812 | succeeded |
+| cg169-lcrossbooks65-d2048-65x8gd4k-u512-a | eval11 | R19 | M | D08 | d2048 | ctx65k | F318 | K95/221300 | succeeded |
+| cg169-lcrossbooks65-d768-65x16ad4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F301 | K153/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x16ad4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F301 | K153/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16ad4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F301 | K153/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x16ad4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F301 | K153/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x16ad4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F301 | K153/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x16ad4kqg-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K153/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u384-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/11804 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u512-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/11932 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u768-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/12188 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K172/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kchoicerestricted-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K133/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kchoicerestricted-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K133/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kchoiceunrestricted-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K134/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kchoiceunrestricted-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K134/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kcool-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K135/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kcool-u768-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K171/12188 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4klf128-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K161/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kmean-u256-a | train49 | R23 | TM | D08 | d768 | ctx65k | F437 | K172/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4kqa-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F301 | K172/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65537-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K154/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65537-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K154/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65537-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K154/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65537-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K154/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65537-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K154/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65538-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K155/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65538-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K155/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65538-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K155/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65538-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K155/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ks65538-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K155/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x16gd4ksf128-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K163/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x32gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K173/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x32gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K173/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x32gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K173/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x32gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K173/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x32gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K173/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x4gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K181/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x4gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K181/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x4gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K181/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x4gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K181/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x4gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K181/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4k-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K192/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4k-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K192/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4k-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K192/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4k-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K192/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4k-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K192/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65537-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K191/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65537-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K191/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65537-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K191/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65537-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K191/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65537-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K191/11428 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65538-u128-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K190/11548 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65538-u256-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K190/11676 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65538-u32-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K190/11452 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65538-u64-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K190/11484 | succeeded |
+| cg169-lcrossbooks65-d768-65x8gd4ks65538-u8-a | eval11 | R21 | M | D08 | d768 | ctx65k | F318 | K190/11428 | succeeded |
+| cg169-lproject65-d1024-65x16ad4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F302 | K31/30680 | succeeded |
+| cg169-lproject65-d1024-65x16ad4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F302 | K31/30808 | succeeded |
+| cg169-lproject65-d1024-65x16ad4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F302 | K31/30584 | succeeded |
+| cg169-lproject65-d1024-65x16ad4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F302 | K31/30936 | succeeded |
+| cg169-lproject65-d1024-65x16ad4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F302 | K31/30616 | succeeded |
+| cg169-lproject65-d1024-65x16ad4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F302 | K31/30560 | succeeded |
+| cg169-lproject65-d1024-65x16ad4kqg-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K31/30808 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u1024-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K13/31576 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/30680 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/30808 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/30584 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/30936 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u512-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/31064 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/30616 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u768-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/31320 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K38/30560 | succeeded |
+| cg169-lproject65-d1024-65x16gd4k-u896-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K13/31448 | succeeded |
+| cg169-lproject65-d1024-65x16gd4kcool-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K28/30808 | succeeded |
+| cg169-lproject65-d1024-65x16gd4kcool-u768-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K39/31320 | succeeded |
+| cg169-lproject65-d1024-65x16gd4klf128-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K29/30808 | succeeded |
+| cg169-lproject65-d1024-65x16gd4kmean-u768-a | train49 | R27 | TM | D21 | d1024 | ctx65k | F478 | K38/31320 | succeeded |
+| cg169-lproject65-d1024-65x16gd4kqa-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F302 | K38/30808 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65537-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K33/30680 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65537-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K33/30808 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65537-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K33/30584 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65537-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K33/30936 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65537-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K33/30616 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65537-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K33/30560 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65538-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K32/30680 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65538-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K32/30808 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65538-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K32/30584 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65538-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K32/30936 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65538-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K32/30616 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ks65538-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K32/30560 | succeeded |
+| cg169-lproject65-d1024-65x16gd4ksf128-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K30/30808 | succeeded |
+| cg169-lproject65-d1024-65x32gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K40/30680 | succeeded |
+| cg169-lproject65-d1024-65x32gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K40/30808 | succeeded |
+| cg169-lproject65-d1024-65x32gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K40/30584 | succeeded |
+| cg169-lproject65-d1024-65x32gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K40/30936 | succeeded |
+| cg169-lproject65-d1024-65x32gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K40/30616 | succeeded |
+| cg169-lproject65-d1024-65x32gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K40/30560 | succeeded |
+| cg169-lproject65-d1024-65x4gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K50/30680 | succeeded |
+| cg169-lproject65-d1024-65x4gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K50/30808 | succeeded |
+| cg169-lproject65-d1024-65x4gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K50/30584 | succeeded |
+| cg169-lproject65-d1024-65x4gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K50/30936 | succeeded |
+| cg169-lproject65-d1024-65x4gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K50/30616 | succeeded |
+| cg169-lproject65-d1024-65x4gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K50/30560 | succeeded |
+| cg169-lproject65-d1024-65x8gd4k-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K53/30680 | succeeded |
+| cg169-lproject65-d1024-65x8gd4k-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K53/30808 | succeeded |
+| cg169-lproject65-d1024-65x8gd4k-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K53/30584 | succeeded |
+| cg169-lproject65-d1024-65x8gd4k-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K53/30936 | succeeded |
+| cg169-lproject65-d1024-65x8gd4k-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K53/30616 | succeeded |
+| cg169-lproject65-d1024-65x8gd4k-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K53/30560 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65537-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K55/30680 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65537-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K55/30808 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65537-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K55/30584 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65537-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K55/30936 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65537-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K55/30616 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65537-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K55/30560 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65538-u128-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K54/30680 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65538-u256-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K54/30808 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65538-u32-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K54/30584 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65538-u384-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K54/30936 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65538-u64-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K54/30616 | succeeded |
+| cg169-lproject65-d1024-65x8gd4ks65538-u8-a | eval11 | R21 | M | D21 | d1024 | ctx65k | F327 | K54/30560 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u1024-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/91791 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u128-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/90895 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u1280-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/92047 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u1536-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/92303 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u1664-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/92431 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u1792-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/92559 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u2048-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/92815 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u2304-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/93071 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u256-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/91023 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u2560-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K63/93327 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u32-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/90799 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u384-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/91151 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u512-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/91279 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u64-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/90831 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/91535 | succeeded |
+| cg169-lproject65-d1536-65x16gd4k-u8-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K66/90775 | succeeded |
+| cg169-lproject65-d1536-65x16gd4kcool-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K67/91535 | succeeded |
+| cg169-lproject65-d1536-65x16gd4kmean-u2048-a | train49 | R33 | TM | D21 | d1536 | ctx65k | F489 | K63/92815 | succeeded |
+| cg169-lproject65-d1536-65x16gd4kmean-u2560-a | train49 | R33 | TM | D21 | d1536 | ctx65k | F498 | K63/93327 | succeeded |
+| cg169-lproject65-d1536-65x32gd4k-u128-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K68/90895 | succeeded |
+| cg169-lproject65-d1536-65x32gd4k-u256-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K68/91023 | succeeded |
+| cg169-lproject65-d1536-65x4gd4k-u1024-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K69/91791 | succeeded |
+| cg169-lproject65-d1536-65x4gd4k-u128-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K69/90895 | succeeded |
+| cg169-lproject65-d1536-65x4gd4k-u256-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K69/91023 | succeeded |
+| cg169-lproject65-d1536-65x4gd4k-u512-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K69/91279 | succeeded |
+| cg169-lproject65-d1536-65x4gd4k-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K69/91535 | succeeded |
+| cg169-lproject65-d1536-65x8gd4k-u1024-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K74/91791 | succeeded |
+| cg169-lproject65-d1536-65x8gd4k-u128-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K74/90895 | succeeded |
+| cg169-lproject65-d1536-65x8gd4k-u256-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K74/91023 | succeeded |
+| cg169-lproject65-d1536-65x8gd4k-u512-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K74/91279 | succeeded |
+| cg169-lproject65-d1536-65x8gd4k-u768-a | eval11 | R31 | M | D21 | d1536 | ctx65k | F327 | K74/91535 | succeeded |
+| cg169-lproject65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K84/221812 | succeeded |
+| cg169-lproject65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K84/220916 | succeeded |
+| cg169-lproject65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K84/221044 | succeeded |
+| cg169-lproject65-d2048-65x16gd4k-u32-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K84/220820 | succeeded |
+| cg169-lproject65-d2048-65x16gd4k-u64-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K84/220852 | succeeded |
+| cg169-lproject65-d2048-65x16gd4kcool-u2048-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K85/222836 | succeeded |
+| cg169-lproject65-d2048-65x16gd4kmean-u4096-a | train49 | R17 | TM | D21 | d2048 | ctx65k | F461 | K87/224884 | succeeded |
+| cg169-lproject65-d2048-65x16gd4kmean-u5120-a | train49 | R17 | TM | D21 | d2048 | ctx65k | F468 | K90/225908 | succeeded |
+| cg169-lproject65-d2048-65x16gd4kmean-u6144-a | train49 | R17 | TM | D21 | d2048 | ctx65k | F474 | K90/226932 | succeeded |
+| cg169-lproject65-d2048-65x8gd4k-u1024-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K95/221812 | succeeded |
+| cg169-lproject65-d2048-65x8gd4k-u512-a | eval11 | R19 | M | D21 | d2048 | ctx65k | F327 | K95/221300 | succeeded |
+| cg169-lproject65-d768-65x16ad4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F302 | K153/11548 | succeeded |
+| cg169-lproject65-d768-65x16ad4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F302 | K153/11676 | succeeded |
+| cg169-lproject65-d768-65x16ad4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F302 | K153/11452 | succeeded |
+| cg169-lproject65-d768-65x16ad4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F302 | K153/11484 | succeeded |
+| cg169-lproject65-d768-65x16ad4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F302 | K153/11428 | succeeded |
+| cg169-lproject65-d768-65x16ad4kqg-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K153/11676 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/11548 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/11676 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/11452 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u384-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/11804 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u512-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/11932 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/11484 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u768-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/12188 | succeeded |
+| cg169-lproject65-d768-65x16gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K172/11428 | succeeded |
+| cg169-lproject65-d768-65x16gd4kchoicerestricted-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K133/11548 | succeeded |
+| cg169-lproject65-d768-65x16gd4kchoicerestricted-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K133/11484 | succeeded |
+| cg169-lproject65-d768-65x16gd4kchoiceunrestricted-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K134/11548 | succeeded |
+| cg169-lproject65-d768-65x16gd4kchoiceunrestricted-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K134/11484 | succeeded |
+| cg169-lproject65-d768-65x16gd4kcool-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K135/11548 | succeeded |
+| cg169-lproject65-d768-65x16gd4kcool-u768-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K171/12188 | succeeded |
+| cg169-lproject65-d768-65x16gd4klf128-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K161/11676 | succeeded |
+| cg169-lproject65-d768-65x16gd4kmean-u256-a | train49 | R23 | TM | D21 | d768 | ctx65k | F439 | K172/11676 | succeeded |
+| cg169-lproject65-d768-65x16gd4kqa-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F302 | K172/11676 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65537-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K154/11548 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65537-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K154/11676 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65537-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K154/11452 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65537-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K154/11484 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65537-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K154/11428 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65538-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K155/11548 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65538-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K155/11676 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65538-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K155/11452 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65538-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K155/11484 | succeeded |
+| cg169-lproject65-d768-65x16gd4ks65538-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K155/11428 | succeeded |
+| cg169-lproject65-d768-65x16gd4ksf128-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K163/11676 | succeeded |
+| cg169-lproject65-d768-65x32gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K173/11548 | succeeded |
+| cg169-lproject65-d768-65x32gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K173/11676 | succeeded |
+| cg169-lproject65-d768-65x32gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K173/11452 | succeeded |
+| cg169-lproject65-d768-65x32gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K173/11484 | succeeded |
+| cg169-lproject65-d768-65x32gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K173/11428 | succeeded |
+| cg169-lproject65-d768-65x4gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K181/11548 | succeeded |
+| cg169-lproject65-d768-65x4gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K181/11676 | succeeded |
+| cg169-lproject65-d768-65x4gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K181/11452 | succeeded |
+| cg169-lproject65-d768-65x4gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K181/11484 | succeeded |
+| cg169-lproject65-d768-65x4gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K181/11428 | succeeded |
+| cg169-lproject65-d768-65x8gd4k-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K192/11548 | succeeded |
+| cg169-lproject65-d768-65x8gd4k-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K192/11676 | succeeded |
+| cg169-lproject65-d768-65x8gd4k-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K192/11452 | succeeded |
+| cg169-lproject65-d768-65x8gd4k-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K192/11484 | succeeded |
+| cg169-lproject65-d768-65x8gd4k-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K192/11428 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65537-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K191/11548 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65537-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K191/11676 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65537-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K191/11452 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65537-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K191/11484 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65537-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K191/11428 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65538-u128-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K190/11548 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65538-u256-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K190/11676 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65538-u32-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K190/11452 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65538-u64-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K190/11484 | succeeded |
+| cg169-lproject65-d768-65x8gd4ks65538-u8-a | eval11 | R21 | M | D21 | d768 | ctx65k | F327 | K190/11428 | succeeded |
+| cg169-ml65-d768-65x16gr-u512-recent1-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F356 | K169/15281 | succeeded |
+| cg169-ml65-d768-65x16gr-u512-recent4-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F358 | K169/15281 | succeeded |
+| cg169-ml65-d768-65x16gr-u512-spread0-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F355 | K169/15281 | succeeded |
+| cg169-ml65-d768-65x16gr-u512-spread1-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F357 | K169/15281 | succeeded |
+| cg169-ml65-d768-65x16gr-u512-spread16-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F360 | K169/15281 | succeeded |
+| cg169-ml65-d768-65x16gr-u512-spread4-tok | train36 | R38 | ML | D02 | d768 | ctx65k | F359 | K169/15281 | succeeded |
+| cg169-newbooks262-q2b-tok | eval19 | R35 | M | D14 | 2B | qwen | F402 | – | succeeded |
+| cg169-newbooks65-q2b-tok | eval19 | R35 | M | D15 | 2B | qwen | F403 | – | succeeded |
+| cg169-newton65-d1024-65x16gr-u512-a | eval18 | R30 | NW | D02 | d1024 | ctx65k | F354 | K15/40024 | succeeded |
+| cg169-newton65-d2048-65x16gr-u512-a | eval18 | R19 | NW | D02 | d2048 | ctx65k | F353 | K89/223348 | succeeded |
+| cg169-newton65-d768-65x16gr-u512-a | eval17 | R38 | NW | D02 | d768 | ctx65k | F354 | K169/15281 | failed |
+| cg169-newton65-d768-65x16gr-u512-b | eval18 | R38 | NW | D02 | d768 | ctx65k | F354 | K169/15281 | succeeded |
+| cg169-newtonh65-d1024-65x16gsr-u1429-a | eval18 | R30 | NW | D12 | d1024 | ctx65k | F347 | K27/40941 | succeeded |
+| cg169-newtonh65-d2048-65x16gr-u512-a | eval18 | R19 | NW | D12 | d2048 | ctx65k | F346 | K89/223348 | succeeded |
+| cg169-newtonh65-d768-65x16gr-u534-a | eval18 | R38 | NW | D12 | d768 | ctx65k | F347 | K169/15303 | succeeded |
+| cg169-newtonp65-d1024-65x16gsr-u1429-a | eval18 | R30 | NW | D19 | d1024 | ctx65k | F385 | K27/40941 | succeeded |
+| cg169-newtonp65-d2048-65x16gr-u512-a | eval18 | R19 | NW | D19 | d2048 | ctx65k | F384 | K89/223348 | succeeded |
+| cg169-newtonp65-d768-65x16gr-u534-a | eval18 | R38 | NW | D19 | d768 | ctx65k | F385 | K169/15303 | succeeded |
 | cg169-o16-d1536-16-a | eval6 | R30 | M | D16 | d1536 | ctx16k | F12 | – | succeeded |
 | cg169-o16-d1536-4-a | eval6 | R30 | M | D16 | d1536 | ctx4k | F12 | – | succeeded |
-| cg169-o16-d2048-16x16g-u2048-a | eval11 | R19 | M | D16 | d2048 | ctx16k | F296 | K74/222836 | succeeded |
-| cg169-o16-d2048-16x4-u2048-a | eval11 | R19 | M | D16 | d2048 | ctx16k | – | K76/222836 | succeeded |
+| cg169-o16-d2048-16x16g-u2048-a | eval11 | R19 | M | D16 | d2048 | ctx16k | F297 | K76/222836 | succeeded |
+| cg169-o16-d2048-16x4-u2048-a | eval11 | R19 | M | D16 | d2048 | ctx16k | – | K78/222836 | succeeded |
 | cg169-o16-q08-a | eval6 | R39 | M | D16 | 0.8B | qwen | – | – | succeeded |
 | cg169-o16-q2b-a | eval6 | R39 | M | D16 | 2B | qwen | – | – | succeeded |
-| cg169-o262-d1024-65x16g-u1429-a | eval11 | R30 | M | D17 | d1024 | ctx65k | F308 | K27/40941 | succeeded |
-| cg169-o262-d1024-65x4-u1429-a | eval11 | R30 | M | D17 | d1024 | ctx65k | – | K47/40941 | succeeded |
-| cg169-o262-d1024-65x4l-u1429-a | eval11 | R30 | M | D17 | d1024 | ctx65k | F79 | K47/40941 | succeeded |
+| cg169-o262-d1024-65x16g-u1429-a | eval11 | R30 | M | D17 | d1024 | ctx65k | F309 | K27/40941 | succeeded |
+| cg169-o262-d1024-65x4-u1429-a | eval11 | R30 | M | D17 | d1024 | ctx65k | – | K48/40941 | succeeded |
+| cg169-o262-d1024-65x4l-u1429-a | eval11 | R30 | M | D17 | d1024 | ctx65k | F79 | K48/40941 | succeeded |
 | cg169-o262-d1536-262-a | eval6 | R30 | M | D17 | d1536 | ctx262k | – | – | succeeded |
 | cg169-o262-d1536-65-a | eval6 | R30 | M | D17 | d1536 | ctx65k | – | – | succeeded |
 | cg169-o262-d1536-65l200-a | eval6 | R30 | M | D17 | d1536 | ctx65k | F79 | – | succeeded |
-| cg169-o262-d2048-262x16ih-u128-a | eval11 | R19 | M | D17 | d2048 | ctx262k | F308 | K77/225012 | succeeded |
-| cg169-o262-d2048-65ih-a | eval11 | R19 | M | D17 | d2048 | ctx262k | F308 | K84/224884 | succeeded |
-| cg169-o262-d2048-65x16g-u512-a | eval11 | R19 | M | D17 | d2048 | ctx65k | F308 | K87/223348 | succeeded |
-| cg169-o262-d2048-65x4-u512-a | eval11 | R19 | M | D17 | d2048 | ctx65k | – | K91/223348 | succeeded |
-| cg169-o262-d2048-65x4l-u512-a | eval11 | R19 | M | D17 | d2048 | ctx65k | F79 | K91/223348 | succeeded |
+| cg169-o262-d2048-262x16ih-u128-a | eval11 | R19 | M | D17 | d2048 | ctx262k | F309 | K79/225012 | succeeded |
+| cg169-o262-d2048-65ih-a | eval11 | R19 | M | D17 | d2048 | ctx262k | F309 | K86/224884 | succeeded |
+| cg169-o262-d2048-65x16g-u512-a | eval11 | R19 | M | D17 | d2048 | ctx65k | F309 | K89/223348 | succeeded |
+| cg169-o262-d2048-65x4-u512-a | eval11 | R19 | M | D17 | d2048 | ctx65k | – | K93/223348 | succeeded |
+| cg169-o262-d2048-65x4l-u512-a | eval11 | R19 | M | D17 | d2048 | ctx65k | F79 | K93/223348 | succeeded |
 | cg169-o262-q2b-a | eval11 | R39 | M | D17 | 2B | qwen | – | – | succeeded |
-| cg169-o65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D18 | d1024 | ctx65k | F332 | K14/40536 | succeeded |
-| cg169-o65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D18 | d1024 | ctx65k | F332 | K27/40941 | succeeded |
-| cg169-o65-d1024-65x4s-u1024-a | eval11 | R38 | M | D18 | d1024 | ctx65k | – | K40/40536 | succeeded |
-| cg169-o65-d1024-65x4s-u1429-a | eval11 | R38 | M | D18 | d1024 | ctx65k | – | K47/40941 | succeeded |
+| cg169-o65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D18 | d1024 | ctx65k | F333 | K14/40536 | succeeded |
+| cg169-o65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D18 | d1024 | ctx65k | F333 | K27/40941 | succeeded |
+| cg169-o65-d1024-65x4s-u1024-a | eval11 | R38 | M | D18 | d1024 | ctx65k | – | K41/40536 | succeeded |
+| cg169-o65-d1024-65x4s-u1429-a | eval11 | R38 | M | D18 | d1024 | ctx65k | – | K48/40941 | succeeded |
 | cg169-o65-d1536-16-a | eval6 | R30 | M | D18 | d1536 | ctx16k | – | – | succeeded |
 | cg169-o65-d1536-16l200-a | eval6 | R30 | M | D18 | d1536 | ctx16k | F65 | – | succeeded |
 | cg169-o65-d1536-262-a | eval6 | R30 | M | D18 | d1536 | ctx262k | – | – | succeeded |
 | cg169-o65-d1536-4-a | eval6 | R30 | M | D18 | d1536 | ctx4k | – | – | succeeded |
 | cg169-o65-d1536-65-a | eval6 | R30 | M | D18 | d1536 | ctx65k | – | – | succeeded |
-| cg169-o65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D18 | d2048 | ctx65k | F332 | K84/223860 | succeeded |
-| cg169-o65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D18 | d2048 | ctx65k | F332 | K84/224884 | succeeded |
-| cg169-o65-d2048-65x16gr-u512-a | eval11 | R19 | M | D18 | d2048 | ctx65k | F332 | K87/223348 | succeeded |
-| cg169-o65-d2048-65x4-u512-a | eval11 | R19 | M | D18 | d2048 | ctx65k | – | K91/223348 | succeeded |
+| cg169-o65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D18 | d2048 | ctx65k | F333 | K86/223860 | succeeded |
+| cg169-o65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D18 | d2048 | ctx65k | F333 | K86/224884 | succeeded |
+| cg169-o65-d2048-65x16gr-u512-a | eval11 | R19 | M | D18 | d2048 | ctx65k | F333 | K89/223348 | succeeded |
+| cg169-o65-d2048-65x4-u512-a | eval11 | R19 | M | D18 | d2048 | ctx65k | – | K93/223348 | succeeded |
 | cg169-o65-q08-a | eval6 | R39 | M | D18 | 0.8B | qwen | – | – | succeeded |
 | cg169-o65-q2b-a | eval6 | R39 | M | D18 | 2B | qwen | – | – | succeeded |
 | cg169-p16-d1024-16x1-u128-a | eval4 | R38 | M | D01 | d1024 | ctx16k | F12 | K01/30680 | succeeded |
@@ -2165,964 +2253,987 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-p16-d1024-16x16g-u256-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F14 | K03/30808 | succeeded |
 | cg169-p16-d1024-16x16g-u32-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F14 | K03/30584 | succeeded |
 | cg169-p16-d1024-16x16g-u8-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F14 | K03/30560 | succeeded |
-| cg169-p16-d1024-16x16ge-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F302 | K03/30808 | succeeded |
-| cg169-p16-d1024-16x16gf-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F387 | K03/30808 | succeeded |
-| cg169-p16-d1024-16x16gm-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F304 | K03/30808 | succeeded |
-| cg169-p16-d1024-16x16gx-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F306 | K03/30808 | succeeded |
+| cg169-p16-d1024-16x16ge-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F303 | K03/30808 | succeeded |
+| cg169-p16-d1024-16x16gf-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F388 | K03/30808 | succeeded |
+| cg169-p16-d1024-16x16gm-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F305 | K03/30808 | succeeded |
+| cg169-p16-d1024-16x16gx-u256-a | eval11 | R38 | M | D01 | d1024 | ctx16k | F307 | K03/30808 | succeeded |
 | cg169-p16-d1024-16x16tail-u256-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F81 | K02/30808 | succeeded |
 | cg169-p16-d1024-16x4-u128-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F12 | K04/30680 | succeeded |
 | cg169-p16-d1024-16x4-u256-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F12 | K04/30808 | succeeded |
 | cg169-p16-d1024-16x4-u32-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F12 | K04/30584 | succeeded |
 | cg169-p16-d1024-16x4-u8-a | eval8 | R38 | M | D01 | d1024 | ctx16k | F12 | K04/30560 | succeeded |
-| cg169-p16-d1536-16x1-u128-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K55/90895 | succeeded |
-| cg169-p16-d1536-16x1-u256-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K55/91023 | succeeded |
-| cg169-p16-d1536-16x1-u32-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K55/90799 | succeeded |
-| cg169-p16-d1536-16x1-u8-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K55/90775 | succeeded |
-| cg169-p16-d1536-16x16-u128-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/90895 | succeeded |
-| cg169-p16-d1536-16x16-u256-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/91023 | succeeded |
-| cg169-p16-d1536-16x16-u32-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/90799 | succeeded |
-| cg169-p16-d1536-16x16-u8-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/90775 | succeeded |
-| cg169-p16-d2048-16x1-u128-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K73/220916 | succeeded |
-| cg169-p16-d2048-16x1-u256-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K73/221044 | succeeded |
-| cg169-p16-d2048-16x1-u32-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K73/220820 | succeeded |
-| cg169-p16-d2048-16x1-u8-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K73/220796 | succeeded |
-| cg169-p16-d2048-16x16-u128-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/220916 | succeeded |
-| cg169-p16-d2048-16x16-u256-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/221044 | succeeded |
-| cg169-p16-d2048-16x16-u32-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/220820 | succeeded |
-| cg169-p16-d2048-16x16-u8-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/220796 | succeeded |
-| cg169-p16-d2048-16x16g-u1024-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F299 | K74/221812 | succeeded |
-| cg169-p16-d2048-16x16g-u128-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F299 | K74/220916 | succeeded |
-| cg169-p16-d2048-16x16g-u2048-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F299 | K74/222836 | succeeded |
-| cg169-p16-d2048-16x16g-u256-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F299 | K74/221044 | succeeded |
-| cg169-p16-d2048-16x16g-u32-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F299 | K74/220820 | succeeded |
-| cg169-p16-d2048-16x16g-u512-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F299 | K74/221300 | succeeded |
-| cg169-p16-d2048-16x16g-u8-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F299 | K74/220796 | succeeded |
-| cg169-p16-d2048-16x4-u1024-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F472 | K76/221812 | succeeded |
-| cg169-p16-d2048-16x4-u128-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F472 | K76/220916 | succeeded |
-| cg169-p16-d2048-16x4-u2048-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F472 | K76/222836 | succeeded |
-| cg169-p16-d2048-16x4-u256-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F472 | K76/221044 | succeeded |
-| cg169-p16-d2048-16x4-u32-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K76/220820 | succeeded |
-| cg169-p16-d2048-16x4-u512-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F472 | K76/221300 | succeeded |
-| cg169-p16-d2048-16x4-u8-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K76/220796 | succeeded |
-| cg169-p16-d512-16x1-u128-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K93/4058 | succeeded |
-| cg169-p16-d512-16x1-u256-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K93/4186 | succeeded |
-| cg169-p16-d512-16x1-u32-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K93/3962 | succeeded |
-| cg169-p16-d512-16x1-u8-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K93/3938 | succeeded |
-| cg169-p16-d512-16x16-u128-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/4058 | succeeded |
-| cg169-p16-d512-16x16-u256-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/4186 | succeeded |
-| cg169-p16-d512-16x16-u32-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/3962 | succeeded |
-| cg169-p16-d512-16x16-u8-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/3938 | succeeded |
-| cg169-p16-d512-16x16d16-u128-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K94/4058 | succeeded |
-| cg169-p16-d512-16x16d16-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K94/4186 | succeeded |
-| cg169-p16-d512-16x16d16-u32-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K94/3962 | succeeded |
-| cg169-p16-d512-16x16d16-u8-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K94/3938 | succeeded |
-| cg169-p16-d512-16x16d4-u128-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K95/4058 | succeeded |
-| cg169-p16-d512-16x16d4-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K95/4186 | succeeded |
-| cg169-p16-d512-16x16d4-u32-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K95/3962 | succeeded |
-| cg169-p16-d512-16x16d4-u8-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K95/3938 | succeeded |
-| cg169-p16-d512-16x16g-u128-a | eval6 | R38 | M | D01 | d512 | ctx16k | F295 | K97/4058 | succeeded |
-| cg169-p16-d512-16x16g-u256-a | eval6 | R38 | M | D01 | d512 | ctx16k | F295 | K97/4186 | succeeded |
-| cg169-p16-d512-16x16g-u32-a | eval6 | R38 | M | D01 | d512 | ctx16k | F295 | K97/3962 | succeeded |
-| cg169-p16-d512-16x16g-u8-a | eval6 | R38 | M | D01 | d512 | ctx16k | F295 | K97/3938 | succeeded |
-| cg169-p16-d512-16x16ga-u128-a | eval8 | R38 | M | D01 | d512 | ctx16k | F303 | K98/4058 | succeeded |
-| cg169-p16-d512-16x16ga-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | F303 | K98/4186 | succeeded |
-| cg169-p16-d512-16x16ga-u32-a | eval8 | R38 | M | D01 | d512 | ctx16k | F303 | K98/3962 | succeeded |
-| cg169-p16-d512-16x16ga-u8-a | eval8 | R38 | M | D01 | d512 | ctx16k | F303 | K98/3938 | succeeded |
-| cg169-p16-d512-16x16gs-u256-a | eval6 | R38 | M | D01 | d512 | ctx16k | – | K97/4186 | succeeded |
-| cg169-p16-d512-16x16lr-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K99/4058 | succeeded |
-| cg169-p16-d512-16x16lr-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K99/4186 | succeeded |
-| cg169-p16-d512-16x16lr-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K99/3962 | succeeded |
-| cg169-p16-d512-16x16lr-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K99/3938 | succeeded |
-| cg169-p16-d512-16x16replay-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K100/4058 | succeeded |
-| cg169-p16-d512-16x16replay-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K100/4186 | succeeded |
-| cg169-p16-d512-16x16replay-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K100/3962 | succeeded |
-| cg169-p16-d512-16x16replay-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K100/3938 | succeeded |
-| cg169-p16-d512-16x16sg-u256-a | eval6 | R38 | M | D01 | d512 | ctx16k | F295 | K96/4186 | succeeded |
-| cg169-p16-d512-16x16tail-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | F80 | K96/4186 | succeeded |
-| cg169-p16-d512-16x4-u1024-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K101/4954 | succeeded |
-| cg169-p16-d512-16x4-u1153-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K101/5083 | succeeded |
-| cg169-p16-d512-16x4-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K103/4058 | succeeded |
-| cg169-p16-d512-16x4-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K103/4186 | succeeded |
-| cg169-p16-d512-16x4-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K103/3962 | succeeded |
-| cg169-p16-d512-16x4-u512-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K101/4442 | succeeded |
-| cg169-p16-d512-16x4-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K103/3938 | succeeded |
-| cg169-p16-d512-16x4g-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K105/4058 | succeeded |
-| cg169-p16-d512-16x4g-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K105/4186 | succeeded |
-| cg169-p16-d512-16x4g-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K105/3962 | succeeded |
-| cg169-p16-d512-16x4g-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K105/3938 | succeeded |
-| cg169-p16-d512-16x4gs-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K104/4058 | succeeded |
-| cg169-p16-d512-16x4gs-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K104/4186 | succeeded |
-| cg169-p16-d512-16x4gs-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K104/3962 | succeeded |
-| cg169-p16-d512-16x4gs-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K104/3938 | succeeded |
-| cg169-p16-d512-16x4gs75-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K106/3962 | succeeded |
-| cg169-p16-d512-16x4gs75-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | F303 | K106/3938 | succeeded |
-| cg169-p16-d512-16x4s-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/4058 | succeeded |
-| cg169-p16-d512-16x4s-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/4186 | succeeded |
-| cg169-p16-d512-16x4s-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/3962 | succeeded |
-| cg169-p16-d512-16x4s-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/3938 | succeeded |
-| cg169-p16-d512-16x4tail-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | F80 | K103/4186 | succeeded |
-| cg169-p16-d512-16x64-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K107/4186 | succeeded |
-| cg169-p16-d768-16x1-u128-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K117/11548 | succeeded |
-| cg169-p16-d768-16x1-u256-a | eval4 | R38 | M | D01 | d768 | ctx16k | – | K117/11676 | succeeded |
-| cg169-p16-d768-16x1-u32-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K117/11452 | succeeded |
-| cg169-p16-d768-16x1-u8-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K117/11428 | succeeded |
-| cg169-p16-d768-16x16-u128-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K118/11548 | succeeded |
-| cg169-p16-d768-16x16-u256-a | eval4 | R38 | M | D01 | d768 | ctx16k | – | K118/11676 | succeeded |
-| cg169-p16-d768-16x16-u32-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K118/11452 | succeeded |
-| cg169-p16-d768-16x16-u8-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K118/11428 | succeeded |
-| cg169-p16-d768-16x16g-u128-a | eval8 | R38 | M | D01 | d768 | ctx16k | F296 | K119/11548 | succeeded |
-| cg169-p16-d768-16x16g-u256-a | eval8 | R38 | M | D01 | d768 | ctx16k | F296 | K119/11676 | succeeded |
-| cg169-p16-d768-16x16g-u32-a | eval8 | R38 | M | D01 | d768 | ctx16k | F296 | K119/11452 | succeeded |
-| cg169-p16-d768-16x16g-u8-a | eval8 | R38 | M | D01 | d768 | ctx16k | F296 | K119/11428 | succeeded |
-| cg169-p16-d768-16x16tail-u256-a | eval8 | R38 | M | D01 | d768 | ctx16k | F80 | K118/11676 | succeeded |
-| cg169-p16-d768-16x4-u128-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K120/11548 | succeeded |
-| cg169-p16-d768-16x4-u256-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K120/11676 | succeeded |
-| cg169-p16-d768-16x4-u32-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K120/11452 | succeeded |
-| cg169-p16-d768-16x4-u8-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K120/11428 | succeeded |
-| cg169-p16-d768-16x4g-u128-a | eval11 | R38 | M | D01 | d768 | ctx16k | F303 | K121/11548 | succeeded |
-| cg169-p16-d768-16x4g-u256-a | eval11 | R38 | M | D01 | d768 | ctx16k | F303 | K121/11676 | succeeded |
-| cg169-p16-d768-16x4g-u32-a | eval11 | R38 | M | D01 | d768 | ctx16k | F303 | K121/11452 | succeeded |
-| cg169-p16-d768-16x4g-u8-a | eval11 | R38 | M | D01 | d768 | ctx16k | F303 | K121/11428 | succeeded |
-| cg169-p65-d1024-65x1-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K10/40536 | succeeded |
-| cg169-p65-d1024-65x1-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K11/39640 | succeeded |
-| cg169-p65-d1024-65x1-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K10/39768 | succeeded |
-| cg169-p65-d1024-65x1-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K11/39544 | succeeded |
-| cg169-p65-d1024-65x1-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K10/40024 | succeeded |
-| cg169-p65-d1024-65x1-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K11/39576 | succeeded |
-| cg169-p65-d1024-65x1-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K11/39520 | succeeded |
-| cg169-p65-d1024-65x16-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K12/40536 | succeeded |
-| cg169-p65-d1024-65x16-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K12/39640 | succeeded |
-| cg169-p65-d1024-65x16-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K25/40941 | succeeded |
-| cg169-p65-d1024-65x16-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K12/39768 | succeeded |
-| cg169-p65-d1024-65x16-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K12/39544 | succeeded |
-| cg169-p65-d1024-65x16-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K12/40024 | succeeded |
-| cg169-p65-d1024-65x16-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K12/39576 | succeeded |
-| cg169-p65-d1024-65x16-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K12/39520 | succeeded |
-| cg169-p65-d1024-65x16ad4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F419 | K31/30680 | succeeded |
-| cg169-p65-d1024-65x16ad4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F419 | K31/30808 | succeeded |
-| cg169-p65-d1024-65x16ad4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F419 | K31/30584 | succeeded |
-| cg169-p65-d1024-65x16ad4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F419 | K31/30936 | running |
-| cg169-p65-d1024-65x16ad4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F419 | K31/30616 | succeeded |
-| cg169-p65-d1024-65x16ad4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F419 | K31/30560 | succeeded |
-| cg169-p65-d1024-65x16ad4kqg-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K31/30808 | succeeded |
-| cg169-p65-d1024-65x16g-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K15/40536 | succeeded |
-| cg169-p65-d1024-65x16g-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K24/39640 | succeeded |
-| cg169-p65-d1024-65x16g-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K26/40941 | succeeded |
-| cg169-p65-d1024-65x16g-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K15/39768 | succeeded |
-| cg169-p65-d1024-65x16g-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K24/39544 | succeeded |
-| cg169-p65-d1024-65x16g-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K15/40024 | succeeded |
-| cg169-p65-d1024-65x16g-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K24/39576 | succeeded |
-| cg169-p65-d1024-65x16g-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K24/39520 | succeeded |
+| cg169-p16-d1536-16x1-u128-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/90895 | succeeded |
+| cg169-p16-d1536-16x1-u256-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/91023 | succeeded |
+| cg169-p16-d1536-16x1-u32-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/90799 | succeeded |
+| cg169-p16-d1536-16x1-u8-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K56/90775 | succeeded |
+| cg169-p16-d1536-16x16-u128-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K57/90895 | succeeded |
+| cg169-p16-d1536-16x16-u256-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K57/91023 | succeeded |
+| cg169-p16-d1536-16x16-u32-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K57/90799 | succeeded |
+| cg169-p16-d1536-16x16-u8-a | eval8 | R30 | M | D01 | d1536 | ctx16k | F12 | K57/90775 | succeeded |
+| cg169-p16-d2048-16x1-u128-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/220916 | succeeded |
+| cg169-p16-d2048-16x1-u256-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/221044 | succeeded |
+| cg169-p16-d2048-16x1-u32-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/220820 | succeeded |
+| cg169-p16-d2048-16x1-u8-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K75/220796 | succeeded |
+| cg169-p16-d2048-16x16-u128-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K77/220916 | succeeded |
+| cg169-p16-d2048-16x16-u256-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K77/221044 | succeeded |
+| cg169-p16-d2048-16x16-u32-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K77/220820 | succeeded |
+| cg169-p16-d2048-16x16-u8-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K77/220796 | succeeded |
+| cg169-p16-d2048-16x16g-u1024-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F300 | K76/221812 | succeeded |
+| cg169-p16-d2048-16x16g-u128-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F300 | K76/220916 | succeeded |
+| cg169-p16-d2048-16x16g-u2048-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F300 | K76/222836 | succeeded |
+| cg169-p16-d2048-16x16g-u256-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F300 | K76/221044 | succeeded |
+| cg169-p16-d2048-16x16g-u32-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F300 | K76/220820 | succeeded |
+| cg169-p16-d2048-16x16g-u512-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F300 | K76/221300 | succeeded |
+| cg169-p16-d2048-16x16g-u8-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F300 | K76/220796 | succeeded |
+| cg169-p16-d2048-16x4-u1024-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F499 | K78/221812 | succeeded |
+| cg169-p16-d2048-16x4-u128-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F499 | K78/220916 | succeeded |
+| cg169-p16-d2048-16x4-u2048-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F499 | K78/222836 | succeeded |
+| cg169-p16-d2048-16x4-u256-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F499 | K78/221044 | succeeded |
+| cg169-p16-d2048-16x4-u32-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K78/220820 | succeeded |
+| cg169-p16-d2048-16x4-u512-a | eval11 | R19 | M | D01 | d2048 | ctx16k | F499 | K78/221300 | succeeded |
+| cg169-p16-d2048-16x4-u8-a | eval8 | R19 | M | D01 | d2048 | ctx16k | – | K78/220796 | succeeded |
+| cg169-p16-d512-16x1-u128-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/4058 | succeeded |
+| cg169-p16-d512-16x1-u256-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/4186 | succeeded |
+| cg169-p16-d512-16x1-u32-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/3962 | succeeded |
+| cg169-p16-d512-16x1-u8-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K96/3938 | succeeded |
+| cg169-p16-d512-16x16-u128-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K99/4058 | succeeded |
+| cg169-p16-d512-16x16-u256-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K99/4186 | succeeded |
+| cg169-p16-d512-16x16-u32-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K99/3962 | succeeded |
+| cg169-p16-d512-16x16-u8-a | eval4 | R38 | M | D01 | d512 | ctx16k | F08 | K99/3938 | succeeded |
+| cg169-p16-d512-16x16d16-u128-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K97/4058 | succeeded |
+| cg169-p16-d512-16x16d16-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K97/4186 | succeeded |
+| cg169-p16-d512-16x16d16-u32-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K97/3962 | succeeded |
+| cg169-p16-d512-16x16d16-u8-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K97/3938 | succeeded |
+| cg169-p16-d512-16x16d4-u128-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K98/4058 | succeeded |
+| cg169-p16-d512-16x16d4-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K98/4186 | succeeded |
+| cg169-p16-d512-16x16d4-u32-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K98/3962 | succeeded |
+| cg169-p16-d512-16x16d4-u8-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K98/3938 | succeeded |
+| cg169-p16-d512-16x16g-u128-a | eval6 | R38 | M | D01 | d512 | ctx16k | F296 | K100/4058 | succeeded |
+| cg169-p16-d512-16x16g-u256-a | eval6 | R38 | M | D01 | d512 | ctx16k | F296 | K100/4186 | succeeded |
+| cg169-p16-d512-16x16g-u32-a | eval6 | R38 | M | D01 | d512 | ctx16k | F296 | K100/3962 | succeeded |
+| cg169-p16-d512-16x16g-u8-a | eval6 | R38 | M | D01 | d512 | ctx16k | F296 | K100/3938 | succeeded |
+| cg169-p16-d512-16x16ga-u128-a | eval8 | R38 | M | D01 | d512 | ctx16k | F304 | K101/4058 | succeeded |
+| cg169-p16-d512-16x16ga-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | F304 | K101/4186 | succeeded |
+| cg169-p16-d512-16x16ga-u32-a | eval8 | R38 | M | D01 | d512 | ctx16k | F304 | K101/3962 | succeeded |
+| cg169-p16-d512-16x16ga-u8-a | eval8 | R38 | M | D01 | d512 | ctx16k | F304 | K101/3938 | succeeded |
+| cg169-p16-d512-16x16gs-u256-a | eval6 | R38 | M | D01 | d512 | ctx16k | – | K100/4186 | succeeded |
+| cg169-p16-d512-16x16lr-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/4058 | succeeded |
+| cg169-p16-d512-16x16lr-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/4186 | succeeded |
+| cg169-p16-d512-16x16lr-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/3962 | succeeded |
+| cg169-p16-d512-16x16lr-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K102/3938 | succeeded |
+| cg169-p16-d512-16x16replay-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K103/4058 | succeeded |
+| cg169-p16-d512-16x16replay-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K103/4186 | succeeded |
+| cg169-p16-d512-16x16replay-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K103/3962 | succeeded |
+| cg169-p16-d512-16x16replay-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K103/3938 | succeeded |
+| cg169-p16-d512-16x16sg-u256-a | eval6 | R38 | M | D01 | d512 | ctx16k | F296 | K99/4186 | succeeded |
+| cg169-p16-d512-16x16tail-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | F80 | K99/4186 | succeeded |
+| cg169-p16-d512-16x4-u1024-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K104/4954 | succeeded |
+| cg169-p16-d512-16x4-u1153-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K104/5083 | succeeded |
+| cg169-p16-d512-16x4-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K106/4058 | succeeded |
+| cg169-p16-d512-16x4-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K106/4186 | succeeded |
+| cg169-p16-d512-16x4-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K106/3962 | succeeded |
+| cg169-p16-d512-16x4-u512-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K104/4442 | succeeded |
+| cg169-p16-d512-16x4-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K106/3938 | succeeded |
+| cg169-p16-d512-16x4g-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K108/4058 | succeeded |
+| cg169-p16-d512-16x4g-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K108/4186 | succeeded |
+| cg169-p16-d512-16x4g-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K108/3962 | succeeded |
+| cg169-p16-d512-16x4g-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K108/3938 | succeeded |
+| cg169-p16-d512-16x4gs-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K107/4058 | succeeded |
+| cg169-p16-d512-16x4gs-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K107/4186 | succeeded |
+| cg169-p16-d512-16x4gs-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K107/3962 | succeeded |
+| cg169-p16-d512-16x4gs-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K107/3938 | succeeded |
+| cg169-p16-d512-16x4gs75-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K109/3962 | succeeded |
+| cg169-p16-d512-16x4gs75-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | F304 | K109/3938 | succeeded |
+| cg169-p16-d512-16x4s-u128-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K105/4058 | succeeded |
+| cg169-p16-d512-16x4s-u256-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K105/4186 | succeeded |
+| cg169-p16-d512-16x4s-u32-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K105/3962 | succeeded |
+| cg169-p16-d512-16x4s-u8-a | eval11 | R38 | M | D01 | d512 | ctx16k | – | K105/3938 | succeeded |
+| cg169-p16-d512-16x4tail-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | F80 | K106/4186 | succeeded |
+| cg169-p16-d512-16x64-u256-a | eval8 | R38 | M | D01 | d512 | ctx16k | – | K110/4186 | succeeded |
+| cg169-p16-d768-16x1-u128-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K120/11548 | succeeded |
+| cg169-p16-d768-16x1-u256-a | eval4 | R38 | M | D01 | d768 | ctx16k | – | K120/11676 | succeeded |
+| cg169-p16-d768-16x1-u32-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K120/11452 | succeeded |
+| cg169-p16-d768-16x1-u8-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K120/11428 | succeeded |
+| cg169-p16-d768-16x16-u128-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K121/11548 | succeeded |
+| cg169-p16-d768-16x16-u256-a | eval4 | R38 | M | D01 | d768 | ctx16k | – | K121/11676 | succeeded |
+| cg169-p16-d768-16x16-u32-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K121/11452 | succeeded |
+| cg169-p16-d768-16x16-u8-a | eval4 | R38 | M | D01 | d768 | ctx16k | F08 | K121/11428 | succeeded |
+| cg169-p16-d768-16x16g-u128-a | eval8 | R38 | M | D01 | d768 | ctx16k | F297 | K122/11548 | succeeded |
+| cg169-p16-d768-16x16g-u256-a | eval8 | R38 | M | D01 | d768 | ctx16k | F297 | K122/11676 | succeeded |
+| cg169-p16-d768-16x16g-u32-a | eval8 | R38 | M | D01 | d768 | ctx16k | F297 | K122/11452 | succeeded |
+| cg169-p16-d768-16x16g-u8-a | eval8 | R38 | M | D01 | d768 | ctx16k | F297 | K122/11428 | succeeded |
+| cg169-p16-d768-16x16tail-u256-a | eval8 | R38 | M | D01 | d768 | ctx16k | F80 | K121/11676 | succeeded |
+| cg169-p16-d768-16x4-u128-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K123/11548 | succeeded |
+| cg169-p16-d768-16x4-u256-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K123/11676 | succeeded |
+| cg169-p16-d768-16x4-u32-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K123/11452 | succeeded |
+| cg169-p16-d768-16x4-u8-a | eval8 | R38 | M | D01 | d768 | ctx16k | – | K123/11428 | succeeded |
+| cg169-p16-d768-16x4g-u128-a | eval11 | R38 | M | D01 | d768 | ctx16k | F304 | K124/11548 | succeeded |
+| cg169-p16-d768-16x4g-u256-a | eval11 | R38 | M | D01 | d768 | ctx16k | F304 | K124/11676 | succeeded |
+| cg169-p16-d768-16x4g-u32-a | eval11 | R38 | M | D01 | d768 | ctx16k | F304 | K124/11452 | succeeded |
+| cg169-p16-d768-16x4g-u8-a | eval11 | R38 | M | D01 | d768 | ctx16k | F304 | K124/11428 | succeeded |
+| cg169-p65-d1024-65x1-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K10/40536 | succeeded |
+| cg169-p65-d1024-65x1-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K11/39640 | succeeded |
+| cg169-p65-d1024-65x1-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K10/39768 | succeeded |
+| cg169-p65-d1024-65x1-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K11/39544 | succeeded |
+| cg169-p65-d1024-65x1-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K10/40024 | succeeded |
+| cg169-p65-d1024-65x1-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K11/39576 | succeeded |
+| cg169-p65-d1024-65x1-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K11/39520 | succeeded |
+| cg169-p65-d1024-65x16-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K12/40536 | succeeded |
+| cg169-p65-d1024-65x16-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K12/39640 | succeeded |
+| cg169-p65-d1024-65x16-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K25/40941 | succeeded |
+| cg169-p65-d1024-65x16-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K12/39768 | succeeded |
+| cg169-p65-d1024-65x16-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K12/39544 | succeeded |
+| cg169-p65-d1024-65x16-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K12/40024 | succeeded |
+| cg169-p65-d1024-65x16-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K12/39576 | succeeded |
+| cg169-p65-d1024-65x16-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K12/39520 | succeeded |
+| cg169-p65-d1024-65x16ad4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F420 | K31/30680 | succeeded |
+| cg169-p65-d1024-65x16ad4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F420 | K31/30808 | succeeded |
+| cg169-p65-d1024-65x16ad4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F420 | K31/30584 | succeeded |
+| cg169-p65-d1024-65x16ad4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F420 | K31/30936 | succeeded |
+| cg169-p65-d1024-65x16ad4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F420 | K31/30616 | succeeded |
+| cg169-p65-d1024-65x16ad4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F420 | K31/30560 | succeeded |
+| cg169-p65-d1024-65x16ad4kqg-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K31/30808 | succeeded |
+| cg169-p65-d1024-65x16g-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K15/40536 | succeeded |
+| cg169-p65-d1024-65x16g-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K24/39640 | succeeded |
+| cg169-p65-d1024-65x16g-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K26/40941 | succeeded |
+| cg169-p65-d1024-65x16g-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K15/39768 | succeeded |
+| cg169-p65-d1024-65x16g-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K24/39544 | succeeded |
+| cg169-p65-d1024-65x16g-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K15/40024 | succeeded |
+| cg169-p65-d1024-65x16g-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K24/39576 | succeeded |
+| cg169-p65-d1024-65x16g-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K24/39520 | succeeded |
 | cg169-p65-d1024-65x16gavg-u128-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F89 | K14/39640 | succeeded |
 | cg169-p65-d1024-65x16gavg-u256-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F82 | K14/39768 | succeeded |
 | cg169-p65-d1024-65x16gavg-u512-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F83 | K14/40024 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K13/31576 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/30936 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/31064 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/31320 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K37/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4k-u896-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K13/31448 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p15m-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K21/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p15m-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K21/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p15m-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K21/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p15m-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K21/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p35m-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K16/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p35m-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K16/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p35m-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K16/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4kcap1p35m-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K16/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4kcool-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K28/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4kcool-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K38/31320 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn2-u128-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K18/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn2-u32-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K18/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn2-u64-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K18/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn2-u8-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K18/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn4-u128-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K19/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn4-u32-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K19/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn4-u64-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K19/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4kgattn4-u8-a | train35 | R38 | M | D02 | d1024 | ctx65k | F422 | K19/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4kkv1-u128-a | train33 | R38 | M | D02 | d1024 | ctx65k | F423 | K20/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kkv1-u256-a | train33 | R38 | M | D02 | d1024 | ctx65k | F423 | K34/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4kkv1-u32-a | train33 | R38 | M | D02 | d1024 | ctx65k | F423 | K20/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4kkv1-u384-a | train33 | R38 | M | D02 | d1024 | ctx65k | F423 | K34/30936 | succeeded |
-| cg169-p65-d1024-65x16gd4kkv1-u512-a | train33 | R38 | M | D02 | d1024 | ctx65k | F423 | K34/31064 | succeeded |
-| cg169-p65-d1024-65x16gd4kkv1-u64-a | train33 | R38 | M | D02 | d1024 | ctx65k | F423 | K20/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4kkv1-u8-a | train33 | R38 | M | D02 | d1024 | ctx65k | F423 | K20/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4klf128-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K29/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4kmean-u768-a | train49 | R27 | TM | D02 | d1024 | ctx65k | F459 | K37/31320 | succeeded |
-| cg169-p65-d1024-65x16gd4kmean128f50-u256-a | train44 | R22 | Z | D02 | d1024 | ctx65k | F90 | K37/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4kmean512f50-u768-a | train44 | R22 | Z | D02 | d1024 | ctx65k | F91 | K37/31320 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K13/31576 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/30936 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/31064 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/31320 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K38/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4k-u896-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K13/31448 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p15m-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K21/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p15m-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K21/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p15m-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K21/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p15m-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K21/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p35m-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K16/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p35m-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K16/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p35m-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K16/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4kcap1p35m-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K16/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4kcool-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K28/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4kcool-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K39/31320 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn2-u128-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K18/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn2-u32-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K18/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn2-u64-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K18/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn2-u8-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K18/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn4-u128-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K19/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn4-u32-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K19/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn4-u64-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K19/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4kgattn4-u8-a | train35 | R38 | M | D02 | d1024 | ctx65k | F423 | K19/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4kkv1-u128-a | train33 | R38 | M | D02 | d1024 | ctx65k | F424 | K20/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4kkv1-u256-a | train33 | R38 | M | D02 | d1024 | ctx65k | F424 | K34/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4kkv1-u32-a | train33 | R38 | M | D02 | d1024 | ctx65k | F424 | K20/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4kkv1-u384-a | train33 | R38 | M | D02 | d1024 | ctx65k | F424 | K34/30936 | succeeded |
+| cg169-p65-d1024-65x16gd4kkv1-u512-a | train33 | R38 | M | D02 | d1024 | ctx65k | F424 | K34/31064 | succeeded |
+| cg169-p65-d1024-65x16gd4kkv1-u64-a | train33 | R38 | M | D02 | d1024 | ctx65k | F424 | K20/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4kkv1-u8-a | train33 | R38 | M | D02 | d1024 | ctx65k | F424 | K20/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4klf128-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K29/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4kmean-u768-a | train49 | R27 | TM | D02 | d1024 | ctx65k | F477 | K38/31320 | succeeded |
+| cg169-p65-d1024-65x16gd4kmean128f50-u256-a | train44 | R22 | Z | D02 | d1024 | ctx65k | F90 | K38/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4kmean512f50-u768-a | train44 | R22 | Z | D02 | d1024 | ctx65k | F91 | K38/31320 | succeeded |
 | cg169-p65-d1024-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D02 | d1024 | ctx65k | F86 | K22/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kqa-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F419 | K37/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4kqb-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K17/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kqb-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K17/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4kqb-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K17/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4kqb-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K17/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4kqa-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F420 | K38/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4kqb-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K17/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4kqb-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K17/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4kqb-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K17/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4kqb-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K17/30560 | succeeded |
 | cg169-p65-d1024-65x16gd4kqbtoreg-u128-a | eval20 | R38 | QB | D02 | d1024 | ctx65k | F28 | K17/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kr-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K37/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4kr-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K37/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4kr-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K37/30936 | succeeded |
-| cg169-p65-d1024-65x16gd4kr-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K37/31064 | succeeded |
-| cg169-p65-d1024-65x16gd4kr-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K37/31320 | succeeded |
-| cg169-p65-d1024-65x16gd4kregtoqb-u128-a | eval20 | R38 | QB | D02 | d1024 | ctx65k | F27 | K37/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelswap-u128-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K22/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelswap-u32-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K22/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelswap-u64-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K22/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelswap-u8-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K22/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelweight-u128-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K23/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelweight-u32-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K23/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelweight-u64-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K23/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4krelabelweight-u8-a | train38 | R38 | M | D02 | d1024 | ctx65k | F422 | K23/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65537-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K33/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65537-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K33/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65537-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K33/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65537-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K33/30936 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65537-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K33/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65537-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K33/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65538-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K32/30680 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65538-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K32/30808 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65538-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K32/30584 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65538-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K32/30936 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65538-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K32/30616 | succeeded |
-| cg169-p65-d1024-65x16gd4ks65538-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K32/30560 | succeeded |
-| cg169-p65-d1024-65x16gd4ksf128-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K30/30808 | succeeded |
-| cg169-p65-d1024-65x16gp128-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/30808 | succeeded |
-| cg169-p65-d1024-65x16gp128-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/30936 | succeeded |
-| cg169-p65-d1024-65x16gp128-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/30712 | succeeded |
-| cg169-p65-d1024-65x16gp128-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/31064 | succeeded |
-| cg169-p65-d1024-65x16gp128-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/31192 | succeeded |
-| cg169-p65-d1024-65x16gp128-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/30744 | succeeded |
-| cg169-p65-d1024-65x16gp128-u640-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/31320 | succeeded |
-| cg169-p65-d1024-65x16gp128-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K36/30688 | succeeded |
-| cg169-p65-d1024-65x16gp128r-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K36/30936 | succeeded |
-| cg169-p65-d1024-65x16gp128r-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K36/31064 | succeeded |
-| cg169-p65-d1024-65x16gp128r-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K36/31192 | succeeded |
-| cg169-p65-d1024-65x16gp128r-u640-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K36/31320 | succeeded |
-| cg169-p65-d1024-65x16gp256-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K35/30936 | succeeded |
-| cg169-p65-d1024-65x16gp256-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K35/31064 | succeeded |
-| cg169-p65-d1024-65x16gp256-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K35/30840 | succeeded |
-| cg169-p65-d1024-65x16gp256-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K35/31320 | succeeded |
-| cg169-p65-d1024-65x16gp256-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K35/30872 | succeeded |
-| cg169-p65-d1024-65x16gp256-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K35/30816 | succeeded |
-| cg169-p65-d1024-65x16gp256r-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K35/30936 | succeeded |
-| cg169-p65-d1024-65x16gp256r-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K35/31064 | succeeded |
-| cg169-p65-d1024-65x16gp256r-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K35/31320 | succeeded |
-| cg169-p65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F365 | K15/40536 | succeeded |
-| cg169-p65-d1024-65x16gr-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F386 | K24/39640 | succeeded |
-| cg169-p65-d1024-65x16gr-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K26/40941 | succeeded |
-| cg169-p65-d1024-65x16gr-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F365 | K15/39768 | succeeded |
-| cg169-p65-d1024-65x16gr-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F365 | K15/40024 | succeeded |
-| cg169-p65-d1024-65x16grdm-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F366 | K15/40536 | succeeded |
-| cg169-p65-d1024-65x16grdp-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F367 | K15/40536 | succeeded |
-| cg169-p65-d1024-65x16grum-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F379 | K15/40536 | succeeded |
-| cg169-p65-d1024-65x16grup-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F380 | K15/40536 | succeeded |
-| cg169-p65-d1024-65x16gs-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F421 | K14/40536 | succeeded |
-| cg169-p65-d1024-65x16gs-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F421 | K14/39640 | succeeded |
-| cg169-p65-d1024-65x16gs-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K27/40941 | succeeded |
-| cg169-p65-d1024-65x16gs-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F421 | K14/39768 | succeeded |
-| cg169-p65-d1024-65x16gs-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F421 | K14/39544 | succeeded |
-| cg169-p65-d1024-65x16gs-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F421 | K14/40024 | succeeded |
-| cg169-p65-d1024-65x16gs-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F421 | K14/39576 | succeeded |
-| cg169-p65-d1024-65x16gs-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F421 | K14/39520 | succeeded |
-| cg169-p65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F365 | K14/40536 | succeeded |
-| cg169-p65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K27/40941 | succeeded |
-| cg169-p65-d1024-65x32gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K39/30680 | succeeded |
-| cg169-p65-d1024-65x32gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K39/30808 | succeeded |
-| cg169-p65-d1024-65x32gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K39/30584 | succeeded |
-| cg169-p65-d1024-65x32gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K39/30936 | succeeded |
-| cg169-p65-d1024-65x32gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K39/30616 | succeeded |
-| cg169-p65-d1024-65x32gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K39/30560 | succeeded |
-| cg169-p65-d1024-65x4-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K42/40536 | succeeded |
-| cg169-p65-d1024-65x4-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K44/39640 | succeeded |
-| cg169-p65-d1024-65x4-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K46/40941 | succeeded |
-| cg169-p65-d1024-65x4-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K42/39768 | succeeded |
-| cg169-p65-d1024-65x4-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K44/39544 | succeeded |
-| cg169-p65-d1024-65x4-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K42/40024 | succeeded |
-| cg169-p65-d1024-65x4-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K44/39576 | succeeded |
-| cg169-p65-d1024-65x4-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F417 | K44/39520 | succeeded |
-| cg169-p65-d1024-65x4a10-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F63 | K44/39640 | succeeded |
-| cg169-p65-d1024-65x4avg-u128-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F94 | K40/39640 | succeeded |
-| cg169-p65-d1024-65x4avg-u256-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F92 | K40/39768 | succeeded |
-| cg169-p65-d1024-65x4avg-u512-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F93 | K40/40024 | succeeded |
-| cg169-p65-d1024-65x4d4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/30680 | succeeded |
-| cg169-p65-d1024-65x4d4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/30808 | succeeded |
-| cg169-p65-d1024-65x4d4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/30584 | succeeded |
-| cg169-p65-d1024-65x4d4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/30936 | succeeded |
-| cg169-p65-d1024-65x4d4k-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/31064 | succeeded |
-| cg169-p65-d1024-65x4d4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/30616 | succeeded |
-| cg169-p65-d1024-65x4d4k-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/31320 | succeeded |
-| cg169-p65-d1024-65x4d4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K51/30560 | succeeded |
-| cg169-p65-d1024-65x4e-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F428 | K41/40536 | succeeded |
-| cg169-p65-d1024-65x4e-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F428 | K45/39640 | succeeded |
-| cg169-p65-d1024-65x4e-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F428 | K41/39768 | succeeded |
-| cg169-p65-d1024-65x4e-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F428 | K45/39544 | succeeded |
-| cg169-p65-d1024-65x4e-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F428 | K41/40024 | succeeded |
-| cg169-p65-d1024-65x4e-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F428 | K45/39576 | succeeded |
-| cg169-p65-d1024-65x4e-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F428 | K45/39520 | succeeded |
-| cg169-p65-d1024-65x4g-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K43/40536 | succeeded |
-| cg169-p65-d1024-65x4g-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K43/39640 | succeeded |
-| cg169-p65-d1024-65x4g-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K48/40941 | succeeded |
-| cg169-p65-d1024-65x4g-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K43/39768 | succeeded |
-| cg169-p65-d1024-65x4g-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K43/39544 | succeeded |
-| cg169-p65-d1024-65x4g-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K43/40024 | succeeded |
-| cg169-p65-d1024-65x4g-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K43/39576 | succeeded |
-| cg169-p65-d1024-65x4g-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F421 | K43/39520 | succeeded |
-| cg169-p65-d1024-65x4gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K49/30680 | succeeded |
-| cg169-p65-d1024-65x4gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K49/30808 | succeeded |
-| cg169-p65-d1024-65x4gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K49/30584 | succeeded |
-| cg169-p65-d1024-65x4gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K49/30936 | succeeded |
-| cg169-p65-d1024-65x4gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K49/30616 | succeeded |
-| cg169-p65-d1024-65x4gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K49/30560 | succeeded |
-| cg169-p65-d1024-65x4gr-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F365 | K43/40536 | succeeded |
-| cg169-p65-d1024-65x4gr-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F365 | K43/39640 | succeeded |
-| cg169-p65-d1024-65x4gr-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K48/40941 | succeeded |
-| cg169-p65-d1024-65x4gr-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F365 | K43/39768 | succeeded |
-| cg169-p65-d1024-65x4h-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K50/30936 | succeeded |
-| cg169-p65-d1024-65x4h-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K50/31064 | succeeded |
-| cg169-p65-d1024-65x4h-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K50/30840 | succeeded |
-| cg169-p65-d1024-65x4h-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K50/31320 | succeeded |
-| cg169-p65-d1024-65x4h-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K50/30872 | succeeded |
-| cg169-p65-d1024-65x4h-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K50/30816 | succeeded |
-| cg169-p65-d1024-65x4l2025-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F389 | K44/39640 | succeeded |
-| cg169-p65-d1024-65x4s-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F417 | K40/40536 | succeeded |
-| cg169-p65-d1024-65x4s-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F417 | K40/39640 | succeeded |
-| cg169-p65-d1024-65x4s-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K47/40941 | succeeded |
-| cg169-p65-d1024-65x4s-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F417 | K40/39768 | succeeded |
-| cg169-p65-d1024-65x4s-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F417 | K40/39544 | succeeded |
-| cg169-p65-d1024-65x4s-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F417 | K40/40024 | succeeded |
-| cg169-p65-d1024-65x4s-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F417 | K40/39576 | succeeded |
-| cg169-p65-d1024-65x4s-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F417 | K40/39520 | succeeded |
-| cg169-p65-d1024-65x8gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K52/30680 | succeeded |
-| cg169-p65-d1024-65x8gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K52/30808 | succeeded |
-| cg169-p65-d1024-65x8gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K52/30584 | succeeded |
-| cg169-p65-d1024-65x8gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K52/30936 | succeeded |
-| cg169-p65-d1024-65x8gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K52/30616 | succeeded |
-| cg169-p65-d1024-65x8gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K52/30560 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65537-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K54/30680 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65537-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K54/30808 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65537-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K54/30584 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65537-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K54/30936 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65537-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K54/30616 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65537-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K54/30560 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65538-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K53/30680 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65538-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K53/30808 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65538-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K53/30584 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65538-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K53/30936 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65538-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K53/30616 | succeeded |
-| cg169-p65-d1024-65x8gd4ks65538-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K53/30560 | succeeded |
-| cg169-p65-d1536-65x16-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K60/118410 | succeeded |
-| cg169-p65-d1536-65x16-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K61/117514 | succeeded |
-| cg169-p65-d1536-65x16-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K60/117642 | succeeded |
-| cg169-p65-d1536-65x16-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K61/117418 | succeeded |
-| cg169-p65-d1536-65x16-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K60/117898 | succeeded |
-| cg169-p65-d1536-65x16-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K61/117450 | succeeded |
-| cg169-p65-d1536-65x16-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K61/117394 | succeeded |
-| cg169-p65-d1536-65x16cp4-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K64/117514 | succeeded |
-| cg169-p65-d1536-65x16cp4-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K64/117642 | succeeded |
-| cg169-p65-d1536-65x16cp4-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K64/117418 | succeeded |
-| cg169-p65-d1536-65x16cp4-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K64/117898 | succeeded |
-| cg169-p65-d1536-65x16cp4-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K64/117450 | succeeded |
-| cg169-p65-d1536-65x16cp4-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K64/117394 | succeeded |
-| cg169-p65-d1536-65x16g-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K63/117514 | succeeded |
-| cg169-p65-d1536-65x16g-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K63/117642 | succeeded |
-| cg169-p65-d1536-65x16g-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K63/117418 | succeeded |
-| cg169-p65-d1536-65x16g-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K63/117898 | succeeded |
-| cg169-p65-d1536-65x16g-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K63/117450 | succeeded |
-| cg169-p65-d1536-65x16g-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K63/117394 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/91791 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/90895 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u1280-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/92047 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u1536-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/92303 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u1664-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/92431 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u1792-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/92559 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u2048-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/92815 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u2304-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/93071 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/91023 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u2560-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K62/93327 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/90799 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u384-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/91151 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/91279 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/90831 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/91535 | succeeded |
-| cg169-p65-d1536-65x16gd4k-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K65/90775 | succeeded |
-| cg169-p65-d1536-65x16gd4kcool-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K66/91535 | succeeded |
-| cg169-p65-d1536-65x16gd4kmean-u2048-a | train49 | R33 | TM | D02 | d1536 | ctx65k | F467 | K62/92815 | succeeded |
-| cg169-p65-d1536-65x16gd4kmean-u2560-a | train49 | R33 | TM | D02 | d1536 | ctx65k | F470 | K62/93327 | succeeded |
-| cg169-p65-d1536-65x16gd4kmean-u768-a | train49 | R33 | TM | D02 | d1536 | ctx65k | F465 | K65/91535 | succeeded |
-| cg169-p65-d1536-65x4-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K68/118410 | succeeded |
-| cg169-p65-d1536-65x4-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K69/117514 | succeeded |
-| cg169-p65-d1536-65x4-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K68/117642 | succeeded |
-| cg169-p65-d1536-65x4-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K69/117418 | succeeded |
-| cg169-p65-d1536-65x4-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K68/117898 | succeeded |
-| cg169-p65-d1536-65x4-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K69/117450 | succeeded |
-| cg169-p65-d1536-65x4-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F417 | K69/117394 | succeeded |
-| cg169-p65-d1536-65x4a10-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F63 | K69/117514 | succeeded |
-| cg169-p65-d1536-65x4cp4-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K71/117514 | succeeded |
-| cg169-p65-d1536-65x4cp4-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K71/117642 | succeeded |
-| cg169-p65-d1536-65x4cp4-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K71/117418 | succeeded |
-| cg169-p65-d1536-65x4cp4-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K71/117898 | succeeded |
-| cg169-p65-d1536-65x4cp4-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K71/117450 | succeeded |
-| cg169-p65-d1536-65x4cp4-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F430 | K71/117394 | succeeded |
-| cg169-p65-d1536-65x4g-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K70/117514 | succeeded |
-| cg169-p65-d1536-65x4g-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K70/117642 | succeeded |
-| cg169-p65-d1536-65x4g-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K70/117418 | succeeded |
-| cg169-p65-d1536-65x4g-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K70/117898 | succeeded |
-| cg169-p65-d1536-65x4g-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K70/117450 | succeeded |
-| cg169-p65-d1536-65x4g-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K70/117394 | succeeded |
-| cg169-p65-d1536-65x4gd4k-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K67/91791 | succeeded |
-| cg169-p65-d1536-65x4gd4k-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K67/90895 | succeeded |
-| cg169-p65-d1536-65x4gd4k-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K67/91023 | succeeded |
-| cg169-p65-d1536-65x4gd4k-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K67/91279 | succeeded |
-| cg169-p65-d1536-65x4gd4k-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K67/91535 | succeeded |
-| cg169-p65-d1536-65x8gd4k-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K72/91791 | succeeded |
-| cg169-p65-d1536-65x8gd4k-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K72/90895 | succeeded |
-| cg169-p65-d1536-65x8gd4k-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K72/91023 | succeeded |
-| cg169-p65-d1536-65x8gd4k-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K72/91279 | succeeded |
-| cg169-p65-d1536-65x8gd4k-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F422 | K72/91535 | succeeded |
-| cg169-p65-d2048-65x16-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K86/222964 | succeeded |
-| cg169-p65-d2048-65x16-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K86/223092 | succeeded |
-| cg169-p65-d2048-65x16-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F417 | K86/222868 | succeeded |
-| cg169-p65-d2048-65x16-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K86/223348 | succeeded |
-| cg169-p65-d2048-65x16-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F417 | K86/222900 | succeeded |
-| cg169-p65-d2048-65x16-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F417 | K86/222844 | succeeded |
-| cg169-p65-d2048-65x16g-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K84/223860 | succeeded |
-| cg169-p65-d2048-65x16g-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K87/222964 | succeeded |
-| cg169-p65-d2048-65x16g-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K84/224884 | succeeded |
-| cg169-p65-d2048-65x16g-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K87/223092 | succeeded |
-| cg169-p65-d2048-65x16g-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K87/222868 | succeeded |
-| cg169-p65-d2048-65x16g-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K87/223348 | succeeded |
-| cg169-p65-d2048-65x16g-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K87/222900 | succeeded |
-| cg169-p65-d2048-65x16g-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K87/222844 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/221812 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/220916 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u1466-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/222254 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u1536-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/222324 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u1594-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/222382 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u1850-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/222638 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/222836 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u2048-recentn125-a | train34 | R19 | M | D02 | d2048 | ctx65k | F426 | K82/222836 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u2048-recentp125-a | train34 | R19 | M | D02 | d2048 | ctx65k | F427 | K82/222836 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u2176-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/222964 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u2304-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/223092 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u2362-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/223150 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/221044 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u2560-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/223348 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u3072-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/223860 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/220820 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u3386-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/224174 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u3584-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/224372 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u384-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/221172 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u4096-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K85/224884 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u4352-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/225140 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u4608-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/225396 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u4864-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/225652 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/221300 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u5120-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/225908 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u5376-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/226164 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u5632-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/226420 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u5888-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/226676 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u6144-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K88/226932 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/220852 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u768-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/221556 | succeeded |
-| cg169-p65-d2048-65x16gd4k-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K82/220796 | succeeded |
-| cg169-p65-d2048-65x16gd4kcool-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K83/222836 | succeeded |
-| cg169-p65-d2048-65x16gd4kmean-u4096-a | train49 | R17 | TM | D02 | d2048 | ctx65k | F445 | K85/224884 | succeeded |
-| cg169-p65-d2048-65x16gd4kmean-u5120-a | train49 | R17 | TM | D02 | d2048 | ctx65k | F450 | K88/225908 | succeeded |
-| cg169-p65-d2048-65x16gd4kmean-u6144-a | train49 | R17 | TM | D02 | d2048 | ctx65k | F455 | K88/226932 | succeeded |
-| cg169-p65-d2048-65x16gd4kmean1536f50-u2048-a | train44 | R19 | Z | D02 | d2048 | ctx65k | F95 | K82/222836 | succeeded |
-| cg169-p65-d2048-65x16gd4kmean1850f50-u2048-a | train44 | R19 | Z | D02 | d2048 | ctx65k | F96 | K82/222836 | succeeded |
-| cg169-p65-d2048-65x16gd4kr-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F386 | K82/221812 | succeeded |
-| cg169-p65-d2048-65x16gd4kr-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F386 | K82/222836 | succeeded |
-| cg169-p65-d2048-65x16gd4kr-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F386 | K82/221300 | succeeded |
-| cg169-p65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F386 | K84/223860 | succeeded |
-| cg169-p65-d2048-65x16gr-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F365 | K87/222964 | succeeded |
-| cg169-p65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F386 | K84/224884 | succeeded |
-| cg169-p65-d2048-65x16gr-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F365 | K87/223092 | succeeded |
-| cg169-p65-d2048-65x16gr-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F429 | K87/223348 | succeeded |
-| cg169-p65-d2048-65x4-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K90/223860 | succeeded |
-| cg169-p65-d2048-65x4-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K91/222964 | succeeded |
-| cg169-p65-d2048-65x4-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K90/224884 | succeeded |
-| cg169-p65-d2048-65x4-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K91/223092 | succeeded |
-| cg169-p65-d2048-65x4-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K91/222868 | succeeded |
-| cg169-p65-d2048-65x4-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K91/223348 | succeeded |
-| cg169-p65-d2048-65x4-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K91/222900 | succeeded |
-| cg169-p65-d2048-65x4-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K91/222844 | succeeded |
-| cg169-p65-d2048-65x4a10-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F63 | K91/223348 | succeeded |
-| cg169-p65-d2048-65x4g-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K92/222964 | succeeded |
-| cg169-p65-d2048-65x4g-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K92/223092 | succeeded |
-| cg169-p65-d2048-65x4g-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F421 | K92/222868 | succeeded |
-| cg169-p65-d2048-65x4g-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K92/223348 | succeeded |
-| cg169-p65-d2048-65x4g-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F421 | K92/222900 | succeeded |
-| cg169-p65-d2048-65x4g-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F421 | K92/222844 | succeeded |
-| cg169-p65-d2048-65x4gr-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F365 | K92/222964 | succeeded |
-| cg169-p65-d2048-65x4gr-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F365 | K92/223092 | succeeded |
-| cg169-p65-d2048-65x4gr-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F365 | K92/223348 | succeeded |
-| cg169-p65-d2048-65x4lr-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K89/222964 | succeeded |
-| cg169-p65-d2048-65x4lr-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K89/222868 | succeeded |
-| cg169-p65-d2048-65x4lr-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K89/222900 | succeeded |
-| cg169-p65-d2048-65x4lr-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K89/222844 | succeeded |
-| cg169-p65-d512-65x1-u128-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K110/5211 | succeeded |
-| cg169-p65-d512-65x1-u32-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K110/5115 | succeeded |
-| cg169-p65-d512-65x1-u64-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K110/5147 | succeeded |
-| cg169-p65-d512-65x1-u8-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K110/5091 | succeeded |
-| cg169-p65-d512-65x16-u128-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K111/5211 | succeeded |
-| cg169-p65-d512-65x16-u32-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K111/5115 | succeeded |
-| cg169-p65-d512-65x16-u64-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K111/5147 | succeeded |
-| cg169-p65-d512-65x16-u8-a | eval4 | R38 | M | D02 | d512 | ctx65k | F417 | K111/5091 | succeeded |
-| cg169-p65-d512-65x16g-u128-a | eval6 | R38 | M | D02 | d512 | ctx65k | F307 | K112/5211 | succeeded |
-| cg169-p65-d512-65x16g-u32-a | eval6 | R38 | M | D02 | d512 | ctx65k | F307 | K112/5115 | succeeded |
-| cg169-p65-d512-65x16g-u64-a | eval6 | R38 | M | D02 | d512 | ctx65k | F307 | K112/5147 | succeeded |
-| cg169-p65-d512-65x16g-u8-a | eval6 | R38 | M | D02 | d512 | ctx65k | F307 | K112/5091 | succeeded |
-| cg169-p65-d512-65x16gs-u128-a | eval6 | R38 | M | D02 | d512 | ctx65k | F417 | K112/5211 | succeeded |
-| cg169-p65-d512-65x16sg-u128-a | eval6 | R38 | M | D02 | d512 | ctx65k | F420 | K111/5211 | succeeded |
-| cg169-p65-d512-65x4-u128-a | eval8 | R38 | M | D02 | d512 | ctx65k | F417 | K113/5211 | succeeded |
-| cg169-p65-d512-65x4f-u128-a | eval11 | R38 | M | D02 | d512 | ctx65k | F417 | K114/5211 | succeeded |
-| cg169-p65-d512-65x4f-u184-a | eval11 | R38 | M | D02 | d512 | ctx65k | F417 | K114/5267 | succeeded |
-| cg169-p65-d512-65x4f-u32-a | eval11 | R38 | M | D02 | d512 | ctx65k | F417 | K114/5115 | succeeded |
-| cg169-p65-d512-65x4f-u64-a | eval11 | R38 | M | D02 | d512 | ctx65k | F417 | K114/5147 | succeeded |
-| cg169-p65-d512-65x4f-u8-a | eval11 | R38 | M | D02 | d512 | ctx65k | F417 | K114/5091 | succeeded |
-| cg169-p65-d512-65x4fg-u128-a | eval11 | R38 | M | D02 | d512 | ctx65k | F421 | K115/5211 | succeeded |
-| cg169-p65-d512-65x4fg-u184-a | eval11 | R38 | M | D02 | d512 | ctx65k | F421 | K115/5267 | succeeded |
-| cg169-p65-d512-65x4fg-u32-a | eval11 | R38 | M | D02 | d512 | ctx65k | F421 | K115/5115 | succeeded |
-| cg169-p65-d512-65x4fg-u64-a | eval11 | R38 | M | D02 | d512 | ctx65k | F421 | K115/5147 | succeeded |
-| cg169-p65-d512-65x4fg-u8-a | eval11 | R38 | M | D02 | d512 | ctx65k | F421 | K115/5091 | succeeded |
-| cg169-p65-d512-65x4fgr-u128-a | eval11 | R38 | M | D02 | d512 | ctx65k | F365 | K115/5211 | succeeded |
-| cg169-p65-d512-65x4fgr-u184-a | eval11 | R38 | M | D02 | d512 | ctx65k | F365 | K115/5267 | succeeded |
-| cg169-p65-d512-65x64-u128-a | eval8 | R38 | M | D02 | d512 | ctx65k | F417 | K116/5211 | succeeded |
-| cg169-p65-d768-65x1-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K126/14897 | succeeded |
-| cg169-p65-d768-65x1-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K127/15025 | succeeded |
-| cg169-p65-d768-65x1-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K126/14801 | succeeded |
-| cg169-p65-d768-65x1-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K127/15153 | succeeded |
-| cg169-p65-d768-65x1-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K126/14833 | succeeded |
-| cg169-p65-d768-65x1-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K126/14777 | succeeded |
-| cg169-p65-d768-65x16-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K161/14897 | succeeded |
-| cg169-p65-d768-65x16-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K161/15025 | succeeded |
-| cg169-p65-d768-65x16-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K161/14801 | succeeded |
-| cg169-p65-d768-65x16-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K161/15153 | succeeded |
-| cg169-p65-d768-65x16-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K164/15281 | succeeded |
-| cg169-p65-d768-65x16-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K164/15303 | succeeded |
-| cg169-p65-d768-65x16-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K161/14833 | succeeded |
-| cg169-p65-d768-65x16-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K161/14777 | succeeded |
-| cg169-p65-d768-65x16ad4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F419 | K150/11548 | succeeded |
-| cg169-p65-d768-65x16ad4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F419 | K150/11676 | succeeded |
-| cg169-p65-d768-65x16ad4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F419 | K150/11452 | succeeded |
-| cg169-p65-d768-65x16ad4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F419 | K150/11484 | succeeded |
-| cg169-p65-d768-65x16ad4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F419 | K150/11428 | succeeded |
-| cg169-p65-d768-65x16ad4kqg-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K150/11676 | succeeded |
-| cg169-p65-d768-65x16g-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K146/14897 | succeeded |
-| cg169-p65-d768-65x16g-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K162/15025 | succeeded |
-| cg169-p65-d768-65x16g-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K146/14801 | succeeded |
-| cg169-p65-d768-65x16g-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K162/15153 | succeeded |
-| cg169-p65-d768-65x16g-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K165/15281 | succeeded |
-| cg169-p65-d768-65x16g-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K165/15303 | succeeded |
-| cg169-p65-d768-65x16g-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K146/14833 | succeeded |
-| cg169-p65-d768-65x16g-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K146/14777 | succeeded |
-| cg169-p65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/11548 | succeeded |
-| cg169-p65-d768-65x16gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/11676 | succeeded |
-| cg169-p65-d768-65x16gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/11452 | succeeded |
-| cg169-p65-d768-65x16gd4k-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/11804 | succeeded |
-| cg169-p65-d768-65x16gd4k-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/11932 | succeeded |
-| cg169-p65-d768-65x16gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/11484 | succeeded |
-| cg169-p65-d768-65x16gd4k-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/12188 | succeeded |
-| cg169-p65-d768-65x16gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K168/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kadam-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K153/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kadam-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K153/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kadam-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K153/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kadam-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K153/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kadam-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K153/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kadamr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K153/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kall-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K159/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kall-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K159/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kall-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K159/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kall-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K159/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kall-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K159/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kallr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K159/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kbank-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K154/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kbank-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K154/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kbank-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K154/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kbank-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K154/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kbank-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K154/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kbankr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K154/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kboth-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K155/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kboth-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K155/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kboth-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K155/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kboth-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K155/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kboth-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K155/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kbothr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K155/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p35-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K128/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p35-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K128/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p35-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K128/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p35-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K128/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p5-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K129/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p5-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K129/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p5-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K129/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kcap1p5-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K129/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kchoicerestricted-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K130/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kchoicerestricted-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K130/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kchoiceunrestricted-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K131/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kchoiceunrestricted-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K131/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kcool-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K132/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kcool-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K167/12188 | succeeded |
-| cg169-p65-d768-65x16gd4kdstadaptive-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K133/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kdstadaptive-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K133/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kdstadaptive-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K133/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kdstadaptive-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K133/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kdstce-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K134/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kdstce-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K134/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kdstce-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K134/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kdstce-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K134/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kdstconstant-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K135/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kdstconstant-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K135/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kdstconstant-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K135/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kdstconstant-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K135/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn0p5-u128-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K137/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn0p5-u32-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K137/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn0p5-u64-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K137/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn0p5-u8-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K137/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn2-u128-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K138/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn2-u256-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K156/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn2-u32-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K138/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn2-u64-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K138/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn2-u8-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K138/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn4-u128-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K139/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn4-u256-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K157/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn4-u32-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K139/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn4-u64-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K139/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kgattn4-u8-a | train35 | R38 | M | D02 | d768 | ctx65k | F422 | K139/11428 | succeeded |
-| cg169-p65-d768-65x16gd4khgradaligned-u128-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K140/11548 | succeeded |
-| cg169-p65-d768-65x16gd4khgradaligned-u32-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K140/11452 | succeeded |
-| cg169-p65-d768-65x16gd4khgradaligned-u64-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K140/11484 | succeeded |
-| cg169-p65-d768-65x16gd4khgradaligned-u8-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K140/11428 | succeeded |
-| cg169-p65-d768-65x16gd4khgradrotated-u128-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K141/11548 | succeeded |
-| cg169-p65-d768-65x16gd4khgradrotated-u32-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K141/11452 | succeeded |
-| cg169-p65-d768-65x16gd4khgradrotated-u64-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K141/11484 | succeeded |
-| cg169-p65-d768-65x16gd4khgradrotated-u8-a | train39 | R38 | M | D02 | d768 | ctx65k | F422 | K141/11428 | succeeded |
-| cg169-p65-d768-65x16gd4klf128-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K158/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kmean-u256-a | train49 | R23 | TM | D02 | d768 | ctx65k | F437 | K168/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kmean-u768-a | train49 | R23 | TM | D02 | d768 | ctx65k | F439 | K168/12188 | succeeded |
-| cg169-p65-d768-65x16gd4kmean128f50-u256-a | train44 | R22 | Z | D02 | d768 | ctx65k | F110 | K168/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kmean512f50-u768-a | train44 | R22 | Z | D02 | d768 | ctx65k | F114 | K168/12188 | succeeded |
-| cg169-p65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F105 | K144/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kpeersa-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F109 | K144/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kpeerwa-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F102 | K145/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kpeerwhalf-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F112 | K145/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqa-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F419 | K168/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kqb-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K136/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqb-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K136/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kqb-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K136/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kqb-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K136/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kqbself-u128-a | eval20 | R38 | QB | D02 | d768 | ctx65k | F30 | K168/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqbtoreg-u128-a | eval20 | R38 | QB | D02 | d768 | ctx65k | F30 | K136/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqgate0p1-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K142/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqgate0p1-u32-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K142/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kqgate0p1-u64-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K142/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kqgate0p1-u8-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K142/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kqgate0p1base-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K168/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqgate0p1off-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F422 | K142/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqgatem0p1-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F424 | K143/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqgatem0p1-u32-a | train37 | R38 | M | D02 | d768 | ctx65k | F424 | K143/11452 | succeeded |
-| cg169-p65-d768-65x16gd4kqgatem0p1-u64-a | train37 | R38 | M | D02 | d768 | ctx65k | F424 | K143/11484 | succeeded |
-| cg169-p65-d768-65x16gd4kqgatem0p1-u8-a | train37 | R38 | M | D02 | d768 | ctx65k | F424 | K143/11428 | succeeded |
-| cg169-p65-d768-65x16gd4kqgatem0p1base-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F424 | K168/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kqgatem0p1off-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F422 | K143/11548 | succeeded |
-| cg169-p65-d768-65x16gd4kr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K168/11676 | succeeded |
-| cg169-p65-d768-65x16gd4kr-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K168/11804 | succeeded |
-| cg169-p65-d768-65x16gd4kr-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K168/11932 | succeeded |
-| cg169-p65-d768-65x16gd4kr-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K168/12188 | succeeded |
-| cg169-p65-d768-65x16gd4kregtoqb-u128-a | eval20 | R38 | QB | D02 | d768 | ctx65k | F29 | K168/11548 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelswap-u128-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K144/11548 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelswap-u32-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K144/11452 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelswap-u64-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K144/11484 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelswap-u8-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K144/11428 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelweight-u128-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K145/11548 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelweight-u32-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K145/11452 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelweight-u64-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K145/11484 | succeeded |
-| cg169-p65-d768-65x16gd4krelabelweight-u8-a | train38 | R38 | M | D02 | d768 | ctx65k | F422 | K145/11428 | succeeded |
-| cg169-p65-d768-65x16gd4ks65537-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/11548 | succeeded |
-| cg169-p65-d768-65x16gd4ks65537-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/11676 | succeeded |
-| cg169-p65-d768-65x16gd4ks65537-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/11452 | succeeded |
-| cg169-p65-d768-65x16gd4ks65537-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/11484 | succeeded |
-| cg169-p65-d768-65x16gd4ks65537-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/11428 | succeeded |
-| cg169-p65-d768-65x16gd4ks65538-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/11548 | succeeded |
-| cg169-p65-d768-65x16gd4ks65538-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/11676 | succeeded |
-| cg169-p65-d768-65x16gd4ks65538-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/11452 | succeeded |
-| cg169-p65-d768-65x16gd4ks65538-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/11484 | succeeded |
-| cg169-p65-d768-65x16gd4ks65538-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/11428 | succeeded |
-| cg169-p65-d768-65x16gd4ksf128-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K160/11676 | succeeded |
-| cg169-p65-d768-65x16gh-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K147/14897 | succeeded |
-| cg169-p65-d768-65x16gh-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K147/14801 | succeeded |
-| cg169-p65-d768-65x16gh-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K147/14833 | succeeded |
-| cg169-p65-d768-65x16gh-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K147/14777 | succeeded |
-| cg169-p65-d768-65x16ghr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K147/14897 | succeeded |
-| cg169-p65-d768-65x16gn-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K148/14897 | succeeded |
-| cg169-p65-d768-65x16gn-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K148/14801 | succeeded |
-| cg169-p65-d768-65x16gn-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K148/14833 | succeeded |
-| cg169-p65-d768-65x16gn-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K148/14777 | succeeded |
-| cg169-p65-d768-65x16gnr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K148/14897 | succeeded |
-| cg169-p65-d768-65x16gp128-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/11676 | succeeded |
-| cg169-p65-d768-65x16gp128-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/11804 | succeeded |
-| cg169-p65-d768-65x16gp128-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/11580 | succeeded |
-| cg169-p65-d768-65x16gp128-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/11932 | succeeded |
-| cg169-p65-d768-65x16gp128-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/12060 | succeeded |
-| cg169-p65-d768-65x16gp128-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/11612 | succeeded |
-| cg169-p65-d768-65x16gp128-u640-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/12188 | succeeded |
-| cg169-p65-d768-65x16gp128-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K166/11556 | succeeded |
-| cg169-p65-d768-65x16gp128r-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K166/11804 | succeeded |
-| cg169-p65-d768-65x16gp128r-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K166/11932 | succeeded |
-| cg169-p65-d768-65x16gp256-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K163/11804 | succeeded |
-| cg169-p65-d768-65x16gp256-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K163/11932 | succeeded |
-| cg169-p65-d768-65x16gp256-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K163/11708 | succeeded |
-| cg169-p65-d768-65x16gp256-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K163/12188 | succeeded |
-| cg169-p65-d768-65x16gp256-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K163/11740 | succeeded |
-| cg169-p65-d768-65x16gp256-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K163/11684 | succeeded |
-| cg169-p65-d768-65x16gr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K146/14897 | succeeded |
-| cg169-p65-d768-65x16gr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K162/15025 | succeeded |
-| cg169-p65-d768-65x16gr-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F386 | K165/15281 | succeeded |
-| cg169-p65-d768-65x16gr-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K165/15303 | succeeded |
-| cg169-p65-d768-65x16gw-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K149/14897 | succeeded |
-| cg169-p65-d768-65x16gw-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K149/14801 | succeeded |
-| cg169-p65-d768-65x16gw-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K149/14833 | succeeded |
-| cg169-p65-d768-65x16gw-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K149/14777 | succeeded |
-| cg169-p65-d768-65x16gwr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K149/14897 | succeeded |
-| cg169-p65-d768-65x32gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K169/11548 | succeeded |
-| cg169-p65-d768-65x32gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K169/11676 | succeeded |
-| cg169-p65-d768-65x32gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K169/11452 | succeeded |
-| cg169-p65-d768-65x32gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K169/11484 | succeeded |
-| cg169-p65-d768-65x32gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K169/11428 | succeeded |
-| cg169-p65-d768-65x4-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K170/14897 | succeeded |
-| cg169-p65-d768-65x4-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K179/15025 | succeeded |
-| cg169-p65-d768-65x4-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K170/14801 | succeeded |
-| cg169-p65-d768-65x4-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K179/15153 | succeeded |
-| cg169-p65-d768-65x4-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K183/15281 | succeeded |
-| cg169-p65-d768-65x4-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K183/15303 | succeeded |
-| cg169-p65-d768-65x4-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K170/14833 | succeeded |
-| cg169-p65-d768-65x4-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F417 | K170/14777 | succeeded |
-| cg169-p65-d768-65x4a10-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F63 | K179/15025 | succeeded |
-| cg169-p65-d768-65x4a5-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F62 | K179/15025 | succeeded |
-| cg169-p65-d768-65x4d4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/11548 | succeeded |
-| cg169-p65-d768-65x4d4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/11676 | succeeded |
-| cg169-p65-d768-65x4d4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/11452 | succeeded |
-| cg169-p65-d768-65x4d4k-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/11804 | succeeded |
-| cg169-p65-d768-65x4d4k-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/11932 | succeeded |
-| cg169-p65-d768-65x4d4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/11484 | succeeded |
-| cg169-p65-d768-65x4d4k-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/12188 | succeeded |
-| cg169-p65-d768-65x4d4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K185/11428 | succeeded |
-| cg169-p65-d768-65x4e-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K171/14897 | succeeded |
-| cg169-p65-d768-65x4e-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K171/14801 | succeeded |
-| cg169-p65-d768-65x4e-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K171/14833 | succeeded |
-| cg169-p65-d768-65x4e-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K171/14777 | succeeded |
-| cg169-p65-d768-65x4g-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4g-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K181/15025 | succeeded |
-| cg169-p65-d768-65x4g-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K172/14801 | succeeded |
-| cg169-p65-d768-65x4g-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K181/15153 | succeeded |
-| cg169-p65-d768-65x4g-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K184/15281 | succeeded |
-| cg169-p65-d768-65x4g-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K184/15303 | succeeded |
-| cg169-p65-d768-65x4g-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K172/14833 | succeeded |
-| cg169-p65-d768-65x4g-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F421 | K172/14777 | succeeded |
-| cg169-p65-d768-65x4gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/11548 | succeeded |
-| cg169-p65-d768-65x4gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/11676 | succeeded |
-| cg169-p65-d768-65x4gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/11452 | succeeded |
-| cg169-p65-d768-65x4gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/11484 | succeeded |
-| cg169-p65-d768-65x4gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/11428 | succeeded |
-| cg169-p65-d768-65x4gp-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K173/14897 | succeeded |
-| cg169-p65-d768-65x4gp-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K173/14801 | succeeded |
-| cg169-p65-d768-65x4gp-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K173/14833 | succeeded |
-| cg169-p65-d768-65x4gp-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K173/14777 | succeeded |
-| cg169-p65-d768-65x4gpr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K173/14897 | succeeded |
-| cg169-p65-d768-65x4gpre4-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K174/14897 | succeeded |
-| cg169-p65-d768-65x4gpre4-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K174/14801 | succeeded |
-| cg169-p65-d768-65x4gpre4-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K174/14833 | succeeded |
-| cg169-p65-d768-65x4gpre4-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K174/14777 | succeeded |
-| cg169-p65-d768-65x4gpre4r-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K174/14897 | succeeded |
-| cg169-p65-d768-65x4gr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4gr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K181/15025 | succeeded |
-| cg169-p65-d768-65x4gr-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K181/15153 | succeeded |
-| cg169-p65-d768-65x4gr-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K184/15303 | succeeded |
-| cg169-p65-d768-65x4grdm-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F366 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grdp-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F367 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqh0-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F368 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqh128-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F369 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqh32-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F370 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqh512-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F371 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grql128-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F372 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grql32-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F373 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grql512-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F374 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqs0-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F375 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqs128-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F376 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqs32-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F377 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grqs512-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F378 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grum-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F379 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grup-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F380 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzh0-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F368 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzh128-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F369 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzh32-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F370 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzh512-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F371 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzl128-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F372 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzl32-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F373 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzl512-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F374 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzs0-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F375 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzs128-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F376 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzs32-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F377 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4grzs512-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F378 | K172/14897 | succeeded |
-| cg169-p65-d768-65x4gs-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K180/14897 | succeeded |
-| cg169-p65-d768-65x4gs-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K180/15153 | succeeded |
-| cg169-p65-d768-65x4gsr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K180/14897 | succeeded |
-| cg169-p65-d768-65x4gsr-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K180/15153 | succeeded |
-| cg169-p65-d768-65x4gt-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K176/14897 | succeeded |
-| cg169-p65-d768-65x4gt-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K176/14801 | succeeded |
-| cg169-p65-d768-65x4gt-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K176/14833 | succeeded |
-| cg169-p65-d768-65x4gt-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K176/14777 | succeeded |
-| cg169-p65-d768-65x4gw-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K175/14897 | succeeded |
-| cg169-p65-d768-65x4gw-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K175/14801 | succeeded |
-| cg169-p65-d768-65x4gw-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K175/14833 | succeeded |
-| cg169-p65-d768-65x4gw-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F421 | K175/14777 | succeeded |
-| cg169-p65-d768-65x4gwr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F428 | K175/14897 | succeeded |
-| cg169-p65-d768-65x4h-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K182/11804 | succeeded |
-| cg169-p65-d768-65x4h-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K182/11932 | succeeded |
-| cg169-p65-d768-65x4h-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K182/11708 | succeeded |
-| cg169-p65-d768-65x4h-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K182/12188 | succeeded |
-| cg169-p65-d768-65x4h-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K182/11740 | succeeded |
-| cg169-p65-d768-65x4h-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K182/11684 | succeeded |
-| cg169-p65-d768-65x4l2025-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F389 | K179/15025 | succeeded |
-| cg169-p65-d768-65x4r-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F365 | K179/15025 | succeeded |
-| cg169-p65-d768-65x4s-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F417 | K178/14897 | succeeded |
-| cg169-p65-d768-65x4s-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F417 | K178/15153 | succeeded |
-| cg169-p65-d768-65x8gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K188/11548 | succeeded |
-| cg169-p65-d768-65x8gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K188/11676 | succeeded |
-| cg169-p65-d768-65x8gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K188/11452 | succeeded |
-| cg169-p65-d768-65x8gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K188/11484 | succeeded |
-| cg169-p65-d768-65x8gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K188/11428 | succeeded |
-| cg169-p65-d768-65x8gd4ks65537-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K187/11548 | succeeded |
-| cg169-p65-d768-65x8gd4ks65537-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K187/11676 | succeeded |
-| cg169-p65-d768-65x8gd4ks65537-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K187/11452 | succeeded |
-| cg169-p65-d768-65x8gd4ks65537-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K187/11484 | succeeded |
-| cg169-p65-d768-65x8gd4ks65537-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K187/11428 | succeeded |
-| cg169-p65-d768-65x8gd4ks65538-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K186/11548 | succeeded |
-| cg169-p65-d768-65x8gd4ks65538-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K186/11676 | succeeded |
-| cg169-p65-d768-65x8gd4ks65538-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K186/11452 | succeeded |
-| cg169-p65-d768-65x8gd4ks65538-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K186/11484 | succeeded |
-| cg169-p65-d768-65x8gd4ks65538-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K186/11428 | succeeded |
-| cg169-pa65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F339 | K15/40536 | succeeded |
-| cg169-pa65-d1024-65x16gr-u256-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F339 | K15/39768 | succeeded |
-| cg169-pa65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F339 | K14/40536 | succeeded |
-| cg169-pa65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F339 | K27/40941 | succeeded |
-| cg169-pa65-d1024-65x4-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F398 | K42/40536 | succeeded |
-| cg169-pa65-d1024-65x4-u256-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F398 | K42/39768 | succeeded |
-| cg169-pa65-d1024-65x4gr-u256-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F339 | K43/39768 | succeeded |
-| cg169-pa65-d1024-65x4s-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F398 | K40/40536 | succeeded |
-| cg169-pa65-d1024-65x4s-u1429-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F398 | K47/40941 | succeeded |
-| cg169-pa65-d2048-16x4-u2048-a0-a | eval11 | R19 | M | D03 | d2048 | ctx16k | F398 | K76/222836 | succeeded |
-| cg169-pa65-d2048-16x4-u2048-a20-a | eval11 | R19 | M | D03 | d2048 | ctx16k | F67 | K76/222836 | succeeded |
-| cg169-pa65-d2048-65x16-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F398 | K86/223348 | succeeded |
-| cg169-pa65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F339 | K84/223860 | succeeded |
-| cg169-pa65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F339 | K84/224884 | succeeded |
-| cg169-pa65-d2048-65x16gr-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F339 | K87/223348 | succeeded |
-| cg169-pa65-d2048-65x4-u128-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F398 | K91/222964 | succeeded |
-| cg169-pa65-d2048-65x4-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F398 | K91/223348 | succeeded |
-| cg169-pa65-d2048-65x4gr-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F339 | K92/223348 | succeeded |
-| cg169-pa65-d768-65x4-u128-a | eval11 | R38 | M | D03 | d768 | ctx65k | F398 | K170/14897 | succeeded |
-| cg169-pa65-d768-65x4e-u128-a | eval11 | R38 | M | D03 | d768 | ctx65k | F339 | K171/14897 | succeeded |
-| cg169-pa65-d768-65x4gr-u128-a | eval11 | R38 | M | D03 | d768 | ctx65k | F339 | K172/14897 | succeeded |
-| cg169-project262-d1024-262x16dir-u64-a | train54 | R27 | M | D20 | d1024 | ctx262k | F323 | K05/31128 | succeeded |
-| cg169-project262-d1024-262x16dirmean-u64-a | train54 | R27 | TM | D20 | d1024 | ctx262k | F463 | K05/31128 | succeeded |
-| cg169-project262-d1024-65dir-a | train54 | R27 | M | D20 | d1024 | ctx262k | F323 | K37/31064 | succeeded |
-| cg169-project262-d1024-65dir-u768-a | train54 | R27 | M | D20 | d1024 | ctx262k | F323 | K37/31320 | succeeded |
-| cg169-project262-d2048-262x16ih-u128-a | eval11 | R19 | M | D20 | d2048 | ctx262k | F308 | K77/225012 | succeeded |
-| cg169-project262-d2048-262x16ih-u32-a | eval11 | R19 | M | D20 | d2048 | ctx262k | F308 | K80/224916 | succeeded |
-| cg169-project262-d768-262x16chunk-u64-a | train56 | R23 | M | D20 | d768 | ctx262k | F323 | K122/11740 | succeeded |
-| cg169-project262-d768-262x16chunkmean-u64-a | train56 | R23 | TM | D20 | d768 | ctx262k | F442 | K122/11740 | succeeded |
-| cg169-project262-d768-262x16dir-u64-a | train54 | R23 | M | D20 | d768 | ctx262k | F323 | K123/11740 | succeeded |
-| cg169-project262-d768-262x16dirmean-u64-a | train54 | R23 | TM | D20 | d768 | ctx262k | F442 | K123/11740 | succeeded |
-| cg169-project262-d768-65dir-a | train54 | R23 | M | D20 | d768 | ctx262k | F323 | K168/11676 | succeeded |
-| cg169-project262-d768-65dir-u384-a | train54 | R23 | M | D20 | d768 | ctx262k | F323 | K168/11804 | succeeded |
-| cg169-project262-d768-65dir-u512-a | train54 | R23 | M | D20 | d768 | ctx262k | F323 | K168/11932 | succeeded |
-| cg169-project262-q08-tok | eval19 | R39 | M | D20 | 0.8B | qwen | F431 | – | succeeded |
-| cg169-project262-q2b-tok | eval19 | R39 | M | D20 | 2B | qwen | F432 | – | succeeded |
-| cg169-project262-q35-tok | eval19 | R16 | M | D20 | 35B-A3B | qwen | F431 | – | succeeded |
-| cg169-project65-q2b-tok | eval19 | R39 | M | D21 | 2B | qwen | F434 | – | succeeded |
+| cg169-p65-d1024-65x16gd4kr-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K38/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4kr-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K38/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4kr-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K38/30936 | succeeded |
+| cg169-p65-d1024-65x16gd4kr-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K38/31064 | succeeded |
+| cg169-p65-d1024-65x16gd4kr-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K38/31320 | succeeded |
+| cg169-p65-d1024-65x16gd4kregtoqb-u128-a | eval20 | R38 | QB | D02 | d1024 | ctx65k | F27 | K38/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelswap-u128-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K22/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelswap-u32-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K22/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelswap-u64-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K22/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelswap-u8-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K22/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelweight-u128-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K23/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelweight-u32-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K23/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelweight-u64-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K23/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4krelabelweight-u8-a | train38 | R38 | M | D02 | d1024 | ctx65k | F423 | K23/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65537-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K33/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65537-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K33/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65537-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K33/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65537-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K33/30936 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65537-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K33/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65537-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K33/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65538-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K32/30680 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65538-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K32/30808 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65538-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K32/30584 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65538-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K32/30936 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65538-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K32/30616 | succeeded |
+| cg169-p65-d1024-65x16gd4ks65538-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K32/30560 | succeeded |
+| cg169-p65-d1024-65x16gd4ksf128-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K30/30808 | succeeded |
+| cg169-p65-d1024-65x16gp128-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/30808 | succeeded |
+| cg169-p65-d1024-65x16gp128-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/30936 | succeeded |
+| cg169-p65-d1024-65x16gp128-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/30712 | succeeded |
+| cg169-p65-d1024-65x16gp128-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/31064 | succeeded |
+| cg169-p65-d1024-65x16gp128-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/31192 | succeeded |
+| cg169-p65-d1024-65x16gp128-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/30744 | succeeded |
+| cg169-p65-d1024-65x16gp128-u640-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/31320 | succeeded |
+| cg169-p65-d1024-65x16gp128-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K36/30688 | succeeded |
+| cg169-p65-d1024-65x16gp128r-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K36/30936 | succeeded |
+| cg169-p65-d1024-65x16gp128r-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K36/31064 | succeeded |
+| cg169-p65-d1024-65x16gp128r-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K36/31192 | succeeded |
+| cg169-p65-d1024-65x16gp128r-u640-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K36/31320 | succeeded |
+| cg169-p65-d1024-65x16gp256-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K35/30936 | succeeded |
+| cg169-p65-d1024-65x16gp256-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K35/31064 | succeeded |
+| cg169-p65-d1024-65x16gp256-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K35/30840 | succeeded |
+| cg169-p65-d1024-65x16gp256-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K35/31320 | succeeded |
+| cg169-p65-d1024-65x16gp256-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K35/30872 | succeeded |
+| cg169-p65-d1024-65x16gp256-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K35/30816 | succeeded |
+| cg169-p65-d1024-65x16gp256r-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K35/30936 | succeeded |
+| cg169-p65-d1024-65x16gp256r-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K35/31064 | succeeded |
+| cg169-p65-d1024-65x16gp256r-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K35/31320 | succeeded |
+| cg169-p65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F366 | K15/40536 | succeeded |
+| cg169-p65-d1024-65x16gr-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F387 | K24/39640 | succeeded |
+| cg169-p65-d1024-65x16gr-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K26/40941 | succeeded |
+| cg169-p65-d1024-65x16gr-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F366 | K15/39768 | succeeded |
+| cg169-p65-d1024-65x16gr-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F366 | K15/40024 | succeeded |
+| cg169-p65-d1024-65x16grdm-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F367 | K15/40536 | succeeded |
+| cg169-p65-d1024-65x16grdp-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F368 | K15/40536 | succeeded |
+| cg169-p65-d1024-65x16grum-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F380 | K15/40536 | succeeded |
+| cg169-p65-d1024-65x16grup-u1024-a | eval13 | R38 | M | D02 | d1024 | ctx65k | F381 | K15/40536 | succeeded |
+| cg169-p65-d1024-65x16gs-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K14/40536 | succeeded |
+| cg169-p65-d1024-65x16gs-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K14/39640 | succeeded |
+| cg169-p65-d1024-65x16gs-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K27/40941 | succeeded |
+| cg169-p65-d1024-65x16gs-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K14/39768 | succeeded |
+| cg169-p65-d1024-65x16gs-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K14/39544 | succeeded |
+| cg169-p65-d1024-65x16gs-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K14/40024 | succeeded |
+| cg169-p65-d1024-65x16gs-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K14/39576 | succeeded |
+| cg169-p65-d1024-65x16gs-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F422 | K14/39520 | succeeded |
+| cg169-p65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F366 | K14/40536 | succeeded |
+| cg169-p65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K27/40941 | succeeded |
+| cg169-p65-d1024-65x32gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K40/30680 | succeeded |
+| cg169-p65-d1024-65x32gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K40/30808 | succeeded |
+| cg169-p65-d1024-65x32gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K40/30584 | succeeded |
+| cg169-p65-d1024-65x32gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K40/30936 | succeeded |
+| cg169-p65-d1024-65x32gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K40/30616 | succeeded |
+| cg169-p65-d1024-65x32gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K40/30560 | succeeded |
+| cg169-p65-d1024-65x4-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K43/40536 | succeeded |
+| cg169-p65-d1024-65x4-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K45/39640 | succeeded |
+| cg169-p65-d1024-65x4-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K47/40941 | succeeded |
+| cg169-p65-d1024-65x4-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K43/39768 | succeeded |
+| cg169-p65-d1024-65x4-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K45/39544 | succeeded |
+| cg169-p65-d1024-65x4-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K43/40024 | succeeded |
+| cg169-p65-d1024-65x4-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K45/39576 | succeeded |
+| cg169-p65-d1024-65x4-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F418 | K45/39520 | succeeded |
+| cg169-p65-d1024-65x4a10-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F63 | K45/39640 | succeeded |
+| cg169-p65-d1024-65x4avg-u128-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F94 | K41/39640 | succeeded |
+| cg169-p65-d1024-65x4avg-u256-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F92 | K41/39768 | succeeded |
+| cg169-p65-d1024-65x4avg-u512-a | train41 | R38 | Z | D02 | d1024 | ctx65k | F93 | K41/40024 | succeeded |
+| cg169-p65-d1024-65x4d4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/30680 | succeeded |
+| cg169-p65-d1024-65x4d4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/30808 | succeeded |
+| cg169-p65-d1024-65x4d4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/30584 | succeeded |
+| cg169-p65-d1024-65x4d4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/30936 | succeeded |
+| cg169-p65-d1024-65x4d4k-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/31064 | succeeded |
+| cg169-p65-d1024-65x4d4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/30616 | succeeded |
+| cg169-p65-d1024-65x4d4k-u768-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/31320 | succeeded |
+| cg169-p65-d1024-65x4d4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K52/30560 | succeeded |
+| cg169-p65-d1024-65x4e-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K42/40536 | succeeded |
+| cg169-p65-d1024-65x4e-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K46/39640 | succeeded |
+| cg169-p65-d1024-65x4e-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K42/39768 | succeeded |
+| cg169-p65-d1024-65x4e-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K46/39544 | succeeded |
+| cg169-p65-d1024-65x4e-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K42/40024 | succeeded |
+| cg169-p65-d1024-65x4e-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K46/39576 | succeeded |
+| cg169-p65-d1024-65x4e-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F429 | K46/39520 | succeeded |
+| cg169-p65-d1024-65x4g-u1024-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K44/40536 | succeeded |
+| cg169-p65-d1024-65x4g-u128-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K44/39640 | succeeded |
+| cg169-p65-d1024-65x4g-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K49/40941 | succeeded |
+| cg169-p65-d1024-65x4g-u256-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K44/39768 | succeeded |
+| cg169-p65-d1024-65x4g-u32-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K44/39544 | succeeded |
+| cg169-p65-d1024-65x4g-u512-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K44/40024 | succeeded |
+| cg169-p65-d1024-65x4g-u64-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K44/39576 | succeeded |
+| cg169-p65-d1024-65x4g-u8-a | eval8 | R38 | M | D02 | d1024 | ctx65k | F422 | K44/39520 | succeeded |
+| cg169-p65-d1024-65x4gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K50/30680 | succeeded |
+| cg169-p65-d1024-65x4gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K50/30808 | succeeded |
+| cg169-p65-d1024-65x4gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K50/30584 | succeeded |
+| cg169-p65-d1024-65x4gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K50/30936 | succeeded |
+| cg169-p65-d1024-65x4gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K50/30616 | succeeded |
+| cg169-p65-d1024-65x4gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K50/30560 | succeeded |
+| cg169-p65-d1024-65x4gr-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F366 | K44/40536 | succeeded |
+| cg169-p65-d1024-65x4gr-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F366 | K44/39640 | succeeded |
+| cg169-p65-d1024-65x4gr-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F430 | K49/40941 | succeeded |
+| cg169-p65-d1024-65x4gr-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F366 | K44/39768 | succeeded |
+| cg169-p65-d1024-65x4h-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K51/30936 | succeeded |
+| cg169-p65-d1024-65x4h-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K51/31064 | succeeded |
+| cg169-p65-d1024-65x4h-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K51/30840 | succeeded |
+| cg169-p65-d1024-65x4h-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K51/31320 | succeeded |
+| cg169-p65-d1024-65x4h-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K51/30872 | succeeded |
+| cg169-p65-d1024-65x4h-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K51/30816 | succeeded |
+| cg169-p65-d1024-65x4l2025-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F390 | K45/39640 | succeeded |
+| cg169-p65-d1024-65x4s-u1024-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F418 | K41/40536 | succeeded |
+| cg169-p65-d1024-65x4s-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F418 | K41/39640 | succeeded |
+| cg169-p65-d1024-65x4s-u1429-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F431 | K48/40941 | succeeded |
+| cg169-p65-d1024-65x4s-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F418 | K41/39768 | succeeded |
+| cg169-p65-d1024-65x4s-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F418 | K41/39544 | succeeded |
+| cg169-p65-d1024-65x4s-u512-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F418 | K41/40024 | succeeded |
+| cg169-p65-d1024-65x4s-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F418 | K41/39576 | succeeded |
+| cg169-p65-d1024-65x4s-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F418 | K41/39520 | succeeded |
+| cg169-p65-d1024-65x8gd4k-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K53/30680 | succeeded |
+| cg169-p65-d1024-65x8gd4k-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K53/30808 | succeeded |
+| cg169-p65-d1024-65x8gd4k-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K53/30584 | succeeded |
+| cg169-p65-d1024-65x8gd4k-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K53/30936 | succeeded |
+| cg169-p65-d1024-65x8gd4k-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K53/30616 | succeeded |
+| cg169-p65-d1024-65x8gd4k-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K53/30560 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65537-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K55/30680 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65537-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K55/30808 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65537-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K55/30584 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65537-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K55/30936 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65537-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K55/30616 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65537-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K55/30560 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65538-u128-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K54/30680 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65538-u256-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K54/30808 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65538-u32-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K54/30584 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65538-u384-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K54/30936 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65538-u64-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K54/30616 | succeeded |
+| cg169-p65-d1024-65x8gd4ks65538-u8-a | eval11 | R38 | M | D02 | d1024 | ctx65k | F423 | K54/30560 | succeeded |
+| cg169-p65-d1536-65x16-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K61/118410 | succeeded |
+| cg169-p65-d1536-65x16-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K62/117514 | succeeded |
+| cg169-p65-d1536-65x16-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K61/117642 | succeeded |
+| cg169-p65-d1536-65x16-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K62/117418 | succeeded |
+| cg169-p65-d1536-65x16-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K61/117898 | succeeded |
+| cg169-p65-d1536-65x16-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K62/117450 | succeeded |
+| cg169-p65-d1536-65x16-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K62/117394 | succeeded |
+| cg169-p65-d1536-65x16cp4-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K65/117514 | succeeded |
+| cg169-p65-d1536-65x16cp4-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K65/117642 | succeeded |
+| cg169-p65-d1536-65x16cp4-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K65/117418 | succeeded |
+| cg169-p65-d1536-65x16cp4-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K65/117898 | succeeded |
+| cg169-p65-d1536-65x16cp4-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K65/117450 | succeeded |
+| cg169-p65-d1536-65x16cp4-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K65/117394 | succeeded |
+| cg169-p65-d1536-65x16g-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K64/117514 | succeeded |
+| cg169-p65-d1536-65x16g-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K64/117642 | succeeded |
+| cg169-p65-d1536-65x16g-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K64/117418 | succeeded |
+| cg169-p65-d1536-65x16g-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K64/117898 | succeeded |
+| cg169-p65-d1536-65x16g-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K64/117450 | succeeded |
+| cg169-p65-d1536-65x16g-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K64/117394 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/91791 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/90895 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u1280-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/92047 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u1536-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/92303 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u1664-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/92431 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u1792-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/92559 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u2048-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/92815 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u2304-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/93071 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/91023 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u2560-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K63/93327 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/90799 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u384-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/91151 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/91279 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/90831 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/91535 | succeeded |
+| cg169-p65-d1536-65x16gd4k-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K66/90775 | succeeded |
+| cg169-p65-d1536-65x16gd4kcool-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K67/91535 | succeeded |
+| cg169-p65-d1536-65x16gd4kmean-u2048-a | train49 | R33 | TM | D02 | d1536 | ctx65k | F488 | K63/92815 | succeeded |
+| cg169-p65-d1536-65x16gd4kmean-u2560-a | train49 | R33 | TM | D02 | d1536 | ctx65k | F497 | K63/93327 | succeeded |
+| cg169-p65-d1536-65x16gd4kmean-u768-a | train49 | R33 | TM | D02 | d1536 | ctx65k | F486 | K66/91535 | succeeded |
+| cg169-p65-d1536-65x32gd4k-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K68/90895 | succeeded |
+| cg169-p65-d1536-65x32gd4k-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K68/91023 | succeeded |
+| cg169-p65-d1536-65x4-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K70/118410 | succeeded |
+| cg169-p65-d1536-65x4-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K71/117514 | succeeded |
+| cg169-p65-d1536-65x4-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K70/117642 | succeeded |
+| cg169-p65-d1536-65x4-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K71/117418 | succeeded |
+| cg169-p65-d1536-65x4-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K70/117898 | succeeded |
+| cg169-p65-d1536-65x4-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K71/117450 | succeeded |
+| cg169-p65-d1536-65x4-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F418 | K71/117394 | succeeded |
+| cg169-p65-d1536-65x4a10-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F63 | K71/117514 | succeeded |
+| cg169-p65-d1536-65x4cp4-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K73/117514 | succeeded |
+| cg169-p65-d1536-65x4cp4-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K73/117642 | succeeded |
+| cg169-p65-d1536-65x4cp4-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K73/117418 | succeeded |
+| cg169-p65-d1536-65x4cp4-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K73/117898 | succeeded |
+| cg169-p65-d1536-65x4cp4-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K73/117450 | succeeded |
+| cg169-p65-d1536-65x4cp4-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F431 | K73/117394 | succeeded |
+| cg169-p65-d1536-65x4g-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K72/117514 | succeeded |
+| cg169-p65-d1536-65x4g-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K72/117642 | succeeded |
+| cg169-p65-d1536-65x4g-u32-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K72/117418 | succeeded |
+| cg169-p65-d1536-65x4g-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K72/117898 | succeeded |
+| cg169-p65-d1536-65x4g-u64-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K72/117450 | succeeded |
+| cg169-p65-d1536-65x4g-u8-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K72/117394 | succeeded |
+| cg169-p65-d1536-65x4gd4k-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K69/91791 | succeeded |
+| cg169-p65-d1536-65x4gd4k-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K69/90895 | succeeded |
+| cg169-p65-d1536-65x4gd4k-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K69/91023 | succeeded |
+| cg169-p65-d1536-65x4gd4k-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K69/91279 | succeeded |
+| cg169-p65-d1536-65x4gd4k-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K69/91535 | succeeded |
+| cg169-p65-d1536-65x8gd4k-u1024-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K74/91791 | succeeded |
+| cg169-p65-d1536-65x8gd4k-u128-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K74/90895 | succeeded |
+| cg169-p65-d1536-65x8gd4k-u256-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K74/91023 | succeeded |
+| cg169-p65-d1536-65x8gd4k-u512-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K74/91279 | succeeded |
+| cg169-p65-d1536-65x8gd4k-u768-a | eval11 | R30 | M | D02 | d1536 | ctx65k | F423 | K74/91535 | succeeded |
+| cg169-p65-d2048-65x16-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K88/222964 | succeeded |
+| cg169-p65-d2048-65x16-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K88/223092 | succeeded |
+| cg169-p65-d2048-65x16-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F418 | K88/222868 | succeeded |
+| cg169-p65-d2048-65x16-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K88/223348 | succeeded |
+| cg169-p65-d2048-65x16-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F418 | K88/222900 | succeeded |
+| cg169-p65-d2048-65x16-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F418 | K88/222844 | succeeded |
+| cg169-p65-d2048-65x16g-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K86/223860 | succeeded |
+| cg169-p65-d2048-65x16g-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K89/222964 | succeeded |
+| cg169-p65-d2048-65x16g-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K86/224884 | succeeded |
+| cg169-p65-d2048-65x16g-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K89/223092 | succeeded |
+| cg169-p65-d2048-65x16g-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K89/222868 | succeeded |
+| cg169-p65-d2048-65x16g-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K89/223348 | succeeded |
+| cg169-p65-d2048-65x16g-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K89/222900 | succeeded |
+| cg169-p65-d2048-65x16g-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K89/222844 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/221812 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/220916 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u1466-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/222254 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u1536-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/222324 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u1594-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/222382 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u1850-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/222638 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/222836 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u2048-recentn125-a | train34 | R19 | M | D02 | d2048 | ctx65k | F427 | K84/222836 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u2048-recentp125-a | train34 | R19 | M | D02 | d2048 | ctx65k | F428 | K84/222836 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u2176-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/222964 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u2304-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/223092 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u2362-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/223150 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/221044 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u2560-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/223348 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u3072-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/223860 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/220820 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u3386-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/224174 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u3584-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/224372 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u384-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/221172 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u4096-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K87/224884 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u4352-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/225140 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u4608-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/225396 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u4864-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/225652 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/221300 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u5120-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/225908 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u5376-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/226164 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u5632-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/226420 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u5888-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/226676 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u6144-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K90/226932 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/220852 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u768-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/221556 | succeeded |
+| cg169-p65-d2048-65x16gd4k-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K84/220796 | succeeded |
+| cg169-p65-d2048-65x16gd4kcool-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K85/222836 | succeeded |
+| cg169-p65-d2048-65x16gd4kmean-u4096-a | train49 | R17 | TM | D02 | d2048 | ctx65k | F460 | K87/224884 | succeeded |
+| cg169-p65-d2048-65x16gd4kmean-u5120-a | train49 | R17 | TM | D02 | d2048 | ctx65k | F467 | K90/225908 | succeeded |
+| cg169-p65-d2048-65x16gd4kmean-u6144-a | train49 | R17 | TM | D02 | d2048 | ctx65k | F473 | K90/226932 | succeeded |
+| cg169-p65-d2048-65x16gd4kmean1536f50-u2048-a | train44 | R19 | Z | D02 | d2048 | ctx65k | F95 | K84/222836 | succeeded |
+| cg169-p65-d2048-65x16gd4kmean1850f50-u2048-a | train44 | R19 | Z | D02 | d2048 | ctx65k | F96 | K84/222836 | succeeded |
+| cg169-p65-d2048-65x16gd4kr-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F387 | K84/221812 | succeeded |
+| cg169-p65-d2048-65x16gd4kr-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F387 | K84/222836 | succeeded |
+| cg169-p65-d2048-65x16gd4kr-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F387 | K84/221300 | succeeded |
+| cg169-p65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F387 | K86/223860 | succeeded |
+| cg169-p65-d2048-65x16gr-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F366 | K89/222964 | succeeded |
+| cg169-p65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F387 | K86/224884 | succeeded |
+| cg169-p65-d2048-65x16gr-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F366 | K89/223092 | succeeded |
+| cg169-p65-d2048-65x16gr-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F430 | K89/223348 | succeeded |
+| cg169-p65-d2048-65x4-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K92/223860 | succeeded |
+| cg169-p65-d2048-65x4-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K93/222964 | succeeded |
+| cg169-p65-d2048-65x4-u2048-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K92/224884 | succeeded |
+| cg169-p65-d2048-65x4-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K93/223092 | succeeded |
+| cg169-p65-d2048-65x4-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K93/222868 | succeeded |
+| cg169-p65-d2048-65x4-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K93/223348 | succeeded |
+| cg169-p65-d2048-65x4-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K93/222900 | succeeded |
+| cg169-p65-d2048-65x4-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K93/222844 | succeeded |
+| cg169-p65-d2048-65x4a10-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F63 | K93/223348 | succeeded |
+| cg169-p65-d2048-65x4g-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K94/222964 | succeeded |
+| cg169-p65-d2048-65x4g-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K94/223092 | succeeded |
+| cg169-p65-d2048-65x4g-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K94/222868 | succeeded |
+| cg169-p65-d2048-65x4g-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K94/223348 | succeeded |
+| cg169-p65-d2048-65x4g-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K94/222900 | succeeded |
+| cg169-p65-d2048-65x4g-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F422 | K94/222844 | succeeded |
+| cg169-p65-d2048-65x4gr-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F366 | K94/222964 | succeeded |
+| cg169-p65-d2048-65x4gr-u256-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F366 | K94/223092 | succeeded |
+| cg169-p65-d2048-65x4gr-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F366 | K94/223348 | succeeded |
+| cg169-p65-d2048-65x4lr-u128-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K91/222964 | succeeded |
+| cg169-p65-d2048-65x4lr-u32-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K91/222868 | succeeded |
+| cg169-p65-d2048-65x4lr-u64-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K91/222900 | succeeded |
+| cg169-p65-d2048-65x4lr-u8-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F431 | K91/222844 | succeeded |
+| cg169-p65-d2048-65x8gd4k-u1024-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K95/221812 | succeeded |
+| cg169-p65-d2048-65x8gd4k-u512-a | eval11 | R19 | M | D02 | d2048 | ctx65k | F423 | K95/221300 | succeeded |
+| cg169-p65-d512-65x1-u128-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K113/5211 | succeeded |
+| cg169-p65-d512-65x1-u32-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K113/5115 | succeeded |
+| cg169-p65-d512-65x1-u64-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K113/5147 | succeeded |
+| cg169-p65-d512-65x1-u8-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K113/5091 | succeeded |
+| cg169-p65-d512-65x16-u128-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K114/5211 | succeeded |
+| cg169-p65-d512-65x16-u32-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K114/5115 | succeeded |
+| cg169-p65-d512-65x16-u64-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K114/5147 | succeeded |
+| cg169-p65-d512-65x16-u8-a | eval4 | R38 | M | D02 | d512 | ctx65k | F418 | K114/5091 | succeeded |
+| cg169-p65-d512-65x16g-u128-a | eval6 | R38 | M | D02 | d512 | ctx65k | F308 | K115/5211 | succeeded |
+| cg169-p65-d512-65x16g-u32-a | eval6 | R38 | M | D02 | d512 | ctx65k | F308 | K115/5115 | succeeded |
+| cg169-p65-d512-65x16g-u64-a | eval6 | R38 | M | D02 | d512 | ctx65k | F308 | K115/5147 | succeeded |
+| cg169-p65-d512-65x16g-u8-a | eval6 | R38 | M | D02 | d512 | ctx65k | F308 | K115/5091 | succeeded |
+| cg169-p65-d512-65x16gs-u128-a | eval6 | R38 | M | D02 | d512 | ctx65k | F418 | K115/5211 | succeeded |
+| cg169-p65-d512-65x16sg-u128-a | eval6 | R38 | M | D02 | d512 | ctx65k | F421 | K114/5211 | succeeded |
+| cg169-p65-d512-65x4-u128-a | eval8 | R38 | M | D02 | d512 | ctx65k | F418 | K116/5211 | succeeded |
+| cg169-p65-d512-65x4f-u128-a | eval11 | R38 | M | D02 | d512 | ctx65k | F418 | K117/5211 | succeeded |
+| cg169-p65-d512-65x4f-u184-a | eval11 | R38 | M | D02 | d512 | ctx65k | F418 | K117/5267 | succeeded |
+| cg169-p65-d512-65x4f-u32-a | eval11 | R38 | M | D02 | d512 | ctx65k | F418 | K117/5115 | succeeded |
+| cg169-p65-d512-65x4f-u64-a | eval11 | R38 | M | D02 | d512 | ctx65k | F418 | K117/5147 | succeeded |
+| cg169-p65-d512-65x4f-u8-a | eval11 | R38 | M | D02 | d512 | ctx65k | F418 | K117/5091 | succeeded |
+| cg169-p65-d512-65x4fg-u128-a | eval11 | R38 | M | D02 | d512 | ctx65k | F422 | K118/5211 | succeeded |
+| cg169-p65-d512-65x4fg-u184-a | eval11 | R38 | M | D02 | d512 | ctx65k | F422 | K118/5267 | succeeded |
+| cg169-p65-d512-65x4fg-u32-a | eval11 | R38 | M | D02 | d512 | ctx65k | F422 | K118/5115 | succeeded |
+| cg169-p65-d512-65x4fg-u64-a | eval11 | R38 | M | D02 | d512 | ctx65k | F422 | K118/5147 | succeeded |
+| cg169-p65-d512-65x4fg-u8-a | eval11 | R38 | M | D02 | d512 | ctx65k | F422 | K118/5091 | succeeded |
+| cg169-p65-d512-65x4fgr-u128-a | eval11 | R38 | M | D02 | d512 | ctx65k | F366 | K118/5211 | succeeded |
+| cg169-p65-d512-65x4fgr-u184-a | eval11 | R38 | M | D02 | d512 | ctx65k | F366 | K118/5267 | succeeded |
+| cg169-p65-d512-65x64-u128-a | eval8 | R38 | M | D02 | d512 | ctx65k | F418 | K119/5211 | succeeded |
+| cg169-p65-d768-65x1-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K129/14897 | succeeded |
+| cg169-p65-d768-65x1-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K130/15025 | succeeded |
+| cg169-p65-d768-65x1-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K129/14801 | succeeded |
+| cg169-p65-d768-65x1-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K130/15153 | succeeded |
+| cg169-p65-d768-65x1-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K129/14833 | succeeded |
+| cg169-p65-d768-65x1-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K129/14777 | succeeded |
+| cg169-p65-d768-65x16-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K164/14897 | succeeded |
+| cg169-p65-d768-65x16-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K164/15025 | succeeded |
+| cg169-p65-d768-65x16-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K164/14801 | succeeded |
+| cg169-p65-d768-65x16-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K164/15153 | succeeded |
+| cg169-p65-d768-65x16-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K168/15281 | succeeded |
+| cg169-p65-d768-65x16-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K168/15303 | succeeded |
+| cg169-p65-d768-65x16-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K164/14833 | succeeded |
+| cg169-p65-d768-65x16-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K164/14777 | succeeded |
+| cg169-p65-d768-65x16ad4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F420 | K153/11548 | succeeded |
+| cg169-p65-d768-65x16ad4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F420 | K153/11676 | succeeded |
+| cg169-p65-d768-65x16ad4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F420 | K153/11452 | succeeded |
+| cg169-p65-d768-65x16ad4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F420 | K153/11484 | succeeded |
+| cg169-p65-d768-65x16ad4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F420 | K153/11428 | succeeded |
+| cg169-p65-d768-65x16ad4kqg-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K153/11676 | succeeded |
+| cg169-p65-d768-65x16g-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K149/14897 | succeeded |
+| cg169-p65-d768-65x16g-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K165/15025 | succeeded |
+| cg169-p65-d768-65x16g-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K149/14801 | succeeded |
+| cg169-p65-d768-65x16g-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K165/15153 | succeeded |
+| cg169-p65-d768-65x16g-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K169/15281 | succeeded |
+| cg169-p65-d768-65x16g-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K169/15303 | succeeded |
+| cg169-p65-d768-65x16g-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K149/14833 | succeeded |
+| cg169-p65-d768-65x16g-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K149/14777 | succeeded |
+| cg169-p65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/11548 | succeeded |
+| cg169-p65-d768-65x16gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/11676 | succeeded |
+| cg169-p65-d768-65x16gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/11452 | succeeded |
+| cg169-p65-d768-65x16gd4k-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/11804 | succeeded |
+| cg169-p65-d768-65x16gd4k-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/11932 | succeeded |
+| cg169-p65-d768-65x16gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/11484 | succeeded |
+| cg169-p65-d768-65x16gd4k-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/12188 | succeeded |
+| cg169-p65-d768-65x16gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K172/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kadam-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K156/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kadam-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K156/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kadam-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K156/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kadam-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K156/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kadam-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K156/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kadamr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K156/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kall-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K162/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kall-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K162/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kall-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K162/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kall-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K162/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kall-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K162/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kallr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K162/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kbank-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K157/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kbank-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K157/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kbank-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K157/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kbank-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K157/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kbank-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K157/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kbankr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K157/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kboth-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K158/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kboth-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K158/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kboth-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K158/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kboth-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K158/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kboth-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K158/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kbothr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K158/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p35-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K131/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p35-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K131/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p35-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K131/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p35-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K131/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p5-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K132/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p5-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K132/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p5-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K132/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kcap1p5-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K132/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kchoicerestricted-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K133/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kchoicerestricted-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K133/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kchoiceunrestricted-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K134/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kchoiceunrestricted-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K134/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kcool-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K135/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kcool-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K171/12188 | succeeded |
+| cg169-p65-d768-65x16gd4kdstadaptive-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K136/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kdstadaptive-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K136/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kdstadaptive-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K136/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kdstadaptive-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K136/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kdstce-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K137/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kdstce-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K137/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kdstce-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K137/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kdstce-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K137/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kdstconstant-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K138/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kdstconstant-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K138/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kdstconstant-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K138/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kdstconstant-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K138/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn0p5-u128-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K140/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn0p5-u32-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K140/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn0p5-u64-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K140/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn0p5-u8-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K140/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn2-u128-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K141/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn2-u256-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K159/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn2-u32-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K141/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn2-u64-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K141/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn2-u8-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K141/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn4-u128-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K142/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn4-u256-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K160/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn4-u32-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K142/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn4-u64-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K142/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kgattn4-u8-a | train35 | R38 | M | D02 | d768 | ctx65k | F423 | K142/11428 | succeeded |
+| cg169-p65-d768-65x16gd4khgradaligned-u128-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K143/11548 | succeeded |
+| cg169-p65-d768-65x16gd4khgradaligned-u32-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K143/11452 | succeeded |
+| cg169-p65-d768-65x16gd4khgradaligned-u64-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K143/11484 | succeeded |
+| cg169-p65-d768-65x16gd4khgradaligned-u8-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K143/11428 | succeeded |
+| cg169-p65-d768-65x16gd4khgradrotated-u128-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K144/11548 | succeeded |
+| cg169-p65-d768-65x16gd4khgradrotated-u32-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K144/11452 | succeeded |
+| cg169-p65-d768-65x16gd4khgradrotated-u64-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K144/11484 | succeeded |
+| cg169-p65-d768-65x16gd4khgradrotated-u8-a | train39 | R38 | M | D02 | d768 | ctx65k | F423 | K144/11428 | succeeded |
+| cg169-p65-d768-65x16gd4klf128-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K161/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kmean-u256-a | train49 | R23 | TM | D02 | d768 | ctx65k | F438 | K172/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kmean-u768-a | train49 | R23 | TM | D02 | d768 | ctx65k | F440 | K172/12188 | succeeded |
+| cg169-p65-d768-65x16gd4kmean128f50-u256-a | train44 | R22 | Z | D02 | d768 | ctx65k | F110 | K172/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kmean512f50-u768-a | train44 | R22 | Z | D02 | d768 | ctx65k | F114 | K172/12188 | succeeded |
+| cg169-p65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F105 | K147/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kpeersa-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F109 | K147/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kpeerwa-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F102 | K148/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kpeerwhalf-u128-a | train40 | R38 | Z | D02 | d768 | ctx65k | F112 | K148/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqa-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F420 | K172/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kqb-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K139/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqb-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K139/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kqb-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K139/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kqb-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K139/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kqbself-u128-a | eval20 | R38 | QB | D02 | d768 | ctx65k | F30 | K172/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqbtoreg-u128-a | eval20 | R38 | QB | D02 | d768 | ctx65k | F30 | K139/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqgate0p1-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F426 | K145/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqgate0p1-u32-a | train37 | R38 | M | D02 | d768 | ctx65k | F426 | K145/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kqgate0p1-u64-a | train37 | R38 | M | D02 | d768 | ctx65k | F426 | K145/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kqgate0p1-u8-a | train37 | R38 | M | D02 | d768 | ctx65k | F426 | K145/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kqgate0p1base-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F426 | K172/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqgate0p1off-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F423 | K145/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqgatem0p1-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K146/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqgatem0p1-u32-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K146/11452 | succeeded |
+| cg169-p65-d768-65x16gd4kqgatem0p1-u64-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K146/11484 | succeeded |
+| cg169-p65-d768-65x16gd4kqgatem0p1-u8-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K146/11428 | succeeded |
+| cg169-p65-d768-65x16gd4kqgatem0p1base-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F425 | K172/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kqgatem0p1off-u128-a | train37 | R38 | M | D02 | d768 | ctx65k | F423 | K146/11548 | succeeded |
+| cg169-p65-d768-65x16gd4kr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K172/11676 | succeeded |
+| cg169-p65-d768-65x16gd4kr-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K172/11804 | succeeded |
+| cg169-p65-d768-65x16gd4kr-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K172/11932 | succeeded |
+| cg169-p65-d768-65x16gd4kr-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K172/12188 | succeeded |
+| cg169-p65-d768-65x16gd4kregtoqb-u128-a | eval20 | R38 | QB | D02 | d768 | ctx65k | F29 | K172/11548 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelswap-u128-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K147/11548 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelswap-u32-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K147/11452 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelswap-u64-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K147/11484 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelswap-u8-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K147/11428 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelweight-u128-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K148/11548 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelweight-u32-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K148/11452 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelweight-u64-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K148/11484 | succeeded |
+| cg169-p65-d768-65x16gd4krelabelweight-u8-a | train38 | R38 | M | D02 | d768 | ctx65k | F423 | K148/11428 | succeeded |
+| cg169-p65-d768-65x16gd4ks65537-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K154/11548 | succeeded |
+| cg169-p65-d768-65x16gd4ks65537-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K154/11676 | succeeded |
+| cg169-p65-d768-65x16gd4ks65537-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K154/11452 | succeeded |
+| cg169-p65-d768-65x16gd4ks65537-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K154/11484 | succeeded |
+| cg169-p65-d768-65x16gd4ks65537-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K154/11428 | succeeded |
+| cg169-p65-d768-65x16gd4ks65538-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K155/11548 | succeeded |
+| cg169-p65-d768-65x16gd4ks65538-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K155/11676 | succeeded |
+| cg169-p65-d768-65x16gd4ks65538-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K155/11452 | succeeded |
+| cg169-p65-d768-65x16gd4ks65538-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K155/11484 | succeeded |
+| cg169-p65-d768-65x16gd4ks65538-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K155/11428 | succeeded |
+| cg169-p65-d768-65x16gd4ksf128-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K163/11676 | succeeded |
+| cg169-p65-d768-65x16gh-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K150/14897 | succeeded |
+| cg169-p65-d768-65x16gh-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K150/14801 | succeeded |
+| cg169-p65-d768-65x16gh-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K150/14833 | succeeded |
+| cg169-p65-d768-65x16gh-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K150/14777 | succeeded |
+| cg169-p65-d768-65x16ghr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K150/14897 | succeeded |
+| cg169-p65-d768-65x16gn-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/14897 | succeeded |
+| cg169-p65-d768-65x16gn-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/14801 | succeeded |
+| cg169-p65-d768-65x16gn-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/14833 | succeeded |
+| cg169-p65-d768-65x16gn-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K151/14777 | succeeded |
+| cg169-p65-d768-65x16gnr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K151/14897 | succeeded |
+| cg169-p65-d768-65x16gp128-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/11676 | succeeded |
+| cg169-p65-d768-65x16gp128-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/11804 | succeeded |
+| cg169-p65-d768-65x16gp128-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/11580 | succeeded |
+| cg169-p65-d768-65x16gp128-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/11932 | succeeded |
+| cg169-p65-d768-65x16gp128-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/12060 | succeeded |
+| cg169-p65-d768-65x16gp128-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/11612 | succeeded |
+| cg169-p65-d768-65x16gp128-u640-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/12188 | succeeded |
+| cg169-p65-d768-65x16gp128-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K170/11556 | succeeded |
+| cg169-p65-d768-65x16gp128r-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K170/11804 | succeeded |
+| cg169-p65-d768-65x16gp128r-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K170/11932 | succeeded |
+| cg169-p65-d768-65x16gp256-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K167/11804 | succeeded |
+| cg169-p65-d768-65x16gp256-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K167/11932 | succeeded |
+| cg169-p65-d768-65x16gp256-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K167/11708 | succeeded |
+| cg169-p65-d768-65x16gp256-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K167/12188 | succeeded |
+| cg169-p65-d768-65x16gp256-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K167/11740 | succeeded |
+| cg169-p65-d768-65x16gp256-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K167/11684 | succeeded |
+| cg169-p65-d768-65x16gr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K149/14897 | succeeded |
+| cg169-p65-d768-65x16gr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K165/15025 | succeeded |
+| cg169-p65-d768-65x16gr-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F387 | K169/15281 | succeeded |
+| cg169-p65-d768-65x16gr-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K169/15303 | succeeded |
+| cg169-p65-d768-65x16gw-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/14897 | succeeded |
+| cg169-p65-d768-65x16gw-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/14801 | succeeded |
+| cg169-p65-d768-65x16gw-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/14833 | succeeded |
+| cg169-p65-d768-65x16gw-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K152/14777 | succeeded |
+| cg169-p65-d768-65x16gwr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K152/14897 | succeeded |
+| cg169-p65-d768-65x32gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K173/11548 | succeeded |
+| cg169-p65-d768-65x32gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K173/11676 | succeeded |
+| cg169-p65-d768-65x32gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K173/11452 | succeeded |
+| cg169-p65-d768-65x32gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K173/11484 | succeeded |
+| cg169-p65-d768-65x32gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K173/11428 | succeeded |
+| cg169-p65-d768-65x4-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K174/14897 | succeeded |
+| cg169-p65-d768-65x4-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K183/15025 | succeeded |
+| cg169-p65-d768-65x4-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K174/14801 | succeeded |
+| cg169-p65-d768-65x4-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K183/15153 | succeeded |
+| cg169-p65-d768-65x4-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K187/15281 | succeeded |
+| cg169-p65-d768-65x4-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K187/15303 | succeeded |
+| cg169-p65-d768-65x4-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K174/14833 | succeeded |
+| cg169-p65-d768-65x4-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F418 | K174/14777 | succeeded |
+| cg169-p65-d768-65x4a10-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F63 | K183/15025 | succeeded |
+| cg169-p65-d768-65x4a5-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F62 | K183/15025 | succeeded |
+| cg169-p65-d768-65x4d4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/11548 | succeeded |
+| cg169-p65-d768-65x4d4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/11676 | succeeded |
+| cg169-p65-d768-65x4d4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/11452 | succeeded |
+| cg169-p65-d768-65x4d4k-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/11804 | succeeded |
+| cg169-p65-d768-65x4d4k-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/11932 | succeeded |
+| cg169-p65-d768-65x4d4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/11484 | succeeded |
+| cg169-p65-d768-65x4d4k-u768-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/12188 | succeeded |
+| cg169-p65-d768-65x4d4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K189/11428 | succeeded |
+| cg169-p65-d768-65x4e-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K175/14897 | succeeded |
+| cg169-p65-d768-65x4e-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K175/14801 | succeeded |
+| cg169-p65-d768-65x4e-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K175/14833 | succeeded |
+| cg169-p65-d768-65x4e-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K175/14777 | succeeded |
+| cg169-p65-d768-65x4g-u128-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4g-u256-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K185/15025 | succeeded |
+| cg169-p65-d768-65x4g-u32-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K176/14801 | succeeded |
+| cg169-p65-d768-65x4g-u384-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K185/15153 | succeeded |
+| cg169-p65-d768-65x4g-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K188/15281 | succeeded |
+| cg169-p65-d768-65x4g-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K188/15303 | succeeded |
+| cg169-p65-d768-65x4g-u64-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K176/14833 | succeeded |
+| cg169-p65-d768-65x4g-u8-a | eval8 | R38 | M | D02 | d768 | ctx65k | F422 | K176/14777 | succeeded |
+| cg169-p65-d768-65x4gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K181/11548 | succeeded |
+| cg169-p65-d768-65x4gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K181/11676 | succeeded |
+| cg169-p65-d768-65x4gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K181/11452 | succeeded |
+| cg169-p65-d768-65x4gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K181/11484 | succeeded |
+| cg169-p65-d768-65x4gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K181/11428 | succeeded |
+| cg169-p65-d768-65x4gp-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/14897 | succeeded |
+| cg169-p65-d768-65x4gp-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/14801 | succeeded |
+| cg169-p65-d768-65x4gp-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/14833 | succeeded |
+| cg169-p65-d768-65x4gp-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K177/14777 | succeeded |
+| cg169-p65-d768-65x4gpr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K177/14897 | succeeded |
+| cg169-p65-d768-65x4gpre4-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K178/14897 | succeeded |
+| cg169-p65-d768-65x4gpre4-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K178/14801 | succeeded |
+| cg169-p65-d768-65x4gpre4-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K178/14833 | succeeded |
+| cg169-p65-d768-65x4gpre4-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K178/14777 | succeeded |
+| cg169-p65-d768-65x4gpre4r-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K178/14897 | succeeded |
+| cg169-p65-d768-65x4gr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4gr-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K185/15025 | succeeded |
+| cg169-p65-d768-65x4gr-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K185/15153 | succeeded |
+| cg169-p65-d768-65x4gr-u534-a | eval11 | R38 | M | D02 | d768 | ctx65k | F430 | K188/15303 | succeeded |
+| cg169-p65-d768-65x4grdm-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F367 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grdp-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F368 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqh0-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F369 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqh128-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F370 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqh32-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F371 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqh512-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F372 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grql128-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F373 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grql32-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F374 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grql512-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F375 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqs0-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F376 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqs128-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F377 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqs32-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F378 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grqs512-u128-a | adapter2 | R38 | M | D02 | d768 | ctx65k | F379 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grum-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F380 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grup-u128-a | eval13 | R38 | M | D02 | d768 | ctx65k | F381 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzh0-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F369 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzh128-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F370 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzh32-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F371 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzh512-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F372 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzl128-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F373 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzl32-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F374 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzl512-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F375 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzs0-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F376 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzs128-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F377 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzs32-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F378 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4grzs512-u128-a | adapter3 | R38 | M | D02 | d768 | ctx65k | F379 | K176/14897 | succeeded |
+| cg169-p65-d768-65x4gs-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K184/14897 | succeeded |
+| cg169-p65-d768-65x4gs-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K184/15153 | succeeded |
+| cg169-p65-d768-65x4gsr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K184/14897 | succeeded |
+| cg169-p65-d768-65x4gsr-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K184/15153 | succeeded |
+| cg169-p65-d768-65x4gt-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K180/14897 | succeeded |
+| cg169-p65-d768-65x4gt-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K180/14801 | succeeded |
+| cg169-p65-d768-65x4gt-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K180/14833 | succeeded |
+| cg169-p65-d768-65x4gt-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K180/14777 | succeeded |
+| cg169-p65-d768-65x4gw-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K179/14897 | succeeded |
+| cg169-p65-d768-65x4gw-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K179/14801 | succeeded |
+| cg169-p65-d768-65x4gw-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K179/14833 | succeeded |
+| cg169-p65-d768-65x4gw-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F422 | K179/14777 | succeeded |
+| cg169-p65-d768-65x4gwr-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F429 | K179/14897 | succeeded |
+| cg169-p65-d768-65x4h-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K186/11804 | succeeded |
+| cg169-p65-d768-65x4h-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K186/11932 | succeeded |
+| cg169-p65-d768-65x4h-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K186/11708 | succeeded |
+| cg169-p65-d768-65x4h-u512-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K186/12188 | succeeded |
+| cg169-p65-d768-65x4h-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K186/11740 | succeeded |
+| cg169-p65-d768-65x4h-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F431 | K186/11684 | succeeded |
+| cg169-p65-d768-65x4l2025-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F390 | K183/15025 | succeeded |
+| cg169-p65-d768-65x4r-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F366 | K183/15025 | succeeded |
+| cg169-p65-d768-65x4s-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F418 | K182/14897 | succeeded |
+| cg169-p65-d768-65x4s-u384-a | eval11 | R38 | M | D02 | d768 | ctx65k | F418 | K182/15153 | succeeded |
+| cg169-p65-d768-65x8gd4k-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K192/11548 | succeeded |
+| cg169-p65-d768-65x8gd4k-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K192/11676 | succeeded |
+| cg169-p65-d768-65x8gd4k-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K192/11452 | succeeded |
+| cg169-p65-d768-65x8gd4k-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K192/11484 | succeeded |
+| cg169-p65-d768-65x8gd4k-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K192/11428 | succeeded |
+| cg169-p65-d768-65x8gd4ks65537-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K191/11548 | succeeded |
+| cg169-p65-d768-65x8gd4ks65537-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K191/11676 | succeeded |
+| cg169-p65-d768-65x8gd4ks65537-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K191/11452 | succeeded |
+| cg169-p65-d768-65x8gd4ks65537-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K191/11484 | succeeded |
+| cg169-p65-d768-65x8gd4ks65537-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K191/11428 | succeeded |
+| cg169-p65-d768-65x8gd4ks65538-u128-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K190/11548 | succeeded |
+| cg169-p65-d768-65x8gd4ks65538-u256-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K190/11676 | succeeded |
+| cg169-p65-d768-65x8gd4ks65538-u32-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K190/11452 | succeeded |
+| cg169-p65-d768-65x8gd4ks65538-u64-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K190/11484 | succeeded |
+| cg169-p65-d768-65x8gd4ks65538-u8-a | eval11 | R38 | M | D02 | d768 | ctx65k | F423 | K190/11428 | succeeded |
+| cg169-pa65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F340 | K15/40536 | succeeded |
+| cg169-pa65-d1024-65x16gr-u256-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F340 | K15/39768 | succeeded |
+| cg169-pa65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F340 | K14/40536 | succeeded |
+| cg169-pa65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F340 | K27/40941 | succeeded |
+| cg169-pa65-d1024-65x4-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F399 | K43/40536 | succeeded |
+| cg169-pa65-d1024-65x4-u256-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F399 | K43/39768 | succeeded |
+| cg169-pa65-d1024-65x4gr-u256-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F340 | K44/39768 | succeeded |
+| cg169-pa65-d1024-65x4s-u1024-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F399 | K41/40536 | succeeded |
+| cg169-pa65-d1024-65x4s-u1429-a | eval11 | R38 | M | D03 | d1024 | ctx65k | F399 | K48/40941 | succeeded |
+| cg169-pa65-d2048-16x4-u2048-a0-a | eval11 | R19 | M | D03 | d2048 | ctx16k | F399 | K78/222836 | succeeded |
+| cg169-pa65-d2048-16x4-u2048-a20-a | eval11 | R19 | M | D03 | d2048 | ctx16k | F67 | K78/222836 | succeeded |
+| cg169-pa65-d2048-65x16-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F399 | K88/223348 | succeeded |
+| cg169-pa65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F340 | K86/223860 | succeeded |
+| cg169-pa65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F340 | K86/224884 | succeeded |
+| cg169-pa65-d2048-65x16gr-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F340 | K89/223348 | succeeded |
+| cg169-pa65-d2048-65x4-u128-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F399 | K93/222964 | succeeded |
+| cg169-pa65-d2048-65x4-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F399 | K93/223348 | succeeded |
+| cg169-pa65-d2048-65x4gr-u512-a | eval11 | R19 | M | D03 | d2048 | ctx65k | F340 | K94/223348 | succeeded |
+| cg169-pa65-d768-65x4-u128-a | eval11 | R38 | M | D03 | d768 | ctx65k | F399 | K174/14897 | succeeded |
+| cg169-pa65-d768-65x4e-u128-a | eval11 | R38 | M | D03 | d768 | ctx65k | F340 | K175/14897 | succeeded |
+| cg169-pa65-d768-65x4gr-u128-a | eval11 | R38 | M | D03 | d768 | ctx65k | F340 | K176/14897 | succeeded |
+| cg169-project262-d1024-262x16chunk-u64-a | train56 | R27 | M | D20 | d1024 | ctx262k | F324 | K07/31128 | succeeded |
+| cg169-project262-d1024-262x16chunkmean-u64-a | train56 | R27 | TM | D20 | d1024 | ctx262k | F481 | K07/31128 | succeeded |
+| cg169-project262-d1024-262x16dir-u64-a | train54 | R27 | M | D20 | d1024 | ctx262k | F324 | K05/31128 | succeeded |
+| cg169-project262-d1024-262x16dirmean-u64-a | train54 | R27 | TM | D20 | d1024 | ctx262k | F481 | K05/31128 | succeeded |
+| cg169-project262-d1024-65dir-a | train54 | R27 | M | D20 | d1024 | ctx262k | F324 | K38/31064 | succeeded |
+| cg169-project262-d1024-65dir-u768-a | train54 | R27 | M | D20 | d1024 | ctx262k | F324 | K38/31320 | succeeded |
+| cg169-project262-d1024-65matched-u64-a | train57 | R27 | M | D20 | d1024 | ctx262k | F324 | K37/31234 | succeeded |
+| cg169-project262-d1024-65matchedmean-u64-a | train57 | R27 | TM | D20 | d1024 | ctx262k | F484 | K37/31234 | running |
+| cg169-project262-d1536-262x16dir-u128-a | train54 | R33 | M | D20 | d1536 | ctx262k | F324 | K58/92559 | succeeded |
+| cg169-project262-d1536-262x16dir-u64-a | train54 | R33 | M | D20 | d1536 | ctx262k | F324 | K58/92495 | succeeded |
+| cg169-project262-d1536-262x16dirmean-u128-a | train54 | R33 | TM | D20 | d1536 | ctx262k | F495 | K58/92559 | succeeded |
+| cg169-project262-d1536-262x16dirmean-u64-a | train54 | R33 | TM | D20 | d1536 | ctx262k | F492 | K58/92495 | succeeded |
+| cg169-project262-d1536-65dir-a | train54 | R33 | M | D20 | d1536 | ctx262k | F324 | K63/92431 | succeeded |
+| cg169-project262-d1536-65dir-u1792-a | train54 | R33 | M | D20 | d1536 | ctx262k | F324 | K63/92559 | succeeded |
+| cg169-project262-d1536-65dir-u2048-a | train54 | R33 | M | D20 | d1536 | ctx262k | F324 | K63/92815 | succeeded |
+| cg169-project262-d2048-262x16ih-u128-a | eval11 | R19 | M | D20 | d2048 | ctx262k | F309 | K79/225012 | succeeded |
+| cg169-project262-d2048-262x16ih-u32-a | eval11 | R19 | M | D20 | d2048 | ctx262k | F309 | K82/224916 | succeeded |
+| cg169-project262-d768-262x16chunk-u64-a | train56 | R23 | M | D20 | d768 | ctx262k | F324 | K125/11740 | succeeded |
+| cg169-project262-d768-262x16chunkmean-u64-a | train56 | R23 | TM | D20 | d768 | ctx262k | F446 | K125/11740 | succeeded |
+| cg169-project262-d768-262x16contrast-u64-g125-a | train58 | R27 | HC | D20 | d768 | ctx262k | F450 | K126/11740 | succeeded |
+| cg169-project262-d768-262x16contrast-u64-g150-a | train58 | R27 | HC | D20 | d768 | ctx262k | F453 | K126/11740 | succeeded |
+| cg169-project262-d768-262x16dir-u64-a | train54 | R23 | M | D20 | d768 | ctx262k | F324 | K126/11740 | succeeded |
+| cg169-project262-d768-262x16dirmean-u64-a | train54 | R23 | TM | D20 | d768 | ctx262k | F446 | K126/11740 | succeeded |
+| cg169-project262-d768-65dir-a | train54 | R23 | M | D20 | d768 | ctx262k | F324 | K172/11676 | succeeded |
+| cg169-project262-d768-65dir-u384-a | train54 | R23 | M | D20 | d768 | ctx262k | F324 | K172/11804 | succeeded |
+| cg169-project262-d768-65dir-u512-a | train54 | R23 | M | D20 | d768 | ctx262k | F324 | K172/11932 | succeeded |
+| cg169-project262-d768-65matched-u64-a | train57 | R23 | M | D20 | d768 | ctx262k | F324 | K166/11842 | succeeded |
+| cg169-project262-d768-65matchedmean-u64-a | train57 | R23 | TM | D20 | d768 | ctx262k | F457 | K166/11842 | succeeded |
+| cg169-project262-q08-tok | eval19 | R39 | M | D20 | 0.8B | qwen | F432 | – | succeeded |
+| cg169-project262-q2b-tok | eval19 | R39 | M | D20 | 2B | qwen | F433 | – | succeeded |
+| cg169-project262-q35-tok | eval19 | R16 | M | D20 | 35B-A3B | qwen | F432 | – | succeeded |
+| cg169-project65-q2b-tok | eval19 | R39 | M | D21 | 2B | qwen | F435 | – | succeeded |
 | cg169-r16-d1536-16-a | eval9 | R30 | C | D25 | d1536 | ctx16k | – | – | succeeded |
 | cg169-r16-d1536-262-a | eval9 | R30 | C | D25 | d1536 | ctx262k | – | – | succeeded |
 | cg169-r16-d1536-4-a | eval9 | R30 | C | D25 | d1536 | ctx4k | – | – | succeeded |
 | cg169-r16-d1536-65-a | eval9 | R30 | C | D25 | d1536 | ctx65k | – | – | succeeded |
 | cg169-r16-q08-a | eval9 | R39 | C | D25 | 0.8B | qwen | – | – | succeeded |
 | cg169-r16-q2b-a | eval9 | R39 | C | D25 | 2B | qwen | – | – | succeeded |
-| cg169-r65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F308 | K37/30680 | succeeded |
+| cg169-r65-d1024-65x16gd4k-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F309 | K38/30680 | succeeded |
 | cg169-r65-d1024-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D24 | d1024 | ctx65k | F84 | K22/30680 | succeeded |
-| cg169-r65-d1024-65x16gd4krelabelswap-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F308 | K22/30680 | succeeded |
-| cg169-r65-d1024-65x16gd4krelabelweight-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F308 | K23/30680 | succeeded |
-| cg169-r65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F332 | K15/40536 | succeeded |
-| cg169-r65-d1024-65x16gr-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F332 | K24/39640 | succeeded |
-| cg169-r65-d1024-65x16gr-u256-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F332 | K15/39768 | succeeded |
-| cg169-r65-d1024-65x16gr-u512-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F332 | K15/40024 | succeeded |
+| cg169-r65-d1024-65x16gd4krelabelswap-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F309 | K22/30680 | succeeded |
+| cg169-r65-d1024-65x16gd4krelabelweight-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F309 | K23/30680 | succeeded |
+| cg169-r65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F333 | K15/40536 | succeeded |
+| cg169-r65-d1024-65x16gr-u128-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F333 | K24/39640 | succeeded |
+| cg169-r65-d1024-65x16gr-u256-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F333 | K15/39768 | succeeded |
+| cg169-r65-d1024-65x16gr-u512-a | eval11 | R38 | M | D24 | d1024 | ctx65k | F333 | K15/40024 | succeeded |
 | cg169-r65-d1536-16-a | eval9 | R30 | C | D26 | d1536 | ctx16k | – | – | succeeded |
 | cg169-r65-d1536-16l200-a | eval9 | R30 | C | D26 | d1536 | ctx16k | F69 | – | succeeded |
 | cg169-r65-d1536-262-a | eval9 | R30 | C | D26 | d1536 | ctx262k | – | – | succeeded |
 | cg169-r65-d1536-65-a | eval9 | R30 | C | D26 | d1536 | ctx65k | – | – | succeeded |
-| cg169-r65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F308 | K82/221812 | succeeded |
-| cg169-r65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F308 | K82/220916 | succeeded |
-| cg169-r65-d2048-65x16gd4k-u2048-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F308 | K82/222836 | succeeded |
-| cg169-r65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F308 | K82/221044 | succeeded |
-| cg169-r65-d2048-65x16gd4k-u4096-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F308 | K85/224884 | succeeded |
-| cg169-r65-d2048-65x16gd4k-u512-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F308 | K82/221300 | succeeded |
-| cg169-r65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F332 | K84/223860 | succeeded |
-| cg169-r65-d2048-65x16gr-u128-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F332 | K87/222964 | succeeded |
-| cg169-r65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F332 | K84/224884 | succeeded |
-| cg169-r65-d2048-65x16gr-u256-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F332 | K87/223092 | succeeded |
-| cg169-r65-d2048-65x16gr-u512-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F332 | K87/223348 | succeeded |
-| cg169-r65-d2048-65x4-u512-a | eval11 | R19 | M | D24 | d2048 | ctx65k | – | K91/223348 | succeeded |
-| cg169-r65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F308 | K168/11548 | succeeded |
-| cg169-r65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F103 | K144/11548 | succeeded |
-| cg169-r65-d768-65x16gd4kpeersa-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F108 | K144/11548 | succeeded |
-| cg169-r65-d768-65x16gd4kpeerwa-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F101 | K145/11548 | succeeded |
-| cg169-r65-d768-65x16gd4kpeerwhalf-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F111 | K145/11548 | succeeded |
-| cg169-r65-d768-65x16gd4krelabelswap-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F308 | K144/11548 | succeeded |
-| cg169-r65-d768-65x16gd4krelabelweight-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F308 | K145/11548 | succeeded |
-| cg169-r65-d768-65x16gr-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F332 | K146/14897 | succeeded |
-| cg169-r65-d768-65x16gr-u256-a | eval11 | R38 | M | D24 | d768 | ctx65k | F332 | K162/15025 | succeeded |
-| cg169-r65-d768-65x16gr-u512-a | eval11 | R38 | M | D24 | d768 | ctx65k | F332 | K165/15281 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u1024-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F309 | K84/221812 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u128-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F309 | K84/220916 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u2048-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F309 | K84/222836 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u256-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F309 | K84/221044 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u4096-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F309 | K87/224884 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u512-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F309 | K84/221300 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u5632-a | train57 | R17 | M | D24 | d2048 | ctx65k | F309 | K90/226420 | succeeded |
+| cg169-r65-d2048-65x16gd4k-u6144-a | train57 | R17 | M | D24 | d2048 | ctx65k | F309 | K90/226932 | succeeded |
+| cg169-r65-d2048-65x16gd4kmean-u5120-a | train57 | R17 | TM | D24 | d2048 | ctx65k | F464 | K90/225908 | succeeded |
+| cg169-r65-d2048-65x16gd4kmean-u6144-a | train57 | R17 | TM | D24 | d2048 | ctx65k | F470 | K90/226932 | succeeded |
+| cg169-r65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F333 | K86/223860 | succeeded |
+| cg169-r65-d2048-65x16gr-u128-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F333 | K89/222964 | succeeded |
+| cg169-r65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F333 | K86/224884 | succeeded |
+| cg169-r65-d2048-65x16gr-u256-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F333 | K89/223092 | succeeded |
+| cg169-r65-d2048-65x16gr-u512-a | eval11 | R19 | M | D24 | d2048 | ctx65k | F333 | K89/223348 | succeeded |
+| cg169-r65-d2048-65x4-u512-a | eval11 | R19 | M | D24 | d2048 | ctx65k | – | K93/223348 | succeeded |
+| cg169-r65-d768-65x16gd4k-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F309 | K172/11548 | succeeded |
+| cg169-r65-d768-65x16gd4kpeerhalf-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F103 | K147/11548 | succeeded |
+| cg169-r65-d768-65x16gd4kpeersa-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F108 | K147/11548 | succeeded |
+| cg169-r65-d768-65x16gd4kpeerwa-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F101 | K148/11548 | succeeded |
+| cg169-r65-d768-65x16gd4kpeerwhalf-u128-a | train40 | R38 | Z | D24 | d768 | ctx65k | F111 | K148/11548 | succeeded |
+| cg169-r65-d768-65x16gd4krelabelswap-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F309 | K147/11548 | succeeded |
+| cg169-r65-d768-65x16gd4krelabelweight-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F309 | K148/11548 | succeeded |
+| cg169-r65-d768-65x16gr-u128-a | eval11 | R38 | M | D24 | d768 | ctx65k | F333 | K149/14897 | succeeded |
+| cg169-r65-d768-65x16gr-u256-a | eval11 | R38 | M | D24 | d768 | ctx65k | F333 | K165/15025 | succeeded |
+| cg169-r65-d768-65x16gr-u512-a | eval11 | R38 | M | D24 | d768 | ctx65k | F333 | K169/15281 | succeeded |
 | cg169-r65-q08-a | eval9 | R39 | C | D26 | 0.8B | qwen | – | – | succeeded |
 | cg169-r65-q2b-a | eval9 | R39 | C | D26 | 2B | qwen | – | – | succeeded |
 | cg169-r65-q2b-repl | eval11 | R39 | M | D24 | 2B | qwen | – | – | succeeded |
 | cg169-rb262-d1024-262-a | eval11 | R38 | M | D22 | d1024 | ctx262k | – | – | succeeded |
 | cg169-rb262-d1024-262x4-u254-a | eval11 | R38 | M | D22 | d1024 | ctx262k | – | K09/41195 | succeeded |
 | cg169-rb262-d1024-65-a | eval11 | R30 | M | D22 | d1024 | ctx65k | – | – | succeeded |
-| cg169-rb262-d1024-65pub-a | eval11 | R38 | M | D22 | d1024 | ctx65k | F390 | – | succeeded |
+| cg169-rb262-d1024-65pub-a | eval11 | R38 | M | D22 | d1024 | ctx65k | F391 | – | succeeded |
 | cg169-rb262-d1536-262-a | eval11 | R30 | M | D22 | d1536 | ctx262k | – | – | succeeded |
-| cg169-rb262-d1536-262x16g-u256-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F391 | K58/121887 | succeeded |
-| cg169-rb262-d1536-262x16g-u512-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F391 | K58/122143 | succeeded |
-| cg169-rb262-d1536-262x16g-u754-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F391 | K58/122385 | succeeded |
-| cg169-rb262-d1536-262x16g-u754-e100-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F388 | K58/122385 | succeeded |
-| cg169-rb262-d1536-262x4-u128-a | eval11 | R30 | M | D22 | d1536 | ctx262k | – | K59/121759 | succeeded |
-| cg169-rb262-d1536-262x4-u256-a | eval11 | R30 | M | D22 | d1536 | ctx262k | – | K59/121887 | succeeded |
-| cg169-rb262-d1536-262x4-u754-a | eval11 | R30 | M | D22 | d1536 | ctx262k | – | K59/122385 | succeeded |
-| cg169-rb262-d1536-262x4-u754-e100-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F388 | K59/122385 | succeeded |
+| cg169-rb262-d1536-262x16g-u256-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F392 | K59/121887 | succeeded |
+| cg169-rb262-d1536-262x16g-u512-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F392 | K59/122143 | succeeded |
+| cg169-rb262-d1536-262x16g-u754-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F392 | K59/122385 | succeeded |
+| cg169-rb262-d1536-262x16g-u754-e100-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F389 | K59/122385 | succeeded |
+| cg169-rb262-d1536-262x4-u128-a | eval11 | R30 | M | D22 | d1536 | ctx262k | – | K60/121759 | succeeded |
+| cg169-rb262-d1536-262x4-u256-a | eval11 | R30 | M | D22 | d1536 | ctx262k | – | K60/121887 | succeeded |
+| cg169-rb262-d1536-262x4-u754-a | eval11 | R30 | M | D22 | d1536 | ctx262k | – | K60/122385 | succeeded |
+| cg169-rb262-d1536-262x4-u754-e100-a | eval11 | R30 | M | D22 | d1536 | ctx262k | F389 | K60/122385 | succeeded |
 | cg169-rb262-d1536-65-a | eval11 | R30 | M | D22 | d1536 | ctx65k | – | – | succeeded |
-| cg169-rb262-d1536-65e100-a | eval11 | R30 | M | D22 | d1536 | ctx65k | F388 | – | succeeded |
+| cg169-rb262-d1536-65e100-a | eval11 | R30 | M | D22 | d1536 | ctx65k | F389 | – | succeeded |
 | cg169-rb262-d1536-65l200-a | eval11 | R30 | M | D22 | d1536 | ctx65k | F78 | – | succeeded |
-| cg169-rb262-d1536-65pub-a | eval11 | R30 | M | D22 | d1536 | ctx65k | F390 | – | succeeded |
-| cg169-rb262-d2048-262x16ih-u128-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F308 | K77/225012 | succeeded |
-| cg169-rb262-d2048-262x16ih-u32-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F308 | K80/224916 | succeeded |
-| cg169-rb262-d2048-65ih-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F308 | K84/224884 | succeeded |
-| cg169-rb262-d2048-65pub-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F390 | K84/224884 | succeeded |
+| cg169-rb262-d1536-65pub-a | eval11 | R30 | M | D22 | d1536 | ctx65k | F391 | – | succeeded |
+| cg169-rb262-d2048-262x16ih-u128-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F309 | K79/225012 | succeeded |
+| cg169-rb262-d2048-262x16ih-u32-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F309 | K82/224916 | succeeded |
+| cg169-rb262-d2048-65ih-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F309 | K86/224884 | succeeded |
+| cg169-rb262-d2048-65pub-a | eval11 | R19 | M | D22 | d2048 | ctx262k | F391 | K86/224884 | succeeded |
 | cg169-rb262-d768-262-a | eval11 | R38 | M | D22 | d768 | ctx262k | – | – | succeeded |
-| cg169-rb262-d768-262x4-u95-a | eval11 | R38 | M | D22 | d768 | ctx262k | – | K125/15398 | succeeded |
+| cg169-rb262-d768-262x4-u95-a | eval11 | R38 | M | D22 | d768 | ctx262k | – | K128/15398 | succeeded |
 | cg169-rb262-d768-65-a | eval11 | R30 | M | D22 | d768 | ctx65k | – | – | succeeded |
-| cg169-rb262-d768-65pub-a | eval11 | R38 | M | D22 | d768 | ctx65k | F390 | – | succeeded |
+| cg169-rb262-d768-65pub-a | eval11 | R38 | M | D22 | d768 | ctx65k | F391 | – | succeeded |
 | cg169-rb262-q2b-a | eval11 | R39 | M | D22 | 2B | qwen | – | – | succeeded |
-| cg169-rb262-q2b-tok | eval19 | R39 | M | D22 | 2B | qwen | F405 | – | succeeded |
+| cg169-rb262-q2b-tok | eval19 | R39 | M | D22 | 2B | qwen | F406 | – | succeeded |
 | cg169-rb262-q35-a | eval19 | R16 | M | D22 | 35B-A3B | qwen | F09 | – | succeeded |
-| cg169-repl262-d2048-262x16ih-u128-a | eval11 | R17 | M | D23 | d2048 | ctx262k | F308 | K77/225012 | succeeded |
-| cg169-repl262-d2048-262x16ih-u128-all62-a | train51 | R17 | Z | D23 | d2048 | ctx262k | F97 | K77/225012 | succeeded |
-| cg169-repl262-d2048-65ih-a | eval11 | R17 | M | D23 | d2048 | ctx262k | F308 | K84/224884 | succeeded |
+| cg169-repl262-d2048-262x16ih-u128-a | eval11 | R17 | M | D23 | d2048 | ctx262k | F309 | K79/225012 | succeeded |
+| cg169-repl262-d2048-262x16ih-u128-all62-a | train51 | R17 | Z | D23 | d2048 | ctx262k | F97 | K79/225012 | succeeded |
+| cg169-repl262-d2048-65ih-a | eval11 | R17 | M | D23 | d2048 | ctx262k | F309 | K86/224884 | succeeded |
 | cg169-repl262-q2b-a | eval11 | R35 | M | D23 | 2B | qwen | – | – | succeeded |
-| cg169-rv65-d1024-65x16gr-u512-a | eval15 | R38 | U | D02 | d1024 | ctx65k | F347 | K15/40024 | succeeded |
-| cg169-rv65-d2048-65x16gr-u512-a | eval15 | R19 | L | D02 | d2048 | ctx65k | F347 | K87/223348 | succeeded |
-| cg169-rv65-d768-65x16gr-u512-a | eval15 | R38 | L | D02 | d768 | ctx65k | F347 | K165/15281 | succeeded |
-| cg169-rvh65-d2048-65x16gr-u512-a | eval15 | R19 | U | D12 | d2048 | ctx65k | F341 | K87/223348 | succeeded |
-| cg169-rvp65-d2048-65x16gr-u512-a | eval15 | R19 | U | D19 | d2048 | ctx65k | F381 | K87/223348 | succeeded |
+| cg169-rv65-d1024-65x16gr-u512-a | eval15 | R38 | U | D02 | d1024 | ctx65k | F348 | K15/40024 | succeeded |
+| cg169-rv65-d2048-65x16gr-u512-a | eval15 | R19 | L | D02 | d2048 | ctx65k | F348 | K89/223348 | succeeded |
+| cg169-rv65-d768-65x16gr-u512-a | eval15 | R38 | L | D02 | d768 | ctx65k | F348 | K169/15281 | succeeded |
+| cg169-rvh65-d2048-65x16gr-u512-a | eval15 | R19 | U | D12 | d2048 | ctx65k | F342 | K89/223348 | succeeded |
+| cg169-rvp65-d2048-65x16gr-u512-a | eval15 | R19 | U | D19 | d2048 | ctx65k | F382 | K89/223348 | succeeded |
 | cg169-s16-d1024-16x1-u128-a | eval8 | R38 | M | D31 | d1024 | ctx16k | F20 | K01/30680 | succeeded |
 | cg169-s16-d1024-16x1-u256-a | eval8 | R38 | M | D31 | d1024 | ctx16k | F20 | K01/30808 | succeeded |
 | cg169-s16-d1024-16x1-u32-a | eval8 | R38 | M | D31 | d1024 | ctx16k | F20 | K01/30584 | succeeded |
@@ -3133,72 +3244,72 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-s16-d1024-16x16-u8-a | eval8 | R38 | M | D31 | d1024 | ctx16k | F20 | K02/30560 | succeeded |
 | cg169-s16-d1024-4q148-a | eval8 | R30 | M | D31 | d1024 | ctx4k | F22 | – | succeeded |
 | cg169-s16-d1536-16-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F19 | – | succeeded |
-| cg169-s16-d1536-16x1-u128-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K55/90895 | succeeded |
-| cg169-s16-d1536-16x1-u256-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K55/91023 | succeeded |
-| cg169-s16-d1536-16x1-u32-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K55/90799 | succeeded |
-| cg169-s16-d1536-16x1-u8-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K55/90775 | succeeded |
-| cg169-s16-d1536-16x16-u128-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/90895 | succeeded |
-| cg169-s16-d1536-16x16-u256-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/91023 | succeeded |
-| cg169-s16-d1536-16x16-u32-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/90799 | succeeded |
-| cg169-s16-d1536-16x16-u8-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/90775 | succeeded |
+| cg169-s16-d1536-16x1-u128-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/90895 | succeeded |
+| cg169-s16-d1536-16x1-u256-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/91023 | succeeded |
+| cg169-s16-d1536-16x1-u32-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/90799 | succeeded |
+| cg169-s16-d1536-16x1-u8-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K56/90775 | succeeded |
+| cg169-s16-d1536-16x16-u128-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K57/90895 | succeeded |
+| cg169-s16-d1536-16x16-u256-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K57/91023 | succeeded |
+| cg169-s16-d1536-16x16-u32-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K57/90799 | succeeded |
+| cg169-s16-d1536-16x16-u8-a | eval8 | R30 | M | D31 | d1536 | ctx16k | F20 | K57/90775 | succeeded |
 | cg169-s16-d1536-4-a | eval8 | R30 | M | D31 | d1536 | ctx4k | F19 | – | succeeded |
 | cg169-s16-d1536-4q148-a | eval8 | R30 | M | D31 | d1536 | ctx4k | F22 | – | succeeded |
 | cg169-s16-d1536-65-a | eval8 | R30 | M | D31 | d1536 | ctx65k | F19 | – | succeeded |
-| cg169-s16-d2048-16x1-u128-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K73/220916 | succeeded |
-| cg169-s16-d2048-16x1-u256-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K73/221044 | succeeded |
-| cg169-s16-d2048-16x1-u32-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K73/220820 | succeeded |
-| cg169-s16-d2048-16x1-u8-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K73/220796 | succeeded |
-| cg169-s16-d2048-16x16-u128-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/220916 | succeeded |
-| cg169-s16-d2048-16x16-u256-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/221044 | succeeded |
-| cg169-s16-d2048-16x16-u32-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/220820 | succeeded |
-| cg169-s16-d2048-16x16-u8-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/220796 | succeeded |
-| cg169-s16-d2048-16x4-u2048-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K76/222836 | succeeded |
-| cg169-s16-d2048-16x4-u256-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K76/221044 | succeeded |
-| cg169-s16-d2048-16x4-u32-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K76/220820 | succeeded |
+| cg169-s16-d2048-16x1-u128-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/220916 | succeeded |
+| cg169-s16-d2048-16x1-u256-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/221044 | succeeded |
+| cg169-s16-d2048-16x1-u32-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/220820 | succeeded |
+| cg169-s16-d2048-16x1-u8-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K75/220796 | succeeded |
+| cg169-s16-d2048-16x16-u128-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K77/220916 | succeeded |
+| cg169-s16-d2048-16x16-u256-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K77/221044 | succeeded |
+| cg169-s16-d2048-16x16-u32-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K77/220820 | succeeded |
+| cg169-s16-d2048-16x16-u8-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K77/220796 | succeeded |
+| cg169-s16-d2048-16x4-u2048-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K78/222836 | succeeded |
+| cg169-s16-d2048-16x4-u256-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K78/221044 | succeeded |
+| cg169-s16-d2048-16x4-u32-a | eval8 | R19 | M | D31 | d2048 | ctx16k | F19 | K78/220820 | succeeded |
 | cg169-s16-d2048-4q148-a | eval8 | R19 | M | D31 | d2048 | ctx4k | F21 | – | succeeded |
-| cg169-s16-d512-16x1-u128-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K93/4058 | succeeded |
-| cg169-s16-d512-16x1-u256-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K93/4186 | succeeded |
-| cg169-s16-d512-16x1-u32-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K93/3962 | succeeded |
-| cg169-s16-d512-16x1-u8-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K93/3938 | succeeded |
-| cg169-s16-d512-16x16-u128-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/4058 | succeeded |
-| cg169-s16-d512-16x16-u256-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/4186 | succeeded |
-| cg169-s16-d512-16x16-u32-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/3962 | succeeded |
-| cg169-s16-d512-16x16-u8-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/3938 | succeeded |
+| cg169-s16-d512-16x1-u128-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/4058 | succeeded |
+| cg169-s16-d512-16x1-u256-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/4186 | succeeded |
+| cg169-s16-d512-16x1-u32-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/3962 | succeeded |
+| cg169-s16-d512-16x1-u8-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K96/3938 | succeeded |
+| cg169-s16-d512-16x16-u128-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K99/4058 | succeeded |
+| cg169-s16-d512-16x16-u256-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K99/4186 | succeeded |
+| cg169-s16-d512-16x16-u32-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K99/3962 | succeeded |
+| cg169-s16-d512-16x16-u8-a | eval8 | R38 | M | D31 | d512 | ctx16k | F19 | K99/3938 | succeeded |
 | cg169-s16-d512-4q148-a | eval8 | R30 | M | D31 | d512 | ctx4k | F21 | – | succeeded |
-| cg169-s16-d768-16x1-u128-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K117/11548 | succeeded |
-| cg169-s16-d768-16x1-u256-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K117/11676 | succeeded |
-| cg169-s16-d768-16x1-u32-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K117/11452 | succeeded |
-| cg169-s16-d768-16x1-u8-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K117/11428 | succeeded |
-| cg169-s16-d768-16x16-u128-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K118/11548 | succeeded |
-| cg169-s16-d768-16x16-u256-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K118/11676 | succeeded |
-| cg169-s16-d768-16x16-u32-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K118/11452 | succeeded |
-| cg169-s16-d768-16x16-u8-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K118/11428 | succeeded |
+| cg169-s16-d768-16x1-u128-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K120/11548 | succeeded |
+| cg169-s16-d768-16x1-u256-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K120/11676 | succeeded |
+| cg169-s16-d768-16x1-u32-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K120/11452 | succeeded |
+| cg169-s16-d768-16x1-u8-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K120/11428 | succeeded |
+| cg169-s16-d768-16x16-u128-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K121/11548 | succeeded |
+| cg169-s16-d768-16x16-u256-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K121/11676 | succeeded |
+| cg169-s16-d768-16x16-u32-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K121/11452 | succeeded |
+| cg169-s16-d768-16x16-u8-a | eval8 | R38 | M | D31 | d768 | ctx16k | F19 | K121/11428 | succeeded |
 | cg169-s16-d768-4q148-a | eval8 | R30 | M | D31 | d768 | ctx4k | F21 | – | succeeded |
 | cg169-s16-q08-a | eval8 | R39 | M | D32 | 0.8B | qwen | F19 | – | succeeded |
 | cg169-s16-q2b-a | eval8 | R39 | M | D32 | 2B | qwen | F19 | – | succeeded |
-| cg169-s65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F336 | K15/40536 | succeeded |
-| cg169-s65-d1024-65x16gr-u256-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F336 | K15/39768 | succeeded |
-| cg169-s65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F336 | K14/40536 | succeeded |
-| cg169-s65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F336 | K27/40941 | succeeded |
-| cg169-s65-d1024-65x4-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K42/40536 | succeeded |
-| cg169-s65-d1024-65x4-u256-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K42/39768 | succeeded |
-| cg169-s65-d1024-65x4gr-u256-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F336 | K43/39768 | succeeded |
-| cg169-s65-d1024-65x4s-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K40/40536 | succeeded |
-| cg169-s65-d1024-65x4s-u1429-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K47/40941 | succeeded |
+| cg169-s65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F337 | K15/40536 | succeeded |
+| cg169-s65-d1024-65x16gr-u256-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F337 | K15/39768 | succeeded |
+| cg169-s65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F337 | K14/40536 | succeeded |
+| cg169-s65-d1024-65x16gsr-u1429-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F337 | K27/40941 | succeeded |
+| cg169-s65-d1024-65x4-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K43/40536 | succeeded |
+| cg169-s65-d1024-65x4-u256-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K43/39768 | succeeded |
+| cg169-s65-d1024-65x4gr-u256-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F337 | K44/39768 | succeeded |
+| cg169-s65-d1024-65x4s-u1024-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K41/40536 | succeeded |
+| cg169-s65-d1024-65x4s-u1429-a | eval11 | R38 | M | D33 | d1024 | ctx65k | F24 | K48/40941 | succeeded |
 | cg169-s65-d1536-16-a | eval11 | R30 | M | D33 | d1536 | ctx16k | F24 | – | succeeded |
 | cg169-s65-d1536-16f16384a200-a | eval11 | R30 | M | D33 | d1536 | ctx16k | F66 | – | succeeded |
 | cg169-s65-d1536-65-a | eval11 | R30 | M | D33 | d1536 | ctx65k | F24 | – | succeeded |
-| cg169-s65-d2048-16x4-u2048-a0-a | eval11 | R19 | M | D33 | d2048 | ctx16k | F24 | K76/222836 | succeeded |
-| cg169-s65-d2048-16x4-u2048-a20-a | eval11 | R19 | M | D33 | d2048 | ctx16k | F66 | K76/222836 | succeeded |
-| cg169-s65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F336 | K84/223860 | succeeded |
-| cg169-s65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F336 | K84/224884 | succeeded |
-| cg169-s65-d2048-65x16gr-u512-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F336 | K87/223348 | succeeded |
-| cg169-s65-d2048-65x4-u128-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F24 | K91/222964 | succeeded |
-| cg169-s65-d2048-65x4-u512-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F24 | K91/223348 | succeeded |
-| cg169-s65-d768-65x4-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F24 | K170/14897 | succeeded |
-| cg169-s65-d768-65x4e-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F336 | K171/14897 | succeeded |
-| cg169-s65-d768-65x4g-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F310 | K172/14897 | succeeded |
-| cg169-s65-d768-65x4gr-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F336 | K172/14897 | succeeded |
+| cg169-s65-d2048-16x4-u2048-a0-a | eval11 | R19 | M | D33 | d2048 | ctx16k | F24 | K78/222836 | succeeded |
+| cg169-s65-d2048-16x4-u2048-a20-a | eval11 | R19 | M | D33 | d2048 | ctx16k | F66 | K78/222836 | succeeded |
+| cg169-s65-d2048-65x16gr-u1024-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F337 | K86/223860 | succeeded |
+| cg169-s65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F337 | K86/224884 | succeeded |
+| cg169-s65-d2048-65x16gr-u512-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F337 | K89/223348 | succeeded |
+| cg169-s65-d2048-65x4-u128-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F24 | K93/222964 | succeeded |
+| cg169-s65-d2048-65x4-u512-a | eval11 | R19 | M | D33 | d2048 | ctx65k | F24 | K93/223348 | succeeded |
+| cg169-s65-d768-65x4-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F24 | K174/14897 | succeeded |
+| cg169-s65-d768-65x4e-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F337 | K175/14897 | succeeded |
+| cg169-s65-d768-65x4g-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F311 | K176/14897 | succeeded |
+| cg169-s65-d768-65x4gr-u128-a | eval11 | R38 | M | D33 | d768 | ctx65k | F337 | K176/14897 | succeeded |
 | cg169-s65-q2b-a | eval11 | R39 | M | D34 | 2B | qwen | F24 | – | succeeded |
 | cg169-sb-eval-d2048-crossbooks-4-u512-cal | train43 | R18 | CS | D08 | d2048 | ctx65k | F41 | – | succeeded |
 | cg169-sb-eval-d2048-crossbooks-4-u512-knn | train47 | R18 | JS | D08 | d2048 | ctx65k | F44 | – | succeeded |
@@ -3220,18 +3331,18 @@ Iris requests use `--no-wait --enable-extra-resources` and the stated workspace 
 | cg169-sb-eval-d768-project-16gd4k-u128-a | train42 | R25 | BS | D21 | d768 | ctx65k | F50 | – | succeeded |
 | cg169-sb-eval-d768-project-16gd4k-u128-cal | train43 | R25 | CS | D21 | d768 | ctx65k | F54 | – | succeeded |
 | cg169-sb-eval-d768-project-16gd4k-u128-knn | train47 | R25 | JS | D21 | d768 | ctx65k | F57 | – | succeeded |
-| cg169-sp4crossbooks65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D27 | d2048 | ctx65k | F335 | K84/224884 | succeeded |
-| cg169-sp4crossbooks65-d2048-65x4-u512-a | eval11 | R19 | M | D27 | d2048 | ctx65k | F23 | K91/223348 | succeeded |
+| cg169-sp4crossbooks65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D27 | d2048 | ctx65k | F336 | K86/224884 | succeeded |
+| cg169-sp4crossbooks65-d2048-65x4-u512-a | eval11 | R19 | M | D27 | d2048 | ctx65k | F23 | K93/223348 | succeeded |
 | cg169-sp4crossbooks65-q2b-a | eval11 | R39 | M | D28 | 2B | qwen | F23 | – | succeeded |
-| cg169-sp4project65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D29 | d2048 | ctx65k | F337 | K84/224884 | succeeded |
-| cg169-sp4project65-d2048-65x4-u512-a | eval11 | R19 | M | D29 | d2048 | ctx65k | F25 | K91/223348 | succeeded |
+| cg169-sp4project65-d2048-65x16gr-u2048-a | eval11 | R19 | M | D29 | d2048 | ctx65k | F338 | K86/224884 | succeeded |
+| cg169-sp4project65-d2048-65x4-u512-a | eval11 | R19 | M | D29 | d2048 | ctx65k | F25 | K93/223348 | succeeded |
 | cg169-sp4project65-q2b-a | eval11 | R39 | M | D30 | 2B | qwen | F25 | – | succeeded |
-| cg169-t16-d1024-16x16-u256-a | eval10 | R38 | M | D01 | d1024 | ctx16k | F474 | K02/30808 | succeeded |
-| cg169-t16-d2048-16x1-u256-a | eval10 | R19 | M | D01 | d2048 | ctx16k | F473 | K73/221044 | succeeded |
-| cg169-t16-d512-16x16-u256-a | eval10 | R38 | M | D01 | d512 | ctx16k | F473 | K96/4186 | succeeded |
-| cg169-t16-q2b-a | eval10 | R39 | M | D01 | 2B | qwen | F473 | – | succeeded |
+| cg169-t16-d1024-16x16-u256-a | eval10 | R38 | M | D01 | d1024 | ctx16k | F501 | K02/30808 | succeeded |
+| cg169-t16-d2048-16x1-u256-a | eval10 | R19 | M | D01 | d2048 | ctx16k | F500 | K75/221044 | succeeded |
+| cg169-t16-d512-16x16-u256-a | eval10 | R38 | M | D01 | d512 | ctx16k | F500 | K99/4186 | succeeded |
+| cg169-t16-q2b-a | eval10 | R39 | M | D01 | 2B | qwen | F500 | – | succeeded |
 | cg169-t16-q35-a | eval10 | R15 | M | D01 | 35B-A3B | qwen | F11 | – | succeeded |
-| cg169-th65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F343 | K15/40536 | succeeded |
-| cg169-th65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F343 | K14/40536 | succeeded |
-| cg169-th65-d1024-65x4-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F406 | K42/40536 | succeeded |
-| cg169-th65-d1024-65x4s-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F406 | K40/40536 | succeeded |
+| cg169-th65-d1024-65x16gr-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F344 | K15/40536 | succeeded |
+| cg169-th65-d1024-65x16gsr-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F344 | K14/40536 | succeeded |
+| cg169-th65-d1024-65x4-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F407 | K43/40536 | succeeded |
+| cg169-th65-d1024-65x4s-u1024-a | eval11 | R38 | M | D12 | d1024 | ctx65k | F407 | K41/40536 | succeeded |

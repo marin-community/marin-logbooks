@@ -21,10 +21,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .analysis import Estimate, _estimate, attention_settings
+from .analysis import Estimate, attention_settings
 from .chunk_boundary import CUT_PILOTS
 from .corpus import TOKENIZER_REVISION
-from .direct_262 import METRICS, PILOTS
+from .direct_262 import METRICS, PILOTS, _summary
 from .direct_transfer import Panel
 from .matched_exposure import INHERITED, _samples
 from .mean_262 import WINDOWS
@@ -45,13 +45,23 @@ class Result:
 
 
 def _read(
-    root: Path, tag: str, panel: Panel, size: str, target: int, window: tuple[int, ...]
+    root: Path,
+    tag: str,
+    panel: Panel,
+    size: str,
+    target: int,
+    window: tuple[int, ...],
+    counts: dict[str, int],
+    *,
+    include_cut: bool,
 ) -> tuple[dict[str, str], int, dict[str, np.ndarray]]:
     source = PANELS[tag][0]
     parent, start = DIRECT_65K[size]
     prefix = f"cg169-{tag}-{size}-"
     files = {"parent": (root / f"{prefix}65dir-a.jsonl", _checkpoint(parent, start))}
     for arm, label, pilot in (("full", "dir", PILOTS[size]), ("cut", "chunk", CUT_PILOTS[size])):
+        if arm == "cut" and not include_cut:
+            continue
         run = f"grug/{pilot}"
         stem = f"{prefix}262x16{label}"
         files[f"raw_{arm}"] = (root / f"{stem}-u{target}-a.jsonl", _checkpoint(run, start + target))
@@ -59,7 +69,6 @@ def _read(
             path = root / f"{stem}mean-u{target}-a.jsonl"
             files[f"mean_{arm}"] = (path, _mean_id(path, [_checkpoint(run, start + t) for t in window]))
 
-    counts = {}
     for path, checkpoint in files.values():
         with path.open() as rows:
             for row in map(json.loads, rows):
@@ -79,15 +88,26 @@ def _read(
     levels = dict(zip(files, draws, strict=True))
     effects = {}
     for method in ("raw", "mean") if window else ("raw",):
-        full, cut = levels[f"{method}_full"], levels[f"{method}_cut"]
-        effects[f"{method}_full_minus_cut"] = full - cut
-        effects[f"{method}_cut_minus_parent"] = cut - levels["parent"]
+        full = levels[f"{method}_full"]
+        if include_cut:
+            cut = levels[f"{method}_cut"]
+            effects[f"{method}_full_minus_cut"] = full - cut
+            effects[f"{method}_cut_minus_parent"] = cut - levels["parent"]
         effects[f"{method}_full_minus_parent"] = full - levels["parent"]
     return {key: checkpoint for key, (_, checkpoint) in files.items()}, len(counts), effects
 
 
-def compare(root: Path, panels: dict[str, Panel], recipient: str, target: int, *, mean: bool = False) -> Result:
-    """Estimate paired effects of access to history beyond fixed 65K boundaries."""
+def paired_effects(
+    root: Path,
+    panels: dict[str, Panel],
+    recipient: str,
+    target: int,
+    *,
+    mean: bool,
+    include_cut: bool,
+    token_counts: dict[str, dict[str, int]],
+) -> tuple[dict[str, str], dict[str, int], dict[str, dict[str, np.ndarray]]]:
+    """Share token counts across widths. Each source reuses sorted UIDs and a fixed bootstrap seed."""
     if recipient not in CUT_PILOTS or (target != 64 and (target != 128 or recipient not in ("d1536", "d2048"))):
         raise ValueError("Use 64 updates at any registered width or 128 at d1536 or d2048")
     if not any(panels.keys() == set(group) for group in GROUPS.values()):
@@ -96,20 +116,34 @@ def compare(root: Path, panels: dict[str, Panel], recipient: str, target: int, *
     checkpoints, documents, draws = {}, {}, {}
     for tag, panel in panels.items():
         source = PANELS[tag][0]
-        identity, documents[source], draws[source] = _read(root, tag, panel, recipient, target, window)
+        identity, documents[source], draws[source] = _read(
+            root, tag, panel, recipient, target, window, token_counts.setdefault(tag, {}), include_cut=include_cut
+        )
         if checkpoints and checkpoints != identity:
             raise ValueError("Different checkpoints or mean metadata across sources")
         checkpoints = identity
     if "code" in draws:
         draws["book_code"] = {key: (v + draws["code"][key]) / 2 for key, v in draws["book"].items()}
-    outcomes = {
-        source: {
-            name: {m: _estimate(v) for m, v in zip(METRICS, values.T, strict=True)} for name, values in arms.items()
-        }
-        for source, arms in draws.items()
-    }
+    return checkpoints, documents, draws
+
+
+def compare(root: Path, panels: dict[str, Panel], recipient: str, target: int, *, mean: bool = False) -> Result:
+    """Estimate paired effects of access to history beyond fixed 65K boundaries."""
+    checkpoints, documents, draws = paired_effects(
+        root, panels, recipient, target, mean=mean, include_cut=True, token_counts={}
+    )
+    window = WINDOWS[recipient, target] if mean else ()
+    outcomes = {source: {name: _summary(v) for name, v in arms.items()} for source, arms in draws.items()}
     hashes = {tag: panel.sha256 for tag, panel in panels.items()}
     return Result(recipient, target, window, checkpoints, hashes, documents, outcomes)
+
+
+def panel_paths(directory: Path, group: str) -> dict[str, Panel]:
+    panels = {}
+    for tag in GROUPS[group]:
+        name = "longbooks262" if tag == "b262" else tag
+        panels[tag] = Panel(directory / f"m169-{name}-v1.jsonl.gz", PANELS[tag][1])
+    return panels
 
 
 def main():
@@ -121,10 +155,7 @@ def main():
     parser.add_argument("--target", type=int, required=True)
     parser.add_argument("--mean", action="store_true")
     args = parser.parse_args()
-    panels = {}
-    for tag in GROUPS[args.panel]:
-        name = "longbooks262" if tag == "b262" else tag
-        panels[tag] = Panel(args.corpus_dir / f"m169-{name}-v1.jsonl.gz", PANELS[tag][1])
+    panels = panel_paths(args.corpus_dir, args.panel)
     print(json.dumps(asdict(compare(args.root, panels, args.recipient, args.target, mean=args.mean)), allow_nan=False))
 
 
