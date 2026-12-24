@@ -102,8 +102,11 @@ def _paths(size: str, step: int) -> list[str]:
     parent, start = DIRECT_65K[size]
     if not step:
         return [_checkpoint(parent, start)]
-    run = DIRECT_END if size == "d2048" and step > 128 else PILOTS[size]
-    return [_checkpoint(f"grug/{run}", start + t) for t in WINDOWS[size, step]]
+    # A rolling D2048 window can straddle the restart at update 128.
+    return [
+        _checkpoint("grug/" + (DIRECT_END if size == "d2048" and t > 128 else PILOTS[size]), start + t)
+        for t in WINDOWS[size, step]
+    ]
 
 
 def _blocks(
