@@ -63,18 +63,23 @@ def cleanup_sandbox(rec):
         return None
     if rec.get("phase") == "grade" and rec.get("exception") == "TimeoutError":
         return rec.get("sandbox")
-    # A proxy failure can interrupt grading and also leave cleanup unconfirmed.
-    # Require a verified offline checkout and no other diagnostic markers.
+    # A proxy failure or lost command output leaves the reward unknown.
+    # Only a verified offline checkout with one recognized marker can resume.
     if (
         rec.get("phase") == "grade"
-        and rec.get("exception") == "ConnectionError"
-        and rec.get("markers") in PROXY_MARKERS
         and rec.get("cutoff") is True
         and rec.get("checkout_exit") == 0
         and rec.get("head")
         and rec.get("ancestry_size", 0) > 0
     ):
-        return rec.get("sandbox")
+        if rec.get("exception") == "ConnectionError" and rec.get("markers") in PROXY_MARKERS:
+            return rec.get("sandbox")
+        if (
+            rec.get("exception") == "DaytonaOutputUnavailable"
+            and rec.get("markers") == ["timeout"]
+            and rec.get("checkout_reason") == "exited"
+        ):
+            return rec.get("sandbox")
     if (
         rec.get("phase") == "open"
         and rec.get("exception") == "ConnectionError"

@@ -42,7 +42,7 @@ class LocalProvider:
         return []
 
     async def absent(self, sandbox):
-        if self.case in ("unconfirmed", "setup-visible", "checkout-visible", "proxy-visible"):
+        if self.case in ("unconfirmed", "setup-visible", "checkout-visible", "proxy-visible", "output-visible"):
             return False
         (ROOT / ("absent-" + sandbox)).touch()
         return True
@@ -103,23 +103,30 @@ class LocalProvider:
             if self.case == "resume":
                 self.visible.touch()
             os.kill(os.getpid(), signal.SIGKILL)
+        elif key == "slow" and kind == "reference" and self.case.startswith("output-"):
+            status = "reference_clean"
+            rec.update(reward=1)
         elif key == "slow":
             status = "cleanup_uncertain"
-            if self.case.startswith("proxy-"):
+            if self.case.startswith(("proxy-", "output-")):
+                lost_output = self.case.startswith("output-")
                 rec.update(
                     phase="grade",
-                    exception="ConnectionError",
-                    markers=["502"],
+                    exception="DaytonaOutputUnavailable" if lost_output else "ConnectionError",
+                    markers=["timeout"] if lost_output else ["502"],
                     checkout_exit=0,
+                    checkout_reason="exited",
                     head="base",
                     ancestry_size=1,
                 )
-                if self.case == "proxy-egress":
+                if self.case.endswith("-egress"):
                     rec["markers"].append("egress")
             else:
                 rec.update(phase="grade", exception="TimeoutError")
         elif key == "next":
             deleted = SETUP_ID if self.case.startswith("setup-") else "slow-reference-1"
+            if self.case.startswith("output-"):
+                deleted = "slow-unchanged-1"
             assert (ROOT / ("absent-" + deleted)).is_file()
             status = "reference_named_failure"
         elif kind == "reference":
@@ -185,6 +192,17 @@ def rehearse(case):
             assert state["outcomes"] == {"qualified_clean": 1, "no_grade": 1, "reference_named_failure": 1}
             assert state["cleanup_buffer_hours"] == round((RESERVE - 900) / 3600, 5)
             assert read(root / "attempts/slow/reference-1/receipt.json")["status"] == "cleanup_uncertain"
+        elif case.startswith("output-"):
+            pair = [*prefix, "slow-reference-1", "slow-unchanged-1"]
+            assert read(root / "attempts/slow/reference-1/receipt.json")["reward"] == 1
+            if case == "output-absent":
+                assert result == 0 and issued == [*pair, "next-reference-1"]
+                assert restarts == [os.EX_TEMPFAIL] and state["inventory_empty"]
+                assert state["outcomes"] == {"qualified_clean": 1, "no_grade": 1, "reference_named_failure": 1}
+                assert state["cleanup_buffer_hours"] == round((RESERVE - 900) / 3600, 5)
+            else:
+                assert result != 0 and issued == pair and state["stop"] == "cleanup_uncertain"
+                assert restarts == ([os.EX_TEMPFAIL] if case == "output-visible" else [])
         elif case in ("setup-unknown", "setup-proxy-egress", "setup-proxy-ambiguous", "proxy-egress"):
             assert result == 2 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and not restarts
@@ -277,6 +295,8 @@ if __name__ == "__main__":
     ):
         rehearse(scenario)
     for scenario in ("proxy-absent", "proxy-visible", "proxy-egress"):
+        rehearse(scenario)
+    for scenario in ("output-absent", "output-visible", "output-egress"):
         rehearse(scenario)
     for scenario in (
         "checkout-timeout",
