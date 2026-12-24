@@ -43,6 +43,7 @@ from .native import inference_attention, query_gate_metadata, stage_model_and_ch
 from .opportunity_262 import _flops_per_update
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS, reverse_offsets, reverse_steps
 from .tail import LossMass, audit_mixture, mixture_rows
+from .temporal_mean import DENSITY_PILOTS
 from .testing_native import small_model
 
 
@@ -620,6 +621,45 @@ def test_direct_65k_parent_continues_at_its_actual_clock_with_only_the_262k_budg
         )
     with pytest.raises(ValueError, match=f"1 to {cap} updates"):
         build(cap + 1)
+
+
+@pytest.mark.parametrize("size,control_id", [("d1024", "8c0763b3"), ("d1536", "2aecacff"), ("d2048", "gb200-aaad7f8f")])
+def test_density_arms_keep_the_original_direct_run_data_schedule_and_checkpoint(size, control_id):
+    def build(**options):
+        step = train.pilot(
+            size,
+            phase="262k",
+            updates=64,
+            at_update=(8, 16, 32),
+            from_direct_65k=True,
+            accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.INHERIT,
+            version="2026.12.23",
+            wandb_mode="offline",
+            **options,
+        )
+        return step.build_config(StepContext.for_fingerprint(step.runtime_args.keys(), step.deps))
+
+    direct = build()
+    assert direct.trainer.trainer.id == f"cg169-{size}-262k-x16-64-direct65-inherit-{control_id}"
+    for arm in train.ReturnArm:
+        run = build(return_density=arm)
+        assert run.trainer.trainer.id == DENSITY_PILOTS[size, arm]
+        assert run.trainer.trainer.load_checkpoint_path[-1] == direct.trainer.trainer.load_checkpoint_path[-1]
+        assert run.trainer.data_seed == direct.trainer.data_seed == 262144
+        assert run.model == direct.model and run.optimizer == direct.optimizer and run.stop_step == direct.stop_step
+        assert run.data == train.with_passage_return(direct.data, arm=arm, match=train.ReturnMatch.DENSITY)
+
+    for conflict in (
+        dict(data_seed=17),
+        dict(long_pool_min=262144),
+        dict(history=train.History.CHUNKS_65K),
+        dict(continue_after=(32,)),
+        dict(lr_multiplier=0.5),
+    ):
+        with pytest.raises(ValueError, match="--return-density"):
+            build(return_density=train.ReturnArm.RETURN, **conflict)
 
 
 @pytest.mark.parametrize("size", MATCHED_PILOTS)

@@ -1430,3 +1430,17 @@ At 128 G64 is .018018 and full .472817. The same blend misses G64 by .000970, wo
 **History after the switch.** D1024 gain vs cut is .000482 vs .000317 projected, comprising .000518 less distraction and −.000036 true benefit. Predict +.000545 for D1536 (+.000649 books, +.000441 code) vs +.000401 for copying donors. SHA-256 `f3b0791051a52a0be1b78881e3977d19f3a2ff9d7764ec9b18d9469e6866d2e8`. Removing the overlapping block gives +.000535. At D1536 and 64, reversing the order with aligned saves improves full .003340 and G64 .004300 vs matched while losing .001232 at 16K. Mean of only the second leg improves full .000056 and G64 .000986 for .000929 of 16K cost. Neither passes.
 
 The [density pilot](https://github.com/marin-community/marin-logbooks/blob/794b6886cad7f8adde2684574bfaf70e0d4568fc/logbooks/169-mochiko-context/notebook.md#2026-12-24-1025-utc---test-a-denser-cue-and-forecast-the-long-direct-run) enriches new starts by 1.410× at D1024 and 1.442× at D1536. Novel continuations increase 1.371× and 1.398×, continuing copies 1.372× and 1.460×. Novel ratios exceed 1.33 on every training source group. Dose is 1.73%/1.71%. The D1024 placebo boosts the known project, so exclude it in the primary analysis. D1536 is clean. Compare both to unchanged training. Use native full history and a uniform four-save mean. Predict D1536 from D1024 scaled by excess new starts per supervised token and compare raw copying and zero.
+
+### 2026-12-24 10:41 UTC - Freeze the first D2048 cut prediction and the training weight intervention
+
+At D2048 on 159, the four-save direct 262K average through 64 improves full by .001471 relative to the handoff and G64 by .001671. Code costs .000504 at 64K, just outside the limit. The parent-harm-adjusted forecast underestimated the full loss by .001776. The 24-book full change at 128 is −.002388 [−.004236,−.000704] vs parent and −.001770 vs raw.
+
+| At 64, full training minus cut | Full predicted | G64 predicted | SHA-256 of predictions |
+| --- | ---: | ---: | --- |
+| 159 raw | −.002413 | +.002117 | `d4ab2a19c6ae24b89872e653c694e200eb46c50daa1d5aef18e051c2f8a29fd7` |
+| 159 mean | −.002389 | +.002276 | same |
+| 24 mean | −.003956 | +.003767 | `59ae86a416161ee94aec897f112e0c5a5d5daf111c5d10d4fc8e5db8feb000ce` |
+
+The matched control took 834.209 s and 13.92370 GB200-hours. Predict 2,646.993 s and 44.37901 hours across three paths if serial, 3.17× and 3.19× the matched control. Transferring the D1536 ratio would instead predict the cut at 559.038 s and 8.9110 hours and three paths at 2,299.639 s and 38.0624 hours.
+
+**Density.** Use `train --version 2026.12.23 --size d1024 --phase 262k --from-direct-65k --attention inherit --long-weight 16 --updates 64 --at-update 8 --at-update 16 --at-update 32 --wandb-mode offline --return-density return --run`, then placebo. D1024 hashes 5f46bf26 / 4b8d1cd8, D1536 e863a0c6 / 0139fead. Audits `1a34fe03e21d1907347f580a0dfedb5fed7240b78854c9de1a6a1db83444d460` and `51e15b2259d9a620129196c6c5a5d26b113eb6663d648518224bea23d261a3a4`. Forecast factor 1.017522 is close to copying the effect. Use `density_effect --recipient d1024 --panel cross --exclude-overlap --verify`. For D1536 omit verification first. Require mean full improvement of .0005, positive G64 and every short cost at most .0005 vs both unchanged and placebo for both domains. Replicate on 192 if promising. The 80 loader and recipe checks plus six forecast tests passed. Synthetic trainer batches reproduced the preflight weight hashes and unchanged text and masks.

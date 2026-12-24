@@ -67,13 +67,20 @@ from .split_plan import (
     fractional_steps,
     reverse_steps,
 )
-from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K
+from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K, PILOT_WINDOW
 
 SAVES = 4
 GROWING = LogScaling(LCE_16K.seq_len, 0.20, 1.0)
 EARLY = LogScaling(5632, 0.113, 1.0)
 STAGED = (DEFAULT, CONTINUATION, STAGED_END)
-PILOT_WINDOW = (8, 16, 32, 64)
+DENSITY_PILOTS = {
+    ("d1024", "return"): "cg169-d1024-262k-x16-64-direct65-inherit-density-return-5f46bf26",
+    ("d1024", "placebo"): "cg169-d1024-262k-x16-64-direct65-inherit-density-placebo-4b8d1cd8",
+    ("d1536", "return"): "cg169-d1536-262k-x16-64-direct65-inherit-density-return-e863a0c6",
+    ("d1536", "placebo"): "cg169-d1536-262k-x16-64-direct65-inherit-density-placebo-0139fead",
+    ("d2048", "return"): "cg169-d2048-262k-x16-64-direct65-inherit-density-return-gb200-0389be2d",
+    ("d2048", "placebo"): "cg169-d2048-262k-x16-64-direct65-inherit-density-placebo-gb200-ecfbbc16",
+}
 RATE_PILOTS = {
     ("d1024", "half"): "cg169-d1024-262k-x16-64-direct65-inherit-lr0p5-ad5ba633",
     ("d1024", "focus"): "cg169-d1024-262k-x16-64-direct65-inherit-lr0p5-gattn2-c5c0bdba",
@@ -157,7 +164,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
             raise ValueError("Expected permanent saves from the direct d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
-    elif run == POOL_PILOTS.get(pilot[1]) or run in RATE_PILOTS.values():
+    elif run == POOL_PILOTS.get(pilot[1]) or run in RATE_PILOTS.values() or run in DENSITY_PILOTS.values():
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         if steps != [origin + t for t in PILOT_WINDOW]:
             raise ValueError("Expected the four registered 8, 16, 32 and 64 saves")

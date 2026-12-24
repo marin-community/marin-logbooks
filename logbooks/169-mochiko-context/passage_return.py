@@ -222,9 +222,9 @@ def weights_for(weights: np.ndarray, pairs: tuple[Pair, ...], arm: Arm) -> np.nd
     return result
 
 
-def reweight_example(example: GrugLmExample, *, arm: Arm) -> GrugLmExample:
+def reweight_example(example: GrugLmExample, *, arm: Arm, match: Match = Match.REGION) -> GrugLmExample:
     """Apply the policy on the data-loader CPU without changing positions or labels."""
-    pairs = plan(example).pairs
+    pairs = plan(example, match=match).pairs
     if not pairs:
         return example
     adjusted = weights_for(np.asarray(example.loss_weight), pairs, arm)
@@ -234,17 +234,18 @@ def reweight_example(example: GrugLmExample, *, arm: Arm) -> GrugLmExample:
 @dataclass(frozen=True, kw_only=True)
 class _ReturnDataConfig(LmDataConfig):
     arm: Arm
+    match: Match
 
     def _train_sets_and_caches(
         self, Pos: Axis, *, initial_batch_size: int | None = None, key: PRNGKeyArray
     ) -> tuple[dict[str, AsyncDataset[GrugLmExample]], dict[str, TreeCache[dict]]]:
         datasets, caches = super()._train_sets_and_caches(Pos, initial_batch_size=initial_batch_size, key=key)
-        return {name: ds.map(reweight_example, arm=self.arm) for name, ds in datasets.items()}, caches
+        return {name: ds.map(reweight_example, arm=self.arm, match=self.match) for name, ds in datasets.items()}, caches
 
 
-def with_passage_return(data: LmDataConfig, *, arm: Arm) -> LmDataConfig:
+def with_passage_return(data: LmDataConfig, *, arm: Arm, match: Match = Match.REGION) -> LmDataConfig:
     """Attach a policy after the original train/validation split, shuffle and epoch slicing."""
     if not data.block_cross_document_attention:
         raise ValueError("Passage returns require document boundaries")
     fields = {field.name: getattr(data, field.name) for field in dataclasses.fields(LmDataConfig)}
-    return _ReturnDataConfig(**fields, arm=arm)
+    return _ReturnDataConfig(**fields, arm=arm, match=match)

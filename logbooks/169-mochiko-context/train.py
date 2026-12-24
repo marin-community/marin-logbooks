@@ -26,6 +26,10 @@ Keep the 262K packing, labels, weights and schedule. Evaluate both arms with ful
 Alternatively add --long-pool-min 262144 to fill eligible long slots with documents
 over 262,144 tokens. The mixture still splits at 65,536. Add --pool-report to check
 the supply of complete training rows before launching.
+For the matched 64-update pilot use --return-density return or --return-density
+placebo with --at-update 8 --at-update 16 --at-update 32. Both redistribute
+half a matched block's loss within the same document. The return arm favors
+dense cues and the placebo uses the preflight's deterministic coin.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 Phase handoffs restart the shuffled cooldown stream. To compare with staying at 65K, use
 --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control.
@@ -174,6 +178,9 @@ from .intact import Archive, IntactRows, with_intact_rows
 from .kv_expansion import GlobalKVExpansion
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
 from .matched_continuation import D2048_65K_VERSION, DIRECT_65K, MATCHED_PILOTS, handoff_step
+from .passage_return import DENSITY_RECIPE, with_passage_return
+from .passage_return import Arm as ReturnArm
+from .passage_return import Match as ReturnMatch
 from .relabel import RECIPE as RELABEL_RECIPE
 from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
@@ -198,6 +205,7 @@ GROWING_ALPHA = 0.20
 # Harrier shuffles fixed-size token blocks across context lengths. Reusing the 16K shuffle at
 # the beginning of a fresh mixture would systematically replay its early blocks.
 HANDOFF_DATA_SEED = 65_536
+PILOT_WINDOW = (8, 16, 32, 64)
 # This staged run and the direct 4K → 65K control have the same final step.
 D2048_65K_NAME = "grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
 D2048_65K_STEP = 224_884
@@ -451,6 +459,7 @@ def pilot(
     relabel: Relabel | None = None,
     tail_factor: float = 1.0,
     long_pool_min: int | None = None,
+    return_density: ReturnArm | None = None,
     intact: IntactRows | None = None,
     history: History = History.DOCUMENT,
     lr_multiplier: float = 1.0,
@@ -836,6 +845,23 @@ def pilot(
             raise ValueError("The extended long pool would require a different supply guard")
         suffix += f"-pool{long_pool_min}"
         variant = (*variant, "long_pool", long_pool_min, blocks, _MIXTURE_BLOCK_SIZE)
+    if return_density is not None:
+        if (
+            not isinstance(return_density, ReturnArm)
+            or not from_direct_65k
+            or size not in ("d1024", "d1536", "d2048")
+            or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
+            or history != History.DOCUMENT
+            or long_pool_min is not None
+            or continue_after
+            or (*sorted(at_update), updates) != PILOT_WINDOW
+        ):
+            raise ValueError(
+                "--return-density requires the direct 65K parent at d1024, d1536 or d2048 (GB200), "
+                "standard document sampling and saves at 8, 16, 32 and 64"
+            )
+        suffix += f"-density-{return_density}"
+        variant = (*variant, "return_density", return_density, DENSITY_RECIPE)
     if history == History.ROW:
         if (
             phase != "65k"
@@ -848,7 +874,7 @@ def pilot(
             raise ValueError("Whole-row history requires regular 65K sampling and loss")
         suffix += "-row"
         variant = (*variant, "history", history)
-    elif history == History.CHUNKS_65K or delayed or pool_262k:
+    elif history == History.CHUNKS_65K or delayed or pool_262k or return_density is not None:
         if (
             (not from_direct_65k and not delayed)
             or attention != Attention.INHERIT
@@ -865,7 +891,8 @@ def pilot(
             or step_diagnostic
         ):
             raise ValueError(
-                "--history chunks65k, --long-pool-min at 262K, --from-matched-65k and --from-fractional-65k require "
+                "--history chunks65k, --long-pool-min at 262K, --return-density, --from-matched-65k "
+                "and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:
@@ -1009,6 +1036,8 @@ def pilot(
             data = with_long_pool(
                 data, min_tokens=long_pool_min, pilot_rows=updates * rows, seq_len=target_phase.seq_len
             )
+        elif return_density is not None:
+            data = with_passage_return(data, arm=return_density, match=ReturnMatch.DENSITY)
         elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
         elif relabel is not None:
@@ -1256,6 +1285,11 @@ def pilot(
 )
 @click.option("--pool-report", is_flag=True, help="Report expected long-stream supply from length metadata, then exit.")
 @click.option(
+    "--return-density",
+    type=click.Choice([arm.value for arm in ReturnArm]),
+    help="Direct 262K only. Move half a block's loss toward dense distant cues or the matched placebo.",
+)
+@click.option(
     "--tail-factor",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
@@ -1295,6 +1329,7 @@ def main(
     relabel: str | None,
     tail_factor: float,
     long_pool_min: int | None,
+    return_density: str | None,
     history: str,
     intact_plan: tuple[str, str] | None,
     intact_source: tuple[str, str] | None,
@@ -1371,6 +1406,7 @@ def main(
         relabel=Relabel(relabel) if relabel else None,
         tail_factor=tail_factor,
         long_pool_min=long_pool_min,
+        return_density=ReturnArm(return_density) if return_density else None,
         intact=intact,
         history=History(history),
         lr_multiplier=lr_multiplier,

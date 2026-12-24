@@ -1,6 +1,8 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import dataclasses
+import hashlib
 import json
 
 import jax
@@ -13,7 +15,11 @@ from levanter.data.text.datasets import CausalLmDataset, DirectDatasetComponent,
 from levanter.data.text.examples import GrugLmExample
 from levanter.data.text.formats import TokenSeqDict
 from levanter.schedule import BatchSchedule
+from marin.execution.lazy import StepContext
 
+from experiments.grug.moe_hero_ep.train import build_train_dataset
+
+from . import train
 from .passage_return import Arm, Match, plan, reweight_example, with_passage_return
 from .pool_audit import Anchors, overlap_digest
 from .return_audit import audit, named_rows
@@ -186,6 +192,62 @@ def test_density_enrichment_only_credits_unseen_followers_and_accounts_for_place
     assert 0 < flips < 8
     assert stats["novel_ratio"] == pytest.approx(8 / (8 - flips))
     assert stats["novel_per_block_difference"] == flips / 8
+
+
+def test_training_density_pilots_reproduce_the_audited_stream_and_both_weight_digests():
+    # Pack each long document behind a short segment. Only the first cell has a dense cue.
+    components = {}
+    for name, counts in (("c01q0", (4, 1, 2, 1, 3, 2, 1, 0)), ("c14q2", (2,) * 8)):
+        rows: list[TokenSeqDict] = []
+        for seed in range(10):
+            row = _density_row(counts, seed=seed, answers=True)
+            tokens = np.concatenate((np.array([seed, -7], dtype=np.int32), row.tokens))
+            rows.append({"input_ids": tokens, "loss_weights": np.pad(row.loss_weight, (2, 0))})
+        position = Axis("position", len(tokens))
+        source = CausalLmDataset(ListAsyncDataset(rows), position, eos_id=-7)
+        components[name] = DirectDatasetComponent(datasets={"train": source})
+
+    def stream(arm):
+        step = train.pilot(
+            "d1024",
+            phase="262k",
+            from_direct_65k=True,
+            attention=train.Attention.INHERIT,
+            mix=train.LongMix(16.0),
+            updates=64,
+            at_update=(8, 16, 32),
+            return_density=arm,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        config = step.build_config(StepContext.for_fingerprint(step.runtime_args.keys(), step.deps))
+        data = dataclasses.replace(
+            config.data,
+            components=components,
+            train_weights={name: 0.5 for name in components},
+            shuffle=True,
+            target_budget=10,
+            experiment_budget=8,
+            mixture_block_size=8,
+        )
+        schedule = config.trainer.trainer.batch_schedule
+        mixture = build_train_dataset(
+            data, max_seq_len=position.size, batch_schedule=schedule, key=jax.random.PRNGKey(config.trainer.data_seed)
+        )
+        return named_rows(mixture, schedule, origin=31064, updates=2)
+
+    original = list(stream(None))
+    report = audit(original, Anchors(), match=Match.DENSITY)
+    assert 0 < report["total"]["changed_rows"] < len(original)
+    assert len(set(report["weights_sha256"].values())) == 2
+    for arm in Arm:
+        digest = hashlib.sha256()
+        for (name, row), (expected_name, before) in zip(stream(arm), original, strict=True):
+            assert name == expected_name
+            np.testing.assert_array_equal(row.tokens, before.tokens)
+            np.testing.assert_array_equal(row.attn_mask.segment_ids, before.attn_mask.segment_ids)
+            digest.update(np.ascontiguousarray(row.loss_weight, dtype="<f4"))
+        assert digest.hexdigest() == report["weights_sha256"][arm]
 
 
 def test_audit_compares_the_same_dose_and_only_counts_new_starts():
