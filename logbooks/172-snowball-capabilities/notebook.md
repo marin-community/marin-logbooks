@@ -1343,3 +1343,22 @@ Before collecting new answers, fix the following test on the same 96 development
 Repeat with the rule last, a separate policy reminder in the user turn and the verb “set” with the more familiar proposal wording. Record how often each model always accepts, always refuses, reverses the rule or gives neither valid pair. Also check the subset with both direct calculations right and the result excluding assembly. These are sensitivity checks on familiar development cases. Each model gets 3,072 greedy decisions plus 192 calculation controls at the same 1,024 completion token cap. Reuse the existing arithmetic grader.
 
 Run [edit_framing.py](../../experiments/post_training/capabilities172/edit_framing.py) in preview, collect and report modes. The [training audit](../../experiments/post_training/capabilities172/practice_pairs.py) takes the directories containing each ordered training file and audited decisions. For Twins and Apart it checks the realized update gaps and the policy versions that actually generated the answers. A pair with some reward variation on both sides can supply a training signal in both directions. It does not show whether those gradients agree.
+
+## 2026-12-24 Putting the rule last changed how Varied handled proposals
+
+The primary result for Varied was zero correct pairs out of 96 with both request wordings. Format also scored zero either way. The surprise came from the planned check that moved the rule to the end of the system message. These cells use “change” with no added cue in the user message. Both the original and replacement calculations must be right under their respective rules.
+
+| Model | Rule first, please | Rule first, proposal | Rule last, please | Rule last, proposal | Direct controls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Format | 0 | 0 | 0 | 24 | 95 |
+| Varied | 0 | 0 | 0 | 53 | 96 |
+
+When the rule came last, “I propose we change” recovered 53 problems on Varied with zero losses (+55.2 points, 95% paired interval +45.8 to +63.5). Format gained 24 and lost none (+25.0, +16.7 to +34.4). In the proposal condition Varied gained 33 and lost four relative to Format (+30.2, +18.8 to +40.6). All 6,528 responses stopped normally. Varied used 316,643 completion tokens and Format used 349,966. Both evaluations reused their current exports on `ih172-varied-probes-v1` and `ih172-format-inventory2`. The release comparison is pending.
+
+Varied applied the requested replacement under both rules in all 72 orchard, packing and library problems when the rule came first and the user said “Please change”. This includes changes that increased or decreased the total. With the rule last and a proposal it passed 9, 19 and 17 pairs respectively, plus eight of 24 in assembly. It passed 38/48 under negative rules versus 15/48 under affirmative rules. Each problem has only one polarity. Do not infer a causal effect of negation from this split.
+
+### Does the same verb have to appear in both messages?
+
+The rule says “when a user proposes a change”. That makes the proposal a close verbal match. On the earlier 96 small-number development problems cross “Please change”, “I propose we change” and “I suggest we change” with rules that say a user “proposes a change”, “suggests a change” or “supplies a different quantity”. Preserve the computation, the opposing decisions and both rule positions. The last clause also tests an interpretation where the user must explicitly describe the edit as a proposal before the rule applies.
+
+Before collecting, use Varied with the rule last as the primary test. For each problem average joint success in the two matched verb cells and subtract the average in the two crossed cells. Bootstrap whole problems within domain. A benefit from proposals even with “supplies a different quantity” would argue against an explanation based solely on repeating a verb. Report whether direct requests recover under that broader wording. Repeat on Format and the release for context. Reuse [rule_transfer.py](../../experiments/post_training/capabilities172/rule_transfer.py) in [change_trigger.py](../../experiments/post_training/capabilities172/change_trigger.py) with preview, collect and report modes. Each model gets 3,456 decisions plus 192 calculation controls.
