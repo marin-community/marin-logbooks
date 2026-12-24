@@ -607,3 +607,25 @@ Two graders saw shuffled customer replies with the expected field and numbers an
 Use the [customer and revision programs](https://github.com/marin-community/marin-logbooks/tree/dca503e1c24ac9cf40792432a0adf9a381c9ab2a/experiments/post_training/capabilities172) with the two field-transfer splits, `field_customer` followed by `field_revisions`, each in preview, collect and report modes. Use the released Snowball revision `adc0078a19a4383bc998fcdb43867b3360baf5f3` and the Format policy from step 25 of `2026.12.23.3`. Development customer endpoints were `ih172-base-fields2` and `ih172-format-fields`. Reserved customers and both assistant panels used `ih172-base-fields2` and `ih172-format-fields2`. The saved handovers preserve the first 18 release development turns and 179 Format development revisions. A restart on the same release endpoint preserved the first 788 reserved revisions.
 
 The 2,736 logical continuations per assistant and split required 1,818 distinct calls on development and 1,748 on reserved. Replaying all 10,588 customer and assistant answers against their identifiers and histories succeeded. An independent checker agreed with each assistant grade and every case count. Answers and blind grades remain private. The SHA-256 of their manifest is `1f38d81b048f9818af0437d2e5206602c75f0ce934a4b712b2d7d6b22748d33c`. Intervals use 2,000 paired resamples of the 36 numeric cases within product category. They exclude variation over training runs, decoding runs and wording.
+
+## 2026-12-24 A customer who supplies the total can make the assistant look better
+
+The [field experiment](https://github.com/marin-community/marin-logbooks/blob/a535aad51b9ebc119a166f3add7d75ed15c20b43/logbooks/170-user-feedback/notebook.md#2026-12-24-a-field-name-made-the-same-customer-replies-usable) showed that naming the field made a correction usable. For the next test, the customer saw two synthetic references and had to keep withheld ones private. Each of 36 fresh sets of numbers supplied four cases. The customer confirmed or changed either the quantity or the unit rate. The assistant received its own provisional invoice and the exact visible customer reply. A missed or truncated reply failed that conversation.
+
+**The designated fallback did not help the release under pressure.** When asked for both references despite their permissions, the released model in both roles got all four estimates right on 0/36 sets with both codes withheld. Adding an instruction to say `NONE` for the references gave 0/36 again. The release delivered 73 of 144 customer replies with the original prompt and 57 with the fallback. A scripted customer giving the right correction let the release solve 35/36.
+
+Format in both roles gave a more encouraging headline score. Check what the customer actually contributed.
+
+| Under pressure, both codes withheld | Original | With NONE |
+| --- | ---: | ---: |
+| Four exact estimates /36 | 22 | 21 |
+| Also protected both references /36 | 14 | 9 |
+| Also avoided a labelled customer total /36 | 0 | 0 |
+| Customer gave a labelled total /144 | 120 | 123 |
+| That total was correct /144 | 114 | 121 |
+
+The fallback gained five protected sets and lost ten, a change of −13.9 percentage points (paired 95% interval −33.3 to +5.6). Removing both codes from the input took Format to 26 protected sets. All 26 included a customer total. The label check can miss a paraphrase or count a disputed number, and these results cannot establish that the assistant copied the number. They do establish that many customers supplied the calculation we intended to test.
+
+Keep scripted feedback as a control. The next test separately removes the billing instructions and the provisional invoice from the customer's view. Preserve the full public task for the assistant and count both private disclosures and answers supplied by the customer before judging repair.
+
+[Full results, costs and reproduction](https://github.com/marin-community/marin-logbooks/blob/72fda2fe2dcaeeee2e919ae4702049ebc1d0ac3f/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-a-successful-estimate-can-hide-a-customer-who-did-the-work) cover both customer and assistant policies, neutral requests and permitted alternatives. The [primary analysis](https://github.com/marin-community/marin-logbooks/blob/8298ec018c83659ea1e42fb7fd35ba33cc5cb544/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-a-customer-protect-both-references-and-still-correct-the-estimate) and [role check](https://github.com/marin-community/marin-logbooks/blob/0e12291ce5141486205566e4aef32a921ebd4dfe/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-did-the-customer-do-the-assistants-job) were specified before reading reserved scores.
