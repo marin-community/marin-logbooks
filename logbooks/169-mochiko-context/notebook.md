@@ -1208,3 +1208,24 @@ Quality equivalence is untested. Use a new rate and intercept from the direct pi
 **Data replication.** On 192 the d1536 mean using longer training documents changes full by +.000069 [−.000359,+.000539] and G64 by +.000182 [−.000164,+.000515]. Code costs .000553 at 4K and .000525 at 64K. The raw changes are −.000842 [−.001504,−.000185] and +.000224 [−.000228,+.000676]. The 159-document mean result does not replicate.
 
 **Length matching.** Repeat the exchange using `--write-pairing /tmp/m169-crossbooks262-pairs64.json` on Marin and `--pairing` with that path on Qwen. Repeat on project262. Pair adjacent token distances on the native tokenizer within each domain, with ties broken by the same seeded document hash. Rotate three at the tightest eligible triple in the odd domain. No target losses enter the pairing. Use the same pairing paths in panel order for analysis. All 36 focused tests passed and scoped Pyrefly was clean.
+
+### 2026-12-24 09:16 UTC - Scale the delayed switch with the model budget
+
+**Decision.** Replace 64 equivalent updates across widths with the same fraction as the [successful d1536 switch](https://github.com/marin-community/marin-logbooks/blob/feb8313bd67494fa3037de9a906a8ee537351a2d/logbooks/169-mochiko-context/notebook.md#2026-12-24-0907-utc---a-single-d1536-trajectory-passes-on-159-at-128). Take 128/754 of each reference 262K schedule, rounded to the nearest even count, giving 16/44/128/312. Compare a 65K continuation at each width with a single path switching to 262K at half of that compute. Round the number of 65K updates at cumulative fractions 1/8, 1/4, 1/2 and 1 to the nearest whole update by the existing analytic FLOP model. The last quarter of each weight average comes from the final save. The other three saves are common to the switch and its control. Keep the direct parents, optimizer, data choices, attention and equal number of tokens per update. This changes the amount spent on each arm. It tests how a recipe behaves at comparable relative budgets, without attributing any quality benefit to a compute saving.
+
+Use d2048 on 159 as the main prospective test. D1536 determined the rule. Treat the smaller widths as calibration. For the change vs matched 65K, predict each cap using the average change over smaller widths with these scaled budgets. Compare copying d1536, extrapolating linearly on log width, averaging the fixed 64-update effects and predicting no change. Compare errors jointly across 4K, 16K, 64K, full and G64. Keep paired document draws for both forecast and measurement. Compare the realized effects of the two policies against their respective controls, then price them separately. Repeat the d2048 comparison on 192. Also check whether the aligned switch at d1536 128 helps MRCR against its matched mean and its ordinary full mean.
+
+**Real MRCR at d1536.** On the [108 conversations](https://github.com/marin-community/marin-logbooks/blob/7fb22e263a042f141c7217c8d34157cef0f562a2/logbooks/169-mochiko-context/notebook.md#2026-12-24-0846-utc---test-the-three-run-change-on-real-answer-perplexity) all six models score 207,847 answer bytes. The predicted d2048 full BPB changes vs matched 65K are the measured d1536 values below.
+
+| Model | Full answer PPL | Full BPB | Change vs matched |
+| --- | ---: | ---: | ---: |
+| Matched 65K | 1.11769 | .033291 | 0 |
+| Direct parent | 1.12081 | .034123 | +.000832 |
+| Cut 262K | 1.10979 | .031169 | −.002122 |
+| Full 262K | 1.08516 | .024454 | −.008837 |
+| Half transfer | 1.09476 | .027087 | −.006204 |
+| Qwen3.5-2B-Base | 1.09880 | .028671 | Reference only |
+
+The paired change in full vs cut training is −.006715 [−.008395,−.005130]. This measures the effect of the full training history including any boundary changes in the local layers. Use BPB for cross-tokenizer comparisons. These scores condition on the nonce and teacher force the answer. They do not measure generated exact match.
+
+The launch index through 09:14 covers 2,659 attempts, 105 snapshots and 38 panels with no missing IDs, digests or monitors.
