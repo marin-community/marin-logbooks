@@ -155,7 +155,7 @@ def _service_for(
     return service, submission
 
 
-def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str) -> str:
+def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str, job_name: str) -> str:
     geometry = service.iris.serving_geometry
     engine = service.engine
     extra_args = getattr(engine, "extra_args", ())
@@ -164,6 +164,7 @@ def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str) 
     return json.dumps(
         {
             "cluster": cluster,
+            "job_name": job_name,
             "endpoint": service.endpoint_name,
             "served_model": service.model.api_model,
             "weights": service.model.weights,
@@ -199,6 +200,12 @@ def main() -> int:
     parser.add_argument("--cluster", default="marin", help="controller the CLI talks to")
     parser.add_argument("--target-cluster", required=True, help="peer cluster that hosts the teacher")
     parser.add_argument("--endpoint-name", required=True, help="absolute endpoint, e.g. /serve/teacher-muse")
+    parser.add_argument(
+        "--job-name",
+        default=None,
+        help="root job name; defaults to the endpoint's last path segment. A rolling restart submits the"
+        " replacement under a temporary name while the old root still owns the production name.",
+    )
     parser.add_argument("--instances", type=int, default=1, help="replicas behind one endpoint")
     parser.add_argument("--priority", default="interactive", choices=("interactive", "batch", "production"))
     parser.add_argument("--preemptible", action="store_true", help="allow preemptible placement")
@@ -236,6 +243,10 @@ def main() -> int:
     if args.instances < 1:
         parser.error("--instances must be positive")
 
+    job_name = args.job_name or args.endpoint_name.rsplit("/", 1)[-1]
+    if "/" in job_name:
+        parser.error("--job-name cannot contain '/': Iris job names are a single path segment")
+
     secret_refs = tuple(args.secret_ref)
     if args.instances < 1:
         parser.error("--instances must be positive")
@@ -262,7 +273,7 @@ def main() -> int:
         broker=broker,
         gpu=args.gpu,
     )
-    print(_plan(service, submission, args.target_cluster))
+    print(_plan(service, submission, args.target_cluster, job_name))
     if args.dry_run:
         return 0
 
@@ -278,7 +289,6 @@ def main() -> int:
         secret_refs=list(secret_refs),
     )
     tags = JobTags(category=JobCategory.INFERENCE, gh_issue=GH_ISSUE)
-    job_name = args.endpoint_name.rsplit("/", 1)[-1]
     with connect_controller(cluster_name=args.cluster) as endpoint_info:
         with IrisClient.remote(
             endpoint_info.url, workspace=Path.cwd(), credentials=endpoint_info.credentials
