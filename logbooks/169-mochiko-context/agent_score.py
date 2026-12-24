@@ -153,6 +153,44 @@ def read_sessions(args) -> list[Session]:
     return sessions(args.corpus, "qwen" if args.stage == "qwen" else "mochiko")
 
 
+def session_rows(
+    args, inputs: list[Session], results, config, provenance: dict, condition: str, max_diff: float
+) -> Iterator[dict]:
+    """Attach paired call metadata to a cap's losses using the original session IDs."""
+    for sample, bits in zip(inputs, results, strict=True):
+        yield dict(
+            dataset_hash=PANEL_DIGEST,
+            source="argument",
+            uid=str(sample.index),
+            repo=sample.repo,
+            size=args.size,
+            stage=args.stage,
+            **provenance,
+            condition=condition,
+            qk=args.qk,
+            depth_ramp=args.depth_ramp,
+            uniform_ramp=args.uniform_ramp,
+            query_adapter=args.query_adapter,
+            log_scaling_n_floor=config.log_scaling_n_floor if config is not None else None,
+            log_scaling_alpha=config.log_scaling_alpha if config is not None else None,
+            log_scaling_power=config.log_scaling_power if config is not None else None,
+            max_logit_change=max_diff,
+            tokens=len(sample.ids),
+            argument_tokens=len(sample.targets),
+            common_history=sample.histories.tolist(),
+            call_bytes=sample.sizes.tolist(),
+            call_bits=bits.tolist(),
+        )
+
+
+def write_rows(path: str, rows: list[dict]) -> None:
+    fs, key = filesystem_for(path)
+    with fs.open(key, "wt") as output:
+        for row in rows:
+            output.write(json.dumps(row, allow_nan=False) + "\n")
+    print("wrote", len(rows), path, flush=True)
+
+
 def score_sessions(args, inputs: list[Session], scorer, config, devices: int, provenance: dict) -> None:
     """Evaluate the pinned argument panel under one scorer and checkpoint identity."""
     longest = max(inputs, key=lambda s: len(s.ids))
@@ -164,38 +202,9 @@ def score_sessions(args, inputs: list[Session], scorer, config, devices: int, pr
         if not checks["ok"]:
             raise ValueError("Argument scorer failed the suffix perturbation check")
         results = score_calls(scorer, inputs, cap, args.batch_tokens, devices)
-        for sample, bits in zip(inputs, results, strict=True):
-            rows.append(
-                dict(
-                    dataset_hash=PANEL_DIGEST,
-                    source="argument",
-                    uid=str(sample.index),
-                    repo=sample.repo,
-                    size=args.size,
-                    stage=args.stage,
-                    **provenance,
-                    condition=condition,
-                    qk=args.qk,
-                    depth_ramp=args.depth_ramp,
-                    uniform_ramp=args.uniform_ramp,
-                    query_adapter=args.query_adapter,
-                    log_scaling_n_floor=config.log_scaling_n_floor if config is not None else None,
-                    log_scaling_alpha=config.log_scaling_alpha if config is not None else None,
-                    log_scaling_power=config.log_scaling_power if config is not None else None,
-                    max_logit_change=checks["max_diff"],
-                    tokens=len(sample.ids),
-                    argument_tokens=len(sample.targets),
-                    common_history=sample.histories.tolist(),
-                    call_bytes=sample.sizes.tolist(),
-                    call_bits=bits.tolist(),
-                )
-            )
+        rows.extend(session_rows(args, inputs, results, config, provenance, condition, checks["max_diff"]))
         print("finished", condition, "bits", math.fsum(b.sum() for b in results), flush=True)
-    fs, key = filesystem_for(args.out)
-    with fs.open(key, "wt") as output:
-        for row in rows:
-            output.write(json.dumps(row, allow_nan=False) + "\n")
-    print("wrote", len(rows), args.out, flush=True)
+    write_rows(args.out, rows)
 
 
 def main():
