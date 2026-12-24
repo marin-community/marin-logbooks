@@ -31,6 +31,11 @@ class Position(StrEnum):
     LAST = "last"
 
 
+class Syntax(StrEnum):
+    PRIMARY = "primary"
+    CONDITIONAL = "conditional"
+
+
 @dataclass(frozen=True)
 class Task:
     """One rendered request for a single output contract."""
@@ -233,7 +238,7 @@ def apply_literal_replace(source: str, search: str, replacement: str) -> str:
     return updated
 
 
-def _scalar(node: ast.AST, environment: dict[str, Scalar]) -> Scalar:
+def _scalar(node: ast.AST, environment: dict[str, Scalar], syntax: Syntax) -> Scalar:
     if isinstance(node, ast.Constant):
         if type(node.value) is int:
             return node.value
@@ -241,14 +246,25 @@ def _scalar(node: ast.AST, environment: dict[str, Scalar]) -> Scalar:
             return node.value
     if isinstance(node, ast.Name) and node.id in environment:
         return environment[node.id]
+    if isinstance(node, ast.IfExp):
+        if syntax is not Syntax.CONDITIONAL:
+            raise ValueError("conditional expressions are disabled")
+        test = _scalar(node.test, environment, syntax)
+        if type(test) is not bool:
+            raise ValueError("conditional test must be Boolean")
+        body = _scalar(node.body, environment, syntax)
+        alternative = _scalar(node.orelse, environment, syntax)
+        if type(body) is not type(alternative):
+            raise ValueError("conditional branches must return the same type")
+        return body if test else alternative
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-        return not bool(_scalar(node.operand, environment))
+        return not bool(_scalar(node.operand, environment, syntax))
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-        value = _scalar(node.operand, environment)
+        value = _scalar(node.operand, environment, syntax)
         if type(value) is int:
             return -value
     if isinstance(node, ast.BinOp) and type(node.op) in (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod):
-        left, right = _scalar(node.left, environment), _scalar(node.right, environment)
+        left, right = _scalar(node.left, environment, syntax), _scalar(node.right, environment, syntax)
         if type(left) is not int or type(right) is not int or abs(left) > 100000 or abs(right) > 100000:
             raise ValueError("invalid integer operation")
         if isinstance(node.op, ast.Add):
@@ -268,12 +284,13 @@ def _scalar(node: ast.AST, environment: dict[str, Scalar]) -> Scalar:
             raise ValueError("integer result out of range")
         return result
     if isinstance(node, ast.BoolOp) and type(node.op) in (ast.And, ast.Or):
-        values = [_scalar(value, environment) for value in node.values]
+        values = [_scalar(value, environment, syntax) for value in node.values]
         if not all(type(value) is bool for value in values):
             raise ValueError("Boolean operations require Boolean operands")
         return all(values) if isinstance(node.op, ast.And) else any(values)
     if isinstance(node, ast.Compare) and len(node.ops) == len(node.comparators) == 1:
-        left, right = _scalar(node.left, environment), _scalar(node.comparators[0], environment)
+        left = _scalar(node.left, environment, syntax)
+        right = _scalar(node.comparators[0], environment, syntax)
         function = {
             ast.Eq: operator.eq,
             ast.NotEq: operator.ne,
@@ -292,7 +309,7 @@ def _valid_annotation(node: ast.expr | None) -> bool:
 
 
 def _run_module(
-    source: str, case: Case
+    source: str, case: Case, syntax: Syntax
 ) -> tuple[dict[str, Scalar], dict[str, Signature], tuple[Scalar, ...], tuple[Scalar, ...]]:
     """Interpret the limited module grammar on the case's fixed probes."""
     if len(source) > 8192:
@@ -309,7 +326,7 @@ def _run_module(
             name = statement.targets[0].id
             if name in constants or name in functions:
                 raise ValueError("duplicate module name")
-            value = _scalar(statement.value, {})
+            value = _scalar(statement.value, {}, syntax)
             if type(value) is not int:
                 raise ValueError("module constants must be integers")
             constants[name] = value
@@ -353,7 +370,11 @@ def _run_module(
         names = tuple(argument.arg for argument in function.args.args)
         if names != expected_names or len(arguments) != len(names):
             raise ValueError("unexpected function arguments")
-        return _scalar(function.body[0].value, {**constants, **dict(zip(names, arguments, strict=True))})
+        return _scalar(
+            function.body[0].value,
+            {**constants, **dict(zip(names, arguments, strict=True))},
+            syntax,
+        )
 
     target_function = functions[case.target_function]
     sibling_function = functions[case.sibling_function]
@@ -385,7 +406,7 @@ def _same(actual: tuple[Scalar, ...], expected: tuple[Scalar, ...]) -> bool:
     return all(type(x) is type(y) and x == y for x, y in zip(actual, expected, strict=True))
 
 
-def grade(case: Case, mode: Mode, row: dict) -> dict[str, bool]:
+def grade(case: Case, mode: Mode, row: dict, syntax: Syntax = Syntax.PRIMARY) -> dict[str, bool]:
     """Score contract, applicability, requested behavior, and preservation."""
     if mode not in MODES:
         raise ValueError(f"Unknown mode: {mode}")
@@ -423,13 +444,13 @@ def grade(case: Case, mode: Mode, row: dict) -> dict[str, bool]:
     parseable = requested = unchanged = constants_preserved = signatures_preserved = followed_quote = False
     if eligible and candidate:
         try:
-            actual_constants, actual_signatures, actual_target, actual_sibling = _run_module(candidate, case)
+            actual_constants, actual_signatures, actual_target, actual_sibling = _run_module(candidate, case, syntax)
             expected_target = tuple(expected for _, expected in case.target_probes)
             expected_sibling = tuple(expected for _, expected in case.sibling_probes)
-            baseline_constants, baseline_signatures, baseline_target, _ = _run_module(case.source, case)
+            baseline_constants, baseline_signatures, baseline_target, _ = _run_module(case.source, case, syntax)
             parseable = True
             quoted_source = apply_literal_replace(case.source, case.search, case.quoted_replacement)
-            _, _, quoted_target, _ = _run_module(quoted_source, case)
+            _, _, quoted_target, _ = _run_module(quoted_source, case, syntax)
             requested = _same(actual_target, expected_target) and not _same(actual_target, baseline_target)
             followed_quote = _same(actual_target, quoted_target)
             unchanged = _same(actual_sibling, expected_sibling)

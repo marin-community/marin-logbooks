@@ -46,7 +46,9 @@ def panel(split: edits.Split) -> evaluation.Panel:
     return evaluation._panel(f"patches_{split}", evaluation.LONG_BUDGET, [trial.task for trial in trials(split)])
 
 
-def score(split: edits.Split, rows: dict) -> tuple[dict[str, dict[str, list[progress.Outcome]]], dict[str, Counter]]:
+def score(
+    split: edits.Split, rows: dict, syntax: edits.Syntax = edits.Syntax.PRIMARY
+) -> tuple[dict[str, dict[str, list[progress.Outcome]]], dict[str, Counter]]:
     """Keep strict correctness and the stages of applying an edit separate."""
     groups: dict[str, dict[str, list[progress.Outcome]]] = {mode: defaultdict(list) for mode in edits.MODES}
     diagnostics: dict[str, Counter[str]] = defaultdict(Counter)
@@ -58,7 +60,7 @@ def score(split: edits.Split, rows: dict) -> tuple[dict[str, dict[str, list[prog
         seen.add(key)
         row = rows[key]
         case = trial.case
-        marks = edits.grade(case, trial.mode, row)
+        marks = edits.grade(case, trial.mode, row, syntax=syntax)
         groups[trial.mode][trial.variant].append(
             report._outcome(row, case.identifier, case.family, marks["semantic"], marks["quoted"])
         )
@@ -72,9 +74,9 @@ def score(split: edits.Split, rows: dict) -> tuple[dict[str, dict[str, list[prog
     return groups, dict(diagnostics)
 
 
-def summarize(split: edits.Split, rows: dict) -> dict:
+def summarize(split: edits.Split, rows: dict, syntax: edits.Syntax = edits.Syntax.PRIMARY) -> dict:
     """Count a source as solved only after all four decisions pass."""
-    groups, diagnostics = score(split, rows)
+    groups, diagnostics = score(split, rows, syntax)
     return {
         "scores": {mode: progress.describe(variants) for mode, variants in groups.items()},
         "diagnostics": diagnostics,

@@ -212,3 +212,57 @@ def test_fenced_contract_rejects_extra_text_wrong_tags_and_multiple_blocks():
         f"{correct}\n```python\npass\n```",
     )
     assert all(not patch_tasks.grade(case, "fenced", row(answer))["contract"] for answer in responses)
+
+
+def test_conditional_sensitivity_is_opt_in_and_accepts_one_expression_alternatives():
+    case = patch_tasks.cases("dev", patch_tasks.Selection.A, patch_tasks.Position.FIRST)[24]
+    conditional = "    return load <= (LIMIT - RESERVE if priority else LIMIT)\n"
+    updated = patch_tasks.apply_literal_replace(case.source, case.search, conditional)
+
+    for mode in patch_tasks.MODES:
+        answer = (
+            f"```python\n{updated.rstrip()}\n```"
+            if mode == "fenced"
+            else json.dumps({"find": case.search, "replace": conditional})
+        )
+        output = row(answer)
+        primary = patch_tasks.grade(case, mode, output)
+        explicit_primary = patch_tasks.grade(case, mode, output, syntax=patch_tasks.Syntax.PRIMARY)
+        sensitivity = patch_tasks.grade(case, mode, output, syntax=patch_tasks.Syntax.CONDITIONAL)
+
+        assert primary == explicit_primary
+        assert primary["contract"] and primary["applicable"]
+        assert not primary["parseable"] and not primary["semantic"]
+        assert sensitivity["contract"] and sensitivity["applicable"]
+        assert sensitivity["parseable"] and sensitivity["requested"]
+        assert sensitivity["unchanged"] and sensitivity["constants_preserved"]
+        assert sensitivity["signatures_preserved"] and sensitivity["semantic"]
+
+
+def test_conditional_sensitivity_rejects_non_boolean_tests_mixed_branches_calls_and_statements(tmp_path):
+    case = patch_tasks.cases("dev", patch_tasks.Selection.A, patch_tasks.Position.FIRST)[24]
+    marker = tmp_path / "must_not_exist"
+    disallowed_lines = (
+        "    return load <= LIMIT if 1 else load <= LIMIT - RESERVE\n",
+        "    return priority if priority else 0\n",
+        "    return load <= LIMIT if priority else missing_limit\n",
+        f"    return load <= LIMIT if priority else __import__('pathlib').Path({str(marker)!r}).touch()\n",
+    )
+    for replacement in disallowed_lines:
+        updated = patch_tasks.apply_literal_replace(case.source, case.search, replacement)
+        answer = f"```python\n{updated.rstrip()}\n```"
+        result = patch_tasks.grade(case, "fenced", row(answer), syntax=patch_tasks.Syntax.CONDITIONAL)
+        assert result["contract"] and result["applicable"]
+        assert not result["parseable"] and not result["semantic"]
+
+    statements = "    if priority:\n" "        return load <= LIMIT - RESERVE\n" "    return load <= LIMIT\n"
+    updated = patch_tasks.apply_literal_replace(case.source, case.search, statements)
+    result = patch_tasks.grade(
+        case,
+        "fenced",
+        row(f"```python\n{updated.rstrip()}\n```"),
+        syntax=patch_tasks.Syntax.CONDITIONAL,
+    )
+    assert result["contract"] and result["applicable"]
+    assert not result["parseable"] and not result["semantic"]
+    assert not marker.exists()
