@@ -954,3 +954,44 @@ The total detector flags common numeric forms after the label `total`. It may co
 ## 2026-12-24 File lost its first allocation before training
 
 The File run requested five workers at batch priority. After 39 seconds of runtime Iris preempted worker 0 for a higher-priority workload. The other four workers stopped with it. The coordinator failed, the child ended in `worker_failed` and the native attempt `aaaceb16910b` at version `2026.12.23.8` recorded failure with zero steps, no rollout files and no checkpoint. The submitted training and validation tables matched the local reconstruction byte for byte. Preserve this attempt and start the same comparison from the release with a new output version.
+
+## 2026-12-24 A two-word field description recovered most office decisions
+
+Eastern Switch failed all 32 office-rule problems when a single-turn request used the placeholder `<owner>`. With exactly the same facts and the placeholder changed to `<confirmed value>`, it passed **26/32**. Retain moved from 2 to 31. That changes the interpretation of the single-turn result. The model often knew the requested calculation and failed to map the instruction to the right output slot.
+
+### Does a table of verified answers help?
+
+First run the [registered test](https://github.com/marin-community/marin-logbooks/blob/32569cdbca1aab62511d109d5d9ec74c37c48938/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-snowball-use-an-answer-it-does-not-have-to-compute). Each policy sees the same 96 problems with two provisional layouts and two decisions, keep or change. History requires computing the result and changing the provisional layout. Lookup supplies a table of results for both choices. Given supplies just the right result. Single removes the history and the example, with no answer supplied. Every count requires four exact first replies. Gains and losses compare Lookup to History, pairing whole problems. The last column sums response tokens over all 1,536 requests.
+
+| Policy | History | Lookup | Given | Single | Gains / losses | Lookup change in points, 95% interval | Tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| Release | 75 | 82 | 70 | 55 | 18 / 11 | +7.3 (−3.1 to +17.7) | 1,781,093 |
+| Format | 35 | 47 | 39 | 64 | 31 / 19 | +12.5 (+1.0 to +22.9) | 543,697 |
+| Retain | 78 | 89 | 87 | 64 | 14 / 3 | +11.5 (+4.2 to +18.8) | 568,097 |
+| Eastern Switch | 82 | 92 | 95 | 62 | 14 / 4 | +10.4 (+3.1 to +17.7) | 431,839 |
+
+On the 384 individual History replies, eastern Switch got 366 right. Lookup fixed all 18 errors, including all six with only the result wrong. The other fixes were eight malformed replies and four wrong choices. Four previously correct replies regressed, three on the result and one on layout. The biggest gain was in office rules (20 to 32 complete problems), with route planning falling from 30 to 28 and selection holding at 32. Response tokens fell from 129,104 to 59,520. The table supplies real information. This comparison alone cannot attribute the improvement to a better ability to compute.
+
+Supplying the one correct result raised eastern Switch by three cases over Lookup (four gains, one loss, +3.1 points, −1.0 to +7.3). On the release it lost 12 cases (seven gains, 19 losses, −12.5 points, −20.8 to −4.2). The release made 26 choice-only errors when given the result, compared with one using Lookup. A table that names both choices can help preserve the distinction between which input to report and what output follows.
+
+### Change the placeholder alone
+
+Use [96 further problems](https://github.com/marin-community/marin-logbooks/blob/bced063be4c64f64c2d0d17720b83243a284a9aa/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-does-the-name-of-a-field-explain-the-single-turn-loss). Change only the placeholder in the final output format. The field names, facts, owner decision and required result stay fixed. Each cell reports cases passed with `<owner>` → `<value>` → `<confirmed value>`. Each domain has 32 cases. The token totals cover all 1,152 responses per policy.
+
+| Policy | Office rules | Ranked selection | Route planning | All /96 | Tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Eastern Switch | 0 → 10 → 26 | 32 → 1 → 32 | 30 → 30 → 31 | 62 → 41 → 89 | 470,253 |
+| Retain | 2 → 7 → 31 | 31 → 0 → 31 | 32 → 32 → 32 | 65 → 39 → 94 | 476,343 |
+| Format | 0 → 3 → 23 | 32 → 0 → 32 | 30 → 29 → 31 | 62 → 32 → 86 | 464,098 |
+
+The primary eastern Switch office comparison gained 26 cases with no losses (+81.2 points, +68.8 to +93.8). Retain gained 29 with no losses and Format gained 23 with no losses. With `<owner>`, the model put the literal word `owner` or `x` into the bit field of 77, 83 and 88 otherwise correct office replies respectively. With `<confirmed value>` this error disappeared in all three.
+
+The shorter `<value>` caused a different failure. In selection, the customer confirms a class such as RED and the answer is an item letter. Across the three policies, **179 of 179** selection replies with only the choice wrong copied the correct item letter into the choice too (56 eastern Switch, 61 Retain, 62 Format). For this count, parse the saved response with [carry_format.parse](../../experiments/post_training/capabilities172/carry_format.py) and compare the choice to the target result when [owner_results.error](../../experiments/post_training/capabilities172/owner_results.py) returns `owner`. Across domains, adding `confirmed` to the placeholder restored selection accuracy and improved office accuracy for all three policies.
+
+Use explicit field descriptions as a control before treating a missing example as evidence of lost reasoning. Keep the ambiguous versions as a robustness test. No model saw a new demonstration or received training in this comparison.
+
+Run [owner_results.py](../../experiments/post_training/capabilities172/owner_results.py) and [choice_wording.py](../../experiments/post_training/capabilities172/choice_wording.py) as specified above. The paired intervals use 2,000 resamples of problems within domain and describe these prompts and checkpoints. They omit run-to-run uncertainty. The private manifest covers 9,600 first answers in 19 response files and two handover records. It has SHA-256 `f6b53b092b2d03e885fda6388bb563dc002aa5904a6a0edb437c5f199e61f89b`.
+
+## 2026-12-24 File lost a second allocation in the East
+
+The second File attempt used `2026.12.24.5` from [this source](https://github.com/marin-community/marin-logbooks/tree/72fda2fe2dcaeeee2e919ae4702049ebc1d0ac3f/experiments/post_training/capabilities172). The dry configuration matched the first after accounting for the new version and attempt ID. Training and validation inputs matched the original tables byte for byte. Iris preempted worker 0 after 100.62 seconds. All four siblings stopped, the coordinator failed and native attempt `a6cfee7bc94f` recorded failure with no updates or checkpoints. Neither allocation contributes evidence about the policy. Check regional availability and storage before submitting again.
