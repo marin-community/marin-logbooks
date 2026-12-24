@@ -6,11 +6,13 @@
 import json
 import re
 from collections import Counter, defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 import click
 
 from experiments.post_training.capabilities172 import progress, share_rules, state_eval
+from experiments.post_training.capabilities172 import transfer_client as client
 from experiments.post_training.capabilities172 import transfer_eval as evaluation
 
 
@@ -266,6 +268,12 @@ def summarize(split: share_rules.Split, rows: dict[str, dict]) -> dict:
 @click.option("--workers", type=click.IntRange(1, 96), default=48)
 @click.option("--mode", type=click.Choice(("preview", "collect", "report")), required=True)
 @click.option(
+    "--completion-tokens",
+    type=click.Choice(("256", "2048")),
+    default="256",
+    show_default=True,
+)
+@click.option(
     "--template",
     type=click.Choice(tuple(template.value for template in share_rules.Template)),
     default=share_rules.Template.LITERAL.value,
@@ -278,11 +286,14 @@ def main(
     receipt: Path | None,
     workers: int,
     mode: str,
+    completion_tokens: str,
     template: str,
 ) -> None:
-    """Preview, collect, or report the sharing panel for one policy endpoint and wording."""
+    """Preview, collect, or report a sharing panel with selected wording and completion budget."""
     selected_template = share_rules.Template(template)
     plan = share_rules.panel(split, template=selected_template)
+    if completion_tokens == "2048":
+        plan = replace(plan, budget=client.Budget(2048, 512, 2560))
     binding = evaluation.model(receipt)
     rows = state_eval.collect_or_load(directory, [plan], binding, endpoint, workers, mode)
     if mode == "report":

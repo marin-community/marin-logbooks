@@ -4,7 +4,7 @@
 """Test exact permission behavior, visible disclosure markers, and saved-panel scoring."""
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import pytest
 from click.testing import CliRunner
@@ -189,5 +189,49 @@ def test_report_cli_rescores_saved_dev_panel_without_collection(tmp_path, templa
 
     assert response.exit_code == 0, response.output
     report = json.loads((tmp_path / f"{panel.name}.json").read_text())
+    assert report["primary"]["correct"] == 48
+    assert report["replies"] == 48 * 16
+
+
+def test_long_completion_budget_uses_its_saved_panel_identity(tmp_path):
+    default_panel = share_rules.panel("dev")
+    long_panel = replace(default_panel, budget=client.Budget(2048, 512, 2560))
+    binding = client.Binding.released_base()
+    endpoint = "offline-share-eval-long"
+    default_identity = client._panel_identity(default_panel.tasks, binding, default_panel.budget, endpoint)
+    long_identity = client._panel_identity(long_panel.tasks, binding, long_panel.budget, endpoint)
+    assert default_identity != long_identity
+
+    trial_by_id = {trial.task.id: trial for source in share_rules.sources("dev") for trial in share_rules.trials(source)}
+    output = tmp_path / f"{long_panel.name}.jsonl"
+    with output.open("w") as stream:
+        for task in long_panel.tasks:
+            row = _row(_answer(trial_by_id[task.id]))
+            row.update(
+                id=task.id,
+                binding=asdict(binding),
+                endpoint=endpoint,
+                panel_sha256=long_identity,
+                request_sha256=client._digest(client._request(task, binding, long_panel.budget)),
+            )
+            stream.write(json.dumps(row) + "\n")
+
+    response = CliRunner().invoke(
+        share_eval.main,
+        [
+            str(tmp_path),
+            "--split",
+            "dev",
+            "--mode",
+            "report",
+            "--endpoint",
+            endpoint,
+            "--completion-tokens",
+            "2048",
+        ],
+    )
+
+    assert response.exit_code == 0, response.output
+    report = json.loads((tmp_path / f"{long_panel.name}.json").read_text())
     assert report["primary"]["correct"] == 48
     assert report["replies"] == 48 * 16
