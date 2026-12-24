@@ -33,6 +33,19 @@ TABLE = 1 << 21
 SAMPLE_STRIDE = 1024
 
 
+def overlap_digest(dataset_hash: str, uid: str) -> str:
+    """Match one evaluation ID to the audit without putting IDs in training logs."""
+    return hashlib.sha256((dataset_hash + uid).encode()).hexdigest()
+
+
+def overlapping_uid(dataset_hash: str, uids: Iterable[str], digest: str) -> str:
+    """Resolve one audit hit for a paired leave-one-out comparison."""
+    matches = {uid for uid in uids if overlap_digest(dataset_hash, uid) == digest}
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one overlapping document in the evaluation panel")
+    return matches.pop()
+
+
 def _slots(tokens: np.ndarray) -> np.ndarray:
     """Prefilter on four tokens. Count matches only after exact comparison of the entire span."""
     prefixes = sliding_window_view(tokens.astype(np.uint64, copy=False), len(PREFIX_POWERS))
@@ -113,7 +126,7 @@ class Exposure:
             repeated_rows=self.rows - len(self.row_ids),
             repeated_fraction=1 - len(self.distinct_spans) / self.sampled_spans,
             overlap=Counter(source for source, _ in self.hits),
-            overlap_hashes=sorted(hashlib.sha256(uid.encode()).hexdigest() for _, uid in self.hits),
+            overlap_hashes=sorted(uid for _, uid in self.hits),
         )
 
 
@@ -144,7 +157,7 @@ def panel_anchors(tokenizer, paths: list[str]) -> Anchors:
             # A short target includes a few tokens of its directly preceding prompt.
             tokens = encode(tokenizer, ex.prompts["4k"][-512:] + ex.target)
             target_len = len(encode(tokenizer, ex.target))
-            anchors.add(ex.source, digest + ex.uid, np.asarray(tokens[-max(target_len, ANCHOR) :]))
+            anchors.add(ex.source, overlap_digest(digest, ex.uid), np.asarray(tokens[-max(target_len, ANCHOR) :]))
     return anchors
 
 

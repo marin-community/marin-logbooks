@@ -1,14 +1,12 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-import hashlib
-
 import jax.numpy as jnp
 import numpy as np
 import pytest
 from levanter.data.text.examples import GrugLmExample
 
-from .pool_audit import Anchors, compare
+from .pool_audit import Anchors, compare, overlap_digest, overlapping_uid
 
 
 def test_prefilter_requires_a_full_match_even_at_the_right_edge():
@@ -23,8 +21,8 @@ def test_prefilter_requires_a_full_match_even_at_the_right_edge():
 
 def test_actual_exposure_excludes_transitions_and_distinguishes_preexisting_overlap():
     anchors = Anchors()
-    anchors.add("code", "old", np.arange(64))
-    anchors.add("agent", "new", np.arange(65536 - 64, 65536))
+    anchors.add("code", overlap_digest("panel", "old"), np.arange(64))
+    anchors.add("agent", overlap_digest("panel", "new"), np.arange(65536 - 64, 65536))
     segments = jnp.arange(65536) // 32768
     packed = GrugLmExample.causal(jnp.arange(65536) % 32768, segment_ids=segments)
     whole = GrugLmExample.causal(jnp.arange(65536), segment_ids=jnp.zeros_like(segments))
@@ -37,9 +35,10 @@ def test_actual_exposure_excludes_transitions_and_distinguishes_preexisting_over
     assert result["candidate"]["repeated_rows"] == 0
     assert result["candidate"]["overlap"] == {"code": 1, "agent": 1}
     assert result["added_overlap"] == {"agent": 1}
-    assert set(result["candidate"]["overlap_hashes"]) - set(result["control"]["overlap_hashes"]) == {
-        hashlib.sha256(b"new").hexdigest()
-    }
+    (added,) = set(result["candidate"]["overlap_hashes"]) - set(result["control"]["overlap_hashes"])
+    assert overlapping_uid("panel", ["new", "old"], added) == "new"
+    with pytest.raises(ValueError, match="one overlapping"):
+        overlapping_uid("unrelated", ["new", "old"], added)
 
 
 def test_extended_exposure_counts_predictors_with_enough_same_document_history():

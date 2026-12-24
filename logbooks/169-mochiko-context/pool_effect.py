@@ -39,6 +39,7 @@ from .direct_transfer import Panel
 from .long_books import DEFAULT_CAPS, HISTORY_GRID
 from .matched_exposure import INHERITED
 from .mean_transfer import _mean_id
+from .pool_audit import overlapping_uid
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .temporal_mean import POOL_PILOTS, POOL_WINDOW
 from .train import DIRECT_65K
@@ -70,6 +71,7 @@ class Result:
     checkpoints: dict[str, dict[str, str]]
     panels: dict[str, str]
     documents: dict[str, int]
+    excluded: str | None
     outcomes: dict[str, dict[str, Forecast]]
 
 
@@ -80,6 +82,7 @@ def _read(
     methods: tuple[str, ...],
     caps: tuple[str, ...],
     reference: dict[str, Scores],
+    exclude_overlap: str | None,
 ) -> tuple[dict[str, str], Effects]:
     """Match all widths and both arms to the same tokenized targets and pinned prompts."""
     checkpoints, scores = {}, {}
@@ -123,6 +126,13 @@ def _read(
                         raise ValueError(f"Changed tokenization in {path}")
                 scores.setdefault(key, {}).update(data)
 
+    if exclude_overlap:
+        panel = panels["project262"]
+        uid = overlapping_uid(panel.sha256, (row.uid for row in reference["project262"].values()), exclude_overlap)
+        scores = {
+            arm: {key: row for key, row in data.items() if (row.source, row.uid) != ("code", uid)}
+            for arm, data in scores.items()
+        }
     # Each width gets the same source-specific draws and sorted document IDs.
     samples = _samples(scores["raw_control"], sources, list(caps[:-1]), list(scores.values()))
     effects = {}
@@ -177,10 +187,13 @@ def fit(
     donors: tuple[str, ...] = (),
     mean: bool = False,
     verify: bool = False,
+    exclude_overlap: str | None = None,
 ) -> Result:
     """Predict pool-minus-control effects from explicitly selected lower widths."""
     if not any(panels.keys() == set(group) for group in GROUPS.values()):
         raise ValueError("Select one complete panel")
+    if exclude_overlap is not None and ("project262" not in panels or not exclude_overlap):
+        raise ValueError("Supply the project262 document digest to exclude")
     if recipient not in POOL_PILOTS or not set(donors) <= POOL_PILOTS.keys():
         raise ValueError("Use registered pool pilots")
     if len(donors) != len(set(donors)) or any(int(d[1:]) >= int(recipient[1:]) for d in donors):
@@ -194,7 +207,7 @@ def fit(
     caps = DEFAULT_CAPS if "b262" in panels else HISTORY_GRID
     reference, checkpoints, draws = {}, {}, {}
     for size in (*donors, recipient) if verify else donors:
-        checkpoints[size], draws[size] = _read(root, panels, size, methods, caps, reference)
+        checkpoints[size], draws[size] = _read(root, panels, size, methods, caps, reference, exclude_overlap)
     outcomes = {}
     for source in next(iter(draws.values())):
         outcomes[source] = {}
@@ -206,8 +219,19 @@ def fit(
     documents = {
         PANELS[tag][0]: sum(row.condition == "full" for row in rows.values()) for tag, rows in reference.items()
     }
+    if exclude_overlap:
+        documents["code"] -= 1
     return Result(
-        recipient, TARGET, donors, exposure, POOL_WINDOW if mean else (), checkpoints, hashes, documents, outcomes
+        recipient,
+        TARGET,
+        donors,
+        exposure,
+        POOL_WINDOW if mean else (),
+        checkpoints,
+        hashes,
+        documents,
+        exclude_overlap,
+        outcomes,
     )
 
 
@@ -223,6 +247,7 @@ def main():
     parser.add_argument("--exposure", nargs=2, action="append", metavar=("WIDTH", "DELTA"), required=True)
     parser.add_argument("--mean", action="store_true")
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--exclude-overlap", help="Exclude an audited project262 digest after checking the full panel.")
     args = parser.parse_args()
     exposure = {size: float(value) for size, value in args.exposure}
     if len(exposure) != len(args.exposure):
@@ -235,6 +260,7 @@ def main():
         donors=tuple(args.donors),
         mean=args.mean,
         verify=args.verify,
+        exclude_overlap=args.exclude_overlap,
     )
     print(json.dumps(asdict(result), allow_nan=False))
 

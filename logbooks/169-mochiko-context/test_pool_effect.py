@@ -9,6 +9,7 @@ from .direct_262 import PILOTS
 from .direct_transfer import Panel
 from .interpolate import Endpoint
 from .long_books import DEFAULT_CAPS, HISTORY_GRID
+from .pool_audit import overlap_digest
 from .pool_effect import fit
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .temporal_mean import POOL_PILOTS, TemporalMean
@@ -115,6 +116,25 @@ def test_scale_each_donor_before_averaging_and_reuse_draws_for_recipient_errors(
             assert result.advantage_over_zero.value == pytest.approx(0.00052 * 4.5 * factor)
             # The 16K cost violates the guard only in the code endpoint.
             assert result.joint["actual"].passed == (factor != 3)
+
+
+def test_exclude_audited_code_after_validation_and_keep_the_book_with_the_same_id(tmp_path):
+    panels, write = _panel(tmp_path, "cross")
+    write("d1024", 1)
+    write("d1536", 2)
+    result = fit(
+        tmp_path,
+        panels,
+        "d1536",
+        {"d1024": 0.05, "d1536": 0.10},
+        donors=("d1024",),
+        exclude_overlap=overlap_digest(panels["project262"].sha256, "a"),
+        verify=True,
+    )
+    assert result.documents == {"book": 2, "code": 1}
+    assert result.outcomes["book"]["raw"].actual["full"].value == pytest.approx(-0.001)
+    assert result.outcomes["code"]["raw"].actual["full"].value == pytest.approx(-0.0024)
+    assert result.outcomes["book_code"]["raw"].prediction["primary"]["full"].value == pytest.approx(-0.0017)
 
 
 def test_cross_source_pool_manifest_change_is_rejected_only_when_mean_requested(tmp_path):
