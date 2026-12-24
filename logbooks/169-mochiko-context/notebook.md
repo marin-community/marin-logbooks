@@ -2375,3 +2375,18 @@ Changes in full BPB / G64 are in millionths. Negative full loss and positive gai
 **MRCR.** On the staged D2048 mean at 512, full-answer perplexity reached 1.038349 vs 1.039267 at 256. A log trend through 128, 256 and 512 predicts 1.037905 at 1,024. Hash starts `b1bc04a746545ca6`.
 
 **Audit record.** One CPU submission reused the previous audit artifact due to an outdated source revision. Exclude this duplicate. The next launch specifies the revision with per-step routing diagnostics.
+
+### 2026-12-24 19:07 UTC - The global blend protects code at the endpoint
+
+Use 150% of the global QKVO displacement and 75% elsewhere in the direct terminal weight mean. [The forecast](https://github.com/marin-community/marin-logbooks/blob/c7e111d75f3c40b542cc4f0c896a45441ec332fa/logbooks/169-mochiko-context/notebook.md#2026-12-24-1844-utc---repair-short-losses-at-the-end-of-d2048) expected −.000143 / −.000453 full / G64 vs the ordinary mean on 159, and −.000756 / +.000184 on 192. Measured −.000011 / −.000211 and −.000452 / +.000073. Unlike the projection, both panels pass the point limits relative to the 65K parent. Passing fractions for the blend are 82.6% and 78.9% of paired document draws.
+
+| Documents | Full BPB | G64 | Δ full vs parent [95%] | Δ G64 vs parent [95%] | Fraction of G64 gap closed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 159 | .468606 | .019129 | −.004610 [−.005532,−.003762] | +.003347 [.002586,.004135] | 30.8% |
+| 192 | .457741 | .015878 | −.003819 [−.004539,−.003121] | +.002819 [.002173,.003475] | 28.6% |
+
+On 192 the 4K loss increase for code falls from .000514 with the ordinary mean to .000125 with this blend. At 16K it costs .000262. These are reused panels. A similar natural-text result at 1,024 failed on real MRCR. Check retrieval separately.
+
+**Cue audit correction.** Both intermediate coordinator launches were dry plans without `--run`. The first pointed at the previous artifact, without reading it as a training result. Neither allocated training GPUs. A separate run on the updated source recorded zero drops and zero auxiliary loss on all eight batches. Matches were 6,796 vs 66 shifted and 153 random in 11,558 predictions with positive mass. Sampled attention top-1 accuracy was 80.30%, below the 90% ceiling. Proceed with the registered D1024 pair.
+
+**Terminal decision.** Implement the [cut schedule rule](https://github.com/marin-community/marin-logbooks/blob/779d2aa4906115149c98e2af06a9c26b6e2278a4/logbooks/169-mochiko-context/notebook.md#2026-12-24-1847-utc---do-two-128k-chunks-work-better-than-four-65k-chunks) with `terminal_cut --include-half --exclude-overlap`, later adding `--verify K` for the selected period. The joint pass probability is the product of panel pass fractions conditional on training, assuming independent document draws across panels. Within a panel the same document resample is used for every checkpoint and every width. Four synthetic tests, lint and Pyrefly passed.
