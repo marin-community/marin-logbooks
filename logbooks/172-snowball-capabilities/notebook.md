@@ -2459,3 +2459,71 @@ Use retry and the targeted reminder as separate baselines. A simulated customer 
 | Format | `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip)) | `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-repair-dev-05faca9f000c9e3938a680b285aceed2df2810cb0ddb10b6f26fe3f2275626b1.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-repair-dev-05faca9f000c9e3938a680b285aceed2df2810cb0ddb10b6f26fe3f2275626b1.zip)) |
 
 The original Iris endpoints were `ih172-base-prices` and `ih172-format-prices`. Replace `prices` with `revise` for the fourth turn. Use `repair_eval --mode report` with the same first directory, both endpoint names and the Format receipt where applicable. All 3,456 continuations passed request and model checks. Both evidence bundles passed readback.
+
+## 2026-12-24 The count effect survives even without a quote
+
+**The release got all 2,160 counts right.** With the obsolete suggestion removed, asking for a count relative to the first request gave 71/72 bookings correct across all three starting prices. Stating that same count gave **16/72**. No booking improved and 55 regressed (−76.4 percentage points, paired 95% interval −84.7 to −68.1). On 37 of the 72 stated requests the two wrong totals matched both predictions from the original price, first below and then above the confirmed price. This happened zero times with the relative count.
+
+| Information in an explicitly superseded quote | Release relative | Release stated | Format relative | Format stated |
+| --- | ---: | ---: | ---: | ---: |
+| No quote | 71 | 16 | 48 | 19 |
+| Filing suggestion, previous numbers | 71 | 3 | 25 | 8 |
+| Booking suggestion, different numbers | 71 | 8 | 24 | 26 |
+| Booking suggestion, previous numbers | 67 | 2 | 3 | 4 |
+
+Each number requires the complete record at three starting prices on one of 72 development bookings. Within the two booking suggestions only the numbers change. They refer to both the count and the amount in the field the user edits. When the user changes a fee that amount is the fee, so this comparison does not isolate repeating the rate.
+
+* With a stated count, replacing the different numbers by the previous ones led to one win and seven losses on the release (−8.3 points, −15.3 to −1.4) and three wins and 25 losses on Format (−30.6 points, −41.7 to −18.1).
+* With a relative count, the same change led to one win and five losses on the release (−5.6 points, −12.5 to 0) and zero wins and 21 losses on Format (−29.2 points, −40.3 to −19.4).
+* On the release the large loss from stating the count survives all four quote conditions. Repeating the old numbers makes things worse in some settings. Removing them is insufficient. Asking for a relative count also changes which earlier messages are needed to answer.
+
+### Which reminder works before the first reply?
+
+For the stated request and a repeated booking quote, the release went from 2/72 after an arithmetic reminder to 62/72 after a reminder to identify the reference point for each field. It gained 60 and lost none (+83.3 points, +75.0 to +91.7). Format went from one to ten, gaining ten and losing one (+12.5 points, +4.2 to +20.8). This general first-turn reminder was much less effective on Format than asking about the last rate after a draft. Those interventions differ in timing, specificity and inference cost.
+
+| First-answer check | Records correct /216 | Both wrong opening prices /72 | Response tokens |
+| --- | ---: | ---: | ---: |
+| Release, arithmetic | 87 | 57 | 120,961 |
+| Release, reference points | 203 | 3 | 238,907 |
+| Format, arithmetic | 81 | 42 | 59,215 |
+| Format, reference points | 107 | 36 | 69,855 |
+
+“Both wrong opening prices” counts the cases whose two totals match the two obsolete prices with the requested adjustment. It does not identify the calculation used internally. The release generated almost twice as many tokens with the reference reminder. It is worth comparing with a second look at matched cost.
+
+### Repetition and evidence
+
+Four branches repeat 864 identical requests per model. The earlier and later three-price totals, in the order relative without a quote, relative with filing, relative with booking and stated with booking, were 72/71, 72/71, 63/67 and 3/2 on the release and 44/48, 23/25, 2/3 and 0/4 on Format. Greedy runs can disagree. Treat the two passes as repeated measurements of the same cases. Every reply in the new comparison stopped, with 1,623,750 response tokens on the release and 692,885 on Format. All fixed fields were right and Format got 2,154 counts right.
+
+The [comparison plan](https://github.com/marin-community/marin-logbooks/blob/96b633ebdae866fc739a51088fad8e1cd34045d6/logbooks/172-snowball-capabilities/notebook.md#what-part-of-the-obsolete-suggestion-affects-revisions) preceded inference. Use `price_eval --split dev --study quotes --mode report` with the same binding and `ih172-base-overlap` or `ih172-format-overlap`. Paired intervals resample bookings within family and exclude training-seed variation. Both saved bundles passed readback.
+
+- Release `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-quotes-dev-fde7ddcadb116068d97002d98aa39e2276cd782ea7398e69cf95e74668c0dd4b.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-quotes-dev-fde7ddcadb116068d97002d98aa39e2276cd782ea7398e69cf95e74668c0dd4b.zip))
+- Format `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-quotes-dev-a14aea285c3662b4400d6a834d85b8d6290e5abd2596752efe1c3af011be1132.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-quotes-dev-a14aea285c3662b4400d6a834d85b8d6290e5abd2596752efe1c3af011be1132.zip))
+
+## 2026-12-24 The update failures extend to literal field values on Format
+
+The release made the four requested edits correctly on 92/96 dispatch records. Format managed 63, gaining one record and losing 30 (−30.2 percentage points, paired 95% interval −38.5 to −21.9). **Both got all 384 quantities right.** Neither assistant had to compute a total. They had to restore an earlier destination or time slot and keep the other field at its most recent value.
+
+| Complete records /96 | Release | Format |
+| --- | ---: | ---: |
+| Quantity supplied, no quote | 94 | 89 |
+| Quantity supplied, obsolete note | 96 | 89 |
+| Quantity from a release card, no quote | 94 | 76 |
+| Quantity from a release card, obsolete note | 96 | 84 |
+| Both ways, no quote | 92 | 71 |
+| Both ways, obsolete note | 96 | 80 |
+| No change despite a quote | 88 | 96 |
+| Standalone record | 61 | 27 |
+| All four edits and both controls | 53 | 24 |
+
+* On the planned release comparison, adding a superseded quote **helped** four and hurt zero (+4.2 points, +1.0 to +8.3). On Format the same contrast was 17 wins and eight losses (+9.4 points, −1.0 to +18.8). A quote can repeat the target or an obsolete value here. The large penalty for the booking quote does not generalize to this task.
+* On Format, retrieving the quantity from a card instead of supplying it directly cost 13 records without a quote (five wins, 18 losses, −13.5 points, −21.9 to −5.2). All 20 misses on the clean card request retained the latest value in the field the user wanted restored. Across the four edits, this pattern accounts for 43 of the 46 wrong replies. The release made that error four times. On the unchanged control, its eight misses used the original contact.
+* The standalone control has a separate ambiguity. Every strict miss on both models dropped a prefix such as `site-` or `window-`. For example the release wrote `amber-001` and `silver-001` in place of `site-amber-001` and `window-silver-001`. Allowing only omission of one of the fixed prefixes on each affected field gives both models 96/96 on the standalone control and fixes **zero** update errors. This post hoc check preserves the original strict scores. The histories include three demonstrations of the full spelling.
+
+All 576 replies per assistant stopped and had the expected keys, types and manifest ID. Response tokens totaled 502,598 for the release and 177,424 for Format. Intervals resample whole manifests within setting. The [plan and scorer](https://github.com/marin-community/marin-logbooks/blob/96b633ebdae866fc739a51088fad8e1cd34045d6/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-the-assistant-restore-one-field-and-preserve-another-without-computing-a-total) preceded both runs. The 96 reserved manifests remain unused. Use `routing_eval --split dev --mode report`, endpoint names `ih172-base-overlap` and `ih172-format-overlap`, and the corresponding model binding.
+
+- Release `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-routing-dev-bda9234b2a9bd3801a9668452e9ceb624d2579eaa4592e3c8dbdc4e3ab8dc8a0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-routing-dev-bda9234b2a9bd3801a9668452e9ceb624d2579eaa4592e3c8dbdc4e3ab8dc8a0.zip))
+- Format `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-routing-dev-97ea522b9434d483f3a3879307161b6b7b6b8de8c336e946193babd07f76f647.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-routing-dev-97ea522b9434d483f3a3879307161b6b7b6b8de8c336e946193babd07f76f647.zip))
+
+### Training update
+
+Switch evaluation at step 12 ran from 23:43:51 UTC to 00:04:24 UTC. It took 1,233 seconds, and the last vLLM request finished after about 23 seconds. The initial evaluation took 1,245 seconds. The same lag repeated on an updated checkpoint.
