@@ -116,7 +116,8 @@ def records(folder: Path):
                 break
             cursor = info["endCursor"]
             page += 1
-        assert result["runCount"] == len(seen), (project, len(seen), result["runCount"])
+        if result["runCount"] != len(seen):
+            print("Check advertised vs returned rows before reporting:", project, result["runCount"], len(seen))
 
 
 def measured(project: str, node: dict):

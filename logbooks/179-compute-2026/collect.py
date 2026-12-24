@@ -51,10 +51,21 @@ QUERY = """query Runs($project: String!, $keys:[String!], $filters: JSONString,
 }"""
 
 
-def fetch(session: requests.Session, project: str, cursor: str | None, page: int) -> dict:
-    variables = dict(project=project, keys=KEYS, filters=json.dumps(FILTERS), after=cursor, page=page)
+def fetch(
+    session: requests.Session,
+    project: str,
+    cursor: str | None,
+    page: int,
+    *,
+    filters: dict | None = None,
+    descending: bool = False,
+) -> dict:
+    variables = dict(
+        project=project, keys=KEYS, filters=json.dumps(FILTERS if filters is None else filters), after=cursor, page=page
+    )
+    query = QUERY.replace("+created_at", "-created_at") if descending else QUERY
     for attempt in range(5):
-        response = session.post(ENDPOINT, json={"query": QUERY, "variables": variables}, timeout=100)
+        response = session.post(ENDPOINT, json={"query": query, "variables": variables}, timeout=100)
         if response.status_code in {429, 500, 502, 503, 504}:
             time.sleep(max(int(response.headers.get("Retry-After", 0)), 2**attempt))
             continue
