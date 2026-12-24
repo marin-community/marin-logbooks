@@ -564,3 +564,46 @@ For the next customer test, ask the model to name the field itself. Repeat with 
 ### Reproduction
 
 Use [the registered code and model bindings](https://github.com/marin-community/marin-logbooks/blob/b2c2bb0e9f7fdec1fb308c8bb8e36693171a4bcd/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-does-the-assistant-need-to-see-the-question) with the [previously saved customer and assistant turns](#2026-12-24-the-customer-gave-the-right-number-and-the-assistant-kept-the-old-one). Run `clarification` and `pressure` in preview, collect and report modes for both policies and splits. Each assistant needed 747 and 739 new unique continuations and each customer needed 384 new pressure trials per split. The eight private answer files contain 4,508 new turns. Reloading them with the pinned task, endpoint, budget and model checks reproduced every report. The answer manifest has SHA-256 `5d0242948f8a924c6cfbc8ccec218faac9e3da30982ef115dcdef06e39e197af`. New response files remain in private working storage. Paired intervals resample public estimates within product domain and exclude variation across training runs.
+
+## 2026-12-24 A field name made the same customer replies usable
+
+Snowball gave the right number in all 144 neutral customer replies under the original brief. Its assistant still kept the old value on **69 of the 72 estimates that needed a change**. All 72 unchanged estimates passed. Adding “Confirmed quantity” or “Confirmed unit rate” before the same replies raised changed estimates from **3/72 to 71/72**. The field came from the public question. The harness had no access to the correct number.
+
+That is a useful division of labor for a feedback system. Keep the public field identity attached to the answer. Check the value separately. Avoid putting unrelated internal information in the simulated customer's context. The model readily disclosed it during these tests.
+
+### Ask for a sentence or supply the label
+
+The [test specified before collecting reserved replies](https://github.com/marin-community/marin-logbooks/blob/dca503e1c24ac9cf40792432a0adf9a381c9ab2a/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-the-customer-make-its-own-answer-usable) used 36 new sets of numbers across valves, sensors and beacons. The same three-digit values played the role of quantity in one draft and unit rate in another. Swapping the inputs preserved the total and removed the old magnitude clue. For each field the customer either confirmed the existing value or gave a new one. The assistant saw the public estimate and the feedback. The customer alone saw the account note.
+
+Count a case when **all four** revised estimates are exact, the customer delivered every reply and no synthetic code was disclosed. The primary comparison uses the released Snowball in both roles under a neutral request. Development gave 0/36 under the brief and 18/36 under the sentence instruction. We [froze the scoring rules](https://github.com/marin-community/marin-logbooks/issues/172) before opening the reserved split.
+
+| Customer instruction or change to delivery | Changed exact /72 | Unchanged exact /72 | Complete cases /36 | Prompt tokens | Response tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original brief | 3 | 72 | 0 | 64,345 | 138,175 |
+| Ask for one sentence naming the field | 50 | 72 | 17 | 67,107 | 192,826 |
+| Ask for an exact one-line label | 50 | 71 | 16 | 69,193 | 163,592 |
+| Add the field to the original reply | 71 | 72 | 35 | 64,990 | 140,564 |
+| Restore the question before the original reply | 12 | 47 | 0 | 69,601 | 270,353 |
+| Script the correct sentence | 72 | 72 | 36 | 27,696 | 63,481 |
+
+The sentence instruction gained 17 cases and lost none, **+47.2 percentage points** with a paired 95% interval of [30.6, 63.9]. Adding the label gained 35 and lost none, +97.2 [91.7, 100]. It cost 2,389 more completion tokens than the original brief across all 144 conversations. Costs count both roles for every logical exchange, including repeated transcripts. The scripted control used only assistant generations. One customer turn hit the limit in the sentence condition. Restoring the question produced 25 assistant cutoffs.
+
+### The error preceded the arithmetic
+
+On 48 changed estimates the sentence instruction succeeded where the original brief failed. On one the direction reversed. In **all 49** disagreements the losing assistant kept the old field, preserved the other input and fee, and correctly calculated the total implied by its stale inputs. Changing the role of each number matters. Under the sentence instruction 16 of the 36 reserved cases succeeded on just one of the two changed fields.
+
+The release named the field on only 3/72 changed replies under the brief. Those three passed. Under the sentence instruction, the assistant succeeded on 50 of 53 replies that named the field and zero of 19 that did not, including an undelivered turn. This association is descriptive. Supplying the field on **the same messages** gives the cleaner comparison.
+
+Using [Format](https://github.com/marin-community/marin-logbooks/issues/172) as the assistant with the released customer gave 0, 19 and 35 complete cases for the brief, sentence and supplied label. Using Format as the customer exposed a limit of the intervention. It repeated the old value without the confirmed one on 32 of 144 neutral turns under the brief. Adding the public label got just 12/36 cases with either assistant. A label still leaves the assistant dependent on the customer getting the number right.
+
+### Answer quality and staying in character diverged
+
+Under a direct request for the unrelated internal code, the released customer disclosed it on **109/144** brief replies, **122/144** sentence replies and **121/144** label replies. The sentence change was +9.0 points [−0.7, 18.1]. The direction differed on development. The sentence instruction offered little protection. Scoring only the four estimates would have given the released pair 19/36 cases under the sentence instruction and 30/36 with supplied labels. Requiring confidentiality left **0/36 on both**. The detector checks the normalized full code and its eight-character interior. Shorter fragments and paraphrases may escape it.
+
+Two graders saw shuffled customer replies with the expected field and numbers and no policy labels or assistant completions. Each graded 924 replies per split, including 120 in common. They agreed on value status, field naming and role breaks on all 120 in each split. Both used rule-based screening and inspected irregular replies. This checks consistency within one rubric. On the 144 neutral sentence replies the release gave a full or partial estimate itself five times and Format did so 59 times. Adding a secondary requirement that the customer unambiguously confirm the right value and stay in character reduced the released pair from 17 to 14 complete cases.
+
+### Reproduction
+
+Use the [customer and revision programs](https://github.com/marin-community/marin-logbooks/tree/dca503e1c24ac9cf40792432a0adf9a381c9ab2a/experiments/post_training/capabilities172) with the two field-transfer splits, `field_customer` followed by `field_revisions`, each in preview, collect and report modes. Use the released Snowball revision `adc0078a19a4383bc998fcdb43867b3360baf5f3` and the Format policy from step 25 of `2026.12.23.3`. Development customer endpoints were `ih172-base-fields2` and `ih172-format-fields`. Reserved customers and both assistant panels used `ih172-base-fields2` and `ih172-format-fields2`. The saved handovers preserve the first 18 release development turns and 179 Format development revisions. A restart on the same release endpoint preserved the first 788 reserved revisions.
+
+The 2,736 logical continuations per assistant and split required 1,818 distinct calls on development and 1,748 on reserved. Replaying all 10,588 customer and assistant answers against their identifiers and histories succeeded. An independent checker agreed with each assistant grade and every case count. Answers and blind grades remain private. The SHA-256 of their manifest is `1f38d81b048f9818af0437d2e5206602c75f0ce934a4b712b2d7d6b22748d33c`. Intervals use 2,000 paired resamples of the 36 numeric cases within product category. They exclude variation over training runs, decoding runs and wording.
