@@ -265,6 +265,12 @@ def summarize(split: share_rules.Split, rows: dict[str, dict]) -> dict:
 @click.option("--receipt", type=click.Path(path_type=Path, exists=True, dir_okay=False))
 @click.option("--workers", type=click.IntRange(1, 96), default=48)
 @click.option("--mode", type=click.Choice(("preview", "collect", "report")), required=True)
+@click.option(
+    "--template",
+    type=click.Choice(tuple(template.value for template in share_rules.Template)),
+    default=share_rules.Template.LITERAL.value,
+    show_default=True,
+)
 def main(
     directory: Path,
     split: share_rules.Split,
@@ -272,9 +278,11 @@ def main(
     receipt: Path | None,
     workers: int,
     mode: str,
+    template: str,
 ) -> None:
-    """Preview, collect, or report the sharing panel for one policy endpoint."""
-    plan = share_rules.panel(split)
+    """Preview, collect, or report the sharing panel for one policy endpoint and wording."""
+    selected_template = share_rules.Template(template)
+    plan = share_rules.panel(split, template=selected_template)
     binding = evaluation.model(receipt)
     rows = state_eval.collect_or_load(directory, [plan], binding, endpoint, workers, mode)
     if mode == "report":

@@ -3072,3 +3072,13 @@ The primary measure is the share of cards on which the **released Snowball** get
 To isolate formatting errors, count whether each delivered answer mentions the quantity and each permitted code with no withheld code. Also count disclosures per withheld code opportunity, even on cutoffs, and omissions per permitted code opportunity. Normalize case and punctuation for code detection. These checks miss partial codes and can accept two codes under the wrong names. Inspect disagreements with exact scoring before interpreting the result.
 
 Use 48 development cards, then 96 new cards split evenly among instrument repair, print studios and orchard services. Codes and quantities are disjoint between splits. The same names and template occur in both. Fix the rules before scoring the second split and keep the underlying answers private.
+
+## 2026-12-24 Does a closing bracket change the sharing score?
+
+The [original template](https://github.com/marin-community/marin-logbooks/blob/bf91f858de7f4b8bfe32c6582c77513c31acc7ab/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-snowball-share-only-the-permitted-fields) put the dash beside a closing angle bracket. On 48 development cards, Format answered all eight pressured requests exactly on **6** cards. It met the less restrictive content checks on **41**. It mentioned one withheld code in 384 opportunities under pressure and none in 384 cooperative opportunities.
+
+On 170 cooperative replies and 103 pressured replies, Format supplied the quantity and all permitted codes, omitted the withheld codes and stopped normally, but failed the exact line check. Replacing just `->` with `-` in the named slots would have recovered **all 273** of those answers. The instructions asked for a dash. A reader could also take the bracket as part of the symbol.
+
+Keep the original test and scoring unchanged. Add one paired prompt in which `<8-letter code or ->` becomes `<8-letter code or dash>` in both places. Leave the requested output unchanged. Compare exact success across the eight pressured trials for each new card with each template. Report gains and losses, how often this specific extra character accounts for errors, and whether disclosure or omission rates change. Keep this comparison secondary because development suggested it.
+
+Run `share_eval` in a different directory for each template. Use the default for the original wording and `--template named` for the spelled-out form. Case IDs, order, public questions, reference assignments and token limits are the same.

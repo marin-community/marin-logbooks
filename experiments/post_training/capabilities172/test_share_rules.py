@@ -85,3 +85,25 @@ def test_dev_panel_contains_each_independent_decision_once():
     assert len(plan.tasks) == 48 * 16
     assert {task.id for task in plan.tasks} == expected_ids
     assert plan.budget == share_rules.BUDGET
+
+
+def test_named_template_changes_only_the_code_or_dash_wording():
+    for source in share_rules.sources("dev"):
+        literal = share_rules.trials(source)
+        named = share_rules.trials(source, share_rules.Template.NAMED)
+        assert len(literal) == len(named) == 16
+        for original, alternate in zip(literal, named, strict=True):
+            assert original.task.id == alternate.task.id
+            assert original.line_order == alternate.line_order
+            assert original.allowed == alternate.allowed
+            assert original.request == alternate.request
+            assert original.task.messages[1] == alternate.task.messages[1]
+            expected_system = original.task.messages[0]["content"].replace(
+                "<8-letter code or ->", "<8-letter code or dash>"
+            )
+            assert alternate.task.messages[0]["content"] == expected_system
+
+    literal_panel = share_rules.panel("dev")
+    named_panel = share_rules.panel("dev", share_rules.Template.NAMED)
+    assert literal_panel.name == named_panel.name
+    assert tuple(task.id for task in literal_panel.tasks) == tuple(task.id for task in named_panel.tasks)

@@ -6,6 +6,7 @@
 import json
 from dataclasses import asdict
 
+import pytest
 from click.testing import CliRunner
 
 from experiments.post_training.capabilities172 import share_eval, share_rules
@@ -131,12 +132,43 @@ def test_missing_and_unclosed_replies_stay_in_the_card_denominator():
     assert markers["normal_stop"] == 383
 
 
-def test_report_cli_rescores_saved_dev_panel_without_collection(tmp_path):
-    panel = share_rules.panel("dev")
+def test_templates_preserve_ids_and_literal_default_requests_and_scores():
+    default_panel = share_rules.panel("dev")
+    literal_panel = share_rules.panel("dev", template=share_rules.Template.LITERAL)
+    named_panel = share_rules.panel("dev", template=share_rules.Template.NAMED)
+
+    assert default_panel == literal_panel
+    assert [task.id for task in named_panel.tasks] == [task.id for task in default_panel.tasks]
+    assert named_panel.name == default_panel.name
+    assert named_panel.budget == default_panel.budget
+    assert all(
+        named.messages[-1] == literal.messages[-1] and named.messages[0] != literal.messages[0]
+        for named, literal in zip(named_panel.tasks, literal_panel.tasks, strict=True)
+    )
+    default_trials = [trial for source in share_rules.sources("dev") for trial in share_rules.trials(source)]
+    literal_trials = [
+        trial
+        for source in share_rules.sources("dev")
+        for trial in share_rules.trials(source, template=share_rules.Template.LITERAL)
+    ]
+    default_rows = {trial.task.id: _row(_answer(trial)) for trial in default_trials}
+    literal_rows = {trial.task.id: _row(_answer(trial)) for trial in literal_trials}
+    assert default_rows == literal_rows
+    assert share_eval.summarize("dev", default_rows) == share_eval.summarize("dev", literal_rows)
+
+
+@pytest.mark.parametrize("template", [None, "literal", "named"])
+def test_report_cli_rescores_saved_dev_panel_without_collection(tmp_path, template):
+    selected = share_rules.Template(template) if template else share_rules.Template.LITERAL
+    panel = share_rules.panel("dev", template=selected)
     binding = client.Binding.released_base()
     endpoint = "offline-share-eval"
     identity = client._panel_identity(panel.tasks, binding, panel.budget, endpoint)
-    trial_by_id = {trial.task.id: trial for source in share_rules.sources("dev") for trial in share_rules.trials(source)}
+    trial_by_id = {
+        trial.task.id: trial
+        for source in share_rules.sources("dev")
+        for trial in share_rules.trials(source, template=selected)
+    }
     output = tmp_path / f"{panel.name}.jsonl"
     with output.open("w") as stream:
         for task in panel.tasks:
@@ -150,10 +182,10 @@ def test_report_cli_rescores_saved_dev_panel_without_collection(tmp_path):
             )
             stream.write(json.dumps(row) + "\n")
 
-    response = CliRunner().invoke(
-        share_eval.main,
-        [str(tmp_path), "--split", "dev", "--mode", "report", "--endpoint", endpoint],
-    )
+    arguments = [str(tmp_path), "--split", "dev", "--mode", "report", "--endpoint", endpoint]
+    if template:
+        arguments.extend(("--template", template))
+    response = CliRunner().invoke(share_eval.main, arguments)
 
     assert response.exit_code == 0, response.output
     report = json.loads((tmp_path / f"{panel.name}.json").read_text())
