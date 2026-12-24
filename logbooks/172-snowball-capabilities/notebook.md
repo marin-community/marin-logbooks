@@ -1903,3 +1903,30 @@ The trainer task reported 171 conditional write retries for the run-records HEAD
 After the initial evaluation, training took 1,387.52 seconds through step 25. The step timers sum to 1,228.07. This run consumed 9,254,078 generated tokens, 31% more than the full-rate Reno run. With longer replies and a different learning rate, the timing comparison between those two runs has more than one moving part. The optimizer and policy work took 260 seconds against 253 on the full-rate run.
 
 The first batch contained 128 groups spread over 16 archive files. The last file appeared 15.55 seconds after the last reply. The first consumption record followed 11.07 seconds later. All 3,200 consumed groups had four responses with no masks. Keep the synchronous write boundary during the [export experiment](https://github.com/marin-community/marin-logbooks/blob/214921b5b115b76dcd571e7caa1c96e8c9eae0d1/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-the-exporter-stop-reopening-the-same-checkpoint-files) to isolate that change. The half-rate trainer succeeded. The export and evaluation checks follow separately.
+
+## 2026-12-24 Halving the learning rate recovered 43 rule reversals against the Reno control
+
+We [set two thresholds](#2026-12-24-can-format-keep-the-decisions-that-the-release-already-gets-right) for a second training seed. Formathalf cleared the first. Keep the second open until all five long-instruction passes finish.
+
+We gave Snowball a word problem, a proposed change and a rule determining whether it could apply the proposal. We then changed the rule while holding the proposal fixed. The primary score requires the correct result under both rules with the rule last in the system message and a separate reminder in the user message.
+
+| Checkpoint | Keep old value /96 | Use new value /96 | Both /96 | Both without reminder /96 | All 16 phrasings, correct pairs /1,536 | Booking revisions /72 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 61 | 90 | 60 | 4 | 452 | 70 |
+| Format in East | 3 | 93 | 3 | 0 | 116 | 41 |
+| [Format in Reno](https://github.com/marin-community/marin-logbooks/blob/b57dfd2697989167f66d6b9856c929d9db29bd69/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-the-reno-repeat-retained-long-instructions-and-missed-most-permission-reversals) | 4 | 95 | 4 | 0 | 60 | 42 |
+| Formathalf in Reno | 47 | 96 | **47** | 2 | 262 | 58 |
+
+Formathalf gained 43 pairs and lost none against full-rate Reno (95% paired interval +37.5 to +53.1 points). Against East it gained 44 and lost none (+37.5 to +54.2). It still gained only nine and lost 22 against the release (−22.9 to −4.2). Moving the system rule to the front while keeping the reminder dropped the half-rate score to 6/96. The 16 phrasings repeat the same cases. We use the sum to show sensitivity to the wording. Each interval resamples whole cases within this training comparison.
+
+On booking revisions Formathalf gained 21 and lost four against East (+12.5 to +34.7 points). It passed all 72 fresh booking sets. When the user quoted an obsolete suggestion it answered 66/72 correctly, versus 46 in East. The release still led on complete revisions. The half-rate policy used 704,532 completion tokens for the 3,264 framing responses, compared with 316,466 for full-rate Reno and 1,573,329 for the release. The smaller updates preserved more of the useful behavior at a cost in generated tokens.
+
+The [half-rate run](https://github.com/marin-community/marin-logbooks/blob/b57dfd2697989167f66d6b9856c929d9db29bd69/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-flushing-the-metrics-took-155-seconds-on-the-half-rate-run) used the original Snowball release, the same data and seed, AdamW at 5 × 10⁻⁷, 40 batch H100s and version `2026.12.24.15`. Coordinator `5d457080`, child `a566957144ca` and export all succeeded. The native records confirm 25 finite updates and 3,200 complete groups of four. Each of steps 0, 12, 24 and 25 has 864 audited first answers. Long joint scores were 20, 103, 148 and 156 of 192. Simple joint scores were 54, 90, 93 and 93 of 96. The last long score gained seven and lost 19 versus full-rate Reno (−11.5 to −1.6 points). These training evaluations have a shorter token limit than the five transfer passes.
+
+Export verified 502 tensors across 39 shards. The coordinator took 3,663.5 seconds including 1,284.9 for export. Loading the model took 455 seconds, close to the 449 on full-rate Reno. The [stream reuse comparison](https://github.com/marin-community/marin-logbooks/blob/214921b5b115b76dcd571e7caa1c96e8c9eae0d1/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-the-exporter-stop-reopening-the-same-checkpoint-files) starts with Recallreno, version `2026.12.24.15`, coordinator `ddbcaa50` and child `af975c50d821`. Both input files match the interrupted Recall run byte for byte. This is a fresh run from the release on the [published source](https://github.com/marin-community/marin-logbooks/tree/b57dfd2697989167f66d6b9856c929d9db29bd69).
+
+### Second training seed
+
+If Formathalf also averages at least 133/192 long cases, run Formathalfrep after the Recall and Restated pair. Use Formatrep's existing data seed 172 and trainer seed 20261020 for both rates. The new [recipe test](../../experiments/post_training/capabilities172/test_retention_recipe.py) compares the training rows, seeds and effective configurations after reversing the learning-rate change. Score the missing framing cases on the original full-rate checkpoint. Compare identical requests, count gains and losses, and report token costs. Changing from East to Reno across this pair leaves a placement difference. The first pair includes both placements at the full rate and both rates in Reno.
+
+Keep the same thresholds of 32/96 and 133/192, and check whether the half rate wins more rule pairs than it loses within each seed. Report the version without a reminder and the booking results regardless of the primary outcome. Both seeds use these development cases. Generalization will need fresh cases.

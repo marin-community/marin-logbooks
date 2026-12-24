@@ -86,6 +86,7 @@ class PracticeArm:
 
 
 _FORMAT = PracticeArm("mixed", 172002, 20261223, outputs="varied")
+_FORMAT_REPEAT = PracticeArm("mixed", 172, 20261020, outputs="varied")
 
 ARMS = {
     "direct": PracticeArm("direct", 172, 20261020),
@@ -94,7 +95,8 @@ ARMS = {
     "room": PracticeArm("direct", 172002, 20261223, rollout_tokens=4096),
     "mixed2": PracticeArm("mixed", 172002, 20261223),
     "allow": PracticeArm("permission", 172002, 20261223),
-    "formatrep": PracticeArm("mixed", 172, 20261020, outputs="varied"),
+    "formatrep": _FORMAT_REPEAT,
+    "formathalfrep": replace(_FORMAT_REPEAT, learning_rate=5e-7),
     "recall": PracticeArm("recall", 172002, 20261223, outputs="varied"),
     "review": PracticeArm("review", 172002, 20261223, outputs="varied"),
     "guided": PracticeArm("guided", 172002, 20261223, outputs="varied"),

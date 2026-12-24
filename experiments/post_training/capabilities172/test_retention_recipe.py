@@ -35,6 +35,19 @@ def test_retention_arms_keep_the_same_workload_and_only_change_the_intended_trai
         assert actual == original
 
 
+def test_rate_replication_matches_the_second_training_stream_and_only_changes_step_size():
+    full = materialize.ARMS["formatrep"]
+    half = materialize.ARMS["formathalfrep"]
+    assert materialize._training_tasks(half) == materialize._training_tasks(full)
+    reference = launch.training_preset(False, launch.P40.cluster, full)
+    candidate = launch.training_preset(False, launch.RENO_CLUSTER, half)
+    assert reference.seed == candidate.seed
+    control = launch.recipe(reference, False, full).to_skyrl()
+    actual = launch.recipe(candidate, False, half).to_skyrl()
+    actual["trainer"]["policy"]["optimizer_config"]["lr"] *= 2
+    assert actual == control
+
+
 def test_smaller_layout_preserves_rollout_and_training_batches_while_moving_adam_state():
     for arm in ("format", "formathalf", "recall", "restated", "review", "guided"):
         control = materialize.ARMS[arm]
