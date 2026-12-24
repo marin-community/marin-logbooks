@@ -3,7 +3,7 @@
 
 """Direct trajectories that switch between 65K and 262K at half the total training FLOPs."""
 
-from .matched_continuation import DIRECT_65K, offsets
+from .matched_continuation import DIRECT_65K, MATCHED_PILOTS, offsets
 
 # Key by width and total nominal cost in equivalent 262K updates. Only
 # the second half is in this artifact. The first half is a matched 65K save.
@@ -15,6 +15,35 @@ SPLIT_PILOTS = {
     ("d1536", 128): "cg169-d1536-262k-x16-64-matched65u64-inherit-7a60cf02",
     ("d2048", 128): "cg169-d2048-262k-x16-64-matched65u64-inherit-gb200-1b91871a",
 }
+
+# Round 128/754 of each nominal phase to an even update count. Match the
+# four 65K saves at exact eighth, quarter, half and full analytic FLOPs.
+FRACTIONAL_TARGETS = {"d768": 16, "d1024": 44, "d1536": 128, "d2048": 312}
+FRACTIONAL_MATCHED = {
+    "d768": "cg169-d768-65k-x16-298-direct4k-growing-matched-from256-618769e6",
+    "d1024": "cg169-d1024-65k-x16-629-direct4k-growing-matched-from512-222c09e1",
+    "d1536": MATCHED_PILOTS["d1536"],
+    "d2048": "cg169-d2048-65k-x16-4841-direct4k-growing-gb200-matched-from4096-f865cc0c",
+}
+FRACTIONAL_SPLIT = {
+    "d768": "cg169-d768-262k-x16-8-fraction65u8-inherit-bab1a6fd",
+    "d1024": "cg169-d1024-262k-x16-22-fraction65u22-inherit-eb6cdc81",
+    "d1536": SPLIT_PILOTS["d1536", 128],
+    "d2048": "cg169-d2048-262k-x16-156-fraction65u156-inherit-gb200-9774219a",
+}
+FRACTIONAL_OFFSETS = {
+    "d768": (5, 10, 21, 42),
+    "d1024": (15, 29, 58, 117),
+    "d1536": offsets("d1536")[1:],
+    "d2048": (93, 186, 372, 745),
+}
+
+
+def fractional_steps(size: str, *, split: bool) -> tuple[int, ...]:
+    """Return the four absolute saves for the width-scaled control or delayed switch."""
+    saves = tuple(DIRECT_65K[size][1] + n for n in FRACTIONAL_OFFSETS[size])
+    return (*saves[:-1], saves[-2] + FRACTIONAL_TARGETS[size] // 2) if split else saves
+
 
 # Reverse the 64-unit split. The 65K leg repeats the matched 8/16/32 saves
 # plus one earlier save for the four-checkpoint mean over this final leg.

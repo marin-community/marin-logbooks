@@ -38,6 +38,9 @@ For a delayed handoff use --phase 262k --from-matched-65k 32 --attention inherit
 The first 32 units of 262K work were spent at 65K, rounded to the nearest whole
 update by analytic FLOPs. Count all 262K saves from this later restore and start
 the same 262K shuffle there. The optimizer keeps its actual update count.
+Use fractional_split to print the 65K and 262K commands for a half switch at
+128/754 of each width's nominal budget. The additional --from-fractional-65k
+route selects the matched 65K save for that width at d768, d1024 and d2048.
 Reverse the split with --phase 65k --direct-from-4k --long-weight 16 --attention growing
 --from-direct-262k 32. Restore the direct 262K save and resume the matched 65K data
 stream where it left off. Count the four 65K saves from this restore. Each leg uses
@@ -172,7 +175,7 @@ from .matched_continuation import D2048_65K_VERSION, DIRECT_65K, MATCHED_PILOTS,
 from .relabel import RECIPE as RELABEL_RECIPE
 from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
-from .split_plan import REVERSE_HANDOFF, reverse_offsets
+from .split_plan import FRACTIONAL_MATCHED, FRACTIONAL_TARGETS, REVERSE_HANDOFF, fractional_steps, reverse_offsets
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
 
 PUBLISHED_PREFIX = "s3://marin-us-east-02a/marin"
@@ -462,6 +465,7 @@ def pilot(
     from_65k_16g: bool = False,
     from_direct_65k: bool = False,
     from_matched_65k: int | None = None,
+    from_fractional_65k: bool = False,
     from_direct_262k: int | None = None,
     direct_from_4k: bool = False,
     resume_control: bool = False,
@@ -559,15 +563,31 @@ def pilot(
         raise ValueError("--from-65k-16g requires --size d2048 --phase 262k and excludes --from-16k")
     if from_direct_65k and (size not in DIRECT_65K or target_phase != LCE_262K or from_16k is not None or from_65k_16g):
         raise ValueError("--from-direct-65k requires d768 through d2048, --phase 262k and no other parent")
-    if from_matched_65k is not None and (
+    if from_fractional_65k:
+        expected_gpu = Accelerator.GB200 if size == "d2048" else Accelerator.H100
+        if (
+            size not in FRACTIONAL_TARGETS
+            or size == "d1536"
+            or from_matched_65k is not None
+            or updates != FRACTIONAL_TARGETS[size] // 2
+            or accelerator != expected_gpu
+            or at_update
+            or continue_after
+        ):
+            raise ValueError(
+                "--from-fractional-65k requires the registered second leg printed by fractional_split. "
+                "Reuse the existing d1536 --from-matched-65k 64 run."
+            )
+    delayed = from_matched_65k is not None or from_fractional_65k
+    if delayed and (
         target_phase != LCE_262K
         or from_16k is not None
         or from_65k_16g
         or from_direct_65k
         or history != History.DOCUMENT
     ):
-        raise ValueError("--from-matched-65k requires --phase 262k with document history and no other parent")
-    pilot_65k = from_65k_16g or from_direct_65k or from_matched_65k is not None
+        raise ValueError("--from-matched-65k or --from-fractional-65k requires --phase 262k and no other parent")
+    pilot_65k = from_65k_16g or from_direct_65k or delayed
     if size == "d2048" and target_phase == LCE_262K and not pilot_65k:
         raise ValueError(
             "d2048 has no published 65K parent. Select --from-65k-16g, --from-direct-65k or --from-matched-65k"
@@ -590,6 +610,9 @@ def pilot(
 
             source_name = f"grug/{PILOTS[size]}"
             restore_step = DIRECT_65K[size][1] + from_direct_262k
+        elif from_fractional_65k:
+            restore_step = fractional_steps(size, split=False)[-2]
+            source_name = f"grug/{FRACTIONAL_MATCHED[size]}"
         elif from_matched_65k is not None:
             restore_step = handoff_step(size, from_matched_65k)
             source_name = f"grug/{MATCHED_PILOTS[size]}"
@@ -611,7 +634,9 @@ def pilot(
             suffix = f"-direct262u{from_direct_262k}"
         else:
             start = restore_step
-            if from_matched_65k is not None:
+            if from_fractional_65k:
+                suffix = f"-fraction65u{updates}"
+            elif from_matched_65k is not None:
                 suffix = f"-matched65u{from_matched_65k}"
             else:
                 suffix = "-direct65" if from_direct_65k else f"-s{start}"
@@ -660,6 +685,8 @@ def pilot(
         if data_seed is None:
             data_seed = LCE_262K.seq_len if pilot_65k else HANDOFF_DATA_SEED
         variant = (source.name, source.version, start)
+        if from_fractional_65k:
+            variant = (*variant, "from_fractional_65k", updates)
         if from_matched_65k is not None:
             variant = (*variant, "from_matched_65k", from_matched_65k)
         if from_direct_262k is not None:
@@ -805,9 +832,9 @@ def pilot(
             raise ValueError("Whole-row history requires regular 65K sampling and loss")
         suffix += "-row"
         variant = (*variant, "history", history)
-    elif history == History.CHUNKS_65K or from_matched_65k is not None or pool_262k:
+    elif history == History.CHUNKS_65K or delayed or pool_262k:
         if (
-            (not from_direct_65k and from_matched_65k is None)
+            (not from_direct_65k and not delayed)
             or attention != Attention.INHERIT
             or mix != LongMix(16.0)
             or data_seed != LCE_262K.seq_len
@@ -822,7 +849,7 @@ def pilot(
             or step_diagnostic
         ):
             raise ValueError(
-                "--history chunks65k, --long-pool-min at 262K and --from-matched-65k require "
+                "--history chunks65k, --long-pool-min at 262K, --from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:
@@ -1148,6 +1175,11 @@ def pilot(
     help="Start 262K after 8, 16, 32 or 64 equivalent updates of 65K training, rounded by analytic FLOPs.",
 )
 @click.option(
+    "--from-fractional-65k",
+    is_flag=True,
+    help="Restore the width-scaled 65K half-budget save. Use fractional_split to print the exact commands.",
+)
+@click.option(
     "--from-direct-262k",
     type=int,
     metavar="N",
@@ -1266,6 +1298,7 @@ def main(
     from_65k_16g: bool,
     from_direct_65k: bool,
     from_matched_65k: int | None,
+    from_fractional_65k: bool,
     from_direct_262k: int | None,
     from_16k: tuple[float, int] | None,
     from_16k_restore_update: int | None,
@@ -1338,6 +1371,7 @@ def main(
         from_65k_16g=from_65k_16g,
         from_direct_65k=from_direct_65k,
         from_matched_65k=from_matched_65k,
+        from_fractional_65k=from_fractional_65k,
         from_direct_262k=from_direct_262k,
         from_16k=handoff,
         mix=LongMix(long_weight, code_weight, agent_weight),

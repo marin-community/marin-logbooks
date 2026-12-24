@@ -1229,3 +1229,18 @@ Use d2048 on 159 as the main prospective test. D1536 determined the rule. Treat 
 The paired change in full vs cut training is −.006715 [−.008395,−.005130]. This measures the effect of the full training history including any boundary changes in the local layers. Use BPB for cross-tokenizer comparisons. These scores condition on the nonce and teacher force the answer. They do not measure generated exact match.
 
 The launch index through 09:14 covers 2,659 attempts, 105 snapshots and 38 panels with no missing IDs, digests or monitors.
+
+### 2026-12-24 09:25 UTC - The gain repeats but the short limit fails
+
+The [d1536 switch at 128](https://github.com/marin-community/marin-logbooks/blob/e5b53e59b4c9316ebfa0d8b82c4e9bf718b12cc5/logbooks/169-mochiko-context/notebook.md#2026-12-24-0907-utc---a-single-d1536-trajectory-passes-on-159-at-128) gives full −.001353 [−.001745,−.000970] and G64 +.001774 [+.001398,+.002146] relative to the 65K control on 192. Books cost +.000512/+.000601/+.000614 at 4K/16K/64K, code +.000576/+.000555/+.000228. Both miss at least one point limit. The midpoint projection based on both controls missed by at most .000252 on the source average. That projection has already used the same-width pure-arm measurements.
+
+Run `uv run python -m logbooks.169-mochiko-context.fractional_split --size d768` and repeat at each width for full commands, ordered mean windows and the compute ratios below. The [proportional experiment](https://github.com/marin-community/marin-logbooks/blob/e5b53e59b4c9316ebfa0d8b82c4e9bf718b12cc5/logbooks/169-mochiko-context/notebook.md#2026-12-24-0916-utc---scale-the-delayed-switch-with-the-model-budget) reuses both d1536 checkpoints. The smaller controls are underway. Run `switch_transfer --recipient d2048` and repeat with overlap exclusion. Append `--verify scaled fixed` only after the measurements and `--fresh --verify scaled` for the other 192 texts, holding the point forecast constant on that replication.
+
+| Width | Equivalent updates | First 65K saves | Stay or switch endpoint | FLOP ratio | Artifact suffixes |
+| --- | ---: | --- | --- | ---: | --- |
+| D768 | 16 | 11681, 11686, 11697 | 11718 or 11705 | .99456 | 618769e6, bab1a6fd |
+| D1024 | 44 | 31079, 31093, 31122 | 31181 or 31144 | .99438 | 222c09e1, eb6cdc81 |
+| D1536 | 128 | 92472, 92513, 92595 | 92758 or 92659 | 1.00191 | 36cfc5ce, 7a60cf02 |
+| D2048 | 312 | 224977, 225070, 225256 | 225629 or 225412 | .99900 | f865cc0c, 9774219a |
+
+Eight route tests, three paired transfer tests and 54 focused regression tests passed. A changed manifest for any common save invalidates the comparison.

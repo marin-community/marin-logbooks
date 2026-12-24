@@ -19,7 +19,8 @@ For the reverse split, supply the final 65K checkpoint and either the four
 65K saves or the direct 262K saves at 8, 16, 32 plus the reverse endpoint.
 At d768 the aligned reverse window is --steps 11684 11692 11708 11791.
 For matched 65K continuations scored at 262K, use one of the exact four-save
-windows printed by matched_continuation. The staged
+windows printed by matched_continuation. Use fractional_split for the
+width-scaled controls and their aligned 65K and 262K saves. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
 32-update segment and the last two in the 128-update continuation.
 For either d2048 continuation to 1833 use --steps 225140 225396 225908
@@ -55,7 +56,15 @@ from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
-from .split_plan import REVERSE_HANDOFF, REVERSE_PILOTS, SPLIT_PILOTS, reverse_steps
+from .split_plan import (
+    FRACTIONAL_MATCHED,
+    FRACTIONAL_SPLIT,
+    REVERSE_HANDOFF,
+    REVERSE_PILOTS,
+    SPLIT_PILOTS,
+    fractional_steps,
+    reverse_steps,
+)
 from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K
 
 SAVES = 4
@@ -97,6 +106,19 @@ def aligned_reverse_steps(size: str) -> tuple[int, ...]:
 def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     parts = last.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
+    # The d1536 reference already has both aligned and single-phase means.
+    if pilot and pilot[1] != "d1536" and parts[1] in (FRACTIONAL_MATCHED.get(pilot[1]), FRACTIONAL_SPLIT.get(pilot[1])):
+        root, run, version, _, _ = parts
+        size = pilot[1]
+        expected = fractional_steps(size, split=run == FRACTIONAL_SPLIT[size])
+        if (
+            version != D2048_65K_VERSION
+            or tuple(steps) != expected
+            or last != f"{root}/{run}/{version}/checkpoints/step-{expected[-1]}"
+        ):
+            raise ValueError("Expected the registered width-scaled four-save window")
+        directory = f"{root}/{FRACTIONAL_MATCHED[size]}/{version}/checkpoints"
+        return (*(f"{directory}/step-{step}" for step in steps[:-1]), last)
     if pilot and parts[1] == REVERSE_PILOTS.get(pilot[1]):
         root, run, version, _, _ = parts
         size = pilot[1]
@@ -272,7 +294,8 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     reverse = parts[1] == REVERSE_PILOTS.get(args.size)
     if reverse and phase != "262k":
         parser.error("Score the reverse split with --stage ctx262k")
-    if pilot[2] != phase and not (phase == "262k" and (reverse or parts[1] == MATCHED_PILOTS.get(args.size))):
+    matched = parts[1] in (MATCHED_PILOTS.get(args.size), FRACTIONAL_MATCHED.get(args.size))
+    if pilot[2] != phase and not (phase == "262k" and (reverse or matched)):
         parser.error("Only registered matched or reverse 65K runs may cross stages")
     if args.steps != sorted(set(args.steps)) or parts[-1] != f"step-{args.steps[-1]}":
         parser.error("--steps must increase strictly and end at --checkpoint")
