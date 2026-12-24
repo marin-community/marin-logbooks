@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from tokenizers import Tokenizer, decoders, models
+from tokenizers import Regex, Tokenizer, decoders, models, pre_tokenizers
 from transformers import PreTrainedTokenizerFast
 
 from . import history_transfer, temporal_mean
@@ -16,7 +16,7 @@ from .corpus import Example, encode
 from .direct_262 import PILOTS
 from .long_agents import write_panel
 from .measure import grouped_trials, measure, pack, parse_measure_args, read_examples, scoring_trials
-from .prefix_swap import blocks, paired_blocks, summarize, supplement, write_pairing
+from .prefix_swap import _exchange, blocks, paired_blocks, summarize, supplement, write_pairing
 
 
 def _tokenizer(merged="abcdefg"):
@@ -31,6 +31,51 @@ def _examples(source, letters, target):
         Example(source, c, {"4k": " é " + c, "full": c + (" " + c) * (80 + i) + " é " + c}, target)
         for i, c in enumerate(letters)
     ]
+
+
+@pytest.mark.parametrize("contextual", [False, True])
+def test_reject_indented_cuts_before_reencoding_and_keep_first_clean_boundary(monkeypatch, contextual):
+    # Each byte is a token. In the second decoder an isolated letter ends in
+    # whitespace even when the whole prefix up to that letter ends cleanly.
+    vocab = {c: i for i, c in enumerate(sorted(pre_tokenizers.ByteLevel.alphabet()))}
+    backend = Tokenizer(models.BPE(vocab, []))
+    backend.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False, use_regex=False)
+    backend.decoder = decoders.ByteLevel()
+    if contextual:
+        backend.decoder = decoders.Sequence([decoders.ByteLevel(), decoders.Replace(Regex("^[ab]$"), "a ")])
+    tok = PreTrainedTokenizerFast(tokenizer_object=backend)
+    a, b = "a" + " a" * 89, "b" + " b" * 89
+    # The em space before cut 183 spans three tokens. Looking only at the
+    # preceding token there gives a replacement character, hiding the space.
+    indent = " \u2003" + " " * 116
+    words = " b" * 60
+    docs = [
+        Example("code", name, {"64k": " c", "full": text + " c"}, "cc")
+        for name, text in (("a", a + indent), ("b", b + words))
+    ]
+    full_decodes, full_encodes = [], []
+    decode_text, encode_text = tok.decode, tok.encode
+
+    def decode_counted(ids, **kwargs):
+        if len(ids) > 32:
+            full_decodes.append(len(ids))
+        return decode_text(ids, **kwargs)
+
+    def encode_counted(text, **kwargs):
+        if len(text) > 32:
+            full_encodes.append(len(text))
+        return encode_text(text, **kwargs)
+
+    monkeypatch.setattr(tok, "decode", decode_counted)
+    monkeypatch.setattr(tok, "encode", encode_counted)
+    rows, cut, bridges = _exchange(docs, tok, "64k")
+    assert (cut, bridges) == (179, [120, 120])
+    assert [row.prompts["swapped"] for row in rows] == [b + indent + " c", a + words + " c"]
+    # Both tokenizers only encode the originals and successful exchanges.
+    assert len(full_encodes) == 4
+    if not contextual:
+        # Only the split em space and the chosen cut need whole-prefix checks.
+        assert len(full_decodes) <= 10
 
 
 def test_each_peer_prefix_is_exchanged_once_with_a_clean_unchanged_bridge():

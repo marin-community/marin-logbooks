@@ -32,7 +32,8 @@ from pathlib import Path
 from typing import Protocol
 
 import numpy as np
-from transformers import AutoTokenizer
+from tokenizers.decoders import ByteLevel
+from transformers import AutoTokenizer, PreTrainedTokenizerFast
 
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest as fingerprint
 
@@ -133,14 +134,23 @@ def _exchange(group: list[Example], tok, recent_label: str) -> tuple[list[Exampl
         distant.append(len(ids) - len(short))
     # Use the same cut in every member, before whitespace at a word boundary. The
     # bridge protects the recent text even when encoding that text alone changes its first token.
+    byte_level = type(tok) is PreTrainedTokenizerFast and isinstance(tok.backend_tokenizer.decoder, ByteLevel)
     for cut in range(min(distant) - BRIDGE, min(distant) // 2, -1):
         if not all(decode(ids[cut : cut + 1])[:1].isspace() for ids in full):
+            continue
+        # ByteLevel concatenates bytes. A complete whitespace scalar at the end of
+        # one token also ends the whole prefix. A split UTF-8 scalar still needs
+        # the exact check below, as do decoders with context-sensitive endings.
+        if byte_level and any(decode(ids[cut - 1 : cut])[-1:].isspace() for ids in full):
+            continue
+        prefixes = [decode(ids[:cut]) for ids in full]
+        if any(not prefix or prefix[-1].isspace() for prefix in prefixes):
             continue
         exchanged = []
         for i, ex in enumerate(group):
             head, tail = full[i - 1][:cut], full[i][cut:]
-            prefix, suffix = decode(head), decode(tail)
-            if not prefix or prefix[-1].isspace() or not suffix.endswith(ex.prompts[recent_label]):
+            prefix, suffix = prefixes[i - 1], decode(tail)
+            if not suffix.endswith(ex.prompts[recent_label]):
                 break
             if not group[i - 1].prompts["full"].startswith(prefix) or not ex.prompts["full"].endswith(suffix):
                 break
