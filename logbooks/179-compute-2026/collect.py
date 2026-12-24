@@ -20,7 +20,13 @@ PROJECTS = [
     "speedrun",
     "dial_moe",
     "delphi-midtraining",
-    "curv-muon",
+    "SSO",
+    "MuonHT",
+    "Ramez",
+    "Lr_datasize",
+    "Switch-Optimizer",
+    "BatchSize",
+    "optimizer-scaling",
 ]
 KEYS = [
     "_runtime",

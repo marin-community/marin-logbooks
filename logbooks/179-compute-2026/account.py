@@ -59,32 +59,34 @@ def purpose(project: str, name: str, display: str) -> str:
     if re.search(r"lmeval|eval[-_]logprobs|^eval[-_]|[-_]eval$", s):
         return "Evaluation"
     if re.search(
-        r"^exp(2199|2262|2339|3490|3897|4307|4420)|(^|[-_])(sft|ot3|ot4|openthoughts|opd|rlvr|rl|dpo|grpo)([-_]|$)", s
+        r"^e3956|hq-distill|^exp(2199|2262|2339|3490|3897|4307|4420)|(^|[-_])(sft|ot3|ot4|openthoughts|opd|rlvr|rl|dpo|grpo)([-_]|$)",
+        s,
     ):
         return "Post-training"
     if project == "delphi-midtraining":
         return "Mid-training"
     if re.search(
-        r"olmix|data_mixture|^harrier-bo|[-_]mix(prior|ture|25|[-_])|[-_]old-mix|[-_]semantic-pi|^mixing[-_]", s
+        r"olmix|regmix|data_mixture|^harrier-(bo|18t)|[-_]mix(prior|ture|25|[-_])|[-_]old-mix|[-_]semantic-pi|^mixing[-_]",
+        s,
     ):
         return "Mixture"
-    if re.search(r"^curation[-_]|^dbelay-|^data-belay", s):
+    if re.search(r"^dq-iso-warc|^curation[-_]|^dbelay-|^data-belay", s):
         return "Data selection"
-    if re.search(r"ladder|scaling[-_]|^isof|^iso-|^mega-sweep", s) or project in {
+    if re.search(r"ladder|scaling[-_]|^isof|^iso-|^mega-sweep|^ref-sweep-moe|^delphi-.*-iso-", s) or project in {
         "optimizer-scaling",
         "Lr_datasize",
         "BatchSize",
     }:
         return "Scaling"
     if re.search(
-        r"^soak|profil|^canary|^smoke|[-_]mfu|^ra2a|^cudagraph|microbench|^hero-1f1b|^mhep-hero|^moe-hero|[-_]throughput",
+        r"^moe_67b|^soak|profil|^canary|^smoke|[-_]mfu|^ra2a|^cudagraph|microbench|^hero-1f1b|^mhep-hero|^moe-hero|[-_]throughput",
         s,
     ):
         return "Systems and launch tests"
     if project in {"dial_moe", "curv-muon", "MuonHT", "Switch-Optimizer", "belay-wn"}:
         return "Model and optimizer"
     if re.search(
-        r"^mvb-|^belay-|^lc1-|^aug-|^aug2-|^swarm|^grug-|^june_prep|^moe_may|^chunked_perf|^mhep-abl|^qb8033|^mochiko-|^olmoe|^muon|^hacktx|^sparsity|^klsoaph|^soap",
+        r"^gb200-d|^qb-abl|^hero-dense-opt|^mhep-d|^nest-moe|^qwen3_.*_muon|^mvb-|^belay-|^lc1-|^aug-|^aug2-|^swarm|^grug-|^june_prep|^moe_may|^chunked_perf|^mhep-abl|^qb8033|^mochiko-|^olmoe|^muon|^hacktx|^sparsity|^klsoaph|^soap",
         s,
     ):
         return "Model and optimizer"
@@ -134,13 +136,14 @@ def measured(project: str, node: dict):
         stop = dt.datetime.fromisoformat(node["heartbeatAt"])
     else:
         return "clock"
+    lifetime = (stop - begin).total_seconds()
     stop = min(stop, END)
     span = (stop - begin).total_seconds()
     if span <= 0:
         return "clock"
     category = purpose(project, node["name"], node["displayName"])
     hw = HARDWARE.get(device, device)
-    hours = count * min(runtime, span) / 3600
+    hours = count * min(runtime, lifetime) * (span / lifetime) / 3600
     return category, hw, count, begin, stop, hours, count * runtime / 3600, count * span / 3600
 
 
@@ -171,6 +174,9 @@ def main() -> None:
             for key, val in (("hours", hours), ("raw", raw), ("span", span), ("runs", 1)):
                 totals[key][cat, hw] += val
             totals["state"][node["state"], hw] += hours
+            totals["provenance"][
+                "heartbeat" if not json.loads(node["summaryMetrics"]).get("_timestamp") else "metric", hw
+            ] += hours
             totals["project"][project, hw] += hours
             # Allocate the clipped runtime across the observed window at a uniform rate.
             day = start
