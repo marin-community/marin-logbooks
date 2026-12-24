@@ -1305,3 +1305,26 @@ Add `--verify` to check each arm against both controls after scoring. All 18 foc
 The direct mean at 128 worsened by .000322 [.000076,.000571] against 64. Both its averaging window and endpoint moved. This small reversal comes from a single training trajectory. D2048 prediction for the switch and direct path vs matched at 128 uses the two d1536 changes above. Keep answer BPB as the comparison across tokenizers. A smaller full BPB can coexist with a smaller G4. The d1536 minus Qwen G4 differences range from −.024382 for the switch to −.018996 for direct at 64.
 
 The launch index through 09:47 covers 2,689 attempts, 108 source snapshots and 38 input panels. All snapshots, digests and monitoring entries resolved.
+
+### 2026-12-24 09:59 UTC - Freeze the proportional switch forecast for D2048
+
+Run [switch_transfer](https://github.com/marin-community/marin-logbooks/blob/e18af8dcff6bf5b92142c289ba82c90bf998a8e8/logbooks/169-mochiko-context/switch_transfer.py) on the 159 documents. For the [D1024 calibration](https://github.com/marin-community/marin-logbooks/blob/e18af8dcff6bf5b92142c289ba82c90bf998a8e8/logbooks/169-mochiko-context/notebook.md#2026-12-24-0940-utc---first-scaled-calibration-and-a-lower-endpoint-weight), D768 predicted full/G64 −.000291/+.000417 and D1024 measured −.000177/+.000392 at 44. The worst absolute error over five metrics is .000114, compared with .000414 using the 64-update result and .000514 with no effect. But a replay transferring the two smaller models to D1536 misses by .001667. The D1536 measurement determined which fraction to use. Check D2048 before claiming this rule scales.
+
+| D2048 at 312, change vs matched 65K | 4K | 16K | 64K | Full | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mean scaled, primary | +.000318 | +.000498 | +.000155 | −.000790 | +.000945 |
+| Nearest scaled | +.000228 | +.000408 | +.000125 | −.001901 | +.002027 |
+| Log width | +.000156 | +.000344 | +.000145 | −.002391 | +.002537 |
+| Mean fixed at 64 | +.000487 | +.000598 | +.000378 | −.000598 | +.000975 |
+
+The primary 16K forecast costs .000619 on books so it fails the per-source limit. The forecast digest is `c2e3a54b81ded07de984cda2d81bd439009f76083da32c8bb4cd68ebf6c92fb8`, or `6312f35a9ac1f3ab505126730bbcdcfc575857724d785df93d456a9811033230` with the exclusion.
+
+| Width | 65K seconds | Split seconds | Split / 65K FLOPs | Elapsed ratio | GPU-hours ratio | Elapsed ratio from 4K |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| D768 | 368.20 | 458.01 | .9946 | 1.2439 | 1.5981 | 1.0489 |
+| D1024 | 1308.12 | 1097.27 | .9944 | .8388 | 1.0316 | .9681 |
+| D1536 | 2363.62 | 2388.90 | 1.0019 | 1.0107 | .9724 | 1.0018 |
+
+Include both starts through durable saves, excluding the idle gap. At D1024 the 262K leg uses 16 H100s vs 8 for 65K. The 1.19× shorter elapsed budget costs slightly more allocated work and fails the quality test. The D2048 forecast will use the 153→305 rate for 65K and 64→128 rate for 262K with separate startup intercepts.
+
+**65K odds at D2048.** The frozen choice of 2,048 updates at 16× vs 2,048 at 4× passed all three aggregate point checks. Resample fractions were .604/.923/.975 on 79/238/192. The elapsed ratio was .992× vs 1× predicted. At 1,536 the ratio of 1.314× vs 1.325× predicted passes 238 and 192 but fails 79. At 1,850 it passes only 238. On 192 at 2,048 the 16× arm improves full by .001245 [.000516,.002009] and G4 by .001054 [.000500,.001639] vs 4×. On 79 G4 falls .000175 vs the predicted increase of .001235.
