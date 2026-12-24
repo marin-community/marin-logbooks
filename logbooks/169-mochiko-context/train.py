@@ -41,6 +41,8 @@ the same 262K shuffle there. The optimizer keeps its actual update count.
 Use fractional_split to print the 65K and 262K commands for a half switch at
 128/754 of each width's nominal budget. The additional --from-fractional-65k
 route selects the matched 65K save for that width at d768, d1024 and d2048.
+Add --history chunks65k to the printed 262K leg to restrict training history
+after the switch. This keeps the original 65K handoff and the same 262K rows.
 Reverse the split with --phase 65k --direct-from-4k --long-weight 16 --attention growing
 --from-direct-262k 32. Restore the direct 262K save and resume the matched 65K data
 stream where it left off. Count the four 65K saves from this restore. Each leg uses
@@ -579,14 +581,28 @@ def pilot(
                 "Reuse the existing d1536 --from-matched-65k 64 run."
             )
     delayed = from_matched_65k is not None or from_fractional_65k
+    # The width-scaled d1536 reference reuses its older 64-update handoff.
+    fractional_cut = history == History.CHUNKS_65K and (
+        from_fractional_65k
+        or (
+            size == "d1536"
+            and from_matched_65k == updates == FRACTIONAL_TARGETS[size] // 2
+            and tuple(sorted(at_update)) == (8, 16, 32)
+            and not continue_after
+            and accelerator == Accelerator.H100
+        )
+    )
     if delayed and (
         target_phase != LCE_262K
         or from_16k is not None
         or from_65k_16g
         or from_direct_65k
-        or history != History.DOCUMENT
+        or (history != History.DOCUMENT and not fractional_cut)
     ):
-        raise ValueError("--from-matched-65k or --from-fractional-65k requires --phase 262k and no other parent")
+        raise ValueError(
+            "--from-matched-65k or --from-fractional-65k requires --phase 262k and no other parent. "
+            "Use --history chunks65k only on the registered fractional split."
+        )
     pilot_65k = from_65k_16g or from_direct_65k or delayed
     if size == "d2048" and target_phase == LCE_262K and not pilot_65k:
         raise ValueError(

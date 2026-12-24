@@ -31,6 +31,14 @@ FRACTIONAL_SPLIT = {
     "d1536": SPLIT_PILOTS["d1536", 128],
     "d2048": "cg169-d2048-262k-x16-156-fraction65u156-inherit-gb200-9774219a",
 }
+# Identical 65K handoff, update counts and final data stream. Only the
+# training mask in the 262K leg gains boundaries every 65,536 inputs.
+FRACTIONAL_CUT = {
+    "d768": "cg169-d768-262k-x16-8-fraction65u8-inherit-chunks65k-eaa9a373",
+    "d1024": "cg169-d1024-262k-x16-22-fraction65u22-inherit-chunks65k-931a850c",
+    "d1536": "cg169-d1536-262k-x16-64-matched65u64-inherit-chunks65k-4a5d4981",
+    "d2048": "cg169-d2048-262k-x16-156-fraction65u156-inherit-chunks65k-gb200-d350c12e",
+}
 FRACTIONAL_OFFSETS = {
     "d768": (5, 10, 21, 42),
     "d1024": (15, 29, 58, 117),

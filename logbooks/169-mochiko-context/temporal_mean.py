@@ -20,7 +20,8 @@ For the reverse split, supply the final 65K checkpoint and either the four
 At d768 the aligned reverse window is --steps 11684 11692 11708 11791.
 For matched 65K continuations scored at 262K, use one of the exact four-save
 windows printed by matched_continuation. Use fractional_split for the
-width-scaled controls and their aligned 65K and 262K saves. The staged
+width-scaled controls and their aligned 65K and 262K saves. Add --cut to
+fractional_split to select the masked final leg at the same steps. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
 32-update segment and the last two in the 128-update continuation.
 For either d2048 continuation to 1833 use --steps 225140 225396 225908
@@ -57,6 +58,7 @@ from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
 from .split_plan import (
+    FRACTIONAL_CUT,
     FRACTIONAL_MATCHED,
     FRACTIONAL_SPLIT,
     REVERSE_HANDOFF,
@@ -107,10 +109,13 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     parts = last.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
     # The d1536 reference already has both aligned and single-phase means.
-    if pilot and pilot[1] != "d1536" and parts[1] in (FRACTIONAL_MATCHED.get(pilot[1]), FRACTIONAL_SPLIT.get(pilot[1])):
+    if pilot and (
+        parts[1] == FRACTIONAL_CUT.get(pilot[1])
+        or (pilot[1] != "d1536" and parts[1] in (FRACTIONAL_MATCHED.get(pilot[1]), FRACTIONAL_SPLIT.get(pilot[1])))
+    ):
         root, run, version, _, _ = parts
         size = pilot[1]
-        expected = fractional_steps(size, split=run == FRACTIONAL_SPLIT[size])
+        expected = fractional_steps(size, split=run != FRACTIONAL_MATCHED[size])
         if (
             version != D2048_65K_VERSION
             or tuple(steps) != expected

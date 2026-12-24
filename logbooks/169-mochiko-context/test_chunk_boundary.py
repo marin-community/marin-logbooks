@@ -118,6 +118,12 @@ def _rows(config, step):
     return mixture.as_sync_dataset().get_batch(range(offset, offset + 3))
 
 
+def _ids(row: GrugLmExample) -> jax.Array:
+    segments = row.attn_mask.segment_ids
+    assert segments is not None
+    return segments[0]
+
+
 def test_resumed_rows_match_uninterrupted_mixture_on_both_arms():
     _, regular = _pilot("d768", train.History.DOCUMENT)
     _, masked = _pilot("d768", train.History.CHUNKS_65K)
@@ -128,11 +134,59 @@ def test_resumed_rows_match_uninterrupted_mixture_on_both_arms():
     assert child.data == masked.data and child.optimizer == masked.optimizer
     rows = [_rows(config, first.stop_step) for config in (regular, masked, child)]
     for base, trial, restored in zip(*rows, strict=True):
-        np.testing.assert_array_equal(base.attn_mask.segment_ids[0], 0)
+        np.testing.assert_array_equal(_ids(base), 0)
         for row in (trial, restored):
             np.testing.assert_array_equal(row.tokens, base.tokens)
             np.testing.assert_array_equal(row.loss_weight, base.loss_weight)
-            np.testing.assert_array_equal(row.attn_mask.segment_ids[0], np.repeat(np.arange(4), 65_536))
+            np.testing.assert_array_equal(_ids(row), np.repeat(np.arange(4), 65_536))
+
+
+@pytest.mark.timeout(180)
+def test_delayed_switch_same_rows_and_targets_but_only_full_history_carries_gradients_past_cut():
+    def build(history):
+        step = train.pilot(
+            "d768",
+            phase="262k",
+            updates=8,
+            mix=train.LongMix(16.0),
+            from_fractional_65k=True,
+            attention=train.Attention.INHERIT,
+            history=history,
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return step.build_config(StepContext.for_fingerprint(step.runtime_args.keys(), step.deps))
+
+    full, cut = build(train.History.DOCUMENT), build(train.History.CHUNKS_65K)
+    for step in (full.data.mixture_start_step, full.stop_step - 1):
+        full_rows, cut_rows = _rows(full, step), _rows(cut, step)
+        for a, b in zip(full_rows, cut_rows, strict=True):
+            np.testing.assert_array_equal(a.tokens, b.tokens)
+            np.testing.assert_array_equal(a.loss_weight, b.loss_weight)
+            assert np.all(np.asarray(b.loss_weight)[65_535:-1:65_536] > 0)
+            np.testing.assert_array_equal(_ids(a), 0)
+            np.testing.assert_array_equal(_ids(b), np.repeat(np.arange(4), 65_536))
+
+    # Compress the real segment masks to the toy model's 16 positions and
+    # assign unique input IDs. Embedding gradients then identify each input.
+    with jax.set_mesh(compact_grug_mesh()):
+        cfg = dataclasses.replace(small_model(), log_scaling_n_floor=3, log_scaling_alpha=0.2, log_scaling_power=1.0)
+        model = Transformer.init(cfg, key=jax.random.key(63))
+        tokens = jnp.arange(16)[None, :]
+
+        def loss(embedding, ids):
+            network = eqx.tree_at(lambda m: m.token_embed, model, embedding)
+            mask = AttentionMask.causal().with_segment_ids(ids[None, :])
+            # Score only the first predictor after the boundary.
+            return network.next_token_loss(tokens, (tokens == 4).astype(jnp.float32), mask=mask)
+
+        grad = jax.jit(jax.grad(loss))
+        original = grad(model.token_embed, _ids(full_rows[0])[::16_384])
+        masked = grad(model.token_embed, _ids(cut_rows[0])[::16_384])
+    assert np.linalg.norm(original[:4]) > 0 and np.linalg.norm(masked[4]) > 0
+    np.testing.assert_array_equal(masked[:4], 0)
+    np.testing.assert_array_equal(original[5:], 0)
+    np.testing.assert_array_equal(masked[5:], 0)
 
 
 @pytest.mark.multidevice
@@ -152,8 +206,7 @@ def test_four_context_shards_cannot_carry_perturbed_tokens_past_cut():
         changed = tokens.at[:4].add(17)
         row = GrugLmExample.causal(tokens, segment_ids=jnp.zeros_like(tokens))
         split = split_history(row, width=4)
-        full_ids = row.attn_mask.segment_ids[0]
-        cut_ids = split.attn_mask.segment_ids[0]
+        full_ids, cut_ids = _ids(row), _ids(split)
         mask = AttentionMask.causal().with_segment_ids(jnp.stack((full_ids, full_ids, cut_ids, cut_ids)))
         batch = jnp.stack((tokens, changed, tokens, changed))
         logits = np.asarray(jax.jit(Transformer.logits)(model, batch, mask))
