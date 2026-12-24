@@ -1,3 +1,6 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
 """Read a small set of public W&B summary fields into local JSON pages."""
 
 import argparse
@@ -8,10 +11,27 @@ from pathlib import Path
 import requests
 
 ENDPOINT = "https://api.wandb.ai/graphql"
-PROJECTS = ["marin_moe", "marin", "Hyperball", "amuse", "belay-wn", "speedrun",
-            "dial_moe", "delphi-midtraining", "curv-muon"]
-KEYS = ["_runtime", "_timestamp", "num_devices", "throughput/device_kind",
-        "throughput/total_tokens", "_step", "throughput/total_gflops", "parameter_count"]
+PROJECTS = [
+    "marin_moe",
+    "marin",
+    "Hyperball",
+    "amuse",
+    "belay-wn",
+    "speedrun",
+    "dial_moe",
+    "delphi-midtraining",
+    "curv-muon",
+]
+KEYS = [
+    "_runtime",
+    "_timestamp",
+    "num_devices",
+    "throughput/device_kind",
+    "throughput/total_tokens",
+    "_step",
+    "throughput/total_gflops",
+    "parameter_count",
+]
 FILTERS = {"created_at": {"$gte": "2026-01-01T00:00:00Z", "$lt": "2026-12-24T00:00:00Z"}}
 QUERY = """query Runs($project: String!, $keys:[String!], $filters: JSONString,
                      $after: String, $page: Int!) {
