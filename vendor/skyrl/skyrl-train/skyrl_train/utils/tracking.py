@@ -16,6 +16,7 @@
 # limitations under the License.
 
 import dataclasses
+import time
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -325,6 +326,7 @@ class _RecordsAdapter:
         )
 
     def log(self, data: dict[str, Any], step: int) -> None:
+        started = time.perf_counter()
         rows = []
         for name, value in data.items():
             if name in METRIC_METADATA_KEYS:
@@ -335,8 +337,20 @@ class _RecordsAdapter:
                     raise ValueError(f"Metric metadata {name} differs from the active execution")
                 continue
             rows.append(MetricRow(attempt_id=self.attempt_id, step=step, name=name, value=float(value)).model_dump())
+        prepared = time.perf_counter()
         self.metrics.extend(rows)
+        buffered = time.perf_counter()
         self.store.flush()
+        flushed = time.perf_counter()
+        logger.info(
+            "FineStore metrics step={} train={} rows={} prepare_seconds={:.4f} extend_seconds={:.4f} flush_seconds={:.4f}",
+            step,
+            "timing/step" in data,
+            len(rows),
+            prepared - started,
+            buffered - prepared,
+            flushed - buffered,
+        )
 
     def finish(self) -> None:
         self.store.close()

@@ -1685,3 +1685,52 @@ The [first comparison on 48 briefs](https://github.com/marin-community/marin-log
 2. To the combined prompt add a final check. Compare a generic check for errors against a specific check to remove the old room name. Report gains and losses on the full endpoint, old room mentions, missing facts, word count and cutoffs.
 
 Evaluate the release and both Format draws. Pair responses by event within topic. Score the first response only. Count every cap as a failure. A decrease in mentions can reflect more cutoffs, so retain the number of normal stops as well. This tests whether the model can use a hint that a caller could supply without knowing the correct answer.
+
+## 2026-12-24 Paragraphs helped both Format draws on new events
+
+On [the second set of 48 events](https://github.com/marin-community/marin-logbooks/blob/da9be6a6b94e0b3625df39af4683c85533622e38/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-does-a-word-target-or-a-paragraph-suggestion-help-more), suggesting four paragraphs improved both trained models' ability to write a long notice. Giving a higher word target also helped the trained models. It hurt the release, which hit its generation cap on ten more events.
+
+All 864 first replies passed the collection and rescoring checks. Each cell counts passes out of 48 with the number of normal stops in parentheses. A pass requires a normal stop, at least 300 whitespace-delimited words, the requested day, new room and code, and no mention of the old room. The outline and 400-word target were suggestions. Both final checks in the last two rows accompany both suggestions.
+
+| Request | Release | Format | Format repeat |
+| --- | ---: | ---: | ---: |
+| Minimum only | 36 (36) | 28 (46) | 21 (47) |
+| Four paragraphs | 34 (35) | 40 (48) | 39 (48) |
+| Aim for 400 words | 26 (26) | 38 (47) | 30 (46) |
+| Both suggestions | 29 (29) | 32 (48) | 39 (46) |
+| Add a generic final check | 29 (30) | 34 (48) | 36 (45) |
+| Add a check to remove the old room | 28 (29) | 44 (48) | 41 (46) |
+
+* The primary comparison added only the word target. Release gained 6 cases and lost 16, all on changes in stopping. Format gained 15 and lost 5. The repeat gained 17 and lost 8. Paired 95% intervals in percentage points were −37.5 to −4.2, +6.25 to +37.5 and 0 to +35.4. We resampled events within each topic 2,000 times. This measures case uncertainty for these draws. It does not capture variation across training runs.
+* Four paragraphs alone gained 18 and lost 6 on Format, then gained 22 and lost 4 on the repeat. The corresponding intervals were +6.25 to +41.7 and +22.9 to +52.1 points. Adding the target to this request cost 8 net passes on Format and broke even on the repeat. There is little reason to stack both suggestions by default.
+* Replacing the generic check with the specific reminder gained 11 and lost 1 on Format. Nine wins and the single loss came from responses crossing the word minimum. Only two wins removed a failing room reference. The repeat gained 10 and lost 5, including four wins and one loss on the literal checks alone. Intervals were +10.4 to +33.3 and −4.2 to +25 points. These are secondary comparisons with no multiplicity adjustment.
+* Review of all 26 old-room matches in normally stopped replies found historical references in each one. None directed attendees to that room. They still violate the explicit omission. The last 240 characters of the first two passes in event order for each model and cue showed no obvious padding in 36 endings. Some added logistics and contact details absent from the brief. The score alone cannot establish factual writing quality.
+* The release used 1,792,773 generated tokens, Format 1,014,314 and the repeat 1,087,939. All three batch endpoints finished successfully. The [runner and score definition](../../experiments/post_training/capabilities172/notice_planning.py) are pinned with the plan. The local SHA-256 manifest for these replies hashes to `eaf965fd96601481fca3debab3070c5b3069d2aa18cb1ec4bb77339e92c4b371`.
+
+Use the paragraph suggestion as a diagnostic of whether the model can produce enough text. Keep an unassisted comparison and score omitted details separately. For a simulated customer a passing word count cannot compensate for disclosing a detail the role must withhold.
+
+## 2026-12-24 Most of the remaining delay falls after the step timer
+
+The [40-GPU Format run](https://github.com/marin-community/marin-logbooks/blob/da9be6a6b94e0b3625df39af4683c85533622e38/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-reno-saved-and-exported-format-on-the-original-40-gpu-layout) took 924.0 seconds in Reno versus 786.2 in East through update 24. Start the clock when initial evaluation finishes. End it when the trainer reports step 24 complete, before checkpointing. Adding the 24 reported step times alone gives 759.4 and 750.8 seconds and misses most of the regional difference.
+
+| Format in seconds | East, original writer | Reno, grouped writes |
+| --- | ---: | ---: |
+| Step timers | 750.84 | 759.39 |
+| Of which waiting for groups | 161.9 | 166.0 |
+| Of which evaluation | 224.8 | 240.9 |
+| Of which policy training | 252.0 | 242.6 |
+| Printed training metrics to completed step | 34.88 | 163.04 |
+| Of which before the metric file timestamp | 18.13 | 74.31 |
+| Of which after the file timestamp | 16.75 | 88.72 |
+| Remaining time between intervals | 0.52 | 1.53 |
+| Elapsed | 786.24 | 923.96 |
+
+The [trainer](../../vendor/skyrl/skyrl-train/skyrl_train/trainer.py) stops its timer before printing the training metrics. It then runs the trackers and the log callbacks synchronously before printing step completion. That interval accounts for 128.16 of the 137.72 extra seconds. The median interval rose from 0.72 to 4.12 seconds. The [records adapter](../../vendor/skyrl/skyrl-train/skyrl_train/utils/tracking.py) flushes the table on every call. [FineStore](../../lib/finestore/src/finestore/store.py) writes the data before it commits the manifest. The object timestamps split the interval approximately. They use a separate clock and do not measure the commit directly. Multiple writers share the same task in the retry logs, so those counts cannot isolate the trainer.
+
+To reproduce, select attempt 0 in each child log. Match `Finished: 'eval_before_train'`, `Rollout batch started:`, `WANDB_MIRROR kind=train` and `Training step completed:` by step. Use the embedded UTC times with milliseconds. For each step use the original generation-zero metric object in `run-records` whose rows match the attempt, step and metric `timing/step`. Sum the intervals before and after its last-modified timestamp separately. All 48 timestamps fall between the corresponding mirror and completion lines.
+
+For [the original Switch comparison](https://github.com/marin-community/marin-logbooks/blob/9b3d42175322818d8829d50f475d12ceff2bd206/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-most-of-the-first-reno-batch-delay-came-before-the-last-archive-file) the logged gap was 271 versus 64 seconds through 24, a small part of a much larger delay. On Format, time from the last reply in the first batch to delivery was 30.56 seconds in Reno across 19 files and 23.70 seconds in East across 128 files. The four Reno writers stored 32 groups each. All 3,200 consumed groups match the native records, each has four trajectories and none was masked. The runs used identical Format input bytes. Region, writer, load and sampled replies all vary. Rerun Switch with grouped writes before treating the difference between recipes as an effect of grouping.
+
+### Direct measurement on the next run
+
+Time the records adapter's validation, table extension and flush separately without changing delivery or retries. Check how much of the printed-metrics interval these calls explain, including the slowest steps. The SkyRL tracking and archive suites passed all 24 CPU tests. A local round trip recovered the two training values and one evaluation value, rejected mismatched metadata and emitted a timing record only for each successful call.
