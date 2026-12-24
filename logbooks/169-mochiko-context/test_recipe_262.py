@@ -5,8 +5,10 @@ import json
 import math
 from dataclasses import asdict
 
+import numpy as np
 import pytest
 
+from . import contraction
 from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .direct_transfer import Panel
 from .interpolate import Endpoint
@@ -36,7 +38,7 @@ def _archive(root, group, origin, target, *, mean=False):
         templates[tag] = rows
         panels[tag] = Panel(corpus, rows[0]["dataset_hash"])
 
-    def save(branch="ih", t=target, *, shock=0.0, replacement=None):
+    def save(branch="ih", t=target, *, shock=0.0, replacement=None, offset=2.0):
         end = SAVES.index(t) + 1
         sources = []
         for u in SAVES[end - (4 if mean else 1) : end]:
@@ -54,7 +56,7 @@ def _archive(root, group, origin, target, *, mean=False):
                 for row in reversed(rows) if branch == "ih" else rows:
                     weight = (1 if row["uid"] == "a" else 3) * (1 if row["source"] == "book" else 2)
                     slope = {"4k": -2, "16k": 1, "64k": 2, "full": -1}.get(row["condition"], 10)
-                    x = math.log2(t / origin) + (2 if branch == "ih" else 0)
+                    x = math.log2(t / origin) + (offset if branch == "ih" else 0)
                     loss = 0.7 + 0.0001 * weight * slope * x
                     if row["condition"] == "full":
                         loss += shock
@@ -157,3 +159,30 @@ def test_overlap_is_paired_and_exclusion_follows_validation(tmp_path):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     with pytest.raises(ValueError, match="Different evaluation inputs"):
         fit(tmp_path, panels, 128, 512, exclude_overlap=skip, verify=True)
+
+
+def test_contraction_forecasts_diminishing_handoff_difference_without_the_staged_target(tmp_path):
+    panels, save = _archive(tmp_path, "fresh", 512, 1024, mean=True)
+    for step, offset in ((128, 2.0), (256, 1.0), (512, 0.5)):
+        save("dir", step)
+        save("ih", step, offset=offset)
+    frozen = contraction.fit(tmp_path, panels, 512, 1024)
+    assert frozen.retention.value == pytest.approx(0.5)
+    assert frozen.forecast["book_code"]["fitted"]["G64"].value == pytest.approx(0.00140625)
+    save("ih", 1024, offset=0.25)
+    result = contraction.fit(tmp_path, panels, 512, 1024, verify=True)
+    assert frozen.forecast == result.forecast
+    assert result.verification["code"].methods["fitted"].max_error.high < 2e-15
+    assert result.minus_transfer["book_code"]["fitted"].value == pytest.approx(-0.00028125)
+    json.dumps(asdict(result), allow_nan=False)
+
+
+def test_retention_pools_sources_and_fits_each_resample_without_counting_gain_twice():
+    # In the first draw one domain halves an initial 2-unit short loss.
+    # The other holds a 1-unit full loss. The remaining draws reverse or grow.
+    x = np.zeros((3, 2, 4, 5))
+    x[:, 0, 0, 0] = [2, 1, 0.5]
+    x[:, 1, 0, 3:] = [1, -1]
+    x[:, 0, 1, 0] = [1, -1, 1]
+    x[:, 1, 2, 0] = [1, 2, 3]
+    np.testing.assert_allclose(contraction.retention(x), [4.5 / 7, 0, 1, 0], rtol=1e-14, atol=0)

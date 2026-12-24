@@ -88,27 +88,28 @@ def _identity(path: Path, branch: str, window: tuple[int, ...], manifests: dict[
     return identity
 
 
-def fit(
+@dataclass(frozen=True)
+class Trajectories:
+    windows: dict[int, tuple[int, ...]]
+    checkpoints: dict[str, dict[int, str]]
+    documents: dict[str, int]
+    draws: dict[str, dict[str, dict[int, np.ndarray]]]
+
+
+def trajectories(
     root: Path,
     panels: dict[str, Panel],
-    origin: int,
-    target: int,
+    steps: dict[str, tuple[int, ...]],
     *,
-    mean: bool = False,
-    verify: bool = False,
-    exclude_overlap: str | None = None,
-) -> Result:
-    """Transfer one observed direct change while keeping the staged outcome sealed."""
-    if origin not in ORIGINS or target not in LONG_TARGETS or target <= origin:
-        raise ValueError("Choose a registered origin and a later target")
+    mean: bool,
+    exclude_overlap: str | None,
+) -> Trajectories:
+    """Match all requested direct and staged saves on a shared bootstrap of each source."""
     if not any(panels.keys() == set(GROUPS[group]) for group in PANELS_USED):
         raise ValueError("Select a complete cross or fresh panel")
     if "project262" not in panels and (exclude_overlap is not None or not mean):
         raise ValueError("Raw scores and overlap exclusion require cross")
-    # At mean origin 128 a three-point fit would require a nonexistent u32 mean.
-    prefix = (origin,) if mean and origin == 128 else (origin // 4, origin // 2, origin)
-    steps = {"direct": (origin, target), "staged": (*prefix, target) if verify else prefix}
-    windows = {t: WINDOWS[SIZE, t] if mean else (t,) for t in (*prefix, target)}
+    windows = {t: WINDOWS[SIZE, t] if mean else (t,) for updates in steps.values() for t in updates}
     reference, checkpoints, manifests, documents = {}, {}, {}, {}
     draws: dict[str, dict[str, dict[int, np.ndarray]]] = {}
     for branch, updates in steps.items():
@@ -145,9 +146,29 @@ def fit(
                 values = np.column_stack([views[m] for m in METRICS])
                 draws.setdefault(source, {}).setdefault(branch, {})[step] = values
 
+    return Trajectories(windows, checkpoints, documents, draws)
+
+
+def fit(
+    root: Path,
+    panels: dict[str, Panel],
+    origin: int,
+    target: int,
+    *,
+    mean: bool = False,
+    verify: bool = False,
+    exclude_overlap: str | None = None,
+) -> Result:
+    """Transfer one observed direct change while keeping the staged outcome sealed."""
+    if origin not in ORIGINS or target not in LONG_TARGETS or target <= origin:
+        raise ValueError("Choose a registered origin and a later target")
+    # At mean origin 128 a three-point fit would require a nonexistent u32 mean.
+    prefix = (origin,) if mean and origin == 128 else (origin // 4, origin // 2, origin)
+    steps = {"direct": (origin, target), "staged": (*prefix, target) if verify else prefix}
+    data = trajectories(root, panels, steps, mean=mean, exclude_overlap=exclude_overlap)
     forecast, verification = {}, {}
-    for source, data in draws.items():
-        direct, staged = data["direct"], data["staged"]
+    for source, views in data.draws.items():
+        direct, staged = views["direct"], views["staged"]
         offset = staged[origin] - direct[origin]
         predictions = {
             "transfer": direct[target] + offset,
@@ -162,7 +183,17 @@ def fit(
             verification[source] = _verify(predictions, staged[target])
     hashes = {tag: panel.sha256 for tag, panel in panels.items()}
     return Result(
-        origin, target, mean, prefix, windows, checkpoints, hashes, documents, exclude_overlap, forecast, verification
+        origin,
+        target,
+        mean,
+        prefix,
+        data.windows,
+        data.checkpoints,
+        hashes,
+        data.documents,
+        exclude_overlap,
+        forecast,
+        verification,
     )
 
 

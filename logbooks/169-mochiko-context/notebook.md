@@ -2426,3 +2426,17 @@ Using the [early clocks](https://github.com/marin-community/marin-logbooks/blob/
 **Gradient audit.** Eight batches passed the [preflight](https://github.com/marin-community/marin-logbooks/blob/4d96f8826f/logbooks/169-mochiko-context/notebook.md#2026-12-24-1910-utc---increase-the-gradient-from-distant-attention) with no expert drops or auxiliary loss. The norm ratio of differential to late was .497 over the eight batches, ranging from .422 to .606 individually. Both 64-update treatments are running.
 
 **Second speed repeat.** For D1024 seed 262146, full took 2,678.972 s and 11.660 H100 hours. One cut in seven took 2,555.708 s and 11.063 hours. Elapsed ratio 1.048×, allocated ratio 1.054×. Quality verification is pending.
+
+### 2026-12-24 19:39 UTC - Do the two handoffs converge?
+
+[Transferring the entire 512 offset](https://github.com/marin-community/marin-logbooks/blob/205720444004808ef5090b0851af077e42f6ae15/logbooks/169-mochiko-context/notebook.md#2026-12-24-1928-utc---how-fast-is-a-different-handoff-at-the-same-quality) predicts no passing staged stop. At 1,833 the worst per-source cost vs terminal direct would be .001477 on 159, .001235 on 192. Only .6% / 1.9% of paired draws meet all requirements. Direct passes on 159 at 1,833. The boost passes on both at 1,833. Neither passes earlier on both. Hashes start `24213a21ea9cafd1`, `348e8914b0fb4a3d` excluding overlap, `9d11cf6a7a667eac` on 192.
+
+A new challenger fits one contraction factor ρ in [0,1]. At 128, 256 and 512 define D as the vector of staged minus direct losses at 4K, 16K, 64K and full, separately for book and code. Minimize the sum of squared errors predicting D at the next doubling as ρ D. Predict staged as direct at the target plus the latest D times ρ to the number of doublings between the two geometric mean save steps. G64 follows by subtraction. Fit anew on each paired draw and each panel. This tests convergence across recipes, conditional on knowing the direct trajectory. Overlapping weight means can cause apparent persistence.
+
+Run `contraction --panel cross --origin 512 --target 1024` and at 1,833, with overlap exclusion as sensitivity and separately on fresh. Then use `--verify`, repeat at origin 1,024. Compare maximum absolute error across five pooled measures including G64 with carrying D unchanged. Report fixed inverse-root decay, half offset, direct and holding the last staged value. Keep the existing forecasts. The 17 tests including time-decaying synthetic differences, scoped lint and Pyrefly passed.
+
+**Two chunks.** The earlier forecast at D768 predicted .670837 / .018630 on 159, observed .670822 / .018625. On 192 it predicted .666403 / .016244, observed .666384 / .016300. Paired pass rates of 97.1% and 91.7% accompany the 1.073× elapsed ratio at this width.
+
+**Endpoint mechanism.** On 159 the D2048 global blend reduces the benefit of the true distant prefix by .000402 [.000075,.000722] compared with ordinary averaging. Changing the target to the earlier continuation passed the CPU checks for both tokenizers across all 351 documents. All 351 target hashes are unique and disjoint from the original target hashes.
+
+**Attention cues.** Both treatments saw 79,865 targets across 664 rows with no expert drops in 64 steps. Their respective sampled retrieval accuracies against their own labels were 82.82% and 77.64%. The true position had 61.89% next-token agreement, shifted .75% and the first random negative 1.47%. Training took 813.31 s and 818.46 s. Transfer to ordinary text is the test.
