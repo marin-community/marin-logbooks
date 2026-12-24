@@ -2184,3 +2184,20 @@ Under the [registered argument-byte weighting](https://github.com/marin-communit
 On the 1,173 eligible calls, weighting each repository equally gives .011533 vs .010497 gain. Excluding the largest repository leaves 536 calls and .011821 vs .016144. For the 497 calls with at least 98,304 tokens of common history the gain is .008962 vs .018020, with just five repositories. Differences by weighting matter even before testing the extension.
 
 **MRCR width.** Use `mrcr_width --corpus PANEL --recipient d2048 --anchor parent`, then `progress` and `staged`. Add `--verify` only for the final observation. Repeat the first two at D1024 and D1536 as diagnostics. All 19 focused CPU tests passed. This checks the paired manifest and counts, including 4K and full answer losses, with the registered physical sources of each four-save mean.
+
+### 2026-12-24 17:31 UTC - D2048 endpoint predictions from 7% of the budget
+
+Add mean changes from the three smaller widths as in the [7% transfer](https://github.com/marin-community/marin-logbooks/blob/146114d03a33a3b41828de25fa501c27f1995f94/logbooks/169-mochiko-context/notebook.md#2026-12-24-1648-utc---how-much-can-7-of-the-extension-tell-us). The model to forecast is the four-save mean ending at 1,833. Use no later D2048 observations in this fit. The raw terminal measurement is known.
+
+| Documents | Handoff | Full BPB at 128 | G64 at 128 | Forecast full | Forecast G64 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 159 | Direct | .471377 | .017586 | .468411 | .018890 |
+| 159 | Staged | .472140 | .016865 | .469175 | .018169 |
+| 192 | Direct | .459866 | .014517 | .456978 | .015777 |
+| 192 | Staged | .460848 | .013836 | .457960 | .015096 |
+
+SHA-256 in row order begins `1e308e62dd6ce3cc`, `32b45f253f1f1eb3`, `d141f62745cfed6a` and `71ebfc9345b7fd57`. Direct on 159 after overlap exclusion predicts .468863 / .019072.
+
+**D1536 training speed.** Three full batches in four over 754 updates give 1.127× elapsed vs 1.134× forecast. The 1.057× ratio including the 65K parent assumes quality holds. On 159 full/G64 is .524463/.017640 vs .524066/.018022 predicted. The .000527 cost in aggregate full BPB fails the .0005 test, with just 8.8% of paired resamples passing all per-source checks. On 192 full/G64 is .512369/.015126. The point estimates pass there with 66.6% of draws. The same schedule misses on one panel at every width measured so far.
+
+Apply the [cost rule](https://github.com/marin-community/marin-logbooks/blob/709dd9c9faa8e3fd5a5bd6edcc664b3474e3a4e9/logbooks/169-mochiko-context/notebook.md#2026-12-24-1510-utc---adjust-the-cut-schedule-to-the-measured-loss-budget). Cut one batch in nine at D1536, 84 of 754. Predict 9,878 s / 87.244 H100 hours, 1.053× by both clocks. Forecast .524170/.017880 on 159 and .512188/.015281 on 192. Predicted joint pass rates are 96.4% and 100% on resampled documents, conditional on one shuffle and the assumed proportional scaling. SHA-256 `2ca48dbf96ea28205609c715695b384b2f7226eb6d7801e4a2ddff9f4fa4ba31`.
