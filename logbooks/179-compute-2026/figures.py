@@ -28,7 +28,7 @@ def monthly(folder: Path) -> None:
     with (folder / "months.csv").open() as src:
         rows = [r for r in csv.DictReader(src) if r["months"] != "Total"]
     fig = canvas(
-        "When Marin’s public training runs used each device",
+        "Where Marin’s public runs used accelerator time",
         "Estimated device-hours, in thousands. Each row has its own scale. December ends on the 23rd.",
         7.2,
     )

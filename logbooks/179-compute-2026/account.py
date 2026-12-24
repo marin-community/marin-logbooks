@@ -48,6 +48,8 @@ HARDWARE = {
 
 def purpose(project: str, name: str, display: str) -> str:
     """Ordered attribution. The exact production list takes precedence over keyword matches."""
+    if project == "dial_moe" and name.startswith("moe_1e23_d5120_bs2048_"):
+        return "Spring MoE"
     if project == "marin_moe":
         if name in MOCHI:
             return "Mochi main"
@@ -56,7 +58,7 @@ def purpose(project: str, name: str, display: str) -> str:
         if name.startswith("hero-lce") or (name.startswith("moe_67b") and ("cooldown" in name or "ctxext" in name)):
             return "Context and cooldown"
     s = (display or name).lower().removeprefix("(done) ")
-    if re.search(r"lmeval|eval[-_]logprobs|^eval[-_]|[-_]eval$", s):
+    if re.search(r"lmeval|_eval_cap|eval[-_]logprobs|^eval[-_]|[-_]eval$", s):
         return "Evaluation"
     if re.search(
         r"^e3956|hq-distill|^exp(2199|2262|2339|3490|3897|4307|4420)|(^|[-_])(sft|ot3|ot4|openthoughts|opd|rlvr|rl|dpo|grpo)([-_]|$)",
@@ -66,27 +68,27 @@ def purpose(project: str, name: str, display: str) -> str:
     if project == "delphi-midtraining":
         return "Mid-training"
     if re.search(
-        r"olmix|regmix|data_mixture|^harrier-(bo|18t)|[-_]mix(prior|ture|25|[-_])|[-_]old-mix|[-_]semantic-pi|^mixing[-_]",
+        r"olmix|regmix|data_mixture|/dm/|^harrier-(bo|18t)|[-_]mix(prior|ture|25|[-_])|[-_]old-mix|[-_]semantic-pi|^mixing[-_]",
         s,
     ):
         return "Mixture"
     if re.search(r"^dq-iso-warc|^curation[-_]|^dbelay-|^data-belay", s):
         return "Data selection"
-    if re.search(r"ladder|scaling[-_]|^isof|^iso-|^mega-sweep|^ref-sweep-moe|^delphi-.*-iso-", s) or project in {
+    if re.search(r"ladder|scaling[-_]|^isof|^iso-|^mega-sweep|^ref-sweep-(moe|qwen3)|^delphi-.*-iso-", s) or project in {
         "optimizer-scaling",
         "Lr_datasize",
         "BatchSize",
     }:
         return "Scaling"
     if re.search(
-        r"^moe_67b|^soak|profil|^canary|^smoke|[-_]mfu|^ra2a|^cudagraph|microbench|^hero-1f1b|^mhep-hero|^moe-hero|[-_]throughput",
+        r"^moe_67b|^moe_1e23_apr10|^soak|profil|^canary|^smoke|[-_]mfu|^ra2a|^cudagraph|microbench|^hero-1f1b|^mhep-hero|^moe-hero|[-_]throughput",
         s,
     ):
         return "Systems and launch tests"
-    if project in {"dial_moe", "curv-muon", "MuonHT", "Switch-Optimizer", "belay-wn"}:
+    if project in {"dial_moe", "Hyperball", "amuse", "SSO", "MuonHT", "Switch-Optimizer", "belay-wn"}:
         return "Model and optimizer"
     if re.search(
-        r"^gb200-d|^qb-abl|^hero-dense-opt|^mhep-d|^nest-moe|^qwen3_.*_muon|^mvb-|^belay-|^lc1-|^aug-|^aug2-|^swarm|^grug-|^june_prep|^moe_may|^chunked_perf|^mhep-abl|^qb8033|^mochiko-|^olmoe|^muon|^hacktx|^sparsity|^klsoaph|^soap",
+        r"^gb200-d|^qb-abl|^hero-dense-opt|^mhep-d|^nest-moe|^qwen3_.*_(muon|prism)|^mvb-|^belay-|^lc1-|^aug-|^aug2-|^swarm|^grug-|^june_prep|^moe_may|^chunked_perf|^mhep-abl|^qb8033|^mochiko-|^olmoe|^muon|^hacktx|^sparsity|^klsoaph|^soap",
         s,
     ):
         return "Model and optimizer"
