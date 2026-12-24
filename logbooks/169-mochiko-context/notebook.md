@@ -1766,3 +1766,27 @@ For the treatment, multiply the full cross entropy by (1 + 2g) / 1.04. Fix the d
 The three-in-four D768 run on 192 has .000470 full loss cost and .000417 G64 cost vs .000531 and .000449 predicted. The midpoint with every-other-batch training predicted .000459 and .000375. Both sources pass by point estimates. Books lose .000498 G64, leaving about .000002 margin. Only 22.8% of paired document draws clear every check, down from 88.6% on 159 for the same model. Do not rely on the observed 1.214× elapsed saving without checking uncertainty. Repeat at D1024.
 
 On 108 real OpenAI MRCR targets the D2048 direct mean at 256 scores 1.040712 answer PPL, .011939 full BPB vs .011976 at 128. The change −.000036 [−.000155,+.000075] is consistent with no improvement. The level on 4K is .415275 BPB. For 512 fit y against log steps using the last three means, giving mean(y) + y[256] − y[64]. Expect .011926 full, .415489 on 4K, .403563 gain and 1.040665 full answer perplexity. Pool answer losses by bytes first and use the fixed Marin byte/token ratio to recover perplexity. SHA-256 `304d24a823ed984f43dac8ed26dbbbc5b3d3f92b5e236cec976a78759d1b2bd0`. Compare with holding 256. This series is easiest to predict where the curve barely moves.
+
+### 2026-12-24 13:34 UTC - Three weight means predict the fourth more closely
+
+D2048 direct 262K. Using the [earlier prediction](https://github.com/marin-community/marin-logbooks/blob/dcece640534f8ca41975afdb3db2c42a626f3b4c/logbooks/169-mochiko-context/notebook.md#2026-12-24-1304-utc---a-second-prediction-and-forecasts-for-the-weight-means), fit log steps on the four-save weight means ending at 64, 128 and 256. At 512, the worst absolute error across 4K, 16K, 64K, full and G64 is .000496 on 159 vs .000847 for holding. It is .000512 after excluding one project. On 192 it is .000329 vs .000366 for holding. Inverse root gets .000269 on 192.
+
+| Documents | Full forecast | Measured | G64 forecast | Measured | Full improvement vs 65K | G64 gap to Qwen closed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 159 | .470710 | .470214 | .018385 | .018585 | .003002 [.002299,.003745] | 25.8% [18.5,36.3] |
+| 192 | .459271 | .459396 | .015361 | .015033 | .002165 [.001513,.002826] | 20.0% [14.0,27.3] |
+
+The 64K loss improves by .000199 and .000192 respectively. On code the 16K loss rises .000560 and .000851. All quality conditions together hold in 13.3% and 7.0% of paired document draws. At 1024 the next log fits predict full/G64 .469721/.019095 and .459182/.015331. SHA-256 `a89e725a1670625ba7888b64ee8fcb75d5fb916fc977c6d0a3948cba8d113f9b` and `1a4d89ae35333e354ade02d8193965efcb3305724fec360ff9c1293fb460112e`.
+
+**Transfer across parents.** Test whether the change in the direct run predicts the change from the staged handoff. Use `recipe_262 --panel cross --origin 128 --target 256 --mean`. Also run 512 and both targets on fresh. Repeat on cross without the overlapping project, and on raw cross without `--mean`. Only `--verify` reads the staged target. Full transfer adds the observed change in the direct run to the staged starting point. Compare with carrying half or none of the initial difference, holding the latest staged value and, when available, extrapolating staged saves alone. This requires direct scores at the target. Ten synthetic tests passed.
+
+| Staged mean | 256 full | 256 G64 | 512 full | 512 G64 |
+| --- | ---: | ---: | ---: | ---: |
+| 159 | .471824 | .017398 | .470978 | .017864 |
+| 192 | .460678 | .014217 | .460378 | .014352 |
+
+SHA-256 for 159, 256 and 512 in order, `dfaa92c1d880aaebe7f187348282af77e3f8e90427c324f0d4143f800d816ad2` and `e669d05770691e3bd6b784beb11b7de73546390631008b68334164fca06c8e3e`.
+
+**Moving mentions.** At D1536 placing an earlier mention outside 64K vs placing it within changes full by −.000040 and G64 by +.000065. Relative to the untouched stream these are −.000109 and +.000215. Benefit from the correct prefix changes −.000065 [−.000272,+.000129] vs near. Dropping the overlap gives −.000035 [−.000238,+.000159]. Deprioritize this recipe.
+
+**Evidence audit.** The first D1024 GPU test failed before the first update. An unplaced zero auxiliary loss let donation reuse device router buffers for same-shaped pinned optimizer output. Specifying replicated placement restores correct memory kinds in a minimal eight-device CPU reproduction. Retry the unchanged plan with this fix. No training checkpoint was written by the failed job.

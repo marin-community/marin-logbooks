@@ -135,7 +135,9 @@ class EvidenceObjective:
                 )
         stats["eligible_fraction"] = stats["plain_mass"] / denominator
         if self.mode == Evidence.AUDIT:
-            return jnp.zeros((), jnp.float32), stats
+            # One unplaced result disables JAX's memory-kind checks for all donated buffers.
+            # Keep device QB betas from aliasing a same-shaped pinned optimizer output.
+            return reshard(jnp.zeros((), jnp.float32), P()), stats
 
         gate = gates.current if self.mode == Evidence.CURRENT else gates.delayed
         delta = weights * (self.strength / normalizer) * (gate - self.prior)

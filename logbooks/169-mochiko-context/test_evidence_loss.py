@@ -26,6 +26,25 @@ TEST = EvidenceObjective(Evidence.AUDIT, width=16, min_full=24, min_cut=10, look
 
 
 @pytest.mark.multidevice
+def test_audit_keeps_donated_qb_betas_separate_from_pinned_router_moment():
+    # The D1024 step returns an offloaded Adam moment before identically shaped device QB betas.
+    def step(betas, weights):
+        audit = TEST.terms(weights, weights, weights, weights > 0)
+        moment = grug._tree_to_memory_kind(betas + 1, "pinned_host")
+        return moment, betas * 2, audit
+
+    with use_cpu_devices(8), jax.set_mesh(mesh := compact_grug_mesh(context_axis_size=8)):
+        betas = jax.device_put(np.full((12, 384), 3.0, np.float32), NamedSharding(mesh, P()))
+        weights = jax.device_put(np.ones((8, 64), np.float32), NamedSharding(mesh, P(_BATCH_AXES)))
+        moment, updated, (loss, _) = jax.jit(step, donate_argnums=(0,))(betas, weights)
+        assert moment.sharding.memory_kind == "pinned_host"
+        assert updated.sharding.memory_kind == "device"
+        np.testing.assert_array_equal(moment, 4)
+        np.testing.assert_array_equal(updated, 6)
+        assert loss == 0
+
+
+@pytest.mark.multidevice
 @pytest.mark.timeout(300)
 def test_real_grug_step_keeps_audit_gradient_and_original_router_updates_on_cp8():
     config = replace(
