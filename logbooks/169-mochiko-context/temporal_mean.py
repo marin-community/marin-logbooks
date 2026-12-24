@@ -64,6 +64,7 @@ from .chunk_boundary import (
 from .direct_262 import DIRECT_END, LONG_TARGETS, PILOTS, STAGED_END
 from .direct_262 import SAVES as DIRECT_SAVES
 from .displacement import MOVE_PILOTS
+from .history_view import HISTORY_PILOTS
 from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
@@ -216,6 +217,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         or run in GLOBAL_PILOTS.values()
         or run in EVIDENCE_PILOTS.values()
         or run in TEACHER_PILOTS.values()
+        or run in HISTORY_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in MOVE_PILOTS.values()
         or run in TILE_PILOTS.values()

@@ -38,6 +38,7 @@ from .cooldown import Cooldown
 from .displacement import NearWindow
 from .displacement_audit import control_pilot
 from .distant import audit_prefix_mixture
+from .history_view import HISTORY_PILOTS, HISTORY_SMOKES
 from .long_pool import LongPoolDataConfig
 from .matched_continuation import MATCHED_PILOTS, offsets
 from .measure import parse_measure_args
@@ -871,6 +872,43 @@ def test_evidence_audit_has_fresh_shuffle_ordinary_optimizer_and_no_intermediate
     ).split()
     result = CliRunner().invoke(train.main, flags, catch_exceptions=False)
     assert result.exit_code == 0 and f"grug/{run.trainer.trainer.id}@2026.12.23" in result.output
+
+
+@pytest.mark.parametrize("size,seed,layer", [("d1024", 262145, 8), ("d1536", 262144, 12), ("d2048", 262144, 16)])
+def test_history_view_preserves_training_stream_and_native_checkpoint_config(size, seed, layer):
+    saves = train.PILOT_WINDOW if size == "d1024" else direct_262.SAVES[size]
+    original = _repeat_config(size, "full", seed, saves=saves)
+    for mode in train.View:
+        run = _repeat_config(size, "full", seed, history_view=mode)
+        trainer = run.trainer.trainer
+        assert trainer.id == HISTORY_PILOTS[size, mode]
+        assert run.trainer.auxiliary_loss == train.HistoryView(mode, layer)
+        assert trainer.load_checkpoint_path[-1] == original.trainer.trainer.load_checkpoint_path[-1]
+        assert run.trainer.data_seed == seed and trainer.seed == original.trainer.trainer.seed
+        assert run.model == original.model and run.data == original.data and run.optimizer == original.optimizer
+        assert run.model.report_capacity_overflow and not run.trainer.balance_attention_rows
+        start = train.DIRECT_65K[size][1]
+        assert run.stop_step == start + 64
+        assert trainer.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (8, 16, 32)]
+
+
+def test_history_view_smoke_is_disjoint_and_cannot_be_mixed_with_other_treatments():
+    for mode in train.View:
+        flags = (
+            f"--size d1024 --phase 262k --from-direct-65k --attention inherit --long-weight 16 --history-view {mode} "
+            "--version 2026.12.23 --wandb-mode offline --data-seed 262147 --updates 8"
+        ).split()
+        result = CliRunner().invoke(train.main, flags, catch_exceptions=False)
+        assert result.exit_code == 0 and f"grug/{HISTORY_SMOKES[mode]}@2026.12.23" in result.output
+    for seed, options in (
+        (262145, dict(saves=(8,))),
+        (262147, {}),
+        (262144, {}),
+        (262145, dict(full_history_period=2)),
+        (262145, dict(teacher_loss=train.TeacherObjective(train.Teacher.ALIGNED))),
+    ):
+        with pytest.raises(ValueError, match="--history-view"):
+            _repeat_config("d1024", "full", seed, history_view=train.View.FAR, **options)
 
 
 def test_teacher_excludes_evidence_weighting_and_unaudited_seeds():

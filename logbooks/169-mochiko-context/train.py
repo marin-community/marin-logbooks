@@ -51,6 +51,10 @@ For --evidence-loss audit or --teacher-loss audit use d1024 --data-seed 262147 -
 no intermediate saves. It runs the ordinary optimizer with auxiliary diagnostics.
 For current or delayed, or --teacher-loss aligned or randomized, use saves 8,
 16, 32 and 64 with --data-seed 262145 at d1024 and 262144 at d1536 or d2048.
+Use --history-view far or near with the same 64-update settings. For a
+training smoke test of either view, use d1024 --updates 8 --data-seed 262147
+without intermediate saves. Both smoke and pilot modify one global layer
+only during training. Evaluate all saves with ordinary inherited attention.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 Phase handoffs restart the shuffled cooldown stream. To compare with staying at 65K, use
 --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control.
@@ -205,6 +209,7 @@ from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_lo
 from .distant_choice import Choice, ChoiceObjective
 from .distill import Distill, DistillObjective
 from .evidence_loss import Evidence, EvidenceObjective
+from .history_view import HISTORY_SEEDS, HistoryView, View, run_history_view
 from .intact import Archive, IntactRows, with_intact_rows
 from .kv_expansion import GlobalKVExpansion
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
@@ -243,7 +248,7 @@ HANDOFF_DATA_SEED = 65_536
 DIRECT_262_SEED = LCE_262K.seq_len
 REPEAT_SEEDS = (DIRECT_262_SEED + 1, DIRECT_262_SEED + 2)
 EVIDENCE_AUDIT_SEED = DIRECT_262_SEED + 3
-EVIDENCE_SEEDS = {"d1024": REPEAT_SEEDS[0], "d1536": DIRECT_262_SEED, "d2048": DIRECT_262_SEED}
+EVIDENCE_SEEDS = HISTORY_SEEDS
 # A held-out anchor touches two query windows in the original d1024 stream.
 MOVE_SEEDS = {size: REPEAT_SEEDS[0] if size == "d1024" else DIRECT_262_SEED for size in DIRECT_65K}
 TILE_PILOTS = {
@@ -499,6 +504,7 @@ def pilot(
     choice: ChoiceObjective | None = None,
     evidence_loss: EvidenceObjective | None = None,
     teacher_loss: TeacherObjective | None = None,
+    history_view: View | None = None,
     step_diagnostic: bool = False,
     gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
@@ -856,12 +862,14 @@ def pilot(
         model = adjusted
         suffix += f"-cap{expert_capacity:g}".replace(".", "p")
         variant = (*variant, "expert_capacity", float(expert_capacity))
-    if evidence_loss is not None and teacher_loss is not None:
-        raise ValueError("--teacher-loss and --evidence-loss are mutually exclusive")
-    paired = teacher_loss or evidence_loss
+    if sum(x is not None for x in (teacher_loss, evidence_loss, history_view)) > 1:
+        raise ValueError("--teacher-loss, --evidence-loss and --history-view are mutually exclusive")
+    view = HistoryView.for_model(size, history_view, model) if history_view is not None else None
+    paired = view or teacher_loss or evidence_loss
     if paired is not None:
-        name = "teacher" if teacher_loss is not None else "evidence"
-        audit = paired.mode.value == "audit"
+        name = "view" if view is not None else "teacher" if teacher_loss is not None else "evidence"
+        flag = "history-view" if view is not None else f"{name}-loss"
+        audit = updates == 8 if view is not None else paired.mode.value == "audit"
         streams = {"d1024": EVIDENCE_AUDIT_SEED} if audit else EVIDENCE_SEEDS
         if (
             not from_direct_65k
@@ -882,12 +890,12 @@ def pilot(
             or (*sorted(at_update), updates) != ((8,) if audit else PILOT_WINDOW)
         ):
             raise ValueError(
-                f"--{name}-loss requires the direct 65K parent with ordinary rows and no other treatment. "
-                "Audit at d1024 for 8 updates with --data-seed 262147. For treatments, save at 8, 16, 32 "
+                f"--{flag} requires the direct 65K parent with ordinary rows and no other treatment. "
+                "Audit or smoke at d1024 for 8 updates with --data-seed 262147. For pilots, save at 8, 16, 32 "
                 "and 64 with seed 262145 at d1024 or 262144 at d1536 and d2048. Use GB200 only at d2048."
             )
         suffix += f"-{name}-{paired.mode}"
-        variant = (*variant, f"{name}_loss", paired)
+        variant = (*variant, flag.replace("-", "_"), paired)
     if distill is not None:
         if phase != "65k" or history != History.DOCUMENT or layout.rung.global_device_count != layout.batch_shards:
             raise ValueError("Paired distillation requires the 65K phase with document masks and CP1")
@@ -1073,7 +1081,7 @@ def pilot(
         ):
             raise ValueError(
                 "Paired --data-seed repeats, --history chunks65k, --full-history-period, --cut-history-period, "
-                "--long-pool-min at 262K, --evidence-loss, --teacher-loss, "
+                "--long-pool-min at 262K, --evidence-loss, --teacher-loss, --history-view, "
                 "--move-mention, --tile, --return-density, --from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
@@ -1175,7 +1183,7 @@ def pilot(
         keep = [{"every": start + offset, "until": start + offset} for offset in run.saves]
         execution = template.trainer
         if paired is not None and execution.balance_attention_rows:
-            raise ValueError("--evidence-loss and --teacher-loss require the original batch ordering")
+            raise ValueError("--evidence-loss, --teacher-loss and --history-view require the original batch ordering")
         trainer = execution.trainer
         if step_diagnostic:
             # Force one standalone loss/gradient computation on the real phase handoff batch.
@@ -1267,6 +1275,8 @@ def pilot(
 
     deps = (source, SAMPLE, kv_parent) if expansion is not None and run.previous is not None else (source, SAMPLE)
     handle = dataclasses.replace(stage, deps=deps, build_config=build_config)
+    if view is not None:
+        handle = dataclasses.replace(handle, run=run_history_view)
     click.echo(f"Start at {final_checkpoint_path(source.path(PUBLISHED_PREFIX), source_step)}")
     new_tokens = (stop_step - source_step) * schedule.tokens_per_step
     click.echo(f"Train {new_tokens:,} tokens and save under {handle.name}/{run.version}")
@@ -1395,6 +1405,11 @@ def pilot(
     "--teacher-loss",
     type=click.Choice([mode.value for mode in Teacher]),
     help="Direct 262K only. Audit or distill an aligned or randomized distant-passage contrast.",
+)
+@click.option(
+    "--history-view",
+    type=click.Choice([mode.value for mode in View]),
+    help="Direct 262K only. Match attention span in one global layer while changing which keys it reads.",
 )
 @click.option(
     "--router-bias",
@@ -1550,6 +1565,7 @@ def main(
     distant_choice: str | None,
     evidence_loss: str | None,
     teacher_loss: str | None,
+    history_view: str | None,
     step_diagnostic: bool,
     gram_product: str,
     accelerator: str,
@@ -1633,6 +1649,7 @@ def main(
         choice=ChoiceObjective(Choice(distant_choice)) if distant_choice else None,
         evidence_loss=EvidenceObjective(Evidence(evidence_loss)) if evidence_loss else None,
         teacher_loss=TeacherObjective(Teacher(teacher_loss)) if teacher_loss else None,
+        history_view=View(history_view) if history_view else None,
         step_diagnostic=step_diagnostic,
         gram_product=GramProduct(gram_product),
         accelerator=Accelerator(accelerator),

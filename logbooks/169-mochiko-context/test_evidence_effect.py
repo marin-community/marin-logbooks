@@ -10,6 +10,7 @@ import pytest
 from .corpus import Example
 from .direct_transfer import Panel
 from .evidence_effect import Objective, compare, main
+from .history_view import HISTORY_PILOTS
 from .interpolate import Endpoint
 from .long_agents import write_panel
 from .long_books import HISTORY_GRID
@@ -27,6 +28,8 @@ def _files(root, size="d1024", group="cross", *, swapped=False, objective=Object
     pilots = {"dirs262145" if size == "d1024" else "dir": repeat_pilot(size, seed, "full")}
     if objective == Objective.TEACHER:
         pilots.update({f"tch{arm}": TEACHER_PILOTS[size, arm] for arm in ("aligned", "randomized")})
+    elif objective == Objective.HISTORY:
+        pilots.update({f"view{arm}": HISTORY_PILOTS[size, arm] for arm in ("far", "near")})
     else:
         pilots.update({f"ev{arm}": EVIDENCE_PILOTS[size, arm] for arm in ("current", "delayed")})
     panels = {}
@@ -66,7 +69,7 @@ def _files(root, size="d1024", group="cross", *, swapped=False, objective=Object
                     for ex, i, j in docs:
                         for cap in (("swapped",) if prefix else HISTORY_GRID):
                             value = 1.0 - 0.0001 * (cap == "full" and not label.startswith("dir"))
-                            if label in ("evcurrent", "tchaligned"):
+                            if label in ("evcurrent", "tchaligned", "viewfar"):
                                 # Large opposite shocks cancel only when retaining the donor pairs.
                                 value += {
                                     "64k": 0.0001,
@@ -181,4 +184,18 @@ def test_teacher_comparison_rejects_improvement_explained_by_worse_swapped_loss(
     revised = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.TEACHER)
     assert revised.both_sources["mean"]["all"].passed
     assert revised.swapped["all"].outcomes["code"].treatment_minus_placebo["benefit"].value > 0.0005
+    assert not revised.primary_passed
+
+
+def test_history_comparison_requires_improvement_over_ordinary_and_equal_count_controls(tmp_path):
+    panels = _files(tmp_path, swapped=True, objective=Objective.HISTORY)
+    result = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.HISTORY)
+    assert result.primary_passed
+    changes = result.outcomes["book_code"]["mean"].changes
+    assert changes["far_minus_near"]["G64"].value == pytest.approx(0.001)
+    assert changes["far_minus_native"]["full"].value == pytest.approx(-0.001)
+    _shift(tmp_path / "cg169-project262-d1024-262x16dirs262145mean-u64-a.jsonl", "full", -0.002)
+    revised = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.HISTORY)
+    assert revised.both_sources["mean"]["far_minus_near"].passed
+    assert not revised.both_sources["mean"]["far_minus_native"].passed
     assert not revised.primary_passed

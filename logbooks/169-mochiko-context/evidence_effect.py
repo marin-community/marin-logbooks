@@ -1,12 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare two ways to learn from distant evidence at equal training tokens.
+"""Compare ways to learn from distant evidence at equal training tokens.
 
     uv run python -m logbooks.169-mochiko-context.evidence_effect --recipient d1024 --panel cross --swapped
 
-Use --objective teacher for aligned vs random teacher orientation, or the
-default weighting for current vs delayed evidence. Each uses the same native
+Use --objective teacher for aligned vs random teacher orientation, history
+for far vs near keys at one global layer, or weighting for current vs
+delayed evidence. Each uses the same native
 shuffle for its width. Use --exclude-overlap on cross for the project sensitivity. Re-run with
 --panel fresh for replication. Raw u64 is a sensitivity for the primary
 8/16/32/64 mean. On books and code separately require .0005 lower full
@@ -18,7 +19,7 @@ placebo. Report the complete point decision only when exchanges are supplied.
 Paired document intervals and whole exchange-block intervals condition on
 the trained runs. Their pass fractions use different resampling units.
 Pooled estimates average the two domains after byte weighting within each.
-Training costs including the second forward and projections need separate timing.
+Measure training costs separately for each objective.
 """
 
 import argparse
@@ -36,6 +37,7 @@ from .direct_transfer import Panel
 from .displacement_effect import Outcome, _exchange
 from .exchange_gap import BRIDGE_LIMIT, Block, _paired
 from .exchange_gap import _read as _read_exchange
+from .history_view import HISTORY_PILOTS
 from .horizon_262 import _summary
 from .matched_continuation import DIRECT_65K
 from .paired_control import Trajectory
@@ -52,6 +54,7 @@ from .train import EVIDENCE_SEEDS, PILOT_WINDOW
 class Objective(StrEnum):
     WEIGHTING = "weighting"
     TEACHER = "teacher"
+    HISTORY = "history"
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,7 @@ class Arms:
 TRIALS = {
     Objective.WEIGHTING: Arms("current", "delayed", "ev", EVIDENCE_PILOTS),
     Objective.TEACHER: Arms("aligned", "randomized", "tch", TEACHER_PILOTS),
+    Objective.HISTORY: Arms("far", "near", "view", HISTORY_PILOTS),
 }
 
 
