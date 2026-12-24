@@ -2264,3 +2264,18 @@ For the terminal mean alone the three-point log gain error beats matched progres
 **Endpoint weight blends.** On 159 / 192 at 1,833, moving one quarter back to the 65K parent predicts costs of .001150 / .000842 full BPB and .000889 / .000686 lost gain. Preserving global projections predicts .000260 / .000155 cost and unchanged gain. The latter passes in 53.8% / 54.5% of draws. SHA-256 begins `adbc07a3965160eb` and `13f74b47a8953f97`.
 
 **Synthetic preflight.** After removing passages with familiar openings all four audits pass. D768, D1024, D1536 and D2048 have .586%, .577%, .558% and .559% of mass on the boosted originals. Distinct clean code spans are 1,619, 1,592, 1,598 and 1,566. Start with the [paired D1024 test](https://github.com/marin-community/marin-logbooks/blob/e2b5c66a6a9cf42252b09ec33dce737bf7180a8b/logbooks/169-mochiko-context/notebook.md#2026-12-24-1741-utc---does-a-verbatim-passage-teach-the-model-to-read-farther-back).
+
+### 2026-12-24 18:08 UTC - How much more does the correct prefix help?
+
+[Exchange](https://github.com/marin-community/marin-logbooks/blob/709dd9c9faa8e3fd5a5bd6edcc664b3474e3a4e9/logbooks/169-mochiko-context/notebook.md#2026-12-24-1510-utc---adjust-the-cut-schedule-to-the-measured-loss-budget) the distant history for a length-matched distractor and keep the recent 65K. True benefit is the loss difference between swapped and correct prefixes. The distraction cost is the loss difference between swapped and recent-only. Gain is their difference. The D2048 direct terminal mean improves gain over its 65K parent primarily by reducing distraction.
+
+| Documents | Change in true benefit [95%] | Reduction in distraction [95%] | Extra benefit for Qwen [95%] |
+| --- | ---: | ---: | ---: |
+| 159 | +.000360 [−.000534,+.001267] | .003198 [.002561,.003832] | .006533 [.003324,.010221] |
+| 192 | −.000575 [−.001347,+.000232] | .003321 [.002713,.003952] | .006037 [.003749,.008385] |
+
+A 4,096-byte limit on boundary compensation retains 152 / 186 documents and changes the estimates of extra benefit for Qwen to .006396 / .005773. Different tokenizers imply different boundaries. On the same target bytes, full BPB is lower by .075277 / .079784 for D2048.
+
+**Staged 262K.** Predicting the 256 mean by applying the direct change from 128 gives .471824 full / .017398 G64 vs .471630 / .017360 measured on 159. On 192 the result is .460431 / .014276. Using 256 as the new origin predicts .469187 / .018581 and .458927 / .015183 at 1,833. Forecast hashes start `a3dbf2351a145326` and `085898cff304c5c8`. On MRCR the staged mean reaches 1.039267 at 256. The extra .000060 improvement in answer BPB over 128 has interval [−.000053,+.000175].
+
+**Cap comparison.** The earlier tool-call run on the staged parent used the old 5,632 floor and .113 slope. The paired validator rejected it. Rescore that exact parent with the original `agent_score --size d2048 --stage ctx65k --qk 1.48 --log-scale 16384 .20 1 --conditions 4k 16k 65k --batch-tokens 32768`. Hold position scaling fixed on both sides of the implementation check. Preserve the old result separately.
