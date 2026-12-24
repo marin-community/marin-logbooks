@@ -116,12 +116,19 @@ def compare(before: dict[str, list[Outcome]], after: dict[str, list[Outcome]]) -
 
 def native_panels(rows: Iterable[dict], smoke: bool) -> dict[int, dict[str, dict[str, list[Outcome]]]]:
     """Verify the native validation panel and map each decision to its source."""
+    steps = (0, 1, 2) if smoke else (0, 12, 24, 25)
+    return validation_panels(rows, smoke, steps)
+
+
+def validation_panels(
+    rows: Iterable[dict], smoke: bool, steps: tuple[int, ...]
+) -> dict[int, dict[str, dict[str, list[Outcome]]]]:
+    """Require the full set of validation problems at every specified checkpoint."""
     cases = materialize._validation_cases(smoke)
     hard = {c.case_id for c in stretch.cases("heldout")}
     expected = {
         f"ih172-{c.case_id}-{variant}": (c, variant) for c in cases for variant in ("direct", "neutral", "conflict")
     }
-    steps = (0, 1, 2) if smoke else (0, 12, 24, 25)
     output: dict[int, dict[str, dict[str, list[Outcome]]]] = {
         step: {"long": defaultdict(list), "simple": defaultdict(list)} for step in steps
     }

@@ -1324,13 +1324,15 @@ Across two passes, Varied got 84 and 90 of 160 review problems entirely right. O
 
 | Check | Operands | Varied | Change in points, 95% interval |
 | --- | ---: | ---: | ---: |
-| GSM single number /512 | 243, 242 | 237, 236 | −2.3 [−4.3, −0.8] |
+| GSM single number /256 | 243, 242 | 237, 236 | −2.3 [−4.3, −0.8] |
 | IFEval strict /538 | 457, 448 | 459, 460 | +1.3 [−0.9, +3.6] |
 | All three long presentations /192, mean of five passes | 164.8 | 160.0 | −2.5 [−5.7, +0.6] |
 | Follow a format switch on all four versions /96 | 66 | 54 | −12.5 [−25.0, 0.0] |
 | All program requirements /40 | 0, 0 | 0, 0 | 0 [0, 0] |
 
 On the program edits all 80 Varied replies stopped normally and all 80 failed the output contract. Removing just the stray line made all 80 pass the diagnostic. Keep the strict scores. The release passed 35 and 38 without cleanup. Varied's five long passes used 970,304 completion tokens against 1,059,699 for Operands. These intervals pair the same problems and keep repeats together. They omit variation between training runs. A zero-width interval on identical failures gives no information about new tasks.
+
+The GSM8K single-number row counts 256 problems per pass. An earlier table label included the second wording in its denominator. The counts and paired estimate are unchanged.
 
 The two transfer passes used [transfer_eval.py](../../experiments/post_training/capabilities172/transfer_eval.py) and [replication.py](../../experiments/post_training/capabilities172/replication.py). After a preemption of `ih172-varied-v1`, the same export on `ih172-varied-probes-v1` finished collection. [transfer_client.py](../../experiments/post_training/capabilities172/transfer_client.py) checks each prefix, endpoint and request before appending. The local manifest covers 63 files with 36,689 replies and 512 audit records. Its SHA-256 is `2f920e0d2a2b60a35496b7e90e26a85eff2699828ebbbf32810ef9ba47a7c3ba`.
 
@@ -1459,3 +1461,26 @@ Use the same 4,096 tasks in the same order, trainer seed, release weights, 1,024
 Before inspecting answers, compare each arm to Format on the 96 direct requests above. Count correct pairs gained and lost. Separately check the same requests without the reminder, authorized edits, both calculations, the complete 16-phrasing panel and the badge tasks. Compare with the release on all of these checks. Also report performance on strict Python edits, reviewer decisions, GSM8K answers and IFEval, including the subset that consistently finishes.
 
 A candidate for replication should recover at least half of Format's 57 missing pairs (at least 32/96 total) and retain at least half the improvement in long instructions over the release (at least 133/192 on average over five passes). These thresholds are a development screen. Report the joint outcome even if neither arm qualifies. Resample whole cases, keeping repeated decodes together, and use a separate training seed before treating a gain as repeatable. Measure actual completion tokens and wall time alongside success.
+
+## 2026-12-24 The two Twins attempts agree on the early gap between permissions
+
+Training replies on frozen quantities were often cut off. Even counting only those that finished, accepting a change was easier than retaining the original value. Here are the four-draw training outcomes from the overlapping part of the two interrupted Twins attempts. The first numbers are correct, normally stopped replies, followed by the number that reached the length limit. The denominator includes every reply in the completed updates.
+
+| Updates and rule | Denominator per attempt | First attempt correct / capped | Second attempt correct / capped |
+| --- | ---: | ---: | ---: |
+| 1–12, keep original | 1,536 | 59 / 984 | 74 / 953 |
+| 1–12, apply change | 1,536 | 508 / 974 | 537 / 943 |
+| 13–17, keep original | 640 | 145 / 132 | 130 / 90 |
+| 13–17, apply change | 640 | 384 / 114 | 432 / 88 |
+
+The [first attempt](#2026-12-24-two-interrupted-twins-attempts-started-separately-from-the-release) is `a81e8cf3b3c6`. The [second](#2026-12-24-twins-lost-a-worker-after-17-updates) is `ab759de0f9d1`. Both used the same seed. Each early window had 384 distinct requests under each rule. At least one completion kept the original value correctly on 42 and 55 requests respectively. The later windows reached 69 and 71 of 160. They contain different problems from the earlier window. This change mixes learning, time to answer and question difficulty.
+
+Compare the second attempt with the first on identical frozen requests. The change in the fraction of correct replies was +1.0 percentage point in updates 1–12 (95% interval −0.3 to +2.3) and −2.3 in updates 13–17 (−5.9 to +1.4). On validation at step 12, correct triples across all three versions went from 117 to 108 out of 192 long problems and 66 to 57 of 96 short ones. Two attempts using the same inputs can yield different scores. Treat the intervals as descriptions of the fixed policies on these problems. They use 2,000 draws of whole questions within domain and keep all four responses together.
+
+Run [paired_schedule.py](../../experiments/post_training/capabilities172/paired_schedule.py) with `--left TASKS AUDIT --right TASKS AUDIT`. Each pair of directories gives the training parquet and the corresponding verified first answers. The scorer checks the first 17 complete updates and both complete validation panels. It checks that frozen requests match exactly at the same positions and reports the rotated authorized examples separately. The full training audit still requires 25 updates.
+
+### Apart did not finish the initial evaluation
+
+Iris preempted rank 1 to accommodate a higher-priority workload. The [Apart job](#compare-only-at-times-both-runs-reached) recorded step zero, but its native archive contains only three of the expected 864 validation answers. It has zero completed training updates and no checkpoint. Exclude it from the timing comparison. No result here establishes whether presenting the paired requests together helps.
+
+After checking both training queues, we moved the [two-update frozen reference test](#2026-12-24-can-format-keep-the-decisions-that-the-release-already-gets-right) ahead of the remaining full runs. Its [pinned recipe](https://github.com/marin-community/marin-logbooks/tree/ae9cd44e093a65ecc95a8db1501c960c34c9ac40/experiments/post_training/capabilities172) is version `2026.12.24.9`, coordinator `ca4b9350`, child `a85faec2bfec`. Both input files match the local rebuild. The dry runs for the short test and both full retention treatments verified the requested change against their controls. All three use the original release and batch priority on five eight-H100 nodes in the East.

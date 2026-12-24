@@ -29,14 +29,21 @@ class Practice:
 
 def observations(tasks: dict[str, audit.Expected], rows: list[dict]) -> list[Practice]:
     """Check archived groups against the ordered training prefix before pairing them."""
+    return prefix_observations(tasks, rows, STEPS)
+
+
+def prefix_observations(tasks: dict[str, audit.Expected], rows: list[dict], updates: int) -> list[Practice]:
+    """Validate the exact set of completed updates from an independently audited prefix."""
+    if not 1 <= updates <= STEPS:
+        raise ValueError(f"Invalid training prefix length {updates}")
     consumed = [r for r in rows if r["phase"] == "train" and r["batch"] is not None]
     advantage_lengths.summarize(consumed)
-    prefix = list(tasks)[: STEPS * GROUPS_PER_STEP]
+    prefix = list(tasks)[: updates * GROUPS_PER_STEP]
     groups = defaultdict(list)
     for r in consumed:
         groups[r["task_id"]].append(r)
-    if len(prefix) != STEPS * GROUPS_PER_STEP or set(prefix) != groups.keys():
-        raise ValueError("Training did not consume the exact 25-update prefix")
+    if len(prefix) != updates * GROUPS_PER_STEP or set(prefix) != groups.keys():
+        raise ValueError("Training did not consume the expected prefix")
     result = []
     for position, task_id in enumerate(prefix):
         group = groups[task_id]
