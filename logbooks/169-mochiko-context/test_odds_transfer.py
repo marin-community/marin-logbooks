@@ -39,7 +39,8 @@ def pilots(tmp_path) -> Pilots:
             conditional = tag != "p65" and size == "d2048" and w == 16 and t != 1024
             stem = tag if tag == "p65" else ("cond" if conditional else "l") + tag
             suffix = "tok" if conditional else "a"
-            path = tmp_path / f"cg169-{stem}-{size}-65x{w}gd4k-u{t}-{suffix}.jsonl"
+            arm = "16a" if w == "anchored" else f"{w}g"
+            path = tmp_path / f"cg169-{stem}-{size}-65x{arm}d4k-u{t}-{suffix}.jsonl"
             with path.open("w") as out:
                 for row in reversed(rows) if w == 16 else rows:
                     n = row["n_bytes"]
@@ -52,9 +53,9 @@ def pilots(tmp_path) -> Pilots:
                         size=size,
                         stage="ctx65k",
                         checkpoint=f"root/grug/{name}/2026.12.23/checkpoints/step-{HANDOFF[size] + t}",
-                        qk=1.48,
-                        log_scaling_n_floor=16384,
-                        log_scaling_alpha=0.2,
+                        qk=1.3 if w == "anchored" else 1.48,
+                        log_scaling_n_floor=4608 if w == "anchored" else 16384,
+                        log_scaling_alpha=0.17105210486051683 if w == "anchored" else 0.2,
                         log_scaling_power=1.0,
                         bits=bits,
                         token_bits=[bits],
@@ -228,3 +229,58 @@ def test_above_tied_predictions_stay_at_16x_and_guard_rejects_short_cost(tmp_pat
         list(fit(tmp_path, *panels, "d2048", above=True, targets=(1850,)))
     with pytest.raises(ValueError, match="verify-arm"):
         list(fit(tmp_path, *panels, "d1024", above=True, verify=(8,), verify_arm=8))
+
+
+def test_anchored_predicts_before_opening_the_recipient_and_verifies_matching_donors(tmp_path, pilots: Pilots):
+    panels, save = pilots
+    for size, steps in (
+        ("d768", (8, 32, 64, 128, 256)),
+        ("d1024", (8, 32, 64, 128, 256, 384)),
+        ("d1536", (128, 256, 512, 768, 1024)),
+    ):
+        for t in steps:
+            if size == "d1536":
+                save(size, 16, t)
+            save(size, "anchored", t, short=-0.0002, full=-0.001 * math.log2(t / 8))
+    # An unrequested treatment and an unavailable recipient cannot enter a blind forecast.
+    save("d768", 8, 32).write_text("sealed")
+    for t in (512, 1024, 1850, 2048):
+        save("d2048", "anchored", t).write_text("sealed")
+    blind = list(fit(tmp_path, *panels, "d2048", anchored=True))
+    assert {r.target for r in blind} == {512, 1024, 1850, 2048}
+    assert all(not r.actual and r.optimal_weight is None for r in blind)
+    mean = sum(math.log2(2048 * HANDOFF[size] / HANDOFF["d2048"] / 8) for size in ("d768", "d1024", "d1536")) / 3
+    for t in (1024, 2048):
+        save("d2048", 16, t)
+        save("d2048", "anchored", t, short=-0.0002, full=-0.001 * mean)
+    checked = list(fit(tmp_path, *panels, "d2048", anchored=True, verify=(1024, 2048)))
+    for before, after in zip(blind, checked, strict=True):
+        assert {k: f.delta for k, f in before.forecasts.items()} == {k: f.delta for k, f in after.forecasts.items()}
+        assert bool(after.actual) == (after.target in (1024, 2048))
+    late = next(r for r in checked if r.domain == "book_code" and r.panel == "fresh" and r.target == 2048)
+    forecast = late.forecasts["fraction"]
+    assert forecast.delta["anchored"] == pytest.approx(
+        {"4k": -0.0003, "full": -0.0015 * mean, "G4": 0.0015 * mean - 0.0003}
+    )
+    assert forecast.max_absolute_error["anchored"].high < 1e-12
+    assert forecast.minus_zero_max_error["anchored"].high < 0
+    assert late.decisions["zero"].selection_fraction == {"growing": 1.0, "anchored": 0.0}
+    assert late.decisions["fraction"].weight == late.optimal_weight == "anchored"
+    assert late.decisions["fixed_growing"].regret == pytest.approx(0.0015 * mean)
+
+
+def test_first_anchored_donor_only_opens_verified_saves_and_checks_attention(tmp_path, pilots: Pilots):
+    panels, save = pilots
+    path = save("d768", "anchored", 128, short=0.001, full=-0.002)
+    rows = list(fit(tmp_path, *panels, "d768", anchored=True, verify=(128,)))
+    pooled = next(row for row in rows if row.panel == "fresh" and row.domain == "book_code")
+    assert pooled.actual["anchored"]["G4"].value == pytest.approx(0.0045)
+    assert pooled.optimal_weight == "growing"
+    assert not pooled.decisions["fixed_anchored"].feasible
+    path.write_text(path.read_text().replace("0.17105210486051683", "0.171052"))
+    with pytest.raises(ValueError, match="Unexpected direct pilot"):
+        list(fit(tmp_path, *panels, "d768", anchored=True, verify=(128,)))
+    with pytest.raises(ValueError, match="--verify"):
+        list(fit(tmp_path, *panels, "d768", anchored=True))
+    with pytest.raises(ValueError, match="--above"):
+        list(fit(tmp_path, *panels, "d1024", anchored=True, above=True))

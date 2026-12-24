@@ -12,6 +12,10 @@ Freeze the JSON lines before adding --verify 128 256. To reveal only the
 8x treatment against 16x, add --verify-arm 8. Forecasts read smaller widths
 only. The 384 and 1024 saves at d1024 and d1536 are donor-only.
 Use --above to compare 32x against 16x. Its d2048 targets are 512 and 1024.
+Use --anchored instead to forecast anchored minus growing attention, both
+at 16x, on the original target grid. This compares training and scoring
+recipes jointly. For the smallest donor's paired effects without forecasts
+use --anchored --recipient d768 --verify 8 32 64 128 256.
 
 Compare 4x and 8x with 16x on the same documents at growing attention.
 Fraction averages paired changes interpolated in log updates at equal
@@ -36,6 +40,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 
@@ -53,11 +58,14 @@ from .policy_comparison import _identity
 
 WEIGHTS = (16, 8, 4)
 ABOVE = (16, 32)
+RAMPS = ("growing", "anchored")
+ANCHORED = ("ctx65k", 1.3, 4608, 0.17105210486051683, 1.0, 0.0, 0.0, None)
+type Arm = int | Literal["growing", "anchored"]
 SMALL = (8, 32, 64, 128, 256)
 TARGETS = {"d1024": SMALL, "d1536": (128, 256, 512, 768), "d2048": (512, 1024, 1850, 2048)}
 ABOVE_TARGETS = TARGETS | {"d2048": (512, 1024)}
 SAVES = {"d768": SMALL, "d1024": (*SMALL, 384), "d1536": (*TARGETS["d1536"], 1024)}
-PILOTS = {
+PILOTS: dict[tuple[str, Arm], str] = {
     ("d768", 4): "cg169-d768-65k-x4-256-direct4k-growing-51b941fa",
     ("d768", 8): "cg169-d768-65k-x8-256-direct4k-growing-d08783fd",
     ("d768", 32): "cg169-d768-65k-x32-256-direct4k-growing-fc77569f",
@@ -70,25 +78,29 @@ PILOTS = {
     ("d2048", 4): "cg169-d2048-65k-x4-2048-direct4k-growing-gb200-a8f693b2",
     ("d2048", 8): "cg169-d2048-65k-x8-2048-direct4k-growing-gb200-8008b133",
     ("d2048", 32): "cg169-d2048-65k-x32-1024-direct4k-growing-gb200-9eb30c4e",
+    ("d768", "anchored"): "cg169-d768-65k-x16-256-direct4k-anchored-fff6175f",
+    ("d1024", "anchored"): "cg169-d1024-65k-x16-384-direct4k-anchored-6f26ec80",
+    ("d1536", "anchored"): "cg169-d1536-65k-x16-1024-direct4k-anchored-n4cp4-151bcea4",
+    ("d2048", "anchored"): "cg169-d2048-65k-x16-2048-direct4k-anchored-gb200-ac3bae73",
 }
-type Plan = dict[tuple[str, int], set[int]]
-type Effects = dict[int, np.ndarray]
+type Plan = dict[tuple[str, Arm], set[int]]
+type Effects = dict[Arm, np.ndarray]
 type Curve = dict[tuple[str, int], Effects]
 
 
 @dataclass(frozen=True)
 class Forecast:
     donor_updates: dict[str, float]
-    delta: dict[int, dict[str, float]]
-    error: dict[int, dict[str, Estimate]]
-    max_absolute_error: dict[int, Estimate]
-    minus_zero_max_error: dict[int, Estimate]
+    delta: dict[Arm, dict[str, float]]
+    error: dict[Arm, dict[str, Estimate]]
+    max_absolute_error: dict[Arm, Estimate]
+    minus_zero_max_error: dict[Arm, Estimate]
 
 
 @dataclass(frozen=True)
 class Decision:
-    weight: int
-    selection_fraction: dict[int, float]
+    weight: Arm
+    selection_fraction: dict[Arm, float]
     feasible: bool | None
     feasible_fraction: float | None
     regret: float | None
@@ -102,8 +114,8 @@ class Result:
     recipient: str
     target: int
     forecasts: dict[str, Forecast]
-    actual: dict[int, dict[str, Estimate]]
-    optimal_weight: int | None
+    actual: dict[Arm, dict[str, Estimate]]
+    optimal_weight: Arm | None
     decisions: dict[str, Decision]
 
 
@@ -132,24 +144,26 @@ def _bracket(size: str, at: float) -> tuple[int, ...]:
     return (steps[i],) if steps[i] == at else steps[i - 1 : i + 1]
 
 
-def _path(root: Path, tag: str, size: str, weight: int, t: int) -> Path:
-    if weight == 16:
+def _path(root: Path, tag: str, size: str, weight: Arm, t: int) -> Path:
+    if weight in (16, "growing"):
         return _control_path(root, tag, size, t)
     prefix = tag if tag == "p65" else f"l{tag}"
-    return root / f"cg169-{prefix}-{size}-65x{weight}gd4k-u{t}-a.jsonl"
+    recipe = "16a" if weight == "anchored" else f"{weight}g"
+    return root / f"cg169-{prefix}-{size}-65x{recipe}d4k-u{t}-a.jsonl"
 
 
-def _read(root: Path, panel: Panel, tag: str, sources: tuple[str, ...], plan: Plan) -> dict[str, Curve]:
+def _read(root: Path, panel: Panel, tag: str, sources: tuple[str, ...], plan: Plan, reference: Arm) -> dict[str, Curve]:
     files = defaultdict(dict)
     for (size, weight), updates in plan.items():
         steps = sorted(updates)
         paths = [_path(root, tag, size, weight, t) for t in steps]
         run = _chain(paths, steps, PARENTS)
-        expected = RUNS[size] if weight == 16 else PILOTS[size, weight]
-        if (size, weight, steps[-1]) == ("d1536", 16, 1024):
+        expected = RUNS[size] if weight == reference else PILOTS[size, weight]
+        if (size, weight, steps[-1]) == ("d1536", reference, 1024):
             expected = EXTENSIONS[size]
-        if run.name != expected or run.attention != ATTENTION or run.location[1] != "2026.12.23":
-            raise ValueError(f"Unexpected direct pilot or attention for {size} {weight}x in {tag}")
+        attention = ANCHORED if weight == "anchored" else ATTENTION
+        if run.name != expected or run.attention != attention or run.location[1] != "2026.12.23":
+            raise ValueError(f"Unexpected direct pilot or attention for {size} arm {weight} in {tag}")
         for t, path in zip(steps, paths, strict=True):
             scores = _select(path, ("4k",), sources)
             if path.name.endswith("-tok.jsonl"):
@@ -157,7 +171,7 @@ def _read(root: Path, panel: Panel, tag: str, sources: tuple[str, ...], plan: Pl
                 _losses(path, scores)
             files[size, t][weight] = scores
 
-    base = next(iter(files.values()))[16]
+    base = next(iter(files.values()))[reference]
     if next(iter(base.values())).dataset_hash != panel.sha256:
         raise ValueError(f"Unexpected panel digest in {tag}")
     _check_corpus(panel.corpus, base, ("4k",), sources, 0)
@@ -172,12 +186,12 @@ def _read(root: Path, panel: Panel, tag: str, sources: tuple[str, ...], plan: Pl
             pairs = _draws(rows, list(arms.values()), RESAMPLES, SEED + (tag != "p65"))["micro"]
             short, full = pairs[:, ::2], pairs[:, 1::2]
             values = np.stack([short, full, short - full], axis=-1)
-            baseline = values[:, list(arms).index(16)]
+            baseline = values[:, list(arms).index(reference)]
             curves[source][key] = {w: y - baseline for w, y in zip(arms, values.swapaxes(0, 1), strict=True)}
     return curves
 
 
-def _transfer(curve: Curve, donors: dict[str, float], weights: tuple[int, ...]) -> Effects:
+def _transfer(curve: Curve, donors: dict[str, float], weights: tuple[Arm, ...]) -> Effects:
     samples = []
     for size, at in donors.items():
         steps = _bracket(size, at)
@@ -193,7 +207,7 @@ def _eligible(y: np.ndarray) -> np.ndarray:
     return (y[:, 0] <= TOLERANCE) & (y[:, 2] >= -TOLERANCE)
 
 
-def _optimum(effects: Effects, weights: tuple[int, ...]) -> tuple[np.ndarray, np.ndarray]:
+def _optimum(effects: Effects, weights: tuple[Arm, ...]) -> tuple[np.ndarray, np.ndarray]:
     # argmin picks the first tie. The zero 16x reference is always feasible.
     loss = np.stack([np.where(_eligible(effects[w]), effects[w][:, 1], np.inf) for w in weights], axis=1)
     return np.array(weights)[loss.argmin(axis=1)], loss.min(axis=1)
@@ -210,13 +224,13 @@ def _report(
     t: int,
     curve: Curve,
     support: dict[str, dict[str, float]],
-    weights: tuple[int, ...],
+    weights: tuple[Arm, ...],
 ) -> Result:
     actual = curve.get((size, t), {})
-    observed = {w: y for w, y in actual.items() if w != 16}
+    observed = {w: y for w, y in actual.items() if w != weights[0]}
     zero_error = {w: abs(y).max(axis=1) for w, y in observed.items()}
     predictions = {method: _transfer(curve, window, weights) for method, window in support.items()}
-    predictions["zero"] = {w: np.zeros_like(next(iter(curve.values()))[16]) for w in weights}
+    predictions["zero"] = {w: np.zeros_like(next(iter(curve.values()))[weights[0]]) for w in weights}
     forecasts = {}
     choices = {}
     for method, effects in predictions.items():
@@ -233,12 +247,12 @@ def _report(
     best = optimum = None
     if len(actual) == len(weights):
         oracle, best = _optimum(actual, weights)
-        optimum = int(oracle[0])
+        optimum = oracle[0].item()
     decisions = {}
-    for w in (weights[1], 16):
+    for w in (weights[1], weights[0]):
         choices[f"fixed_{w}"] = np.full_like(choices["zero"], w)
     for method, selections in choices.items():
-        weight = int(selections[0])
+        weight = selections[0].item()
         eligible = _eligible(actual[weight]) if weight in actual else None
         feasible = bool(eligible[0]) if eligible is not None else None
         gap = _estimate(actual[weight][:, 1] - best) if best is not None else None
@@ -264,10 +278,19 @@ def fit(
     verify: tuple[int, ...] = (),
     verify_arm: int | None = None,
     above: bool = False,
+    anchored: bool = False,
 ) -> Iterator[Result]:
     """Transfer smaller-width contrasts with optional single-arm verification."""
-    weights = ABOVE if above else WEIGHTS
-    allowed = (ABOVE_TARGETS if above else TARGETS)[recipient]
+    if anchored and above:
+        raise ValueError("Use either --anchored or --above")
+    weights = RAMPS if anchored else ABOVE if above else WEIGHTS
+    if recipient == "d768":
+        if not anchored or not verify or (targets and set(targets) != set(verify)):
+            raise ValueError("d768 has no smaller donors. Use --anchored and --verify for observed effects only")
+        allowed = SMALL
+        targets = verify
+    else:
+        allowed = (ABOVE_TARGETS if above else TARGETS)[recipient]
     targets = targets or allowed
     if not set(verify) <= set(targets) <= set(allowed):
         raise ValueError("Use registered targets and verify only requested targets")
@@ -281,14 +304,14 @@ def fit(
                 for weight in weights:
                     plan[size, weight].update(_bracket(size, at))
     if verify:
-        for weight in (weights if verify_arm is None else (16, verify_arm)):
+        for weight in (weights if verify_arm is None else (weights[0], verify_arm)):
             plan[recipient, weight].update(verify)
 
     panels = {
-        "development": _read(root, development, "p65", DOMAINS, plan),
+        "development": _read(root, development, "p65", DOMAINS, plan, weights[0]),
         "fresh": {
-            **_read(root, books, "crossbooks65", ("book",), plan),
-            **_read(root, code, "project65", ("code",), plan),
+            **_read(root, books, "crossbooks65", ("book",), plan, weights[0]),
+            **_read(root, code, "project65", ("code",), plan, weights[0]),
         },
     }
     for panel, curves in panels.items():
@@ -307,10 +330,12 @@ def main():
     parser.add_argument("--development", type=Path, required=True)
     parser.add_argument("--books", type=Path, required=True)
     parser.add_argument("--code", type=Path, required=True)
-    parser.add_argument("--recipient", required=True, choices=TARGETS)
+    parser.add_argument("--recipient", required=True, choices=("d768", *TARGETS))
     parser.add_argument("--targets", nargs="+", type=int, default=())
     parser.add_argument("--verify", nargs="+", type=int, default=())
-    parser.add_argument("--above", action="store_true", help="Compare 32x to the same 16x reference.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--above", action="store_true", help="Compare 32x to the same 16x reference.")
+    mode.add_argument("--anchored", action="store_true", help="Compare anchored to growing, both at 16x.")
     parser.add_argument("--verify-arm", type=int, choices=(4, 8, 32))
     args = parser.parse_args()
     for row in fit(
@@ -323,8 +348,14 @@ def main():
         verify=tuple(args.verify),
         verify_arm=args.verify_arm,
         above=args.above,
+        anchored=args.anchored,
     ):
-        print(json.dumps(asdict(row), allow_nan=False))
+        record = asdict(row)
+        if args.anchored:
+            record.update(reference="growing", long_weight=16, optimal_attention=record.pop("optimal_weight"))
+            for decision in record["decisions"].values():
+                decision["attention"] = decision.pop("weight")
+        print(json.dumps(record, allow_nan=False))
 
 
 if __name__ == "__main__":
