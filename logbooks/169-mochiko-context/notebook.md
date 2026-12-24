@@ -1621,3 +1621,11 @@ Both interleaving schedules fail at D768. Full history every second batch saves 
 **D2048 through 256.** On 24 books G64 is .011395 vs .013795 forecast from the parent, .011662 from 128 using budget fractions, .010875 from 128 using the blend. On the 159 at 128, the aligned split vs matched changes full/G64 by −.000478/+.000598 with .000332 maximum aggregate short cost. The late mean improves full .001009 and G64 .001790 but costs .001428 at 16K.
 
 **Inference clock.** On 16 books, median seconds over six warmed passes on four H100s were 41.745 for native, 42.013 for 4K and full, 45.856 adding conditional correction. On 16 code projects they were 41.728, 41.995, 45.620. The paired conditional/native ratios are 1.098× and 1.093×. This is teacher-forced scoring cost at 262K.
+
+### 2026-12-24 12:15 UTC - Try cutting only one batch in four
+
+Use `train --version 2026.12.23 --wandb-mode offline --size d768 --phase 262k --from-direct-65k --long-weight 16 --attention inherit --updates 64 --at-update 8 --at-update 16 --at-update 32 --cut-history-period 4 --run`. Cut the first batch out of four, preserving full history for the next three. This changes exposure and the phase of the update cycle together. Start on 159 and apply the same per-source criteria as for the [less frequent schedules](https://github.com/marin-community/marin-logbooks/blob/2a6d264841ddaa347926753a37a970f3656d7067/logbooks/169-mochiko-context/notebook.md#2026-12-24-1211-utc---speedup-on-d768-costs-too-much-on-books).
+
+Predict using a quarter of the cut minus full effect. Compare a square-root response and interpolation halfway from the observed every-other-batch schedule to full. At larger widths also transfer from smaller widths with the same training change. Use `periodic_effect --panel cross --recipient d768 --cut-period 4` first without then with `--verify`. Forecast elapsed and allocated time using 3/4 of the full cost plus 1/4 of cut. The 58 focused training tests and eight analysis tests passed.
+
+**D1536 at 512, 65K.** On 79 documents the three-shuffle mean full loss for 8× minus 16× is +.001046 vs +.000287 predicted. On the other 238 it is −.000005 vs +.000131. The rule picks 16× for both while 8× wins narrowly on the second. At 768 predict +.000443 and +.000106. SHA-256 `7c22f01adf77fb76e0daa87bfe2d0d8daf995a1f019e21e0f136e54eedc501e3`.

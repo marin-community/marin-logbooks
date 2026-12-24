@@ -31,6 +31,13 @@ CUT_PILOTS = {
     "d2048": "cg169-d2048-262k-x16-128-direct65-inherit-chunks65k-gb200-d6eab949",
 }
 PERIODIC_BATCH = 16
+# Keys are (full-history period, cut-history period). Each flag applies to a
+# complete optimizer batch, starting at the first draw of the direct 262K leg.
+CUT_PATTERNS: dict[tuple[int | None, int | None], tuple[bool, ...]] = {
+    (2, None): (True, False),
+    (4, None): (True, True, True, False),
+    (None, 4): (True, False, False, False),
+}
 PERIODIC_PILOTS = {
     ("d768", 2): "cg169-d768-262k-x16-64-direct65-inherit-period2-cd5fbb39",
     ("d768", 4): "cg169-d768-262k-x16-64-direct65-inherit-period4-76549b82",
@@ -40,6 +47,12 @@ PERIODIC_PILOTS = {
     ("d1536", 4): "cg169-d1536-262k-x16-64-direct65-inherit-period4-b3aa69e6",
     ("d2048", 2): "cg169-d2048-262k-x16-64-direct65-inherit-period2-gb200-239da911",
     ("d2048", 4): "cg169-d2048-262k-x16-64-direct65-inherit-period4-gb200-078da812",
+}
+CUT_PERIODIC_PILOTS = {
+    ("d768", 4): "cg169-d768-262k-x16-64-direct65-inherit-cutperiod4-de8808dc",
+    ("d1024", 4): "cg169-d1024-262k-x16-64-direct65-inherit-cutperiod4-74638e3e",
+    ("d1536", 4): "cg169-d1536-262k-x16-64-direct65-inherit-cutperiod4-326eb7f2",
+    ("d2048", 4): "cg169-d2048-262k-x16-64-direct65-inherit-cutperiod4-gb200-b1745edc",
 }
 
 
@@ -75,9 +88,9 @@ class _ChunkData(LmDataConfig):
 
 
 class _PeriodicMixture(MixtureDataset[GrugLmExample]):
-    """Restore the ordinary document mask on every kth complete optimizer batch."""
+    """Choose full or reduced history by optimizer batch relative to the data handoff."""
 
-    def __init__(self, base: MixtureDataset[GrugLmExample], *, width: int, period: int):
+    def __init__(self, base: MixtureDataset[GrugLmExample], *, width: int, cuts: tuple[bool, ...]):
         super().__init__(
             datasets=base.datasets,
             weights=base.weight_stages,
@@ -90,11 +103,11 @@ class _PeriodicMixture(MixtureDataset[GrugLmExample]):
         if len(self.weight_stages) != 1 or self.sequence_counts_before_block(1) != base.sequence_counts_before_block(1):
             raise ValueError("Periodic history requires unchanged per-block allocations in a single-stage mixture")
         self.width = width
-        self.period = period
+        self.cuts = cuts
 
     def _history(self, index: int, row: GrugLmExample) -> GrugLmExample:
-        update = self._relative_index(index) // PERIODIC_BATCH + 1
-        return row if update % self.period == 0 else split_history(row, width=self.width)
+        batch = self._relative_index(index) // PERIODIC_BATCH
+        return split_history(row, width=self.width) if self.cuts[batch % len(self.cuts)] else row
 
     async def get_batch(self, indices: Sequence[int]) -> Sequence[GrugLmExample]:
         # MixtureDataset has reassembled shuffled source groups in request order.
@@ -109,7 +122,8 @@ class _PeriodicMixture(MixtureDataset[GrugLmExample]):
 @dataclasses.dataclass(frozen=True, kw_only=True)
 class _PeriodicData(LmDataConfig):
     history_width: int
-    full_history_period: int
+    full_history_period: int | None
+    cut_history_period: int | None = dataclasses.field(default=None, metadata={"fingerprint_omit_value": None})
 
     def train_mixture(
         self, Pos: Axis, batch_schedule: BatchSchedule, *, key: PRNGKeyArray
@@ -119,14 +133,25 @@ class _PeriodicData(LmDataConfig):
         if any(segment.value != PERIODIC_BATCH for segment in batch_schedule.segments):
             raise ValueError("Periodic history requires 16 rows per optimizer update")
         base = super().train_mixture(Pos, batch_schedule, key=key)
-        return _PeriodicMixture(base, width=self.history_width, period=self.full_history_period)
+        cuts = CUT_PATTERNS[self.full_history_period, self.cut_history_period]
+        return _PeriodicMixture(base, width=self.history_width, cuts=cuts)
 
 
-def with_chunk_boundaries(data: LmDataConfig, *, width: int, full_history_period: int | None = None) -> LmDataConfig:
+def with_chunk_boundaries(
+    data: LmDataConfig,
+    *,
+    width: int,
+    full_history_period: int | None = None,
+    cut_history_period: int | None = None,
+) -> LmDataConfig:
     """Mask training examples after shuffling and epoch slicing, preserving mixture offsets."""
     if not data.block_cross_document_attention:
         raise ValueError("Fixed chunk boundaries require ordinary packed document masking")
     fields = {field.name: getattr(data, field.name) for field in dataclasses.fields(LmDataConfig)}
-    if full_history_period is not None:
-        return _PeriodicData(**fields, history_width=width, full_history_period=full_history_period)
+    if full_history_period is not None or cut_history_period is not None:
+        if (full_history_period, cut_history_period) not in CUT_PATTERNS:
+            raise ValueError("Choose one registered full-history or cut-history period")
+        return _PeriodicData(
+            **fields, history_width=width, full_history_period=full_history_period, cut_history_period=cut_history_period
+        )
     return _ChunkData(**fields, history_width=width)

@@ -15,7 +15,7 @@ from levanter.testing.devices import use_cpu_devices
 from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .analysis import read_scores
-from .chunk_boundary import CUT_PILOTS, PERIODIC_PILOTS
+from .chunk_boundary import CUT_PERIODIC_PILOTS, CUT_PILOTS, PERIODIC_PILOTS
 from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .interpolate import Endpoint
 from .matched_continuation import MATCHED_PILOTS
@@ -235,6 +235,20 @@ def test_pilot_mean_cannot_mix_arms_with_identical_step_numbers(size, start, pil
         TemporalMean((saves[0], switched, *saves[2:]))
     with pytest.raises(SystemExit):
         parse_args(_long_args(size, pilots[size, arms[1]], [start + 4, *steps[1:]]))
+
+
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
+def test_first_cut_mean_rejects_other_period_four_trajectory(size, start):
+    steps = [start + t for t in (8, 16, 32, 64)]
+    run = CUT_PERIODIC_PILOTS[size, 4]
+    args = parse_args(_long_args(size, run, steps))
+    saves = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(args.source_paths))
+    assert TemporalMean(saves).steps == steps
+    other = dataclasses.replace(saves[0], path=saves[0].path.replace(run, PERIODIC_PILOTS[size, 4]))
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((other, *saves[1:]))
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, run, [start + 4, *steps[1:]]))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

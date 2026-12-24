@@ -750,6 +750,7 @@ def test_repeat_cannot_change_budget_or_optimizer_or_mix_in_other_arms():
         dict(continue_after=(32,)),
         dict(lr_multiplier=0.5),
         dict(full_history_period=2),
+        dict(cut_history_period=4),
         dict(long_pool_min=262144),
     ):
         with pytest.raises(ValueError, match="--data-seed"):
@@ -804,6 +805,7 @@ def test_move_mention_rejects_failed_and_unregistered_streams_or_coupled_treatme
         dict(continue_after=(32,)),
         dict(lr_multiplier=0.5),
         dict(full_history_period=2),
+        dict(cut_history_period=4),
         dict(return_density=train.ReturnArm.RETURN),
         dict(long_pool_min=262144),
     ):

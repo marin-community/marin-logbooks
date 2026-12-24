@@ -29,6 +29,8 @@ and --at-update 8 --at-update 16 --at-update 32. At each seed run both
 For 64 updates with saves at 8, 16, 32 and 64, use --full-history-period 2 or 4
 to keep full document histories every second or fourth 16-row batch, starting
 at update 2 or 4 respectively. All intervening batches use the 65K boundaries.
+Use --cut-history-period 4 instead for 65K boundaries on updates 1, 5, ...,
+61 and full history on the other 48 updates, including the saved steps.
 Alternatively add --long-pool-min 262144 to fill eligible long slots with documents
 over 262,144 tokens. The mixture still splits at 65,536. Add --pool-report to check
 the supply of complete training rows before launching.
@@ -177,7 +179,7 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, HistoryDirection
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
-from .chunk_boundary import PERIODIC_BATCH, with_chunk_boundaries
+from .chunk_boundary import CUT_PATTERNS, PERIODIC_BATCH, with_chunk_boundaries
 from .cooldown import Cooldown
 from .curriculum import SWAP_FRACTION, SWAP_SEED, Curriculum, Order, with_curriculum
 from .displacement import MOVE_PILOTS, NearWindow, with_displacement
@@ -479,6 +481,7 @@ def pilot(
     intact: IntactRows | None = None,
     history: History = History.DOCUMENT,
     full_history_period: int | None = None,
+    cut_history_period: int | None = None,
     lr_multiplier: float = 1.0,
     expert_bank_lr_multiplier: float = 1.0,
     global_attention_lr_multiplier: float = 1.0,
@@ -879,9 +882,10 @@ def pilot(
             )
         suffix += f"-density-{return_density}"
         variant = (*variant, "return_density", return_density, DENSITY_RECIPE)
-    if full_history_period is not None:
+    periodic = full_history_period is not None or cut_history_period is not None
+    if periodic:
         if (
-            full_history_period not in (2, 4)
+            (full_history_period, cut_history_period) not in CUT_PATTERNS
             or not from_direct_65k
             or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
             or rows != PERIODIC_BATCH
@@ -892,11 +896,17 @@ def pilot(
             or (*sorted(at_update), updates) != PILOT_WINDOW
         ):
             raise ValueError(
-                "--full-history-period 2 or 4 requires the direct 65K parent, standard document sampling, "
+                "Choose --full-history-period 2 or 4 or --cut-history-period 4 with the direct 65K parent, "
+                "standard document sampling, "
                 "16 rows per update and saves at 8, 16, 32 and 64. Use GB200 at d2048 and H100 elsewhere."
             )
-        suffix += f"-period{full_history_period}"
-        variant = (*variant, "full_history_period", full_history_period, rows, LCE_65K.seq_len)
+        if cut_history_period is not None:
+            suffix += f"-cutperiod{cut_history_period}"
+            cuts = CUT_PATTERNS[None, cut_history_period]
+            variant = (*variant, "cut_history_period", cut_history_period, rows, LCE_65K.seq_len, cuts)
+        else:
+            suffix += f"-period{full_history_period}"
+            variant = (*variant, "full_history_period", full_history_period, rows, LCE_65K.seq_len)
     if move_mention is not None:
         if (
             not isinstance(move_mention, MoveArm)
@@ -906,7 +916,7 @@ def pilot(
             or history != History.DOCUMENT
             or long_pool_min is not None
             or return_density is not None
-            or full_history_period is not None
+            or periodic
             or continue_after
             or (*sorted(at_update), updates) != PILOT_WINDOW
         ):
@@ -922,7 +932,7 @@ def pilot(
         or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
         or long_pool_min is not None
         or return_density is not None
-        or full_history_period is not None
+        or periodic
         or continue_after
         or (*sorted(at_update), updates) != PILOT_WINDOW
     ):
@@ -949,7 +959,7 @@ def pilot(
         or pool_262k
         or move_mention is not None
         or return_density is not None
-        or full_history_period is not None
+        or periodic
     ):
         if (
             (not from_direct_65k and not delayed)
@@ -967,7 +977,8 @@ def pilot(
             or step_diagnostic
         ):
             raise ValueError(
-                "Paired --data-seed repeats, --history chunks65k, --full-history-period, --long-pool-min at 262K, "
+                "Paired --data-seed repeats, --history chunks65k, --full-history-period, --cut-history-period, "
+                "--long-pool-min at 262K, "
                 "--move-mention, --return-density, --from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
@@ -1104,10 +1115,15 @@ def pilot(
             data = with_curriculum(data, curriculum)
         elif history == History.ROW:
             data = dataclasses.replace(data, block_cross_document_attention=False)
-        elif history == History.CHUNKS_65K or full_history_period is not None:
+        elif history == History.CHUNKS_65K or periodic:
             if execution.balance_attention_rows:
                 raise ValueError("Attention-based row balancing would change the order of masked rows")
-            data = with_chunk_boundaries(data, width=LCE_65K.seq_len, full_history_period=full_history_period)
+            data = with_chunk_boundaries(
+                data,
+                width=LCE_65K.seq_len,
+                full_history_period=full_history_period,
+                cut_history_period=cut_history_period,
+            )
         elif intact is not None:
             data = with_intact_rows(data, intact)
         elif long_pool_min is not None:
@@ -1392,6 +1408,11 @@ def pilot(
     type=click.Choice((2, 4)),
     help="Use full history every kth 16-row update and fixed 65K chunks otherwise. Direct 262K pilots only.",
 )
+@click.option(
+    "--cut-history-period",
+    type=click.Choice((4,)),
+    help="Cut history to 65K on the first batch of every four and use full history otherwise. Direct 262K only.",
+)
 @click.option("--intact-plan", nargs=2, help="Private slot archive URI and SHA-256 for same-cell intact replacements.")
 @click.option("--intact-source", nargs=2, help="Alternate intact source URI and SHA-256 for the same planned slots.")
 @click.option("--code-weight", type=float, default=1.0, help="Relative weight of code and software clusters.")
@@ -1423,6 +1444,7 @@ def main(
     move_mention: str | None,
     history: str,
     full_history_period: int | None,
+    cut_history_period: int | None,
     intact_plan: tuple[str, str] | None,
     intact_source: tuple[str, str] | None,
     pool_report: bool,
@@ -1503,6 +1525,7 @@ def main(
         intact=intact,
         history=History(history),
         full_history_period=full_history_period,
+        cut_history_period=cut_history_period,
         lr_multiplier=lr_multiplier,
         expert_bank_lr_multiplier=expert_bank_lr_multiplier,
         global_attention_lr_multiplier=global_attention_lr_multiplier,

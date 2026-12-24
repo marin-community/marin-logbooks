@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-r"""Forecast the effect of full history every kth batch over 64 updates at 262K.
+r"""Forecast the effect of interleaving full and cut batches over 64 updates at 262K.
 
     uv run python -m logbooks.169-mochiko-context.periodic_effect \
         --panel cross --recipient d1536 --period 2
@@ -9,9 +9,12 @@ r"""Forecast the effect of full history every kth batch over 64 updates at 262K.
 Only --verify opens this recipient's periodic scores. The primary comparison
 uses the uniform 8/16/32/64 weight mean. Raw endpoints are secondary.
 All predictions and errors are in BPB. Predict periodic minus full history
-as (r - 1) times full history minus 65K cuts, with r = 1/k for primary.
-Cut, full and sqrt use 0, 1 and sqrt(1/k). Transfer fits a single r to
-smaller widths' equally pooled G64 effects with ridge toward 1/k. Refit
+as (r - 1) times full history minus 65K cuts. The primary r is the full
+fraction, 1/k for --period k or 3/4 for --cut-period 4. The latter also
+predicts the midpoint of full and the observed half-frequency recipe
+at this width. Cut, full and sqrt use 0, 1 and sqrt(full fraction).
+Transfer fits a single r to smaller widths' equally pooled G64 effects
+with ridge toward the full fraction. Refit
 on each paired document resample, conditional on the same training runs.
 
 The speed comparison requires at most .0005 added loss at 4K, 16K, 64K
@@ -26,13 +29,14 @@ in both sources against full. Errors are forecast minus observation.
 import argparse
 import json
 from dataclasses import asdict, dataclass
+from enum import StrEnum
 from pathlib import Path
 
 import numpy as np
 
 from .analysis import Estimate, _check_corpus, _check_match, _estimate
 from .budget_decision import TOLERANCE
-from .chunk_boundary import CUT_PILOTS, PERIODIC_PILOTS
+from .chunk_boundary import CUT_PERIODIC_PILOTS, CUT_PILOTS, PERIODIC_PILOTS
 from .chunk_effect import panel_paths
 from .conditional_ensemble import _samples
 from .contrast_effect import Joint
@@ -57,6 +61,11 @@ DOMAINS = ("book", "code")
 SOURCES = (*DOMAINS, "book_code")
 type Levels = dict[str, np.ndarray]
 type Checks = dict[str, dict[str, Joint]]
+
+
+class PeriodicBatch(StrEnum):
+    FULL = "full"
+    CUT = "cut"
 
 
 @dataclass(frozen=True)
@@ -84,6 +93,7 @@ class Timing:
 class Result:
     recipient: str
     period: int
+    periodic_batch: PeriodicBatch
     target: int
     mean_window: tuple[int, ...]
     matched_mean_window: tuple[int, ...]
@@ -180,6 +190,8 @@ def _checks(deltas: dict[str, Levels]) -> dict[str, Checks]:
 def _forecast(levels: Levels, rates: Levels) -> tuple[dict[str, Forecast], Checks]:
     effect = levels["full"] - levels["cut"]
     predictions = {k: (r[:, None] - 1.0) * effect for k, r in rates.items()}
+    if "half" in levels:
+        predictions["midpoint"] = (levels["half"] - levels["full"]) / 2
     values = predictions.copy()
     errors = {}
     if "periodic" in levels:
@@ -212,18 +224,26 @@ def compare(
     recipient: str,
     period: int,
     *,
+    periodic_batch: PeriodicBatch = PeriodicBatch.FULL,
     verify: bool = False,
     transfer: bool = True,
     exclude_overlap: str | None = None,
     gpu_hours: tuple[float, float] | None = None,
 ) -> Result:
-    """Use measured controls and only the selected period at smaller widths before verification."""
+    """Forecast from measured controls and smaller widths before opening the recipient arm."""
     if not any(panels.keys() == set(GROUPS[group]) for group in PANELS_USED):
         raise ValueError("Select a complete cross or fresh panel")
     if exclude_overlap is not None and "project262" not in panels:
         raise ValueError("Exclusion requires project262")
-    if period not in PERIODS or (recipient, period) not in PERIODIC_PILOTS:
-        raise ValueError("Use a registered periodic pilot at period 2 or 4")
+    if periodic_batch == PeriodicBatch.CUT:
+        registry, stem, fraction = CUT_PERIODIC_PILOTS, "262x16cutperiod", 0.75
+    else:
+        registry, stem = PERIODIC_PILOTS, "262x16period"
+        if period not in PERIODS:
+            raise ValueError("Use a registered periodic pilot at period 2 or 4")
+        fraction = 1 / period
+    if (recipient, period) not in registry:
+        raise ValueError("Use a registered periodic pilot for this schedule")
     if gpu_hours is not None and (not verify or not all(np.isfinite(h) and h > 0 for h in gpu_hours)):
         raise ValueError("Supply positive measured GPU hours for both arms only with --verify")
     donors = tuple(size for size in CUT_PILOTS if transfer and int(size[1:]) < int(recipient[1:]))
@@ -239,8 +259,10 @@ def compare(
         ]
         if size == recipient:
             runs.append(Trajectory("matched", "65matched", MATCHED_PILOTS[size], tuple(origin + t for t in matched)))
+            if periodic_batch == PeriodicBatch.CUT:
+                runs.append(Trajectory("half", "262x16period2", PERIODIC_PILOTS[size, 2], steps))
         if size != recipient or verify:
-            runs.append(Trajectory("periodic", f"262x16period{period}", PERIODIC_PILOTS[size, period], steps))
+            runs.append(Trajectory("periodic", f"{stem}{period}", registry[size, period], steps))
         checkpoints[size] = {}
         levels[size] = {method: {} for method in METHODS}
         for run in runs:
@@ -252,7 +274,7 @@ def compare(
     outcomes: dict[str, dict[str, Forecast]] = {source: {} for source in SOURCES}
     for method in METHODS:
         local = levels[recipient][method]
-        rates = _recovery([levels[d][method] for d in donors], 1 / period, local["full"].shape[1])
+        rates = _recovery([levels[d][method] for d in donors], fraction, local["full"].shape[1])
         recovery[method] = {k: _estimate(r) for k, r in rates.items()}
         forecast, both[method] = _forecast(local, rates)
         for source in SOURCES:
@@ -268,6 +290,7 @@ def compare(
     return Result(
         recipient,
         period,
+        periodic_batch,
         TARGET,
         PILOT_WINDOW,
         matched,
@@ -292,7 +315,9 @@ def main():
     parser.add_argument("--corpus-dir", type=Path, default=Path("/tmp"))
     parser.add_argument("--panel", choices=PANELS_USED, required=True)
     parser.add_argument("--recipient", choices=CUT_PILOTS, required=True)
-    parser.add_argument("--period", type=int, choices=PERIODS, required=True)
+    schedule = parser.add_mutually_exclusive_group(required=True)
+    schedule.add_argument("--period", type=int, choices=PERIODS)
+    schedule.add_argument("--cut-period", type=int, choices=(4,))
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--gpu-hours", type=float, nargs=2, metavar=("FULL", "PERIODIC"))
     parser.add_argument("--no-transfer", action="store_true", help="Skip all smaller-width scores.")
@@ -302,7 +327,8 @@ def main():
         args.root,
         panel_paths(args.corpus_dir, args.panel),
         args.recipient,
-        args.period,
+        args.period or args.cut_period,
+        periodic_batch=PeriodicBatch.CUT if args.cut_period else PeriodicBatch.FULL,
         verify=args.verify,
         transfer=not args.no_transfer,
         exclude_overlap=args.exclude_overlap,

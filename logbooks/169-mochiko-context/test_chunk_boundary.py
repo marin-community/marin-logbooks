@@ -16,17 +16,18 @@ from levanter.data.text.examples import GrugLmExample
 from levanter.grug.attention import AttentionMask, fa4_cute_segment_bounds
 from levanter.grug.sharding import compact_grug_mesh
 from levanter.testing.devices import use_cpu_devices
+from marin.execution.fingerprint import canonical_json
 from marin.execution.lazy import StepContext
 
 from experiments.grug.moe_hero_ep.model import Transformer, _global_query_scale
 from experiments.grug.moe_hero_ep.train import build_train_dataset, build_train_loader
 
 from . import direct_262, train
-from .chunk_boundary import PERIODIC_PILOTS, split_history
+from .chunk_boundary import CUT_PERIODIC_PILOTS, PERIODIC_PILOTS, split_history
 from .testing_native import small_model
 
 
-def _pilot(size, history, *, saves=None, after=(), period=None):
+def _pilot(size, history, *, saves=None, after=(), period=None, cut_period=None):
     saves = saves or direct_262.SAVES[size]
     step = train.pilot(
         size,
@@ -39,6 +40,7 @@ def _pilot(size, history, *, saves=None, after=(), period=None):
         attention=train.Attention.INHERIT,
         history=history,
         full_history_period=period,
+        cut_history_period=cut_period,
         accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
         version="2026.12.23",
         wandb_mode="offline",
@@ -141,11 +143,15 @@ def _ids(row: GrugLmExample) -> jax.Array:
     return segments[0]
 
 
-@pytest.mark.parametrize("size,period", PERIODIC_PILOTS)
-def test_periodic_recipe_keeps_direct_parent_and_ordinary_schedule(size, period):
-    step, trial = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64), period=period)
+@pytest.mark.parametrize("size", direct_262.PILOTS)
+@pytest.mark.parametrize("period,cut_period", [(2, None), (4, None), (None, 4)])
+def test_periodic_recipe_keeps_direct_parent_and_ordinary_schedule(size, period, cut_period):
+    step, trial = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64), period=period, cut_period=cut_period)
     control, ordinary = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64))
-    assert step.name == f"grug/{PERIODIC_PILOTS[size, period]}"
+    expected = PERIODIC_PILOTS[size, period] if period else CUT_PERIODIC_PILOTS[size, cut_period]
+    assert step.name == f"grug/{expected}"
+    if period:
+        assert "cut_history_period" not in canonical_json(trial.data)
     assert [dep.adopt_source for dep in step.deps] == [dep.adopt_source for dep in control.deps]
     assert trial.trainer.trainer.load_checkpoint_path[-1] == ordinary.trainer.trainer.load_checkpoint_path[-1]
     assert trial.model == ordinary.model and trial.optimizer == ordinary.optimizer
@@ -157,24 +163,23 @@ def test_periodic_recipe_keeps_direct_parent_and_ordinary_schedule(size, period)
         assert getattr(trial.data, field.name) == getattr(ordinary.data, field.name)
 
 
-@pytest.mark.parametrize("period", [2, 4])
-def test_periodic_history_follows_absolute_mixture_slots_across_fetches_and_restart(period):
+@pytest.mark.parametrize("period,cut_period,full", [(2, None, (2, 4)), (4, None, (4,)), (None, 4, (2, 3, 4))])
+def test_periodic_history_follows_absolute_mixture_slots_across_fetches_and_restart(period, cut_period, full):
     # d1536 hands off at an odd step. Global update numbers would shift the treatment by one.
-    _, trial = _pilot("d1536", train.History.DOCUMENT, saves=(8, 16, 32, 64), period=period)
+    _, trial = _pilot("d1536", train.History.DOCUMENT, saves=(8, 16, 32, 64), period=period, cut_period=cut_period)
     _, control = _pilot("d1536", train.History.CHUNKS_65K)
     mix, short = (_mixture(c, 16, packed=True) for c in (trial, control))
     start = trial.trainer.trainer.batch_schedule.global_data_offset_by_step(trial.stop_step - 64)
     # Interleave arbitrary rank slices, out-of-order fetches and duplicate slots
     # across all updates, including both ends of the 16-row full batches.
-    offsets = [16 * i + j for i in range(64) for j in (0, 15)] + list(range(48, 64)) + [47, 48]
+    offsets = [*range(16 * 64), 47, 48]
     indices = [start + i for i in np.random.default_rng(0).permutation(offsets)]
     mixed = mix.as_sync_dataset().get_batch(indices)
     cut = short.as_sync_dataset().get_batch(indices)
     for idx, actual, expected in zip(indices, mixed, cut, strict=True):
         np.testing.assert_array_equal(actual.tokens, expected.tokens)
         np.testing.assert_array_equal(actual.loss_weight, expected.loss_weight)
-        full = (idx - start) % (period * 16) >= (period - 1) * 16
-        if full:
+        if 1 + ((idx - start) // 16) % 4 in full:
             np.testing.assert_array_equal(_ids(actual), np.arange(16) >= 6)
         else:
             np.testing.assert_array_equal(_ids(actual), _ids(expected))
@@ -197,9 +202,26 @@ def test_periodic_history_follows_absolute_mixture_slots_across_fetches_and_rest
             np.testing.assert_array_equal(_ids(batch), np.broadcast_to(expected_ids, (16, 16)))
 
 
-def test_periodic_schedule_rejects_cross_segment_continuation():
-    with pytest.raises(ValueError, match="full-history-period"):
-        _pilot("d768", train.History.DOCUMENT, saves=(8, 16, 32, 64), after=(32,), period=2)
+def test_cut_first_real_length_rows_keep_all_three_shifted_targets_and_full_saves():
+    _, trial = _pilot("d768", train.History.DOCUMENT, saves=(8, 16, 32, 64), cut_period=4)
+    _, ordinary = _pilot("d768", train.History.DOCUMENT, saves=(8, 16, 32, 64))
+    updates = (1, 2, 3, 4, 5, 8, 16, 32, 33, 61, 64)
+    indices = [16 * (trial.stop_step - 64 + n - 1) for n in updates]
+    base, changed = (_mixture(c, 262_144).as_sync_dataset().get_batch(indices) for c in (ordinary, trial))
+    for n, before, after in zip(updates, base, changed, strict=True):
+        np.testing.assert_array_equal(after.tokens, before.tokens)
+        np.testing.assert_array_equal(after.loss_weight, before.loss_weight)
+        assert np.all(np.asarray(after.loss_weight)[65_535:-1:65_536] > 0)
+        expected = np.repeat(np.arange(4), 65_536) if n in (1, 5, 33, 61) else _ids(before)
+        np.testing.assert_array_equal(_ids(after), expected)
+
+
+@pytest.mark.parametrize(
+    "options", [dict(period=2, after=(32,)), dict(cut_period=4, after=(32,)), dict(period=4, cut_period=4)]
+)
+def test_periodic_schedule_rejects_cross_segment_continuation_and_conflicting_periods(options):
+    with pytest.raises(ValueError, match="history-period"):
+        _pilot("d768", train.History.DOCUMENT, saves=(8, 16, 32, 64), **options)
 
 
 def test_resumed_rows_match_uninterrupted_mixture_on_both_arms():

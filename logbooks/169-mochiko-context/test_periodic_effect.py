@@ -6,13 +6,13 @@ from dataclasses import asdict
 
 import pytest
 
-from .chunk_boundary import CUT_PILOTS, PERIODIC_PILOTS
+from .chunk_boundary import CUT_PERIODIC_PILOTS, CUT_PILOTS, PERIODIC_PILOTS
 from .direct_262 import PILOTS
 from .direct_transfer import Panel
 from .interpolate import Endpoint
 from .long_books import HISTORY_GRID
 from .matched_continuation import DIRECT_65K, MATCHED_PILOTS, offsets
-from .periodic_effect import compare
+from .periodic_effect import PeriodicBatch, compare
 from .pool_audit import overlap_digest
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .temporal_mean import TemporalMean
@@ -34,11 +34,13 @@ def _panel(root, group):
         panels[tag] = Panel(corpus, rows[0]["dataset_hash"])
         templates[tag] = rows
 
-    def save(size, scale=1.0, *, period=None, recovery=0.5, tokens=1):
+    def save(size, scale=1.0, *, period=None, recovery=0.5, tokens=1, batch=PeriodicBatch.FULL):
         start = DIRECT_65K[size][1]
         if period is None:
             runs = [("262x16dir", PILOTS[size], 1), ("262x16chunk", CUT_PILOTS[size], 0)]
             runs.append(("65matched", MATCHED_PILOTS[size], 0))
+        elif batch == PeriodicBatch.CUT:
+            runs = [(f"262x16cutperiod{period}", CUT_PERIODIC_PILOTS[size, period], recovery)]
         else:
             runs = [(f"262x16period{period}", PERIODIC_PILOTS[size, period], recovery)]
         for stem, pilot, retained in runs:
@@ -131,6 +133,28 @@ def test_period_specific_transfer_refits_paired_g64_slope_on_each_draw(tmp_path)
     assert result.max_absolute_error["primary"].high < 1e-14
     assert result.max_absolute_error["full"].value == pytest.approx(0.000675)
     assert result.advantage_over_primary["transfer"].high < 0
+
+
+def test_three_quarters_interpolates_from_same_width_half_without_seeing_recipient(tmp_path):
+    panels, save = _panel(tmp_path, "cross")
+    for size in ("d768", "d1024"):
+        save(size)
+    save("d768", period=4, batch=PeriodicBatch.CUT, recovery=0.8)
+    save("d1024", period=2, recovery=0.6)
+    forecast = compare(tmp_path, panels, "d1024", 4, periodic_batch=PeriodicBatch.CUT)
+    pooled = forecast.outcomes["book_code"]["mean"]
+    assert pooled.prediction["primary"]["full"].value == pytest.approx(0.000225)
+    assert pooled.prediction["midpoint"]["G64"].value == pytest.approx(-0.00018)
+    assert pooled.prediction["midpoint"]["16k"].value == pytest.approx(0.00004)
+    assert 0.75 < forecast.recovery["mean"]["transfer"].value < 0.8
+    save("d1024", period=4, batch=PeriodicBatch.CUT, recovery=0.8)
+    checked = compare(tmp_path, panels, "d1024", 4, periodic_batch=PeriodicBatch.CUT, verify=True, gpu_hours=(8, 7))
+    result = checked.outcomes["book_code"]["mean"]
+    assert result.prediction == pooled.prediction
+    assert result.max_absolute_error["midpoint"].high < 1e-14
+    assert result.max_absolute_error["primary"].value == pytest.approx(0.000045)
+    assert checked.timing is not None
+    assert checked.timing.qualified_speedup["mean"] == pytest.approx(8 / 7)
 
 
 def test_overlap_removal_follows_validation_and_keeps_source_weights(tmp_path):
