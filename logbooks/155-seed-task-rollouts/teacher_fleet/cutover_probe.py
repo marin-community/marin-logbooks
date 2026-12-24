@@ -31,6 +31,7 @@ from PIL import Image, ImageDraw
 
 MODELS_TIMEOUT_SECONDS = 20
 CHAT_TIMEOUT_SECONDS = 300
+POLL_SECONDS = 20
 CHART_VALUES = (12, 47, 33, 58, 21)
 CHART_LABELS = ("A", "B", "C", "D", "E")
 ANSWER_EXCERPT_CHARS = 240
@@ -66,6 +67,28 @@ def _select_instance(endpoint: str, task_prefix: str | None):
         return instances[0] if instances else None, len(instances)
     matching = [instance for instance in instances if instance.task_id.startswith(task_prefix)]
     return (matching[0] if matching else None), len(instances)
+
+
+def _wait_for_instance(endpoint: str, task_prefix: str | None, wait_minutes: float):
+    """Poll until the selected instance answers ``/v1/models``, or the wait runs out."""
+    deadline = time.monotonic() + wait_minutes * 60
+    while True:
+        instance, registered = _select_instance(endpoint, task_prefix)
+        if instance is not None and _models(instance.address) is not None:
+            return instance, registered
+        if time.monotonic() >= deadline:
+            return instance, registered
+        time.sleep(POLL_SECONDS)
+
+
+def _models(address: str) -> dict | None:
+    """Fetch the model list from one serving address, or None while it is not answering."""
+    if not address.startswith(("http://", "https://")):
+        address = f"http://{address}"
+    try:
+        return requests.get(f"{address.rstrip('/')}/v1/models", timeout=MODELS_TIMEOUT_SECONDS).json()
+    except Exception:  # noqa: BLE001 - not answering yet is the normal case while booting
+        return None
 
 
 def _post_chat(address: str, model: str, messages: list[dict]) -> dict:
@@ -105,8 +128,8 @@ def _error_class(response: requests.Response) -> str:
     return message[:ANSWER_EXCERPT_CHARS] or f"http {response.status_code}"
 
 
-def _probe(endpoint: str, task_prefix: str | None) -> list[dict]:
-    instance, registered = _select_instance(endpoint, task_prefix)
+def _probe(endpoint: str, task_prefix: str | None, wait_minutes: float) -> list[dict]:
+    instance, registered = _wait_for_instance(endpoint, task_prefix, wait_minutes)
     header = {"endpoint": endpoint, "task_prefix": task_prefix, "registered_instances": registered}
     if instance is None:
         return [{**header, "kind": "select", "status": None, "error": "no matching instance"}]
@@ -115,10 +138,9 @@ def _probe(endpoint: str, task_prefix: str | None) -> list[dict]:
         address = f"http://{address}"
     header["address"] = address
     header["task_id"] = instance.task_id
-    try:
-        models = requests.get(f"{address}/v1/models", timeout=MODELS_TIMEOUT_SECONDS).json()
-    except Exception as exc:  # noqa: BLE001 - reported as a result, never raised
-        return [{**header, "kind": "models", "status": None, "error": type(exc).__name__}]
+    models = _models(address)
+    if models is None:
+        return [{**header, "kind": "models", "status": None, "error": "not answering"}]
     model = models["data"][0]["id"]
     text = _post_chat(
         address,
@@ -168,6 +190,9 @@ def main() -> int:
     parser.add_argument("mode", choices=("probe", "capacity"))
     parser.add_argument("endpoints", nargs="*", help="absolute endpoint names to probe")
     parser.add_argument("--task-prefix", default=None, help="task-id prefix selecting one root's instance")
+    parser.add_argument(
+        "--wait-minutes", type=float, default=0.0, help="poll for the selected instance before probing"
+    )
     args = parser.parse_args()
 
     if args.mode == "capacity":
@@ -177,7 +202,7 @@ def main() -> int:
         parser.error("probe needs at least one endpoint")
     failed = 0
     for endpoint in args.endpoints:
-        for line in _probe(endpoint, args.task_prefix):
+        for line in _probe(endpoint, args.task_prefix, args.wait_minutes):
             print(json.dumps(line, sort_keys=True), flush=True)
             if line.get("status") != 200:
                 failed += 1
