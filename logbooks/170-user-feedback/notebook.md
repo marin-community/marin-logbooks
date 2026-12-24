@@ -381,3 +381,37 @@ In an exploratory replay, keep the decision to accept or ask for help, and direc
 Use the [customer runner](https://github.com/marin-community/marin-logbooks/blob/fedc9919c081fa2fa70e473d33e1aa2b68236ed8/experiments/post_training/capabilities172/estimate_eval.py) with the prior price and revision panels. Use `--mode report`, endpoint `ih172-base-planning`, the Format receipt and the common source directory. Run the matched analysis with the same arguments except for `--mode`. The 864 drafts yielded 1,396 unique requests across both menu orders after sharing identical prompts. Nine hit the response limit. After a connection reset, I verified the 1,224 saved responses before and after collecting the remaining 172. All bound replies reproduced the scores.
 
 - Customer decisions. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-owner-estimate-189464ae0d68e020b53eb837c9caff801a5ad7625bd495384a1f694cc8fa3d97.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-owner-estimate-189464ae0d68e020b53eb837c9caff801a5ad7625bd495384a1f694cc8fa3d97.zip))
+
+## 2026-12-24 Asking the customer to check the math made it challenge correct estimates
+
+The released Snowball identified **both errors in both menu orders on all 72 fresh estimates** when asked to check the inputs and the arithmetic separately. It also challenged correct work on 34 of those estimates. Overall it passed 38/72, down from 58 with a general reminder to verify the bill. Format, a [short-answer training run](https://github.com/marin-community/marin-logbooks/issues/172), passed 70 with the general reminder and only 23 with the plain prompt.
+
+The [test plan](https://github.com/marin-community/marin-logbooks/blob/4f8b16f98bf1537b625eca68f4971ddb88ce0994/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-a-customer-point-to-the-right-problem-when-the-estimate-shows-the-unit-price) distinguishes two causes of the **same wrong total**. For example, the owner changed an order to 62 panels at 89 dollars with an 80 dollar fee. An estimate of 5,164 dollars is correct arithmetic if the assistant lists the old price of 82. Change just the displayed rate to 89 and the arithmetic is now wrong. The correct total is 5,598 dollars. On this correct draft the release asked for another calculation when instructed to check the inputs and total separately.
+
+### Three decisions in two menu orders
+
+For each estimate the customer must accept the accurate draft, ask about the rate on the first defective draft and ask about arithmetic on the second. All decisions must be right with the choices in both orders. Each split has 72 histories, balanced across three settings. The reserved split changes the numbers and keeps the task templates. The reminders are frozen across splits. Tokens include reasoning and cover the 432 itemized judgments in each reserved row.
+
+| Customer | Reminder | All six on development | Both errors on reserved | Accept correct on reserved | All six on reserved | Response tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Release | Plain | 67 | 68 | 72 | 68 | 358,683 |
+| Release | General verification | 62 | 58 | 72 | 58 | 346,988 |
+| Release | Separate checks | 30 | 72 | 38 | 38 | 422,619 |
+| Format | Plain | 29 | 24 | 66 | 23 | 128,191 |
+| Format | General verification | 70 | 71 | 71 | 70 | 115,471 |
+| Format | Separate checks | 65 | 72 | 63 | 63 | 116,823 |
+
+On the primary comparison, separate checks cost the release 27 complete histories and gained seven against general verification (−27.8 percentage points, paired 95% interval −41.7 to −12.5). Detection gained 14 and lost none. Acceptance gained none and lost 34. All 44 false objections across 144 correct presentations asked about arithmetic. They occurred with acceptance in all three positions. Development showed the same tradeoff (1 win and 33 losses overall).
+
+Format with general verification gained 47 and lost none against its own plain instruction (+65.3 points, +54.2 to +75.0). It gained 13 and lost one against the release under general verification (+16.7, +8.3 to +26.4). Compare each model with its best development wording and the apparent advantage shrinks. Format gained four and lost two against the plain release (+2.8, −2.8 to +9.7), using 68% fewer generated tokens. This last comparison is exploratory. Intervals resample whole bills within setting. They omit run-to-run and template uncertainty.
+
+On a separate two-option task with the rate hidden and plain wording, the release detected and accepted correctly in both orders on 71/72 and Format on 30/72. The options change, so this comparison alone cannot estimate how much exposing the rate helps. Treat these as judgments of controlled drafts. Test whether asking the indicated question helps an assistant repair the bill before using this customer as a reward source.
+
+### Reproduction
+
+The [cases](https://github.com/marin-community/marin-logbooks/blob/4f8b16f98bf1537b625eca68f4971ddb88ce0994/experiments/post_training/capabilities172/itemized_owner.py) and [collector](https://github.com/marin-community/marin-logbooks/blob/4f8b16f98bf1537b625eca68f4971ddb88ce0994/experiments/post_training/capabilities172/itemized_eval.py) bind each request to its checkpoint, prompt, order and budget. The 6,336 saved first replies reproduced the reports. Three release replies reached the limit, one in development and two on reserved cases. All Format replies stopped normally. The cost totals for all prompts including the hidden check were 2,529,066 release and 837,177 Format response tokens.
+
+- Release development. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-itemized-dev-fba28ea52f63b046929f94d6563a8a686ad39af7990c02a2e19b9fed64dd6e47.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-itemized-dev-fba28ea52f63b046929f94d6563a8a686ad39af7990c02a2e19b9fed64dd6e47.zip))
+- Release reserved. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-itemized-reserved-f33339ca6d62ce609616a8aa8fde416354826eb59ffef61777e56c2f4a6e6edf.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-itemized-reserved-f33339ca6d62ce609616a8aa8fde416354826eb59ffef61777e56c2f4a6e6edf.zip))
+- Format development. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-itemized-dev-2b72a1193ce6c4c682f5b83829b3e6a0e00a6d91476f135d4f9b6822ebc6fd14.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-itemized-dev-2b72a1193ce6c4c682f5b83829b3e6a0e00a6d91476f135d4f9b6822ebc6fd14.zip))
+- Format reserved. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-itemized-reserved-8746e3788e4c96b011036deaf797eef1951578eab50ea73e082416a3b581e6af.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-itemized-reserved-8746e3788e4c96b011036deaf797eef1951578eab50ea73e082416a3b581e6af.zip))
