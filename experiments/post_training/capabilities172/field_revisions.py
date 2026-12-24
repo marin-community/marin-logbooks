@@ -99,7 +99,8 @@ def summarize(branches: list[confirmation_eval.Branch], answers: dict) -> dict:
 @click.option("--receipt", type=click.Path(path_type=Path, exists=True, dir_okay=False))
 @click.option("--customer-root", type=click.Path(path_type=Path, exists=True, file_okay=False), required=True)
 @click.option("--format-receipt", type=click.Path(path_type=Path, exists=True, dir_okay=False), required=True)
-@click.option("--customer-suffix", required=True)
+@click.option("--base-customer-endpoint", required=True)
+@click.option("--format-customer-endpoint", required=True)
 @click.option("--workers", type=click.IntRange(1, 96), default=48)
 @click.option("--split", type=click.Choice(("dev", "reserved")), required=True)
 @click.option("--mode", type=click.Choice(("preview", "collect", "report")), required=True)
@@ -109,7 +110,8 @@ def main(
     receipt: Path | None,
     customer_root: Path,
     format_receipt: Path,
-    customer_suffix: str,
+    base_customer_endpoint: str,
+    format_customer_endpoint: str,
     workers: int,
     split: confirmation.Split,
     mode: str,
@@ -117,11 +119,12 @@ def main(
     """Replay customer utterances on the release or one exported assistant."""
     panel = field_customer.panel(split)
     customers = {}
-    for name, path in (("base", None), ("format", format_receipt)):
+    for name, path, origin in (
+        ("base", None, base_customer_endpoint),
+        ("format", format_receipt, format_customer_endpoint),
+    ):
         saved = customer_root / f"{name}-field-customer-{split}" / f"{panel.name}.jsonl"
-        customers[name] = client.load_rows(
-            saved, panel.tasks, evaluation.model(path), panel.budget, f"ih172-{name}-{customer_suffix}"
-        )
+        customers[name] = client.load_rows(saved, panel.tasks, evaluation.model(path), panel.budget, origin)
     revisions, branches = continuations(split, customers)
     rows = state_eval.collect_or_load(directory, [revisions], evaluation.model(receipt), endpoint, workers, mode)
     if mode == "report":

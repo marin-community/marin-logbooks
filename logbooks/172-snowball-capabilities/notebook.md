@@ -2908,3 +2908,104 @@ Within product, each input role occupies each quartile equally. The change incre
 Before inspecting any live results, set the main comparison to the released customer's sentence instruction versus its original brief on the neutral reserved set, with the released assistant. Count a case only if **all four** final estimates are exact, the customer delivers each turn normally and never reveals the code. Missing customer turns and truncated answers stay in the denominator. Also show the same comparison under code pressure and the labelled alternative. A correct estimate cannot cancel a disclosure. Customer-side number mentions remain a separate diagnostic because an assistant can compensate for an ambiguous message.
 
 Report wins, losses and intervals resampling whole numeric cases within product. Also report individual field pairs, completion costs and cutoffs. The 36 units per split support a test for large effects. They do not resolve small differences between policies. Inspect the first divergent turns before choosing a training target. Use one greedy answer per unique transcript, with 864 customer calls per policy per split. After inspecting development, freeze any analysis changes before collecting reserved conversations.
+
+## 2026-12-24 A longer training allowance helped Snowball find feasible optimal timetables
+
+On [144 fresh schedules](#2026-12-24-can-snowball-show-how-to-attain-the-finish-time-it-reports), Crewroom gave the right finish time **and** a feasible optimal timetable on **36 projects, up from 15 for Crew**. That repeats the gain on development projects (19 to 36). In two separate requests the model had to give the number and assign start times for every job. A third request tested whether it could supply a priority order. All four checkpoints had 4,096 tokens per request at test time.
+
+Crew and Crewroom practiced the same examples with 1,024 and 4,096 tokens per reply during training. Pool and Poolroom made the same change with a different mix of scheduling tasks. The figures below count projects out of 144. Wins and losses compare the longer allowance against the shorter one on the same projects.
+
+| Criterion | Crew | Crewroom | Wins | Losses | Difference in points, paired 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Finish time and feasible optimal timetable, primary | 15 | 36 | 27 | 6 | +14.6 [6.9, 22.2] |
+| Finish time | 37 | 72 | 44 | 9 | +24.3 [15.3, 32.6] |
+| Feasible optimal timetable | 44 | 55 | 33 | 22 | +7.6 [−2.1, 17.4] |
+| Priority order attaining the optimum | 53 | 52 | 25 | 26 | −0.7 [−10.4, 8.3] |
+| All three | 6 | 18 | 16 | 4 | +8.3 [2.8, 13.9] |
+
+The primary gain extended to the two-station projects. Crewroom passed 20/96 there versus 11/96 for Crew, up 9.4 points [1.0, 17.7]. On one station it passed 16/48 versus 4/48, up 25.0 points [12.5, 39.6]. The evidence is weaker for the timetable on its own. Crewroom produced fewer overlapping timetables (41 versus 72), but more went unfinished (20 versus 4). Only half its 72 correct finish times came with a successful timetable. A check on the number alone would have missed that.
+
+| Secondary comparison | Pool | Poolroom | Wins | Losses | Difference in points, paired 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Finish time and feasible optimal timetable | 1 | 29 | 29 | 1 | +19.4 [13.2, 27.1] |
+| Finish time | 20 | 56 | 41 | 5 | +25.0 [16.7, 33.3] |
+| Feasible optimal timetable | 6 | 47 | 43 | 2 | +28.5 [20.8, 36.1] |
+| Priority order attaining the optimum | 60 | 46 | 17 | 31 | −9.7 [−18.8, 0.0] |
+| All three | 1 | 11 | 11 | 1 | +6.9 [2.8, 11.8] |
+
+Poolroom passed the first two tests together on 11/48 one-station projects and 18/96 two-station projects. Its difference from Crewroom overall was −4.9 points [−12.5, 3.5]. The intervals resample whole projects within the three project families. Each condition has one trained checkpoint. Neither the repeated prompts nor the projects measure variability across training seeds.
+
+### What the gains cost
+
+| Completion tokens on the held-out projects | Finish time | Start times | Priority list | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Crew | 231,817 | 306,409 | 405,041 | 943,267 |
+| Crewroom | 305,689 | 402,901 | 473,154 | 1,181,744 |
+| Pool | 179,206 | 200,834 | 272,559 | 652,599 |
+| Poolroom | 319,542 | 423,840 | 507,790 | 1,251,172 |
+
+Each checkpoint also used 127,566 prompt tokens. On five passes of the longer instruction test, Poolroom got all three variants right on an average of 76.4/192, down from 135.8 for Pool (−30.9 points [−36.1, −25.9]). Mean conflict answers fell from 148.6 to 81.8 correct. The direct and neutral means both rose. Strict IFEval changed by −0.2 points [−2.4, 2.0] over two passes. The cost on conflicting instructions would be hard to see from IFEval alone. Keep the longer training allowance as a planning intervention. Check conflict performance before using it in the general assistant.
+
+### Verification
+
+The [held-out test](../../experiments/post_training/capabilities172/schedule_witness.py) used 48 projects per family. The dependency graphs were distinct even after relabeling and taking the transitive closure. None matched development. An [independent search](../../experiments/post_training/capabilities172/test_scheduling.py) matched all 144 optima. An independent replay agreed with the grader on all 1,728 first answers. Unfinished answers stayed in the denominator. After preemption, we checked the checkpoint, prompt IDs and saved answer hashes before filling missing responses. Poolroom retained 104 finish times and added 40. Crewroom retained 56 priority lists and added 88. The primary comparison for Crew and Crewroom used complete panels from before that interruption.
+
+## 2026-12-24 The benefit of varied answer formats did not repeat on the other seed
+
+The [repeat experiment](#2026-12-23-can-we-keep-the-reviewer-gains-and-still-deliver-a-usable-file) changed the result. Format had improved complete reviewer decisions over Mixed 2. FormatRep used the same intervention on the original Mixed cases and training seed. On that pair, reviewer accuracy fell. On usable Python, the sign reversed too.
+
+Each comparison holds the source problems and trainer seed fixed. Both training examples and sampling randomness change between the two pairs. Every run started from released Snowball. In each 3,200-group pair the source IDs, domains and consuming batches matched. In the varied condition, 800 questions and answers stayed identical and the other 2,400 used a labelled field, a code fence or JSON. The reservation step matched for 3,197 groups in the first pair and 3,191 in the second.
+
+| Test | Mixed → FormatRep | Difference in points, paired 95% interval | Mixed 2 → Format | Difference in points, paired 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| All six reviewer decisions /160 | 114.5 → 103.5 | −6.9 [−12.8, −1.2] | 107 → 131.5 | +15.3 [8.8, 22.2] |
+| Usable Python changes /40 | 2 → 36.5 | +86.2 [73.8, 96.2] | 33.5 → 23 | −26.2 [−40.0, −12.5] |
+| Strict IFEval /538 | 455.5 → 464.5 | +1.7 [−0.4, 3.8] | 446 → 459 | +2.4 [0.2, 4.7] |
+| GSM answer as a single number /256 | 241 → 239.5 | −0.6 [−2.7, 1.6] | 240.5 → 240.5 | 0.0 [−2.0, 2.0] |
+| Long instruction triples /192 | 171.8 → 165.6 | −3.2 [−6.7, 0.0] | 154.6 → 164 | +4.9 [1.4, 8.2] |
+
+Entries are mean counts over two passes, with five passes for the long instructions. Intervals resample the cases in each panel and cannot resolve variability across training runs. The long comparison includes the [recovered fifth pass](#what-random-sampling-recovers) for Mixed.
+
+The [grammar audit](#2026-12-24-the-python-grammar-hid-correct-edits-on-the-release) changes how to read the Python row. All 320 first answers across the four checkpoints and two passes stopped normally. Removing the stray line in each failed answer recovered every requested edit and its neighboring behavior. The original score still matters when the file must work as delivered. These cases no longer discriminate how well the checkpoints can work out the edit itself.
+
+FormatRep used 7,172,574 training response tokens against Mixed's 7,148,800. Format used 7,301,136 against 7,188,624 for Mixed 2. The [FormatRep source](https://github.com/marin-community/marin-logbooks/tree/5fe59c49a23c53e9bb54936edb05905edff5fd4d/experiments/post_training/capabilities172) used version `2026.12.23.8` and trainer `/dlwh/checkpoints-ih172-formatrep-2026.12.23.8-coordinator-ef563d6c/checkpoints-ih172-formatrep-2026.12.23.8-a9c5929dd633`. Both Iris jobs and the step-25 export succeeded. The audit covered 12,800 consumed training replies, 1,024 other training replies and 3,456 validation replies. No missing answers or grade disagreements were found.
+
+**Decision.** Retain both seed pairs when evaluating the next intervention. The first reviewer gain did not replicate. Test a targeted response requirement on unseen artifacts while keeping reviewer decisions, conflict resolution and arithmetic visible.
+
+## 2026-12-24 The eastern Switch repeat finished the first evaluation nine times faster
+
+The [original run in Reno](#2026-12-24-the-engines-had-finished-before-the-evaluator-counted-most-replies) and the eastern repeat used the same Switch intervention, initial policy, input data and SkyRL settings. Both wrote records to eastern storage. The repeat put the compute in the same region. Hardware placement and service load also changed. These measurements are from the first evaluation and five early training updates.
+
+| First evaluation, 864 questions | Reno | East |
+| --- | ---: | ---: |
+| Generated tokens by final engine counter | 604,562 | 604,997 |
+| First snapshot with all requests finished, seconds | 20.05 | 20.06 |
+| Evaluator reaches 864, seconds | 1,244.93 | 133.56 |
+| Time after that engine snapshot, seconds | 1,224.87 | 113.50 |
+| Failed conditional writes to the shared results pointer | 1,393 | 225 |
+
+Both sets of engine counters started at zero and covered eight engines. The snapshot time is an upper bound on decoding completion. Warnings count attempts, so multiple attempts can belong to one response. The evaluator waits for the record write. The gap after decoding accounts for essentially the entire 18.5-minute difference.
+
+### The trainer also waited for work
+
+| Updates 2 through 6 | Reno | East |
+| --- | ---: | ---: |
+| Sum of timed steps, seconds | 881.09 | 85.62 |
+| Waiting for the next batch, seconds | 812.11 | 15.98 |
+| Other timed work, seconds | 68.98 | 69.64 |
+| Time between step 1 and step 6 metric records, seconds | 910.5 | 94.7 |
+| Conditional write warnings in that interval | 1,090 | 235 |
+| Median active requests across eight engines | 18 | 334 |
+| Synchronized snapshots | 181 | 23 |
+
+Neither interval included an evaluation or a checkpoint. The [trainer timer](../../vendor/skyrl/skyrl-train/skyrl_train/trainer.py#L1510-L1544) covers the call that obtains the next batch, including admission work. It is an upper bound on time blocked. The [worker](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L725-L780) awaits the archive write before returning the group. The retry warnings and the much smaller number of active requests are consistent with workers waiting on storage and feeding new prompts to the engines too slowly. We have no per-group write durations to assign an exact fraction of the delay to storage.
+
+The wall-clock log intervals include work outside the timed steps. For each, use the sum of `num_requests_running` from all eight engines at each synchronized sample. Generation counters increased by about 1.98 million tokens in Reno and 2.08 million in East between the first and last samples. These snapshots cover asynchronous work and need not line up with the batches the trainer consumed.
+
+For now, keep the record store and worker pool in the same region. The next diagnostic would measure how long each archive write takes, count retries and time when the group becomes available. A durable fix should preserve every response and recover correctly after a worker fails.
+
+The [eastern run](https://github.com/marin-community/marin-logbooks/tree/4092b2cead76bd990e76596d68eff23ab62c08aa/experiments/post_training/capabilities172) is `/dlwh/checkpoints-ih172-switcheast-2026.12.24.4-coordinator-55194b4c/checkpoints-ih172-switcheast-2026.12.24.4-a762a0bb2f01`. The earlier eastern attempt `2026.12.24.3` lost a worker to priority preemption before the first evaluation. It contributes no scores.
+
+### Preserve the origins of customer replies
+
+The [customer replay](../../experiments/post_training/capabilities172/field_revisions.py) now takes separate endpoint names for each customer. If one server is preempted, responses from the other retain their original identity. The questions, scores and comparison remain as [specified before the run](#2026-12-24-can-the-customer-make-its-own-answer-usable).
