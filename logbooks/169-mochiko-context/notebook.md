@@ -2755,3 +2755,33 @@ Test whether normalizing by each parent’s language quality improves the three-
 **Allocation replay.** With .0005 tolerance against 4× 512, the 128-origin blend forecasts five early matches. Three pass, two fail, one is missed. The 256-origin log fit covers 16 combinations instead of 12. It predicts eight early matches while five were available. The same fit against each recipe’s own 512 endpoint calls two early stops, both false, and misses three actual opportunities. These counts assess the utility of forecasts for scheduling. A low average G4 error alone cannot establish reliable savings. See `recipe_savings` for tolerances, paired pass rates and costs including pilot steps.
 
 The [launch manifest](launches.md) is current through 23:52 UTC (1,632 attempts).
+
+### 2026-12-24 00:07 UTC - First prospective transfer using a scaled budget
+
+Direct d1536 256 measured .598482/.569154/.029328 (4K/full/G4). The [128-origin forecasts](https://github.com/marin-community/marin-logbooks/commit/4282fb5dfe3debefd9dc179a866d6be6b8431fdb) using a common fraction of 4K training got .598376/.568981/.029395, with maximum error .000173. At equal raw steps the maximum error was .000671. Local inverse root, log and holding gave .000497, .001348 and .002936 respectively. The fraction scales the location on the curve at which the two donor changes are measured. The training treatment is a separate test.
+
+The d1024 blend on 238 predicted .572418/.537125/.035293, measured .572245/.536703/.035542. Maximum error .000422. The raw three-save log and inverse-root fits miss the .0005 guard. Score the same two-donor, scale-normalized predictions on the 238 using donor scores at 8, 32, 64, 128, 256, 384, 512 and 768 after completing that ladder. The 256 measurement is known for this replication. Keep the 512 and 768 targets blind.
+
+Update the forecasts from 256, retaining the original forecasts as primary.
+
+| 512 forecast | Development | Other 238 |
+| --- | --- | --- |
+| Local inverse root | .598382/.567612/.030771 | .571980/.535393/.036587 |
+| Local log | .598160/.566170/.031990 | .571823/.534384/.037440 |
+| Donor fraction | .596893/.565992/.030902 | pending |
+| Donor raw | .595132/.564628/.030505 | pending |
+
+From 256 to 768 the fraction transfer gives .596837/.564941/.031896 on development.
+
+**Parent normalization replay.** With no 65K pilot, parent-relative transfer improves d2048 gain MAE at 512 from .001560 (log width) to .001195. D1536 improves from .002976 to .001314 with only two donors. At neither size does a recipe match .0005 for all metrics. D2048 full MAE improves sharply from .021847 to .000614 since we already know its 16K quality. The following errors are means across the four recipes. Joint is the mean of the largest absolute error per recipe.
+
+| D2048 observation | 4K | Full | G4 | Joint | Within .0005 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 16K parent | .001182 | .000614 | .001195 | .001496 | 0/4 |
+| 8 | .000536 | .001556 | .001680 | .001886 | 0/4 |
+| 32 | .000311 | .001063 | .000947 | .001160 | 0/4 |
+| 64 | .000176 | .000650 | .000627 | .000727 | 2/4 |
+| 128 | .000230 | .000770 | .000738 | .000869 | 0/4 |
+| 256 | .000344 | .000490 | .000294 | .000564 | 2/4 |
+
+Use [parent_transfer](https://github.com/marin-community/marin-logbooks/commit/4982a63f078a28965e4a90f67ebb089bf40265c6) with the registered parent mapping. A longer pilot improves the average, but 128 is locally worse than 64. The shared-document results measure prediction on this distribution conditional on the recorded runs.
