@@ -55,6 +55,9 @@ Eligibility excludes the successor. The weight normalization still uses the enti
 For a CP1 65K run use --distill ce, constant or adaptive. All three supervise the last
 64 predictions of one late 4K crop per eligible row. The last two also teach the full
 view to back off toward the short view with a constant or history-dependent weight.
+At 65K use --distant-choice restricted to train on the identity of tokens last seen
+at least 16,384 positions ago. Use unrestricted for the same sample with ordinary
+vocabulary normalization. Both use a detached readout and retain the main loss.
 Add --audit-tail-rows 128 on a US-EAST-02A CPU worker to inspect the first two
 batches of this phase. This mode prints aggregate weights and exits before training.
 Use --mesh 8 2 to split sequences across pairs of GPUs and keep eight sequences per batch shard.
@@ -126,6 +129,7 @@ from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, G
 
 from .cooldown import Cooldown
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
+from .distant_choice import Choice, ChoiceObjective
 from .distill import Distill, DistillObjective
 from .intact import Archive, IntactRows, with_intact_rows
 from .kv_expansion import GlobalKVExpansion
@@ -364,6 +368,7 @@ def pilot(
     router_bias: RouterBiasMode = RouterBiasMode.UPDATE,
     expert_capacity: float | None = None,
     distill: DistillObjective | None = None,
+    choice: ChoiceObjective | None = None,
     step_diagnostic: bool = False,
     gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
@@ -416,6 +421,7 @@ def pilot(
         or long_pool_min is not None
         or intact is not None
         or distill is not None
+        or choice is not None
     ):
         raise ValueError(
             "--relabel requires --phase 65k --direct-from-4k --attention growing with document masks "
@@ -593,6 +599,11 @@ def pilot(
             raise ValueError("Paired distillation requires the 65K phase with document masks and CP1")
         suffix += f"-distill{distill.mode}"
         variant = (*variant, distill)
+    if choice is not None:
+        if phase != "65k" or history != History.DOCUMENT or distill is not None:
+            raise ValueError("Distant choice requires a 65K document mask and its own auxiliary loss")
+        suffix += f"-choice{choice.mode}"
+        variant = (*variant, "choice", choice)
     if step_diagnostic:
         suffix += "-diag"
         variant = (*variant, "diagnostic")
@@ -778,7 +789,7 @@ def pilot(
                 trainer=trainer,
                 data_seed=data_seed,
                 router_bias_mode=router_bias,
-                auxiliary_loss=distill,
+                auxiliary_loss=choice if choice is not None else distill,
                 checkpoint_handoff=handoff,
             ),
             data=data,
@@ -898,6 +909,11 @@ def pilot(
     help="Add a short crop with CE alone or a constant or adaptive teacher weight.",
 )
 @click.option(
+    "--distant-choice",
+    type=click.Choice([mode.value for mode in Choice]),
+    help="Supervise distant repeats with distant-only or full vocabulary normalization.",
+)
+@click.option(
     "--router-bias",
     type=click.Choice([mode.value for mode in RouterBiasMode]),
     default=RouterBiasMode.UPDATE.value,
@@ -996,6 +1012,7 @@ def main(
     router_bias: str,
     expert_capacity: float | None,
     distill: str | None,
+    distant_choice: str | None,
     step_diagnostic: bool,
     gram_product: str,
     accelerator: str,
@@ -1065,6 +1082,7 @@ def main(
         router_bias=RouterBiasMode(router_bias),
         expert_capacity=expert_capacity,
         distill=DistillObjective(Distill(distill)) if distill else None,
+        choice=ChoiceObjective(Choice(distant_choice)) if distant_choice else None,
         step_diagnostic=step_diagnostic,
         gram_product=GramProduct(gram_product),
         accelerator=Accelerator(accelerator),

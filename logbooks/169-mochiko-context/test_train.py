@@ -980,8 +980,8 @@ def test_kv_expansion_resumes_its_own_artifact_and_keeps_the_original_parent(tmp
 
 
 @pytest.mark.usefixtures("sample")
-def test_distillation_arms_share_rows_and_resume_only_their_own_checkpoints(tmp_path):
-    def build(distill=None, *, after=()):
+def test_auxiliary_arms_share_rows_and_resume_only_their_own_checkpoints(tmp_path):
+    def build(distill=None, choice=None, *, after=()):
         step = train.pilot(
             "d768",
             phase="65k",
@@ -994,15 +994,18 @@ def test_distillation_arms_share_rows_and_resume_only_their_own_checkpoints(tmp_
             version="2026.12.23",
             wandb_mode="offline",
             distill=distill,
+            choice=choice,
         )
         return materialized_config(step, str(tmp_path))
 
     control = build()
     paths = {control.trainer.trainer.checkpointer.base_path}
-    for mode in train.Distill:
-        objective = train.DistillObjective(mode)
-        pilot = build(objective)
-        resumed = build(objective, after=(128,))
+    arms = [(train.DistillObjective(mode), None) for mode in train.Distill]
+    arms.extend((None, train.ChoiceObjective(mode)) for mode in train.Choice)
+    for distill, choice in arms:
+        objective = distill if distill is not None else choice
+        pilot = build(distill, choice)
+        resumed = build(distill, choice, after=(128,))
         assert pilot.data == control.data == resumed.data
         assert pilot.trainer.auxiliary_loss == resumed.trainer.auxiliary_loss == objective
         root = pilot.trainer.trainer.checkpointer.base_path
