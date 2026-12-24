@@ -33,6 +33,11 @@ saves. Add --cooldown 512 64 .0155 to restore update 512, replay up to the final
 and linearly cool each rate from its ordinary value to 1.55% of its peak on the final update.
 For a shorter comparison, use --cooldown 64 16 .0155 --cool-to-update 128 with the full
 parent recipe. Only saves strictly between restore and stop remain intermediate checkpoints.
+Alternatively, add --curriculum long-first 128 256 to the full direct 16x growing recipe.
+This restores update 128, moves ten percentage points of long examples from the second
+half of the 128-update interval to the first, and stops at update 256. Use short-first
+for the reverse control. Both reorder the same rows within their cluster and quality cell.
+Restore at a saved update in the last segment or at its --continue-after boundary.
 Use --lr-multiplier to scale all rates for this phase. Then --expert-bank-lr-multiplier
 scales the MuonH step on routed expert matrices and --adam-lr-multiplier scales ordinary Adam
 on embeddings, router weights, attention gates, norm gains and short convolutions. Grug sets
@@ -128,6 +133,7 @@ from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
 from .cooldown import Cooldown
+from .curriculum import SWAP_FRACTION, SWAP_SEED, Curriculum, Order, with_curriculum
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
 from .distant_choice import Choice, ChoiceObjective
 from .distill import Distill, DistillObjective
@@ -258,6 +264,7 @@ def _pilot_run(
     variant: tuple[object, ...] = (),
     cooldown: Cooldown | None = None,
     cool_to_update: int | None = None,
+    curriculum: Curriculum | None = None,
 ) -> _PilotRun:
     """Reconstruct each completed segment's identity before binding the final restore point."""
     saves = sorted(set(at_update))
@@ -287,6 +294,14 @@ def _pilot_run(
         previous = identify(start, end, previous).read_only_source()
         start = end
     parent = identify(start, updates, previous)
+    if curriculum is not None:
+        restore = curriculum.restore_update
+        if curriculum.stop_update > updates or (restore != start and restore not in parent.saves):
+            raise ValueError("--curriculum must restore a saved update and stay in the last control segment")
+        source = previous if restore == start else parent.read_only_source()
+        suffix += f"-{curriculum.order}"
+        variant = (*variant, "curriculum", curriculum, SWAP_FRACTION, SWAP_SEED)
+        return identify(restore, curriculum.stop_update, source)
     if cooldown is None:
         return parent
     if cooldown.restore_update not in parent.saves:
@@ -312,6 +327,18 @@ def sampled_data(
         stats_path=stats_path,
         store=store,
     )
+    lengths = None if ctx.is_fingerprint else read_length_tokens(stats_path)
+    return weight_sample(base, schedule, phase, mix, lengths)
+
+
+def weight_sample(
+    base: LmDataConfig,
+    schedule: LadderSchedule,
+    phase: LCEPhase,
+    mix: LongMix,
+    lengths: dict[str, tuple[int, int]] | None,
+) -> LmDataConfig:
+    """Apply simulated epoch slicing and the tiny-stream guard for both training and metadata audits."""
     # Scale the reference corpus, keeping the full rung budget even for a short prefix of the phase.
     target, experiment = _simulated_epoching_budgets(
         total_steps=schedule.steps,
@@ -321,7 +348,6 @@ def sampled_data(
         enable_simulated_epoching=schedule.simulated_epoching,
     )
     min_sequences = math.ceil(target / experiment) if target is not None and experiment is not None else 1
-    lengths = {} if ctx.is_fingerprint else read_length_tokens(stats_path)
     components = dict(base.components)
     weights = {cell: mix.cell_weight(cell, weight) for cell, weight in _COOLDOWN_WEIGHTS.items()}
     for cell in weights:
@@ -329,7 +355,7 @@ def sampled_data(
         assert isinstance(component, LengthSkewDatasetComponent)
         # Epoch slicing rounds each virtual stream down. Keep tiny cells intact in both arms so their
         # token budget survives even when one of their two streams would have zero sequences.
-        if not ctx.is_fingerprint and min(lengths[cell]) // phase.seq_len < min_sequences:
+        if lengths is not None and min(lengths[cell]) // phase.seq_len < min_sequences:
             components[cell] = component.child
         else:
             components[cell] = dataclasses.replace(component, long_weight=mix.long_weight)
@@ -389,6 +415,7 @@ def pilot(
     continue_after: tuple[int, ...] = (),
     cooldown: Cooldown | None = None,
     cool_to_update: int | None = None,
+    curriculum: Curriculum | None = None,
     from_16k: Handoff16K | None = None,
     from_65k_16g: bool = False,
     direct_from_4k: bool = False,
@@ -409,7 +436,7 @@ def pilot(
         raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
     if replay_fraction and distant_factor != 1:
         raise ValueError("--replay-fraction and --distant-factor are mutually exclusive")
-    if relabel is not None and (
+    if (relabel is not None or curriculum is not None) and (
         phase != "65k"
         or not direct_from_4k
         or attention != Attention.GROWING
@@ -424,9 +451,24 @@ def pilot(
         or choice is not None
     ):
         raise ValueError(
-            "--relabel requires --phase 65k --direct-from-4k --attention growing with document masks "
+            "--relabel or --curriculum requires --phase 65k --direct-from-4k --attention growing with document masks "
             "and no other row or loss edits"
         )
+    if curriculum is not None and (
+        mix != LongMix(16.0)
+        or data_seed not in (None, HANDOFF_DATA_SEED)
+        or relabel is not None
+        or cooldown is not None
+        or any(multiplier != 1 for _, multiplier in rates)
+        or router_bias != RouterBiasMode.UPDATE
+        or query_gate_scale
+        or history_gradient is not None
+        or expand_global_kv
+        or expert_capacity is not None
+        or gram_product != GramProduct.SYRK
+        or step_diagnostic
+    ):
+        raise ValueError("--curriculum requires the unmodified direct 16x growing baseline")
     if prefix_factor is not None:
         if not math.isfinite(prefix_factor) or prefix_factor <= 1:
             raise ValueError("--prefix-factor must be finite and greater than one")
@@ -669,6 +711,7 @@ def pilot(
         variant=variant,
         cooldown=cooldown,
         cool_to_update=cool_to_update,
+        curriculum=curriculum,
     )
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
@@ -676,7 +719,8 @@ def pilot(
     stop_step = start + run.stop_update
     if run.previous is not None:
         source = run.previous
-        source_step += cooldown.restore_update if cooldown is not None else continue_after[-1]
+        branch = curriculum or cooldown
+        source_step += branch.restore_update if branch is not None else continue_after[-1]
     optimizer = dataclasses.replace(
         schedule.optimizer,
         schedule_extension=continuation.schedule_extension,
@@ -766,7 +810,9 @@ def pilot(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
         data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix)
-        if history == History.ROW:
+        if curriculum is not None:
+            data = with_curriculum(data, curriculum)
+        elif history == History.ROW:
             data = dataclasses.replace(data, block_cross_document_attention=False)
         elif intact is not None:
             data = with_intact_rows(data, intact)
@@ -853,6 +899,12 @@ def pilot(
     help="Set the number of eight-GPU replicas and context shards. Keep the global batch and schedule.",
 )
 @click.option("--updates", type=click.IntRange(min=1), required=True, help="Total updates since the phase handoff.")
+@click.option(
+    "--curriculum",
+    type=(click.Choice([order.value for order in Order]), click.IntRange(min=1), click.IntRange(min=1)),
+    metavar="ORDER RESTORE_UPDATE STOP_UPDATE",
+    help="Branch the original direct 16x growing pilot with long-first or short-first ordering.",
+)
 @click.option(
     "--cooldown",
     type=(click.IntRange(min=1), click.IntRange(min=2), click.FloatRange(min=0, min_open=True)),
@@ -1035,6 +1087,7 @@ def main(
     updates: int,
     cooldown: tuple[int, int, float] | None,
     cool_to_update: int | None,
+    curriculum: tuple[str, int, int] | None,
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
     from_65k_16g: bool,
@@ -1102,6 +1155,7 @@ def main(
         updates=updates,
         cooldown=Cooldown(*cooldown) if cooldown is not None else None,
         cool_to_update=cool_to_update,
+        curriculum=Curriculum(Order(curriculum[0]), *curriculum[1:]) if curriculum else None,
         continue_after=continue_after,
         direct_from_4k=direct_from_4k,
         from_65k_16g=from_65k_16g,

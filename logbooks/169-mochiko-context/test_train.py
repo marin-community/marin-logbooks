@@ -834,6 +834,136 @@ def test_cooldown_identity_tracks_the_parent_save_and_terminal_schedule():
         branch(dataclasses.replace(decay, terminal_ratio=0.05))
 
 
+@pytest.mark.parametrize(
+    ("size", "start", "restore", "stop", "original"),
+    [
+        ("d768", 11_420, 128, 256, "f72c2318"),
+        ("d1024", 30_552, 128, 256, "c986e1cf"),
+        ("d1024", 30_552, 384, 768, "c986e1cf"),
+        ("d1536", 90_767, 256, 512, "n4cp4-0ac666d2"),
+        ("d1536", 90_767, 1024, 2048, "n4cp4-from768-28e69004"),
+        ("d2048", 220_788, 4096, 6144, "gb200-from2048-8d8ebbf4"),
+    ],
+)
+@pytest.mark.usefixtures("sample")
+def test_curriculum_cli_uses_the_original_saved_control_and_its_optimizer_clock(
+    tmp_path, size, start, restore, stop, original
+):
+    saves = (8, 32, 64, 128, 256, 384, 512)
+    endpoints = ()
+    updates = 768
+    if size == "d1536" and restore == 1024:
+        saves += (1024, 1280, 1536, 1664, 1792, 2048, 2304)
+        endpoints = (768,)
+        updates = 2560
+    if size == "d2048":
+        saves += (768, 1024, 1466, 1536, 1594, 1850, 2176, 2304, 2362, 2560, 3072, 3386, 3584)
+        saves += tuple(range(4352, 6144, 256))
+        endpoints = (2048, 4096)
+        updates = 6144
+    recipe = dict(
+        phase="65k",
+        updates=updates,
+        at_update=saves,
+        continue_after=endpoints,
+        mix=train.LongMix(16.0),
+        direct_from_4k=True,
+        attention=train.Attention.GROWING,
+        version="2026.12.23",
+        wandb_mode="offline",
+        mesh=train.Layout(4, 4) if size == "d1536" else None,
+        accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+    )
+    control = train.pilot(size, **recipe)
+    plain = materialized_config(control, str(tmp_path))
+    paths = {plain.trainer.trainer.checkpointer.base_path}
+    for order in train.Order:
+        spec = train.Curriculum(order, restore, stop)
+        branch = train.pilot(size, curriculum=spec, **recipe)
+        config = materialized_config(branch, str(tmp_path))
+        trainer = config.trainer.trainer
+        parent = branch.deps[0]
+        assert parent.read_only and parent.name.endswith(original)
+        assert trainer.load_checkpoint_path[-1] == str(
+            tmp_path / parent.name / "2026.12.23" / f"checkpoints/step-{start + restore}"
+        )
+        assert config.optimizer == plain.optimizer and config.model == plain.model
+        assert trainer.num_train_steps == config.data.mixture_start_step == start
+        assert config.trainer.data_seed == plain.trainer.data_seed == train.HANDOFF_DATA_SEED
+        assert config.stop_step == start + stop
+        assert trainer.checkpointer.base_path not in paths
+        paths.add(trainer.checkpointer.base_path)
+        if size in ("d768", "d1024"):
+            flags = (
+                f"--size {size} --version 2026.12.23 --phase 65k --updates {updates} --long-weight 16 "
+                f"--wandb-mode offline --direct-from-4k --attention growing --curriculum {order} {restore} {stop}"
+            ).split()
+            for saved in saves:
+                flags.extend(["--at-update", str(saved)])
+            plan = CliRunner().invoke(train.main, flags, catch_exceptions=False)
+            assert plan.exit_code == 0 and f"{branch.name}@2026.12.23" in plan.output
+
+
+def test_curriculum_restores_exact_intermediate_state_and_prefers_a_later_retry(tmp_path, sample, monkeypatch):
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+    recipe = dict(
+        phase="65k",
+        updates=8,
+        at_update=(2, 4),
+        mix=train.LongMix(16.0),
+        direct_from_4k=True,
+        attention=train.Attention.GROWING,
+        version="dev",
+        wandb_mode="offline",
+    )
+    spec = train.Curriculum(train.Order.LONG_FIRST, 2, 6)
+    parent = materialized_config(train.pilot("d1024", **recipe), str(tmp_path))
+    branch = materialized_config(train.pilot("d1024", curriculum=spec, **recipe), str(tmp_path))
+    trainer = branch.trainer.trainer
+    root = parent.trainer.trainer.checkpointer.base_path
+    fork = parent.data.mixture_start_step + spec.restore_update
+    save_checkpoint(_checkpoint_state(parent.stop_step), parent.stop_step, f"{root}/step-{parent.stop_step}")
+    with pytest.raises(FileNotFoundError):
+        _restore_state(trainer)
+    save_checkpoint(_checkpoint_state(fork), fork, f"{root}/step-{fork}")
+    assert int(_restore_state(trainer)["opt_state"]["moment"]) == fork * 2
+    retry = f"{trainer.checkpointer.temporary_base_path}/step-{fork + 1}"
+    save_checkpoint(_checkpoint_state(fork + 1), fork + 1, retry)
+    assert int(_restore_state(trainer)["step"]) == fork + 1
+
+    # A small real cache checks that the training reader reorders, including on a resumed partial fetch.
+    def read(config, positions):
+        cell = "c00q3"
+        data = dataclasses.replace(
+            config.data,
+            tokenizer=sample,
+            components={cell: dataclasses.replace(config.data.components[cell], long_weight=1.0)},
+            train_weights=[(0, {cell: 1.0})],
+            mixture_block_size=32,
+            target_budget=None,
+            experiment_budget=None,
+        )
+        schedule = trainer.batch_schedule
+        mix = build_train_dataset(
+            data, max_seq_len=65_536, batch_schedule=schedule, key=jax.random.PRNGKey(config.trainer.data_seed)
+        )
+        offset = schedule.global_data_offset_by_step(fork)
+        examples = mix.as_sync_dataset().get_batch([offset + i for i in positions])
+        return [int(ex.tokens[0]) for ex in examples]
+
+    assert Counter(read(parent, range(128))) == {10: 64, 20: 64}
+    early = read(branch, range(128))
+    assert Counter(early) == {10: 51, 20: 77}
+    assert read(branch, range(64, 128)) == early[64:]
+    assert Counter(read(branch, range(128, 256))) == {10: 77, 20: 51}
+    with pytest.raises(ValueError, match="last control segment"):
+        train.pilot(
+            "d1024",
+            curriculum=dataclasses.replace(spec, restore_update=4, stop_update=8),
+            **(recipe | {"continue_after": (6,)}),
+        )
+
+
 def _rate_test_tensors():
     matrix = jax.numpy.linspace(-0.015, 0.017, 12).reshape(3, 4)
     params = {
