@@ -25,7 +25,7 @@ measured costs and assumes equal overhead and constant marginal savings.
 import argparse
 import json
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -124,6 +124,46 @@ def _draws(source: str, data: Scores) -> np.ndarray:
     return np.column_stack([views[m] for m in METRICS])
 
 
+@dataclass
+class PanelMeans:
+    """Validate each temporal manifest and match its scored targets to the first arm."""
+
+    root: Path
+    panels: dict[str, Panel]
+    recipient: str
+    exclude_overlap: str | None
+    reference: dict[str, Scores] = field(default_factory=dict, init=False)
+    checkpoints: dict[str, str] = field(default_factory=dict, init=False)
+    documents: dict[str, int] = field(default_factory=dict, init=False)
+    draws: dict[str, dict[str, np.ndarray]] = field(default_factory=dict, init=False)
+
+    def read(self, arm: str, filename: str, paths: list[str]) -> None:
+        self.draws[arm] = {}
+        for tag, panel in self.panels.items():
+            source = PANELS[tag][0]
+            path = self.root / f"cg169-{tag}-{self.recipient}-{filename}"
+            identity = _mean_id(path, paths)
+            if self.checkpoints.setdefault(arm, identity) != identity:
+                raise ValueError(f"Different {arm} manifests across panels")
+            data = _scores(path, panel, source, self.recipient, identity)
+            if tag not in self.reference:
+                _check_corpus(panel.corpus, data, HISTORY_GRID, [source], 0)
+                self.reference[tag] = data
+            else:
+                _check_match(self.reference[tag], data)
+                if any(row.n_tokens != self.reference[tag][key].n_tokens for key, row in data.items()):
+                    raise ValueError(f"Changed target token counts in {path}")
+            self.documents[tag] = sum(row.condition == "full" for row in data.values())
+            self.draws[arm][tag] = _draws(source, data)
+            if tag == "project262" and self.exclude_overlap is not None:
+                skip = overlapping_uid(panel.sha256, (row.uid for row in data.values()), self.exclude_overlap)
+                kept = {key: row for key, row in data.items() if row.uid != skip}
+                if not kept:
+                    raise ValueError("Exclusion would leave an empty project panel")
+                self.documents["excluded_project262"] = self.documents[tag] - 1
+                self.draws[arm]["excluded_project262"] = _draws(source, kept)
+
+
 def fit(
     root: Path,
     panels: dict[str, Panel],
@@ -140,41 +180,14 @@ def fit(
         raise ValueError("Supply both complete cross and fresh panels and a registered width")
     window = long_cut_saves(recipient)[-4:]
     target = window[-1]
-    reference: dict[str, Scores] = {}
-    checkpoints, documents = {}, {}
-    draws: dict[str, dict[str, np.ndarray]] = {}
-
-    def read(arm: str, filename: str, paths: list[str]) -> None:
-        draws[arm] = {}
-        for tag in tags:
-            panel, source = panels[tag], PANELS[tag][0]
-            path = root / f"cg169-{tag}-{recipient}-{filename}"
-            identity = _mean_id(path, paths)
-            if checkpoints.setdefault(arm, identity) != identity:
-                raise ValueError(f"Different {arm} manifests across panels")
-            data = _scores(path, panel, source, recipient, identity)
-            if tag not in reference:
-                _check_corpus(panel.corpus, data, HISTORY_GRID, [source], 0)
-                reference[tag] = data
-            else:
-                _check_match(reference[tag], data)
-                if any(row.n_tokens != reference[tag][key].n_tokens for key, row in data.items()):
-                    raise ValueError(f"Changed target token counts in {path}")
-            documents[tag] = sum(row.condition == "full" for row in data.values())
-            draws[arm][tag] = _draws(source, data)
-            if tag == "project262" and exclude_overlap is not None:
-                skip = overlapping_uid(panel.sha256, (row.uid for row in data.values()), exclude_overlap)
-                kept = {key: row for key, row in data.items() if row.uid != skip}
-                if not kept:
-                    raise ValueError("Exclusion would leave an empty project panel")
-                documents["excluded_project262"] = documents[tag] - 1
-                draws[arm]["excluded_project262"] = _draws(source, kept)
+    means = PanelMeans(root, panels, recipient, exclude_overlap)
+    draws = means.draws
 
     # Only the two previously measured endpoint means enter period selection.
     controls = {"fullmean": "full", "longmean": "three"}
     for key, filename, paths in _inputs(recipient, window, verify=True):
         if key in controls:
-            read(controls[key], filename, paths)
+            means.read(controls[key], filename, paths)
     costs = {}
     for tag in tags:
         signed = (draws["three"][tag][0] - draws["full"][tag][0]) * SIGNS
@@ -186,7 +199,7 @@ def fit(
     ratio = cuts / three_cuts
     if verify:
         paths = [_checkpoint(f"grug/{pilot}", DIRECT_65K[recipient][1] + t) for t in window]
-        read("actual", f"262x16longcut{period}mean-u{target}-a.jsonl", paths)
+        means.read("actual", f"262x16longcut{period}mean-u{target}-a.jsonl", paths)
 
     groups = {g: GROUPS[g] for g in PANELS_USED}
     if exclude_overlap is not None:
@@ -213,9 +226,9 @@ def fit(
         three_cuts,
         tuple(t for t in window if (t - 1) % period == 0),
         ratio,
-        checkpoints,
+        means.checkpoints,
         {tag: p.sha256 for tag, p in panels.items()},
-        documents,
+        means.documents,
         exclude_overlap,
         outcomes,
         timings,

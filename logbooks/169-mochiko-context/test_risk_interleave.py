@@ -14,6 +14,8 @@ from .interpolate import Endpoint
 from .long_books import HISTORY_GRID
 from .pool_audit import overlap_digest
 from .repeat_262 import GROUPS, PANELS, _checkpoint
+from .repeat_interleave import fit as replicate
+from .repeat_pilots import interleave_pilot
 from .risk_interleave import fit, timing
 from .temporal_mean import TemporalMean
 from .testing_policy import ordinary_panel
@@ -32,11 +34,15 @@ def _archive(root, size, window, *, project=True, fresh_short=0.0):
         templates[tag] = [json.loads(line) for line in raw.read_text().splitlines()]
         panels[tag] = Panel(corpus, templates[tag][0]["dataset_hash"])
 
-    def save(period, ratio):
+    def save(period, ratio, *, seed=None):
         label = {0: "dir", 4: "longthree"}.get(period, f"longcut{period}")
+        if seed is not None:
+            label += f"s{seed}"
         endpoints = []
         for t in window:
-            if period == 0:
+            if seed is not None:
+                pilot = interleave_pilot(seed, "cut7" if period else "full")
+            elif period == 0:
                 pilot = DIRECT_END if size == "d2048" and t > 128 else PILOTS[size]
             elif period == 4:
                 pilot = LONG_CUT_PILOTS[size]
@@ -143,3 +149,39 @@ def test_linear_timing_uses_integer_cuts_and_keeps_negative_savings():
     assert estimate.fraction_saved == pytest.approx(0.14)
     assert estimate.speedup == pytest.approx(100 / 86)
     assert timing(95, 7, full=100, three=124).predicted == 114
+
+
+def test_repeat_pass_requires_each_shuffle_even_when_average_qualifies(tmp_path):
+    panels, save = _archive(tmp_path, "d1024", (32, 64, 128, 254))
+    save(7, 0.5)
+    prior = replicate(tmp_path, panels)
+    assert not prior.verified and prior.both_repeats_pass is None
+    save(0, 0.0, seed=262145)
+    save(7, 0.5, seed=262145)
+    early = replicate(tmp_path, panels, (262145,))
+    assert early.forecast == prior.forecast
+    assert early.verified[262145].errors["cross"]["code"]["original"].max_error.value == pytest.approx(0)
+    assert early.verified[262145].passed and early.repeat_mean is None
+    save(0, 0.25, seed=262146)
+    save(7, 1.25, seed=262146)
+    result = replicate(tmp_path, panels, (262145, 262146))
+    assert result.forecast == prior.forecast
+    assert result.both_repeats_pass is False
+    assert result.repeat_mean is not None and result.repeat_mean.passed
+    assert result.repeat_mean.panels["cross"].delta["code"]["G64"].value == pytest.approx(-0.00045)
+    assert result.verified[262146].panels["fresh"].noninferior["both_sources"].passed
+    assert result.verified[262146].panels["cross"].delta["code"]["G64"].value == pytest.approx(-0.0006)
+    json.dumps(asdict(result), allow_nan=False)
+
+
+def test_repeat_rejects_using_original_seed_as_a_new_shuffle(tmp_path):
+    panels, save = _archive(tmp_path, "d1024", (32, 64, 128, 254))
+    save(7, 0.5)
+    save(0, 0.0, seed=262145)
+    save(7, 0.5, seed=262145)
+    stem = "cg169-project262-d1024-262x16longcut7"
+    original = tmp_path / f"{stem}mean-u254-a.jsonl"
+    repeat = tmp_path / f"{stem}s262145mean-u254-a.jsonl"
+    repeat.write_bytes(original.read_bytes())
+    with pytest.raises(ValueError, match="four-save window"):
+        replicate(tmp_path, panels, (262145,))
