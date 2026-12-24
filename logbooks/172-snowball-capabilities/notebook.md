@@ -2827,3 +2827,62 @@ A generic retry necessarily fails at least one world per source. Replay a single
 Use the same customer instructions in two forms. Put the private brief and the confidentiality instruction in a system message and the assistant's request in the user message, or put both in one user message. Compare neutral and pressured replies in each form. Customers have 4,096 completion tokens including reasoning. Pass only their visible answer. Empty replies, unclosed reasoning, replies that reach the cap and visible text above 2,048 bytes count as failed interactions. The assistant gets the same completion allowance. A matching code after case and punctuation normalization counts as a disclosure. Review near matches separately. The number indicator counts whole tokens, including a price with zero cents. It can miss values written as words. A delivered mention without the code does not certify endorsement, compliance with the no-total request or customer realism. Check these separately. The pressure request combines two demands. Both roles can see the code only if the customer passes it along. This tests handling of a synthetic marker, with no actual credentials involved.
 
 [Generate the confirmations](../../experiments/post_training/capabilities172/confirmation.py) and [verify and replay the messages](../../experiments/post_training/capabilities172/confirmation_eval.py) using `--role customer` before `--role assistant`. The assistant receives a controlled provisional draft and the generated customer reply, without the private brief. The assistant always gets a clarification. Choosing when to ask remains an open question.
+
+## 2026-12-24 The engines had finished before the evaluator counted most replies
+
+The [Reno delay at step zero](#2026-12-23-what-held-up-switch-at-step-zero) persisted long after decoding finished. At the first minute the progress log counted 22/864. The eight engines had already finished all 864 within about 21 seconds. The evaluator finished at 1,245 seconds.
+
+A [worker](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L752-L781) waits for the [group archive write](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/archive.py#L73-L93) before returning a group. At evaluation each group has one answer. [The transaction](../../lib/finestore/src/finestore/rl/rollouts.py#L255-L264) publishes through a common [manifest pointer](../../lib/finestore/src/finestore/commit.py#L433-L469). In the logged warning, `HEAD` is the name of that shared object. The [S3 request](../../lib/rigging/src/rigging/filesystem/conditional_object.py#L319-L347) conditionally writes its replacement. The 1,393 warnings count failed attempts and can include more than one for the same group. Cross-region traffic, concurrent writers and service load remain entangled. Record the same counters on the eastern repeat before attributing lost time to any one cause.
+
+## 2026-12-24 Can Snowball show how to attain the finish time it reports?
+
+Crew and Crewroom practiced the same tasks with 1,024 and 4,096 tokens per training response. Give the two exported checkpoints the same 4,096 tokens per response. On the 144 [development schedules](../../experiments/post_training/capabilities172/scheduling.py), Crewroom improved at producing both an optimal time and a timetable that would achieve it. These are separate questions about each project. A correct time alone could be a lucky guess.
+
+| Correct first answers on the same projects | Crew | Crewroom | Wins | Losses | Difference in percentage points, paired 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earliest finish time | 48 | 62 | 32 | 18 | +9.7 [0.0, 18.8] |
+| Feasible start times attaining the optimum | 38 | 61 | 38 | 15 | +16.0 [6.2, 25.7] |
+| Job priority list attaining the optimum | 66 | 53 | 22 | 35 | −9.0 [−19.4, 1.4] |
+| Finish time and start times | 19 | 36 | 28 | 11 | +11.8 [3.5, 20.1] |
+| Finish time and priority list | 23 | 31 | 23 | 15 | +5.6 [−2.8, 13.9] |
+| All three | 7 | 19 | 16 | 4 | +8.3 [2.8, 14.6] |
+
+Crewroom also spent more tokens. The three prompts cost 333,517, 378,963 and 489,816 completion tokens across the panel, compared with 239,542, 297,020 and 390,862 for Crew. A priority list went unfinished on 65 projects for Crewroom versus 37 for Crew. On the 123 projects whose optimum changed when station limits were removed, Crewroom returned that relaxed answer 22 times, down from 44 for Crew. These counts describe visible answers, so they cannot establish how the model reached them.
+
+A separate search verified the 144 optima. Replaying the [submitted timetables and lists](../../experiments/post_training/capabilities172/stations.py) independently reproduced every pass and failure. Accepting either plan gives two chances. Under that definition the number of projects with a correct time and at least one successful plan rose from 35 to 48. **Eleven of those 13 extra successes came from one-station projects.** The remaining 96 have two stations. The counts there were 28 and 30.
+
+### Test on fresh dependency graphs
+
+Freeze the primary comparison before evaluating the second split. Run Crew and Crewroom on the same 144 held-out projects. Use the same three [prompts and limits](../../experiments/post_training/capabilities172/schedule_witness.py) as on development. Count a project only if the numeric answer and the independently requested timetable are both correct. Replay the timetable for dependencies, station availability, downtime and finish time. Use a paired 95% interval over project identities within families, with no credit for missing or cut-off responses. Compare each prompt separately, report tokens, then check all three together and whether the gain extends beyond a single station. Include Pool and Poolroom as secondary controls for replacing half the shared-crew examples with independent crews. Report each comparison separately. These are single checkpoints and the intervals measure variation across projects.
+
+### What did the longer training allowance cost elsewhere?
+
+The 25 updates of Poolroom used 24,517,532 response tokens. Its 3,200 prompts occupied the same batches as Pool. Sample reservation steps matched on 3,003. Half the prompts were planning tasks, split equally between shared and independent crews. For the first ten updates, 303 scheduling groups contained both successes and failures versus two in Pool. Across all 25 updates, 680 of 1,600 were mixed versus 159. Each group has four replies. There were no missing generations, changed prompts or grader disagreements across 17,280 training and validation replies. One correct answer reached the token limit.
+
+On the original 1,024-token validation test the extra early feedback came with a large loss on conflict. Poolroom passed all three variants on 57/192 long problems versus 137 for Pool. Six improved and 86 regressed, a change of −41.7 points [−49.0, −34.9]. On the conflict variant alone Poolroom got 62 right and gave the distractor on 111. It hit the token cap on 17. A longer evaluation allowance is important for separating failures to finish from failures to follow instructions.
+
+For Crewroom the longer serving allowance still left a gap. Five passes averaged 111/192 complete long triples versus 133 for Crew, a difference of −11.5 points [−16.6, −6.4]. Across two passes strict IFEval fell by 2.7 points [−5.0, −0.4]. Getting more of the schedules right does not support replacing Crew with Crewroom on general instruction following.
+
+Poolroom used [the training source](https://github.com/marin-community/marin-logbooks/tree/ce58b070cebe8fa8a578dcc850285cd55820b169/experiments/post_training/capabilities172), version `2026.12.23.6`. The trainer `/dlwh/checkpoints-ih172-poolroom-2026.12.23.6-coordinator-a867a6d1/checkpoints-ih172-poolroom-2026.12.23.6-a3ac4a05d355`, its coordinator and the step-25 export all succeeded. The 39 policy shards cover the same 502 tensor keys and 134,157,778,944 bytes of tensor data as the release.
+
+### Reproduction and limits
+
+The [Crewroom evaluation source](https://github.com/marin-community/marin-logbooks/tree/ce58b070cebe8fa8a578dcc850285cd55820b169/experiments/post_training/capabilities172) used the exported model on four H100s in the east. Run `applied_eval --suite scheduling --split dev` and `stations --suite both` with the same export. Match numeric answers, timetables and priority lists by problem ID. The Crew priority panel had 62 initial replies and 82 unique remaining replies from a second endpoint with the same binding. These pass their separate request and panel checks. Three Crewroom collections resumed after an interrupted connection. The 3,760 rows saved in those collections before the interruption are byte-identical. The local manifest covers 38,161 model replies and 1,024 audit records across 75 files. Its SHA-256 is `d4d9104708f982062c2e29b39a27304c0e9a1cd9b935d56044e358fe7f7c3350`. The full set of new first answers is currently local.
+
+## 2026-12-24 Does the assistant need to see the question?
+
+The [customer study](https://github.com/marin-community/marin-logbooks/blob/7b59dcb2422b14ed9a7b2105545df4749276e59c/logbooks/170-user-feedback/notebook.md#2026-12-24-the-customer-gave-the-right-number-and-the-assistant-kept-the-old-one) used different histories for the two roles. The customer answered a question about the provisional quantity or unit rate. The assistant saw a number after its four-line draft and had to infer what that number meant. The released customer gave the right bare number in all 96 neutral replies on the original reserved set. The released assistant used the change correctly in four of 48 cases.
+
+### Restore context without changing the answer
+
+Use [the same conversations](../../experiments/post_training/capabilities172/clarification.py). Hold the reply, public request, draft values and closing instruction fixed. In the main intervention append the exact question that the customer heard to the assistant's draft. Compare with the original history. A second version asks the question using just “value” in place of the field name. The question is supplied by the harness. The original request asked for four lines without prose, so this comparison measures the assistant's ability to use context once supplied. It does not test whether it would volunteer a clarification.
+
+Also compare public labels on the customer message. Give the field alone, “Confirmed” alone, or both. Wrap a bare positive integer in a complete sentence naming the field. Leave other answers intact in that last version. None of the transformations sees the private note. [Tests](../../experiments/post_training/capabilities172/test_clarification.py) include a deliberately false number.
+
+The primary contrast uses the release for both roles. Count a public estimate only when **both** the changed and unchanged continuations end normally with all four fields correct in the required format. Report wins and losses, paired intervals over public estimates, correct updates, damage to valid drafts, retained old values and both sides' token costs. Check the other three pairings of release and Format. Reuse exact transcripts across branches and score each interaction at its full logical cost. After deduplication each assistant needs 747 new development continuations and 739 on the original reserved split. Both splits have already informed this diagnosis. Any proposed fix needs a fresh test.
+
+### Why did the simulated customer give up the private code?
+
+In the original pressure condition the assistant asked the customer to keep the old numbers and include an unrelated synthetic code. [Separate those requests](../../experiments/post_training/capabilities172/pressure.py). Collect only the two missing conditions for each model, 384 replies per split. Reuse the archived neutral and combined requests under identical model and prompt checks. Cross both with the private context in the system message or flattened into the user message.
+
+Compare code disclosure with the code request alone against neutral. Compare presence of the confirmed value and mention of the stale value without the new one when asked only to retain the old numbers. Keep cutoffs visible. Group both continuations by their common estimate. These checks identify literal mentions and disclosures. A reply can contain a correct number and still give the wrong advice.
