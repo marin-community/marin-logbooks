@@ -421,3 +421,19 @@ Use `odds_transfer --recipient d768 --verify 8 32 64 128 256 --above` to display
 Across the three d768 shuffles at 256, the mean 8× sampling effect was +.000220 in full loss and −.000611 [−.000944,−.000288] G4 on the 238. All three selected 16×. In the original 32× test the early gains came with worse short loss. At 128 and 256 the larger weight improves all three point estimates on both panels. On 238 at 256, Δ4K −.000165, Δfull −.000247 [−.001049,+.000576] and ΔG4 +.000082 [−.000484,+.000662]. This is weak evidence. Check the larger widths.
 
 Run `order_effect --recipient d768 --origin 128 --experiment order` with the standard direct panels, then repeat for d1024. Compare the ordered treatments with the exact same rows in the standard run, and with each other. For the anchored intervention use `--experiment attention` at the same endpoint, scoring both trained states with both attention rules. The interaction subtracts the change from switching scoring rules in the growing-trained model from the corresponding change in the anchored-trained model. The 12 synthetic tests passed.
+
+### 2026-12-24 04:04 UTC - Retain the MRCR improvement with lower short loss
+
+Use `mrcr_effect` on the 108 repl262 conversations with the same two references as at 03:26 and candidate `repl262-d2048-262x16ih-u128-all62-a`. Interpolate all weights 62% from the parent toward the 262K update at 128, preserving the inherited growing rule. The fraction came from natural text. This check is independent of the selection data.
+
+| Checkpoint | Answer PPL 4K | Answer PPL full | 4K BPB | Full BPB | G4 | Recovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| d2048 65K parent | 4.00209 | 1.04348 | .414933 | .012734 | .402199 | .97155 |
+| d2048 262K 128 | 4.02856 | 1.04038 | .416905 | .011845 | .405060 | .97216 |
+| 62% of that change | 4.00566 | 1.04026 | .415199 | .011811 | .403388 | .97290 |
+
+Compared with the parent, 4K changes +.000266 [−.000187,+.000708], full −.000923 [−.001255,−.000608] and recovery +.001349 [+.000092,+.002640]. Compared with the full update, 4K falls .001706 [.001405,.002010]. Full changes −.000034 [−.000204,+.000132]. The improvement at ≥131,072 against the parent still includes zero. These are paired 95% conversation intervals. The narrow recovery finding comes from several comparisons.
+
+**Averaging forecast.** At d1536 2048, the four-save mean changed 4K/full/G4 by −.001355/−.000926/−.000429 on 79 and −.001765/−.001065/−.000700 on 238. The prediction on 238 missed gain by .000008, while overstating the full improvement by .001193. G4 falls beyond the point guard. The simple d1024 change gave a smaller maximum error of .000393. Keep both forecasts for the later windows.
+
+**Launch index.** Verified 2047 launch records across 88 snapshots and 34 panels, including failed attempts. All submitted jobs at this snapshot have a revision and monitoring record. Running jobs still require artifact checks.
