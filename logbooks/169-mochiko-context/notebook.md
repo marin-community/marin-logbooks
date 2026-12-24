@@ -415,3 +415,9 @@ At d1536 update 2304 the measured triples were .595669/.561826/.033843 and .5706
 Across the three d768 data orders on 238, the SD of the 8× relative to 16× full-loss contrast was .000259/.000383/.000400/.000523 at 8/32/64/128. Their magnitudes exceed the uncertainty in the mean contrast from resampling documents (.000161/.000180/.000232/.000251). With three shuffles these are noisy estimates. At 128 the 8× contrast averages +.000134 full and −.000499 G4. Two shuffles favor 16×, one 8×. At 64 all three favor 16× on these documents.
 
 Use `odds_transfer --recipient d768 --verify 8 32 64 128 256 --above` to display 32× vs 16× effects and omit `--above` for 4×/8× vs 16×. The first donor has no smaller-width forecast. Twelve focused tests passed.
+
+### 2026-12-24 03:57 UTC - Test order and training versus inference
+
+Across the three d768 shuffles at 256, the mean 8× sampling effect was +.000220 in full loss and −.000611 [−.000944,−.000288] G4 on the 238. All three selected 16×. In the original 32× test the early gains came with worse short loss. At 128 and 256 the larger weight improves all three point estimates on both panels. On 238 at 256, Δ4K −.000165, Δfull −.000247 [−.001049,+.000576] and ΔG4 +.000082 [−.000484,+.000662]. This is weak evidence. Check the larger widths.
+
+Run `order_effect --recipient d768 --origin 128 --experiment order` with the standard direct panels, then repeat for d1024. Compare the ordered treatments with the exact same rows in the standard run, and with each other. For the anchored intervention use `--experiment attention` at the same endpoint, scoring both trained states with both attention rules. The interaction subtracts the change from switching scoring rules in the growing-trained model from the corresponding change in the anchored-trained model. The 12 synthetic tests passed.
