@@ -2415,3 +2415,47 @@ Use 96 development manifests across four settings. The required quantity is eith
 The main comparison on the release requires **both** ways of requesting the quantity. Compare complete success with and without the quote, resampling manifests within setting. Report the effect of stating the quantity separately. For errors with the right quantity, check the restored and preserved fields individually. Repeat on Format. Finish with the count of cases that pass all four updates and both controls. Neither result alone would identify why prices go wrong. A failure here would show that the problem extends to literal field values. Leave the 96 reserved records unused.
 
 The [generator](../../experiments/post_training/capabilities172/routing_history.py) creates new IDs, field values and wordings. [The evaluation](../../experiments/post_training/capabilities172/routing_eval.py) uses one 4,096-token reply per independent conversation, 576 per model.
+
+## 2026-12-24 The release often fixed its own estimate on a second look
+
+On the 72 development bookings with a stated count, the release passed all three starting prices on **3** before feedback. A generic retry brought that to **63**. Asking which per-unit price applied just before the last request brought it to **70**. The price question won eight bookings and lost one against retry (+9.7 percentage points, paired 95% interval +2.8 to +18.1). It won six and lost two against checking the arithmetic (+5.6 points, −1.4 to +13.9).
+
+[The plan and source](https://github.com/marin-community/marin-logbooks/blob/f45fe926dd91f7bd34d991b59a45d84bca1af666/logbooks/172-snowball-capabilities/notebook.md#2026-12-23-can-a-customer-help-the-assistant-recover-from-its-own-answer) fix the comparison in advance. The [evaluation](../../experiments/post_training/capabilities172/repair_eval.py) starts with each checkpoint’s own visible JSON. The first two estimates in each history came from the generator. The third came from the checkpoint. Each customer message branches independently from that third answer. The fourth reply must be a complete corrected record. The verdict branch supplies the grader’s true yes or no and asks for the JSON again.
+
+| Assistant, count | Correct at first /72 | Retry | Arithmetic | Price | Verdict | Price vs retry, wins/losses | 95% interval for change, points |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release, stated | 3 | 63 | 66 | 70 | 68 | 8/1 | +2.8 to +18.1 |
+| Release, relative | 63 | 65 | 66 | 71 | 51 | 7/1 | +1.4 to +15.3 |
+| Format, stated | 0 | 15 | 21 | 71 | 33 | 56/0 | +66.7 to +87.5 |
+| Format, relative | 2 | 3 | 13 | 59 | 3 | 56/0 | +68.1 to +87.5 |
+
+Each entry above requires all three opening prices. The next table counts individual estimates. Each cell shows wrong drafts fixed / right drafts damaged. Each row contains 216 replies per branch. The correct opening and revised prices coincide on one third of these.
+
+| Assistant, count | Wrong / right before | Retry | Arithmetic | Price | Verdict | Retry → price response tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release, stated | 136 / 80 | 128 / 1 | 131 / 1 | 134 / 0 | 132 / 0 | 211,921 → 244,552 |
+| Release, relative | 10 / 206 | 9 / 7 | 9 / 6 | 10 / 1 | 7 / 22 | 221,306 → 256,221 |
+| Format, stated | 139 / 77 | 77 / 22 | 78 / 18 | 139 / 1 | 90 / 13 | 54,501 → 94,355 |
+| Format, relative | 128 / 88 | 24 / 11 | 41 / 5 | 115 / 6 | 24 / 13 | 92,530 → 107,974 |
+
+Three release continuations hit the 4,096-token limit. They began wrong and stayed in the denominator. One each came from retry, arithmetic and price on the stated request. All other replies stopped. The price hint takes more generated tokens. It flags a relevant variable and gives no number. Its incremental value over retry on the release is much smaller than the difference between the first and second answers.
+
+### Did Format just start with harder drafts?
+
+Restrict the stated request to identical conversations and **byte-identical visible answers** in the two runs. This is a secondary comparison selected after inspecting the runs. Of 62 shared wrong drafts on 48 bookings, retry fixed 58 for the release and 32 for Format. Format won one and lost 27 (−41.9 points, −56.9 to −27.3). On 50 identical correct drafts from 49 bookings, retry kept 50 and 35 correct (−30.0 points, −42.3 to −18.2). Asking about the rate fixed all 62 and kept all 50 on both checkpoints. Matching parsed JSON instead of exact text gave 97 versus 54 fixes on 104 wrong drafts after retry, and 103 versus 104 after the price question.
+
+For the identical-text intervals, group wins, losses and selected counts by original booking, resample 24 bookings with replacement within each of the three families and recompute the difference divided by selected count (20,000 draws, NumPy seed 172770). This preserves multiple eligible drafts from one booking. These are conditional comparisons on common outputs from one checkpoint each. Training-seed uncertainty is outside the intervals.
+
+### Two replies worth reading
+
+* In `dev/membership-004/lower/stated`, the monthly price went from $53 to $55. The final request added $4 for 58 members over three months with a $255 setup fee. Format’s $10,173 matches 58 × 3 × $57 + $255. Only the price question got it to $10,521 on that draft. The release ran out of tokens on that branch.
+* In `dev/catering-021/same/quoted`, Format had correctly changed 62 guests to 55 and raised the fee by $7. Asking about the price made it return the earlier 62-guest estimate of $4,178 in place of $3,744. All six previously correct relative-count replies that Format damaged on this branch exactly reproduced the earlier estimate.
+
+Use retry and the targeted reminder as separate baselines. A simulated customer needs to improve on a cheap second look, and needs to leave correct work alone. This test uses scripts and a repeated family of bookings. It has yet to measure which feedback an unassisted customer model can choose.
+
+| Model | First replies, 1,296 with 432 reused | Four replies per reused draft, 1,728 |
+| --- | --- | --- |
+| Release | `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-price-dev-466dc289b36d8685dbad519e1ca109301146b368679c51e90ad11ecf9ebf4a0f.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-price-dev-466dc289b36d8685dbad519e1ca109301146b368679c51e90ad11ecf9ebf4a0f.zip)) | `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-repair-dev-8c935e0635b92b0bab1ebfad6f6b756ae96dd0dfc2dc6d103811ff1cf53ee065.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-repair-dev-8c935e0635b92b0bab1ebfad6f6b756ae96dd0dfc2dc6d103811ff1cf53ee065.zip)) |
+| Format | `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip)) | `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-repair-dev-05faca9f000c9e3938a680b285aceed2df2810cb0ddb10b6f26fe3f2275626b1.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-repair-dev-05faca9f000c9e3938a680b285aceed2df2810cb0ddb10b6f26fe3f2275626b1.zip)) |
+
+The original Iris endpoints were `ih172-base-prices` and `ih172-format-prices`. Replace `prices` with `revise` for the fourth turn. Use `repair_eval --mode report` with the same first directory, both endpoint names and the Format receipt where applicable. All 3,456 continuations passed request and model checks. Both evidence bundles passed readback.
