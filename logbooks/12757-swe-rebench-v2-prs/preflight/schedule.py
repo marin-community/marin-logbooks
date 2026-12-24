@@ -43,8 +43,6 @@ def cleanup_sandbox(rec):
     if "reward" in rec:
         return None
     if rec["status"] == "isolation_error" and rec.get("phase") == "checkout" and rec.get("cutoff") is True:
-        # The Git probe either timed out explicitly or lost its connection before returning a result.
-        # A reported mismatch or a warning about network isolation still stops dispatch.
         if (
             rec.get("exception") == "ValueError"
             and rec.get("checkout_reason") == "timed_out"
@@ -52,12 +50,13 @@ def cleanup_sandbox(rec):
             and rec["checkout_exit"] is None
         ):
             return rec.get("sandbox")
-        if (
-            rec.get("exception") == "ConnectionError"
-            and rec.get("markers") == []
-            and "checkout_exit" not in rec
-            and "checkout_reason" not in rec
-            and "head" not in rec
+        # A sandbox can terminate before Shellbox returns the Git result. Never
+        # interpret a partial result, mismatch or egress warning as a lost probe.
+        if not {"checkout_exit", "checkout_reason", "head", "ancestry_size"}.isdisjoint(rec):
+            return None
+        if (rec.get("exception"), rec.get("markers")) in (
+            ("ConnectionError", []),
+            ("MachineTerminated", ["timeout"]),
         ):
             return rec.get("sandbox")
     if rec["status"] != "cleanup_uncertain":

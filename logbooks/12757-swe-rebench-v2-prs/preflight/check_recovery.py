@@ -88,6 +88,12 @@ class LocalProvider:
                 rec.update(exception="ValueError", checkout_reason="exited", checkout_exit=0)
             elif self.case in ("checkout-disconnected", "checkout-egress"):
                 rec.update(exception="ConnectionError", markers=["egress"] if self.case == "checkout-egress" else [])
+            elif self.case.startswith("checkout-terminated"):
+                rec.update(exception="MachineTerminated", markers=["timeout"])
+                if self.case == "checkout-terminated-result":
+                    rec.update(checkout_exit=1, checkout_reason="exited")
+                elif self.case == "checkout-terminated-egress":
+                    rec["markers"].append("egress")
             else:
                 rec.update(exception="ValueError", checkout_reason="timed_out", checkout_exit=None)
         elif name == "pair-unchanged-1" and self.case in ("resume", "budget", "saved-grade"):
@@ -182,12 +188,18 @@ def rehearse(case):
         elif case in ("setup-unknown", "setup-proxy-egress", "setup-proxy-ambiguous", "proxy-egress"):
             assert result == 2 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "cleanup_uncertain" and not restarts
-        elif case in ("checkout-timeout", "checkout-disconnected"):
+        elif case in ("checkout-timeout", "checkout-disconnected", "checkout-terminated"):
             assert result == 0 and issued == [*prefix, "slow-reference-1", "next-reference-1"]
             assert restarts == [os.EX_TEMPFAIL] and state["inventory_empty"]
             assert state["outcomes"] == {"qualified_clean": 1, "unverified_checkout": 1, "reference_named_failure": 1}
             assert state["cleanup_buffer_hours"] == round((RESERVE - 900) / 3600, 5)
-        elif case in ("checkout-visible", "checkout-mismatch", "checkout-egress"):
+        elif case in (
+            "checkout-visible",
+            "checkout-mismatch",
+            "checkout-egress",
+            "checkout-terminated-result",
+            "checkout-terminated-egress",
+        ):
             assert result != 0 and issued == [*prefix, "slow-reference-1"]
             assert state["stop"] == "isolation_error"
             assert restarts == ([os.EX_TEMPFAIL] if case == "checkout-visible" else [])
@@ -272,5 +284,8 @@ if __name__ == "__main__":
         "checkout-mismatch",
         "checkout-disconnected",
         "checkout-egress",
+        "checkout-terminated",
+        "checkout-terminated-result",
+        "checkout-terminated-egress",
     ):
         rehearse(scenario)

@@ -139,7 +139,7 @@ To drain, create `$ROOT/pause` and wait for in-flight controls to exit. Before r
 The supervisor allows up to six restarts per block after a killed controller or a [recognized interruption](schedule.py). It can set aside ungraded attempts in three phases.
 
 - During setup, Daytona must identify the sandbox in its command error. The runner recognizes an unresolved container IP or an empty error message with a single 502, 503 or 504 marker. For an empty message, it rejects a marker that also occurs in the sandbox ID.
-- After network cutoff, the runner marks a Git checkout unverified if the probe explicitly times out without an exit code or loses its connection before returning any result. The connection error must have an empty list of diagnostic markers.
+- After network cutoff, the runner marks a Git checkout unverified if the probe explicitly times out without an exit code. If the probe returns no result at all, the runner accepts only a connection loss with no diagnostic markers or a terminated machine with `timeout` as its sole marker. Neither case qualifies the task.
 - During grading, a cleanup warning can accompany a timeout or a lost proxy connection. The runner records a timeout as `timeout`. It records the lost connection as `no_grade` only if network cutoff and checkout succeeded and the only diagnostic marker is 502, 503 or 504.
 
 In each case the runner waits for an empty run inventory and verifies deletion by ID before resuming. It preserves the original receipt, retains the full reservation and leaves the task unresolved. A failed network cutoff, checkout mismatch, unknown ID or unconfirmed deletion still stops dispatch.
