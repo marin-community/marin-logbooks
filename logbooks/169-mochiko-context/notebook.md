@@ -1276,3 +1276,17 @@ On the [proportional schedule](https://github.com/marin-community/marin-logbooks
 **Endpoint weight.** At d1536 on 192 the uniform switch exceeds the short limit by .000114. Transfer half the final save's weight to the last common save on both the continuation and the switch. Keep the first two weights fixed. Forecast half the uniform effect relative to the equally reweighted control at every history. Compare copying the uniform effect and predicting zero. Also check against the original uniform control in case the lighter control loses quality. Require the two domains individually to improve full and G64 with ≤.0005 cost at each short length. The rule was chosen using the uniform results. Test d1024 at 64, d1536 at 128, and d2048 at 64 and 312. Replicate on 192 at d1536 and d2048 where the ordinary models are available. These are ordinary single-pass models with no extra training. The weighted scorer passed 12 tests including a four-device comparison to a separate FP64 reference.
 
 **Exchange sensitivity.** Use the original 262K objects with `--conditions swapped --length-matched-swap` on the existing book and code models. Perform the swap in memory using the same Marin pairing for both tokenizers. Save only the usual score rows. Compare against the [independent fingerprints](https://github.com/marin-community/marin-logbooks/blob/70d62bc6a61969ec242a7d7c9e63df361efb21d1/logbooks/169-mochiko-context/notebook.md#2026-12-24-0929-utc---most-of-the-d1536-gain-comes-from-less-distraction). On synthetic inputs the exchanged hashes and scores matched the serialized path on both tokenizers. All 122 offline tests passed.
+
+### 2026-12-24 09:45 UTC - Test the linear response to checkpoint averaging
+
+Run `switch_weight_effect --size d1536 --policy scaled` for 159 or add `--panel fresh` for 192. Use `--size d1024 --policy fixed` for the smaller calibration. The forecasts are conditional on the two uniform means. Joint fractions resample the same documents for both controls in both domains. They omit uncertainty in the linear assumption itself. They measure how much margin there is if the assumption holds.
+
+| Half the final weight | 4K | 16K | 64K | Full | G64 | Joint | Forecast SHA-256 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| D1024 on 159 | +.000297 | +.000195 | +.000167 | −.000102 | +.000268 | .525 | `43ad8eeb00324d9f4ede2f08e1a1e707bc926ebafbb0fe4c9634176eee2ece39` |
+| D1536 on 159 | +.000114 | +.000204 | +.000063 | −.000951 | +.001013 | .995 | `4da68f06a9eec5fd033bc9302d02aebe7e77129a5ced1d0cb4a1a9008d17bf79` |
+| D1536 on 192 | +.000272 | +.000289 | +.000210 | −.000676 | +.000887 | .873 | `1ec59a2574aad62cc03b72ffccb4ddc8eb9b65cf2f0481225c7ce719e9a5bcc6` |
+
+Add `--verify` to check each arm against both controls after scoring. All 18 focused tests passed.
+
+**D2048 at 65K.** The 4× long-document odds at 1,850 updates changed full/G4 vs 16× by −.000196/−.000055 on 79 and +.000410/−.000746 on 238. The normalized prediction of +.000745/−.001180 on the first set missed both measures by more than .0009. The second forecast of +.000867/−.001195 was within .0005. Use both sets to judge any early-stop claim. The score verification preserved every forecast at all four stops.

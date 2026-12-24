@@ -12,6 +12,8 @@ from .matched_continuation import DIRECT_65K, MATCHED_PILOTS, offsets
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .split_plan import FRACTIONAL_MATCHED, FRACTIONAL_SPLIT, FRACTIONAL_TARGETS, SPLIT_PILOTS, fractional_steps
 from .switch_transfer import fit
+from .switch_weight import SwitchWeight
+from .switch_weight_effect import fit as fit_weight
 from .temporal_mean import TemporalMean, aligned_split_steps
 from .testing_policy import ordinary_panel
 
@@ -32,7 +34,7 @@ def experiment(tmp_path):
             panels[group][tag] = Panel(corpus, rows[0]["dataset_hash"])
             templates[tag] = rows
 
-    def score(size, treatment, *, group="cross", fixed=False, mismatch=False):
+    def score(size, treatment, *, group="cross", fixed=False, mismatch=False, light=False, control_shift=0.0):
         target = 64 if fixed else FRACTIONAL_TARGETS[size]
         matched = MATCHED_PILOTS[size] if fixed else FRACTIONAL_MATCHED[size]
         split = SPLIT_PILOTS[size, 64] if fixed else FRACTIONAL_SPLIT[size]
@@ -50,15 +52,18 @@ def experiment(tmp_path):
                 if changed:
                     runs[-1] = (split, end)
                 version = "bad" if changed and mismatch else "good"
-                meta = TemporalMean(
+                mean = TemporalMean(
                     tuple(Endpoint(_checkpoint("grug/" + run, u), f"{version}-{u}", "master_params") for run, u in runs)
-                ).metadata()
+                )
+                meta = SwitchWeight(mean).metadata() if light else mean.metadata()
+                if light:
+                    arm = arm.replace("mean", "lightmean")
                 path = tmp_path / f"cg169-{tag}-{size}-{arm}-u{target}-a.jsonl"
                 with path.open("w") as stream:
                     rows = templates[tag]
                     for row in (reversed(rows) if changed else rows):
                         scale = 4 if row["uid"] == "a" else 0
-                        delta = scale * treatment if changed else 0
+                        delta = scale * (control_shift + (treatment if changed else 0))
                         full = row["condition"] == "full"
                         if full:
                             delta = -delta * (3 if source == "code" else 1)
@@ -126,3 +131,28 @@ def test_controls_and_switch_must_share_the_same_three_weight_manifests(experime
     score("d768", 0.0001, mismatch=True)
     with pytest.raises(ValueError, match="shared checkpoint"):
         fit(tmp_path, panels["cross"], "d768", ("scaled",))
+
+
+@pytest.mark.parametrize("size,policy,group", [("d1024", "fixed", "cross"), ("d1536", "scaled", "fresh")])
+def test_weight_forecast_uses_uniform_scores_and_disentangles_a_worse_control(experiment, tmp_path, size, policy, group):
+    panels, score = experiment
+    score(size, 0.0006, group=group, fixed=policy == "fixed")
+    before = fit_weight(tmp_path, panels[group], size, policy)
+    assert before.forecast["half"].delta["code"]["G64"].value == pytest.approx(0.0009)
+    assert not before.actual
+    score(size, 0.0003, group=group, fixed=policy == "fixed", light=True, control_shift=-0.0004)
+    after = fit_weight(tmp_path, panels[group], size, policy, verify=True)
+    assert after.forecast == before.forecast
+    assert after.errors["book_code"]["half"].max_error.high == pytest.approx(0, abs=1e-14)
+    assert after.actual["switch_vs_reweighted_control"].improved["both_sources"].passed
+    assert not after.actual["switch_vs_uniform_control"].improved["both_sources"].passed
+    assert after.actual["change_in_control"].delta["book_code"]["full"].value == pytest.approx(0.0008)
+    assert after.actual["change_in_effect"].delta["code"]["G64"].value == pytest.approx(-0.0009)
+
+
+def test_weight_check_rejects_a_changed_source_even_with_a_valid_weighted_identity(experiment, tmp_path):
+    panels, score = experiment
+    score("d1536", 0.0006)
+    score("d1536", 0.0003, light=True, mismatch=True)
+    with pytest.raises(ValueError, match="shared checkpoint"):
+        fit_weight(tmp_path, panels["cross"], "d1536", "scaled", verify=True)

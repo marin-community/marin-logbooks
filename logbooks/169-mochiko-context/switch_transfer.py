@@ -30,6 +30,7 @@ import numpy as np
 from .analysis import Estimate, _check_corpus, _check_match, _estimate, attention_settings, read_scores
 from .chunk_effect import panel_paths
 from .conditional_ensemble import _samples
+from .corpus import TOKENIZER_REVISION
 from .direct_transfer import Panel
 from .dose import extrapolate
 from .horizon_262 import METRICS, _summary
@@ -41,6 +42,7 @@ from .mean_transfer import _mean_id
 from .pool_audit import overlapping_uid
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .split_plan import FRACTIONAL_MATCHED, FRACTIONAL_OFFSETS, FRACTIONAL_SPLIT, FRACTIONAL_TARGETS, SPLIT_PILOTS
+from .switch_weight import checkpoint_id
 from .temporal_mean import _source_paths
 
 WIDTHS = tuple(sorted(FRACTIONAL_TARGETS, key=lambda d: int(d[1:])))
@@ -89,26 +91,45 @@ def _files(root: Path, tag: str, size: str, policy: str) -> list[tuple[Path, lis
     return files
 
 
-def _panel_draws(
+def _panel_levels(
     root: Path,
     tag: str,
     panel: Panel,
     trials: list[tuple[str, str]],
     identities: dict[str, str],
     exclude_overlap: str | None,
+    *,
+    weighted: bool = False,
 ) -> np.ndarray:
     source = PANELS[tag][0]
     files = []
     shared = {}
     for size, policy in trials:
-        for path, checkpoints in _files(root, tag, size, policy):
-            mean = _mean_id(path, checkpoints)
+        ordinary = _files(root, tag, size, policy)
+        paths = [(path, expected, False) for path, expected in ordinary]
+        if weighted:
+            paths.extend(
+                (p.with_name(p.name.replace("mean-u", "lightmean-u")), expected, True) for p, expected in ordinary
+            )
+        for path, checkpoints, light in paths:
+            if light:
+                with path.open() as stream:
+                    first = json.loads(next(stream))
+                mean = checkpoint_id(first)
+                if [x["path"] for x in first["temporal_sources"]] != checkpoints:
+                    raise ValueError(f"Unexpected weighted window in {path}")
+            else:
+                mean = _mean_id(path, checkpoints)
             key = path.name.removeprefix(f"cg169-{tag}-")
             if identities.setdefault(key, mean) != mean:
                 raise ValueError(f"Different mean manifests across panels for {key}")
             expected = source, size, panel.sha256, INHERITED
             with path.open() as stream:
                 for i, row in enumerate(map(json.loads, stream)):
+                    if light and checkpoint_id(row) != mean:
+                        raise ValueError(f"Changed weighted manifest in {path}")
+                    if row.get("tokenizer_revision", TOKENIZER_REVISION) != TOKENIZER_REVISION:
+                        raise ValueError(f"Unexpected tokenizer in {path}")
                     if i == 0:
                         for endpoint in row["temporal_sources"]:
                             if shared.setdefault(endpoint["path"], endpoint) != endpoint:
@@ -137,7 +158,7 @@ def _panel_draws(
     views = _samples(files[0], [source], list(METRICS[:3]), files)[source]
     views["G64"] = views["64k"] - views["full"]
     values = np.stack([views[k] for k in METRICS], axis=-1)
-    return (values[:, 1::2] - values[:, ::2]).swapaxes(0, 1)
+    return values.swapaxes(0, 1)
 
 
 def _predict(donors: dict[str, dict[str, np.ndarray]], recipient: str) -> dict[str, np.ndarray]:
@@ -157,7 +178,9 @@ def _predict(donors: dict[str, dict[str, np.ndarray]], recipient: str) -> dict[s
     return result
 
 
-def _errors(predictions: dict[str, np.ndarray], actual: np.ndarray) -> dict[str, dict[str, Error]]:
+def _errors(
+    predictions: dict[str, np.ndarray], actual: np.ndarray, primary: str = PRIMARY
+) -> dict[str, dict[str, Error]]:
     if not predictions:
         return {}
     errors = {k: _domains(v - actual) for k, v in predictions.items()}
@@ -165,7 +188,7 @@ def _errors(predictions: dict[str, np.ndarray], actual: np.ndarray) -> dict[str,
     for source in _domains(actual):
         worst = {k: abs(v[source]).max(axis=1) for k, v in errors.items()}
         result[source] = {
-            k: Error(_summary(v[source]), _estimate(worst[k]), _estimate(worst[PRIMARY] - worst[k]))
+            k: Error(_summary(v[source]), _estimate(worst[k]), _estimate(worst[primary] - worst[k]))
             for k, v in errors.items()
         }
     return result
@@ -194,8 +217,11 @@ def fit(
     ) -> dict[tuple[str, str], np.ndarray]:
         if not trials:
             return {}
-        draws = [_panel_draws(root, tag, inputs[tag], trials, identities, exclude_overlap) for tag in GROUPS[group]]
-        return dict(zip(trials, np.stack(draws, axis=1), strict=True))
+        levels = np.stack(
+            [_panel_levels(root, tag, inputs[tag], trials, identities, exclude_overlap) for tag in GROUPS[group]],
+            axis=1,
+        )
+        return dict(zip(trials, levels[1::2] - levels[::2], strict=True))
 
     sizes = WIDTHS[: WIDTHS.index(recipient)]
     calibration = effects("cross", panels, [(s, p) for s in sizes for p in POLICIES])
