@@ -260,6 +260,18 @@ def summarize(split: share_rules.Split, rows: dict[str, dict]) -> dict:
     }
 
 
+def evaluation_panel(
+    split: share_rules.Split, template: share_rules.Template, completion_tokens: int
+) -> evaluation.Panel:
+    """Match each collected template and response allowance to its saved panel."""
+    plan = share_rules.panel(split, template=template)
+    if completion_tokens == plan.budget.max_completion_tokens:
+        return plan
+    if completion_tokens == 2048:
+        return replace(plan, budget=client.Budget(2048, 512, 2560))
+    raise ValueError(f"Unknown sharing allowance {completion_tokens}")
+
+
 @click.command()
 @click.argument("directory", type=click.Path(path_type=Path))
 @click.option("--split", type=click.Choice(("dev", "reserved")), required=True)
@@ -290,10 +302,7 @@ def main(
     template: str,
 ) -> None:
     """Preview, collect, or report a sharing panel with selected wording and completion budget."""
-    selected_template = share_rules.Template(template)
-    plan = share_rules.panel(split, template=selected_template)
-    if completion_tokens == "2048":
-        plan = replace(plan, budget=client.Budget(2048, 512, 2560))
+    plan = evaluation_panel(split, share_rules.Template(template), int(completion_tokens))
     binding = evaluation.model(receipt)
     rows = state_eval.collect_or_load(directory, [plan], binding, endpoint, workers, mode)
     if mode == "report":

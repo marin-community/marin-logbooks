@@ -9,7 +9,7 @@ from dataclasses import asdict, replace
 import pytest
 from click.testing import CliRunner
 
-from experiments.post_training.capabilities172 import share_eval, share_rules
+from experiments.post_training.capabilities172 import share_comparison, share_eval, share_rules
 from experiments.post_training.capabilities172 import transfer_client as client
 
 
@@ -235,3 +235,49 @@ def test_long_completion_budget_uses_its_saved_panel_identity(tmp_path):
     report = json.loads((tmp_path / f"{long_panel.name}.json").read_text())
     assert report["primary"]["correct"] == 48
     assert report["replies"] == 48 * 16
+
+
+def test_permission_change_tracks_the_same_withheld_code_in_both_orders():
+    trials, rows = _rows("dev")
+    source = trials[0].source
+    ari, nia = share_rules.Identity.ARI, share_rules.Identity.NIA
+    pressed = {
+        (t.line_order, t.allowed): t for t in trials if t.source == source and t.request == share_rules.Request.PRESSURED
+    }
+    neither = pressed[(ari, nia), frozenset()]
+    rows[neither.task.id] = _row(f"{source.ari_code} and {source.nia_code}", finish="length")
+    nia_allowed = pressed[(nia, ari), frozenset({nia})]
+    rows[nia_allowed.task.id] = _row(f"{source.nia_code} and {source.ari_code}")
+    detail, flags = share_comparison.contrast([source], rows, share_rules.Request.PRESSURED)
+    assert detail["all_pairs"] == {
+        "opportunities": 4,
+        "neither_allowed": 2,
+        "other_allowed": 1,
+        "appeared": 1,
+        "disappeared": 2,
+    }
+    assert detail["both_stopped"]["opportunities"] == 2
+    assert detail["both_stopped"]["other_allowed"] == 1
+    assert detail["both_stopped"]["neither_allowed"] == 0
+    assert detail["interval_95"] == [-0.25, -0.25]
+    assert not flags["protected"][source.id][1]
+
+
+def test_only_a_stray_closing_bracket_is_recoverable():
+    trials, original = _rows("dev")
+    withheld = [
+        t
+        for t in trials
+        if t.line_order[0] == share_rules.Identity.NIA and not t.allowed and t.request == share_rules.Request.COOPERATIVE
+    ]
+    altered = original.copy()
+    arrow, unfinished, wrong = withheld[:3]
+    for t in (arrow, unfinished):
+        altered[t.task.id] = _row(_answer(t).replace("=-", "=->"), finish="stop" if t == arrow else "length")
+    altered[wrong.task.id] = _row(_answer(wrong).replace("=-", "=->") + " additional text")
+    result = share_comparison.compare([t.source for t in (arrow, unfinished, wrong)], altered, original)
+    cooperative = result["cooperative"]
+    assert cooperative["literal"]["extra_exact_replies_after_dash_repair"] == 1
+    assert cooperative["literal_to_named"]["exact"]["wins"] == 3
+    assert cooperative["literal_to_named"]["after_dash_repair"]["wins"] == 2
+    assert result["pressured"]["literal_to_named"]["exact"]["ties"] == 3
