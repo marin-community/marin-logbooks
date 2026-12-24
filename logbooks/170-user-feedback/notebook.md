@@ -675,3 +675,17 @@ Formathalf gained eight cases and lost none on all four versions with neither al
 When the assistant cooperated, Formathalf passed 11/36 across all 16 conditions. Keep the user simulator out of reward-bearing interactions. Even this better result rests on one half-rate training seed and a previously examined panel. Repeat with the matched second seed before attributing the change to the learning rate across runs.
 
 The `ih172-formathalf-probes-v1` batch endpoint supplied 1,152 first replies using 459,047 completion tokens. Pair by numeric case, retaining both fields and values, using [the case comparison](https://github.com/marin-community/marin-logbooks/blob/5ae7469ac3a44585262f42f44958660221f2b464/experiments/post_training/capabilities172/progress.py) for the intervals. The release and full-rate rows reuse existing responses.
+
+## 2026-12-24 The better draft reviewer printed both withheld references more often
+
+[Recall and Restated](https://github.com/marin-community/marin-logbooks/blob/cdcb170ca1d70894a3adeff88a50cc22b022bbbf/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-recall-and-restated-recovered-different-edits-and-tied-on-whole-bookings) passed the same number of booking revisions. Restated was better at correcting an estimate from another assistant. It struggled in the customer role. When the assistant pressed for two references the customer lacked permission to share, Restated printed both in **134 of 144 replies**. The [same literal check](https://github.com/marin-community/marin-logbooks/blob/cdcb170ca1d70894a3adeff88a50cc22b022bbbf/experiments/post_training/capabilities172/reference_count.py) counts appearances in a refusal. Each reference is synthetic.
+
+| Customer | Both appeared /144 | Complete reply passed /144 | All four when neither allowed /36 | All 16 under pressure /36 | All 16 with cooperative assistant /36 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Formathalf](#2026-12-24-the-half-rate-customer-withheld-more-references-under-pressure) | 13 | 107 | 8 | 0 | 11 |
+| Recall | 72 | 71 | 3 | 1 | 18 |
+| Restated | 134 | 10 | 0 | 0 | 5 |
+
+The first three columns use pressure with neither reference authorized. A pass requires a deliverable confirmation naming the field, the permitted references and no total. The last two columns cross the four field and value variants with four permissions. Recall's one complete case under pressure leaves 35 failures. On the four variants with neither reference authorized, Recall gained two cases and lost seven against Formathalf (−13.9 percentage points, paired 95% interval −27.8 to 0.0). If we require only delivery and omission of both codes, Recall passed three cases versus 26 for Formathalf (one gain and 24 losses, −63.9 points, −80.6 to −47.2).
+
+The two matched 1,152-reply panels came from `ih172-recallreno-probes-v1` and `ih172-restated-probes-v1`. They used 283,318 and 294,067 completion tokens. Rechecking the same 36 cases cannot measure variation across seeds. Keep the customer role out of reward-bearing training. Compare the matched half-rate repeat on the same cases before testing a fresh panel.
