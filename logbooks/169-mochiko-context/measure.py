@@ -17,6 +17,7 @@ from itertools import batched
 import numpy as np
 from rigging.filesystem.buckets import filesystem_for
 
+from . import adjacent
 from .corpus import Example, encode
 from .prefix_swap import in_memory_swap
 
@@ -101,7 +102,19 @@ def scoring_trials(args: argparse.Namespace, tokenizer, digest: str, examples: l
     """Prepare the scored conditions and their exact dataset identity."""
     if args.length_matched_swap:
         digest, examples = in_memory_swap(examples, tokenizer, marin=None if args.stage == "qwen" else tokenizer)
-    return digest, grouped_trials(tokenizer, examples, args.conditions)
+    if args.adjacent_target:
+        digest, examples = adjacent.adjacent_examples(examples)
+    groups = grouped_trials(tokenizer, examples, args.conditions)
+    if args.adjacent_target:
+        # The new prompt/target boundary can change tokenization. Check each
+        # view without trimming it differently for the two vocabularies.
+        for trials in groups.values():
+            for trial in trials:
+                cap = 262_144 if trial.condition == "full" else int(trial.condition[:-1]) * 1024
+                if trial.max_visible_keys + 1 > cap:
+                    raise ValueError(f"Adjacent continuation exceeds the {trial.condition} token budget")
+        print("adjacent cohort", len(examples), digest, flush=True)
+    return digest, groups
 
 
 def warn_if_short_scaled(groups, floor: int) -> None:
@@ -230,11 +243,17 @@ def add_global_kv(parser: argparse.ArgumentParser) -> None:
 
 
 def add_length_matched_swap(parser: argparse.ArgumentParser) -> None:
-    """Enable the in-memory exchange in workers using scoring_trials."""
-    parser.add_argument(
+    """Enable in-memory panel transforms only in workers using scoring_trials."""
+    transforms = parser.add_mutually_exclusive_group()
+    transforms.add_argument(
         "--length-matched-swap",
         action="store_true",
         help="Use an original 262K panel. Match documents by Marin length and exchange prefixes beyond 64K in memory.",
+    )
+    transforms.add_argument(
+        "--adjacent-target",
+        action="store_true",
+        help="Score up to 4096 common final prompt bytes in place of the original 262K book or code target.",
     )
 
 
@@ -242,7 +261,9 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     """Read the common scoring options, with optional caller-specific arguments."""
     if parser is None:
         parser = argparse.ArgumentParser()
-    parser.set_defaults(tail_slope=None, global_kv=None, query_gate_scale=0.0, length_matched_swap=False)
+    parser.set_defaults(
+        tail_slope=None, global_kv=None, query_gate_scale=0.0, length_matched_swap=False, adjacent_target=False
+    )
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--size", required=True)
@@ -285,6 +306,19 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
     args = parser.parse_args(argv)
+    if args.adjacent_target:
+        if args.stage not in ("ctx262k", "qwen") or set(args.sources or ()) - set(adjacent.SOURCES):
+            parser.error("--adjacent-target requires ctx262k or Qwen and book or code sources")
+        conditions = args.conditions or adjacent.HISTORY_GRID
+        if set(conditions) - set(adjacent.HISTORY_GRID) or len(set(conditions)) != len(conditions):
+            parser.error("--adjacent-target requires distinct 4k, 16k, 32k, 64k, 128k or full conditions")
+        if (
+            args.continuous_cache
+            or args.context_scales
+            or vars(args).get("history_guard") is not None
+            or vars(args).get("similarity_scale") is not None
+        ):
+            parser.error("--adjacent-target requires ordinary scoring without count, cache or logit policies")
     if args.length_matched_swap:
         if args.stage == "ctx262k":
             from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import H100_LADDER_SIZES  # noqa: PLC0415
