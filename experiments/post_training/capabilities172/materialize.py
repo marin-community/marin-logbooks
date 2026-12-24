@@ -107,6 +107,7 @@ ARMS = {
     "apart": PracticeArm("apart", 172002, 20261223),
     "retain": PracticeArm("retain", 172002, 20261223),
     "switch": PracticeArm("switch", 172002, 20261223),
+    "switcheast": PracticeArm("switch", 172002, 20261223),
     "early": PracticeArm("early", 172002, 20261223),
     "spread": PracticeArm("spread", 172002, 20261223),
     "late": PracticeArm("late", 172002, 20261223),
