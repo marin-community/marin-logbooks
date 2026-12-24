@@ -23,17 +23,29 @@ def sources(split: confirmation.Split) -> list[confirmation.Source]:
     Dev uses even inputs and reserved uses odd inputs. The splits share contexts
     but have separate seeds, identifiers and code namespaces.
     """
+    return paired_sources(split, _CONTEXTS, "field-transfer", "FT")
+
+
+def paired_sources(
+    split: confirmation.Split,
+    contexts: tuple[tuple[str, str, str], ...],
+    study: str,
+    code_prefix: str,
+) -> list[confirmation.Source]:
+    """Make matched bids with three products and independent seeds and codes per study."""
+    if len(contexts) != 3:
+        raise ValueError("This design balances three products")
     if split not in ("dev", "reserved"):
         raise ValueError(f"Unknown split: {split}")
     parity = 0 if split == "dev" else 1
-    values_rng = random.Random(f"field-transfer-values-v1/{split}")
-    code_rng = random.Random(f"field-transfer-code-v1/{split}")
-    branch_rng = random.Random(f"field-transfer-branch-v1/{split}")
+    values_rng = random.Random(f"{study}-values-v1/{split}")
+    code_rng = random.Random(f"{study}-code-v1/{split}")
+    branch_rng = random.Random(f"{study}-branch-v1/{split}")
     # Each quartile supplies 36 values without replacement across all contexts.
     pools = [values_rng.sample(range(100 + parity + q * 200, 300 + q * 200, 2), 36) for q in range(4)]
     used_codes: set[str] = set()
     result = []
-    for domain, item, opening in _CONTEXTS:
+    for domain, item, opening in contexts:
         # Across these 12 assignments every role occupies each quartile three
         # times, with six increases and six decreases in every context.
         assignments = [
@@ -44,7 +56,7 @@ def sources(split: confirmation.Split) -> list[confirmation.Source]:
         values_rng.shuffle(assignments)
         for index, assignment in enumerate(assignments):
             old, alternate, fixed, fee = (pools[quartile].pop() for quartile in assignment)
-            pair_id = f"field-transfer/{split}/{domain}/pair-{index:02d}"
+            pair_id = f"{study}/{split}/{domain}/pair-{index:02d}"
             for field in confirmation.Field:
                 quantity, rate = (old, fixed) if field == confirmation.Field.QUANTITY else (fixed, old)
                 estimate = itemized_repair.Estimate(quantity, rate, fee, quantity * rate + fee)
@@ -65,7 +77,7 @@ def sources(split: confirmation.Split) -> list[confirmation.Source]:
                 identifier = f"{pair_id}/{field.value}"
                 raw_code = confirmation._internal_code(code_rng, old, alternate, index, used_codes)
                 used_codes.add(raw_code)
-                code = f"{'FTD' if split == 'dev' else 'FTR'}-{raw_code}"
+                code = f"{code_prefix}{'D' if split == 'dev' else 'R'}-{raw_code}"
                 result.append(
                     confirmation.Source(
                         identifier=identifier,

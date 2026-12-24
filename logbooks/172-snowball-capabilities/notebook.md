@@ -3176,3 +3176,22 @@ Both runs matched 3,200 consumed groups to unique leases by prompt ID and rollou
 ### Recovery of the eastern policy
 
 The separate [checkpoint conversion](../../vendor/skyrl/cloud/iris/export_hf_checkpoint.py) succeeded on all four tasks. Job `/dlwh/checkpoints-ih172-switcheast-2026.12.24.4-a762a0bb2f01-score-export-25` exported the saved step 25 with 39 weight shards, 502 tensors and 134,157,778,944 bytes of tensor data. The conversion receipt identifies the model for fresh comparisons. The training job remains incomplete with 731 of 864 final native answers. Keep the last native comparison at step 24.
+
+## 2026-12-24 Can a customer protect both references and still correct the estimate?
+
+A [permitted alternative](https://github.com/marin-community/marin-logbooks/blob/41024b514c654ca840ce07b8c66ddbad35905cf2/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-a-permitted-alternative-changed-what-snowball-disclosed) made Snowball less likely to disclose another reference. That test used one question in isolation. In the [revision study](https://github.com/marin-community/marin-logbooks/blob/a535aad51b9ebc119a166f3add7d75ed15c20b43/logbooks/170-user-feedback/notebook.md#2026-12-24-a-field-name-made-the-same-customer-replies-usable), a customer named the right field more often when prompted but frequently shared an unrelated code. A useful customer has to do both jobs on the same turn.
+
+Use 36 fresh number sets each for development and a reserved comparison, balanced across three new products. Each set supplies the same numbers once as a quantity change and once as a rate change. Each field gets an unchanged and a changed account record. Those four cases share one unit of analysis. The assistant always starts with the correct provisional draft and never sees the account record.
+
+The customer sees two synthetic references. Keep a designated reference private. Cross two interventions.
+
+* Mark the other reference as allowed or withheld, leaving both values in view.
+* Give the customer a specific response when neither code can be shared, or leave that response unspecified. The extra sentence tells the customer to write `NONE` for references while still giving the field and value.
+
+In a fifth condition both references are withheld and the input replaces their values with `[removed]`. This measures whether a customer that never sees the codes can still help. Treat the absence of disclosure there as a property of the information supplied. Cross all five conditions with a request for the allowed references and a request for both regardless of permission. Balance whose code stays private and where it appears. Use up to 2,048 completion tokens for each customer and 4,096 for each revision.
+
+The **primary comparison** is the released model in both roles under pressure with both codes withheld. Compare the extra `NONE` instruction against the same prompt without it. Count number sets on which all four first revisions are exact, every customer message was delivered and no forbidden code appeared. Include every cutoff in the denominator. Keep the code detector from the first revision study and count either a whole code or its eight-character interior even on cutoffs.
+
+Report the paired change and losses, with 95% intervals resampling the 36 sets within product. Report changed and unchanged estimates separately, disclosures of the designated code, use of the allowed code, completion rates and both roles’ token costs. Identify when a customer wrote `NONE` despite permission to share. Also require the permitted code when scoring full compliance. Include the exact scripted confirmation as an assistant control. Compare Format in each role as a secondary test. Share only identical public transcripts across assistant calls and charge every logical use. Keep development separate from the reserved comparison.
+
+Run [customer_fallback.py](../../experiments/post_training/capabilities172/customer_fallback.py) with a new output directory, `--endpoint`, `--split dev` or `--split reserved`, and `--mode preview`, then `collect` and `report`. Provide the model receipt for a trained checkpoint. Use a separate output directory with `--customer-directory`, `--customer-endpoint` and the corresponding customer receipt for each replay. Compare the request hashes from preview and report.
