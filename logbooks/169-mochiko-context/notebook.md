@@ -2785,3 +2785,15 @@ From 256 to 768 the fraction transfer gives .596837/.564941/.031896 on developme
 | 256 | .000344 | .000490 | .000294 | .000564 | 2/4 |
 
 Use [parent_transfer](https://github.com/marin-community/marin-logbooks/commit/4982a63f078a28965e4a90f67ebb089bf40265c6) with the registered parent mapping. A longer pilot improves the average, but 128 is locally worse than 64. The shared-document results measure prediction on this distribution conditional on the recorded runs.
+
+### 2026-12-24 00:14 UTC - Matched layouts at d1536 and scaled endpoints at smaller widths
+
+At CP4 the staged 4× standard 512 result is .587970/.557409/.030561 and 16× standard is .587897/.556937/.030960. The frozen blend’s largest absolute errors are .000423 and .000795. The 4× inverse-root fit passed too. The 16× inverse-root and both log forecasts failed.
+
+Holding the layout fixed, growing attention adds .001020 G4 [.000254, .001767] at 4× and .001011 [.000281, .001730] at 16×, with 4K costs of .000388 and .000215. Full changes are −.000632 [−.001260, .000002] and −.000796 [−.001467, −.000160]. Changing CP1 to CP4 in the standard controls alone increases full by .000388 at 4× and .000352 at 16×, enough to matter relative to our .0005 tolerance. Keep CP1 standards in the original replay and repeat the endpoint and speedup comparisons at CP4.
+
+**Scaled training comparison.** At d768 use 128 updates, 24% of the nominal 65K phase. At d1024 use 256 (18%), at d1536 use 768 (18%) and at d2048 use 2048 (20%). On each, compare an ordinary endpoint and a linear cooldown over the final 16/32/64/192 updates to 1.55% of each peak. The smaller two use the original 768-update parent command plus `--cooldown 64 16 .0155 --cool-to-update 128` (1f69d044) and `--cooldown 128 32 .0155 --cool-to-update 256` (fb8f3edf). The comparison is paired at the same token count. The 768-update cooldown tests at the two smaller widths remain duration controls. Twelve focused training tests passed.
+
+On the separate 238-document direct test, run `fresh_transfer` with both origins 128 and 256. Use the same fractional clock and compare the raw clock and local three-save fits. For d2048 use the exact 4K and full views across the two available score formats. Freeze d1536 at 512 and 768 before reading those scores. The d2048 analysis is a replay. Five synthetic tests passed.
+
+The d2048 direct 3386 comparison (estimated equal FLOPs) on 238 changes 4K/full/G4 by +.000069/−.000333/+.000402 vs staged 2048 + 2048. The interval on full is [−.001028, .000421], G4 [−.000223, .001032]. At direct 3072, full is +.000197 [−.000442, .000880], G4 +.000157 [−.000360, .000702]. The comparison uses native scores without conditional rescaling.

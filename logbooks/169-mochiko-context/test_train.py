@@ -712,21 +712,25 @@ def test_lr_multiplier_applies_to_restored_moments_at_the_original_clock(tmp_pat
 
 
 @pytest.mark.parametrize(
-    ("size", "original", "start"),
+    ("size", "original", "start", "decay", "stop", "child"),
     [
-        ("d768", "f72c2318", 11_420),
-        ("d1024", "c986e1cf", 30_552),
-        ("d1536", "n4cp4-0ac666d2", 90_767),
-        ("d2048", "gb200-b696bd7f", 220_788),
+        ("d768", "f72c2318", 11_420, Cooldown(512, 64, 0.0155), None, "177bf895"),
+        ("d1024", "c986e1cf", 30_552, Cooldown(512, 64, 0.0155), None, "34d9c64f"),
+        ("d1536", "n4cp4-0ac666d2", 90_767, Cooldown(512, 64, 0.0155), None, "ba9e81e4"),
+        ("d2048", "gb200-b696bd7f", 220_788, Cooldown(1850, 192, 0.0155), None, "b7c950f1"),
+        ("d768", "f72c2318", 11_420, Cooldown(64, 16, 0.0155), 128, "1f69d044"),
+        ("d1024", "c986e1cf", 30_552, Cooldown(128, 32, 0.0155), 256, "fb8f3edf"),
     ],
 )
 @pytest.mark.usefixtures("sample")
-def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(tmp_path, size, original, start):
+def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(
+    tmp_path, size, original, start, decay, stop, child
+):
     saves = (8, 32, 64, 128, 256, 384, 512)
-    updates, decay = 768, Cooldown(512, 64, 0.0155)
+    updates = 768
     if size == "d2048":
         saves += (768, 1024, 1466, 1536, 1594, 1850)
-        updates, decay = 2048, Cooldown(1850, 192, 0.0155)
+        updates = 2048
     recipe = dict(
         phase="65k",
         updates=updates,
@@ -741,7 +745,9 @@ def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(
     )
     parent = train.pilot(size, **recipe)
     assert parent.name == f"grug/cg169-{size}-65k-x16-{updates}-direct4k-growing-{original}"
-    branch = train.pilot(size, **recipe, cooldown=decay)
+    branch = train.pilot(size, **recipe, cooldown=decay, cool_to_update=stop)
+    assert f"-x16-{stop or updates}-direct4k-growing" in branch.name
+    assert branch.name.endswith(f"-cool{decay.duration}-from{decay.restore_update}-{child}")
     assert branch.deps[0].read_only
     plain = materialized_config(parent, str(tmp_path))
     cooled = materialized_config(branch, str(tmp_path))
@@ -749,7 +755,8 @@ def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(
     source = f"{parent.name}/2026.12.23/checkpoints/step-{start + decay.restore_update}"
     assert trainer.checkpoint_search_paths(trainer.id)[-1] == str(tmp_path / source)
     assert trainer.num_train_steps == cooled.data.mixture_start_step == start
-    assert cooled.stop_step == plain.stop_step == start + updates
+    assert plain.stop_step == start + updates
+    assert cooled.stop_step == start + (stop or updates)
     assert cooled.model == plain.model and cooled.data == plain.data
     assert cooled.trainer.data_seed == plain.trainer.data_seed
     flags = (
@@ -759,6 +766,8 @@ def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(
     ).split()
     for saved in saves:
         flags.extend(["--at-update", str(saved)])
+    if stop is not None:
+        flags.extend(["--cool-to-update", str(stop)])
     if size == "d1536":
         flags.extend(["--mesh", "4", "4"])
     if size == "d2048":
@@ -766,6 +775,8 @@ def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(
     plan = CliRunner().invoke(train.main, flags, catch_exceptions=False)
     assert plan.exit_code == 0 and f"{branch.name}@2026.12.23" in plan.output
     assert f"Start at {train.PUBLISHED_PREFIX}/{source}\n" in plan.output
+    tokens = (cooled.stop_step - start - decay.restore_update) * 4_194_304
+    assert f"Train {tokens:,} tokens" in plan.output
     assert f"Permanent steps [{cooled.stop_step}]" in plan.output
 
     first = cooled.stop_step - decay.duration
@@ -782,7 +793,7 @@ def test_cooldown_cli_restores_the_saved_direct_parent_and_cools_both_schedules(
 
 
 def test_cooldown_identity_tracks_the_parent_save_and_terminal_schedule():
-    def branch(decay, *, saves=(32, 64), direct=True):
+    def branch(decay, *, saves=(32, 64), direct=True, stop=None):
         return train.pilot(
             "d768",
             phase="65k",
@@ -791,6 +802,7 @@ def test_cooldown_identity_tracks_the_parent_save_and_terminal_schedule():
             mix=train.LongMix(16.0),
             direct_from_4k=direct,
             cooldown=decay,
+            cool_to_update=stop,
             version="dev",
         )
 
@@ -800,12 +812,20 @@ def test_cooldown_identity_tracks_the_parent_save_and_terminal_schedule():
         branch(dataclasses.replace(decay, restore_update=32)),
         branch(dataclasses.replace(decay, terminal_ratio=0.01)),
         branch(dataclasses.replace(decay, duration=32)),
+        branch(dataclasses.replace(decay, duration=32), stop=96),
+        branch(dataclasses.replace(decay, duration=32), stop=112),
         branch(decay, saves=(8, 32, 64)),
     ]
     assert len({arm.name for arm in arms}) == len(arms)
     assert len({arm.deps[0].name for arm in arms}) == 2
     with pytest.raises(ValueError, match="--at-update"):
         branch(decay, saves=(32,))
+    with pytest.raises(ValueError, match="--cooldown"):
+        branch(None, stop=96)
+    with pytest.raises(ValueError, match="--cool-to-update"):
+        branch(decay, stop=129)
+    with pytest.raises(ValueError, match="restore"):
+        branch(decay, stop=96)
     with pytest.raises(ValueError, match="--direct-from-4k"):
         branch(decay, direct=False)
     with pytest.raises(ValueError, match="restore"):

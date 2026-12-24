@@ -31,6 +31,8 @@ The two experimental 65K arms start the same shuffle at their own handoff and re
 To branch a direct 65K run, repeat the original flags including --updates and all --at-update
 saves. Add --cooldown 512 64 .0155 to restore update 512, replay up to the final 64 updates
 and linearly cool each rate from its ordinary value to 1.55% of its peak on the final update.
+For a shorter comparison, use --cooldown 64 16 .0155 --cool-to-update 128 with the full
+parent recipe. Only saves strictly between restore and stop remain intermediate checkpoints.
 Use --lr-multiplier to scale all rates for this phase. Then --expert-bank-lr-multiplier
 scales the MuonH step on routed expert matrices and --adam-lr-multiplier scales ordinary Adam
 on embeddings, router weights, attention gates, norm gains and short convolutions. Grug sets
@@ -225,6 +227,7 @@ class Handoff16K:
 class _PilotRun:
     run_id: str
     version: str
+    stop_update: int
     saves: list[int]
     previous: ArtifactStep[HeroThroughputResult] | None
 
@@ -250,11 +253,14 @@ def _pilot_run(
     suffix: str = "",
     variant: tuple[object, ...] = (),
     cooldown: Cooldown | None = None,
+    cool_to_update: int | None = None,
 ) -> _PilotRun:
     """Reconstruct each completed segment's identity before binding the final restore point."""
     saves = sorted(set(at_update))
     if any(n <= 0 or n >= updates for n in saves):
         raise ValueError("Intermediate saves must fall strictly between the handoff and the final update")
+    if cool_to_update is not None and (cooldown is None or not cooldown.restore_update < cool_to_update < updates):
+        raise ValueError("--cool-to-update requires --cooldown and a stop strictly between restore and --updates")
     if accelerator == Accelerator.GB200:
         suffix += "-gb200"
         variant = (*variant, accelerator)
@@ -267,7 +273,7 @@ def _pilot_run(
         resolved = resolve_version(f"grug/{name}", version)
         recipe = (resolved, CONTEXT_STAGE_VERSION, SAMPLE.version, mix, data_seed, offsets, wandb_mode, *variant)
         identity = fingerprint_hash(canonical_json(recipe if previous is None else (*recipe, previous.adopt_source)))
-        return _PilotRun(f"{name}-{identity}", resolved, offsets, previous)
+        return _PilotRun(f"{name}-{identity}", resolved, count, offsets, previous)
 
     previous = None
     start = 0
@@ -283,7 +289,9 @@ def _pilot_run(
         raise ValueError("--cooldown must select an interior --at-update in the final parent segment")
     suffix += f"-cool{cooldown.duration}"
     variant = (*variant, "cooldown", cooldown)
-    return identify(cooldown.restore_update, updates, parent.read_only_source())
+    if cool_to_update is not None:
+        variant = (*variant, "cool_to_update", cool_to_update)
+    return identify(cooldown.restore_update, cool_to_update or updates, parent.read_only_source())
 
 
 def sampled_data(
@@ -375,6 +383,7 @@ def pilot(
     at_update: tuple[int, ...] = (),
     continue_after: tuple[int, ...] = (),
     cooldown: Cooldown | None = None,
+    cool_to_update: int | None = None,
     from_16k: Handoff16K | None = None,
     from_65k_16g: bool = False,
     direct_from_4k: bool = False,
@@ -648,10 +657,12 @@ def pilot(
         suffix=suffix,
         variant=variant,
         cooldown=cooldown,
+        cool_to_update=cool_to_update,
     )
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
     source_step = start
+    stop_step = start + run.stop_update
     if run.previous is not None:
         source = run.previous
         source_step += cooldown.restore_update if cooldown is not None else continue_after[-1]
@@ -665,9 +676,9 @@ def pilot(
         adam_lr=schedule.optimizer.adam_lr * lr_multiplier * adam_lr_multiplier,
     )
     if cooldown is not None:
-        optimizer = cooldown.optimizer(optimizer, updates)
+        optimizer = cooldown.optimizer(optimizer, run.stop_update)
         click.echo(
-            f"Cooldown on counts {start + updates - cooldown.duration} through {start + updates - 1}, "
+            f"Cooldown on counts {stop_step - cooldown.duration} through {stop_step - 1}, "
             f"ending at {cooldown.terminal_ratio:g} of each peak rate"
         )
     # Bind the same LCE recipe to the extra rung without changing Grug's published H100 ladder.
@@ -774,16 +785,16 @@ def pilot(
             resources=ctx.runtime_arg("train_resources"),
             processes_per_task=resources.device.count,
             termination_grace_seconds=None if ctx.is_fingerprint else HERO_TERMINATION_GRACE_SECONDS,
-            stop_after_steps=start + updates,
+            stop_after_steps=stop_step,
             eval=None,
         )
 
     deps = (source, SAMPLE, kv_parent) if expansion is not None and run.previous is not None else (source, SAMPLE)
     handle = dataclasses.replace(stage, deps=deps, build_config=build_config)
     click.echo(f"Start at {final_checkpoint_path(source.path(PUBLISHED_PREFIX), source_step)}")
-    new_tokens = (start + updates - source_step) * schedule.tokens_per_step
+    new_tokens = (stop_step - source_step) * schedule.tokens_per_step
     click.echo(f"Train {new_tokens:,} tokens and save under {handle.name}/{run.version}")
-    click.echo(f"Permanent steps {[start + offset for offset in [*run.saves, updates]]}")
+    click.echo(f"Permanent steps {[start + offset for offset in [*run.saves, run.stop_update]]}")
     return handle
 
 
@@ -836,6 +847,11 @@ def pilot(
     type=(click.IntRange(min=1), click.IntRange(min=2), click.FloatRange(min=0, min_open=True)),
     metavar="RESTORE_UPDATE DURATION TERMINAL_RATIO",
     help="Branch a direct 65K pilot at an interior --at-update and cool each rate to a fraction of its peak.",
+)
+@click.option(
+    "--cool-to-update",
+    type=click.IntRange(min=1),
+    help="End --cooldown earlier at this phase update. Keep the original --updates and --at-update flags.",
 )
 @click.option(
     "--lr-multiplier",
@@ -1001,6 +1017,7 @@ def main(
     adam_lr_multiplier: float,
     updates: int,
     cooldown: tuple[int, int, float] | None,
+    cool_to_update: int | None,
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
     from_65k_16g: bool,
@@ -1066,6 +1083,7 @@ def main(
         adam_lr_multiplier=adam_lr_multiplier,
         updates=updates,
         cooldown=Cooldown(*cooldown) if cooldown is not None else None,
+        cool_to_update=cool_to_update,
         continue_after=continue_after,
         direct_from_4k=direct_from_4k,
         from_65k_16g=from_65k_16g,
