@@ -1466,3 +1466,39 @@ The local exchange digest is `d18e74873b0927b28938e72e89ead187b615d04e708642e51a
 ### 2026-12-24 10:56 UTC - Price the second view on long inputs
 
 Use the D2048 direct 262K checkpoint 225012, with the same structure and scoring settings as the four-save mean. Benchmark the raw save to keep weight averaging outside the timed path. Repeat `conditional_timing --size d2048 --stage ctx262k --qk 1.48 --log-scale 16384 .20 1 --conditions 4k full --per-source 16 --batch-tokens 16384 --history-guard 0 --similarity-scale 16 --arm blend_0125 --repeats 6` once on the 96 books and once on 63 projects. Take 16 eligible documents in hash order per source. Require full 262144 × 512 buckets, matching targets and four H100s. Compare full, two native views and two views with all six conditional corrections computed. Average no times across devices. Report median wall time and paired ratios across six balanced orders, with loading and compilation separate. This measures teacher-forced scoring throughput. Generation has different costs. Six synthetic timing tests passed, including a mixed grid retaining the entire 262K prefix.
+
+### 2026-12-24 11:03 UTC - The extra 64 updates do little on MRCR and still help books
+
+Compare the same 207,847 answer bytes from 108 real OpenAI MRCR conversations. Use teacher forcing with demonstrations and nonce supplied. Use within-tokenizer perplexity, and BPB across tokenizers. `mrcr_effect` reference Qwen, SHA-256 `4a06b9c9f6d37326cd3ece1e5b357d1d5ec7bcb5bd4f34663681f8e0b867ca93`. The two Mochiko trajectories use four-save means except for the parent.
+
+| D2048 or comparison | Full answer PPL | Full BPB | G4 | Recovery |
+| --- | ---: | ---: | ---: | ---: |
+| 65K parent | 1.04679 | .013682 | .401652 | .96996 |
+| Matched 65K at 64 | 1.04648 | .013594 | .401664 | .96903 |
+| 262K at 64 | 1.04085 | .011978 | .402986 | .97132 |
+| 262K at 128 | 1.04084 | .011976 | .403322 | .97156 |
+| Qwen3.5 2B Base | 1.09880 | .028671 | .465742 | .94059 |
+
+The full difference at 64 vs matched is −.001616 [−.001956,−.001268] BPB and vs Qwen −.016693 [−.023613,−.011945]. Most of the advantage over Qwen already appears in the parent. Going from 64 to 128 changes full by −.000002 [−.000154,+.000146]. Qwen gets more benefit relative to 4K, starting much worse. These are likelihoods of the supplied answer, with no decoding.
+
+At 64 instead of 128, training on the 262K leg consumes 906.392 vs 1629.392 seconds, 1.798× by elapsed time, 1.844× by allocation and 1.039× elapsed from 4K. Treat this stop as retrospective. On 159 the 64 average vs 128 costs .000368 full [+.000031,+.000714] with G64 −.000132. On books alone full costs .000889 [+.000318,+.001459] and G64 drops .000551. This is not a reliable saving across sources. Test the same 64 vs 128 decision on 192 without adjusting the weights or the limit.
+
+**Cost of combining weights.** On D2048 the cut at 64 took 498.709 s and 7.73970 GB200-hours, 55.0% and 50.8% of the primary forecast. Against the three-path prediction of 2646.993 s and 44.379 hours, the sum is 2239.31 s and 36.891 hours. This is 2.68× the time and 2.65× the allocation of the matched control. From 4K the shared-parent totals are 20,076.295 s and 351.001 hours for three vs 18,671.194 and 328.034 for matched. The D1536 ratio sensitivity predicted 2299.639 s and 38.062 hours. The nominal FLOP estimate treats 262K batches alike. The very different measured cost shows the importance of accounting for segment boundaries.
+
+### 2026-12-24 11:06 UTC - Estimate matched 65K using a shorter control
+
+[Holding the 65K continuation effect at 64](https://github.com/marin-community/marin-logbooks/blob/a4d9ac291905ff45a4e39e6e760c05e444862e2b/logbooks/169-mochiko-context/notebook.md#2026-12-24-1053-utc---lock-the-matched-compute-projection-at-128) misses by at most .000275 in aggregate and .000488 across sources. Holding the treatment effect misses by .000296 and .000680 respectively. This predicts the control given a new treatment score. The future treatment is harder to predict.
+
+| Mean vs matched 65K at 128 | 4K | 16K | 64K | Full | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| D2048 prediction | +.000993 | +.001359 | +.000704 | −.001283 | +.001987 |
+| Measured | +.001261 | +.001578 | +.000980 | −.001033 | +.002013 |
+| Split forecast | +.000631 | +.000789 | +.000490 | −.000517 | +.001006 |
+
+Aligned forecast `b2ccab399f467d0ccf94e6880bf34e7216250440affac0ac3bf794752329c830`. On 24 predict −.000789 full and +.001792 G64.
+
+**History after the switch.** D1536 measured +.001426 [.001132,.001728] G64 vs cut against +.000545 forecast. Less distraction contributes .001080 [.000824,.001338], more true benefit .000346 [.000078,.000620]. The cut itself beats continuing at 65K by .000600 G64.
+
+**24 books.** At 64 the D2048 mean beats the cut by .001865 full and .001953 G64. The worst forecast error is .002107. At 128 project the same effects. SHA-256 `993238fff74b6eeae10d9d000726bb29923c91eefee4cf96b4625b58198521ef`. For the three-path transfer on all panels start with half of the full-minus-cut difference at 64 as the expected change vs the matched 65K mean.
+
+**Next test.** At 64 updates keep the exact 262K rows and optimizer. Allow full history on every second or fourth global update. Reset every 65K on the others. Estimate wall time and GPU-hours as the corresponding weighted average of all-full and all-cut costs. This predicts incremental wall speedups of 1.24×/1.40× at D1536 and 1.29×/1.51× at D2048. Predict linear recovery of the quality difference from cut to full and test for saturation. Require ≤.0005 cost against full on all shorter losses, full loss and G64 for both sources before claiming a speedup. Measure differences vs 65K separately.
