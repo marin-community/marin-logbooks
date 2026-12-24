@@ -1625,3 +1625,33 @@ To reproduce, load `ifeval` and `extended` from [mechanisms.py](../../experiment
 Freeze [48 new event briefs](../../experiments/post_training/capabilities172/notice_length.py) before collecting. Each needs the day, current room and check-in code verbatim and must omit the previous room. Ask for each notice independently with no length requirement, fewer than 120 words, at least 300 words, and the same minimum with a suggestion to aim for four paragraphs of about 100 words. Allow 7,168 generated tokens each and count words by whitespace as requested.
 
 The primary score counts events with correct labels and word counts in **both** the short and the unassisted long replies. Compare the extra suggestion on the same cases, check changes in label errors and cutoffs, and inspect apparent successes for padding. The literal checks cannot establish writing quality or completeness. Use the release, both Format draws and new retention runs. Keep this diagnostic separate from selecting candidates for replication.
+
+## 2026-12-24 A paragraph suggestion helped with length and brought the old room back
+
+**All three policies passed every short notice.** On the same 48 briefs at 300 words or more, the release passed 31, Format 34 and its repeat 13. The lower scores on [IFEval word minimums](https://github.com/marin-community/marin-logbooks/blob/a2f27ea30f9b152071bc92573450ca9fcebeb8c9/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-format-finished-more-replies-and-missed-more-word-minimums-at-the-longer-limit) carried over to the repeat. The first Format run held up better on these notices.
+
+I [fixed the check before collecting](https://github.com/marin-community/marin-logbooks/blob/a2f27ea30f9b152071bc92573450ca9fcebeb8c9/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-format-finished-more-replies-and-missed-more-word-minimums-at-the-longer-limit). Each event has four independent prompts with the same facts. The primary endpoint requires both the short and the unassisted long notice to pass. Each notice needs the current room, day and code, must omit the old room, must satisfy the word count, and must end normally. The release left 13 unassisted long notices unfinished. Format finished all 48 and missed the word minimum on 13. The repeat finished 46 and came up short on 33 of those.
+
+| Policy | No word limit /48 | Under 120 /48 | Short and long /48 | Short and long with suggestion /48 | Generated tokens across 192 replies |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 48 | 48 | 31 | 36 | 646,142 |
+| Format | 46 | 48 | 34 | 43 | 342,710 |
+| Format repeat | 48 | 48 | 13 | 35 | 284,180 |
+
+Relative to the release on short and long, Format gained 14 cases and lost 11 (+6.3 percentage points, paired 95% interval −14.6 to +27.1). The repeat gained four and lost 22 (−37.5 points, −54.2 to −20.8). Each interval resamples events within topic. The two training draws give different answers about transfer.
+
+### Which part of the instruction changed?
+
+The extra sentence suggests aiming for four paragraphs of about 100 words each. It combines a structure with a target above the minimum. The two components need separate checks. Median visible words count normal stops only. The remaining counts use all 48 events per column. Old names count mentions in finished notices.
+
+| Policy | Median words, long → suggested | Finished | Reached 300 and finished | Correct labels and omission | Old name appeared |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 314 → 397 | 35 → 36 | 31 → 36 | 34 → 36 | 0 → 0 |
+| Format | 308.5 → 390 | 48 → 48 | 35 → 47 | 46 → 43 | 2 → 5 |
+| Format repeat | 247.5 → 391 | 46 → 47 | 13 → 47 | 43 → 35 | 2 → 11 |
+
+Format gained 13 events and lost four with the suggestion (+18.8 points, +4.2 to +33.3). Its repeat gained 26 and lost four (+45.8 points, +29.2 to +62.5). In both runs all four newly lost notices named the old room. Across the 20 mentions in these long variants, each referred to the old room as a previous location. None of those mentions directed visitors there. The model could identify the prior value and still violate the instruction to omit it. This matters for feedback when some facts should stay private.
+
+A padding check found under 4.4% repeated five-word windows in any passing long notice, after lowercasing and extracting word tokens. Only one had a repeated sentence over six words. These checks cannot certify prose quality. Each topic reuses a template. Prompt uncertainty does not cover variations across training or inference runs.
+
+Reproduce with [notice_length.py](../../experiments/post_training/capabilities172/notice_length.py) in preview, collect and report modes, binding the two trained endpoints to the original Format receipts. Pair the `brief_and_long` outcomes by event using [progress.paired](../../experiments/post_training/capabilities172/progress.py). The [source and prompts](https://github.com/marin-community/marin-logbooks/tree/a2f27ea30f9b152071bc92573450ca9fcebeb8c9/experiments/post_training/capabilities172) passed six tests and a scoped type check. I verified all 576 request bindings and response file hashes locally. Combined manifest SHA-256 `76cb5a553090f3f38376454ac6d6defccd084c27d4c85b2c8b3636f577961d73`.
