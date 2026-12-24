@@ -2492,3 +2492,32 @@ Run `equal_time --recipient d1024 --panel cross --arm cut7 --costs 1522.512 2723
 **Prospective shorter controls.** On D768 the two-chunk run cost 662.236 s between the ordinary reference costs at 64 and 95 of 554.788 and 710.788 s, equivalent to 85.35 steps. D1024 with period seven maps to 230.19 steps. Run ordinary at 85 and 230 to check interpolation. Place saves at corresponding geometric positions between the two windows, rounding to integer updates. Use `train --version 2026.12.23 --phase 262k --from-direct-65k --attention inherit --long-weight 16 --wandb-mode offline` with the same seeds, launch sizes and optimizer schedules. D768 saves 1, 2, 3, 7, 13, 26, 53, 85. D1024 saves 2, 4, 7, 14, 29, 58, 116, 230. Check the last four averaged, the actual cost, and the error on the five levels. Apply the same procedure at D1536 for period nine once the time is known.
 
 **Short drift.** The [earlier forecast](https://github.com/marin-community/marin-logbooks/blob/70d7ef31661d4b361f1312f889dd511e059c3d57/logbooks/169-mochiko-context/notebook.md#2026-12-24-1948-utc---estimate-context-gain-from-the-first-7-on-a-different-panel) overstates how much short losses improve at larger widths. Multiply each donor's relative short slopes by √(donor budget / recipient budget). Keep G64 per doubling unchanged. The budget is the ordinary 262K allowance in updates, proportional to active parameter count up to rounding and schedule constraints. This is a heuristic chosen after seeing the ordinary results. Compare constant, full inverse and zero as controls. Use `exposure_clock --recipient d2048 --short-drift inverse-root` with the same verification rules. Check on future staged and cut observations. For a different continuation within the same 192 documents, run `--adjacent-target` using the adjacent ordinary four-save mean through 128 for calibration before reading either endpoint. Fit donors on the older original targets only. Twenty-three tests passed, including validation of the shifted targets and the limits on interpolating an earlier stop. Lint and type checks passed.
+
+### 2026-12-24 20:13 UTC - Time saved at equal tokens shrinks when quality is matched
+
+Use the [earlier stopping comparison](https://github.com/marin-community/marin-logbooks/blob/d626cee5159dc7d003ad6a63d639575c12f40dbf/logbooks/169-mochiko-context/notebook.md#2026-12-24-1959-utc---does-using-fewer-full-rows-beat-stopping-earlier) on the original shuffle. Ratios divide ordinary elapsed time by the split run's time for the 262K phase alone. The first two numeric columns are at equal tokens. The last two estimate how early ordinary could match both full loss and G64 with ≤.0005 excess on all shorter losses. These estimates pool book and code with equal weight. Values below one favor stopping ordinary earlier.
+
+| Width, chunks, period | Forecast | Timed | Match 159 | Match 192 |
+| --- | ---: | ---: | ---: | ---: |
+| D768, 4, 4 | 1.214 | 1.204 | 1.115 | 1.021 |
+| D768, 4, 7 | 1.110 | 1.161 | 1.109 | .955 |
+| D768, 2, 4 | 1.127 | 1.073 | 1.024 | .968 |
+| D1024, 4, 4 | 1.220 | 1.134 | .845 | .731 |
+| D1024, 4, 7 | 1.073 | 1.091 | .951 | .883 |
+| D1536, 4, 4 | 1.134 | 1.127 | .902 | .966 |
+
+For D1024 period seven the split run has .000075 [−.000123,.000273] higher full BPB and .000079 [−.000146,.000298] less G64 than ordinary interpolated at step 230.19 on 159. On 192 the differences are .000092 [−.000071,.000260] higher and .000079 [−.000108,.000273] less. Only 37 / 4,000 draws on 159 and 73 / 4,000 on 192 favor splitting under the stricter test applied separately to both sources. Neither margin is individually resolved.
+
+Using log interpolation for quality the ordinary point matches occur at 217.37 and 199.64 updates. On 159 only 3,507 draws have a crossing in the interval, on 192 only 3,125. In particular, the latter has 189 left, 206 right and 480 unresolved draws, so neither tail of a conservative 95% range is bounded. Linear interpolation gives .982× and .922×. Using allocated GPU hours with log interpolation gives .944× and .875×. Dropping the overlapping project gives .948× elapsed. A savings claim depends on allowing the small quality loss.
+
+**Direct check.** Add `--verify-shorter` with the elapsed costs from the plan to evaluate ordinary at 85 and 230. Check the registered four-save means and record original and rounded errors. Preserve the fractional forecasts separately. Forecast elapsed ratios at those stops are .99733× and .99929×. SHA-256 starts `b2cc39bc9fb7a3aa`, `23afcdabbe0a9f92`, `f176dc990cc932b8`, `b87eae2ad0470798`, ordered by width then panel. All 157 CPU tests, scoped lint and Pyrefly passed. These controls have not launched. Iris access is still unavailable.
+
+**Transferring from 7%.** On 192, errors for predicted minus measured ordinary endpoint in millionths of BPB follow. Each fit estimates slopes on the 158 smaller-model documents and uses an early mean at the recipient width. The inverse-root change to short-loss slopes helps D1536 and D2048 at the cost of D1024. These endpoints were seen before choosing the heuristic. The very small D2048 point error on G64 has a paired 95% range of [−589,+611] conditional on these training runs.
+
+| Width | Full, shared | Full, inverse root | Gain, both | Worst of five, inverse root |
+| --- | ---: | ---: | ---: | ---: |
+| D1024 | +116 | +857 | −273 | 857 |
+| D1536 | −707 | +240 | +194 | 433 |
+| D2048 | −854 | −68 | +6 | 593 |
+
+**Locked comparisons.** The inverse-root projection for D1024 two chunks every fourth update is .581101 / .016103 (full / G64). At D1536 it gives .512376 / .015506 for this split, .512335 / .015547 for four chunks every ninth. At D2048 it gives .459107 / .015130 for staged, .458227 / .015709 for two chunks every fourth, .458198 / .015738 for four chunks every seventh. SHA-256 starts `9f193e126b52da9b`, `4b404c40558ff29f`, `a4c5b5889fbd03b2` in width order.

@@ -97,6 +97,12 @@ TAIL_SLOPES = (0.16, 0.24)
 GROWING = LogScaling(LCE_16K.seq_len, 0.20, 1.0)
 EARLY = LogScaling(5632, 0.113, 1.0)
 STAGED = (DEFAULT, CONTINUATION, STAGED_END)
+# Each control is an ordinary run timed to the indicated cut schedule.
+SHORTER_CONTROLS = {
+    ("d768", "half4"): ("cg169-d768-262k-x16-85-direct65-inherit-b080e933", (13, 26, 53, 85)),
+    ("d1024", "cut7"): ("cg169-d1024-262k-x16-230-direct65-inherit-606eb949", (29, 58, 116, 230)),
+}
+_SHORTER_WINDOWS = {run: window for run, window in SHORTER_CONTROLS.values()}
 DENSITY_PILOTS = {
     ("d1024", "return"): "cg169-d1024-262k-x16-64-direct65-inherit-density-return-5f46bf26",
     ("d1024", "placebo"): "cg169-d1024-262k-x16-64-direct65-inherit-density-placebo-4b8d1cd8",
@@ -215,6 +221,10 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
             raise ValueError("Expected permanent saves from the d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+    elif run in _SHORTER_WINDOWS:
+        origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+        if tuple(step - origin for step in steps) != _SHORTER_WINDOWS[run]:
+            raise ValueError("Expected the registered final window of this shorter ordinary control")
     elif run in PROGRESS_PILOTS.values():
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         if steps != [origin + t for t in PROGRESS_WINDOWS[pilot[1]]]:

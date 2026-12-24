@@ -18,6 +18,10 @@ right means any later match needs more time with remaining deficits shrinking.
 Conflicting trends give no bound. Report conditional crossing percentiles and
 conservative percentile bounds with unsupported tails left null. Intervals
 pair documents conditional on the costs, interpolation and training runs.
+
+Only --verify-shorter opens a fresh ordinary control at the nearest integer
+stop. Both original and rounded errors subtract the measured shorter control
+from the ordinary forecast. The treatment contrast is cut minus shorter.
 """
 
 import argparse
@@ -28,6 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .analysis import Estimate, _estimate
 from .budget_decision import TOLERANCE
 from .chunk_boundary import ADAPTIVE_PILOTS, CUT_PERIODS, long_cut_saves
 from .chunk_effect import panel_paths
@@ -37,12 +42,14 @@ from .direct_transfer import Panel
 from .endpoint_budget import Summary, _report
 from .exposure_clock import _plans
 from .horizon_262 import GRID
+from .interpolate import Endpoint
 from .long_interleave import _identity
 from .mean_horizon import _domains, _joint
 from .mean_ladder import _paths
 from .repeat_262 import GROUPS
 from .risk_interleave import PanelMeans
 from .stop_262 import SIGNS
+from .temporal_mean import SHORTER_CONTROLS
 from .terminal_cut import SIZE, _standalone
 
 ARMS = ("half4", *(f"cut{k}" for k in CUT_PERIODS))
@@ -86,6 +93,30 @@ class Comparison:
 
 
 @dataclass(frozen=True)
+class PredictionCheck:
+    rounded_weight: float
+    rounded_ordinary: Summary
+    rounded_cut_minus_ordinary: Summary
+    error: Summary
+    rounded_error: Summary
+    max_error: dict[str, Estimate]
+    rounded_max_error: dict[str, Estimate]
+
+
+@dataclass(frozen=True)
+class Shorter:
+    window: tuple[int, ...]
+    sources: tuple[Endpoint, ...]
+    levels: Summary
+    cut_minus_shorter: Summary
+    short_guard: dict[str, Joint]
+    noninferior: dict[str, Joint]
+    strict: dict[str, Joint]
+    log: PredictionCheck
+    linear: PredictionCheck
+
+
+@dataclass(frozen=True)
 class Result:
     recipient: str
     pilot: bool
@@ -103,6 +134,7 @@ class Result:
     cut: Summary
     log: Comparison
     linear: Comparison
+    verification: Shorter | None
 
 
 def _tail(values: np.ndarray, *, lower: bool) -> float | None:
@@ -160,6 +192,19 @@ def _limits(delta: np.ndarray) -> dict[str, np.ndarray]:
     return limits
 
 
+def _weight(steps: tuple[int, int], fraction: float, *, log: bool) -> float:
+    first, last = steps
+    if log:
+        return math.log((first + fraction * (last - first)) / first) / math.log(last / first)
+    return fraction
+
+
+def _checks(delta: np.ndarray) -> tuple[dict[str, Joint], dict[str, Joint], dict[str, Joint]]:
+    penalty = np.stack(list(_domains(delta).values())) * SIGNS
+    short = _joint((penalty[..., :3] <= TOLERANCE).all(axis=-1))
+    return short, _joint((penalty <= TOLERANCE).all(axis=-1)), _joint((penalty <= LIMITS).all(axis=-1))
+
+
 def _compare(
     previous: np.ndarray,
     ordinary: np.ndarray,
@@ -169,23 +214,53 @@ def _compare(
     *,
     log: bool,
 ) -> Comparison:
-    first, last = steps
-    weight = costs.fraction()
-    if log:
-        weight = math.log((first + weight * (last - first)) / first) / math.log(last / first)
+    weight = _weight(steps, costs.fraction(), log=log)
     interpolated = (1 - weight) * previous + weight * ordinary
     # Interpolate paired changes directly to keep exact ties at zero.
     delta = (1 - weight) * (cut - previous) + weight * (cut - ordinary)
-    penalty = np.stack(list(_domains(delta).values())) * SIGNS
+    _, noninferior, strict = _checks(delta)
     a, b = _limits(previous - cut), _limits(ordinary - cut)
     return Comparison(
         weight,
         _report(interpolated),
         _report(delta),
-        _joint((penalty <= TOLERANCE).all(axis=-1)),
-        _joint((penalty <= LIMITS).all(axis=-1)),
+        noninferior,
+        strict,
         {k: _match(v, b[k], steps, costs, log=log) for k, v in a.items()},
     )
+
+
+def _verify(
+    draws: dict[str, np.ndarray],
+    steps: tuple[int, int],
+    fraction: float,
+    window: tuple[int, ...],
+    sources: tuple[Endpoint, ...],
+) -> Shorter:
+    previous, ordinary, cut, shorter = (draws[k] for k in ("previous", "ordinary", "cut", "shorter"))
+    stop_fraction = (window[-1] - steps[0]) / (steps[1] - steps[0])
+
+    def worst(errors: np.ndarray) -> dict[str, Estimate]:
+        return {k: _estimate(abs(v).max(axis=1)) for k, v in _domains(errors).items()}
+
+    def check(*, log: bool) -> PredictionCheck:
+        weight = _weight(steps, fraction, log=log)
+        rounded = _weight(steps, stop_fraction, log=log)
+        prediction = (1 - rounded) * previous + rounded * ordinary
+        error = (1 - weight) * previous + weight * ordinary - shorter
+        adjusted = prediction - shorter
+        return PredictionCheck(
+            rounded,
+            _report(prediction),
+            _report(cut - prediction),
+            _report(error),
+            _report(adjusted),
+            worst(error),
+            worst(adjusted),
+        )
+
+    delta = cut - shorter
+    return Shorter(window, sources, _report(shorter), _report(delta), *_checks(delta), check(log=True), check(log=False))
 
 
 def fit(
@@ -197,6 +272,7 @@ def fit(
     *,
     pilot: bool = False,
     exclude_overlap: str | None = None,
+    verify_shorter: bool = False,
 ) -> Result:
     """Compare one seed-zero cut and two matched ordinary rolling means."""
     fraction = costs.fraction()
@@ -227,6 +303,14 @@ def fit(
         "ordinary": plans["direct"][1],
         "cut": treatment,
     }
+    equivalent = steps[0] + fraction * (steps[1] - steps[0])
+    if verify_shorter:
+        if (recipient, arm) not in SHORTER_CONTROLS:
+            raise ValueError("No registered shorter control for this width and cut")
+        run, offsets = SHORTER_CONTROLS[recipient, arm]
+        if round(equivalent) != offsets[-1]:
+            raise ValueError(f"Expected costs rounding to the registered {offsets[-1]} updates")
+        inputs["shorter"] = (f"262x16shortermean-u{offsets[-1]}", _standalone(recipient, run, offsets))
     draws, manifests = {}, {}
     for key, (stem, paths) in inputs.items():
         means.read(key, f"{stem}-a.jsonl", paths)
@@ -235,6 +319,10 @@ def fit(
         _identity(root / f"cg169-{book}-{recipient}-{stem}-a.jsonl", paths, manifests)
         draws[key] = np.stack([means.draws[key][book], means.draws[key][code]])
     previous, ordinary, cut = draws["previous"], draws["ordinary"], draws["cut"]
+    verification = None
+    if verify_shorter:
+        sources = tuple(manifests[path] for path in inputs["shorter"][1])
+        verification = _verify(draws, steps, fraction, SHORTER_CONTROLS[recipient, arm][1], sources)
     return Result(
         recipient,
         pilot,
@@ -242,7 +330,7 @@ def fit(
         costs,
         saves[-5:-1],
         window,
-        steps[0] + fraction * (steps[1] - steps[0]),
+        equivalent,
         means.checkpoints,
         {tag: p.sha256 for tag, p in panels.items()},
         {"book": means.documents[book], "code": means.documents[code]},
@@ -252,6 +340,7 @@ def fit(
         _report(cut),
         _compare(previous, ordinary, cut, steps, costs, log=True),
         _compare(previous, ordinary, cut, steps, costs, log=False),
+        verification,
     )
 
 
@@ -266,6 +355,7 @@ def main():
     parser.add_argument("--arm", choices=ARMS, required=True)
     parser.add_argument("--costs", nargs=3, type=float, required=True, metavar=("PREVIOUS_ORDINARY", "ORDINARY", "CUT"))
     parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--verify-shorter", action="store_true")
     parser.add_argument("--exclude-overlap", nargs="?", const=PROJECT_OVERLAP, type=str.lower, metavar="HEX")
     args = parser.parse_args()
     result = fit(
@@ -276,6 +366,7 @@ def main():
         Costs(*args.costs),
         pilot=args.pilot,
         exclude_overlap=args.exclude_overlap,
+        verify_shorter=args.verify_shorter,
     )
     print(json.dumps(asdict(result), allow_nan=False))
 

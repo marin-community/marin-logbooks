@@ -45,6 +45,7 @@ from .temporal_mean import (
     MOVE_PILOTS,
     POOL_PILOTS,
     RATE_PILOTS,
+    SHORTER_CONTROLS,
     TEACHER_PILOTS,
     TILE_PILOTS,
     TemporalMean,
@@ -282,6 +283,23 @@ def test_tile_mean_requires_same_registered_rotation_at_every_save(size, start):
             TemporalMean((saves[0], switched, *saves[2:]))
     with pytest.raises(SystemExit):
         parse_args(_long_args(size, run, [start + 4, *steps[1:]]))
+
+
+@pytest.mark.parametrize(
+    "size,arm,steps",
+    [
+        ("d768", "half4", [11689, 11702, 11729, 11761]),
+        ("d1024", "cut7", [31093, 31122, 31180, 31294]),
+    ],
+)
+def test_shorter_ordinary_control_requires_its_exact_rounded_window(size, arm, steps):
+    run, _ = SHORTER_CONTROLS[size, arm]
+    paths = parse_args(_long_args(size, run, steps)).source_paths
+    assert paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{t}" for t in steps)
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, run, [steps[0] - 1, *steps[1:]]))
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, run[:-8] + "00000000", steps))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

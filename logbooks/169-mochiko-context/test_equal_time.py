@@ -168,3 +168,87 @@ def test_ordinary_saves_must_have_identical_manifests_across_the_two_means(tmp_p
     panels = _archive(tmp_path, "d1024", (16, 32, 64, 128, 254), "longcut7", ADAPTIVE_PILOTS["d1024", 7], changed=True)
     with pytest.raises(ValueError, match="Changed checkpoint across overlapping means"):
         fit(tmp_path, panels, "d1024", "cut7", COSTS)
+
+
+@pytest.mark.parametrize(
+    "size,arm,saves,label,cut_run,run,window,costs,group",
+    [
+        (
+            "d768",
+            "half4",
+            (8, 16, 32, 64, 95),
+            "halfcut4",
+            HALF_CUT_PILOTS["d768"],
+            "cg169-d768-262k-x16-85-direct65-inherit-b080e933",
+            (13, 26, 53, 85),
+            Costs(554.788, 710.788, 662.236),
+            "cross",
+        ),
+        (
+            "d1024",
+            "cut7",
+            (16, 32, 64, 128, 254),
+            "longcut7",
+            ADAPTIVE_PILOTS["d1024", 7],
+            "cg169-d1024-262k-x16-230-direct65-inherit-606eb949",
+            (29, 58, 116, 230),
+            Costs(1522.512, 2723.512, 2496.533),
+            "fresh",
+        ),
+    ],
+)
+def test_verify_fresh_control_at_integer_stop_keeps_the_fractional_projection(
+    tmp_path, size, arm, saves, label, cut_run, run, window, costs, group
+):
+    panels = _archive(tmp_path, size, saves, label, cut_run, group)
+    args = tmp_path, panels, size, arm, costs
+    frozen = fit(*args)
+    assert frozen.verification is None
+    first, last = saves[-2:]
+    rounded = math.log(window[-1] / first) / math.log(last / first)
+    endpoints = tuple(
+        Endpoint(_checkpoint("grug/" + run, DIRECT_65K[size][1] + t), f"new-{t}", "master_params") for t in window
+    )
+    metadata = TemporalMean(endpoints).metadata()
+    # The synthetic control follows log updates, plus a full-loss shock and a code-only short improvement.
+    for tag in panels:
+        prefix = f"cg169-{tag}-{size}-262x16"
+        previous = tmp_path / f"{prefix}dirmean-u{first}-a.jsonl"
+        target = tmp_path / f"{prefix}shortermean-u{window[-1]}-a.jsonl"
+        with target.open("w") as stream:
+            for row in map(json.loads, reversed(previous.read_text().splitlines())):
+                row.update(metadata)
+                if row["condition"] == "full":
+                    row["bits"] += (0.00013 - SLOPE * rounded) * row["n_bytes"]
+                if row["condition"] == "16k" and row["source"] == "code":
+                    row["bits"] -= 0.00065 * row["n_bytes"]
+                stream.write(json.dumps(row) + "\n")
+    verified = fit(*args, verify_shorter=True)
+    assert verified.log == frozen.log
+    assert verified.linear == frozen.linear
+    check = verified.verification
+    assert check is not None
+    assert check.sources == endpoints
+    assert check.short_guard["book_code"].passed
+    assert not check.short_guard["both_sources"].passed
+    assert check.cut_minus_shorter["code"]["full"].value == pytest.approx((rounded - 0.625) * SLOPE - 0.00013)
+    assert check.log.rounded_ordinary["book"]["full"].value == pytest.approx(0.6875 - 1 / 64 - SLOPE * rounded)
+    assert check.log.error["book"]["full"].value == pytest.approx((rounded - frozen.log.weight) * SLOPE - 0.00013)
+    error = check.log.rounded_error["book_code"]["full"]
+    assert (error.low, error.value, error.high) == pytest.approx((-0.00013,) * 3)
+    assert check.linear.rounded_weight == pytest.approx((window[-1] - first) / (last - first))
+    assert check.log.rounded_max_error["code"].low == pytest.approx(0.00065)
+    json.dumps(asdict(verified), allow_nan=False)
+
+
+def test_shorter_requires_the_registered_clock_and_trajectory(tmp_path):
+    panels = _archive(tmp_path, "d1024", (16, 32, 64, 128, 254), "longcut7", ADAPTIVE_PILOTS["d1024", 7])
+    args = tmp_path, panels, "d1024", "cut7"
+    with pytest.raises(ValueError, match="rounding to the registered 230"):
+        fit(*args, COSTS, verify_shorter=True)
+    for tag in panels:
+        prefix = f"cg169-{tag}-d1024-262x16"
+        target = tmp_path / f"{prefix}shortermean-u230-a.jsonl"
+        target.write_bytes((tmp_path / f"{prefix}dirmean-u254-a.jsonl").read_bytes())
+    with pytest.raises(ValueError, match="four-save window"):
+        fit(*args, Costs(1522.512, 2723.512, 2496.533), verify_shorter=True)
