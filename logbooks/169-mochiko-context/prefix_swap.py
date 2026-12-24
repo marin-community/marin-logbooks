@@ -5,7 +5,7 @@
 
 Build once per tokenizer. Run measure.py on the result with --conditions swapped.
 Each --pair supplies the original recent/full scores and the corresponding swapped scores.
-Use --recent 16k for both build and analyze to isolate the 16K to 65K change.
+Use --recent 16k at 65K or --recent 64k at 262K for both build and analyze.
 Compare checkpoints on the same exchange panel. The first pair is the reference.
 
 Benefit is swapped BPB minus true full BPB. Distractor cost is swapped minus recent
@@ -18,6 +18,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -27,12 +28,17 @@ from transformers import AutoTokenizer
 
 from experiments.marin_tokenizer import marin_tokenizer
 
+from . import history_contrast, history_transfer, mrcr_replication
 from .analysis import NATURAL, RESAMPLES, SEED, Estimate, Key, _estimate, attention_settings
 from .corpus import TOKENIZER_REVISION, Example, encode
+from .interpolate import Endpoint
 from .long_agents import QWEN_REVISION, write_panel
 from .measure import read_examples
+from .policy_comparison import _checkpoint
+from .temporal_mean import TemporalMean
 
 CONDITIONS = ("4k", "full", "swapped")
+RECENT = ("4k", "16k", "64k")
 BRIDGE = 16
 
 
@@ -61,6 +67,8 @@ def _exchange(group: list[Example], tok, recent_label: str) -> tuple[list[Exampl
 
     full, distant = [], []
     for ex in group:
+        if recent_label not in ex.prompts or "full" not in ex.prompts:
+            raise ValueError(f"Missing {recent_label} or full prompt for {ex.uid}")
         prompt, recent = ex.prompts["full"], ex.prompts[recent_label]
         ids, short, target = (encode(tok, text) for text in (prompt, recent, ex.target))
         reversible = (decode(ids), decode(short), decode(target)) == (prompt, recent, ex.target)
@@ -82,7 +90,7 @@ def _exchange(group: list[Example], tok, recent_label: str) -> tuple[list[Exampl
             if not group[i - 1].prompts["full"].startswith(prefix) or not ex.prompts["full"].endswith(suffix):
                 break
             swapped = prefix + suffix
-            if swapped == ex.prompts["full"] or encode(tok, swapped) != head + tail:
+            if swapped == ex.prompts["full"] or encode(tok, swapped) != head + tail or decode(head + tail) != swapped:
                 break
             prompts = {recent_label: ex.prompts[recent_label], "full": ex.prompts["full"], "swapped": swapped}
             exchanged.append(replace(ex, prompts=prompts))
@@ -100,10 +108,80 @@ def supplement(examples: Sequence[Example], tok, recent: str = "4k") -> list[Exa
         cuts.append(cut)
         bridges.extend(bridge)
     print("exchanged tokens", min(cuts), max(cuts), "retained beyond", recent, min(bridges), max(bridges))
+    print("blocks", len(cuts), "documents", len(result), "trios", len(result) - 2 * len(cuts))
     return result
 
 
-def _bits(examples: list[Example], digest: str, original: Path, swapped: Path, recent: str = "4k") -> dict[Key, float]:
+@dataclass(frozen=True)
+class Model:
+    size: str
+    checkpoint: str
+    attention: tuple
+    overrides: str
+    endpoints: tuple[Endpoint, ...]
+
+    @property
+    def stage(self) -> str:
+        return self.attention[0]
+
+
+@dataclass(frozen=True)
+class Scores:
+    model: Model
+    original_hash: str
+    bits: dict[Key, float]
+    counts: dict[Key, tuple[int, int]]
+
+
+def _model(row: dict) -> Model:
+    """Bind each score to its checkpoint and validate derived weights without restoring them."""
+    checkpoint = _checkpoint(row)
+    size = row["size"]
+    if not checkpoint or not size:
+        raise ValueError("Missing checkpoint identity")
+    if row["stage"] == "qwen":
+        repo, _, revision = checkpoint.partition("@")
+        if repo != f"Qwen/Qwen3.5-{size}-Base" or not re.fullmatch("[0-9a-f]{40}", revision):
+            raise ValueError("Expected a pinned Qwen3.5 Base revision")
+    else:
+        revision = TOKENIZER_REVISION
+    if row.get("tokenizer_revision") not in (None, revision):
+        raise ValueError("Changed tokenizer revision")
+
+    kind = checkpoint.partition(":")[0]
+    validators = {"history_contrast": history_contrast.checkpoint_id, "history_transfer": history_transfer.checkpoint_id}
+    if kind in validators:
+        validators[kind](row)
+    endpoints = tuple(
+        Endpoint(**info)
+        for field in ("temporal_sources", "full_sources", "matched_sources", "cut_sources")
+        for info in row.get(field, ())
+    )
+    if kind == "temporal_mean":
+        if TemporalMean(endpoints).metadata()["checkpoint"] != checkpoint:
+            raise ValueError("Unexpected ordered temporal mean sources or weights")
+    elif endpoints and kind not in validators:
+        raise ValueError("Unexpected ordered sources on a raw checkpoint")
+    if any(not s.metadata_digest or not s.weights for s in endpoints):
+        raise ValueError("Missing source manifest or weight path")
+    for path in (checkpoint, *(s.path for s in endpoints)):
+        match = re.search(r"(?:^|/)cg169-(d\d+)-", path)
+        if match and match[1] != size:
+            raise ValueError("Checkpoint trajectory and recorded size differ")
+    # adapter_sha256 is part of attention_settings. Compare the recipe fields too.
+    overrides = {
+        k: v
+        for k, v in row.items()
+        if v is not None
+        and (
+            k.startswith(("tail_", "query_gate_", "recent_"))
+            or k in ("global_kv", "kv_handoff", "checkpoint_metadata_sha256", "query_adapter")
+        )
+    }
+    return Model(size, checkpoint, attention_settings(row), json.dumps(overrides, sort_keys=True), endpoints)
+
+
+def verified_scores(examples: list[Example], digest: str, original: Path, swapped: Path, recent: str) -> Scores:
     """Join old and new runs by exact prompt and target hashes, model and attention settings."""
     documents = {(ex.source, ex.uid): ex for ex in examples}
     sources = {ex.source for ex in examples}
@@ -114,30 +192,54 @@ def _bits(examples: list[Example], digest: str, original: Path, swapped: Path, r
             for line in stream:
                 row = json.loads(line)
                 source, uid, condition = row["source"], row["uid"], row["condition"]
-                if condition not in conditions or source not in sources:
+                if source not in sources:
                     continue
-                runs.add((row["checkpoint"], row["size"], *attention_settings(row)))
+                try:
+                    runs.add(_model(row))
+                except (KeyError, TypeError) as exc:
+                    raise ValueError(f"Invalid checkpoint metadata in {path}") from exc
                 panels.add(row["dataset_hash"])
+                if condition not in conditions:
+                    continue
                 key = source, uid, condition
                 if key in rows or (source, uid) not in documents:
                     raise ValueError(f"Duplicate or unexpected score {key}")
                 ex = documents[source, uid]
-                if row["prompt_hash"] != _hash(ex.prompts[condition]) or row["target_hash"] != _hash(ex.target):
+                if (
+                    condition not in ex.prompts
+                    or row["prompt_hash"] != _hash(ex.prompts[condition])
+                    or row["target_hash"] != _hash(ex.target)
+                ):
                     raise ValueError(f"Prompt or target mismatch for {key}")
-                if row["n_bytes"] != len(ex.target.encode()) or not 0 <= row["bits"] < np.inf or row["n_tokens"] <= 0:
+                if (
+                    row["n_bytes"] != len(ex.target.encode())
+                    or not 0 <= row["bits"] < np.inf
+                    or any(type(row[k]) is not int or row[k] <= 0 for k in ("n_tokens", "prompt_tokens"))
+                ):
                     raise ValueError(f"Invalid target or loss for {key}")
                 rows[key] = row
-        if len(panels) != 1 or ("swapped" in conditions and panels != {digest}):
+        if len(panels) != 1 or not all(panels) or ("swapped" in conditions and panels != {digest}):
             raise ValueError(f"Wrong or mixed evaluation panel in {path}")
+        if "full" in conditions:
+            original_hash = next(iter(panels))
     if len(runs) != 1 or len(rows) != len(examples) * 3:
         raise ValueError("Mixed checkpoint, attention settings or incomplete exchange scores")
     for ex in examples:
         short, full, swap = [rows[ex.source, ex.uid, c] for c in (recent, "full", "swapped")]
-        if not short["prompt_tokens"] < full["prompt_tokens"] == swap["prompt_tokens"]:
+        if not 0 < short["prompt_tokens"] < full["prompt_tokens"] == swap["prompt_tokens"]:
             raise ValueError(f"Unequal long contexts for {ex.uid}")
         if not short["n_tokens"] == full["n_tokens"] == swap["n_tokens"]:
             raise ValueError(f"Target tokenization changed for {ex.uid}")
-    return {key: row["bits"] for key, row in rows.items()}
+    return Scores(
+        runs.pop(),
+        original_hash,
+        {key: row["bits"] for key, row in rows.items()},
+        {key: (row["prompt_tokens"], row["n_tokens"]) for key, row in rows.items()},
+    )
+
+
+def _bits(examples: list[Example], digest: str, original: Path, swapped: Path, recent: str = "4k") -> dict[Key, float]:
+    return verified_scores(examples, digest, original, swapped, recent).bits
 
 
 @dataclass(frozen=True)
@@ -215,14 +317,17 @@ def main():
     analyze.add_argument("--corpus", type=Path, required=True)
     analyze.add_argument("--pair", type=Path, nargs=2, action="append", required=True, metavar=("ORIGINAL", "SWAPPED"))
     for action in (build, analyze):
-        action.add_argument("--recent", choices=("4k", "16k"), default="4k")
+        action.add_argument("--recent", choices=RECENT, default="4k")
     args = parser.parse_args()
     if args.command == "build":
         _, examples = read_examples(args.corpus, 0, args.sources)
         if args.tokenizer == "marin":
             tok = AutoTokenizer.from_pretrained(marin_tokenizer, revision=TOKENIZER_REVISION)
         else:
-            tok = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-0.8B-Base", revision=QWEN_REVISION)
+            repo, revision = "Qwen/Qwen3.5-0.8B-Base", QWEN_REVISION
+            if args.recent == "64k":
+                repo, revision = mrcr_replication.QWEN, mrcr_replication.QWEN_REVISION
+            tok = AutoTokenizer.from_pretrained(repo, revision=revision)
             tok.backend_tokenizer.normalizer = None
         print("dataset_hash", write_panel(args.out, supplement(examples, tok, args.recent)))
     else:

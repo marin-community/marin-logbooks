@@ -6,13 +6,20 @@ from dataclasses import replace
 
 import pytest
 
+from .chunk_boundary import CUT_PILOTS
 from .corpus import Example
-from .exchange_gap import compare, main
+from .direct_262 import PILOTS
+from .exchange_gap import Result, compare, main
+from .history_transfer import HistoryTransfer
+from .interpolate import Endpoint
 from .long_agents import write_panel
+from .matched_continuation import DIRECT_65K, MATCHED_PILOTS, offsets
+from .mrcr_replication import QWEN, QWEN_REVISION
 from .prefix_swap import _hash, blocks
+from .temporal_mean import TemporalMean
 
 
-def _panel(tmp_path, source, *, count=4, defect=None, checkpoint="step-42"):
+def _panel(tmp_path, source, *, count=4, defect=None, checkpoint="step-42", cap="4k", extra=0):
     docs = [Example(source, c, {}, "x") for c in "abcdef"[:count]]
     groups = list(blocks(docs))
     for j, group in enumerate(groups):
@@ -20,12 +27,12 @@ def _panel(tmp_path, source, *, count=4, defect=None, checkpoint="step-42"):
             recent = " last étagère"
             # One Marin swap has exactly 4096 extra bytes, one has 4098.
             # The Qwen swaps in both pairs have at most 4096 extra bytes.
-            bridge = "é" * (2047 + j if source == "book" and i == 0 else 2)
+            bridge = "é" * (2047 + j + extra if source == "book" and i == 0 else 2)
             # Distinct cut characters share their final UTF-8 byte. A bytewise
             # suffix matcher would overcount the Qwen bridge by one byte.
             full = ex.uid.upper() * (2 + i) + chr(233 + 64 * i) + bridge + recent
             target = "a" * (1 + 2 * j) if source == "book" else "ééx"
-            group[i] = replace(ex, prompts={"4k": recent, "full": full}, target=target)
+            group[i] = replace(ex, prompts={cap: recent, "full": full}, target=target)
 
     def scores(model):
         qwen = model == "qwen"
@@ -41,33 +48,33 @@ def _panel(tmp_path, source, *, count=4, defect=None, checkpoint="step-42"):
                 if qwen and i == 0 and j == 0:
                     if defect == "target":
                         ex = replace(ex, target="z")
-                    elif defect in ("4k", "full"):
+                    elif defect is not None and defect in (cap, "full"):
                         ex.prompts[defect] = "changed" + ex.prompts[defect]
                 examples.append(ex)
                 n = len(ex.target.encode())
                 shift = 0 if qwen else (1 + 2 * j if source == "book" else 5)
                 # A large shared block shift cancels only with paired draws across models.
                 base = 10 + 50 * j
-                losses = {"4k": base + shift, "full": base - 1 + 2 * shift, "swapped": base + 2 + 4 * shift}
-                for cap, loss in losses.items():
+                losses = {cap: base + shift, "full": base - 1 + 2 * shift, "swapped": base + 2 + 4 * shift}
+                for name, loss in losses.items():
                     # Equal and opposite bits cancel only if exchange partners stay together.
-                    perturb = (-1) ** i if not qwen and cap == "swapped" and len(group) == 2 else 0
+                    perturb = (-1) ** i if not qwen and name == "swapped" and len(group) == 2 else 0
                     row = dict(
-                        checkpoint="Qwen/Qwen3.5-2B-Base@" + "a" * 40 if qwen else checkpoint,
-                        stage="qwen" if qwen else "ctx65k",
+                        checkpoint=f"{QWEN}@{QWEN_REVISION}" if qwen else checkpoint,
+                        stage="qwen" if qwen else "ctx262k" if cap == "64k" else "ctx65k",
                         size="2B" if qwen else "d2048",
                         source=source,
                         uid=ex.uid,
-                        condition=cap,
+                        condition=name,
                         dataset_hash="original",
                         n_bytes=n,
                         n_tokens=1 if qwen else 2,
-                        prompt_tokens=4 if cap == "4k" else (28 if qwen else 32),
+                        prompt_tokens=4 if name == cap else (28 if qwen else 32),
                         target_hash=_hash(ex.target),
-                        prompt_hash=_hash(ex.prompts[cap]),
+                        prompt_hash=_hash(ex.prompts[name]),
                         bits=n * loss + perturb,
                     )
-                    (swapped if cap == "swapped" else original).append(row)
+                    (swapped if name == "swapped" else original).append(row)
         corpus, base_path, control = [tmp_path / f"{source}-{model}.{x}" for x in ("gz", "orig", "swapped")]
         digest = write_panel(corpus, examples[::-1] if qwen else examples)
         base_path.write_text("".join(json.dumps(r) + "\n" for r in original))
@@ -120,3 +127,111 @@ def test_rejects_mismatched_text_or_rotation_even_with_individually_valid_score_
 def test_aggregate_rejects_a_change_of_checkpoint_between_domains(tmp_path):
     with pytest.raises(ValueError, match="identical checkpoints"):
         compare([_panel(tmp_path, "book"), _panel(tmp_path, "code", checkpoint="step-43")])
+
+
+def test_64k_qwen_uses_tokenizer_specific_cuts_and_reports_empty_strict_filter(tmp_path):
+    panel = _panel(tmp_path, "book", cap="64k", extra=3)
+    primary, strict = compare([panel], "64k")
+    assert isinstance(primary, Result) and primary.mochiko_minus_qwen is not None
+    assert primary.mochiko_minus_qwen["gain"].value == -2.5
+    assert primary.max_bridge_bytes == {"mochiko": 4104, "qwen": 4102}
+    assert (primary.pairs, primary.trios, strict.blocks) == (2, 0, 0)
+    assert strict.min_pair_bridge_bytes == 4102 and strict.unavailable
+    assert isinstance(strict, Result) and strict.mochiko_minus_qwen is None
+    rows = compare([panel, _panel(tmp_path, "code", cap="64k")], "64k")
+    pooled = next(r for r in rows if r.source == "book_code" and r.bridge_limit_bytes is not None)
+    assert pooled.unavailable and "book" in pooled.unavailable
+    assert isinstance(pooled, Result) and pooled.mochiko_minus_qwen is None
+    qwen_swap = panel[-1]
+    qwen_swap.write_text(qwen_swap.read_text().replace(QWEN_REVISION, "a" * 40))
+    with pytest.raises(ValueError, match="Mixed checkpoint"):
+        compare([panel], "64k")
+
+
+def _native(tmp_path, source, *, raw=False, conflict=False):
+    corpus, original, swapped = _panel(tmp_path, source, cap="64k")[:3]
+    size = "d1536"
+    parent, start = DIRECT_65K[size]
+
+    def mean(run, saves, variant="model"):
+        directory = f"root/grug/{run}/2026.12.23/checkpoints"
+        return TemporalMean(
+            tuple(Endpoint(f"{directory}/step-{start+t}", f"{variant}-{t}", "master_params") for t in saves)
+        )
+
+    window = (8, 16, 32, 64)
+    matched = mean(MATCHED_PILOTS[size], offsets(size)[:4])
+    transfer = HistoryTransfer(mean(PILOTS[size], window), matched, mean(CUT_PILOTS[size], window), 0.5)
+    if conflict:
+        matched = mean(MATCHED_PILOTS[size], offsets(size)[:4], "changed")
+    base = {"checkpoint": f"root/{parent}/2026.12.23/checkpoints/step-{start}"} if raw else matched.metadata()
+    result = []
+    for arm, model in (("a", transfer.metadata()), ("b", base)):
+        result.append(corpus)
+        for path in (original, swapped):
+            dst = tmp_path / f"{arm}-{path.name}"
+            with dst.open("w") as out:
+                for line in path.read_text().splitlines():
+                    row = json.loads(line)
+                    row.update(size=size, **model)
+                    if arm == "a":
+                        delta = {"64k": 0.125, "full": -0.5, "swapped": -0.25}[row["condition"]]
+                        row["bits"] += delta * row["n_bytes"]
+                    out.write(json.dumps(row) + "\n")
+            result.append(dst)
+    return tuple(result)
+
+
+@pytest.mark.parametrize("raw", [True, False])
+def test_native_transfer_minus_raw_or_matched_mean_keeps_blocks_and_signed_identity(tmp_path, capsys, raw):
+    books = _native(tmp_path, "book", raw=raw)
+    code = _native(tmp_path, "code", raw=raw)
+    main(["--native-pair", "--recent", "64k", "--panel", *map(str, books), "--panel", *map(str, code)])
+    results = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    joint = [row for row in results if row["source"] == "book_code"]
+    assert [r["blocks"] for r in joint] == [4, 3]
+    for row in joint:
+        assert row["a_checkpoint"].startswith("history_transfer:")
+        assert row["b_checkpoint"].startswith("root/" if raw else "temporal_mean:")
+        expected = {
+            "short": 0.125,
+            "full": -0.5,
+            "swapped": -0.25,
+            "benefit": 0.25,
+            "distractor_cost": -0.375,
+            "gain": 0.625,
+        }
+        for metric, delta in expected.items():
+            assert row["a"][metric]["value"] - row["b"][metric]["value"] == pytest.approx(delta)
+            assert list(row["a_minus_b"][metric].values()) == pytest.approx([delta] * 3)
+
+
+def test_native_pair_rejects_reordered_sources_conflicting_manifests_and_target_count_changes(tmp_path):
+    conflict = _native(tmp_path, "book", conflict=True)
+    with pytest.raises(ValueError, match="Different manifests"):
+        compare([conflict], "64k", native_pair=True)
+    panel = _native(tmp_path, "code")
+    path = panel[2]
+    original = path.read_text()
+    rows = [json.loads(line) for line in original.splitlines()]
+    rows[-1]["matched_sources"].reverse()
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match="increase strictly"):
+        compare([panel], "64k", native_pair=True)
+    path.write_text(original)
+    for path in panel[-2:]:
+        path.write_text(path.read_text().replace('"n_tokens": 2', '"n_tokens": 3'))
+    with pytest.raises(ValueError, match="target token counts"):
+        compare([panel], "64k", native_pair=True)
+
+
+def test_native_pair_requires_identical_swaps_even_when_each_rotation_is_valid(tmp_path):
+    panel = _panel(tmp_path, "code", cap="64k")
+    for path in panel[-2:]:
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        for r in rows:
+            r.update(stage="ctx262k", size="d2048", checkpoint="step-44", n_tokens=2)
+            r["prompt_tokens"] = 4 if r["condition"] == "64k" else 32
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match="same exchanged prompt"):
+        compare([panel], "64k", native_pair=True)

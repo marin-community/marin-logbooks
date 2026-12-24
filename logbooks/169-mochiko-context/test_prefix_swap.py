@@ -114,6 +114,9 @@ def test_paired_exchange_resampling_and_strict_score_matching(tmp_path):
         ("n_tokens", 99, "Target tokenization"),
         ("target_hash", "mismatch", "Prompt or target"),
         ("qk", 10, "Mixed checkpoint"),
+        ("tokenizer_revision", "different", "tokenizer revision"),
+        ("tail_slope", 0.0, "Mixed checkpoint"),
+        ("kv_handoff", {"heads": 8}, "Mixed checkpoint"),
     ):
         bad = [dict(rows[0], **{field: change}), *rows[1:]]
         swaps.write_text("".join(json.dumps(row) + "\n" for row in bad))
@@ -121,22 +124,32 @@ def test_paired_exchange_resampling_and_strict_score_matching(tmp_path):
             summarize(panel, [after])
 
 
-def test_marginal_exchange_preserves_the_entire_intermediate_suffix(tmp_path):
+@pytest.mark.parametrize("cap", ["16k", "64k"])
+def test_marginal_exchange_preserves_the_entire_intermediate_suffix(tmp_path, cap):
     tok = _tokenizer()
     # Books have twice the target bytes. Each domain must still receive half the weight.
     docs = _examples("book", "ab", "é") + _examples("code", "cd", "a")
-    rows = [replace(ex, prompts={**ex.prompts, "16k": (" " + ex.uid) * 30 + ex.prompts["4k"]}) for ex in docs]
+    rows = []
+    for ex in docs:
+        suffix = (" " + ex.uid) * (65_520 if cap == "64k" else 30) + ex.prompts["4k"]
+        rows.append(replace(ex, prompts={"4k": ex.prompts["4k"], cap: suffix, "full": ex.prompts["full"] + suffix}))
     base = supplement(rows, tok)
-    samples = supplement(rows, tok, "16k")
+    samples = supplement(rows, tok, cap)
     for short, long in zip(base, samples, strict=True):
-        assert not short.prompts["swapped"].endswith(long.prompts["16k"])
-        assert long.prompts["swapped"].endswith(long.prompts["16k"])
+        assert not short.prompts["swapped"].endswith(long.prompts[cap])
+        assert long.prompts["swapped"].endswith(long.prompts[cap])
         assert long.prompts["swapped"] != long.prompts["full"]
-        assert len(encode(tok, long.prompts["swapped"])) == len(encode(tok, long.prompts["full"]))
+        (trials,) = grouped_trials(tok, [long], ["full", "swapped"]).values()
+        tokens, positions, targets = pack(tuple(trials), 2)
+        recent = len(encode(tok, long.prompts[cap]))
+        end = len(trials[0].prompt_ids)
+        np.testing.assert_array_equal(tokens[0, end - recent : end], tokens[1, end - recent : end])
+        np.testing.assert_array_equal(positions[0], positions[1])
+        np.testing.assert_array_equal(targets[0], targets[1])
     panel = tmp_path / "panel.gz"
     digest = write_panel(panel, samples)
-    scores = _scores(tmp_path, samples, digest, 0.5, "16k")
-    result = summarize(panel, [scores], "16k")
+    scores = _scores(tmp_path, samples, digest, 0.5, cap)
+    result = summarize(panel, [scores], cap)
     book, code, combined = result
     assert [book.source, code.source, combined.source] == ["book", "code", "book_code"]
     assert book.bpb["short"] == Estimate(2, 2, 2)
