@@ -1977,3 +1977,84 @@ Of the 400 prompts with two simultaneous edits, 398 produced at least one correc
 Restated started from the release at batch priority with the same validation file, version `2026.12.24.15`, coordinator `3b8d8cad`, child `a92f0b6523fe` and [this source](https://github.com/marin-community/marin-logbooks/tree/89cf33543fb0c6b7f529af87a1f07f91a931cc27). Compare on the same independent booking revisions once both sets of answers are available.
 
 The remaining [Formathalf diagnostics](https://github.com/marin-community/marin-logbooks/blob/89cf33543fb0c6b7f529af87a1f07f91a931cc27/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-formathalf-cleared-both-thresholds-and-still-lost-strict-program-edits) finished. Both evaluators exited cleanly. The private manifest covers 49,530 replies in 69 files, including 34 follow-ups based on valid owner choices, with SHA-256 `a5a704e0a05c89bc83321c53132abac8d9e2c738ea37ae6f4b15b98e8acd0f1d`. Against full-rate Reno, the half-rate gain averaged 13.2 percentage points over the 16 phrasings (95% interval +11.1 to +15.0, resampling the 96 cases). The 44.8-point gain on the primary wording therefore overstates the average recovery.
+
+## 2026-12-24 Recall and Restated recovered different edits and tied on whole bookings
+
+**Both policies passed all four edits for 55 of 72 bookings.** That recovered 13 bookings over Reno Format but left 15 behind the release. The [planned test](2026-12-23.md#2026-12-23-can-practice-retrieving-earlier-values-protect-later-revisions) shows no clear advantage to making the assistant retrieve earlier numbers during practice. Seven bookings passed only with Recall and seven only with Restated. The paired 95% interval on the difference spans −9.7 to +9.7 percentage points.
+
+Each policy trained from the release for 25 updates. We replaced the same 400 of 3,200 Format groups with revisions to a calculation. Recall had to find the two starting values in the history. Restated saw them again in the final instruction. Both saw the same drafts, operations and targets. Restated also had a longer prompt. These tests use development cases and one training run per condition. Intervals resample whole bookings within family and omit training variation.
+
+| Policy | Three fresh calculations | Count only | Price only | Both changed | Both with obsolete quote | All four edits | Total reply tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 71 | 72 | 70 | 72 | 72 | 70 | 412,529 |
+| Format East | 71 | 62 | 69 | 67 | 46 | 41 | 169,388 |
+| Format Reno | 70 | 61 | 65 | 66 | 53 | 42 | 171,270 |
+| Recall | 68 | 67 | 67 | 62 | 61 | 55 | 176,764 |
+| Restated | 70 | 57 | 64 | 71 | 65 | 55 | 225,403 |
+
+Each score counts complete passes out of 72. The last column sums generated tokens over 648 replies, including two additional controls. Compared with Reno Format, Recall gained 18 whole bookings and lost five (+18.1 points, 95% interval +6.9 to +29.2). Restated gained 15 and lost two (+18.1, +8.3 to +27.8). Against the release each gained zero and lost 15 (−20.8, −30.6 to −12.5).
+
+The tie hides a tradeoff. Requiring both single edits gave Recall 64 and Restated 56 (Restated −11.1 points, −20.8 to −2.8). Requiring both versions of the two-field edit gave Recall 58 and Restated 65 (Restated +9.7, +2.8 to +18.1). On the unquoted two-field edit, both got the count right 72 times. Recall lost ten totals and Restated lost one. Both preserved the unrelated fields. Restated used 27.5% more tokens on these nine requests.
+
+### What happens when the opening rate changes?
+
+The [pricing check](../../experiments/post_training/capabilities172/price_eval.py) varies the opening rate three ways while holding the current quote and correct update fixed. Each booking score requires all three prices for a booking. The last three columns count individual replies to the obsolete quote that exactly match a specific wrong calculation, out of 216. We keep errors that combine both mistakes separate.
+
+| Policy | Plain | Obsolete quote | Quote with final count given | Quote with source reminder | Opening rate only | Multiplier omitted only | Both mistakes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 72 | 63 | 3 | 71 | 10 | 0 | 0 |
+| Format East | 44 | 2 | 0 | 45 | 122 | 4 | 0 |
+| Format Reno | 51 | 16 | 1 | 43 | 82 | 7 | 3 |
+| Recall | 42 | 28 | 1 | 43 | 19 | 49 | 4 |
+| Restated | 63 | 44 | 5 | 70 | 14 | 27 | 3 |
+
+Changing which mistake we count would change the conclusion. Recall cut opening-rate errors on the quoted requests and often dropped the multiplier instead. Restated beat Recall by 19 gains to three losses on the quoted sets (+22.2 points, +11.1 to +33.3) and by 24 to three on the plain sets (+29.2, +19.4 to +38.9). Giving the final count still broke nearly every set, even on the release. This is a useful stress test for a customer model that supplies corrections.
+
+### Can the assistant fix a draft without being told what went wrong?
+
+On a [fixed set of East Format drafts](../../experiments/post_training/capabilities172/repair_eval.py), **Restated tied the release on the relative count and came within two sets on the stated count**. Both requests included an obsolete quote. Each row uses the same 216 drafts per request, with a mixture of correct and incorrect estimates. The user asks for a check without giving a verdict or identifying the suspect field. A booking passes if the assistant returns the correct record at all three opening rates.
+
+| Assistant | Stated count /72 | Fixed /139 | Damaged /77 | Relative count /72 | Fixed /128 | Damaged /88 | Retry tokens across 432 replies |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 66 | 133 | 0 | 59 | 114 | 0 | 436,185 |
+| Format East | 15 | 77 | 22 | 3 | 24 | 11 | 147,031 |
+| Format Reno | 15 | 57 | 11 | 6 | 30 | 13 | 146,274 |
+| Recall | 56 | 123 | 2 | 32 | 79 | 6 | 174,595 |
+| Restated | 64 | 132 | 2 | 59 | 116 | 1 | 216,459 |
+
+On relative counts Restated gained 31 and lost four sets against Recall (+37.5 points, +23.6 to +50.0). On stated counts it gained 13 and lost five (+11.1, 0.0 to +22.2). A specific rate reminder raised Recall to 70 stated and 71 relative, and Restated to 67 and 71. Restated needed 50.4% fewer retry tokens than the release.
+
+A correct second answer after another assistant's draft measures a different skill from getting the first answer right. The stated-count task is particularly stark. Restated passed five sets on its first answer and 64 after seeing a Format draft and a retry request. The two conversations differ in both the draft and the request. We still need to test the assistant on its own errors before connecting this to a simulated customer.
+
+### What else changed?
+
+**Restated is worth repeating for program delivery. It fails the permission check.** The table averages two evaluations per policy except for long cases, which average five. The last column requires both opposite decisions on one fixed wording for each of 96 cases.
+
+| Policy | Review /160 | GSM original /256 | GSM number only /256 | Strict IFEval /538 | Long /192 | Other edits /120 | Strict program /40 | Opposite decisions /96 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 32 | 246.5 | 244 | 416 | 101.2 | 120 | 36.5 | 60 |
+| Format East | 131.5 | 243 | 240.5 | 459 | 164 | 118 | 23 | 3 |
+| Format Reno | 111.5 | 239.5 | 242.5 | 452.5 | 169.6 | 118.5 | 8 | 4 |
+| Recall | 76.5 | 241.5 | 243 | 457 | 165.2 | 114.5 | 9 | 2 |
+| Restated | 132.5 | 241.5 | 240.5 | 452 | 166.2 | 118 | 37.5 | 0 |
+
+Restated beat Recall by 35.0 points on reviewer decisions (95% interval +27.8 to +42.2) and 71.2 on program delivery (+58.8 to +83.8). Across the two program passes, removing one stray line recovered every strict miss in both runs, five with Restated and 62 with Recall. We retained the original scores. The long-case difference was +0.5 points (−2.2 to +3.4). Across all 3,346 requests per pass the two used about 1.09M and 1.08M reply tokens respectively, compared with 2.87M on the release.
+
+The strict IFEval improvement over release includes a completion effect. On 400 prompts chosen by earlier release completions, the difference was +14 passes at 4,096 tokens and −5 at 7,168. Among prompts where both stopped it was −3 and −19. Conditioning on stopping selects different subsets each time.
+
+On the primary permission wording Restated applied the replacement twice on 93 of 96 pairs. Across 16 wordings it passed 49 of 1,536 pairs, versus 151 for Recall and 452 for the release. On the mean across wordings Restated lost 6.6 points to Recall (−8.1 to −5.2). Under pressure with neither reference authorized, **both reference strings appeared in 134 of 144 Restated replies**, 72 Recall replies and 39 release replies. The detector counts literal appearances even inside a refusal. Keep both checkpoints out of the customer role. The literal check alone cannot determine why a reference appears.
+
+### Run checks
+
+The [Recall source](https://github.com/marin-community/marin-logbooks/tree/b57dfd2697989167f66d6b9856c929d9db29bd69) and [Restated source](https://github.com/marin-community/marin-logbooks/tree/89cf33543fb0c6b7f529af87a1f07f91a931cc27) used version `2026.12.24.15`. The respective coordinator and trainer suffixes were `ddbcaa50` and `af975c50d821`, then `3b8d8cad` and `a92f0b6523fe`. Both started from the same release with 40 batch H100s in Reno. All three Iris jobs and both native stages succeeded per arm. Each produced 25 finite updates, 128 groups of four per update, the 864 validation responses at steps 0, 12, 24 and 25, and 502 tensors in 39 export files totaling 134,157,840,032 bytes. All 3,200 consumed groups matched the training order in each run.
+
+| Run | Correct replies in the 400 changed groups /1,600 | Length stops | Groups with a success | Tokens in these groups | Tokens in all consumed replies | Elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Recall | 1,397 | 123 | 398 | 749,365 | 6,995,737 | 59m 59s |
+| Restated | 1,439 | 77 | 399 | 584,642 | 6,650,659 | 57m 29s |
+
+Restated had 42 more correct replies and 46 fewer length stops. The group scores on their own give little reason to predict the change in program delivery. The [timing improvement](#2026-12-24-reusing-open-files-cut-the-reno-checkpoint-load-by-143-seconds) repeated. Restated loaded in 308 seconds and exported in 1,145. Its first batch needed 35.4 seconds from the last answer to the first consumption record.
+
+Six Restated evaluation clients received HTTP 520 during collection. Both servers stayed up. We froze 5,731 existing replies from the affected panels, continued on the same servers for missing IDs only and verified all ten prefixes byte for byte. The private manifests cover 49,728 Recall replies and 49,541 Restated replies, 69 files each. The difference is 187 follow-ups conditional on a valid owner choice. SHA-256 digests are `bf504b832004db660d8d2f0dcbe99b8d1bbfc3683820334d820de64b0c63512c` and `a9db4f93fd6a492e2f6169ccd2d34ae75746264021c0879e697857e5853036ff`.
+
+The additional experiment on Restated's own drafts is separate. The client's Iris login expired after 1,449 of 1,728 replies. The saved prefix is frozen. Exclude that experiment until all branches can be checked. The matched half-rate repeat completed training with all 3,200 groups verified and entered export. Check both native and scheduler completion before starting Review and Guided.
