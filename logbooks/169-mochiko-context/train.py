@@ -70,6 +70,8 @@ Pass --attention growing to use QK 1.30 at 16K, 1.48 at 65K or 1.66 at 262K and 
 document length. The plan prints the matching --qk and --log-scale options for measure.py.
 At 262K, standard uses the published 65,536-key floor, alpha 0.1 and power 2. Growing uses alpha 0.2 and power 1.
 Use --attention early at 65K to reach global QK 1.66 near 16K while matching growing at 65K.
+For direct 4K to 65K runs, --attention anchored retains the 4K parent's scale for all local
+queries and the first 4,608 visible keys globally. It matches growing at the end of a full row.
 At 65K, --history-gradient aligned adds up to twice the gradient component along each
 head's full vs 4096-key XSA difference. Use rotated for a quarter-turn control with the
 same increment norm at fixed inputs. Omit the option for native gradients.
@@ -158,6 +160,8 @@ SAMPLE = ArtifactStep.adopt(
 CODE_CLUSTERS = ("c14", "c28", "c32")
 AGENT_CLUSTER = "c13"
 PHASES = {"16k": LCE_16K, "65k": LCE_65K, "262k": LCE_262K}
+SHORT_KEYS = 4_096 + 512
+GROWING_ALPHA = 0.20
 # Harrier shuffles fixed-size token blocks across context lengths. Reusing the 16K shuffle at
 # the beginning of a fresh mixture would systematically replay its early blocks.
 HANDOFF_DATA_SEED = 65_536
@@ -187,6 +191,7 @@ class Attention(StrEnum):
     GROWING = "growing"
     EARLY = "early"
     INHERIT = "inherit"
+    ANCHORED = "anchored"
 
 
 def _extension_layout(size: str, phase: LCEPhase, override: Layout | None) -> LadderLayout:
@@ -497,6 +502,8 @@ def pilot(
         raise ValueError("d2048 has no published 65K parent. Select the staged pilot with --from-65k-16g")
     if attention == Attention.INHERIT and not from_65k_16g:
         raise ValueError("--attention inherit requires --from-65k-16g")
+    if attention == Attention.ANCHORED and not direct_from_4k:
+        raise ValueError("--attention anchored requires --direct-from-4k")
     layout = _extension_layout(size, target_phase, mesh)
     schedule = ladder_schedule(layout.rung)
     rows = schedule.tokens_per_step // target_phase.seq_len
@@ -568,21 +575,28 @@ def pilot(
         raise ValueError("The early ramp is defined for the 65K extension")
     if attention != Attention.STANDARD:
         qk, floor = {
-            LCE_16K: (schedule.model.qk_mult, 4_608),  # 4K conditioning plus 512 target tokens.
+            LCE_16K: (schedule.model.qk_mult, SHORT_KEYS),
             LCE_65K: (LCE_16K.qk_mult, LCE_16K.seq_len),
             LCE_262K: (LCE_65K.qk_mult, LCE_65K.seq_len),
         }[LCE_65K if attention == Attention.INHERIT else target_phase]
         if attention == Attention.EARLY:
             # Match the two global scales while keeping short inputs at the 16K QK.
             scaling = LogScaling(n_floor=5_632, alpha=0.113, power=1.0)
+        elif attention == Attention.ANCHORED:
+            # A single log ramp connects the pretrained scale to the growing recipe's endpoint.
+            end = qk * (1 + GROWING_ALPHA * math.log(target_phase.seq_len / floor))
+            qk = schedule.model.qk_mult
+            floor = SHORT_KEYS
+            alpha = (end / qk - 1) / math.log(target_phase.seq_len / floor)
+            scaling = LogScaling(n_floor=floor, alpha=alpha, power=1.0)
         else:
-            scaling = LogScaling(n_floor=floor, alpha=0.20, power=1.0)
+            scaling = LogScaling(n_floor=floor, alpha=GROWING_ALPHA, power=1.0)
         model_phase = dataclasses.replace(target_phase, qk_mult=qk, log_scaling=scaling)
         suffix += f"-{attention}"
         variant = (*variant, attention, qk, scaling)
         click.echo(
             f"Evaluate with --stage ctx{phase} --qk {qk:g} "
-            f"--log-scale {scaling.n_floor} {scaling.alpha:g} {scaling.power:g}"
+            f"--log-scale {scaling.n_floor} {scaling.alpha} {scaling.power:g}"
         )
     if gram_product == GramProduct.DENSE:
         suffix += "-dense"
@@ -889,7 +903,7 @@ def pilot(
     default=Attention.STANDARD.value,
     show_default=True,
     help="Growing scales global queries over QK 1.30, 1.48 or 1.66. Early is 65K only. "
-    "Inherit keeps the staged 65K pilot's scaling.",
+    "Inherit keeps the staged 65K pilot's scaling. Anchored starts at the direct 4K parent's scale.",
 )
 @click.option(
     "--mesh",

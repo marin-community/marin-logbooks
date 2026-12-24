@@ -28,7 +28,7 @@ from marin.execution.lazy import StepContext, materialized_config
 from experiments.grug.checkpointing import restore_grug_state_from_checkpoint
 from experiments.grug.moe_hero_ep.launch_h100_ladder_lce import LogScaling
 from experiments.grug.moe_hero_ep.mochiko import mochiko_stages
-from experiments.grug.moe_hero_ep.model import Transformer
+from experiments.grug.moe_hero_ep.model import Transformer, log_scaling_factor
 from experiments.grug.moe_hero_ep.optimizer import GrugMoeMuonHConfig
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
@@ -334,6 +334,39 @@ def test_checkpoint_slices_follow_phase_handoff(phase, tmp_path, sample):
     checkpointer.save_final_checkpoint(tree=tree, step=config.stop_step)
     checkpoints = discover_checkpoint_candidates(str(Path(step.path(str(tmp_path))) / "checkpoints"))
     assert sorted(c.step - start for c in checkpoints) == [3, 7, 10]
+
+
+@pytest.mark.usefixtures("sample")
+def test_direct_attention_preserves_short_queries_and_matches_the_long_endpoint(tmp_path):
+    def build(mode):
+        step = train.pilot(
+            "d768",
+            phase="65k",
+            direct_from_4k=True,
+            attention=mode,
+            updates=128,
+            mix=train.LongMix(16),
+            version="2026.12.23",
+            wandb_mode="offline",
+        )
+        return materialized_config(step, str(tmp_path))
+
+    def scales(model):
+        keys = jnp.array([1, 4096, 4608, 16_384, 65_536])
+        return model.qk_mult * log_scaling_factor(
+            keys, model.log_scaling_n_floor, model.log_scaling_alpha, model.log_scaling_power
+        )
+
+    anchored = build(train.Attention.ANCHORED)
+    growing = build(train.Attention.GROWING)
+    assert anchored.data == growing.data
+    assert anchored.optimizer == growing.optimizer
+    assert anchored.trainer.trainer.load_checkpoint_path[-1] == growing.trainer.trainer.load_checkpoint_path[-1]
+    assert anchored.trainer.trainer.checkpointer.base_path != growing.trainer.trainer.checkpointer.base_path
+    early, late = scales(anchored.model), scales(growing.model)
+    np.testing.assert_array_equal(early[:3], jnp.full(3, 1.30))
+    assert early[2] < late[3] < early[3] < early[4]
+    np.testing.assert_allclose(early[4], late[4], rtol=2e-7)
 
 
 @pytest.mark.parametrize(
