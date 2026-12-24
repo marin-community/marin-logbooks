@@ -1244,3 +1244,22 @@ Run `uv run python -m logbooks.169-mochiko-context.fractional_split --size d768`
 | D2048 | 312 | 224977, 225070, 225256 | 225629 or 225412 | .99900 | f865cc0c, 9774219a |
 
 Eight route tests, three paired transfer tests and 54 focused regression tests passed. A changed manifest for any common save invalidates the comparison.
+
+### 2026-12-24 09:29 UTC - Most of the D1536 gain comes from less distraction
+
+For the [159-document exchange](https://github.com/marin-community/marin-logbooks/blob/d293858f16f90cf3a70b681e51f3ffef9415aced/logbooks/169-mochiko-context/notebook.md#2026-12-24-0855-utc---separate-better-use-of-long-history-from-distraction) decompose the change in G64 into the change in benefit from true text and the reduction in distractor cost. Positive favors the first model in every column. Weight books and code equally. Resample matched donor blocks within source.
+
+| Contrast | Extra benefit | Lower distractor cost | Gain difference |
+| --- | ---: | ---: | ---: |
+| D1536 full minus cut | +.000252 [−.000465,+.001012] | +.003189 [+.002338,+.004101] | +.003442 |
+| D1536 transfer minus matched | −.000234 [−.000788,+.000348] | +.003074 [+.002509,+.003672] | +.002840 |
+| Qwen3.5 2B minus D2048 direct parent | +.007546 [+.003881,+.011624] | +.003307 [+.001568,+.004897] | +.010853 |
+
+On the 42 examples where both tokenizers retain ≤4096 bytes of extra common suffix, the last row changes to +.003725/+.006496/+.010221. The comparison also changes the documents. The D1536 full vs cut gain of .004195 there still includes .004878 less distractor cost. Full loss itself is better for D2048 at .473216 vs .543894 for Qwen over the entire 159. The gap in gain cannot be read as a gap in absolute likelihood.
+
+On [length-matched pairs](https://github.com/marin-community/marin-logbooks/blob/cfa694feab435938efe708fc6cbacac3ca271e74/logbooks/169-mochiko-context/notebook.md#2026-12-24-0912-utc---price-the-staged-extension-and-replicate-the-data-change), the maximum residual from Marin drops to 956 tokens on books but remains 29,194 on code. To avoid persisting another set of texts, reproduce this secondary comparison inside the evaluator. Verify agreement with independent CPU generation by checking the canonical plan fingerprint and both uncompressed JSONL hashes.
+
+| Domain | Plan | Marin | Qwen |
+| --- | --- | --- | --- |
+| project262 | `8e7760d79a5418884f9b759eec4a504371a55c5f1fec97287fb3e9bef1bb5afe` | `23b33301870dfc76205ecfde396f71b85244b4ce06408108289b97c25b404495` | `3fdc5e4ccbbb2e5d3d16c4606b788ed977b6e1de310f8530381ab18d26db0977` |
+| crossbooks262 | `90e3628073ed84ef967df6e5b556c9d1b546ae8fbd6b74c7d4f732e6edcf6d82` | `1e9febc8599bf5ff7c7accf58c47de67a8ade4f89b06dc9e8ab19356540774ba` | `4d626eb52cfde81b3329ce6a806bff675ca5f56e36af82d2dac4462d878cb96a` |
