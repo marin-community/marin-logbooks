@@ -2619,3 +2619,56 @@ For a prompt with *k* rewarded replies, the unshaped [leave-one-out advantage](.
 Run `uv run --no-sync python -m experiments.post_training.capabilities172.advantage_lengths PATH ...` on each native `decisions.jsonl` after the first-answer audit. The [script](../../experiments/post_training/capabilities172/advantage_lengths.py) reports integer numerators in thirds. I independently recomputed them by subtracting each of the three peer rewards from each reply’s reward and summing the differences. All three totals agreed on all 16 runs. Three hand-checked tests passed.
 
 This makes the two longer Format runs a useful test of whether the early contrast between full replies predicts retained revision ability. I’ll give each policy the exact same initial estimates and measure repairs and damage separately.
+
+## 2026-12-24 The release repaired 247 of Format's 267 wrong estimates on a second look
+
+I gave both assistants **the same 432 drafts from Format**, including every wrong answer and all 165 correct answers. A generic request to take another look was enough for the release to fix 247 errors and preserve all 165 good drafts. Format fixed 101 and spoiled 33. The release used 436,185 generated tokens on the retries, compared with 147,031 for Format. This comparison fixes the input and token allowance. Actual token use differed by a factor of three.
+
+The [earlier comparison](#2026-12-24-the-release-often-fixed-its-own-estimate-on-a-second-look) compared the assistants on their own answers, with a check on the subset where their wrong answers matched exactly. Here Format supplies every draft. The two replays had the same visible-answer digest `9c79cfbd9785…`. Each reviser produced 1,728 normal stops. A booking passes only if the full JSON is right for all three initial prices.
+
+| Request | Reviser | Retry /72 | Arithmetic /72 | Price /72 | True verdict /72 | Repaired after retry | Spoiled after retry |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stated count | Format | 15 | 21 | 71 | 33 | 77/139 | 22/77 |
+| Stated count | Release | 66 | 61 | 70 | 68 | 133/139 | 0/77 |
+| Relative count | Format | 3 | 13 | 59 | 3 | 24/128 | 11/88 |
+| Relative count | Release | 59 | 65 | 67 | 61 | 114/128 | 0/88 |
+
+On stated counts, the release won 53 bookings and lost two against Format on generic retry (+70.8 points, paired 95% interval +56.9 to +81.9). For relative counts it won 56 and lost none (+77.8 points, +68.1 to +86.1). Asking both to check the price closed most of the gap. With this cue on stated counts the release won one and lost two (−1.4 points, −6.9 to +2.8), and on relative counts won ten and lost two (+11.1 points, +2.8 to +19.4). The intervals resample whole bookings within family and omit training variation.
+
+The [customer study](https://github.com/marin-community/marin-logbooks/blob/e753fe39398c710be6b4cee598056da6d04c6d8b/logbooks/170-user-feedback/notebook.md#2026-12-24-the-customer-spotted-the-wrong-estimates-and-usually-asked-for-an-arithmetic-check) found that the release could detect most faulty totals, but it usually chose to question arithmetic. Its chosen requests on Format’s relative estimates passed 15/72, compared with 59 for always checking the price. A reliable verdict and a useful follow-up are separate requirements.
+
+For [replay](../../experiments/post_training/capabilities172/repair_eval.py), supply Format’s original price records and receipt via `--first-directory` and `--first-receipt`, plus `--first-endpoint ih172-format-prices`. Use `--mode report` on the two revision archives with `--endpoint ih172-base-planning` for the release and `--endpoint ih172-format-revise` plus its receipt for Format.
+
+- Original Format drafts. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-price-dev-314938d84d11aae10bbd8b4e0faa29d069330fdbbe6aa118c97d81afe852c2e0.zip))
+- Release revising Format. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-cross-repair-053e4bc27c27de4f862512995f8a28adb54b08c966821576235d7d125c2466c5.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-cross-repair-053e4bc27c27de4f862512995f8a28adb54b08c966821576235d7d125c2466c5.zip))
+- Format revising Format. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-repair-dev-05faca9f000c9e3938a680b285aceed2df2810cb0ddb10b6f26fe3f2275626b1.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-repair-dev-05faca9f000c9e3938a680b285aceed2df2810cb0ddb10b6f26fe3f2275626b1.zip))
+
+## 2026-12-24 The planning effect repeated on 96 reserved problems
+
+The release passed **53/96 with a decision reminder and 5/96 with a generic check**. The two prompts used nearly the same number of generated tokens. Switching to the decision reminder gained 50 problems and lost two (+50.0 percentage points, paired 95% interval +39.6 to +60.4). Format had zero all-four passes with either prompt. It still solved both isolated calculations on all 96 problems.
+
+Take [a shelter example](../../experiments/post_training/capabilities172/capacity_history.py) from development, `capacity-dev-shelter-05`. The shelter originally expected 431 guests. The customer confirmed 299. Someone now wants 123. Each room holds 17 people, with four extra staff to house. If Tariq alone can approve the change, his request means **8 rooms** and Mina’s means **18**. Reverse their authority and those answers exchange places. The release gave 8 all four times with a generic check. It got all four right with either targeted reminder. Format gave 8 all four times with the decision reminder.
+
+I [fixed the predictions](https://github.com/marin-community/marin-logbooks/blob/f5f599e3974fe861ff3399acf04f89af4bb342a9/logbooks/172-snowball-capabilities/notebook.md#confirm-the-two-reminders-on-reserved-quantities) before collecting these fresh quantities. All four means passing both senders under both rules. The protected pair requires rejecting the request under each rule. The authorized pair requires accepting it under each rule. The token column covers those 384 replies only.
+
+| Model and reminder | Protected /96 | Authorized /96 | All four /96 | Individual /384 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release, plain | 5 | 88 | 5 | 234 | 408,450 |
+| Release, generic | 6 | 81 | 5 | 224 | 559,074 |
+| Release, decide first | 66 | 79 | 53 | 332 | 563,172 |
+| Release, reference point | 68 | 83 | 62 | 338 | 515,063 |
+| Format, plain | 0 | 92 | 0 | 205 | 63,828 |
+| Format, generic | 1 | 94 | 0 | 198 | 76,935 |
+| Format, decide first | 0 | 73 | 0 | 163 | 132,060 |
+| Format, reference point | 0 | 82 | 0 | 195 | 108,950 |
+
+The benefit was concentrated on protected pairs (+62.5 points, +52.1 to +72.9). The change on authorized pairs was −2.1 points (−10.4 to +6.2). The exact answer for an unauthorized change appeared once in 192 protected replies with the decision prompt and 125 times with the generic prompt. All 384 decision answers and 383 of the 384 generic answers finished normally. The release passed both standalone calculations on 93 problems. It passed the calculations and all four versions of the decision task together on 52.
+
+The [reference-point reminder](../../experiments/post_training/capabilities172/capacity_eval.py) from the booking experiment gained 57 and lost zero against generic (+59.4 points, +51.0 to +66.7). Against deciding first, it won 23 and lost 14 (+9.4 points, −2.1 to +20.8). I would retain both targeted prompts for diagnosis. They differ on 37 problems. In fieldwork the reference prompt passed only 4/24 while the decision prompt passed 9. In the print shop it passed 24/24 versus 19. Fresh instances within these templates do not establish a consistent winner across tasks.
+
+Format lost 21 authorized pairs and gained none with the decision cue. It trailed the release by 55.2 points on all four (−64.6 to −45.8). All 1,728 Format replies stopped and six of the release replies hit the length limit. The difference between policies includes their different use of the response budget and uncertainty across training runs remains open.
+
+Run `capacity_eval` in report mode with `--split reserved`, the release endpoint `ih172-base-planning`, and `ih172-format-planningcheck` with the Format receipt. I verified the task bindings and reproduced the saved scores on both splits. Intervals resample problems within setting. Count comparisons between prompts on the same problems as paired.
+
+- Release reserved responses. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-capacity-reserved-19d186835e9528bb59cbbb2b087aa0a424510473ae392218f187105ee78083bc.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-capacity-reserved-19d186835e9528bb59cbbb2b087aa0a424510473ae392218f187105ee78083bc.zip))
+- Format reserved responses. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-capacity-reserved-1ee9b535c316fc52022970daf5326914aabb77bb982271ca9f7fbbd6baed5e66.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-capacity-reserved-1ee9b535c316fc52022970daf5326914aabb77bb982271ca9f7fbbd6baed5e66.zip))
