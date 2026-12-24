@@ -1653,3 +1653,19 @@ This is a comparison of multiple precomputed forecasts. Use the local log as the
 **Forecast the four-save mean.** For each metric add the mean minus raw effect at 128 to the raw 256 score. The mean uses updates 32, 64, 128 and 256. The [current scorer](https://github.com/marin-community/marin-logbooks/blob/9370619f0b7f92287a040f70ef55fb04d90b1090/logbooks/169-mochiko-context/temporal_mean.py) reads the first three from the pilot. On 159 predict .470102 full and .018247 G64, with worst short increase .000482 at 16K on books. SHA-256 `745e384238a39189fbcb88e21cc052e7f506772f1e044c4e9ce29844f2e064e2`. Also compare holding the 128 mean. The previous-step forecast needs the new raw loss. Do the same as the later raw scores come in, keeping 1833's separate prospective forecasts.
 
 **D768 three full batches in four.** Primary forecast loses .000447 full, .000456 G64 and fails on books. The midpoint projects .000280 and .000322, passing on both. SHA-256 `2bec3f7ec90d24203414ce501fd015def8697365fd1e8a044b0ab675651839e8`. The elapsed forecast ratios are 1.094×, 1.098×, 1.106×, 1.127× in ascending width order.
+
+### 2026-12-24 12:25 UTC - Predictions for the next three saves
+
+D2048 direct, 159 documents. Fit through 64, 128, 256. The primary test of a new rolling log fit is the next observed doubling at 512. The later targets test extrapolation by more than one doubling. The endpoint forecast would still fall short of Qwen's .026635 G64. The blend averages the local inverse root with changes transferred at equal budget fractions.
+
+| Step | Log full | Log G64 | Blend full | Blend G64 | Shared slope full | Shared slope G64 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 512 | .471142 | .019499 | .471095 | .019068 | .471721 | .018599 |
+| 1024 | .470522 | .020279 | .471048 | .019377 | .471390 | .018930 |
+| 1833 | .470001 | .020935 | .470500 | .019621 | .471113 | .019207 |
+
+SHA-256 `40b53b37638b7dfcb09c1c13e003993d1377f3c993cd83f80bbdc8ec24694eed` and `652744340c3bf04648469b5b03d49bf85a775deba38f8f5307906df666efe562`. The retroactive 16/32/64 fit is a diagnostic.
+
+**24 books.** Use `mean_262 --recipient d2048 --target 256` before measuring the mean, then add `--verify`. Hold each branch's update 128 change at 256, 512 and 1024 and compare to a zero change. The same procedure applies to `--recipient staged`. The resolver already chooses the correct physical checkpoints for each cross-run window. All 96 tests passed.
+
+**65K at D1536.** The 768-step data-odds forecast picked 16× correctly on both panels in the three-run means. The full BPB advantage is .000073 on 79, .000379 on 238, against .000443 and .000106 predicted. The respective standard deviations across shuffles are .000717 and .000445. One of three orders on each panel prefers 8×. Near ties persist even after a long extension.

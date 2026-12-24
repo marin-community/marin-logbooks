@@ -337,6 +337,31 @@ def test_staged_262k_rejects_unknown_branches_wrong_terminal_segments_and_infere
             parse_args(invalid)
 
 
+@pytest.mark.parametrize(
+    "steps,direct,staged",
+    [
+        ((224916, 224948, 225012, 225140), (PILOTS["d2048"],) * 3, (DEFAULT, CONTINUATION, CONTINUATION)),
+        ((224948, 225012, 225140, 225396), (PILOTS["d2048"],) * 2, (CONTINUATION,) * 2),
+        ((225012, 225140, 225396, 225908), (PILOTS["d2048"],), (CONTINUATION,)),
+    ],
+)
+def test_rolling_d2048_means_resolve_prefix_and_suffix_owners_and_reject_branch_swaps(steps, direct, staged):
+    averages = []
+    for end, prefix in ((DIRECT_END, direct), (STAGED_END, staged)):
+        paths = parse_args(_long_args("d2048", end, steps)).source_paths
+        owners = prefix + (end,) * (4 - len(prefix))
+        assert paths == tuple(
+            f"root/grug/{run}/2026.12.23/checkpoints/step-{step}" for run, step in zip(owners, steps, strict=True)
+        )
+        averages.append(TemporalMean(tuple(Endpoint(p, f"m{i}", "master_params") for i, p in enumerate(paths))))
+        with pytest.raises(SystemExit):
+            parse_args(_long_args("d2048", end, [steps[0] + 1, *steps[1:]]))
+    first, second = averages
+    assert first.metadata()["checkpoint"] != second.metadata()["checkpoint"]
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((first.sources[0], *second.sources[1:]))
+
+
 def test_direct_1833_uses_the_verified_direct_parent_and_child_at_the_128_boundary():
     pilot = PILOTS["d2048"]
     steps = (224948, 225012, 225140, 226717)

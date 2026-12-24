@@ -24,8 +24,10 @@ width-scaled controls and their aligned 65K and 262K saves. Add --cut to
 fractional_split to select the masked final leg at the same steps. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
 32-update segment and the last two in the 128-update continuation.
-For either d2048 continuation to 1833 use --steps 225140 225396 225908
-226717. The final --checkpoint determines which branch owns those saves.
+On either d2048 continuation use --steps 224916 224948 225012 225140
+at update 256, 224948 225012 225140 225396 at 512, 225012 225140 225396
+225908 at 1024 and 225140 225396 225908 226717 at 1833. The final
+--checkpoint selects the direct or staged branch, including its earlier saves.
 Add --history-guard 0 --similarity-scale 16 --token-losses for policy_comparison.
 At 262K this requires a panel with 4K, 16K, 32K, 64K, 128K and full views.
 """
@@ -158,12 +160,14 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     paths = []
     # Both d2048 trajectories start at 224884. The exact final artifact
     # selects the branch, and a boundary save belongs to its earlier segment.
-    if run in STAGED:
-        origin, segments = D2048_65K_STEP, STAGED
-    elif run == DIRECT_END:
-        origin, segments = DIRECT_65K["d2048"][1], (PILOTS["d2048"], DIRECT_END)
+    if run in STAGED or run == DIRECT_END:
+        if run in STAGED:
+            origin, segments = D2048_65K_STEP, STAGED
+        else:
+            origin, segments = DIRECT_65K["d2048"][1], (PILOTS["d2048"], DIRECT_END)
+        # Both branches have the same permanent offsets but different physical owners.
         if any(step - origin not in (*DIRECT_SAVES["d2048"], *LONG_TARGETS) for step in steps):
-            raise ValueError("Expected permanent saves from the direct d2048 continuation")
+            raise ValueError("Expected permanent saves from the d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
     elif (

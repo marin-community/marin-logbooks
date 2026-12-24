@@ -105,6 +105,7 @@ def test_forecasts_from_raw_drift_and_donor_residual_pair_across_books_and_caps(
     save(*recipient, slope=2)
     checked = fit(*args, verify=True)
     assert checked.forecast == blind.forecast
+    assert checked.actual is not None
     assert checked.actual["G64"].low < checked.actual["G64"].high
     assert checked.max_absolute_error["transfer"].high < 1e-12
     for control in ("raw", "local", "zero"):
@@ -138,6 +139,29 @@ def test_staged_recipient_rejects_direct_mean_at_identical_absolute_steps(tmp_pa
     staged.write_bytes(save("d2048", MIDDLE).read_bytes())
     with pytest.raises(ValueError, match="four-save window"):
         fit(tmp_path, panel, "staged", 128, verify=True)
+
+
+@pytest.mark.parametrize("branch", ["d2048", "staged"])
+@pytest.mark.parametrize("window", [(32, 64, 128, 256), (64, 128, 256, 512), (128, 256, 512, 1024)])
+def test_rolling_transfer_needs_only_the_same_branch_through_128(tmp_path, books, branch, window):
+    panel, save = books
+    save(branch, MIDDLE)
+    args = tmp_path, panel, branch, window[-1]
+    blind = fit(*args)
+    assert blind.donor == (branch, 128) and blind.updates == window and blind.actual is None
+    assert blind.forecast["transfer"] == pytest.approx(
+        {"4k": -0.0011, "64k": -0.0022, "full": -0.0044, "G4": 0.0033, "G64": 0.0022}
+    )
+    endpoint = save(branch, window, slope=2)
+    save(branch, MIDDLE)  # The synthetic writer also touches shared raw files.
+    checked = fit(*args, verify=True)
+    assert checked.forecast == blind.forecast
+    assert checked.error["transfer"]["full"].value == pytest.approx(0.0024)
+    assert checked.transfer_minus_method_max_error["zero"].high < 0
+    other = "d2048" if branch == "staged" else "staged"
+    endpoint.write_bytes(save(other, window).read_bytes())
+    with pytest.raises(ValueError, match="four-save window"):
+        fit(*args, verify=True)
 
 
 def test_direct_long_mean_requires_direct_raw_saves_and_the_same_four_manifest_paths(tmp_path, books):

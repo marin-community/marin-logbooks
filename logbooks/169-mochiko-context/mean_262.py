@@ -7,13 +7,16 @@ r"""Forecast the effect of a four-checkpoint weight mean on the original 24 long
         --root scratch/scores --corpus /tmp/m169-longbooks262-v1.jsonl.gz \
         --recipient d1024 --target 64
 
-Use --recipient d2048 --target 1833 for the direct continuation or
---recipient staged for the older branch. The forecast uses all four raw
-scores. Only --verify reads the recipient mean. Changes subtract that
-window's last raw save. Local predicts the average loss of its four
-saves minus the last loss. Transfer adds the
-donor's weight-mean loss minus the average donor loss. Raw transfers the
-entire donor change. Zero predicts no effect. Errors subtract observations.
+Use --recipient d2048 for the direct continuation or --recipient staged for
+the older branch. At targets 256, 512 and 1024, transfer holds that branch's
+observed mean-minus-raw change at update 128. Only --verify reads any later
+scores. Zero predicts no effect.
+
+For the other windows, including 1833, the forecast uses all four raw scores.
+Only --verify reads the target mean. Local predicts the average loss of the
+four saves minus the last loss. Transfer adds the donor's weight-mean loss
+minus its average raw loss. Raw transfers the entire donor change. Each change
+subtracts the last raw save at that endpoint. Errors subtract observations.
 Intervals resample paired books conditional on these training runs.
 """
 
@@ -34,7 +37,13 @@ from .mean_transfer import Result, Trial, _mean_id
 
 EARLY = (8, 16, 32, 64)
 MIDDLE = (16, 32, 64, 128)
+ROLLING = {
+    (branch, target): tuple(target // divisor for divisor in (8, 4, 2, 1))
+    for branch in ("d2048", "staged")
+    for target in LONG_TARGETS[:-1]
+}
 WINDOWS = {
+    **ROLLING,
     ("d768", 64): EARLY,
     ("d1024", 64): EARLY,
     ("d1024", 254): (32, 64, 128, 254),
@@ -48,6 +57,7 @@ WINDOWS = {
     ("staged", 1833): LONG_TARGETS,
 }
 DONORS = {
+    **{trial: (trial[0], 128) for trial in ROLLING},
     ("d1024", 64): ("d768", 64),
     ("d1024", 254): ("d768", 64),
     ("d1536", 64): ("d1024", 64),
@@ -98,11 +108,11 @@ def _draws(paths: list[Path], panel: Panel) -> np.ndarray:
     return np.stack([samples[m] for m in METRICS], axis=-1).transpose(1, 0, 2)
 
 
-def fit(root: Path, panel: Panel, recipient: str, target: int, *, verify: bool = False) -> Result:
-    """Predict changes from four raw scores per window and the donor mean."""
-    trial = recipient, target
-    if trial not in WINDOWS:
-        raise ValueError(f"Use a registered branch and endpoint from {list(WINDOWS)}")
+def _forecast(root: Path, panel: Panel, trial: Trial) -> dict[str, np.ndarray]:
+    if trial in ROLLING:
+        past = _singles(root, DONORS[trial])
+        raw, mean = _draws([*past, _mean_path(past)], panel)[-2:]
+        return {"zero": np.zeros_like(raw), "transfer": mean - raw}
     singles = _singles(root, trial)
     donor = DONORS.get(trial)
     paths = singles.copy()
@@ -116,11 +126,22 @@ def fit(root: Path, panel: Panel, recipient: str, target: int, *, verify: bool =
         raw, mean = draws[4:8], draws[8]
         forecast["raw"] = mean - raw[-1]
         forecast["transfer"] = local + (mean - raw.mean(axis=0))
+    return forecast
 
+
+def fit(root: Path, panel: Panel, recipient: str, target: int, *, verify: bool = False) -> Result:
+    """Predict the change from averaging and optionally verify against the paired endpoint."""
+    trial = recipient, target
+    if trial not in WINDOWS:
+        raise ValueError(f"Use a registered branch and endpoint from {list(WINDOWS)}")
+    donor = DONORS.get(trial)
+    forecast = _forecast(root, panel, trial)
     # Keep the input matrix and its reduction order identical when revealing the answer.
     actual = None
     if verify:
-        last, averaged = _draws([singles[-1], _mean_path(singles)], panel)
+        singles = _singles(root, trial)
+        checked = singles if trial in ROLLING else singles[-1:]
+        last, averaged = _draws([*checked, _mean_path(singles)], panel)[-2:]
         actual = averaged - last
     errors = {} if actual is None else {k: y - actual for k, y in forecast.items()}
     worst = {k: abs(y).max(axis=1) for k, y in errors.items()}
