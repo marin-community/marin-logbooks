@@ -52,6 +52,15 @@ class Root:
     priority: str = "interactive"
     preemptible: bool = False
     description: str = ""
+    # A root restarted onto the image-enabled configs had to take a new job name while the old root
+    # still held the production one (Iris refuses a duplicate running name), so it keeps serving the
+    # pre-cutover endpoint name from a new root name.
+    endpoint: str | None = None
+
+    @property
+    def endpoint_name(self) -> str:
+        """Production endpoint this root serves."""
+        return self.endpoint or self.name
 
     def serve_args(self) -> list[str]:
         args = [
@@ -64,7 +73,7 @@ class Root:
             "--target-cluster",
             self.cluster,
             "--endpoint-name",
-            f"/serve/{self.name}",
+            f"/serve/{self.endpoint_name}",
             "--instances",
             str(self.instances),
             "--priority",
@@ -74,6 +83,8 @@ class Root:
             "--description",
             self.description or f"teacher-fleet: {self.name} (fleet guard resubmit)",
         ]
+        if self.endpoint is not None:
+            args += ["--job-name", self.name]
         if self.preemptible:
             args.append("--preemptible")
         if self.max_in_flight is not None:
@@ -93,12 +104,13 @@ class Root:
 
 FLEET: tuple[Root, ...] = (
     Root(
-        name="teacher-deepseek",
+        name="teacher-deepseek-mm",
+        endpoint="teacher-deepseek",
         model_config="deepseek-ai/DeepSeek-V4.1-Flash-1214.yaml",
         cluster="cw-rno2a",
         instances=2,
         max_in_flight=16,
-        description="teacher-fleet: DeepSeek home, 2 replicas on rno2a (guarded)",
+        description="teacher-fleet: DeepSeek home, 2 image-enabled replicas on rno2a (guarded)",
     ),
     Root(
         name="teacher-ergo",
@@ -107,23 +119,26 @@ FLEET: tuple[Root, ...] = (
         description="teacher-fleet: ergo home replica on rno2a (guarded)",
     ),
     Root(
-        name="teacher-mistral",
+        name="teacher-mistral-mm",
+        endpoint="teacher-mistral",
         model_config="mistralai/NemoChonk-Flash-422B-A24B-Preview.yaml",
         cluster="cw-rno2a",
         instances=2,
         max_in_flight=16,
-        description="teacher-fleet: Mistral home, 2 replicas on rno2a (guarded)",
+        description="teacher-fleet: Mistral home, 2 image-enabled replicas on rno2a (guarded)",
     ),
     *(
         Root(
-            name=f"teacher-{teacher}",
+            name=f"{endpoint}-mm",
+            endpoint=endpoint,
             model_config=config,
             cluster="cw-us-east-02a",
-            description=f"teacher-fleet: {teacher} home replica on 02a (guarded)",
+            description=f"teacher-fleet: {endpoint.removeprefix('teacher-')} image-enabled home replica on 02a"
+            " (guarded)",
         )
-        for teacher, config in (
-            ("muse", "unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml"),
-            ("inkling", "thinkingmachines/Inkling-2-Small-H100.yaml"),
+        for endpoint, config in (
+            ("teacher-muse", "unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml"),
+            ("teacher-inkling", "thinkingmachines/Inkling-2-Small-H100.yaml"),
         )
     ),
     Root(
@@ -137,51 +152,56 @@ FLEET: tuple[Root, ...] = (
         description="teacher-fleet: GLM-5.3 AWQ, 10 instances on west-01a (guarded)",
     ),
     Root(
-        name="teacher-hy4",
+        name="teacher-hy4-mm",
+        endpoint="teacher-hy4",
         model_config="RedHatAI/Hy4-NVFP4.yaml",
         cluster="cw-us-west-01a",
         instances=10,
         max_in_flight=16,
         priority="batch",
         preemptible=True,
-        description="teacher-fleet: Hy4 NVFP4, 10 instances on west-01a (guarded)",
+        description="teacher-fleet: Hy4 NVFP4, 10 image-enabled instances on west-01a (guarded)",
     ),
     Root(
-        name="teacher-inkling-west",
+        name="teacher-inkling-west-mm",
+        endpoint="teacher-inkling-west",
         model_config="thinkingmachines/Inkling-2-Small-H100.yaml",
         cluster="cw-us-west-01a",
         instances=4,
         max_in_flight=64,
         priority="batch",
         preemptible=True,
-        description="teacher-fleet: Inkling off-home, 4 instances on west-01a (guarded)",
+        description="teacher-fleet: Inkling off-home, 4 image-enabled instances on west-01a (guarded)",
     ),
     Root(
-        name="teacher-mistral-west",
+        name="teacher-mistral-west-mm",
+        endpoint="teacher-mistral-west",
         model_config="mistralai/NemoChonk-Flash-422B-A24B-Preview.yaml",
         cluster="cw-us-west-01a",
         instances=2,
         max_in_flight=64,
         priority="batch",
         preemptible=True,
-        description="teacher-fleet: Mistral off-home, 2 instances on west-01a (guarded)",
+        description="teacher-fleet: Mistral off-home, 2 image-enabled instances on west-01a (guarded)",
     ),
     Root(
-        name="teacher-deepseek-west",
+        name="teacher-deepseek-west-mm",
+        endpoint="teacher-deepseek-west",
         model_config="deepseek-ai/DeepSeek-V4.1-Flash-1214.yaml",
         cluster="cw-us-west-01a",
         priority="batch",
         preemptible=True,
-        description="teacher-fleet: DeepSeek off-home, 1 instance on west-01a (guarded)",
+        description="teacher-fleet: DeepSeek off-home, 1 image-enabled instance on west-01a (guarded)",
     ),
     *(
         Root(
-            name=f"teacher-muse-w{index}",
+            name=f"teacher-muse-w{index}-mm",
+            endpoint=f"teacher-muse-w{index}",
             model_config="unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml",
             cluster="cw-us-west-01a",
             priority="batch",
             preemptible=True,
-            description=f"teacher-fleet: Muse off-home replica {index} on west-01a (guarded)",
+            description=f"teacher-fleet: Muse off-home replica {index}, image-enabled, on west-01a (guarded)",
         )
         for index in (1, 2, 3)
     ),
