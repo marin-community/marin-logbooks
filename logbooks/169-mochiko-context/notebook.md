@@ -2828,3 +2828,29 @@ The calibrated lexical head improves full on 79 at d768 by .004489 [.003216, .00
 **Learned retrieval.** At d768 the calibrated lexical head also improves full on the other 238 documents by .003572 [.002896, .004289], but only .000864 beyond the matched control. On the earlier book and package holdout the changes are .002035 and .000568. The uncalibrated continuous cache was harmful in earlier transfers. Test whether a gate can select useful semantic and lexical probabilities. Use `joint_cache` on d768 direct 128 and d2048 standard 512. For each model fit on the screened 512-row archive, excluding 64-token matches to the fresh panels. Sample 512 predictor positions per row. Retain the last eighth as a training diagnostic. At each query, use only historical followers at least 16,896 positions old. The semantic distribution uses 64 nearest final hidden states. The lexical distribution pools all ties at the longest matching suffix (2 to 16 tokens). The learned mixture retains at least half the native probability. Controls are a constant mixture, each expert alone, and rotated historical followers. Normalize the whole distribution, including misses.
 
 Compare on 79 against native with unchanged 4K and 16K. Treat ±.0005 full BPB as material. If useful, verify on 238 and test complementarity with the fixed conditional correction, which shares a repetition signal. Three CPU tests pass, including normalization over the entire vocabulary, future-token perturbations, and split independence. A synthetic two-device 65K forward also passed. The initial zero-mass gradient failure was fixed before launching.
+
+### 2026-12-24 00:36 UTC - A second prospectively tested doubling and a test at 262K
+
+**Transfer.** On 238 documents from d1536 256 to 512, the scaled budget predicted .571765/.534850/.036915. Actual .572022/.534745/.037278. Largest error .000363, compared with .001880 transferring equal steps. Difference −.001517 [−.002170, −.000452]. Local three-point log gets .000361 and inverse root .000691. On 79 documents those four errors are .000829/.002371/.001308/.000879. The scaled estimate of G4 is within .0005 on both sets, but the development losses miss. From 128 on 238, the scaled G4 forecast .037279 missed by just .000001, with both 4K and full errors slightly above .0005. On 79 it predicted .030969 vs .030683. At d2048, from 256 to 4096, the scaled transfer from d768 and d1024 misses full by −.003987 on 79 and −.002064 on 238. One-step performance is an unreliable guide to very long extrapolations.
+
+Freeze local d1536 forecasts from 128/256/512 to 768. On 79 the three-point log prediction is .597070/.565179/.031891, inverse root .597319/.565915/.031404. On 238 log gives .571921/.533726/.038195, inverse root .571978/.534260/.037718. Keep the previous two origins.
+
+**Parallel layout.** With CP4 throughout d1536 the log fit using the previous three observations predicts 512 G4 with MAE .000374 vs .000662 held. Log width predicts d2048 with MAE .001675, and mean smaller-model change from 256 gets .000280. The qualitative forecast result survives. Absolute speedup opportunities depend on the controls. At d1536 vs 4× CP4 standard, 16× growing reaches all three point thresholds at 128 (4× by updates), 16× standard and 4× growing at 256 (2×). Using the 16× growing run’s own endpoint gives 2×, as before. D2048 still offers no 2× opportunity against its standard 512 run.
+
+**D2048 at 262K.** At 32 on the first 24 books the inherited 16× model improves G64 over its parent .001545 [−.000740, .004334], with 64K and full penalties .002533 and .000988. Check 75% interpolation, other documents and the quarter-rate run. Lock the `matched_exposure` estimates from 8/16/32 before starting the continuation.
+
+| 262K updates | Method | 4K | 64K | Full | G4 | G64 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 32 | Measured | .769038 | .746794 | .736497 | .032541 | .010298 |
+| 64 | Exposure | .769093 | .746494 | .735114 | .033978 | .011379 |
+| 64 | Steps | .770639 | .747761 | .735304 | .035335 | .012457 |
+| 64 | Local rate | .769204 | .746027 | .735640 | .033564 | .010386 |
+| 128 | Exposure | .768856 | .745933 | .734015 | .034841 | .011918 |
+| 128 | Steps | .769419 | .746520 | .733680 | .035739 | .012840 |
+| 128 | Local rate | .769322 | .745484 | .735035 | .034287 | .010449 |
+
+**Longer direct extension.** Test whether the d2048 benefit over matched training survives beyond the current domain of the smaller models. Use the same direct 16× recipe from [train47](https://github.com/marin-community/marin-logbooks/commit/d20af9f26608c2dd13714f94c7e94782b13f4e32) and retain optimizer state. At d1024 continue 768 to 896/1024 (9b88341f), at d1536 continue 768 to 1024/1280/1536/1664/1792/2048/2304/2560 (28e69004). Subject to the cost of the 262K experiment, at d2048 continue 4096 in 256-step intervals through 6144 (d3b77102). Match approximately 2.8% of 4K pretraining at the top two widths, while ensuring all smaller donors support both endpoints. This equals roughly 60% of nominal 65K-only training. The direct schedule begins at 5% of peak and uses the combined 16K and 65K decay length.
+
+The primary forecast averages two estimates equally. One adds the mean remaining change in the smaller donors interpolated at equal shares of pretraining. The other fits inverse square root on the recipient’s last three designated checkpoints. Compare against holding, direct log, inverse root alone, the two-point rate method and donor-only transfer. Freeze at 768 for d1536 and 4096 for d2048. Measure absolute errors for 4K, full and G4 separately and require all within .0005. No updates of these forecasts using later results. Also check how the score changes at nominally matched training work.
+
+The [manifest](launches.md) covers 1,709 attempts through 00:31 UTC.
