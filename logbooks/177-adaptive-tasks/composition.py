@@ -5,6 +5,7 @@
 
 import csv
 import sys
+from collections.abc import Callable
 from dataclasses import astuple, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -110,7 +111,12 @@ def update(logits: Array, offsets: Indices, tasks: Indices, draws: Array) -> tup
     return float(reward.mean()), 1.0 - correct.mean(axis=0)
 
 
-def run(world: World, seed: int, arm: Arm) -> list[Score]:
+def run(
+    world: World,
+    seed: int,
+    arm: Arm,
+    choose_short: Callable[[int, Indices, Array, float, Array, bool], int] | None = None,
+) -> list[Score]:
     """Match action count. Keep parent proposals and random uniforms paired across child arms."""
     rng = np.random.default_rng([seed, 178])
     bank = world.bank
@@ -148,7 +154,10 @@ def run(world: World, seed: int, arm: Arm) -> list[Score]:
                 skill = strata[i]
             elif arm == Arm.REPLAY:
                 difficulty = (child_failures + 0.5) / (child_tries + 1)
-                skill = strata[i] if explore[i] else np.argmax(difficulty + jitter)
+                if choose_short is None:
+                    skill = strata[i] if explore[i] else np.argmax(difficulty + jitter)
+                else:
+                    skill = choose_short(i, parent, errors, rate, difficulty, bool(explore[i]))
             elif arm == Arm.BLIND:
                 skill = parent[np.argmax(jitter[parent])]
             elif arm == Arm.COUNTS:

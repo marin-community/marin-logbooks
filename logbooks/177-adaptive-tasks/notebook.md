@@ -38,3 +38,12 @@ The [staged plan](design.md#3--experiments-in-spending-order) starts with split 
 ### 2026-12-24 14:14 UTC · Freeze the CPU protocol
 
 [Commands and parameters](protocol.md) and source for the [three diagnostics](checks.py) and [policy experiment](composition.py) precede execution. The eight arms include a complete bank of short exercises, balanced practice and shuffled position feedback. This makes it possible to check whether the value comes from knowing the error location or simply doing shorter exercises. The toy allocation is 20% of decisions. The proposed Marin pilot starts at 10%.
+
+### 2026-12-24 14:16 UTC · Four CPU checks change the next comparison
+
+Ran the [published commands](https://github.com/marin-community/marin-logbooks/blob/d28368e067ac6439608b1be48fd19f361de062ba/logbooks/177-adaptive-tasks/protocol.md) from `d28368e067ac6439608b1be48fd19f361de062ba` on Linux x86-64 with uv 0.11.7, Python 3.12, one OpenBLAS thread and the documented pins. The two jobs took about 4.8 and 4.4 seconds wall time including uv setup. The environment printed string-comparison warnings from cellpylib. All checks completed.
+
+- All 128 procedural validation pairs also appeared in training before filtering. The alternative seed eliminated exact overlap. Verify the post-template length screen next.
+- The ArtRL reporting interface suggested a direction in five constructed cases the proposed wrapper would hold back. Both retained the two clean, unanimous controls. A complete group can still be noisy.
+- The public Big Mochi counts reproduced 425 and 496 correct attempts out of 594. Among 34 all-fail SFT groups, 29 had at least one length cap.
+- Trace targeting beat blind decomposition by 7.79 points but lost to adaptive short-task replay by 2.13 points across 32 seeds. The full bank is unusually favorable to retrieval. The [follow-up protocol](protocol.md#follow-up-after-the-first-four-checks) tests the cost of missing coverage. The 512-row seed table has SHA-256 `725d4a2eabe0a92318fecaabce2c1e5d4c43a2c8d86224bf61ea15f9552bdf74`. It can be regenerated locally.

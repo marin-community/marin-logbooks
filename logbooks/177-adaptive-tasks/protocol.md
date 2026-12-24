@@ -51,3 +51,31 @@ Create 512 training and two disjoint 1,024-program test banks per seed. Exclude 
 Share random uniforms, initial policies and parent schedules across short-task arms within a seed. Break ties randomly. Historical rates use one pseudo-observation at 0.5. The 20% short-task allocation matches action choices across all arms at 7,680. The two long-only arms get 1,920 completions, the other six get 3,072. Only contrasts within the latter six hold update and completion counts fixed. No author cost, language, long-range credit dependencies or verifier noise is modeled.
 
 Primary comparisons are trace versus blind and counts on balanced exact success at full budget. Compare against shuffled feedback and both short-bank baselines before recommending extra feedback. Report half-budget results, the skewed bank, rare-symbol accuracy and mixed groups as diagnostics. Use 32 paired seeds (0–31) and 10,000 paired seed bootstrap draws (seed 179). Intervals are pointwise, descriptive of this simulator. No tuning on the test scores.
+
+## Follow-up after the first four checks
+
+**Length filter.** Replay the [training prompt](https://github.com/marin-community/marin/blob/317abff4e805f5105bffc302760d982fb511d198/experiments/post_training/curriculum_rl/pool.py#L277-L303) and [length screen](https://github.com/marin-community/marin/blob/317abff4e805f5105bffc302760d982fb511d198/experiments/post_training/curriculum_rl/pool.py#L556-L577) on the medium bin using the pinned Qwen tokenizer. Read the two prompt strings and token cap directly from the archived source. Test overlap again among admitted questions. This is a reconstruction from code, independent of any historical sampling log.
+
+**What if we lack exercises?** The complete bank did well in the first experiment. On fresh seeds 32–63, with the same worlds and budgets, begin with a random 12 of 24 instructions available for short practice. Compare that fixed bank, a full bank and four policies that can each add exactly one missing instruction after the 24th, 48th, 72nd and 96th parent. Choose randomly, by least frequent appearance, by highest mean failure of parent programs containing the instruction or by highest mean per-position failure. The last two use the original pseudo-observation. All arms replay within the available bank with 20% uniform exploration. Only the introduction of a new short task differs between expansion policies. Count the insertion at zero author cost.
+
+The first simulation makes rare instructions hard by design. Test the frequency heuristic both there and after permuting initial mastery independently of frequency while keeping the same target actions. Compare trace-driven expansion against blind, frequency and outcome alternatives on the full-budget balanced test, with the same paired bootstrap method and seed 182. These are exploratory follow-ups. Check that the original seed table reproduces exactly after adding the scheduler hook.
+
+Reuse the variables and inputs above. Execute from the follow-up source revision.
+
+```bash
+set -e
+mkdir -p "$D/tokenizer"
+for file in config.json tokenizer_config.json tokenizer.json; do
+    curl --fail --silent --show-error --location "https://huggingface.co/Qwen/Qwen3-0.6B/resolve/c1899de/$file" --output "$D/tokenizer/$file"
+done
+(cd "$D/tokenizer" && sha256sum *.json)
+# Expected SHA-256 in filename order (config, tokenizer, tokenizer_config)
+# 660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd
+# aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4
+# d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101
+PYTHONPATH="$D/art" HF_HUB_OFFLINE=1 uv run --no-project --python 3.12 --with reasoning-gym==0.1.25 --with numpy==2.3.5 --with transformers==5.12.1 --with tokenizers==0.22.2 "$T/length_screen.py" "$D/tokenizer"
+uv run --no-project --python 3.12 --with numpy==2.3.5 "$T/composition.py" "$D/repeat.csv"
+cmp "$D/seeds.csv" "$D/repeat.csv"
+uv run --no-project --python 3.12 --with numpy==2.3.5 "$T/expansion.py" "$D/expansion.csv"
+sha256sum "$D/expansion.csv"
+```
