@@ -583,3 +583,18 @@ Refit from 4608 using `long_transfer --origin 4608` and `shared_shape --origin 4
 On 96 books and 63 projects at 262K the 62% model's native bits agree exactly across the two scoring paths on 954 document and history pairs. At 65K the four-save model agreed on all 714 common pairs. The checks join on document, history, size of continuation, target and prompt digests, corpus, checkpoint and attention configuration. On the 159 the 62% model with additional history passes gives full .469487 and G64 .018262. With the count correction too it gives .468412 and .018539. Qwen3.5-2B-Base gives .543894 and .026635.
 
 Run `mean_262 --root scratch/scores --corpus /tmp/m169-longbooks262-v1.jsonl.gz --recipient d1024 --target 64`. Use only completed single-checkpoint scores and the preceding width's averaged checkpoint. Repeat at the registered 04:30 windows and use `--verify` after scoring and recording the forecast. The d768 mean is already known and provides calibration. Fit the correction in absolute BPB. Check the worst absolute error over all five metrics, with paired document intervals. The implementation's 22 synthetic tests cover all registered pairs and distinguish the two d2048 branches starting at the same absolute step.
+
+### 2026-12-24 04:46 UTC - The apparent advantage of switching shrinks at equal compute
+
+At d768 the continued 65K model has now been measured at 512 as well as 384, enclosing all three new comparisons. The 262K endpoint is the same 95-update model as at 04:34. Each row subtracts the estimated 65K control. Paired document intervals exclude training and interpolation error.
+
+| Matched quantity | Extra 65K updates | Δ4K | Δfull (95%) | ΔG64 (95%) |
+| --- | ---: | ---: | ---: | ---: |
+| Tokens | 95 | +.000520 | −.004445 [−.007807,−.001233] | +.002534 [+.001010,+.004055] |
+| Analytic FLOPs | 246.661 | +.002381 | −.001243 [−.005083,+.002658] | +.001261 [−.000994,+.003212] |
+| GPU hours from switch | 248.370 | +.002411 | −.001200 [−.005063,+.002729] | +.001243 [−.001032,+.003210] |
+| GPU hours after startup | 189.265 | +.001389 | −.002670 [−.006161,+.000720] | +.001861 [+.000168,+.003378] |
+
+The 262K switch has no clear full-loss advantage at equal GPU hours on 24 books and raises 4K loss beyond the limit at all matched costs. Use `--equivalent-65k-updates 248.37045398773006` and `189.26533742331287` respectively with the 04:40 command. Relative to simply averaging scores of the four 262K checkpoints through 64, averaging weights improved full by another .005499. The nonlinear term may be important for the next prediction.
+
+**Shuffle check.** At d1024 128 both panels chose 16× on average. At 238 the pooled forecast changes were −.000147/+.000175/−.000322 vs observed −.000166/+.000134/−.000299. Across the three shuffles, the SD of the full contrast was .000605. The 79 chose 16× against a prediction of 8×. Use `shuffle_transfer --recipient d1024 --origin 128 --target 256`. Predictions all choose 16× at 256. On 79, 8× minus 16× projects −.000230/+.000318/−.000548. On 238 it projects −.000216/+.000147/−.000363. SHA-256 `1c0f0932a2918e788ca21fec671c8a70439e0bd61d4993da66fadfcd66bb9f4a`.
