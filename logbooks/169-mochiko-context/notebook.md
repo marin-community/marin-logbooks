@@ -1089,3 +1089,17 @@ Before either reverse launch, run `split_effect --root scratch/scores --panel cr
 The d768 arithmetic mean of raw losses minus last predicted a full loss increase of .000768. Averaging weights reduced full loss by .002511. G64 dropped .000497 as the 64K loss fell .003009. Versus its 65K parent the averaged model improves both full and G64 by .004897 and .002084, passing all improvement checks on both sources in 99.4% of paired draws.
 
 Use [the frozen rule](https://github.com/marin-community/marin-logbooks/blob/6463bc8a3bf9269913cc80398ae792f1b8818858/logbooks/169-mochiko-context/mean_horizon.py) at d1024. Estimate the change from averaging the last four checkpoints against the final raw save, conditional on those raw scores. On 159 the projection is −.003397/−.003384/−.003344/−.002667/−.000677 for 4K/16K/64K/full/G64. SHA-256 `684e9e22d1663f5fa3d214497993e96f492a363e32985c19fa0c0fbea3ad1a76`. Without the matching project the forecast is −.002656 full and −.000711 G64. Keep both the zero and entire donor change baselines.
+
+### 2026-12-24 08:22 UTC - Forecast the D2048 direct trajectory on 159 documents
+
+Run [horizon_262](https://github.com/marin-community/marin-logbooks/blob/2100edf07bb9643c53511cf15413a77a7e00f0b3/logbooks/169-mochiko-context/horizon_262.py) at d2048 with origin 0 and no verification. SHA-256 `0ecd5fc05ad302372bc953b848ed1238f8fa118fa240683a1a322c875873bf21` or `ee4ae929bbcab9ee694e56a65bd1accd289ed12a46076c2f2d554423ca70551f` without the project. At 64/128/256/512/1024/1833 the equal-fraction projections for G64 are .018329/.018669/.019102/.019429/.019723/.020015 and full .471506/.471328/.471048/.470196/.470339/.469391. Also test an explicit linear extrapolation of the three donor changes against log hidden width at each matched fraction. Retain a forecast of absolute level using no recipient input and the fixed-step projections where supported. Never extrapolate donor time.
+
+On d1536 at 754 the initial [fraction forecast](https://github.com/marin-community/marin-logbooks/blob/c734ac6b0efb18818f6242930c0a7d1546221432/logbooks/169-mochiko-context/notebook.md#2026-12-24-0756-utc---real-mrcr-confirms-the-benefit-of-averaging-on-the-staged-path) from just the parent undershot G64 by .004509. The 32/64/128 replay did better. Errors for full and G64 are +.001338 [+.000120,+.002570] and −.000319 [−.001031,+.000353]. The donor increment alone has a smaller worst error (.001002 vs .001338). The full-horizon miss is material for stopping. The tolerance is .0005 per quantity.
+
+| d1536 on 159 | G64 predicted | Measured | Worst error over five measures | Holding |
+| --- | ---: | ---: | ---: | ---: |
+| 8/16/32 → 64 | .016020 | .016749 | .000728 | .000764 |
+| 32/64/128 → 256 | .017577 | .017763 | .000258 | .000796 |
+| 32/64/128 → 754 | .017987 | .018305 | .001338 | .002172 |
+
+On the separate 24 books, averaging at 754 increased full by .003261 (forecast +.003206) and reduced G64 by .000535 (forecast −.002125). The full change has interval [−.001638,+.009925]. The worst error was .001645. The extra 754 checkpoint does not guarantee a benefit from averaging.
