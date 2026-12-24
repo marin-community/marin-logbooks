@@ -24,7 +24,7 @@ from experiments.post_training.capabilities172.materialize import (
 )
 from experiments.post_training.rl_compose import _training_config, run_step
 from experiments.post_training.rl_presets import NO_DRAFT, Preset, Training
-from experiments.post_training.snowball_rl import EVALUATIONS, P40, SNOWBALL
+from experiments.post_training.snowball_rl import _CPU_OPTIMIZER_OFFLOAD, EVALUATIONS, P40, SNOWBALL
 
 MODEL_ID = "open-athena/Marin-Snowball-67B-A2B-v0.1"
 REVISION = "adc0078a19a4383bc998fcdb43867b3360baf5f3"
@@ -36,7 +36,7 @@ REFERENCE_NODES = 2
 
 
 def training_preset(smoke: bool, training_cluster: str, treatment: PracticeArm) -> Preset:
-    """Keep the policy layout fixed and allocate separate GPUs for the frozen reference."""
+    """Keep one rollout node and assign the requested policy and reference workers."""
     base = SNOWBALL.by_name["data-medium"].with_updates(SMOKE_UPDATES if smoke else FULL_UPDATES)
     model = ArtifactHfModel(
         step=download_model(ModelConfig(MODEL_ID, REVISION)),
@@ -47,6 +47,18 @@ def training_preset(smoke: bool, training_cluster: str, treatment: PracticeArm) 
     if training_cluster not in TRAINING_CLUSTERS:
         raise ValueError(f"Unverified Snowball placement {training_cluster}")
     layout = replace(base.recipe.layout, priority="batch", cluster=training_cluster)
+    config = base.recipe.config
+    if treatment.policy_gpus == 16:
+        # Use the optimizer offload from Snowball's 16-GPU policy while keeping one rollout node.
+        assert isinstance(layout.workload, Training)
+        plan = layout.workload.plan
+        policy_nodes = treatment.policy_gpus // plan.policy_num_gpus_per_node
+        layout = replace(
+            layout,
+            name="p16-r8",
+            workload=replace(layout.workload, plan=replace(plan, policy_num_nodes=policy_nodes)),
+        )
+        config = config.merge(_CPU_OPTIMIZER_OFFLOAD)
     if treatment.reference_kl is not None:
         # Policy and reference together exhausted GPU memory before the first update.
         assert isinstance(layout.workload, Training)
@@ -55,7 +67,7 @@ def training_preset(smoke: bool, training_cluster: str, treatment: PracticeArm) 
     return replace(
         base,
         seed=treatment.trainer_seed,
-        recipe=replace(base.recipe, layout=layout),
+        recipe=replace(base.recipe, layout=layout, config=config),
         model=model,
         default_draft=None,
         checkpoints="latest",

@@ -77,6 +77,7 @@ class PracticeArm:
     loss_reduction: Literal["token_mean", "sequence_mean"] = "token_mean"
     learning_rate: float | None = None
     reference_kl: float | None = None
+    policy_gpus: Literal[16, 32] = 32
 
     @property
     def training_budget(self) -> Budget:
@@ -128,6 +129,9 @@ ARMS = {
     "choice": PracticeArm("choice", 172002, 20261223),
     "cross": PracticeArm("permission", 172002, 20261223, outputs="varied"),
 }
+for _control in ("format", "formathalf", "recall", "restated", "review", "guided"):
+    ARMS[f"{_control}24"] = replace(ARMS[_control], policy_gpus=16)
+
 _VALIDATION_SEED = 172
 VALIDATION_ROWS = (len(stretch.cases("heldout")) + 96) * 3
 SMOKE_ROWS = (2 * len(core_tasks.DOMAINS) * 3 * 2) * 3

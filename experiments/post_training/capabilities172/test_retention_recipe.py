@@ -33,3 +33,22 @@ def test_retention_arms_keep_the_same_workload_and_only_change_the_intended_trai
             assert algorithm["use_kl_loss"]
             algorithm["use_kl_loss"] = False
         assert actual == original
+
+
+def test_smaller_layout_preserves_rollout_and_training_batches_while_moving_adam_state():
+    for arm in ("format", "formathalf", "recall", "restated", "review", "guided"):
+        control = materialize.ARMS[arm]
+        reduced = materialize.ARMS[f"{arm}24"]
+        standard = launch.training_preset(False, launch.P40.cluster, control)
+        smaller = launch.training_preset(False, launch.P40.cluster, reduced)
+        assert isinstance(standard.recipe.layout.workload, Training)
+        plan = smaller.recipe.layout.workload.plan
+        assert plan == replace(standard.recipe.layout.workload.plan, policy_num_nodes=2)
+        assert plan.num_nodes == 3
+        original = launch.recipe(standard, False, control).to_skyrl()
+        candidate = launch.recipe(smaller, False, reduced).to_skyrl()
+        optimizer = candidate["trainer"]["policy"]["megatron_config"].pop("optimizer_config_kwargs")
+        assert optimizer["optimizer_cpu_offload"] and optimizer["optimizer_offload_fraction"] == 1
+        assert candidate == original
+        assert smaller.seed == standard.seed
+        assert materialize._training_tasks(reduced) == materialize._training_tasks(control)

@@ -57,6 +57,13 @@ def test_paired_examples_preserve_history_and_solve_rendered_operations():
                 for y in (first_b, current_b)
             }
             assert len(alternatives) == 4
+            choices = sequence.with_foils(172002, block, index, sequence.Treatment.RECALL)
+            assert choices.sources == (source_a, source_b)
+            assert {int(t) for t in (choices.wrong_a, choices.wrong_b, choices.wrong_both)} == alternatives - {
+                int(recall.expected)
+            }
+            assert int(choices.wrong_a) == (a + first_a + current_a - 2 * selected_a) * b + fixed
+            assert int(choices.wrong_b) == a * (b + first_b + current_b - 2 * selected_b) + fixed
             assert alternatives.isdisjoint({int(first_answer), int(second_answer)})
             factors[source_a, source_b, op_a, op_b] += 1
         assert len(factors) == 16 and set(factors.values()) == {1}

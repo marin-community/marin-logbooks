@@ -1518,3 +1518,29 @@ The [paired scorer](../../experiments/post_training/capabilities172/paired_sched
 Ordering had both problems. Among the first 384 replies for the original order in each attempt, 347 and 341 reached the limit. Of the remaining 37 and 43, none were correct and 36 and 41 gave the edited order. There is little direct reward signal for preserving that order early. A higher limit might recover some missing replies. We cannot infer how many would have chosen the right rule. Timelines later showed mistakes in both directions. Neither comparison identifies a single cause such as lost exploration or interference.
 
 These are the [same two verified prefixes](#2026-12-24-the-two-twins-attempts-agree-on-the-early-gap-between-permissions). Replaying both archives reproduced the previous totals and paired estimates. No new model answers entered the comparison.
+
+## 2026-12-24 Recall found a right answer on all 64 early revision prompts
+
+Iris preempted worker 2 of [Recall](#recall-started-independently) for another workload. Four updates finished. The job failed before the next evaluation or a checkpoint. The initial panel scored 501/864. There is no trained transfer score. We matched 512 groups of four consumed replies to the four updates and reconciled 1,702,743 generated training tokens against the per-token policy versions. We excluded 128 groups assigned to batch 5 and all other prefetched groups from the analysis.
+
+The [revision scorer](../../experiments/post_training/capabilities172/sequence_outcomes.py) reconstructs all four possible totals from the requested or alternative historical values. It checks every consumed task against its batch, prompt and answer before extracting the 16 revision groups in each batch. A match with another total is a diagnostic. We cannot infer the model’s method from the integer alone.
+
+| Starting values requested | Correct | Finished with another total or text | Hit limit | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Both initial | 30 | 5 | 29 | 64 |
+| Initial then most recent | 48 | 0 | 16 | 64 |
+| Most recent then initial | 40 | 2 | 22 | 64 |
+| Both most recent | 54 | 1 | 9 | 64 |
+| All | 172 | 8 | 76 | 256 |
+
+Each of the 64 prompts had at least one normal, correct stop among its four responses. Of the eight completed mistakes, one matched using the other second factor and one matched using both alternative factors. The remaining six matched none of the four totals. Of 48 groups with different rewards across samples, **41 had only length-limited failures**. These examples mostly contrast completing a correct calculation with running out of space. They offer few chances to learn from a fully expressed error about which value to use. Compare this with the [arithmetic permission errors](#2026-12-24-how-often-did-snowball-give-the-answer-for-the-opposite-rule), where the model frequently completed a calculation using an unauthorized edit.
+
+The 256 responses cost 198,703 completion tokens. They came from two rollout policy versions. These repeated draws and four optimizer updates do not establish a treatment effect. Reproduce with `python -m experiments.post_training.capabilities172.sequence_outcomes recall INPUTS AUDIT` using the matched training parquet and the four-update audit.
+
+## 2026-12-24 Reduce the allocation for the next matched comparison
+
+Repeated preemptions cut short the [paired schedule study](#2026-12-24-the-two-twins-attempts-agree-on-the-early-gap-between-permissions) and Recall. Try a smaller allocation on the same eastern cluster at batch priority. Keep the rollout archive local to the workers. [Reno waits](#2026-12-24-most-of-the-first-reno-batch-delay-came-before-the-last-archive-file) made a similar 25-update study much more expensive in GPU time.
+
+Use two eight-H100 nodes for the policy and one for generation. This takes the [AdamW CPU offload](../../experiments/post_training/snowball_rl.py) from the Snowball speed runs and retains the original eight-GPU rollout engine. The training batch stays at 128 prompts with four replies each. The [recipe test](../../experiments/post_training/capabilities172/test_retention_recipe.py) compares all 4,096 training examples, the seed and effective configuration with the corresponding 40-GPU arm. Require a new two-update smoke test with initial, intermediate and final evaluations, a verified trainer record and a verified export and tensor index before a full run.
+
+The suffix 24 denotes the total number of GPUs. Changing the number of data replicas and the pace of policy updates can change an asynchronous training run. Start with Format24 as the control. Compare Formathalf24 with it under the [existing retention criteria](#2026-12-24-can-format-keep-the-decisions-that-the-release-already-gets-right). Compare Recall24 with Restated24 and Review24 with Guided24 on the same smaller allocation. Keep the first tests on the 72 development bookings and the fixed Format drafts. Do not pool results across layouts.

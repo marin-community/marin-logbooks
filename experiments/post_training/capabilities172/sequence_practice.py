@@ -39,11 +39,13 @@ def example(seed: int, block: int, index: int, treatment: Treatment) -> Example:
 
 @dataclass(frozen=True)
 class Outcome:
-    """A revision and the two totals from selecting a single superseded source."""
+    """The requested sources and all totals resulting from other source choices."""
 
     example: Example
     wrong_a: str
     wrong_b: str
+    wrong_both: str
+    sources: tuple[str, str]
 
 
 def with_foils(seed: int, block: int, index: int, treatment: Treatment) -> Outcome:
@@ -118,4 +120,6 @@ def with_foils(seed: int, block: int, index: int, treatment: Treatment) -> Outco
         example=problem,
         wrong_a=str((other_a + sign_a * amount_a) * final_b + fixed),
         wrong_b=str(final_a * (other_b + sign_b * amount_b) + fixed),
+        wrong_both=str((other_a + sign_a * amount_a) * (other_b + sign_b * amount_b) + fixed),
+        sources=(source_a, source_b),
     )
