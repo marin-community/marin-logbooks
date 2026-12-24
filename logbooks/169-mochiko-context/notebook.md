@@ -483,3 +483,21 @@ The aggregate meets the .0005 short-loss limit on point estimates. Code misses a
 At d1024 update 32 the smaller model favored 8× on both panels. On 79 all three data orders instead selected 16×. The mean 8× minus 16× contrast was +.000203/+.000463/−.000260. On 238 two new orders selected 8×, the original selected 16×. The mean was −.000213/−.000075/−.000138, so the pooled recommendation held. Across the orders, full-loss SD .000369 was about twice the document SE .000172. Predictions reproduced exactly.
 
 Use `shuffle_transfer --recipient d1024 --origin 32 --target 64`. SHA-256 `98e19aa7ee93589d88f31c8cc069da08c35a0e36232427d537a34d1e2a1dfa65`. The pooled delta rule projects −.000672/−.000403/−.000269 and −.000392/+.000079/−.000471, selecting 8× on 79 and 16× on 238. The separate native forecasts both favor 16× on both panels. Test the two new shuffles at 64. Both d768 ordering digests matched the specified 410 swaps, beginning b744a7a4 and 06eb0576.
+
+### 2026-12-24 04:25 UTC - A failed second stop and the d2048 forecast from 4096
+
+**Stop at d1536.** At 2560 the 79 measured .594577/.560939/.033638. The 238 measured .569988/.530320/.039668. On those 238 the original 768 forecast for G4 missed by only .000002, yet its maximum error was .000596. The smaller context loss and full loss errors largely canceled. `long_stop --recipient d1536 --endpoint 2560 --verify` finds no earlier passing checkpoint on either panel. The predicted 2304 stop raises 4K/full by .001092/.000887 on 79 and .000612/.000186 on 238. Its G4 is higher by .000205 and .000426. Just 9.3% and 35.5% of paired draws pass. The measured 15,726 vs 17,423 s is 1.108×, as forecast, but the quality-constrained result is 1.000×. Training the last 256 steps took 15.08 H100 hours. At the 2560 endpoint the [averaging forecast](https://github.com/marin-community/marin-logbooks/blob/93b107fec4e5f2d3edaaaccf1a31696e894dcd68/logbooks/169-mochiko-context/notebook.md#2026-12-24-0336-utc---predict-the-effect-of-averaging-at-a-scaled-training-budget) is −.001994/−.002260/+.000266 on 79 and −.002436/−.002250/−.000186 on 238. SHA-256 `22e65a5702675079d0a7e1792575d49f18e413526f214432b27db546ef58fb08`.
+
+**D2048.** With the d1536 scores through 2560, run `long_transfer --recipient d2048`, `long_stop --recipient d2048 --endpoint 6144` and `shared_shape --recipient d2048 --origin 4096` with the usual three 65K panel arguments before scoring any of the eight later d2048 checkpoints. Each cell is 4K/full/G4. The fitted exponent is again zero.
+
+| Updates | Blend on 79 | Blend on 238 | Shared on 79 | Shared on 238 |
+| --- | --- | --- | --- | --- |
+| 4352 | .542142/.505891/.036251 | .517478/.478768/.038710 | .541434/.505150/.036284 | .517392/.478569/.038823 |
+| 4608 | .542217/.505807/.036409 | .517445/.478642/.038803 | .541335/.504930/.036405 | .517328/.478401/.038926 |
+| 5120 | .542337/.505664/.036673 | .517366/.478395/.038971 | .541154/.504526/.036627 | .517210/.478092/.039118 |
+| 5632 | .542374/.505548/.036825 | .517243/.478130/.039113 | .540990/.504161/.036829 | .517103/.477812/.039291 |
+| 6144 | .542187/.505341/.036846 | .517041/.477905/.039136 | .540840/.503827/.037013 | .517005/.477556/.039449 |
+
+The original development-only blend chooses 4608. It predicts a .000466 full cost on 79 and a failure at .000737 on 238. Keep that choice. As secondary checks the earliest feasible blend on both selects 5120 and the shared model on both selects 5632. Use the prospective .0005 limits on increases in 4K and full, and on the decrease in G4, at both panels. At 17,837 seconds to 4096 plus 250 seconds to restart and 4.24 seconds per update projected, the time ratios are 1.321×, 1.194× and 1.088×. Token and analytic training FLOP ratios are 1.333×, 1.200× and 1.091×. Measure the path through both restart points including all charged training attempts. The training run itself continues through 6144.
+
+SHA-256 fingerprints in the same order as the commands above are `656d75acf705a04120cc774a1433710cac53c64bee97b719932d871f19956c5d`, `7be3b1c6f86e556a00100c61d373f8f487b7ae874d323062116ee183bd17f4af` and `662cc4e625732469ba3af1cf9c4f080edeb422c667079c092c2cb5ef0e8b7d85`.
