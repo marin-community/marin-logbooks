@@ -1946,3 +1946,14 @@ The larger baseline loss accounts for 42–45% of the absolute gap. A separate, 
 **Weights.** At 512, the 1.5× global change and .75× elsewhere vs the mean costs .000013 full and .000334 G64 on 159. On 192, full improves .000206 and gain increases .000105. The joint limits against both the 65K parent and this same-step mean pass by point estimate on each panel. Only 35.9% and 55.7% of paired draws pass. Check 1,024 and the final endpoint.
 
 **Rounding.** Computed before rounding input levels, the log-vs-hold errors for G64 through 1,024 are .000258 vs .000253 on 159 and .000069 vs .000368 on 192.
+
+### 2026-12-24 15:19 UTC - Six full batches in seven
+
+The [registered rule](https://github.com/marin-community/marin-logbooks/blob/75fe066bf46c8b32d8df74d87e5d500c298187da/logbooks/169-mochiko-context/risk_interleave.py) chooses k = 7 independently at both widths. The 64th update has cut history in both selected runs and enters both means. The first training update and every seventh thereafter are cut. Compare against always full with the original saves and seed.
+
+| Width | Cuts | Forecast full / G64 on 159 | Forecast full / G64 on 192 | Elapsed vs full | GPU hours |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| D768 | 14/95 | .670814 / .018647 | .666370 / .016282 | 640.58 s, 1.110× | 2.548 |
+| D1024 | 37/254 | .591456 / .018275 | .580356 / .016373 | 2,537.27 s, 1.073× | 10.985 |
+
+All four predictions pass the .0005 source limits. Source-paired pass fractions for the linear predictions are .996/.971 at D768 and .865/.988 at D1024. They condition on the chosen period and ignore uncertainty in the response to a different period. SHA-256 in order `519349eb0f7d80fdb383cf4ef7c3b203e37e2d4bdf0436607b7923d77912dde9` and `3f5ef4c32976f81ebdcb05996e89e68fc4d35067ad03bb2aee0fd08ea740e1cf`.
