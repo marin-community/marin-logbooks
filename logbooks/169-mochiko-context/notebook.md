@@ -1290,3 +1290,18 @@ Run `switch_weight_effect --size d1536 --policy scaled` for 159 or add `--panel 
 Add `--verify` to check each arm against both controls after scoring. All 18 focused tests passed.
 
 **D2048 at 65K.** The 4× long-document odds at 1,850 updates changed full/G4 vs 16× by −.000196/−.000055 on 79 and +.000410/−.000746 on 238. The normalized prediction of +.000745/−.001180 on the first set missed both measures by more than .0009. The second forecast of +.000867/−.001195 was within .0005. Use both sets to judge any early-stop claim. The score verification preserved every forecast at all four stops.
+
+### 2026-12-24 09:48 UTC - Real MRCR separates the two uses of the 128 budget
+
+[Same 108 conversations and 207,847 answer bytes](https://github.com/marin-community/marin-logbooks/blob/e5b53e59b4c9316ebfa0d8b82c4e9bf718b12cc5/logbooks/169-mochiko-context/notebook.md#2026-12-24-0916-utc---scale-the-delayed-switch-with-the-model-budget). Score gold answer perplexity after supplying the nonce. Compare d1536 four-save means. The 128 budget is measured in 262K equivalents. Against the matched 65K control, the aligned switch retains about 39% of the direct full-loss reduction. On natural text it preserved more short-context quality than training only at 262K.
+
+| Route | Full answer PPL | Full BPB | Change vs matched 128 | Change vs Qwen in BPB |
+| --- | ---: | ---: | ---: | ---: |
+| Matched 65K at 128 | 1.11607 | .032857 | 0 | +.004186 |
+| Switch at 128 | 1.10424 | .029669 | −.003188 [−.003850,−.002553] | +.000998 [−.005842,+.005995] |
+| Direct 262K at 128 | 1.08633 | .024776 | −.008081 [−.009623,−.006613] | −.003895 [−.010877,+.001030] |
+| Direct 262K at 64 | 1.08516 | .024454 | −.008404 [−.010044,−.006822] | −.004218 [−.011150,+.000681] |
+
+The direct mean at 128 worsened by .000322 [.000076,.000571] against 64. Both its averaging window and endpoint moved. This small reversal comes from a single training trajectory. D2048 prediction for the switch and direct path vs matched at 128 uses the two d1536 changes above. Keep answer BPB as the comparison across tokenizers. A smaller full BPB can coexist with a smaller G4. The d1536 minus Qwen G4 differences range from −.024382 for the switch to −.018996 for direct at 64.
+
+The launch index through 09:47 covers 2,689 attempts, 108 source snapshots and 38 input panels. All snapshots, digests and monitoring entries resolved.
