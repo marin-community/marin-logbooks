@@ -277,7 +277,7 @@ def paired_blocks(
 
 def _model(row: dict) -> Model:
     """Bind each score to its checkpoint and validate derived weights without restoring them."""
-    from . import history_contrast, history_transfer  # noqa: PLC0415 - JAX analysis only.
+    from . import handoff_mean, history_contrast, history_transfer  # noqa: PLC0415 - JAX analysis only.
     from .interpolate import Endpoint  # noqa: PLC0415 - JAX analysis only.
     from .policy_comparison import _checkpoint  # noqa: PLC0415 - depends on measure.
     from .temporal_mean import TemporalMean  # noqa: PLC0415 - JAX analysis only.
@@ -296,7 +296,11 @@ def _model(row: dict) -> Model:
         raise ValueError("Changed tokenizer revision")
 
     kind = checkpoint.partition(":")[0]
-    validators = {"history_contrast": history_contrast.checkpoint_id, "history_transfer": history_transfer.checkpoint_id}
+    validators = {
+        "history_contrast": history_contrast.checkpoint_id,
+        "history_transfer": history_transfer.checkpoint_id,
+        "handoff_mean": handoff_mean.checkpoint_id,
+    }
     if kind in validators:
         validators[kind](row)
     endpoints = tuple(
@@ -304,7 +308,9 @@ def _model(row: dict) -> Model:
         for field in ("temporal_sources", "full_sources", "matched_sources", "cut_sources")
         for info in row.get(field, ())
     )
-    if kind == "temporal_mean":
+    if kind == "handoff_mean":
+        endpoints = (Endpoint(**row["parent_source"]), *endpoints)
+    elif kind == "temporal_mean":
         if TemporalMean(endpoints).metadata()["checkpoint"] != checkpoint:
             raise ValueError("Unexpected ordered temporal mean sources or weights")
     elif endpoints and kind not in validators:

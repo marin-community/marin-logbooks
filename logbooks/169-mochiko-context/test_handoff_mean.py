@@ -20,6 +20,7 @@ from .handoff_mean import HandoffMean, Scope, checkpoint_id, parse_args
 from .interpolate import Endpoint
 from .matched_continuation import DIRECT_65K
 from .native import _restore
+from .prefix_swap import _model
 from .temporal_mean import TemporalMean
 from .testing_native import small_model
 
@@ -134,9 +135,13 @@ def test_boost_manifest_binds_global_displacement_and_distinguishes_scope():
     assert checkpoint_id(row) != checkpoint_id(preserved)
     assert row["global_displacement"] == 1.5
     assert "global_displacement" not in preserved
+    settings = dict(size="d768", stage="ctx262k", qk=1.48)
+    assert _model(row | settings).endpoints == (model.parent, *mean.sources)
     for changed in (dict(row, global_displacement=1.0), dict(row, scope="preserve-global")):
         with pytest.raises(ValueError, match="Inconsistent"):
             checkpoint_id(changed)
+        with pytest.raises(ValueError, match="Inconsistent"):
+            _model(changed | settings)
 
 
 def test_rejects_cross_branch_handoff_wrong_windows_and_additional_corrections():

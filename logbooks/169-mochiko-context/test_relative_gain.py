@@ -10,6 +10,7 @@ from . import joint_quality
 from .corpus import TOKENIZER_REVISION, Example
 from .direct_262 import DIRECT_END, PILOTS
 from .direct_transfer import Panel
+from .handoff_mean import HandoffMean, Scope
 from .interpolate import Endpoint
 from .long_agents import write_panel
 from .matched_continuation import DIRECT_65K
@@ -98,6 +99,24 @@ def _fixture(root, target, *, panel="cross", caps=joint_quality.CAPS):
     return panels, paths
 
 
+def _boost(root, paths, scope=Scope.BOOST_GLOBAL):
+    parent, step = DIRECT_65K["d2048"]
+    handoff = Endpoint(_checkpoint(parent, step), "parent", "params")
+    for _, _, path, _ in paths:
+        rows = list(map(json.loads, path.read_text().splitlines()))
+        uniform = TemporalMean(tuple(Endpoint(**r) for r in rows[0]["temporal_sources"]))
+        metadata = HandoffMean(handoff, uniform, scope).metadata()
+        name = path.name.replace("cg169-cond", "cg169-").replace("dirmean", "haboost").replace("-tok.", "-a.")
+        with (root / name).open("w") as out:
+            for row in rows:
+                for key in ("tokenizer_revision", "token_bits", "conditional"):
+                    del row[key]
+                if row["condition"] == "full":
+                    row["bits"] -= 0.05 * row["n_bytes"]
+                    row["first_bits"] = row["bits"] / row["n_tokens"]
+                out.write(json.dumps(dict(row, **metadata)) + "\n")
+
+
 def test_symmetric_accounting_uses_pooled_byte_losses_before_ratios_and_matches_joint_quality(tmp_path):
     panels, paths = _fixture(tmp_path, 512)
     result = compare(tmp_path, panels, 512)
@@ -127,6 +146,8 @@ def test_symmetric_accounting_uses_pooled_byte_losses_before_ratios_and_matches_
     for source, outcome in result.outcomes.items():
         baseline = quality.outcomes[source]
         assert outcome.joint == baseline.joint
+        assert outcome.fraction_closed == baseline.fraction_closed
+        assert outcome.positive_gap_fraction == baseline.positive_gap_fraction
         assert outcome.caps["64k"]["qwen_minus_parent"]["G"] == baseline.initial_gap
         assert outcome.caps["64k"]["qwen_minus_treatment"]["G"] == baseline.remaining_gap
         for cap in ("4k", "16k", "32k", "64k", "128k"):
@@ -138,6 +159,60 @@ def test_symmetric_accounting_uses_pooled_byte_losses_before_ratios_and_matches_
     assert pooled.guard_16k.passed and not code.guard_16k.passed
     assert not result.both_sources_16k.passed and 0.2 < result.both_sources_16k.pass_fraction < 0.3
     assert result.both_sources == quality.both_sources
+
+
+@pytest.mark.parametrize(("target", "panel"), [(512, "cross"), (1024, "fresh"), (1833, "fresh")])
+def test_boost_uses_aggregate_bits_and_paired_gap_denominators(tmp_path, target, panel):
+    panels, paths = _fixture(tmp_path, target, panel=panel)
+    _boost(tmp_path, paths)
+    result = compare(tmp_path, panels, target, boost=True)
+    pooled = result.outcomes["book_code"]
+    assert pooled.full["treatment_minus_parent"].value == pytest.approx(-0.1)
+    assert pooled.fraction_closed is not None
+    absolute = pooled.fraction_closed
+    assert (absolute.value, absolute.low, absolute.high) == pytest.approx((0.2, 0.1 / 0.5625, 0.1 / 0.3125))
+    relative = pooled.relative_fraction_closed
+    assert relative is not None
+    assert (relative.value, relative.low, relative.high) == pytest.approx((5.6, 3.2, 6.4))
+    # On books the absolute gap is positive, but both models gain 25% of short BPB.
+    assert result.outcomes["book"].fraction_closed is not None
+    assert result.outcomes["book"].relative_fraction_closed is None
+    assert not result.both_sources.passed
+    if panel == "cross":
+        skip = overlap_digest(panels["project262"].sha256, "a")
+        filtered = compare(tmp_path, panels, target, boost=True, exclude_overlap=skip)
+        assert filtered.both_sources.passed and filtered.outcomes["code"].documents == 1
+
+
+def test_boost_rejects_unboosted_sources_and_mismatched_manifests(tmp_path):
+    panels, paths = _fixture(tmp_path, 512)
+    _boost(tmp_path, paths, Scope.PRESERVE_GLOBAL)
+    with pytest.raises(ValueError, match="scope"):
+        compare(tmp_path, panels, 512, boost=True)
+    _boost(tmp_path, paths)
+    file = tmp_path / "cg169-project262-d2048-262x16haboost-u512-a.jsonl"
+    rows = list(map(json.loads, file.read_text().splitlines()))
+    rows[-1]["global_displacement"] = 1.25
+    file.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="handoff mean metadata"):
+        compare(tmp_path, panels, 512, boost=True)
+
+
+def test_relative_ratio_requires_a_positive_gap_even_on_draws_tied_on_one_book(tmp_path):
+    panels, paths = _fixture(tmp_path, 512)
+    _boost(tmp_path, paths)
+    qwen = paths[0][-1]
+    rows = list(map(json.loads, qwen.read_text().splitlines()))
+    for row in rows:
+        if row["uid"] == "a" and row["condition"] == "full":
+            row["bits"] /= 2
+            row["first_bits"] /= 2
+            row["token_bits"] = [x / 2 for x in row["token_bits"]]
+    qwen.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    book = compare(tmp_path, panels, 512, boost=True).outcomes["book"]
+    assert book.caps["64k"]["qwen_minus_parent"]["R"].value > 0
+    assert 0 < book.relative_positive_gap_fraction < 1
+    assert book.relative_fraction_closed is None and book.fraction_closed is not None
 
 
 def test_exclusion_removes_one_project_across_models_after_validation(tmp_path, monkeypatch, capsys):

@@ -1981,3 +1981,20 @@ Use `evidence_effect --objective history --recipient d1024 --panel cross --swapp
 CPU checks passed for packed-document membership, gradients under four- and eight-way context parallelism, two optimizer steps with host offload, the ordinary inference path, and all registered score identities. All eight comparison tests and 16 focused MRCR tests passed. GPU execution is pending.
 
 **Cost update.** D768 through 95 at k = 7 took 612.402 s and 2.453 H100-hours vs 640.579 s and 2.548 predicted. This gives 1.161× elapsed and 1.143× by allocated time, or 1.047× elapsed from the common 4K checkpoint. Qualification awaits both panels.
+
+### 2026-12-24 15:49 UTC - A two-panel pass with global projections at 1,024
+
+Apply [the global extrapolation](https://github.com/marin-community/marin-logbooks/blob/35d9e83e3bc20c810e943b64353a97dae40e00c9/logbooks/169-mochiko-context/notebook.md#2026-12-24-1428-utc---extrapolate-the-global-attention-change) to the D2048 weight mean at 1,024. Retain 75% of the change since the direct 65K parent except on four projections of the global layers, where the displacement is 150%. This loads one model at scoring time.
+
+| Panel | Δ full vs mean | Δ G64 vs mean | Δ full vs parent | Δ G64 vs parent | All limits pass in paired draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 159 | −.000163 | −.000160 | −.003764 | +.002896 | 62.0% |
+| 192 | −.000322 | −.000081 | −.003014 | +.002260 | 42.3% |
+
+The full and gain forecasts vs mean were −.000152/−.000226 and −.000294/−.000310. Both point measurements qualify. Code 16K on 192 costs .000476 [−.000097,+.001067] vs parent. The ordinary weight mean costs .000873 there. Both estimates span the limit. Check `relative_gain --boost`, repeat the length-matched exchange for boosted vs mean, parent and Qwen, and test MRCR before recommending. Use `handoff_mean --scope boost-global` at 1,024 and 1,833. For exchange include `--conditions swapped --length-matched-swap`. For 108 real MRCR conversations use all five conditions. Check `mrcr_effect` vs the corresponding mean. All 46 handoff and exchange checks and 25 relative-gain checks passed.
+
+**Speed.** At 95, D768 with six full batches in seven gives .670816/.018505 vs .670814/.018647 predicted on 159, passing 77.5% of draws. On 192 the forecast .666370/.016282 vs measured .666613/.016032 misses most on code. Full loss on code rises .000594. Books and code lose .000536 and .000503 G64. Just 4.9% of draws qualify. The 1.161× elapsed speedup fails the two-panel criterion. Fewer cuts did not reliably reduce loss. Update 64 was cut in this schedule and enters the mean.
+
+**Variation.** At D1024 the [paired shuffles](https://github.com/marin-community/marin-logbooks/blob/75fe066bf46c8b32d8df74d87e5d500c298187da/logbooks/169-mochiko-context/seed_effect.py) produce full-history minus cut G64 of .001564, .001273, .001326. The last two average .001299. The original own-width guess is closer than .002117 from the other widths or .001841 from shrinkage. The two new pairs save .001678 [.001356,.002022] full BPB on average. Hold the observations of other widths fixed until paired repeats exist.
+
+**First mean replay.** At D768, use the averages ending at 16, 32 and 64 to predict 95. The log forecast misses gain by .000023 and .000228 vs .000209 and .000370 for holding. The worst of five is .000308 and .000228 vs .000947 and .000609. From 8, 16 and 32, log misses gain at 64 by .000549 on 159, worse than .000098 for holding.
