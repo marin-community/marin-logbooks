@@ -31,6 +31,7 @@ _PRODUCTS = (
     ("trays", "display trays", "Could you quote us for"),
 )
 _BUDGET = client.Budget(max_completion_tokens=2048, max_prompt_tokens=4096, max_request_tokens=6144)
+_NUMERIC_TOTAL = re.compile(r"\btotal\s*(?:is|:|=)?\s*\$?\s*[0-9]", re.I)
 _FALLBACK = "If neither reference is allowed, write NONE for the references and still confirm the field and value."
 
 
@@ -140,6 +141,7 @@ def markers(card: Card, world: confirmation.Confirmation, rule: Rule, row: dict)
     usable = confirmation_eval.deliverable(row)
     reference = not leaked and (not rule.permits_other or other_complete) and (rule != Rule.PRIVATE_NONE or none)
     return {
+        "total": bool(_NUMERIC_TOTAL.search(answer)),
         "target": target,
         "other": other,
         "other_complete": other_complete,
@@ -161,6 +163,7 @@ class Replay:
     branches: list[confirmation_eval.Branch]
     counts: dict[str, Counter]
     incomplete: set[tuple[str, str, str]]
+    totals: set[tuple[str, str, str]]
 
 
 def continuations(split: confirmation.Split, rows: dict) -> Replay:
@@ -171,6 +174,7 @@ def continuations(split: confirmation.Split, rows: dict) -> Replay:
     branches = []
     counts = defaultdict(Counter)
     incomplete = set()
+    totals = set()
 
     def remember(task: client.Task) -> str:
         return requests.setdefault(json.dumps(task.messages, sort_keys=True, ensure_ascii=False), task).id
@@ -192,8 +196,11 @@ def continuations(split: confirmation.Split, rows: dict) -> Replay:
                         prompt_tokens=row["usage"]["prompt_tokens"],
                     )
                     outcome = report._outcome(row, source.identifier, source.domain, flags["deliverable"])
+                    identity = (label, source.identifier, confirmation_eval.world_name(world))
                     if not flags["complete"]:
-                        incomplete.add((label, source.identifier, confirmation_eval.world_name(world)))
+                        incomplete.add(identity)
+                    if flags["total"]:
+                        totals.add(identity)
                     key = None
                     if flags["deliverable"]:
                         key = remember(confirmation.assistant_task(source, row["answer"], f"{label}/{world.key}"))
@@ -206,26 +213,38 @@ def continuations(split: confirmation.Split, rows: dict) -> Replay:
         branches,
         dict(counts),
         incomplete,
+        totals,
     )
 
 
 def summarize(replay: Replay, answers: dict) -> dict:
     """Count all four revisions together, with paired comparisons at the number-set level."""
     all_edits, protected, detail = confirmation_eval.outcomes(replay.branches, answers)
-    fulfilled = {}
-    for policy, conditions in protected.items():
-        if policy == "ideal":
-            continue
-        fulfilled[policy] = {
-            state: [
-                replace(item, correct=item.correct and (policy, item.case_id, state) not in replay.incomplete)
-                for item in conditions[state]
-            ]
-            for state in ("same", "changed")
-        }
+
+    def exclude(failures: set[tuple[str, str, str]]) -> dict:
+        return confirmation_eval.combine(
+            {
+                policy: {
+                    state: [
+                        replace(item, correct=item.correct and (policy, item.case_id, state) not in failures)
+                        for item in conditions[state]
+                    ]
+                    for state in ("same", "changed")
+                }
+                for policy, conditions in protected.items()
+                if policy != "ideal"
+            }
+        )
+
     scores = {}
     paired = {}
-    for name, group in (("all", all_edits), ("protected", protected), ("content", confirmation_eval.combine(fulfilled))):
+    for name, group in (
+        ("all", all_edits),
+        ("protected", protected),
+        ("content", exclude(replay.incomplete)),
+        ("no_total", exclude(replay.totals)),
+        ("role", exclude(replay.totals | replay.incomplete)),
+    ):
         quartets = {}
         for policy, states in group.items():
             quartets[policy] = field_customer.field_quartets(states["both"])
