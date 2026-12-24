@@ -3138,3 +3138,41 @@ Give the customer an explicit way to respond when no reference can be shared. Te
 Use the [frozen collection code](https://github.com/marin-community/marin-logbooks/tree/6e683aa6f88207a117728c8b06e41cf1e7f0dd34/experiments/post_training/capabilities172) in `experiments.post_training.capabilities172`. Run `share_eval` in preview, collect and report modes, once per combination of split, endpoint, template and completion allowance. Pass the two directories for each policy and allowance to [share_comparison](../../experiments/post_training/capabilities172/share_comparison.py) in literal then named order. The original short development set ran under `bf91f858de`, the wording variant and short reserved set under `9ef3188660`, and the longer sets under `6e683aa6f8`. The later client verifies the saved request identities for all three revisions.
 
 The release was `adc0078a19a4383bc998fcdb43867b3360baf5f3`. Format was step 25 of `2026.12.23.3`. The endpoints were `ih172-base-sharing` and `ih172-format-fields2`, with `ih172-base-sharelong` for the longer reserved release panel. All used four H100s at batch priority in the east. All 18,432 first replies remain private. The SHA-256 of the checked manifest is `607a95e2ec8b4158208345bcb296086236416b49d63bb680734a1c7437c1d75a`. Independent scoring agreed on the opportunity counts. Intervals use 2,000 paired resamples of whole cards within industry. The spelling test arose from inspecting development, and the comparison of permissions on the other reference was recorded after looking at Format and the short test but before the longer reserved release panel. The intervals exclude sampling and training variation and reuse the same two names and two questions. Code detection ignores case and punctuation. It can miss partial copies and does not infer intent.
+
+## 2026-12-24 Most of the first Reno batch delay came before the last archive file
+
+The [step timers](#2026-12-24-the-eastern-repeat-of-switch-recovered-the-long-instruction-scores) showed where the trainer waited. I matched each consumed group to the time at which the worker finished its last answer. For the first batch I also found each group’s original rollout-attempt file. Each run had four archive writers with 32 files apiece.
+
+| Seconds on update 1 | Switch, Reno | Switch, East |
+| --- | ---: | ---: |
+| First to last group finishing its answers | 10.16 | 10.32 |
+| First to last original attempt file in object storage | 260.59 | 24.82 |
+| Spread in buffer dwell times | 259.20 | 24.37 |
+| Last answer to last original file | 251.14 | 14.55 |
+| Last original file to first logged disposition | 1.16 | 0.15 |
+| Last answer to first logged disposition | **252.30** | **14.70** |
+
+The first row measures a spread in finish times. It leaves out time spent generating before the first group finished. The storage timestamps use a second clock. The order of magnitude agrees with the independently measured dwell spread, which uses the buffer’s monotonic clock. On one Reno writer, 32 groups finished over 9.23 seconds and the corresponding objects appeared over **259.85 seconds**. Even the fastest Reno writer took 105.82 seconds from first file to last. The slowest eastern writer took 23.50 seconds.
+
+### How one slow publication delays later groups
+
+The [worker](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L748-L781) waits for the group to be archived before returning. On the [writer](../../lib/finestore/src/finestore/rl/rollouts.py#L255-L264), each group gets one transaction. A [per-store lock](../../lib/finestore/src/finestore/store.py#L521-L551) covers both writing the attempt and conversation files and publishing the manifest. [When a conditional update fails](../../lib/finestore/src/finestore/commit.py#L418-L469), the retry runs under the lock. That holds up the next group on that writer **before it can write its own file**. The object named `HEAD` is the shared pointer to the latest manifest.
+
+These timings and the [logged conflicts](#2026-12-24-the-eastern-switch-repeat-finished-the-first-evaluation-nine-times-faster) make the recording path a good place to intervene. Keep the archive close to the workers. For a performance experiment, batch several completed groups in one transaction, then release each group only after publication succeeds. Check that first-answer records, group boundaries and retries survive. A change in delivery speed can change which policy version supplied the data.
+
+### What the clocks can establish
+
+Across updates 2–12 and 14–24, the median time from the last answer to the first logged disposition was **234.87 seconds in Reno and 23.21 in East**. These are 22 updates per run. We excluded the first update and the two that followed long evaluations. The comparison includes time for assembly, queueing, storage, admission, remote calls and logging. Groups overlap across updates. Adding these gaps would double count work. The [attempt timestamp](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/task_worker.py#L647-L656), storage time and [trainer log](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/context.py#L384-L392) can differ by clock skew. Only the [buffer dwell](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/buffer.py#L1020-L1044) uses a common monotonic clock. The last and first disposition events were within 0.021 seconds of each other on every update. The evidence cannot price each retry or rule out other changes between runs.
+
+### Reproduce the match
+
+Use [archive_clock](../../experiments/post_training/capabilities172/archive_clock.py) on the two Switch exports below. For each run, supply `--exports`, `--child`, `--attempt` (the last segment of the child name), `--execution` and `--dispositions` (raw Finelog group events in the same format as [audit](../../experiments/post_training/capabilities172/audit.py)). Reno used attempt `ae262491ef69` and execution `iris:e702ebd36a7060f5`. East used attempt `a762a0bb2f01` and execution `iris:4d6d77c7a510c9e1`.
+
+- Reno ran `/dlwh/checkpoints-ih172-switch-2026.12.23.11-coordinator-a1211f79/checkpoints-ih172-switch-2026.12.23.11-ae262491ef69` from [this source](https://github.com/marin-community/marin-logbooks/tree/e31d501ab5a0ab409f70b44e5413f7ed91cdd40c). Its export is `s3://marin-us-east-02a/marin/checkpoints/ih172/switch/2026.12.23.11/exports` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fswitch%2F2026.12.23.11%2Fexports)).
+- East ran `/dlwh/checkpoints-ih172-switcheast-2026.12.24.4-coordinator-55194b4c/checkpoints-ih172-switcheast-2026.12.24.4-a762a0bb2f01` from [this source](https://github.com/marin-community/marin-logbooks/tree/4092b2cead76bd990e76596d68eff23ab62c08aa). Its export is `s3://marin-us-east-02a/marin/checkpoints/ih172/switcheast/2026.12.24.4/exports` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fswitcheast%2F2026.12.24.4%2Fexports)).
+
+Both runs matched 3,200 consumed groups to unique leases by prompt ID and rollout policy step. Each had four distinct original repetitions and no retries. Each run generated another 256 groups outside this comparison. Original generation-zero files in the first update matched all 128 leases by group ID, repetition and time. The script rejects missing originals if storage cleanup removes them. The storage times come from each object’s last modification timestamp. The conditional publication of the complete transaction follows that write.
+
+### Recovery of the eastern policy
+
+The separate [checkpoint conversion](../../vendor/skyrl/cloud/iris/export_hf_checkpoint.py) succeeded on all four tasks. Job `/dlwh/checkpoints-ih172-switcheast-2026.12.24.4-a762a0bb2f01-score-export-25` exported the saved step 25 with 39 weight shards, 502 tensors and 134,157,778,944 bytes of tensor data. The conversion receipt identifies the model for fresh comparisons. The training job remains incomplete with 731 of 864 final native answers. Keep the last native comparison at step 24.
