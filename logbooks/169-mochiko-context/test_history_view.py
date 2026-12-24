@@ -19,10 +19,56 @@ from levanter.testing.devices import use_cpu_devices
 from experiments.grug.moe_hero_ep import model as grug
 from experiments.grug.moe_hero_ep import train as trainer
 
-from .history_view import HistoryView, View, _LayerMask
+from .history_view import PAIR_BASE, HistoryView, View, _LayerMask, _pair_stats
 from .testing_native import small_model
 
 WIDTH = 16
+
+
+def _logged_pairs(metrics, name):
+    hi, lo = (metrics[f"{name}_pairs_{part}"] for part in ("hi", "lo"))
+    assert hi.dtype == lo.dtype == jnp.uint32
+    assert float(hi) == np.float32(float(hi)) and float(lo) == np.float32(float(lo))
+    assert 0 <= float(lo) < PAIR_BASE
+    return int(float(hi)) * PAIR_BASE + int(float(lo))
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(180)
+def test_exact_pair_totals_at_full_batch_size_with_packed_and_invalid_queries():
+    length, width = 262_144, 65_536
+    lower = np.zeros((16, length), dtype=np.int32)
+    valid = np.ones_like(lower, dtype=bool)
+
+    def triangle(count):
+        return count * (count + 1) // 2 if count > 0 else 0
+
+    @jax.jit
+    def measure(bounds, mask):
+        return _pair_stats(grug._visible_full_causal_keys(bounds, mask), mask, width)
+
+    with use_cpu_devices(8):
+        for packed in (False, True):
+            lengths = 16 * [length]
+            if packed:
+                # A fully invalid row, a padding gap and a packed document
+                # boundary straddling a context shard. Keep both low limbs nonzero.
+                valid[0] = False
+                lower[0] = length
+                gap_start, gap_end = width + 3, width + 40
+                valid[1, gap_start:gap_end] = False
+                lower[1, gap_start:] = gap_end
+                boundary = 2 * width - 19
+                lower[2, boundary:] = boundary
+                lengths[:3] = [gap_start, length - gap_end, boundary, length - boundary]
+            native = sum(triangle(m) for m in lengths)
+            removed = sum(triangle(m - width) - triangle(m - 2 * width) for m in lengths)
+            for cp in (4, 8):
+                with jax.set_mesh(mesh := compact_grug_mesh(context_axis_size=cp)):
+                    layout = NamedSharding(mesh, P(grug._BATCH_AXES, "context"))
+                    result = measure(jax.device_put(lower, layout), jax.device_put(valid, layout))
+                    assert _logged_pairs(result, "native") == native
+                    assert _logged_pairs(result, "removed") == removed
 
 
 def _packed():
@@ -196,6 +242,8 @@ def test_training_step_keeps_native_checkpoint_and_reports_exact_exposure():
                 unique = np.clip(n - WIDTH, 0, WIDTH).sum()
                 assert stats["train/aux/unique_pairs"] == unique
                 assert stats["train/aux/retained_pairs"] == n.sum() - unique
+                assert _logged_pairs(stats, "train/aux/native") == n.sum()
+                assert _logged_pairs(stats, "train/aux/removed") == unique
                 for name, selected in (("short", ~late), ("late", late)):
                     assert stats[f"train/aux/{name}_sample_mass"] == (weights * selected)[:, 1::4].sum()
                     assert 0 < stats[f"train/aux/{name}_sample_ce"] < np.inf

@@ -60,6 +60,44 @@ class View(StrEnum):
     NEAR = "near"
 
 
+_RADIX = 1 << 9
+PAIR_BASE = _RADIX**2
+
+
+def _pair_limbs(counts: jax.Array) -> tuple[jax.Array, jax.Array]:
+    """Return an exact attention pair total as hi * 262144 + lo.
+
+    At most 2**22 queries with at most 2**18 keys each. Splitting each
+    count before reducing keeps both partial sums and the carried upper
+    sum at most 2**31. Final limbs fit even a float32 metric transport.
+    """
+    if counts.size > 2**22 or counts.shape[1] > PAIR_BASE:
+        raise ValueError("Pair telemetry supports up to 2**22 queries and 262144 keys")
+    values = counts.astype(jnp.uint32)
+    low = jnp.sum(values % _RADIX, dtype=jnp.uint32)
+    high = jnp.sum(values // _RADIX, dtype=jnp.uint32) + low // _RADIX
+    return high // _RADIX, (high % _RADIX) * _RADIX + low % _RADIX
+
+
+def _pair_stats(n: jax.Array, valid: jax.Array, width: int) -> dict[str, jax.Array]:
+    native = jnp.where(valid, n, 0)
+    # The two key sets each have this many members missing from the other.
+    removed = jnp.clip(native - width, 0, width)
+    native_hi, native_lo = _pair_limbs(native)
+    removed_hi, removed_lo = _pair_limbs(removed)
+    pairs = jnp.sum(native.astype(jnp.float32))
+    unique = jnp.sum(removed.astype(jnp.float32))
+    return {
+        "native_pairs": pairs,
+        "retained_pairs": pairs - unique,
+        "unique_pairs": unique,
+        "native_pairs_hi": native_hi,
+        "native_pairs_lo": native_lo,
+        "removed_pairs_hi": removed_hi,
+        "removed_pairs_lo": removed_lo,
+    }
+
+
 def _previous(x: jax.Array, width: int) -> jax.Array:
     """Shift by whole context shards without gathering K/V. The transpose shifts gradients back."""
     mesh = get_abstract_mesh()
@@ -208,18 +246,13 @@ class HistoryView:
         total = jnp.sum(weights)
         late = n > self.width
         active = jnp.sum(weights * late)
-        # The two key sets each have this many members missing from the other.
-        removed = jnp.clip(n - self.width, 0, self.width).astype(jnp.float32)
-        pairs = jnp.sum(jnp.where(valid, n, 0).astype(jnp.float32))
         stats = {
             "supervised_mass": total,
             "active_mass": active,
             "active_fraction": active / jnp.maximum(1.0, total),
             "long_mass": jnp.sum(weights * (n >= 2 * self.width)),
             "shifted_slots": jnp.sum(late) if self.mode == View.FAR else reshard(jnp.zeros((), jnp.int32), P()),
-            "native_pairs": pairs,
-            "retained_pairs": pairs - jnp.sum(removed),
-            "unique_pairs": jnp.sum(removed),
+            **_pair_stats(n, valid, self.width),
         }
 
         # Sample the same predictors from both arms. No second transformer
