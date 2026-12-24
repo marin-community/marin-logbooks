@@ -915,3 +915,20 @@ SHA-256 in table order
 **Longer horizon.** After the smaller-width endpoint, run `direct_262 --recipient direct-long --origin 0` then `--origin 128` once the three early direct saves are scored. These forecasts exclude the staged arm. Verify separately at 256/512/1024/1833. Also forecast the staged trajectory. D2048 has 1,833 reference updates at this length. Starting at the same absolute step 224884, its two 65K parents differ in how much of that earlier budget they spend at 16K. Preserve both. Resume the direct pilot from 225012 with `python -m logbooks.169-mochiko-context.train --version 2026.12.23 --size d2048 --phase 262k --updates 1833 --at-update 8 --at-update 16 --at-update 32 --at-update 64 --at-update 128 --at-update 256 --at-update 512 --at-update 1024 --long-weight 16 --wandb-mode offline --accelerator GB200 --from-direct-65k --attention inherit --continue-after 128 --run`. The offline plans matched both segments. For `mean_262 --recipient d2048 --target 1833` use the d1536 754 donor, then score `temporal_mean --steps 225140 225396 225908 226717`. All 53 focused tests passed.
 
 **Timing check at the 64 budget.** D768 uses 2.111/2.111/2.310 H100 task-hours for full 262K, matched 65K and split. D1024 uses 3.639/3.976/3.994. From outer launch start to the durable endpoint, including both starts for the split, the corresponding seconds are 555/995/938 and 899/1851/1546. Full 262K uses 16 GPUs, matched uses 8. Relative to matched 65K, the split takes 5.7% or 16.4% less elapsed time with 9.4% or 0.46% more accelerator time. Compare model quality before calling a speedup. Pilot startup and checkpoint overheads do not scale like the analytic update costs.
+
+### 2026-12-24 07:03 UTC - Price the advantage of sampling at the highest width
+
+The [8× and 4× forecasts](https://github.com/marin-community/marin-logbooks/blob/c2298e56cc4a8220c1b28ad5bd5d7337448fc7a0/logbooks/169-mochiko-context/notebook.md#2026-12-24-0409-utc---new-books-replicate-the-gain-and-lock-the-d2048-sampling-choice) predict deltas from a known d2048 16× curve. Use the frozen 2048-update endpoints to ask whether 16× can reach either reference sooner. From the 79 development documents choose the earliest measured 16× save meeting the three .0005 BPB limits on additional 4K and full loss and reduced G4. Use the same step on 238. If none passes, keep the original reference. Compare to predicting identical outcomes across samplers. Inspect the actual treatment endpoints only after the forecast. Include a retrospective oracle separately. Charge the full chosen 16× prefix even though already measured. These are repeat-training costs, excluding donor and search costs.
+
+Predict both 2048-update jobs to take the historical 16× time of 8872 seconds and 156.853 GB200 task-hours. All have the same layout and training schedule, different mixtures and save grids. This estimate uses no timing from either new run. Compare actual timing through the durable marker.
+
+| Candidate 16× step | Wall seconds | GB200 hours | Forecast wall ratio | Forecast hours ratio |
+| --- | ---: | ---: | ---: | ---: |
+| 512 | 2363 | 41.137 | 3.754 | 3.813 |
+| 768 | 3440 | 60.284 | 2.579 | 2.602 |
+| 1024 | 4523 | 79.537 | 1.962 | 1.972 |
+| 1536 | 6696 | 118.168 | 1.325 | 1.327 |
+| 1850 | 8030 | 141.884 | 1.105 | 1.106 |
+| 2048 | 8872 | 156.853 | 1.000 | 1.000 |
+
+The 07:01 launch index covers 2,398 records, 98 source snapshots and 34 panels. Each launcher has monitoring metadata and a digest.
