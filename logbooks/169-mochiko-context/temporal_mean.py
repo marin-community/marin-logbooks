@@ -104,6 +104,14 @@ GLOBAL_PILOTS = {
     ("d2048", "scaled"): "cg169-d2048-262k-x16-64-direct65-inherit-gattn1p962-gb200-64c1fa74",
     ("d2048", "fixed"): "cg169-d2048-262k-x16-64-direct65-inherit-gattn1p5-gb200-a73f9768",
 }
+TEACHER_PILOTS = {
+    ("d1024", "aligned"): "cg169-d1024-262k-x16-64-direct65-inherit-teacher-aligned-7c47b1d8",
+    ("d1024", "randomized"): "cg169-d1024-262k-x16-64-direct65-inherit-teacher-randomized-93efd2b7",
+    ("d1536", "aligned"): "cg169-d1536-262k-x16-64-direct65-inherit-teacher-aligned-91ff6c82",
+    ("d1536", "randomized"): "cg169-d1536-262k-x16-64-direct65-inherit-teacher-randomized-a7aeb21d",
+    ("d2048", "aligned"): "cg169-d2048-262k-x16-64-direct65-inherit-teacher-aligned-gb200-d3d41faf",
+    ("d2048", "randomized"): "cg169-d2048-262k-x16-64-direct65-inherit-teacher-randomized-gb200-406a1e1a",
+}
 EVIDENCE_PILOTS = {
     ("d1024", "current"): "cg169-d1024-262k-x16-64-direct65-inherit-evidence-current-a9858846",
     ("d1024", "delayed"): "cg169-d1024-262k-x16-64-direct65-inherit-evidence-delayed-98b0d173",
@@ -200,6 +208,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         or run in RATE_PILOTS.values()
         or run in GLOBAL_PILOTS.values()
         or run in EVIDENCE_PILOTS.values()
+        or run in TEACHER_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in MOVE_PILOTS.values()
         or run in TILE_PILOTS.values()

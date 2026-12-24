@@ -9,7 +9,7 @@ import pytest
 
 from .corpus import Example
 from .direct_transfer import Panel
-from .evidence_effect import compare, main
+from .evidence_effect import Objective, compare, main
 from .interpolate import Endpoint
 from .long_agents import write_panel
 from .long_books import HISTORY_GRID
@@ -19,13 +19,16 @@ from .pool_audit import overlap_digest
 from .prefix_swap import _key, _manifest, blocks
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .repeat_pilots import repeat_pilot
-from .temporal_mean import EVIDENCE_PILOTS, TemporalMean
+from .temporal_mean import EVIDENCE_PILOTS, TEACHER_PILOTS, TemporalMean
 
 
-def _files(root, size="d1024", group="cross", *, swapped=False):
+def _files(root, size="d1024", group="cross", *, swapped=False, objective=Objective.WEIGHTING):
     seed = 262145 if size == "d1024" else 262144
     pilots = {"dirs262145" if size == "d1024" else "dir": repeat_pilot(size, seed, "full")}
-    pilots.update({f"ev{arm}": EVIDENCE_PILOTS[size, arm] for arm in ("current", "delayed")})
+    if objective == Objective.TEACHER:
+        pilots.update({f"tch{arm}": TEACHER_PILOTS[size, arm] for arm in ("aligned", "randomized")})
+    else:
+        pilots.update({f"ev{arm}": EVIDENCE_PILOTS[size, arm] for arm in ("current", "delayed")})
     panels = {}
     for tag in GROUPS[group]:
         source = PANELS[tag][0]
@@ -55,15 +58,15 @@ def _files(root, size="d1024", group="cross", *, swapped=False):
             )
             mean = TemporalMean(saves).metadata()
             versions = [("", "", digest, {"checkpoint": saves[-1].path}), ("", "mean", digest, mean)]
-            if swapped and label.startswith("ev"):
+            if swapped and not label.startswith("dir"):
                 versions.append(("m64", "mean", swap_digest, mean))
             for prefix, suffix, sha, identity in versions:
                 path = root / f"cg169-{prefix}{tag}-{size}-262x16{label}{suffix}-u64-a.jsonl"
                 with path.open("w") as output:
                     for ex, i, j in docs:
                         for cap in (("swapped",) if prefix else HISTORY_GRID):
-                            value = 1.0 - 0.0001 * (cap == "full" and label.startswith("ev"))
-                            if label == "evcurrent":
+                            value = 1.0 - 0.0001 * (cap == "full" and not label.startswith("dir"))
+                            if label in ("evcurrent", "tchaligned"):
                                 # Large opposite shocks cancel only when retaining the donor pairs.
                                 value += {
                                     "64k": 0.0001,
@@ -119,12 +122,12 @@ def test_m64_mean_verification_preserves_pairs_and_removes_the_whole_overlap_blo
     result = compare(tmp_path, panels, "d1024", swapped=True)
     assert result.primary_passed
     comparison = result.swapped["all"].outcomes["book_code"]
-    assert comparison.current_minus_delayed["benefit"].value == pytest.approx(0.00085)
-    assert comparison.current_minus_delayed["swapped"].low == pytest.approx(-0.00005)
-    assert comparison.current_minus_delayed["swapped"].high == pytest.approx(-0.00005)
+    assert comparison.treatment_minus_placebo["benefit"].value == pytest.approx(0.00085)
+    assert comparison.treatment_minus_placebo["swapped"].low == pytest.approx(-0.00005)
+    assert comparison.treatment_minus_placebo["swapped"].high == pytest.approx(-0.00005)
     strict = result.swapped["pairs4096"].outcomes["book_code"]
     assert strict.max_bridge_bytes == 4096
-    assert strict.current_minus_delayed["benefit"].value == pytest.approx(0.00175)
+    assert strict.treatment_minus_placebo["benefit"].value == pytest.approx(0.00175)
     docs = [Example("code", c, {}, "") for c in "abcd"]
     skip = overlap_digest(panels["project262"].sha256, next(blocks(docs))[0].uid)
     reduced = compare(tmp_path, panels, "d1024", swapped=True, exclude_overlap=skip)
@@ -158,10 +161,24 @@ def test_cli_rejects_excess_distraction_despite_larger_benefit(tmp_path, monkeyp
     )
     result = json.loads(capsys.readouterr().out)
     assert result["both_sources"]["mean"]["all"]["passed"]
-    delta = result["swapped"]["all"]["outcomes"]["code"]["current_minus_delayed"]
+    delta = result["swapped"]["all"]["outcomes"]["code"]["treatment_minus_placebo"]
     assert delta["benefit"]["value"] > 0.0005 and delta["swapped"]["value"] > 0
     assert result["primary_passed"] is False
     rows = path.read_text().splitlines()
     path.write_text(json.dumps(dict(json.loads(rows[0]), prompt_hash="bad")) + "\n" + "\n".join(rows[1:]))
     with pytest.raises(ValueError, match="Prompt or target"):
         compare(tmp_path, panels, "d1536", swapped=True)
+
+
+def test_teacher_comparison_rejects_improvement_explained_by_worse_swapped_loss(tmp_path):
+    panels = _files(tmp_path, swapped=True, objective=Objective.TEACHER)
+    result = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.TEACHER)
+    assert result.primary_passed
+    changes = result.outcomes["book_code"]["mean"].changes
+    assert changes["aligned_minus_randomized"]["G64"].value == pytest.approx(0.001)
+    assert changes["randomized_minus_native"]["full"].value == pytest.approx(-0.0001)
+    _shift(tmp_path / "cg169-m64project262-d1024-262x16tchalignedmean-u64-a.jsonl", "swapped", 0.0004)
+    revised = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.TEACHER)
+    assert revised.both_sources["mean"]["all"].passed
+    assert revised.swapped["all"].outcomes["code"].treatment_minus_placebo["benefit"].value > 0.0005
+    assert not revised.primary_passed

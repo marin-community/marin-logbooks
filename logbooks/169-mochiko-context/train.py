@@ -46,10 +46,10 @@ far or near on the same 64-update pilot. Use --data-seed 262145 at d1024
 for both arms and the full-history control. Keep the original seed elsewhere.
 After a passing tile_audit, use --tile far or near at d1536 (H100) or
 d2048 (GB200). Both arms use seed 262144 and saves at 8, 16, 32 and 64.
-For --evidence-loss audit use d1024 --data-seed 262147 --updates 8 with
+For --evidence-loss audit or --teacher-loss audit use d1024 --data-seed 262147 --updates 8 with
 no intermediate saves. It runs the ordinary optimizer with auxiliary diagnostics.
-For current or delayed use saves 8, 16, 32 and 64 with --data-seed 262145
-at d1024 and the original 262144 at d1536 or d2048.
+For current or delayed, or --teacher-loss aligned or randomized, use saves 8,
+16, 32 and 64 with --data-seed 262145 at d1024 and 262144 at d1536 or d2048.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 Phase handoffs restart the shuffled cooldown stream. To compare with staying at 65K, use
 --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control.
@@ -207,6 +207,7 @@ from .passage_return import Match as ReturnMatch
 from .relabel import RECIPE as RELABEL_RECIPE
 from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
+from .retrieval_teacher import Teacher, TeacherObjective
 from .split_plan import FRACTIONAL_MATCHED, FRACTIONAL_TARGETS, REVERSE_HANDOFF, fractional_steps, reverse_offsets
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
 from .tile import RECIPE as TILE_RECIPE
@@ -489,6 +490,7 @@ def pilot(
     distill: DistillObjective | None = None,
     choice: ChoiceObjective | None = None,
     evidence_loss: EvidenceObjective | None = None,
+    teacher_loss: TeacherObjective | None = None,
     step_diagnostic: bool = False,
     gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
@@ -846,8 +848,12 @@ def pilot(
         model = adjusted
         suffix += f"-cap{expert_capacity:g}".replace(".", "p")
         variant = (*variant, "expert_capacity", float(expert_capacity))
-    if evidence_loss is not None:
-        audit = evidence_loss.mode == Evidence.AUDIT
+    if evidence_loss is not None and teacher_loss is not None:
+        raise ValueError("--teacher-loss and --evidence-loss are mutually exclusive")
+    paired = teacher_loss or evidence_loss
+    if paired is not None:
+        name = "teacher" if teacher_loss is not None else "evidence"
+        audit = paired.mode.value == "audit"
         streams = {"d1024": EVIDENCE_AUDIT_SEED} if audit else EVIDENCE_SEEDS
         if (
             not from_direct_65k
@@ -868,12 +874,12 @@ def pilot(
             or (*sorted(at_update), updates) != ((8,) if audit else PILOT_WINDOW)
         ):
             raise ValueError(
-                "--evidence-loss requires the direct 65K parent with ordinary rows and no other treatment. "
-                "Audit at d1024 for 8 updates with --data-seed 262147. For current or delayed, save at 8, 16, 32 "
+                f"--{name}-loss requires the direct 65K parent with ordinary rows and no other treatment. "
+                "Audit at d1024 for 8 updates with --data-seed 262147. For treatments, save at 8, 16, 32 "
                 "and 64 with seed 262145 at d1024 or 262144 at d1536 and d2048. Use GB200 only at d2048."
             )
-        suffix += f"-evidence-{evidence_loss.mode}"
-        variant = (*variant, "evidence_loss", evidence_loss)
+        suffix += f"-{name}-{paired.mode}"
+        variant = (*variant, f"{name}_loss", paired)
     if distill is not None:
         if phase != "65k" or history != History.DOCUMENT or layout.rung.global_device_count != layout.batch_shards:
             raise ValueError("Paired distillation requires the 65K phase with document masks and CP1")
@@ -1032,7 +1038,7 @@ def pilot(
         or repeat
         or delayed
         or pool_262k
-        or evidence_loss is not None
+        or paired is not None
         or move_mention is not None
         or tile is not None
         or return_density is not None
@@ -1042,7 +1048,7 @@ def pilot(
             (not from_direct_65k and not delayed)
             or attention != Attention.INHERIT
             or mix != LongMix(16.0)
-            or (data_seed != DIRECT_262_SEED and not repeat and evidence_loss is None)
+            or (data_seed != DIRECT_262_SEED and not repeat and paired is None)
             or mesh is not None
             or replay_fraction
             or distant_factor != 1
@@ -1055,7 +1061,7 @@ def pilot(
         ):
             raise ValueError(
                 "Paired --data-seed repeats, --history chunks65k, --full-history-period, --cut-history-period, "
-                "--long-pool-min at 262K, --evidence-loss, "
+                "--long-pool-min at 262K, --evidence-loss, --teacher-loss, "
                 "--move-mention, --tile, --return-density, --from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
@@ -1156,8 +1162,8 @@ def pilot(
         # Levanter saves at absolute multiples. Each interval ends on its one requested checkpoint.
         keep = [{"every": start + offset, "until": start + offset} for offset in run.saves]
         execution = template.trainer
-        if evidence_loss is not None and execution.balance_attention_rows:
-            raise ValueError("--evidence-loss requires the original batch ordering")
+        if paired is not None and execution.balance_attention_rows:
+            raise ValueError("--evidence-loss and --teacher-loss require the original batch ordering")
         trainer = execution.trainer
         if step_diagnostic:
             # Force one standalone loss/gradient computation on the real phase handoff batch.
@@ -1236,7 +1242,7 @@ def pilot(
                 trainer=trainer,
                 data_seed=data_seed,
                 router_bias_mode=router_bias,
-                auxiliary_loss=evidence_loss or choice or distill,
+                auxiliary_loss=paired or choice or distill,
                 checkpoint_handoff=handoff,
             ),
             data=data,
@@ -1372,6 +1378,11 @@ def pilot(
     "--evidence-loss",
     type=click.Choice([mode.value for mode in Evidence]),
     help="Direct 262K only. Audit with zero auxiliary gradient or apply current or delayed evidence weights.",
+)
+@click.option(
+    "--teacher-loss",
+    type=click.Choice([mode.value for mode in Teacher]),
+    help="Direct 262K only. Audit or distill an aligned or randomized distant-passage contrast.",
 )
 @click.option(
     "--router-bias",
@@ -1526,6 +1537,7 @@ def main(
     distill: str | None,
     distant_choice: str | None,
     evidence_loss: str | None,
+    teacher_loss: str | None,
     step_diagnostic: bool,
     gram_product: str,
     accelerator: str,
@@ -1608,6 +1620,7 @@ def main(
         distill=DistillObjective(Distill(distill)) if distill else None,
         choice=ChoiceObjective(Choice(distant_choice)) if distant_choice else None,
         evidence_loss=EvidenceObjective(Evidence(evidence_loss)) if evidence_loss else None,
+        teacher_loss=TeacherObjective(Teacher(teacher_loss)) if teacher_loss else None,
         step_diagnostic=step_diagnostic,
         gram_product=GramProduct(gram_product),
         accelerator=Accelerator(accelerator),

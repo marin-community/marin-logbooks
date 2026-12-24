@@ -31,6 +31,7 @@ from .temporal_mean import (
     MOVE_PILOTS,
     POOL_PILOTS,
     RATE_PILOTS,
+    TEACHER_PILOTS,
     TILE_PILOTS,
     TemporalMean,
     parse_args,
@@ -231,6 +232,7 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
     [
         (RATE_PILOTS, ("half", "focus")),
         (EVIDENCE_PILOTS, ("current", "delayed")),
+        (TEACHER_PILOTS, ("aligned", "randomized")),
         (GLOBAL_PILOTS, ("fixed", "scaled")),
         (DENSITY_PILOTS, ("placebo", "return")),
         (PERIODIC_PILOTS, (2, 4)),

@@ -1,17 +1,19 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Measure evidence weighting at equal training tokens on the 262K panels.
+"""Compare two ways to learn from distant evidence at equal training tokens.
 
     uv run python -m logbooks.169-mochiko-context.evidence_effect --recipient d1024 --panel cross --swapped
 
-Use --exclude-overlap on cross for the project sensitivity. Re-run with
+Use --objective teacher for aligned vs random teacher orientation, or the
+default weighting for current vs delayed evidence. Each uses the same native
+shuffle for its width. Use --exclude-overlap on cross for the project sensitivity. Re-run with
 --panel fresh for replication. Raw u64 is a sensitivity for the primary
 8/16/32/64 mean. On books and code separately require .0005 lower full
 BPB, higher G64, and at most .0005 higher 4K, 16K and 64K BPB than both
-delayed and native. The optional mean exchange additionally requires
+placebo and native. The optional mean exchange additionally requires
 .0005 more benefit (swapped minus full) and no higher swapped loss than
-delayed. Report the complete point decision only when exchanges are supplied.
+placebo. Report the complete point decision only when exchanges are supplied.
 
 Paired document intervals and whole exchange-block intervals condition on
 the trained runs. Their pass fractions use different resampling units.
@@ -22,6 +24,7 @@ Training costs including the second forward and projections need separate timing
 import argparse
 import json
 from dataclasses import asdict, dataclass
+from enum import StrEnum
 from pathlib import Path
 
 import numpy as np
@@ -42,11 +45,27 @@ from .pool_effect import Metrics
 from .prefix_swap import paired_blocks
 from .repeat_262 import GROUPS, PANELS
 from .repeat_pilots import ORIGINAL_SEED, repeat_pilot
-from .temporal_mean import EVIDENCE_PILOTS
+from .temporal_mean import EVIDENCE_PILOTS, TEACHER_PILOTS
 from .train import EVIDENCE_SEEDS, PILOT_WINDOW
 
-ARMS = ("current", "delayed")
-COMPARISONS = (("current", "delayed"), ("current", "native"), ("delayed", "native"))
+
+class Objective(StrEnum):
+    WEIGHTING = "weighting"
+    TEACHER = "teacher"
+
+
+@dataclass(frozen=True)
+class Arms:
+    treatment: str
+    placebo: str
+    prefix: str
+    pilots: dict[tuple[str, str], str]
+
+
+TRIALS = {
+    Objective.WEIGHTING: Arms("current", "delayed", "ev", EVIDENCE_PILOTS),
+    Objective.TEACHER: Arms("aligned", "randomized", "tch", TEACHER_PILOTS),
+}
 
 
 @dataclass(frozen=True)
@@ -55,9 +74,9 @@ class Exchange:
     pairs: int
     trios: int
     max_bridge_bytes: int
-    current: Metrics
-    delayed: Metrics
-    current_minus_delayed: Metrics
+    treatment: Metrics
+    placebo: Metrics
+    treatment_minus_placebo: Metrics
     joint: Joint
 
 
@@ -72,6 +91,7 @@ class Sensitivity:
 @dataclass(frozen=True)
 class Result:
     recipient: str
+    objective: Objective
     seed: int
     target: int
     mean_window: tuple[int, ...]
@@ -85,9 +105,10 @@ class Result:
     primary_passed: bool | None
 
 
-def _ordinary(levels: Levels) -> tuple[dict[str, Outcome], dict[str, Joint]]:
-    changes = {f"{a}_minus_{b}": levels[a] - levels[b] for a, b in COMPARISONS}
-    masks = {key: np.stack([_passes(x) for x in delta]) for key, delta in changes.items() if key.startswith("current_")}
+def _ordinary(levels: Levels, arms: Arms) -> tuple[dict[str, Outcome], dict[str, Joint]]:
+    t, p = arms.treatment, arms.placebo
+    changes = {f"{a}_minus_{b}": levels[a] - levels[b] for a, b in ((t, p), (t, "native"), (p, "native"))}
+    masks = {key: np.stack([_passes(x) for x in delta]) for key, delta in changes.items() if key.startswith(f"{t}_")}
     masks["all"] = np.logical_and.reduce(list(masks.values()))
     by_source = {
         source: Outcome(
@@ -108,22 +129,24 @@ def _blocks(
     checkpoints: dict[str, str],
     hashes: dict[str, str],
     exclude_overlap: str | None,
+    arms: Arms,
 ) -> list[Block]:
     directory = panel.corpus.parent
     corpus = directory / f"m169-{tag}-m64-marin.jsonl.gz"
     plan = directory / f"m169-{tag}-pairs64.json"
-    current, delayed = (f"{tag}-{recipient}-262x16ev{arm}mean-u{TARGET}-a.jsonl" for arm in ARMS)
+    pair = arms.treatment, arms.placebo
+    left, right = (f"{tag}-{recipient}-262x16{arms.prefix}{arm}mean-u{TARGET}-a.jsonl" for arm in pair)
     paths = (
         corpus,
-        root / f"cg169-{current}",
-        root / f"cg169-m64{current}",
+        root / f"cg169-{left}",
+        root / f"cg169-m64{left}",
         corpus,
-        root / f"cg169-{delayed}",
-        root / f"cg169-m64{delayed}",
+        root / f"cg169-{right}",
+        root / f"cg169-m64{right}",
     )
     source, models, blocks = _paired(paths, "64k", native_pair=True, pairing=plan)
     if source != PANELS[tag][0] or any(
-        m.checkpoint != checkpoints[f"mean_{a}"] for a, m in zip(ARMS, models, strict=True)
+        m.checkpoint != checkpoints[f"mean_{a}"] for a, m in zip(pair, models, strict=True)
     ):
         raise ValueError("Exchange requires the same source and registered means")
     # _paired validated the exchanged digest and both donor assignments.
@@ -156,6 +179,7 @@ def compare(
     *,
     exclude_overlap: str | None = None,
     swapped: bool = False,
+    objective: Objective = Objective.WEIGHTING,
 ) -> Result:
     """Compare a width's two evidence arms to their own matched direct control."""
     if recipient not in EVIDENCE_SEEDS or not any(panels.keys() == set(GROUPS[g]) for g in PANELS_USED):
@@ -163,16 +187,20 @@ def compare(
     if exclude_overlap is not None and "project262" not in panels:
         raise ValueError("Exclusion requires project262")
     seed = EVIDENCE_SEEDS[recipient]
+    arms = TRIALS[objective]
     suffix = "" if seed == ORIGINAL_SEED else f"s{seed}"
     steps = tuple(DIRECT_65K[recipient][1] + t for t in PILOT_WINDOW)
     runs = [Trajectory("native", f"262x16dir{suffix}", repeat_pilot(recipient, seed, "full"), steps)]
-    runs.extend(Trajectory(a, f"262x16ev{a}", EVIDENCE_PILOTS[recipient, a], steps) for a in ARMS)
+    runs.extend(
+        Trajectory(a, f"262x16{arms.prefix}{a}", arms.pilots[recipient, a], steps)
+        for a in (arms.treatment, arms.placebo)
+    )
     reference, checkpoints = {}, {}
     levels = {run.arm: _read(root, panels, recipient, run, reference, checkpoints, exclude_overlap) for run in runs}
     outcomes: dict[str, dict[str, Outcome]] = {source: {} for source in SOURCES}
     both = {}
     for method in METHODS:
-        domains, both[method] = _ordinary({arm: x[method] for arm, x in levels.items()})
+        domains, both[method] = _ordinary({arm: x[method] for arm, x in levels.items()}, arms)
         for source in SOURCES:
             outcomes[source][method] = domains[source]
     documents = {
@@ -183,7 +211,7 @@ def compare(
     exchange, passed = {}, None
     if swapped:
         data = {
-            PANELS[tag][0]: _blocks(root, tag, panel, recipient, checkpoints, hashes, exclude_overlap)
+            PANELS[tag][0]: _blocks(root, tag, panel, recipient, checkpoints, hashes, exclude_overlap, arms)
             for tag, panel in panels.items()
         }
         exchange = {"all": _swapped(data, None), "pairs4096": _swapped(data, BRIDGE_LIMIT)}
@@ -192,6 +220,7 @@ def compare(
             passed = both["mean"]["all"].passed and check.passed
     return Result(
         recipient,
+        objective,
         seed,
         TARGET,
         PILOT_WINDOW,
@@ -216,6 +245,7 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--recipient", choices=EVIDENCE_SEEDS, required=True)
     parser.add_argument("--exclude-overlap", nargs="?", const=PROJECT_OVERLAP, type=str.lower, metavar="HEX")
     parser.add_argument("--swapped", action="store_true")
+    parser.add_argument("--objective", type=Objective, choices=list(Objective), default=Objective.WEIGHTING)
     args = parser.parse_args(argv)
     result = compare(
         args.root,
@@ -223,6 +253,7 @@ def main(argv: list[str] | None = None):
         args.recipient,
         exclude_overlap=args.exclude_overlap,
         swapped=args.swapped,
+        objective=args.objective,
     )
     print(json.dumps(asdict(result), allow_nan=False))
 
