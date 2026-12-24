@@ -8,6 +8,7 @@ from pydantic import TypeAdapter, ValidationError
 from pydantic_core import PydanticSerializationError, to_json
 
 from finestore.layout import BlobTables, build_uri
+from finestore.rl.rollout_commits import GroupedRolloutLog
 from finestore.rl.rollouts import (
     CapturedStream,
     ChatMessage,
@@ -65,7 +66,7 @@ class RolloutArchive:
     def __init__(self, export_path: str, attempt_id: str, run_id: str | None):
         self.attempt_id = attempt_id
         self.run_id = run_id
-        self._log = RolloutLog(run_records_root(export_path))
+        self._log = GroupedRolloutLog(RolloutLog(run_records_root(export_path)), max_groups=16)
 
     def close(self) -> None:
         self._log.close()

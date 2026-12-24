@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare group completion, initial FineStore writes and batch delivery on the two Switch runs."""
+"""Compare group completion, initial FineStore writes and batch delivery on native runs."""
 
 import io
 import json
@@ -24,7 +24,6 @@ from finestore.rl.run_records import run_records_root
 GROUPS = 128
 REPETITIONS = 4
 UPDATES = 25
-ORDINARY = tuple(k for k in range(2, UPDATES) if k != 13)
 TIMING_COLUMNS = ("native_uid", "policy_step", "group_id", "repetition_index", "retry_index", "finished_at_ms")
 
 
@@ -40,6 +39,7 @@ class Group:
     group_id: str
     finished: float
     delivery: Delivery
+    timestamps: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -47,9 +47,10 @@ class Shard:
     group_id: str
     writer: str
     modified: float
+    file: str
 
 
-def deliveries(path: Path, child: str, execution: str) -> dict[tuple[str, int], Delivery]:
+def deliveries(path: Path, child: str, execution: str, updates: int = UPDATES) -> dict[tuple[str, int], Delivery]:
     """Read a single execution's raw Finelog disposition export with its original event timestamps."""
     result = {}
     for line in path.read_text().splitlines():
@@ -64,8 +65,8 @@ def deliveries(path: Path, child: str, execution: str) -> dict[tuple[str, int], 
         if key in result or body["trajectory_count"] != REPETITIONS or not math.isfinite(dwell) or dwell < 0:
             raise ValueError(f"Invalid or duplicate disposition for {key}")
         result[key] = Delivery(body["batch_id"], entry["timestamp_ms"] / 1000, dwell)
-    if Counter(d.batch for d in result.values()) != {k: GROUPS for k in range(1, UPDATES + 1)}:
-        raise ValueError("Expected 128 consumed groups per Switch update")
+    if Counter(d.batch for d in result.values()) != {k: GROUPS for k in range(1, updates + 1)}:
+        raise ValueError("Expected 128 consumed groups per update")
     return result
 
 
@@ -83,8 +84,29 @@ def matched_groups(events: dict[tuple[str, int], Delivery], rows: Iterable[dict]
         if len(leases) != 1 or leases & seen or copies != [(0, i) for i in range(REPETITIONS)]:
             raise ValueError(f"Missing, retried or ambiguous consumed group for {key}")
         seen.update(leases)
-        groups.append(Group(leases.pop(), max(r["finished_at_ms"] for r in records) / 1000, event))
+        timestamps = tuple(r["finished_at_ms"] for r in sorted(records, key=lambda r: r["repetition_index"]))
+        groups.append(Group(leases.pop(), max(timestamps) / 1000, event, timestamps))
     return groups
+
+
+def matched_shard_rows(
+    name: str, modified: float, rows: Iterable[dict], attempt: str, wanted: dict[str, Group]
+) -> list[Shard]:
+    """Match wanted leases inside one original file, ignoring unrelated records."""
+    records = defaultdict(list)
+    for row in rows:
+        if row["attempt_id"] == attempt and row["phase"] == "train" and row["group_id"] in wanted:
+            records[row["group_id"]].append(row)
+    shards = []
+    for group_id, copies in records.items():
+        ordered = sorted(copies, key=lambda r: (r["retry_index"], r["repetition_index"]))
+        if [(r["retry_index"], r["repetition_index"]) for r in ordered] != [(0, i) for i in range(REPETITIONS)] or tuple(
+            r["finished_at_ms"] for r in ordered
+        ) != wanted[group_id].timestamps:
+            raise ValueError("Physical and logical records disagree")
+        writer = name.split("/w=")[1].split("/")[0]
+        shards.append(Shard(group_id, writer, modified, name))
+    return shards
 
 
 def initial_shards(root: str, attempt: str, first: list[Group]) -> list[Shard]:
@@ -100,37 +122,27 @@ def initial_shards(root: str, attempt: str, first: list[Group]) -> list[Shard]:
     ]
     if sum(info["size"] for info in files) > 16 * 1024**2:
         raise ValueError("Unexpectedly large first batch shard set")
-    wanted = {g.group_id: g.finished for g in first}
+    wanted = {g.group_id: g for g in first}
+    if len(wanted) != len(first):
+        raise ValueError("Duplicate consumed lease")
 
-    def read(info: dict) -> Shard | None:
+    def read(info: dict) -> list[Shard]:
         name = info["name"]
         reader = pq.ParquetFile(io.BytesIO(fs.cat_file(name)))
         rows = reader.read(
             columns=["attempt_id", "phase", "group_id", "finished_at_ms", "repetition_index", "retry_index"]
         ).to_pylist()
-        keys = {(r["attempt_id"], r["phase"], r["group_id"]) for r in rows}
-        if len(keys) != 1:
-            raise ValueError("Expected one physical group per original attempt shard")
-        run, phase, group_id = keys.pop()
-        if run != attempt or phase != "train" or group_id not in wanted:
-            return None
-        if (
-            sorted((r["retry_index"], r["repetition_index"]) for r in rows) != [(0, i) for i in range(REPETITIONS)]
-            or max(r["finished_at_ms"] for r in rows) / 1000 != wanted[group_id]
-        ):
-            raise ValueError("Physical and logical records disagree")
-        writer = name.split("/w=")[1].split("/")[0]
-        return Shard(group_id, writer, info["LastModified"].timestamp())
+        return matched_shard_rows(name, info["LastModified"].timestamp(), rows, attempt, wanted)
 
     with ThreadPoolExecutor(max_workers=5) as pool:
-        return [record for record in pool.map(read, files) if record is not None]
+        return [record for records in pool.map(read, files) for record in records]
 
 
 def _span(values: list[float]) -> float:
     return max(values) - min(values)
 
 
-def comparison(groups: list[Group], shards: list[Shard]) -> dict:
+def comparison(groups: list[Group], shards: list[Shard], updates: int = UPDATES) -> dict:
     """Separate the event clock, buffer dwell and storage spans. All reported times are seconds."""
     batches = defaultdict(list)
     for g in groups:
@@ -146,6 +158,7 @@ def comparison(groups: list[Group], shards: list[Shard]) -> dict:
         writers.append(
             {
                 "groups": len(items),
+                "files": len({s.file for s in items}),
                 "finish_span": _span([first[s.group_id].finished for s in items]),
                 "storage_span": _span([s.modified for s in items]),
             }
@@ -156,7 +169,8 @@ def comparison(groups: list[Group], shards: list[Shard]) -> dict:
 
     latest = max(g.finished for g in batches[1])
     last_file = max(s.modified for s in shards)
-    ordinary = [delay(batches[k]) for k in ORDINARY]
+    ordinary = [delay(batches[k]) for k in range(2, updates) if k != 13]
+    groups_per_file = Counter(s.file for s in shards)
     return {
         "consumed": len(groups),
         "first_finish_span": _span([g.finished for g in batches[1]]),
@@ -166,24 +180,27 @@ def comparison(groups: list[Group], shards: list[Shard]) -> dict:
         "first_finish_to_storage": last_file - latest,
         "first_storage_to_event": min(g.delivery.recorded for g in batches[1]) - last_file,
         "first_median_group_finish_to_storage": median(s.modified - first[s.group_id].finished for s in shards),
+        "first_files": len(groups_per_file),
+        "first_max_groups_per_file": max(groups_per_file.values()),
         "first_writers": sorted(writers, key=lambda x: x["storage_span"]),
-        "ordinary_finish_to_event_median": median(ordinary),
-        "ordinary_finish_to_event_range": [min(ordinary), max(ordinary)],
+        "ordinary_finish_to_event_median": median(ordinary) if ordinary else None,
+        "ordinary_finish_to_event_range": [min(ordinary), max(ordinary)] if ordinary else None,
         "largest_event_span": max(_span([g.delivery.recorded for g in batch]) for batch in batches.values()),
     }
 
 
 @click.command()
+@click.option("--updates", type=click.IntRange(min=2), default=UPDATES, show_default=True)
 @click.option("--exports", required=True)
 @click.option("--attempt", required=True)
 @click.option("--child", required=True)
 @click.option("--execution", required=True)
 @click.option("--dispositions", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
-def main(exports: str, attempt: str, child: str, execution: str, dispositions: Path) -> None:
-    """Print timing comparisons for a Switch run whose original generation-zero files still exist."""
+def main(exports: str, attempt: str, child: str, execution: str, dispositions: Path, updates: int) -> None:
+    """Print timing comparisons for a native run whose original generation-zero files still exist."""
     if not child.endswith("-" + attempt):
         raise click.ClickException("Use the native attempt of the same child as the disposition export")
-    events = deliveries(dispositions, child, execution)
+    events = deliveries(dispositions, child, execution, updates)
     root = run_records_root(exports)
     view = ReadView(root)
     with closing(
@@ -195,7 +212,7 @@ def main(exports: str, attempt: str, child: str, execution: str, dispositions: P
     ) as rows:
         groups = matched_groups(events, rows)
     shards = initial_shards(root, attempt, [g for g in groups if g.delivery.batch == 1])
-    click.echo(json.dumps(comparison(groups, shards), sort_keys=True, indent=2))
+    click.echo(json.dumps(comparison(groups, shards, updates), sort_keys=True, indent=2))
 
 
 if __name__ == "__main__":

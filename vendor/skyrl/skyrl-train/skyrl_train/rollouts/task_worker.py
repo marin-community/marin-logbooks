@@ -499,6 +499,7 @@ class TaskRolloutWorker:
         self.agents = agents
         self.task_health_export = task_health_export
         self.archive = archive
+        self._cancelled_writes: set[asyncio.Task[None]] = set()
         self.dataset_overrides = dataset_overrides or {}
         self.retry_wait = retry_wait
         self.retry = retry
@@ -677,9 +678,7 @@ class TaskRolloutWorker:
                 if self.archive is not None:
                     # The write can complete after cancellation, so transfer ownership before awaiting it.
                     finished = completed.pop(index)
-                    await asyncio.to_thread(
-                        self.archive.write_group, (finished,), group.metadata, sampling
-                    )
+                    await self._publish_rollouts((finished,), group.metadata, sampling)
                 logger.info("Retrying task {} after an infrastructure failure", task.id)
                 with rollout_wait("retry_backoff"):
                     await self.retry_wait(delay)
@@ -759,12 +758,19 @@ class TaskRolloutWorker:
 
     async def _write_group(self, group: _CompletedGroup) -> None:
         if self.archive is not None:
-            await asyncio.to_thread(
-                self.archive.write_group,
-                group.finished(),
-                group.metadata,
-                group.sampling,
-            )
+            await self._publish_rollouts(group.finished(), group.metadata, group.sampling)
+
+    async def _publish_rollouts(
+        self, finished: tuple[CompletedRollout, ...], metadata: BatchMetadata, sampling: Mapping[str, object]
+    ) -> None:
+        assert self.archive is not None
+        write = asyncio.create_task(asyncio.to_thread(self.archive.write_group, finished, metadata, sampling))
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            # The thread may still be projecting records, before it joins the commit queue.
+            self._cancelled_writes.add(write)
+            raise
 
     async def _run_request(
         self,
@@ -814,9 +820,16 @@ class TaskRolloutWorker:
         finally:
             if self.verifier_executor is not None:
                 self.verifier_executor.shutdown(wait=False, cancel_futures=True)
-            if self.archive is not None:
+            if self.archive is not None and not self.active_requests:
                 try:
-                    await asyncio.to_thread(self.archive.close)
+                    async with asyncio.timeout_at(deadline):
+                        if self._cancelled_writes:
+                            results = await asyncio.gather(
+                                *(asyncio.shield(write) for write in self._cancelled_writes), return_exceptions=True
+                            )
+                            failures.extend(result for result in results if isinstance(result, Exception))
+                            self._cancelled_writes.clear()
+                        await asyncio.to_thread(self.archive.close)
                 except Exception as error:
                     failures.append(error)
         if failures:

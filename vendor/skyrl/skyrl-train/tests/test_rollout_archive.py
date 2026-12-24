@@ -3,6 +3,7 @@
 
 import asyncio
 import json
+import threading
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -546,3 +547,49 @@ def test_archive_round_trips_generations_and_captured_file(tmp_path):
     [artifact] = stored.attempt.artifacts
     assert artifact.path == "/workspace/result.txt"
     assert ReadView(run_records_root(str(tmp_path))).resolve(artifact.uri) == b"42\n"
+
+
+@pytest.mark.parametrize("failed_commit", [False, True])
+@pytest.mark.asyncio
+async def test_cancelled_rollout_write_finishes_before_archive_closes(tmp_path, monkeypatch, failed_commit):
+    cfg = get_default_config().generator
+    archive = RolloutArchive(str(tmp_path), "attempt", "run")
+    worker = TaskRolloutWorker(
+        cfg,
+        WholeTaskProjection(cfg, SimpleNamespace(eos_token_id=99)),
+        Model(),
+        ShellboxContext(),
+        RetrySettings(max_retries=0),
+        archive=archive,
+        shutdown_timeout=10,
+    )
+    started = asyncio.Event()
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+    write = archive.write_group
+
+    def slow_write(*args):
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(timeout=10)
+        if failed_commit:
+            raise OSError("projection failed")
+        write(*args)
+
+    monkeypatch.setattr(archive, "write_group", slow_write)
+    request = TaskRequestBatch(rows=(task_input(lowered_task(text_task())),))
+    sending = asyncio.create_task(worker.generate(request))
+    try:
+        await asyncio.wait_for(started.wait(), timeout=10)
+        sending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await sending
+    finally:
+        release.set()
+    if failed_commit:
+        with pytest.raises(ExceptionGroup) as info:
+            await worker.shutdown()
+        assert any(isinstance(e, OSError) and str(e) == "projection failed" for e in info.value.exceptions)
+    else:
+        await worker.shutdown()
+        [record] = iter_rollouts(run_records_root(str(tmp_path)), attempt_id="attempt")
+        assert record.conversations[0].messages[-1].message.content == "sample response"
