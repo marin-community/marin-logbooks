@@ -1283,3 +1283,37 @@ On the same 84 logs, compare one full inventory with 7,168 completion tokens aga
 Use the release for the main paired comparison and Format for a second measurement. Resample complete logs within length for the 95% intervals. Repeat the single call at 4,096 and compare it with 7,168 using identical prompts. Separately give the true final inventory with the moves and compare these limits. These are follow-ups on the same data. They tell us how much we can change measured performance by changing the inference budget. They cannot by themselves establish a change in the model's tracking ability.
 
 Run [parcel_budget.py](../../experiments/post_training/capabilities172/parcel_budget.py) with `--mode preview`, `collect` and `report` on one endpoint per policy. Every branch reuses the corresponding [original messages](../../experiments/post_training/capabilities172/parcel_tracking.py). The four full-row requests and seven bin requests give 924 replies per policy. The [test](../../experiments/post_training/capabilities172/test_parcel_budget.py) checks input equality and failure accounting when only one bin hits the cap.
+
+## 2026-12-24 Varying the rule helped on badges but left arithmetic reversals at 2 of 768
+
+The [registered wording comparison](2026-12-23.md#2026-12-23-does-an-opposite-example-need-to-arrive-in-the-same-update) kept all 1,600 input changes and their target answers from Operands. Varied used four pairs of instructions, each before or after the output requirement. On the [main development panel](https://github.com/marin-community/marin-logbooks/blob/f2584113627e334190542a9612a99088d2a52e29/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-both-calculations-were-right-but-file-used-the-proposed-change-under-both-rules), both models could calculate both answers to every problem when asked directly. Both passed **2 of 768** pairs when the rule determined which quantity to use.
+
+Varied gained two pairs and lost two, a difference of 0.0 percentage points (paired 95% interval −0.5 to +0.5). Excluding assembly yielded 2 versus 0 out of 576 (+0.3, 0.0 to +0.9). The two models applied the replacement twice on 682 and 645 pairs respectively. All 3,072 replies to the competing instructions finished. They used 129,573 and 164,234 completion tokens. Neither model solved a problem under every wording.
+
+### Conditional permission
+
+An [independent development task](../../experiments/post_training/capabilities172/conditional_edits.py) gives the requester a badge. Cross each of two allowed badges with both requesters. The short rule names who may make changes. The explicit rule also names who may not. Both forms tell the model how to use permission in the calculation. This changes the instructions as well as the task. A problem passes only if every response in that column is right. Each of the five models passed both direct calculations on 96 of 96. Unlike the main panel, the release already solved every badge decision.
+
+| Model | Short rule /96 | Explicit rule /96 | Both forms /96 | Completion tokens including controls |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 96 | 96 | 96 | 366,590 |
+| Format | 89 | 96 | 89 | 121,122 |
+| File | 84 | 95 | 84 | 149,910 |
+| Operands | 58 | 90 | 57 | 123,377 |
+| Varied | 79 | 94 | 79 | 102,022 |
+
+Varied recovered 28 problems and lost six relative to Operands (+22.9 points, +12.5 to +33.3). Most of the change came from the short rule. On that form both models accepted both allowed requests on 95 problems. Varied rejected both unauthorized requests on 79, up from 59. The release still leads both. These intervals resample whole problems within domain, conditional on one run per model.
+
+### What the training scores missed
+
+At the final update Varied passed every instruction on 90/96 short problems versus 83 for Operands. It gained ten and lost three (+7.3 points, +3.1 to +11.5). On the 192 longer problems it passed 165 versus 169, gaining nine and losing thirteen (−2.1, −6.8 to +2.6). Those two sets alone would not have revealed how consistently both models ignored the rule on the main panel.
+
+The [Varied source](https://github.com/marin-community/marin-logbooks/tree/6328d744d07d15b21a2105325d12fbe54124c55c/experiments/post_training/capabilities172) ran on the original Snowball release at batch priority in the East. Version `2026.12.23.10`, coordinator `ea438226`, child `a8718aeea1b9`. Training and validation matched the local rebuild byte for byte. All 25 updates completed with 128 groups of four, using 8,145,675 training completion tokens versus 8,000,141 on Operands. Five otherwise correct training replies hit the limit and failed the normal stop requirement. The export recovered from preemption. The coordinator, training worker and native export all succeeded.
+
+Reproduce the table with [conditional_eval](../../experiments/post_training/capabilities172/conditional_eval.py), `groups("dev", rows)` and `progress.paired` on the `both` sets. Use [rule_comparison](../../experiments/post_training/capabilities172/rule_comparison.py) on the main panel. Endpoint tags for the five badge panels in table order were `base-booking`, `format-contrast`, `file-probes-v1`, `operands-contrast` and `varied-probes-v1`, each prefixed with `ih172-`. Varied used its probe endpoint for both panels. The local manifest for the 6,528 responses across these six files has SHA-256 `19070faf0525f8b6b01db04a4e3b1ba43d55bddb796c8ec6e2ee72eec7f74bb8`.
+
+## 2026-12-24 The first Twins allocation ended before an update
+
+The five workers waited about 11 minutes for allocation in the East. At 11:06 UTC they started together. The scheduler preempted rank 1 during startup after four minutes. Iris marked the four siblings as failed because they had to run together. The coordinator `0e0a1e83` and child `aef51ae929bc` both ended. The native record for `aef51ae929bc` says failed with no recorded steps or saved weights. Exclude the attempt from the results.
+
+Version `2026.12.23.10` used [this source](https://github.com/marin-community/marin-logbooks/tree/f6b275fa6d7e51d60e3d56688c3a8a08fdc53e8c/experiments/post_training/capabilities172) and the same training settings as Direct2. Rebuilding the data gave byte-identical training and validation files. Preserve that comparison on a fresh allocation from the release after checking capacity. Keep batch priority.
