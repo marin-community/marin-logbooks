@@ -8,7 +8,7 @@ from .forecast_bands import PARENTS
 from .recipe_savings import evaluate
 from .schedule_end import ENDPOINTS
 from .testing_budget import budget_panel
-from .triple_forecast import RUNS, SIZES
+from .triple_forecast import CP4_RUNS, RUNS, SIZES
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def pilots(tmp_path):
     child = {parent: name for name, parent in PARENTS.items()}
 
     def write(size, arm, t, *, short=1.0, full=0.95, book_shift=0.0):
-        run = RUNS[size, arm]
+        run = CP4_RUNS[size, arm.removesuffix("cp4")] if arm.endswith("cp4") else RUNS[size, arm]
         if size == "d768" and t == 512:
             run = ENDPOINTS[size, arm]
         elif t > 128 and "-128-" in run:
@@ -37,6 +37,19 @@ def pilots(tmp_path):
 
 def _case(report, size, arm):
     return next(r for r in report.trials if (r.width, r.arm) == (size, arm))
+
+
+def test_matched_layout_changes_d1536_reference_and_d2048_standard_donor(tmp_path, pilots):
+    corpus, write = pilots
+    for arm in ("4cp4", "16cp4"):
+        for t in (8, 32, 64, 128, 256, 512):
+            write("d1536", arm, t, full=0.948 if arm == "4cp4" and t == 512 else 0.95)
+    same, reference = evaluate(tmp_path, corpus, matched_cp4=True)
+    primary, _ = evaluate(tmp_path, corpus)
+    assert _case(reference, "d1536", "16").observed.updates is None
+    assert _case(same, "d2048", "4").predictions["blend_128"].choice.updates == 512
+    assert _case(primary, "d2048", "4").predictions["blend_128"].choice.updates == 128
+    assert _case(same, "d2048", "4g") == _case(primary, "d2048", "4g")
 
 
 def test_blend_uses_each_recipes_own_donor_for_candidate_and_reference(tmp_path, pilots):

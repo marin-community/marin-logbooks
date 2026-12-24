@@ -8,7 +8,7 @@ import pytest
 
 from .horizon import PILOT
 from .testing_budget import budget_panel
-from .triple_forecast import RESUMES, RUNS, scorecard
+from .triple_forecast import CP4_RUNS, RESUMES, RUNS, scorecard
 
 
 def _run(size, arm, update):
@@ -94,3 +94,27 @@ def test_optional_smallest_width_excludes_unmatched_parent_contrasts(tmp_path):
     rows = _table(tmp_path, corpus, include_d512=True)
     assert rows["updates", 128, "level", "full"].trials == 8
     assert rows["updates", 128, "contrast", "full"].trials == 4
+
+
+def test_matched_layout_uses_both_cp4_controls_through_512_and_preserves_primary_1024(tmp_path):
+    corpus, save = budget_panel(tmp_path)
+    steps = (8, 32, 64, 128, 256, 512)
+    for arm in ("4", "16"):
+        for t in (*steps, 1024):
+            save("d1536", arm, [t], lambda *_: 0.2, run=_run("d1536", arm, t))
+        lift = 0.002 if arm == "4" else 0.006
+        save("d1536", f"{arm}cp4", steps, lambda t, _, d=lift: 0.2 + d * (t == 512), run=CP4_RUNS["d1536", arm])
+    save("d1536", "4g", steps, lambda *_: 0.2, run=RUNS["d1536", "4g"])
+    matched = _table(tmp_path, corpus, matched_cp4=True)
+    primary = _table(tmp_path, corpus)
+    assert matched["updates", 512, "contrast", "gain"].methods["hold"].mae.value == pytest.approx(0.003)
+    assert ("updates", 1024, "level", "gain") not in matched
+    assert primary["updates", 1024, "level", "gain"].trials == 2
+    assert primary["updates", 512, "contrast", "gain"].methods["hold"].mae.value == 0
+    # A missing CP4 result must not fall back to the available CP1 control.
+    (tmp_path / "cg169-p65-d1536-65x4cp4-u8-a.jsonl").unlink()
+    with pytest.raises(FileNotFoundError, match="65x4cp4-u8"):
+        scorecard(tmp_path, corpus, matched_cp4=True)
+    save("d1536", "4cp4", [8], lambda *_: 0.2, run=RUNS["d1536", "4"])
+    with pytest.raises(ValueError, match="Unexpected primary pilot"):
+        scorecard(tmp_path, corpus, matched_cp4=True)

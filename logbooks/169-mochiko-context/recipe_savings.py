@@ -13,7 +13,8 @@ the observed 128 and forecast 256 and 512 by averaging inverse root and
 the smaller run's increment. At 256, use the observed 128 and 256 and
 extrapolate 512 on log updates from 64/128/256. Apply the same method to
 the reference recipe, including its own donor. D1536 uses CP4 for growing
-and CP1 for standard. D2048 has a shorter 16K parent.
+and CP1 for standard. Pass --matched-cp4 to substitute the D1536 CP4
+standard runs as both recipients and donors. D2048 has a shorter 16K parent.
 
 Speedup counts recipient updates spent through the decision, excluding
 donors and evaluation. The observed speedup is the hindsight opportunity.
@@ -39,8 +40,8 @@ from .analysis import Estimate, _estimate
 from .budget_decision import BUDGETS, SIGNS, TOLERANCE
 from .budget_scorecard import ARMS
 from .dose import extrapolate
-from .forecast_bands import METRICS, Curve, _predict, paired_curves
-from .triple_forecast import RUNS, SIZES
+from .forecast_bands import METRICS, _predict
+from .triple_forecast import COMMON_STEPS, SIZES, Curves, _load
 
 ORIGINS = {"blend_128": 128, "log_256": 256}
 DONORS = {"d1024": "d768", "d1536": "d1024", "d2048": "d1536"}
@@ -99,12 +100,14 @@ class Report:
     methods: dict[str, Performance]
 
 
-def _grids(curves: dict[str, Curve]) -> tuple[Grid, dict[str, Grid]]:
+def _grids(curves: Curves) -> tuple[Grid, dict[str, Grid]]:
+    # Convert triple_forecast's (gain, full, 4k) to (short, full, gain).
+    values = {key: y[:, ::-1] for key, y in curves.items()}
     observed, blend, log = {}, {}, {}
     steps = [64, 128, 256]
-    for size, curve in curves.items():
-        for i, arm in enumerate(ARMS):
-            y = {t: values[:, i] for t, values in curve.items()}
+    for size in SIZES:
+        for arm in ARMS:
+            y = {t: values[size, arm, t] for t in COMMON_STEPS}
             observed[size, arm] = np.stack([y[t] for t in BUDGETS], axis=1)
             history = np.stack([y[t] for t in steps], axis=-1)
             late = extrapolate(steps, 512, history.reshape(-1, len(steps)))["log"].reshape(y[256].shape)
@@ -112,7 +115,7 @@ def _grids(curves: dict[str, Curve]) -> tuple[Grid, dict[str, Grid]]:
             if size not in DONORS:
                 continue
             source = "d1024" if size == "d2048" and arm.endswith("g") else DONORS[size]
-            donor = {t: curves[source][t][:, i] for t in BUDGETS}
+            donor = {t: values[source, arm, t] for t in BUDGETS}
             prefix = {t: row for t, row in y.items() if t <= 128}
             predictions = [_predict(prefix, donor, 128, t)["blend"] for t in (256, 512)]
             blend[size, arm] = np.stack([y[128], *predictions], axis=1)
@@ -182,11 +185,13 @@ def _report(target: str, tolerance: float, measured: Grid, forecasts: dict[str, 
     return Report(tolerance, target, trials, methods)
 
 
-def evaluate(root: Path, corpus: Path, tolerances: tuple[float, ...] = (TOLERANCE,)) -> Iterator[Report]:
+def evaluate(
+    root: Path, corpus: Path, tolerances: tuple[float, ...] = (TOLERANCE,), *, matched_cp4: bool = False
+) -> Iterator[Report]:
     """Replay the two decisions and the hindsight choice for each target and tolerance."""
     if any(not math.isfinite(t) or t < 0 for t in tolerances):
         raise ValueError("Use finite nonnegative BPB tolerances")
-    curves = paired_curves(root, corpus, dict.fromkeys(SIZES, 512), ARMS, pilot_ids=RUNS)
+    curves = _load(root, corpus, include_d512=False, matched_cp4=matched_cp4, required_steps=COMMON_STEPS)
     observed, predictions = _grids(curves)
     for target in ("same", "4"):
         measured = _penalties(observed, target)
@@ -200,9 +205,11 @@ def main():
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--tolerance", type=float, nargs="+", default=(TOLERANCE,))
+    parser.add_argument("--matched-cp4", action="store_true")
     args = parser.parse_args()
-    for report in evaluate(args.root, args.corpus, tuple(args.tolerance)):
-        print(json.dumps(asdict(report), allow_nan=False))
+    layout = {"matched_cp4": True} if args.matched_cp4 else {}
+    for report in evaluate(args.root, args.corpus, tuple(args.tolerance), matched_cp4=args.matched_cp4):
+        print(json.dumps(asdict(report) | layout, allow_nan=False))
 
 
 if __name__ == "__main__":

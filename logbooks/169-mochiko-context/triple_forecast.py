@@ -17,7 +17,8 @@ and direct width predictions at 512. Each comparison uses the same trials.
 
 Pool bytes within domain and average books and code before taking absolute
 errors. Contrasts subtract the same-width 4x standard. At d1536 growing
-uses CP4 and standard CP1. The d2048 parent has a shorter 16K extension.
+uses CP4 and standard CP1. Pass --matched-cp4 to use CP4 for both d1536
+standard runs through 512. The d2048 parent has a shorter 16K extension.
 The optional d512 update replay uses the 4f/4fg pair and omits contrasts
 with different parents. Null updates pools all eligible trials. Intervals
 pair documents across every forecast and condition on the observed runs.
@@ -39,11 +40,16 @@ from .forecast_bands import PARENTS
 from .horizon import _chain, _checkpoint
 
 SIZES = ("d768", "d1024", "d1536", "d2048")
-STEPS = (*EARLY, 128, 256, 512, 1024)
+COMMON_STEPS = (*EARLY, 128, 256, 512)
+STEPS = (*COMMON_STEPS, 1024)
 METRICS = ("gain", "full", "4k")
 RUNS = PILOTS | {
     ("d1536", "4g"): "cg169-d1536-65k-x4-512-growing-n4cp4-6c1067e3",
     ("d1536", "16g"): "cg169-d1536-65k-x16-512-growing-n4cp4-3939bd67",
+}
+CP4_RUNS = {
+    ("d1536", "4"): "cg169-d1536-65k-x4-512-n4cp4-3b448820",
+    ("d1536", "16"): "cg169-d1536-65k-x16-512-n4cp4-7ad5d3af",
 }
 RESUMES = PARENTS | {"cg169-d2048-65k-x4-2048-p2048-gb200-from512-76afebe7": RUNS["d2048", "4"]}
 type Curves = dict[tuple[str, str, int], np.ndarray]
@@ -75,18 +81,24 @@ class Result:
     methods: dict[str, Comparison]
 
 
-def _load(root: Path, corpus: Path, include_d512: bool) -> Curves:
+def _load(
+    root: Path, corpus: Path, include_d512: bool, *, matched_cp4: bool = False, required_steps: tuple[int, ...] = ()
+) -> Curves:
     files = {}
     sizes = ("d512", *SIZES) if include_d512 else SIZES
     for size in sizes:
+        steps = COMMON_STEPS if matched_cp4 and size == "d1536" else required_steps or STEPS
         for arm in ARMS:
             tag = {"4": "4f", "4g": "4fg"}.get(arm, arm) if size == "d512" else arm
-            paths = {t: root / f"cg169-p65-{size}-65x{tag}-u{t}-a.jsonl" for t in STEPS}
-            saved = {t: path for t, path in paths.items() if path.is_file()}
+            replacement = CP4_RUNS.get((size, arm)) if matched_cp4 else None
+            if replacement:
+                tag = f"{arm}cp4"
+            paths = {t: root / f"cg169-p65-{size}-65x{tag}-u{t}-a.jsonl" for t in steps}
+            saved = paths if required_steps or replacement else {t: path for t, path in paths.items() if path.is_file()}
             if not saved:
                 continue
-            if _checkpoint(next(iter(saved.values()))).name != RUNS[size, arm]:
-                raise ValueError(f"Unexpected primary pilot for {size} {arm}")
+            if _checkpoint(next(iter(saved.values()))).name != (replacement or RUNS[size, arm]):
+                raise ValueError(f"Unexpected primary pilot for {size} {tag}")
             run = _chain(list(saved.values()), list(saved), RESUMES)
             scale = (1.48, 16384, 0.2, 1.0) if arm.endswith("g") else (None,) * 4
             if run.attention != ("ctx65k", *scale, 0.0, 0.0, None):
@@ -149,9 +161,9 @@ def _trials(curves: Curves) -> dict[str, list[Trial]]:
     return groups
 
 
-def scorecard(root: Path, corpus: Path, *, include_d512: bool = False) -> list[Result]:
+def scorecard(root: Path, corpus: Path, *, include_d512: bool = False, matched_cp4: bool = False) -> list[Result]:
     """Measure mean absolute error and paired differences on complete fourth-point trials."""
-    levels = _load(root, corpus, include_d512)
+    levels = _load(root, corpus, include_d512, matched_cp4=matched_cp4)
     contrasts = {
         (size, arm, t): y - levels[size, "4", t]
         for (size, arm, t), y in levels.items()
@@ -185,8 +197,11 @@ def main():
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--include-d512", action="store_true")
-    for row in scorecard(**vars(parser.parse_args())):
-        print(json.dumps(asdict(row), allow_nan=False))
+    parser.add_argument("--matched-cp4", action="store_true")
+    args = parser.parse_args()
+    layout = {"matched_cp4": True} if args.matched_cp4 else {}
+    for row in scorecard(**vars(args)):
+        print(json.dumps(asdict(row) | layout, allow_nan=False))
 
 
 if __name__ == "__main__":
