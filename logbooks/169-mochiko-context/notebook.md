@@ -517,3 +517,9 @@ SHA-256 fingerprints in the same order as the commands above are `656d75acf705a0
 | d2048 staged | 224884 | 16,32,64,128 and 256,512,1024,1833 |
 
 Evaluate a mean only after locking the raw predictions through its final offset. At d2048 check the 128 average against the unmodified endpoint and the 62% blend on each branch. Hold history scaling fixed. Require full improvement and G64 improvement against the parent, keeping the .0005 cost limits at 4K/16K/64K separately on books and code. Look first at 96 older books and 63 older projects. Compare on the new 192 examples, which have already been used to assess the 62% staged intervention. A repeated test on those 192 is exploratory. Also compare the raw 65K-direct and 262K-direct pair against the staged results for the same number of total updates and the same treatment at 262K. This isolates how the earlier path alters subsequent adaptation, conditional on the data order and handoff choices.
+
+### 2026-12-24 04:32 UTC - The two panels disagree on 8× sampling
+
+The d1024 update-64 pooled forecast got both decisions wrong. On 79, the mean 8× minus 16× effect was −.000267/+.000140/−.000408 in 4K/full/G4. Two orders prefer 16×. On 238 it was −.000371/−.000126/−.000245, with both new orders preferring 8×. The absolute full loss difference is smaller than the variation over three data orders or the conditional document uncertainty. The native forecasts agreed on 16×, correctly choosing for 79 only.
+
+Use `shuffle_transfer --recipient d1024 --origin 64 --target 128`. Pooled delta predictions are −.000249/−.000061/−.000188 and −.000147/+.000175/−.000322, selecting 8× on 79 and 16× on 238. Comparisons using the separate native forecasts select 16× on 79 and 8× on 238. SHA-256 `5af67c6177454e2ec1acc8b4553208b9024392388e740a7a5319cf8af3efb9ed`.
