@@ -1384,3 +1384,25 @@ Use `switch_history --recipient d1536` after the two smaller cut controls finish
 D2048 G64 at 64 was .008024 and full .737219. The [8/16/32 forecast](https://github.com/marin-community/marin-logbooks/blob/ac36f85db8dac59255d941097f72dd1333787043/logbooks/169-mochiko-context/notebook.md#2026-12-24-1009-utc---first-d2048-direct-262k-measurements-on-the-24-titles) gave .009129 G64. The maximum error across metrics dropped from .004443 for the initial fraction transfer to .001477 with three points. Holding update 32 did a little better at .001313. The 95% paired G64 change vs parent spans [−.002165,+.001676]. Against a 65K continuation interpolated to matched FLOPs the G64 change was +.000115 and full +.000350.
 
 For the uniform mean of steps 8/16/32/64 on these titles, forecast mean minus raw −.001551/−.000365/−.002418/+.000867/+.002054 at 4K/64K/full/G4/G64. SHA-256 `b438e49f3831dc4a09755e702b49d90bd232b1efb37cb639ca8aa7f80c074a5a`. Keep the [parent-only forecast](https://github.com/marin-community/marin-logbooks/blob/2f43957f07a1f744653e2df2c0277cc54da3927e/logbooks/169-mochiko-context/notebook.md#2026-12-24-0700-utc---commit-to-a-full-budget-d2048-forecast-with-the-same-handoff) for both panels. The reverse D1536 path used 1.0142× elapsed time and 1.0046× allocated H100-hours relative to the forward path.
+
+### 2026-12-24 10:25 UTC - Test a denser cue and forecast the long direct run
+
+The [passage return preflight](https://github.com/marin-community/marin-logbooks/blob/259a0917b209cf602801d9f65b182252e395ff06/logbooks/169-mochiko-context/notebook.md#2026-12-24-1012-utc---can-we-find-returns-to-the-same-passage-before-the-continuation) fails. Do not train this version. At D1024 both policies would increase weight on part of the overlapping project. D1536 had no overlaps. Fingerprints are `31ded1edb0de4228507e12c49d4e39efe7075c8fa366a4ff8b92f2fcba3d2bbb` and `e9362a1e71789828ce8e539dd5f084cf1c0c7ce8e1a5cd15c7e36b52322c6e3a`.
+
+| Width | Pairs | Weight moved | New starts / placebo | Change in same-passage starts per boosted block |
+| --- | ---: | ---: | ---: | ---: |
+| D1024 | 60,742 | 1.45% | .9934 | −.00718 |
+| D1536 | 59,039 | 1.41% | .9816 | −.01087 |
+
+Try `return_audit --match density` with the same panels and schedule. Compare opposite eighths by cue density at matched active loss, document, position band and spacing. Require higher next-block new-start count and more phrases with a fifth token unseen after that phrase earlier in the document. Check continuing copies separately. Report both domains and overlaps before training. All 29 focused CPU tests passed. The complete suite through the switch-weight forecast passed 874 with one skip.
+
+**D2048 on 24 books.** At 128, measured G64 .010463, change vs matched-FLOP 65K +.002498 and 4K cost .002902. The three-point blend missed G64 by .001250. Predict four-save mean minus raw changes of −.003329/−.002331/−.001986/−.001343/−.000346 for 4K/64K/full/G4/G64 (SHA-256 `ec0db6f1002173c3325d7feb8a3600a9b52dd05cbe24343f4d26c04ba150588e`). Predictions from 32/64/128 for raw at 256, 512, 1024, 1833 give G64 .010875/.010845/.011229/.011419 and full .735537/.735179/.736635/.732975 (SHA-256 `966a89634bad023c653e61cc77948602f239cfdc3532738880d6aac9a0ed179f`).
+
+**Time.** Direct 262K through 128 consumed 1,629.39 s to durable publication and 28.081 allocated GB200-hours. The 65K parent from 4K took 17,836.99 s and 314.11 hours. Use 11.296875 s and .200833 allocated hours per update with 183.392 s and 2.3743 hours to restart. Same accounting as staged. Forecast SHA-256 `778c50fc453239cafbcaa40cdaa62844ee86965eca224efd8558b305fc4b6d87`. Quality equivalence is unproven.
+
+| Direct stop | Seconds | Allocated GB200-hours | Elapsed ratio to 1833 | Ratio from 4K |
+| --- | ---: | ---: | ---: | ---: |
+| 256 | 3,308 | 56.51 | 6.385× | 1.843× |
+| 512 | 6,200 | 107.92 | 3.407× | 1.621× |
+| 1024 | 11,984 | 210.75 | 1.763× | 1.306× |
+| 1833 | 21,123 | 373.22 | 1× | 1× |

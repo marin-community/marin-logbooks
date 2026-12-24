@@ -14,7 +14,7 @@ from levanter.data.text.examples import GrugLmExample
 from levanter.data.text.formats import TokenSeqDict
 from levanter.schedule import BatchSchedule
 
-from .passage_return import Arm, plan, reweight_example, with_passage_return
+from .passage_return import Arm, Match, plan, reweight_example, with_passage_return
 from .pool_audit import Anchors, overlap_digest
 from .return_audit import audit, named_rows
 
@@ -130,6 +130,62 @@ def test_matching_requires_equal_cue_counts_and_the_same_age_band():
     result = plan(_row(ids))
     assert (result.eligible_coherent, result.eligible_dispersed) == (1, 1)
     assert not result.pairs
+
+
+def _density_row(counts, *, seed=0, answers=False, unequal=False):
+    # Exactly eight non-overlapping opportunities at the same age and residue.
+    starts = 74240 + 768 * np.arange(len(counts))
+    ids = np.arange(starts[-1] + 129, dtype=np.int32) + seed * 100000
+    loss = np.zeros_like(ids, dtype=np.float32)
+    for i, (p, n) in enumerate(zip(starts, counts, strict=True)):
+        loss[p : p + 128] = 1
+        for j in range(n):
+            old = 128 + 128 * i + 16 * j + 2048 * (j % 2)
+            t = p - 500 + 40 * j
+            ids[t : t + 4] = ids[old : old + 4]
+    high = starts[0]
+    if unequal:
+        loss[high] = 2
+    ids[4000:4004] = ids[2000:2004]
+    if answers:
+        # Ongoing copy, a non-nearest old fifth token, a new fifth token,
+        # then a start with no supervised follower in the block.
+        ids[high - 3 : high + 6] = ids[8000:8009]
+        ids[high + 10 : high + 15] = ids[2000:2005]
+        ids[high + 60 : high + 64] = ids[6000:6004]
+        ids[high + 125 : high + 129] = ids[7000:7004]
+    return _row(ids, jnp.asarray(loss))
+
+
+def test_density_pairs_extremes_without_using_their_answers():
+    counts = (4, 1, 2, 1, 3, 2, 1, 0)
+    before = plan(_density_row(counts), match=Match.DENSITY)
+    after = plan(_density_row(counts, answers=True), match=Match.DENSITY)
+    assert before.pairs == after.pairs
+    (pair,) = before.pairs
+    assert (pair.coherent, pair.dispersed) == (74240, 74240 + 768 * 7)
+    assert not plan(_density_row(counts, unequal=True), match=Match.DENSITY).pairs
+    # No lower count, or the densest eligible cue has only a single start.
+    for unsupported in ((2,) * 8, (1, 0, 0, 0, 0, 0, 0, 0)):
+        assert not plan(_density_row(unsupported), match=Match.DENSITY).pairs
+
+
+def test_density_enrichment_only_credits_unseen_followers_and_accounts_for_placebo():
+    rows = [("c28q1/long", _density_row((4, 1, 2, 1, 3, 2, 1, 0), seed=i, answers=True)) for i in range(8)]
+    region = audit(rows, Anchors())
+    dense = audit(rows, Anchors(), match=Match.DENSITY)
+    assert dense["stream_sha256"] == region["stream_sha256"]
+    assert dense["recipe_sha256"] != region["recipe_sha256"]
+    stats = dense["domains"]["code"]
+    assert stats["pairs"] == 8
+    assert stats["return_cue_starts"] == 8 * 4 and stats["sparse_cue_starts"] == 0
+    assert stats["return_new"] == 8 * 3 and stats["return_continuing"] == 8 * 3
+    assert stats["return_with_follower"] == 8 * 2 and stats["return_novel"] == 8
+    assert stats["dose"] == 64 / (8 * 128)
+    flips = stats["placebo_flips"]
+    assert 0 < flips < 8
+    assert stats["novel_ratio"] == pytest.approx(8 / (8 - flips))
+    assert stats["novel_per_block_difference"] == flips / 8
 
 
 def test_audit_compares_the_same_dose_and_only_counts_new_starts():

@@ -36,6 +36,30 @@ BLOCK = 128
 SHIFT = 0.5
 SEED = b"passage169-v1"
 RECIPE = (SEED.decode(), PREFIX, DISTANCE, BAND, PASSAGE, CUE, GAP, SPACING, BLOCK, SHIFT)
+DENSITY_SEED = b"passage169-v2"
+EIGHTHS = 8
+MIN_STARTS = 2
+# Within one ranking, no other cue window may overlap a scored block.
+STRIDE = (CUE + GAP + BLOCK - 1) // BLOCK + 1
+DENSITY_RECIPE = (
+    DENSITY_SEED.decode(),
+    PREFIX,
+    DISTANCE,
+    BAND,
+    PASSAGE,
+    CUE,
+    GAP,
+    BLOCK,
+    SHIFT,
+    STRIDE,
+    EIGHTHS,
+    MIN_STARTS,
+)
+
+
+class Match(StrEnum):
+    REGION = "region"
+    DENSITY = "density"
 
 
 class Arm(StrEnum):
@@ -45,7 +69,10 @@ class Arm(StrEnum):
 
 @dataclass(frozen=True)
 class Pair:
-    """Indices of first predictors. In the placebo the boosted member is a fair coin flip."""
+    """First predictors, boosted by coin flip in the placebo.
+
+    For the density audit the two slots hold the dense and sparse blocks respectively.
+    """
 
     coherent: int
     dispersed: int
@@ -99,8 +126,33 @@ def _coherent(positions: np.ndarray, regions: np.ndarray) -> bool | None:
     return False if len(first) == len(positions) else None
 
 
-def plan(example: GrugLmExample) -> Plan:
-    """Match complete, supervised blocks by document, position band, cue count and weight."""
+def _density_pairs(lo: int, blocks, counts, totals, eligible, order, flip) -> tuple[list[Pair], int, int]:
+    """Pair extreme eighths by run starts in equally long cues, breaking ties by seeded order."""
+    # Only these complete cues have all 509 four-gram positions beyond the distance threshold.
+    available = eligible & (blocks >= DISTANCE + CUE + GAP)
+    groups = defaultdict(list)
+    for i in order[available[order]]:
+        groups[blocks[i] // BAND, i % STRIDE, totals[i]].append(i)
+    pairs = []
+    dense: int = 0
+    sparse: int = 0
+    for members in groups.values():
+        members.sort(key=counts.__getitem__)
+        n = len(members) // EIGHTHS
+        sparse += n
+        for k in range(n):
+            i, j = members[-1 - k], members[k]
+            if counts[i] >= MIN_STARTS:
+                dense += 1
+                if counts[i] > counts[j]:
+                    pairs.append(Pair(lo + int(blocks[i]), lo + int(blocks[j]), bool(flip[i])))
+    return pairs, dense, sparse
+
+
+def plan(example: GrugLmExample, *, match: Match = Match.REGION) -> Plan:
+    """Match supervised blocks by document, age and weight. Region matching also fixes cue count."""
+    if not isinstance(match, Match):
+        raise ValueError("Unknown passage matching rule")
     tokens, weights = np.asarray(example.tokens), np.asarray(example.loss_weight)
     if np.any(weights < 0) or not np.isfinite(weights).all():
         raise ValueError("Expected finite nonnegative training weights")
@@ -120,14 +172,22 @@ def plan(example: GrugLmExample) -> Plan:
         blocks = np.arange(DISTANCE, hi - lo - BLOCK + 1, BLOCK)
         a, b = cue_bounds(pos, blocks)
         loss = weights[lo + DISTANCE : lo + DISTANCE + len(blocks) * BLOCK].reshape(-1, BLOCK)
-        eligible = (b - a >= 2) & np.all(loss > 0, axis=1)
+        supervised = np.all(loss > 0, axis=1)
         totals = loss.sum(axis=1, dtype=np.float64)
         # Use only the start of this document so restarts, layout and packed neighbors do not matter.
-        seed = hashlib.blake2b(doc[:64].astype("<i4", copy=False).tobytes(), person=SEED, digest_size=16).digest()
+        salt = DENSITY_SEED if match == Match.DENSITY else SEED
+        seed = hashlib.blake2b(doc[:64].astype("<i4", copy=False).tobytes(), person=salt, digest_size=16).digest()
         rng = np.random.Generator(np.random.PCG64(int.from_bytes(seed, "little")))
         flip = rng.integers(2, size=len(blocks))
-        groups = defaultdict(lambda: ([], []))
         order = rng.permutation(len(blocks))
+        if match == Match.DENSITY:
+            selected, high, low = _density_pairs(lo, blocks, b - a, totals, supervised, order, flip)
+            pairs.extend(selected)
+            coherent += high
+            dispersed += low
+            continue
+        groups = defaultdict(lambda: ([], []))
+        eligible = (b - a >= 2) & supervised
         for i in order[eligible[order]]:
             window = slice(a[i], b[i])
             same = _coherent(pos[window], regions[window])
