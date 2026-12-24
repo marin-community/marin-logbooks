@@ -3,6 +3,8 @@
 
 import json
 import math
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -14,10 +16,11 @@ from .odds_transfer import PILOTS, fit
 from .testing_policy import ordinary_panel
 
 HANDOFF = {"d768": 11420, "d1024": 30552, "d1536": 90767, "d2048": 220788}
+type Pilots = tuple[tuple[Panel, Panel, Panel], Callable[..., Path]]
 
 
 @pytest.fixture
-def pilots(tmp_path):
+def pilots(tmp_path) -> Pilots:
     templates = {}
     panels = []
     for tag, sources in (("p65", ("book", "code")), ("crossbooks65", ("book",)), ("project65", ("code",))):
@@ -69,10 +72,11 @@ def pilots(tmp_path):
             save(size, 16, t)
             save(size, 8, t, full=-0.001)
             save(size, 4, t, full=-slope * max(0, math.log2(t / kink)))
-    return panels, save
+    development, books, code = panels
+    return (development, books, code), save
 
 
-def test_predict_before_opening_outcomes_then_measure_paired_regret(tmp_path, pilots):
+def test_predict_before_opening_outcomes_then_measure_paired_regret(tmp_path, pilots: Pilots):
     panels, save = pilots
     for t in (128, 256, 512, 768):
         save("d1536", 4, t).write_text("sealed")
@@ -108,7 +112,7 @@ def test_predict_before_opening_outcomes_then_measure_paired_regret(tmp_path, pi
     assert rows["code", 768].forecasts["fraction"].donor_updates["d1024"] > 256
 
 
-def test_d2048_single_arm_keeps_both_forecasts_and_withholds_oracle(tmp_path, pilots):
+def test_d2048_single_arm_keeps_both_forecasts_and_withholds_oracle(tmp_path, pilots: Pilots):
     panels, save = pilots
     for t in (128, 256, 512, 768, 1024):
         for w in (4, 8, 16):
@@ -135,7 +139,7 @@ def test_d2048_single_arm_keeps_both_forecasts_and_withholds_oracle(tmp_path, pi
 
 
 @pytest.mark.parametrize("short", [0.001, -0.004])
-def test_guard_failure_is_separate_from_signed_loss_gap(tmp_path, pilots, short):
+def test_guard_failure_is_separate_from_signed_loss_gap(tmp_path, pilots: Pilots, short):
     panels, save = pilots
     save("d1536", 16, 128)
     save("d1536", 4, 128, full=-0.001)
@@ -149,7 +153,7 @@ def test_guard_failure_is_separate_from_signed_loss_gap(tmp_path, pilots, short)
         assert decision.signed_full_gap.high < 0
 
 
-def test_first_donor_never_extrapolates_before_its_earliest_save(tmp_path, pilots):
+def test_first_donor_never_extrapolates_before_its_earliest_save(tmp_path, pilots: Pilots):
     panels, _ = pilots
     results = fit(tmp_path, *panels, "d1024", targets=(8, 32), verify=(32,))
     rows = {r.target: r for r in results if r.domain == "book_code" and r.panel == "fresh"}
@@ -162,10 +166,65 @@ def test_first_donor_never_extrapolates_before_its_earliest_save(tmp_path, pilot
     ("old", "new"),
     [("286a4a74", "00000000"), ('"log_scaling_n_floor": 16384', '"log_scaling_n_floor": 4096')],
 )
-def test_verification_checks_exact_pilot_and_attention(tmp_path, pilots, old, new):
+def test_verification_checks_exact_pilot_and_attention(tmp_path, pilots: Pilots, old, new):
     panels, save = pilots
     save("d1536", 16, 256)
     path = save("d1536", 4, 256)
     path.write_text(path.read_text().replace(old, new))
     with pytest.raises(ValueError, match="Unexpected direct pilot"):
         list(fit(tmp_path, *panels, "d1536", targets=(256,), verify=(256,), verify_arm=4))
+
+
+def test_above_transfer_is_blind_and_reuses_16x_control_through_d1536_extension(tmp_path, pilots: Pilots):
+    panels, save = pilots
+    for size, steps in (
+        ("d768", (8, 32, 64, 128, 256)),
+        ("d1024", (8, 32, 64, 128, 256, 384)),
+        ("d1536", (128, 256, 512, 768, 1024)),
+    ):
+        for t in steps:
+            if size == "d1536":
+                save(size, 16, t)
+            save(size, 32, t, full=-0.001 * math.log2(t / 8))
+    for t in (512, 1024):
+        save("d2048", 32, t).write_text("sealed")
+    blind = list(fit(tmp_path, *panels, "d2048", above=True))
+    assert {r.target for r in blind} == {512, 1024}
+    assert all(not r.actual and r.optimal_weight is None for r in blind)
+
+    for t in (512, 1024):
+        save("d2048", 16, t)
+        save("d2048", 32, t, full=0 if t == 512 else -0.002)
+    revealed = list(fit(tmp_path, *panels, "d2048", above=True, verify=(512, 1024), verify_arm=32))
+    for before, after in zip(blind, revealed, strict=True):
+        assert {k: f.delta for k, f in before.forecasts.items()} == {k: f.delta for k, f in after.forecasts.items()}
+        assert set(after.actual) == {32}
+        assert after.decisions["zero"].selection_fraction == {16: 1.0, 32: 0.0}
+        assert after.optimal_weight == (16 if after.target == 512 else 32)
+    last = next(r for r in revealed if r.panel == "fresh" and r.domain == "book_code" and r.target == 1024)
+    mean = sum(math.log2(1024 * HANDOFF[size] / HANDOFF["d2048"] / 8) for size in ("d768", "d1024", "d1536")) / 3
+    assert last.forecasts["fraction"].delta[32]["full"] == pytest.approx(-0.0015 * mean)
+    assert last.forecasts["raw"].donor_updates == {"d1536": 1024}
+    assert last.forecasts["raw"].delta[32]["G4"] == pytest.approx(0.0015 * 7)
+    assert last.decisions["fraction"].weight == 32
+    assert last.decisions["fixed_32"].regret == 0
+    assert last.decisions["fixed_16"].regret == pytest.approx(0.003)
+    assert last.decisions["zero"].regret == last.decisions["fixed_16"].regret
+
+
+def test_above_tied_predictions_stay_at_16x_and_guard_rejects_short_cost(tmp_path, pilots: Pilots):
+    panels, save = pilots
+    save("d768", 32, 8)
+    save("d1024", 32, 8, short=0.001, full=-0.002)
+    rows = list(fit(tmp_path, *panels, "d1024", above=True, targets=(8,), verify=(8,)))
+    for row in rows:
+        assert row.decisions["raw"].selection_fraction == {16: 1.0, 32: 0.0}
+        assert row.optimal_weight == row.decisions["raw"].weight == 16
+        assert row.decisions["fixed_32"].feasible is False
+        assert row.decisions["fixed_32"].regret is None
+        assert row.decisions["fixed_32"].signed_full_gap.high < 0
+
+    with pytest.raises(ValueError, match="registered targets"):
+        list(fit(tmp_path, *panels, "d2048", above=True, targets=(1850,)))
+    with pytest.raises(ValueError, match="verify-arm"):
+        list(fit(tmp_path, *panels, "d1024", above=True, verify=(8,), verify_arm=8))

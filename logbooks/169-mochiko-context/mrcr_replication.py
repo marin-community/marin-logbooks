@@ -1,10 +1,12 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Build a fresh, balanced 65K OpenAI MRCR panel with the five frozen scoring conditions.
+"""Build a balanced 65K or 262K OpenAI MRCR panel with the five frozen scoring conditions.
 
-The width floor and distance use Marin tokens, as in corpus.retrieval. Both tokenizers
-must reversibly encode every prompt and the separate answer body within 65,536 tokens.
+Use --length 262144 for at least 131,072 Marin prompt tokens and distance bands
+[4096, 65536), [65536, 131072) and [131072, infinity). At 65K retain the original
+prompt-plus-answer width floor. Both tokenizers must reversibly encode every
+prompt and the separate answer body within the requested context.
 --per-stratum sets the target per needle count and distance bin. Sparse bins release
 their seats to other distances within the same needle count. Stop at equal group sizes.
 """
@@ -23,13 +25,15 @@ from experiments.marin_tokenizer import marin_tokenizer
 
 from .corpus import MRCR, SEED, TOKENIZER_REVISION, Example, retrieval_rows
 from .long_agents import CONTEXT, write_panel
-from .measure import grouped_trials, read_examples
+from .measure import Trial, grouped_trials, read_examples
 from .mrcr import NEEDLES, _controls
 
 # Same Base tokenizer as qwen.QwenScorer, without importing Torch for CPU panel construction.
 QWEN = "Qwen/Qwen3.5-2B-Base"
 QWEN_REVISION = "b1485b2fa6dfa1287294f269f5fb618e03d52d7c"
 LOWER_BOUNDS = (4096, 16_384, 32_768)
+CONTEXT_262K = 262_144
+DISTANCE_BINS = {CONTEXT: LOWER_BOUNDS, CONTEXT_262K: (4096, 65_536, 131_072)}
 
 
 def _digest(text: str) -> bytes:
@@ -80,14 +84,16 @@ class Support:
     qwen_full_width: tuple[int, int]
 
 
-def _width(example: Example, tokenizer) -> int | None:
+def _full_trial(example: Example, tokenizer, length: int) -> Trial | None:
     # Use the scorer's exact reversible, separate prompt and target tokenizations.
     groups = grouped_trials(tokenizer, [example], None)
-    widths = {trial.condition: trial.max_visible_keys + 1 for trials in groups.values() for trial in trials}
-    return widths["full"] if max(widths.values()) <= CONTEXT else None
+    trials = [trial for group in groups.values() for trial in group]
+    if any(trial.max_visible_keys + 1 > length for trial in trials):
+        return None
+    return next(trial for trial in trials if trial.condition == "full")
 
 
-def _balanced(candidates: list[_Candidate], per_stratum: int) -> list[_Candidate]:
+def _balanced(candidates: list[_Candidate], per_needle_count: int) -> list[_Candidate]:
     """Fill the least represented distances first, preferring previously unseen assistant turns."""
     pools: dict[int, list[_Candidate]] = defaultdict(list)
     for candidate in candidates:
@@ -102,7 +108,7 @@ def _balanced(candidates: list[_Candidate], per_stratum: int) -> list[_Candidate
     responses = set()
     selected = []
     fills = Counter()
-    for _ in range(per_stratum * len(LOWER_BOUNDS)):
+    for _ in range(per_needle_count):
         group = []
         for n in order:
             eligible = [c for c in pools[n] if used.overlap(c.example) is None]
@@ -117,8 +123,13 @@ def _balanced(candidates: list[_Candidate], per_stratum: int) -> list[_Candidate
     return selected
 
 
-def panel(marin, qwen, *, exclude: Iterable[Example], per_stratum: int) -> tuple[list[Example], Support]:
+def panel(
+    marin, qwen, *, exclude: Iterable[Example], per_stratum: int | None = None, length: int = CONTEXT
+) -> tuple[list[Example], Support]:
     """Select unseen official examples and report supply through the paired tokenizer checks."""
+    bounds = DISTANCE_BINS[length]
+    if per_stratum is None:
+        per_stratum = 12 if length == CONTEXT_262K else 21
     if per_stratum <= 0:
         raise ValueError("A positive --per-stratum is required")
     blocked = _Seen()
@@ -128,32 +139,35 @@ def panel(marin, qwen, *, exclude: Iterable[Example], per_stratum: int) -> tuple
     if not blocked.uids:
         raise ValueError("Supply the original MRCR panels with --exclude")
 
-    counts = {f"{n}/{start}": 0 for n in NEEDLES for start in LOWER_BOUNDS}
+    counts = {f"{n}/{start}": 0 for n in NEEDLES for start in bounds}
     screened, available, selected = counts.copy(), counts.copy(), counts.copy()
     excluded = Counter()
     candidates = []
-    for base, row in retrieval_rows(marin, CONTEXT):
+    for base, row in retrieval_rows(marin, length):
         assert base.distance is not None
-        start = max(bound for bound in LOWER_BOUNDS if bound <= base.distance)
+        start = max(bound for bound in bounds if bound <= base.distance)
         cell = f"{base.needles}/{start}"
         screened[cell] += 1
         if reason := blocked.overlap(base):
             excluded[reason] += 1
             continue
         example = _controls(base, row)
-        marin_width = _width(example, marin)
-        if marin_width is None:
+        native = _full_trial(example, marin, length)
+        if native is None:
             excluded["marin_context"] += 1
             continue
-        qwen_width = _width(example, qwen)
-        if qwen_width is None:
+        if length == CONTEXT_262K and len(native.prompt_ids) < length // 2:
+            excluded["marin_prompt_too_short"] += 1
+            continue
+        other = _full_trial(example, qwen, length)
+        if other is None:
             excluded["qwen_context"] += 1
             continue
         replies = frozenset(_digest(m["content"]) for m in json.loads(row["prompt"]) if m["role"] == "assistant")
-        candidates.append(_Candidate(example, start, replies, marin_width, qwen_width))
+        candidates.append(_Candidate(example, start, replies, native.max_visible_keys + 1, other.max_visible_keys + 1))
         available[cell] += 1
 
-    chosen = _balanced(candidates, per_stratum)
+    chosen = _balanced(candidates, per_stratum * len(bounds))
     if not chosen:
         raise ValueError(f"No balanced MRCR replication panel possible. Supply {available}, exclusions {dict(excluded)}")
     responses = set()
@@ -163,7 +177,7 @@ def panel(marin, qwen, *, exclude: Iterable[Example], per_stratum: int) -> tuple
         repeated += len(responses & candidate.responses)
         responses.update(candidate.responses)
     widths = [c.marin_width for c in chosen]
-    other = [c.qwen_width for c in chosen]
+    qwen_widths = [c.qwen_width for c in chosen]
     support = Support(
         per_stratum,
         screened,
@@ -172,7 +186,7 @@ def panel(marin, qwen, *, exclude: Iterable[Example], per_stratum: int) -> tuple
         selected,
         repeated,
         (min(widths), max(widths)),
-        (min(other), max(other)),
+        (min(qwen_widths), max(qwen_widths)),
     )
     return [c.example for c in chosen], support
 
@@ -183,14 +197,17 @@ def main():
         "--exclude", nargs="+", required=True, help="All original MRCR panels, including 16K, 65K, 262K."
     )
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--per-stratum", type=int, default=21, help="Target per distance and needle count. Default 21.")
+    parser.add_argument("--length", type=int, choices=tuple(DISTANCE_BINS), default=CONTEXT)
+    parser.add_argument(
+        "--per-stratum", type=int, help="Target per distance and needle count. Defaults to 21 at 65K, 12 at 262K."
+    )
     args = parser.parse_args()
     prior = [read_examples(path, 0, ["mrcr"]) for path in args.exclude]
     marin = AutoTokenizer.from_pretrained(marin_tokenizer, revision=TOKENIZER_REVISION)
     qwen = AutoTokenizer.from_pretrained(QWEN, revision=QWEN_REVISION)
     qwen.backend_tokenizer.normalizer = None
     examples, support = panel(
-        marin, qwen, exclude=(ex for _, rows in prior for ex in rows), per_stratum=args.per_stratum
+        marin, qwen, exclude=(ex for _, rows in prior for ex in rows), per_stratum=args.per_stratum, length=args.length
     )
     print(
         json.dumps(

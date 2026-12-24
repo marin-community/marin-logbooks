@@ -11,6 +11,7 @@ r"""Forecast paired changes in Harrier long-document odds during direct 4K to 65
 Freeze the JSON lines before adding --verify 128 256. To reveal only the
 8x treatment against 16x, add --verify-arm 8. Forecasts read smaller widths
 only. The 384 and 1024 saves at d1024 and d1536 are donor-only.
+Use --above to compare 32x against 16x. Its d2048 targets are 512 and 1024.
 
 Compare 4x and 8x with 16x on the same documents at growing attention.
 Fraction averages paired changes interpolated in log updates at equal
@@ -21,7 +22,7 @@ within domain and equal weight across domains. Forecast errors subtract
 actuals. The joint error is the maximum absolute 4K, full and G4 error.
 
 Choose the lowest predicted full BPB with 4K cost and G4 loss each at
-most .0005, breaking ties toward higher weights. Resample paired documents
+most .0005, breaking ties toward 16x, then 8x. Resample paired documents
 to measure selection stability. Evaluate the fixed point choice on those
 same draws. Report full BPB regret only for feasible choices on a complete
 grid. Signed gaps to each draw's best feasible loss may be negative for
@@ -51,18 +52,24 @@ from .normalized_transfer import METRICS, RUNS, _point
 from .policy_comparison import _identity
 
 WEIGHTS = (16, 8, 4)
+ABOVE = (16, 32)
 SMALL = (8, 32, 64, 128, 256)
 TARGETS = {"d1024": SMALL, "d1536": (128, 256, 512, 768), "d2048": (512, 1024, 1850, 2048)}
+ABOVE_TARGETS = TARGETS | {"d2048": (512, 1024)}
 SAVES = {"d768": SMALL, "d1024": (*SMALL, 384), "d1536": (*TARGETS["d1536"], 1024)}
 PILOTS = {
     ("d768", 4): "cg169-d768-65k-x4-256-direct4k-growing-51b941fa",
     ("d768", 8): "cg169-d768-65k-x8-256-direct4k-growing-d08783fd",
+    ("d768", 32): "cg169-d768-65k-x32-256-direct4k-growing-fc77569f",
     ("d1024", 4): "cg169-d1024-65k-x4-384-direct4k-growing-593fc808",
     ("d1024", 8): "cg169-d1024-65k-x8-384-direct4k-growing-0b945e4e",
+    ("d1024", 32): "cg169-d1024-65k-x32-384-direct4k-growing-c91d6455",
     ("d1536", 4): "cg169-d1536-65k-x4-1024-direct4k-growing-n4cp4-286a4a74",
     ("d1536", 8): "cg169-d1536-65k-x8-1024-direct4k-growing-n4cp4-6b7ba32f",
+    ("d1536", 32): "cg169-d1536-65k-x32-1024-direct4k-growing-n4cp4-30edcb34",
     ("d2048", 4): "cg169-d2048-65k-x4-2048-direct4k-growing-gb200-a8f693b2",
     ("d2048", 8): "cg169-d2048-65k-x8-2048-direct4k-growing-gb200-8008b133",
+    ("d2048", 32): "cg169-d2048-65k-x32-1024-direct4k-growing-gb200-9eb30c4e",
 }
 type Plan = dict[tuple[str, int], set[int]]
 type Effects = dict[int, np.ndarray]
@@ -170,57 +177,65 @@ def _read(root: Path, panel: Panel, tag: str, sources: tuple[str, ...], plan: Pl
     return curves
 
 
-def _transfer(curve: Curve, donors: dict[str, float]) -> Effects:
+def _transfer(curve: Curve, donors: dict[str, float], weights: tuple[int, ...]) -> Effects:
     samples = []
     for size, at in donors.items():
         steps = _bracket(size, at)
-        values = np.stack([np.stack([curve[size, t][w] for w in WEIGHTS], axis=1) for t in steps], axis=1)
+        values = np.stack([np.stack([curve[size, t][w] for w in weights], axis=1) for t in steps], axis=1)
         if len(steps) == 1:
             samples.append(values[:, 0])
         else:
             samples.append(_interpolate({t: float(t) for t in steps}, at, values))
-    return dict(zip(WEIGHTS, np.mean(samples, axis=0).swapaxes(0, 1), strict=True))
+    return dict(zip(weights, np.mean(samples, axis=0).swapaxes(0, 1), strict=True))
 
 
 def _eligible(y: np.ndarray) -> np.ndarray:
     return (y[:, 0] <= TOLERANCE) & (y[:, 2] >= -TOLERANCE)
 
 
-def _optimum(effects: Effects) -> tuple[np.ndarray, np.ndarray]:
+def _optimum(effects: Effects, weights: tuple[int, ...]) -> tuple[np.ndarray, np.ndarray]:
     # argmin picks the first tie. The zero 16x reference is always feasible.
-    loss = np.stack([np.where(_eligible(effects[w]), effects[w][:, 1], np.inf) for w in WEIGHTS], axis=1)
-    return np.array(WEIGHTS)[loss.argmin(axis=1)], loss.min(axis=1)
+    loss = np.stack([np.where(_eligible(effects[w]), effects[w][:, 1], np.inf) for w in weights], axis=1)
+    return np.array(weights)[loss.argmin(axis=1)], loss.min(axis=1)
 
 
 def _estimates(y: np.ndarray) -> dict[str, Estimate]:
     return {k: _estimate(x) for k, x in zip(METRICS, y.T, strict=True)}
 
 
-def _report(panel: str, domain: str, size: str, t: int, curve: Curve, support: dict[str, dict[str, float]]) -> Result:
+def _report(
+    panel: str,
+    domain: str,
+    size: str,
+    t: int,
+    curve: Curve,
+    support: dict[str, dict[str, float]],
+    weights: tuple[int, ...],
+) -> Result:
     actual = curve.get((size, t), {})
     observed = {w: y for w, y in actual.items() if w != 16}
     zero_error = {w: abs(y).max(axis=1) for w, y in observed.items()}
-    predictions = {method: _transfer(curve, window) for method, window in support.items()}
-    predictions["zero"] = {w: np.zeros_like(next(iter(curve.values()))[16]) for w in WEIGHTS}
+    predictions = {method: _transfer(curve, window, weights) for method, window in support.items()}
+    predictions["zero"] = {w: np.zeros_like(next(iter(curve.values()))[16]) for w in weights}
     forecasts = {}
     choices = {}
     for method, effects in predictions.items():
-        choices[method], _ = _optimum(effects)
+        choices[method], _ = _optimum(effects, weights)
         errors = {w: effects[w] - y for w, y in observed.items()}
         worst = {w: abs(y).max(axis=1) for w, y in errors.items()}
         forecasts[method] = Forecast(
             support.get(method, {}),
-            {w: _point(effects[w]) for w in (4, 8)},
+            {w: _point(effects[w]) for w in sorted(weights[1:])},
             {w: _estimates(y) for w, y in errors.items()},
             {w: _estimate(y) for w, y in worst.items()},
             {w: _estimate(y - zero_error[w]) for w, y in worst.items()},
         )
     best = optimum = None
-    if len(actual) == len(WEIGHTS):
-        oracle, best = _optimum(actual)
+    if len(actual) == len(weights):
+        oracle, best = _optimum(actual, weights)
         optimum = int(oracle[0])
     decisions = {}
-    for w in (8, 16):
+    for w in (weights[1], 16):
         choices[f"fixed_{w}"] = np.full_like(choices["zero"], w)
     for method, selections in choices.items():
         weight = int(selections[0])
@@ -229,7 +244,7 @@ def _report(panel: str, domain: str, size: str, t: int, curve: Curve, support: d
         gap = _estimate(actual[weight][:, 1] - best) if best is not None else None
         decisions[method] = Decision(
             weight,
-            {w: float(np.mean(selections[1:] == w)) for w in WEIGHTS},
+            {w: float(np.mean(selections[1:] == w)) for w in weights},
             feasible,
             float(eligible[1:].mean()) if eligible is not None else None,
             gap.value if gap is not None and feasible else None,
@@ -248,22 +263,25 @@ def fit(
     targets: tuple[int, ...] = (),
     verify: tuple[int, ...] = (),
     verify_arm: int | None = None,
+    above: bool = False,
 ) -> Iterator[Result]:
     """Transfer smaller-width contrasts with optional single-arm verification."""
-    targets = targets or TARGETS[recipient]
-    if not set(verify) <= set(targets) <= set(TARGETS[recipient]):
+    weights = ABOVE if above else WEIGHTS
+    allowed = (ABOVE_TARGETS if above else TARGETS)[recipient]
+    targets = targets or allowed
+    if not set(verify) <= set(targets) <= set(allowed):
         raise ValueError("Use registered targets and verify only requested targets")
-    if verify_arm is not None and (verify_arm not in (4, 8) or not verify):
-        raise ValueError("--verify-arm requires --verify and a 4x or 8x treatment")
+    if verify_arm is not None and (verify_arm not in weights[1:] or not verify):
+        raise ValueError(f"--verify-arm requires --verify and a treatment from {weights[1:]}")
     windows = {t: _support(recipient, t) for t in targets}
     plan = defaultdict(set)
     for methods in windows.values():
         for donors in methods.values():
             for size, at in donors.items():
-                for weight in WEIGHTS:
+                for weight in weights:
                     plan[size, weight].update(_bracket(size, at))
     if verify:
-        for weight in (WEIGHTS if verify_arm is None else (16, verify_arm)):
+        for weight in (weights if verify_arm is None else (16, verify_arm)):
             plan[recipient, weight].update(verify)
 
     panels = {
@@ -280,7 +298,7 @@ def fit(
         }
         for domain, curve in curves.items():
             for t, support in windows.items():
-                yield _report(panel, domain, recipient, t, curve, support)
+                yield _report(panel, domain, recipient, t, curve, support, weights)
 
 
 def main():
@@ -292,7 +310,8 @@ def main():
     parser.add_argument("--recipient", required=True, choices=TARGETS)
     parser.add_argument("--targets", nargs="+", type=int, default=())
     parser.add_argument("--verify", nargs="+", type=int, default=())
-    parser.add_argument("--verify-arm", type=int, choices=(4, 8))
+    parser.add_argument("--above", action="store_true", help="Compare 32x to the same 16x reference.")
+    parser.add_argument("--verify-arm", type=int, choices=(4, 8, 32))
     args = parser.parse_args()
     for row in fit(
         args.root,
@@ -303,6 +322,7 @@ def main():
         targets=tuple(args.targets),
         verify=tuple(args.verify),
         verify_arm=args.verify_arm,
+        above=args.above,
     ):
         print(json.dumps(asdict(row), allow_nan=False))
 
