@@ -30,6 +30,8 @@ On either d2048 continuation use --steps 224916 224948 225012 225140
 at update 256, 224948 225012 225140 225396 at 512, 225012 225140 225396
 225908 at 1024 and 225140 225396 225908 226717 at 1833. The final
 --checkpoint selects the direct or staged branch, including its earlier saves.
+For the final direct 262K window, --tail-slope .16 or .24 changes the
+global query scale above 65,536 visible keys. Omit it for native scoring.
 Add --history-guard 0 --similarity-scale 16 --token-losses for policy_comparison.
 At 262K this requires a panel with 4K, 16K, 32K, 64K, 128K and full views.
 """
@@ -69,6 +71,7 @@ from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
+from .measure import scoring_parser
 from .native import COMPUTE_POLICY
 from .progress_recipes import PILOTS as PROGRESS_PILOTS
 from .progress_recipes import WINDOWS as PROGRESS_WINDOWS
@@ -86,6 +89,7 @@ from .split_plan import (
 from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K, PILOT_WINDOW, TILE_PILOTS
 
 SAVES = 4
+TAIL_SLOPES = (0.16, 0.24)
 GROWING = LogScaling(LCE_16K.seq_len, 0.20, 1.0)
 EARLY = LogScaling(5632, 0.113, 1.0)
 STAGED = (DEFAULT, CONTINUATION, STAGED_END)
@@ -356,7 +360,8 @@ def stream_groups(
 def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser | None = None) -> argparse.Namespace:
     """Resolve absolute steps and inference settings for a single training trajectory."""
     if parser is None:
-        parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+        parser = scoring_parser(__doc__)
+        parser.allow_abbrev = False
     parser.add_argument("--steps", nargs=SAVES, type=int, required=True)
     args = parse_variant_args(argv, parser)
     if args.stage not in ("ctx65k", "ctx262k") or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
@@ -381,6 +386,14 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
         args.source_paths = _source_paths(args.checkpoint, args.steps)
     except ValueError as exc:
         parser.error(str(exc))
+    if args.tail_slope is not None:
+        if args.stage != "ctx262k" or args.size not in PILOTS or args.counts or args.length_matched_swap:
+            parser.error("Use --tail-slope only with ordinary 262K direct means")
+        run = DIRECT_END if args.size == "d2048" else PILOTS[args.size]
+        window = LONG_TARGETS if args.size == "d2048" else DIRECT_SAVES[args.size][-SAVES:]
+        steps = [DIRECT_65K[args.size][1] + t for t in window]
+        if parts[1] != run or args.steps != steps or args.tail_slope not in TAIL_SLOPES:
+            parser.error("Use --tail-slope .16 or .24 on the final direct four-save window")
     if args.stage == "ctx262k":
         if args.qk != LCE_16K.qk_mult or args.log_scale != GROWING or args.depth_ramp or args.uniform_ramp:
             parser.error("Inherited 262K pilots require --qk 1.48 --log-scale 16384 .2 1 without additional ramps")
