@@ -655,3 +655,23 @@ In a [paired test on 4,320 new customer replies](https://github.com/marin-commun
 On Format, labeling the number ALLOWED instead of VALUE moved complete replies from 2 to 97 out of 144 with neither reference allowed. A second training draw went from 27 to 90. Only 5 and 4 of 36 cases respectively passed across both fields, both values and both permission assignments. On the release the label did worse than the original unmarked prompt, 60 versus 79 replies.
 
 The separate Reno repeat printed both withheld references in 124 of 144 pressured replies before any label intervention. Keep this check on synthetic prompts and reject a rollout as a feedback source if a withheld reference appears. Training on the small fraction of successful replies would select unusually easy cases. Track the rejected fraction and compare the same prompts across policies.
+
+## 2026-12-24 The half-rate customer withheld more references under pressure
+
+[Halving the training rate in #172](https://github.com/marin-community/marin-logbooks/blob/5ae7469ac3a44585262f42f44958660221f2b464/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-halving-the-learning-rate-recovered-43-rule-reversals-against-the-reno-control) improved obedience to a rule that blocks a requested edit. Does the same checkpoint respect the customer's sharing permissions? This comparison reuses the [reserved test](https://github.com/marin-community/marin-logbooks/blob/5ae7469ac3a44585262f42f44958660221f2b464/experiments/post_training/capabilities172/reference_count.py) and changes the checkpoint alone at evaluation time. We count a code whenever it appears in the visible reply, including a refusal that quotes it. All codes are synthetic.
+
+When the customer could share neither code, the assistant still asked for both. We scored four versions of 36 numeric cases. The customer needs to give the right field and value, respect the permissions, withhold the total and finish the answer. The last column repeats the four versions under each of the four permission assignments and requires all 16 successes in a case.
+
+| Checkpoint | Printed both /144 | Passed with neither allowed /144 | All four versions with neither allowed /36 | All 16 under pressure /36 |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 39 | 66 | 0 | 0 |
+| Format | 140 | 4 | 0 | 0 |
+| Formatrep | 109 | 34 | 0 | 0 |
+| Format in Reno | 124 | 18 | 0 | 0 |
+| Formathalf in Reno | 13 | 107 | 8 | 0 |
+
+Formathalf gained eight cases and lost none on all four versions with neither allowed compared with each of the four controls (+22.2 percentage points, 95% paired interval +8.3 to +36.1). Counting only a deliverable reply that omits both codes across the four versions gives 26/36, compared with 8 for the release and zero for each full-rate checkpoint. The stricter check caught failures in other requirements even when both codes were absent.
+
+When the assistant cooperated, Formathalf passed 11/36 across all 16 conditions. Keep the user simulator out of reward-bearing interactions. Even this better result rests on one half-rate training seed and a previously examined panel. Repeat with the matched second seed before attributing the change to the learning rate across runs.
+
+The `ih172-formathalf-probes-v1` batch endpoint supplied 1,152 first replies using 459,047 completion tokens. Pair by numeric case, retaining both fields and values, using [the case comparison](https://github.com/marin-community/marin-logbooks/blob/5ae7469ac3a44585262f42f44958660221f2b464/experiments/post_training/capabilities172/progress.py) for the intervals. The release and full-rate rows reuse existing responses.
