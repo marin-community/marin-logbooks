@@ -41,6 +41,7 @@ from .matched_continuation import MATCHED_PILOTS, offsets
 from .measure import parse_measure_args
 from .native import inference_attention, query_gate_metadata, stage_model_and_checkpoint
 from .opportunity_262 import _flops_per_update
+from .repeat_pilots import ORIGINAL_SEED, REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS, reverse_offsets, reverse_steps
 from .tail import LossMass, audit_mixture, mixture_rows
 from .temporal_mean import DENSITY_PILOTS
@@ -660,6 +661,99 @@ def test_density_arms_keep_the_original_direct_run_data_schedule_and_checkpoint(
     ):
         with pytest.raises(ValueError, match="--return-density"):
             build(return_density=train.ReturnArm.RETURN, **conflict)
+
+
+def _repeat_config(size, arm, seed=None, *, saves=(8, 16, 32, 64), **overrides):
+    step = train.pilot(
+        size,
+        phase="262k",
+        updates=saves[-1],
+        at_update=saves[:-1],
+        from_direct_65k=True,
+        accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+        mix=train.LongMix(16.0),
+        attention=train.Attention.INHERIT,
+        history={"full": train.History.DOCUMENT, "cut": train.History.CHUNKS_65K}[arm],
+        version="2026.12.23",
+        wandb_mode="offline",
+        data_seed=seed,
+        **overrides,
+    )
+    assert step.deps[0].read_only
+    return step.build_config(StepContext.for_fingerprint(step.runtime_args.keys(), step.deps))
+
+
+@pytest.mark.parametrize("size", direct_262.PILOTS)
+@pytest.mark.parametrize("arm", ["full", "cut"])
+def test_repeat_uses_original_parent_schedule_and_model_seed(size, arm):
+    saves = direct_262.SAVES[size]
+    if arm == "cut":
+        last = 128 if size in ("d1536", "d2048") else 64
+        saves = tuple(t for t in saves if t <= last)
+    original = _repeat_config(size, arm, saves=saves)
+    base = original.trainer.trainer
+    assert base.id == repeat_pilot(size, ORIGINAL_SEED, arm)
+    assert original.trainer.data_seed == ORIGINAL_SEED
+    start = train.DIRECT_65K[size][1]
+    for seed in REPEAT_SEEDS:
+        run = _repeat_config(size, arm, seed)
+        trainer = run.trainer.trainer
+        assert trainer.id == repeat_pilot(size, seed, arm)
+        assert trainer.load_checkpoint_path[-1] == base.load_checkpoint_path[-1]
+        assert run.model == original.model and run.optimizer == original.optimizer
+        assert run.data == original.data and run.trainer.data_seed == seed
+        assert trainer.seed == base.seed and trainer.batch_schedule.segments == base.batch_schedule.segments
+        assert run.stop_step == start + 64
+        assert trainer.checkpointer.keep == [{"every": start + u, "until": start + u} for u in (8, 16, 32)]
+
+
+def test_repeat_changes_shuffled_examples_between_seeds_and_only_mask_between_arms():
+    length = 262_144
+    samples = [{"input_ids": np.full(length, i, np.int32)} for i in range(1, 12)]
+    source = CausalLmDataset(ListAsyncDataset(samples), Axis("position", length), eos_id=0)
+
+    def rows(seed, arm):
+        config = _repeat_config("d768", arm, seed)
+        data = dataclasses.replace(
+            config.data,
+            tokenizer="passthrough",
+            vocab_size=64,
+            components={"doc": DirectDatasetComponent(datasets={"train": source})},
+            train_weights=[(0, {"doc": 1.0})],
+            mixture_block_size=8,
+            shuffle=True,
+            experiment_budget=None,
+            target_budget=None,
+        )
+        return mixture_rows(dataclasses.replace(config, data=data), rows=8)
+
+    orders = set()
+    for seed in (ORIGINAL_SEED, *REPEAT_SEEDS):
+        order = []
+        for full, cut in zip(rows(seed, "full"), rows(seed, "cut"), strict=True):
+            np.testing.assert_array_equal(full.tokens, cut.tokens)
+            np.testing.assert_array_equal(full.loss_weight, cut.loss_weight)
+            first, second = full.attn_mask.segment_ids, cut.attn_mask.segment_ids
+            assert first is not None and second is not None
+            np.testing.assert_array_equal(first[0], 0)
+            np.testing.assert_array_equal(second[0], np.repeat(np.arange(4), 65_536))
+            order.append(int(full.tokens[0]))
+        orders.add(tuple(order))
+    assert len(orders) == 3
+
+
+def test_repeat_cannot_change_budget_or_optimizer_or_mix_in_other_arms():
+    for options in (
+        dict(saves=(8, 16, 32, 128)),
+        dict(continue_after=(32,)),
+        dict(lr_multiplier=0.5),
+        dict(full_history_period=2),
+        dict(long_pool_min=262144),
+    ):
+        with pytest.raises(ValueError, match="--data-seed"):
+            _repeat_config("d1024", "full", 262145, **options)
+    with pytest.raises(ValueError, match="chunks65k"):
+        _repeat_config("d1024", "cut", 262147)
 
 
 @pytest.mark.parametrize("size", MATCHED_PILOTS)

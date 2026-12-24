@@ -22,6 +22,7 @@ from .matched_continuation import MATCHED_PILOTS
 from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
+from .repeat_pilots import REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
 from .temporal_mean import DENSITY_PILOTS, POOL_PILOTS, RATE_PILOTS, TemporalMean, parse_args
 from .testing_native import small_model
@@ -229,6 +230,20 @@ def test_pilot_mean_cannot_mix_arms_with_identical_step_numbers(size, start, pil
         TemporalMean((saves[0], switched, *saves[2:]))
     with pytest.raises(SystemExit):
         parse_args(_long_args(size, pilots[size, arms[1]], [start + 4, *steps[1:]]))
+
+
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
+@pytest.mark.parametrize("arm", ["full", "cut"])
+def test_repeat_mean_keeps_all_four_saves_on_one_data_seed(size, start, arm):
+    steps = [start + t for t in (8, 16, 32, 64)]
+    runs = [repeat_pilot(size, seed, arm) for seed in REPEAT_SEEDS]
+    first, second = [parse_args(_long_args(size, pilot, steps)).source_paths for pilot in runs]
+    saves = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(first))
+    assert TemporalMean(saves).steps == steps
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((saves[0], dataclasses.replace(saves[1], path=second[1]), *saves[2:]))
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, runs[0], [start + 4, *steps[1:]]))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

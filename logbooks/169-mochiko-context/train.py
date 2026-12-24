@@ -23,6 +23,9 @@ Use --attention inherit and --long-weight 16 to retain that recipe across widths
 On that direct-parent recipe, add --history chunks65k to reset each training row's
 history at inputs 65536, 131072 and 196608 as well as the normal document starts.
 Keep the 262K packing, labels, weights and schedule. Evaluate both arms with full history.
+For paired direct repeats use --data-seed 262145 or 262146 with --updates 64
+and --at-update 8 --at-update 16 --at-update 32. At each seed run both
+--history document and --history chunks65k. The data seed is part of the pilot hash.
 For 64 updates with saves at 8, 16, 32 and 64, use --full-history-period 2 or 4
 to keep full document histories every second or fourth 16-row batch, starting
 at update 2 or 4 respectively. All intervening batches use the 65K boundaries.
@@ -208,6 +211,8 @@ GROWING_ALPHA = 0.20
 # Harrier shuffles fixed-size token blocks across context lengths. Reusing the 16K shuffle at
 # the beginning of a fresh mixture would systematically replay its early blocks.
 HANDOFF_DATA_SEED = 65_536
+DIRECT_262_SEED = LCE_262K.seq_len
+REPEAT_SEEDS = (DIRECT_262_SEED + 1, DIRECT_262_SEED + 2)
 PILOT_WINDOW = (8, 16, 32, 64)
 # This staged run and the direct 4K → 65K control have the same final step.
 D2048_65K_NAME = "grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
@@ -712,7 +717,7 @@ def pilot(
     mixture_start = schedule.steps + from_direct_262k if from_direct_262k is not None else start
     if from_16k is not None or direct_from_4k or pilot_65k:
         if data_seed is None:
-            data_seed = LCE_262K.seq_len if pilot_65k else HANDOFF_DATA_SEED
+            data_seed = DIRECT_262_SEED if pilot_65k else HANDOFF_DATA_SEED
         variant = (source.name, source.version, start)
         if from_fractional_65k:
             variant = (*variant, "from_fractional_65k", updates)
@@ -884,6 +889,20 @@ def pilot(
             )
         suffix += f"-period{full_history_period}"
         variant = (*variant, "full_history_period", full_history_period, rows, LCE_65K.seq_len)
+    repeat = from_direct_65k and data_seed in REPEAT_SEEDS
+    if repeat and (
+        history not in (History.DOCUMENT, History.CHUNKS_65K)
+        or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
+        or long_pool_min is not None
+        or return_density is not None
+        or full_history_period is not None
+        or continue_after
+        or (*sorted(at_update), updates) != PILOT_WINDOW
+    ):
+        raise ValueError(
+            "Paired --data-seed repeats require document or chunks65k history with regular sampling "
+            "and saves at 8, 16, 32 and 64. Use GB200 at d2048 and H100 elsewhere."
+        )
     if history == History.ROW:
         if (
             phase != "65k"
@@ -898,6 +917,7 @@ def pilot(
         variant = (*variant, "history", history)
     elif (
         history == History.CHUNKS_65K
+        or repeat
         or delayed
         or pool_262k
         or return_density is not None
@@ -907,7 +927,7 @@ def pilot(
             (not from_direct_65k and not delayed)
             or attention != Attention.INHERIT
             or mix != LongMix(16.0)
-            or data_seed != LCE_262K.seq_len
+            or (data_seed != DIRECT_262_SEED and not repeat)
             or mesh is not None
             or replay_fraction
             or distant_factor != 1
@@ -919,8 +939,8 @@ def pilot(
             or step_diagnostic
         ):
             raise ValueError(
-                "--history chunks65k, --full-history-period, --long-pool-min at 262K, --return-density, "
-                "--from-matched-65k and --from-fractional-65k require "
+                "Paired --data-seed repeats, --history chunks65k, --full-history-period, --long-pool-min at 262K, "
+                "--return-density, --from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:

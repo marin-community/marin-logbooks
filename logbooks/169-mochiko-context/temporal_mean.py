@@ -57,6 +57,7 @@ from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
+from .repeat_pilots import REPEAT_PILOTS
 from .split_plan import (
     FRACTIONAL_CUT,
     FRACTIONAL_MATCHED,
@@ -169,6 +170,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         or run in RATE_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in PERIODIC_PILOTS.values()
+        or run in REPEAT_PILOTS.values()
     ):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         if steps != [origin + t for t in PILOT_WINDOW]:
