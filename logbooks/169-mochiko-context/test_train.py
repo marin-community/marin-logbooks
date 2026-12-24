@@ -46,7 +46,7 @@ from .opportunity_262 import _flops_per_update
 from .repeat_pilots import ORIGINAL_SEED, REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS, reverse_offsets, reverse_steps
 from .tail import LossMass, audit_mixture, mixture_rows
-from .temporal_mean import DENSITY_PILOTS, GLOBAL_PILOTS, MOVE_PILOTS, TILE_PILOTS
+from .temporal_mean import DENSITY_PILOTS, EVIDENCE_PILOTS, GLOBAL_PILOTS, MOVE_PILOTS, TILE_PILOTS
 from .testing_native import small_model
 
 
@@ -813,6 +813,75 @@ def test_move_mention_rejects_failed_and_unregistered_streams_or_coupled_treatme
             _repeat_config("d1536", "full", move_mention=train.MoveArm.NEAR, **options)
     with pytest.raises(ValueError, match="--move-mention"):
         _repeat_config("d1024", "cut", 262145, move_mention=train.MoveArm.FAR)
+
+
+@pytest.mark.parametrize("size,seed", [("d1024", 262145), ("d1536", 262144), ("d2048", 262144)])
+def test_evidence_training_changes_only_auxiliary_objective_on_matched_stream(size, seed):
+    saves = train.PILOT_WINDOW if size == "d1024" else direct_262.SAVES[size]
+    original = _repeat_config(size, "full", seed, saves=saves)
+    base = original.trainer.trainer
+    assert base.id == repeat_pilot(size, seed, "full")
+    start = train.DIRECT_65K[size][1]
+    for mode in (train.Evidence.CURRENT, train.Evidence.DELAYED):
+        loss = train.EvidenceObjective(mode)
+        run = _repeat_config(size, "full", seed, evidence_loss=loss)
+        trainer = run.trainer.trainer
+        assert trainer.id == EVIDENCE_PILOTS[size, mode]
+        assert trainer.load_checkpoint_path[-1] == base.load_checkpoint_path[-1]
+        assert trainer.seed == base.seed and run.trainer.data_seed == seed
+        assert run.model == original.model and run.optimizer == original.optimizer
+        assert run.data == original.data and run.trainer.auxiliary_loss == loss
+        assert run.model.report_capacity_overflow and not run.trainer.balance_attention_rows
+        assert run.stop_step == start + 64
+        assert trainer.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (8, 16, 32)]
+
+
+def test_evidence_audit_has_fresh_shuffle_ordinary_optimizer_and_no_intermediate_saves():
+    audit = train.EvidenceObjective(train.Evidence.AUDIT)
+    run = _repeat_config("d1024", "full", 262147, saves=(8,), evidence_loss=audit)
+    ordinary = _repeat_config("d1024", "full", 262147, saves=(8,))
+    assert run.model == ordinary.model and run.data == ordinary.data and run.optimizer == ordinary.optimizer
+    assert run.trainer.auxiliary_loss == audit and run.trainer.data_seed == 262147
+    assert run.trainer.trainer.id == "cg169-d1024-262k-x16-8-direct65-inherit-evidence-audit-19475ed3"
+    assert not run.trainer.trainer.checkpointer.keep
+    assert run.stop_step == train.DIRECT_65K["d1024"][1] + 8
+    flags = (
+        "--size d1024 --phase 262k --from-direct-65k --attention inherit --long-weight 16 --evidence-loss audit "
+        "--version 2026.12.23 --wandb-mode offline --data-seed 262147 --updates 8"
+    ).split()
+    result = CliRunner().invoke(train.main, flags, catch_exceptions=False)
+    assert result.exit_code == 0 and f"grug/{run.trainer.trainer.id}@2026.12.23" in result.output
+
+
+def test_evidence_rejects_mismatched_audit_and_treatment_or_other_modifiers():
+    audit = train.EvidenceObjective(train.Evidence.AUDIT)
+    treatment = train.EvidenceObjective(train.Evidence.CURRENT)
+    for size, seed, saves in (
+        ("d1024", 262145, (8,)),
+        ("d1024", 262147, (4, 8)),
+        ("d1024", 262147, (8, 16, 32, 64)),
+        ("d1536", 262147, (8,)),
+    ):
+        with pytest.raises(ValueError, match="--evidence-loss"):
+            _repeat_config(size, "full", seed, saves=saves, evidence_loss=audit)
+    for size, seed in (("d768", 262144), ("d1024", 262144), ("d1024", 262147), ("d2048", 262145)):
+        with pytest.raises(ValueError, match="--evidence-loss"):
+            _repeat_config(size, "full", seed, evidence_loss=treatment)
+    for options in (
+        dict(saves=(8, 16, 64)),
+        dict(continue_after=(32,)),
+        dict(global_attention_lr_multiplier=1.5),
+        dict(full_history_period=2),
+        dict(return_density=train.ReturnArm.RETURN),
+        dict(tile=train.TileArm.FAR),
+        dict(move_mention=train.MoveArm.NEAR),
+        dict(long_pool_min=262144),
+        dict(choice=train.ChoiceObjective(train.Choice.RESTRICTED)),
+    ):
+        with pytest.raises(ValueError, match="--evidence-loss"):
+            _repeat_config("d1536", "full", evidence_loss=treatment, **options)
+    with pytest.raises(ValueError, match="--evidence-loss"):
+        _repeat_config("d1024", "cut", 262145, evidence_loss=treatment)
 
 
 @pytest.mark.parametrize("size,scaled", [("d1024", 1.235), ("d1536", 1.601), ("d2048", 1.962)])

@@ -26,6 +26,7 @@ from .repeat_pilots import REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
 from .temporal_mean import (
     DENSITY_PILOTS,
+    EVIDENCE_PILOTS,
     GLOBAL_PILOTS,
     MOVE_PILOTS,
     POOL_PILOTS,
@@ -229,6 +230,7 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
     "pilots,arms",
     [
         (RATE_PILOTS, ("half", "focus")),
+        (EVIDENCE_PILOTS, ("current", "delayed")),
         (GLOBAL_PILOTS, ("fixed", "scaled")),
         (DENSITY_PILOTS, ("placebo", "return")),
         (PERIODIC_PILOTS, (2, 4)),

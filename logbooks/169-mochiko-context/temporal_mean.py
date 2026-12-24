@@ -102,6 +102,14 @@ GLOBAL_PILOTS = {
     ("d2048", "scaled"): "cg169-d2048-262k-x16-64-direct65-inherit-gattn1p962-gb200-64c1fa74",
     ("d2048", "fixed"): "cg169-d2048-262k-x16-64-direct65-inherit-gattn1p5-gb200-a73f9768",
 }
+EVIDENCE_PILOTS = {
+    ("d1024", "current"): "cg169-d1024-262k-x16-64-direct65-inherit-evidence-current-a9858846",
+    ("d1024", "delayed"): "cg169-d1024-262k-x16-64-direct65-inherit-evidence-delayed-98b0d173",
+    ("d1536", "current"): "cg169-d1536-262k-x16-64-direct65-inherit-evidence-current-949ef9d7",
+    ("d1536", "delayed"): "cg169-d1536-262k-x16-64-direct65-inherit-evidence-delayed-08983bcb",
+    ("d2048", "current"): "cg169-d2048-262k-x16-64-direct65-inherit-evidence-current-gb200-93eedfab",
+    ("d2048", "delayed"): "cg169-d2048-262k-x16-64-direct65-inherit-evidence-delayed-gb200-b4fd7bbf",
+}
 POOL_PILOTS = {
     "d768": "cg169-d768-262k-x16-64-direct65-inherit-pool262144-5658b885",
     "d1024": "cg169-d1024-262k-x16-64-direct65-inherit-pool262144-13143d37",
@@ -183,6 +191,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         run == POOL_PILOTS.get(pilot[1])
         or run in RATE_PILOTS.values()
         or run in GLOBAL_PILOTS.values()
+        or run in EVIDENCE_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in MOVE_PILOTS.values()
         or run in TILE_PILOTS.values()
