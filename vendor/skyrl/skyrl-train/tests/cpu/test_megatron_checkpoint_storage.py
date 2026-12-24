@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from datetime import timedelta
 from pathlib import Path
 import pickle
@@ -12,11 +13,12 @@ import torch
 import torch.distributed as dist
 from torch.distributed import checkpoint
 from torch.distributed.checkpoint import DefaultLoadPlanner, DefaultSavePlanner, FileSystemReader, FileSystemWriter
+from torch.distributed.checkpoint.filesystem import DEFAULT_SUFFIX
 from torch.distributed.checkpoint.metadata import MetadataIndex
 from torch.distributed._shard.sharded_tensor import Shard, init_from_local_shards
 import torch.multiprocessing as mp
 
-from skyrl_train.io.checkpoint_reader import RecordCheckpointReader
+from skyrl_train.io.checkpoint_reader import RecordCheckpointReader, ReusableCheckpointShardStreams
 from skyrl_train.distributed.megatron.checkpoint_metadata import remote_checkpoint_metadata
 from skyrl_train.distributed.megatron.checkpoint_writer import StagedMasterWeightsWriter
 
@@ -41,6 +43,19 @@ def load_checkpoint(path: Path, state: dict) -> None:
         planner=DefaultLoadPlanner(flatten_state_dict=False, flatten_sharded_tensors=False),
         no_dist=True,
     )
+
+
+class OneOpenPerShard(LocalFileSystem):
+    def __init__(self):
+        super().__init__(skip_instance_cache=True)
+        self.opened_shards = set()
+
+    def _open(self, path, mode="rb", **kwargs):
+        if Path(path).suffix == DEFAULT_SUFFIX:
+            if path in self.opened_shards:
+                raise OSError("Checkpoint shard was opened again during the same restore")
+            self.opened_shards.add(path)
+        return super()._open(path, mode, **kwargs)
 
 
 @pytest.mark.parametrize("fits_in_buffer", [False, True])
@@ -155,7 +170,17 @@ def test_checkpoint_shares_master_records_and_restores_training_and_model_only(t
     model_only = {
         key: torch.empty_like(state[key]) for key in (MODEL_KEY, "decoder.layers.mlp.router.bias", "frozen.weight")
     }
-    load_checkpoint(compact_path, model_only)
+    reader = RecordCheckpointReader(str(compact_path))
+    with ExitStack() as streams:
+        filesystem = ReusableCheckpointShardStreams(streams)
+        filesystem.fs = OneOpenPerShard()
+        reader.fs = filesystem
+        checkpoint.load(
+            model_only,
+            storage_reader=reader,
+            planner=DefaultLoadPlanner(flatten_state_dict=False, flatten_sharded_tensors=False),
+            no_dist=True,
+        )
     for key, expected in model_only.items():
         torch.testing.assert_close(expected, state[key], rtol=0, atol=0)
 
@@ -283,3 +308,27 @@ def test_checkpoint_metadata_restricts_optimizer_classes_to_the_restore_scope(tm
     assert common_file.read_bytes() == source_bytes
     with pytest.raises(pickle.UnpicklingError):
         torch.load(common_file, weights_only=True)
+
+
+def test_restore_closes_reused_and_interleaved_shards_on_error(tmp_path: Path):
+    first = tmp_path / "first.distcp"
+    second = tmp_path / "second.distcp"
+    metadata = tmp_path / ".metadata"
+    first.write_bytes(b"first shard")
+    second.write_bytes(b"another shard")
+    metadata.write_bytes(b"metadata")
+    with pytest.raises(OSError, match="aborted restore"), ExitStack() as stack:
+        files = ReusableCheckpointShardStreams(stack)
+        files.fs = OneOpenPerShard(skip_instance_cache=True)
+        with files.create_stream(first, "rb") as a:
+            a.seek(6)
+            assert a.read() == b"shard"
+        with files.create_stream(second, "rb") as b:
+            assert b.read(7) == b"another"
+        with files.create_stream(metadata, "rb") as m:
+            assert m.read() == b"metadata"
+        assert m.closed
+        with files.create_stream(first, "rb") as again:
+            assert again.read(5) == b"first"
+            raise OSError("aborted restore")
+    assert a.closed and b.closed and again.closed
