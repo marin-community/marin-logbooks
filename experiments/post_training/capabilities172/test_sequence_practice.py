@@ -64,7 +64,7 @@ def test_paired_examples_preserve_history_and_solve_rendered_operations():
 
 def test_recall_and_restated_change_only_the_same_slots_and_preserve_the_validation_panel(tmp_path):
     panels = []
-    for arm in ("format", "recall", "restated"):
+    for arm in ("format", "recall", "restated", "review", "guided"):
         path = tmp_path / arm
         materialize.build_data(arm, False, str(path))
         panels.append(list(audit.read_tasks(path / "train.parquet").values()))
@@ -75,11 +75,16 @@ def test_recall_and_restated_change_only_the_same_slots_and_preserve_the_validat
 
     sources = Counter()
     replaced = Counter()
-    for slot, (base, recall, restated) in enumerate(zip(*panels, strict=True)):
+    for slot, (base, recall, restated, review, guided) in enumerate(zip(*panels, strict=True)):
         if recall == base:
-            assert restated == base
+            assert restated == review == guided == base
             continue
-        assert recall.answer == restated.answer
+        assert recall.answer == restated.answer == review.answer == guided.answer
+        assert recall.prompt == review.prompt[:-2] == guided.prompt[:-2]
+        assert review.prompt[-2] == guided.prompt[-2]
+        assert review.prompt[-2][0] == "assistant"
+        assert review.prompt[-1][0] == guided.prompt[-1][0] == "user"
+        assert review.prompt[-1] != guided.prompt[-1]
         assert recall.domain == restated.domain
         assert recall.task_id.rsplit("-", 1)[0] == restated.task_id.rsplit("-", 1)[0]
         assert recall.prompt[:-1] == restated.prompt[:-1]

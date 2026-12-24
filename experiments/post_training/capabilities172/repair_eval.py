@@ -152,6 +152,11 @@ def summarize(first: list[Draft], rows: dict) -> dict:
 @click.argument("directory", type=click.Path(path_type=Path))
 @click.option("--first-directory", required=True, type=click.Path(path_type=Path, exists=True, file_okay=False))
 @click.option("--first-endpoint", required=True)
+@click.option(
+    "--first-receipt",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    help="Check initial replies against this export when replaying drafts from another assistant.",
+)
 @click.option("--endpoint", required=True)
 @click.option("--receipt", type=click.Path(path_type=Path, exists=True, dir_okay=False))
 @click.option("--workers", type=click.IntRange(1, 96), default=48)
@@ -160,16 +165,18 @@ def main(
     directory: Path,
     first_directory: Path,
     first_endpoint: str,
+    first_receipt: Path | None,
     endpoint: str,
     receipt: Path | None,
     workers: int,
     mode: str,
 ) -> None:
-    """Bind the previous draft and the revising assistant to the same checkpoint."""
+    """Verify the drafts separately when a different policy provides them."""
     binding = evaluation.model(receipt)
+    original = evaluation.model(first_receipt) if first_receipt else binding
     source = price_eval.panel("dev")
     prior = client.load_rows(
-        first_directory / f"{source.name}.jsonl", source.tasks, binding, source.budget, first_endpoint
+        first_directory / f"{source.name}.jsonl", source.tasks, original, source.budget, first_endpoint
     )
     if len(prior) != len(source.tasks):
         raise ValueError("The source price panel is incomplete")

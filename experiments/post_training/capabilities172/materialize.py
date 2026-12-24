@@ -32,6 +32,7 @@ from experiments.post_training.capabilities172 import (
     operands,
     practice,
     record_practice,
+    revision_practice,
     sequence_practice,
     stretch,
     study,
@@ -62,6 +63,8 @@ class PracticeArm:
         "switch",
         "recall",
         "restated",
+        "review",
+        "guided",
         "line",
         "file",
     ]
@@ -85,6 +88,8 @@ ARMS = {
     "allow": PracticeArm("permission", 172002, 20261223),
     "formatrep": PracticeArm("mixed", 172, 20261020, outputs="varied"),
     "recall": PracticeArm("recall", 172002, 20261223, outputs="varied"),
+    "review": PracticeArm("review", 172002, 20261223, outputs="varied"),
+    "guided": PracticeArm("guided", 172002, 20261223, outputs="varied"),
     "restated": PracticeArm("restated", 172002, 20261223, outputs="varied"),
     "line": PracticeArm("line", 172002, 20261223, outputs="varied"),
     "file": PracticeArm("file", 172002, 20261223, outputs="varied"),
@@ -348,9 +353,12 @@ def _replace_format_slots(
                 document = record_practice.example(seed, block, i, record_practice.Scope[arm.upper()])
                 request = ({"role": "user", "content": document.question},)
                 tasks[position] = _graded_task(document, arm, seed, request, document.expected)
+                continue
+            if arm in ("review", "guided"):
+                revision = revision_practice.example(seed, block, i, revision_practice.Treatment(arm))
             else:
                 revision = sequence_practice.example(seed, block, i, sequence_practice.Treatment(arm))
-                tasks[position] = _graded_task(revision, arm, seed, revision.messages, revision.expected)
+            tasks[position] = _graded_task(revision, arm, seed, revision.messages, revision.expected)
 
 
 def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
@@ -420,7 +428,7 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
         for domain in core_tasks.DOMAINS:
             slots = edit_slots[domain, operands.Rule.UPDATE]
             tasks_by_case.update(_interleave_edits(schedule, slots, tasks_by_case))
-    if schedule in ("line", "file", "recall", "restated"):
+    if schedule in ("line", "file", "recall", "restated", "review", "guided"):
         _replace_format_slots(ordered, tasks_by_case, treatment)
     if schedule in ("spread", "late"):
         for slots in edit_slots.values():

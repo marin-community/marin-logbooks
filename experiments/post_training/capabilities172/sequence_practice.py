@@ -34,6 +34,20 @@ _STORIES = (
 
 def example(seed: int, block: int, index: int, treatment: Treatment) -> Example:
     """Build one of 16 matched groups in a 32-block training set."""
+    return with_foils(seed, block, index, treatment).example
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """A revision and the two totals from selecting a single superseded source."""
+
+    example: Example
+    wrong_a: str
+    wrong_b: str
+
+
+def with_foils(seed: int, block: int, index: int, treatment: Treatment) -> Outcome:
+    """Derive all three results from one draw of the same history."""
     if block not in range(32) or index not in range(16):
         raise ValueError("Expected a block in 0..31 and index in 0..15")
     rng = random.Random(f"sequence-practice-v1:{seed}:{block}:{index}")
@@ -86,7 +100,7 @@ def example(seed: int, block: int, index: int, treatment: Treatment) -> Example:
             f"The {source_a} number of {a_name} was {selected_a}. "
             f"The {source_b} number of {b_name} was {selected_b}. " + final
         )
-    return Example(
+    problem = Example(
         case_id=f"sequence-{seed}-{block:02d}-{index:02d}",
         domain=f"sequence_{domain}",
         messages=(
@@ -97,4 +111,11 @@ def example(seed: int, block: int, index: int, treatment: Treatment) -> Example:
             {"role": "user", "content": final},
         ),
         expected=str(final_a * final_b + fixed),
+    )
+    other_a = first_a if use_current_a else current_a
+    other_b = first_b if use_current_b else current_b
+    return Outcome(
+        example=problem,
+        wrong_a=str((other_a + sign_a * amount_a) * final_b + fixed),
+        wrong_b=str(final_a * (other_b + sign_b * amount_b) + fixed),
     )

@@ -2527,3 +2527,16 @@ All 576 replies per assistant stopped and had the expected keys, types and manif
 ### Training update
 
 Switch evaluation at step 12 ran from 23:43:51 UTC to 00:04:24 UTC. It took 1,233 seconds, and the last vLLM request finished after about 23 seconds. The initial evaluation took 1,245 seconds. The same lag repeated on an updated checkpoint.
+
+## 2026-12-24 Can an assistant learn to find a stale input after a generic request to check its work?
+
+The rate reminder rescued nearly every directly stated estimate on Format. On a generic retry, it repaired 77/139 and damaged 22/77. The release did better even when the starting drafts were identical. Can the assistant learn to recheck both sources on its own?
+
+Run two fresh 25-update policies from the release. Each uses the same 400 training slots as [Recall](#2026-12-23-can-practice-retrieving-earlier-values-protect-later-revisions). Each starts with the identical five messages and target as Recall. Append an assistant draft and a request to check it. Of the 16 revisions per update, eight drafts are correct, four pick the wrong history for the first input and four for the second. No request identifies the wrong field or tells the assistant whether its answer was right.
+
+* **Review** asks for a check and a correction if needed.
+* **Guided** appends one of two sentences directing attention to the source of each input. The two versions keep drafts, targets, slots, training seed and the other 2,800 groups identical.
+
+The primary test is a generic retry on Format’s fixed 216 stated-count drafts, requiring all three opening prices per booking. Compare Review against Guided and then against Recall and Format. If supplying a cue during training masks the need to recover the history unprompted, Review should do better without a targeted cue. Separate repaired errors and damage to correct records. Use paired intervals over whole bookings within family. Check the relative count, targeted rate cue, initial edits on new stories, reviewer overrides, IFEval, program delivery and token cost. No model trains on estimates or on the wording of the evaluation reminders. Prior results on this development set motivate the experiment. Require confirmation for any winning intervention.
+
+The [generator](../../experiments/post_training/capabilities172/revision_practice.py) and [replay tests](../../experiments/post_training/capabilities172/test_revision_practice.py) recompute every draft in all 512 examples, including source and sign combinations. The first 3,200 histories used 668,370 prompt tokens in Review and 674,170 in Guided before replication. With the release tokenizer, the longest new histories used 209 and 224 tokens. The original Recall and Restated generators gave identical hashes before and after extracting the two alternative answers. Six focused tests passed, with the existing pytest warning about the asyncio configuration. A preview verified 1,728 continuations of Format’s drafts by a different assistant. Use `repair_eval --first-receipt` to bind those drafts to their source.
