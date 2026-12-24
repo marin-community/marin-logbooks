@@ -2440,3 +2440,23 @@ Run `contraction --panel cross --origin 512 --target 1024` and at 1,833, with ov
 **Endpoint mechanism.** On 159 the D2048 global blend reduces the benefit of the true distant prefix by .000402 [.000075,.000722] compared with ordinary averaging. Changing the target to the earlier continuation passed the CPU checks for both tokenizers across all 351 documents. All 351 target hashes are unique and disjoint from the original target hashes.
 
 **Attention cues.** Both treatments saw 79,865 targets across 664 rows with no expert drops in 64 steps. Their respective sampled retrieval accuracies against their own labels were 82.82% and 77.64%. The true position had 61.89% next-token agreement, shifted .75% and the first random negative 1.47%. Training took 813.31 s and 818.46 s. Transfer to ordinary text is the test.
+
+### 2026-12-24 19:44 UTC - The D1024 speedup repeats with smaller savings
+
+Both fresh shuffles passed the [registered test](https://github.com/marin-community/marin-logbooks/blob/590b78ff758a441a5026f76845489afd75a317ce/logbooks/169-mochiko-context/notebook.md#2026-12-24-1620-utc---a-two-panel-d1024-speedup-and-a-repeat-test) on both panels with a 65K cut every seventh update. Across seeds 262145 and 262146 the elapsed ratio is 1.054×, vs 1.091× predicted, and 1.018× including the fixed 65K parent time for each run. The ratio uses sums of paired durations through the last save. Training full took 5,368.171 s vs 5,091.159 s. This excludes search and evaluation.
+
+| New shuffle | 159 full / G64 change | 192 full / G64 change | Pass fractions on 159 / 192 | 262K speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Forecast | +.000204 / −.000140 | +.000156 / −.000070 | .923 / .986 on original | 1.091× |
+| 262145 | +.000248 / −.000172 | +.000205 / −.000008 | .702 / .961 | 1.061× |
+| 262146 | +.000190 / −.000216 | +.000140 / −.000201 | .916 / .910 | 1.048× |
+
+The alternative loses a little on both metrics at both repeats. Paired pass fractions on each panel resample documents from the same training shuffle. Three shuffles at a single width give little evidence about speed or quality at other widths.
+
+**Do different quantities scale with different exposure?** Test whether short losses depend on all updates while G64 depends on training pairs separated by at least 65,536 tokens. For a cut one batch in k, the effective number of full updates through u is u − (1−r) ceil(u/k). On an intact row r is zero when cut into four 65K chunks, approximately 2/9 for two 128K chunks and one for full training. Packing may change r. Use the mean log2 of cumulative exposure across the four saves in each weight mean.
+
+Fit ordinary donor slopes from 7% of the 262K budget to the end. For 4K, 16K and 64K divide each change by initial 64K BPB, then by the change in log2 updates. For G64 use absolute BPB per doubling of distant exposure. Average slopes over strictly smaller widths. Fit on books and code separately from 159 after excluding the overlapping project. Apply on the separate 192 from each recipient's ordinary 7% anchor, or its staged anchor for staged. Derive full BPB by subtracting G64. Compare the endpoint with holding the anchor and with transferring the absolute change at the same budget fraction. Compare recipe effects against zero independently.
+
+Use `exposure_clock --recipient d2048` and `--pilot` (256) before `--verify direct`, adding `staged`, `cut4`, `half4` or `cutK` as measured. Repeat at D1024 and D1536 on the terminal horizon. Forecast success requires full and G64 within .0005 and better than holding. An alternative must also beat zero on maximum effect error across these two quantities. The pilot shares three ordinary saves with the anchor. The terminal windows are disjoint. Direct and previously measured cut arms are retrospective. Six tests, scoped lint and Pyrefly passed. In checking independent resampling, the point prediction error was zero on a synthetic comparison while the interval included sampling variance as expected from independent book draws.
+
+**Convergence forecast.** Estimated [retention per doubling](https://github.com/marin-community/marin-logbooks/blob/590b78ff758a441a5026f76845489afd75a317ce/logbooks/169-mochiko-context/notebook.md#2026-12-24-1939-utc---do-the-two-handoffs-converge) is .797 [.645,.992] and .825 [.581,.982]. At 1,024 forecast .469930 / .018409 and .459395 / .015133. At 1,833 forecast .468871 / .018995 and .458630 / .015583. SHA-256 starts `d333dc972187b5ee`, `22620fe38cd50654`, `f6010980e7386fd3` and `662ed43770058c90`. Controls match earlier forecasts exactly within each source. Averaging before vs after arithmetic gives up to 1.12e−16 difference on pooled estimates.
