@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import dataclasses
+from contextlib import closing
 
 import equinox as eqx
 import jax
@@ -18,14 +19,14 @@ from levanter.testing.devices import use_cpu_devices
 from marin.execution.lazy import StepContext
 
 from experiments.grug.moe_hero_ep.model import Transformer, _global_query_scale
-from experiments.grug.moe_hero_ep.train import build_train_dataset
+from experiments.grug.moe_hero_ep.train import build_train_dataset, build_train_loader
 
 from . import direct_262, train
-from .chunk_boundary import split_history
+from .chunk_boundary import PERIODIC_PILOTS, split_history
 from .testing_native import small_model
 
 
-def _pilot(size, history, *, saves=None, after=()):
+def _pilot(size, history, *, saves=None, after=(), period=None):
     saves = saves or direct_262.SAVES[size]
     step = train.pilot(
         size,
@@ -37,6 +38,7 @@ def _pilot(size, history, *, saves=None, after=()):
         from_direct_65k=True,
         attention=train.Attention.INHERIT,
         history=history,
+        full_history_period=period,
         accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
         version="2026.12.23",
         wandb_mode="offline",
@@ -95,25 +97,40 @@ def test_mask_bounds_on_real_width_preserve_every_shifted_target_and_loss_weight
     np.testing.assert_array_equal(scale[~valid], 1)
 
 
-def _rows(config, step):
-    length = config.model.max_seq_len
-    samples = ListAsyncDataset([{"input_ids": np.full(length, i, np.int32)} for i in range(1, 12)])
-    dataset = CausalLmDataset(samples, Axis("position", length), eos_id=0)
+def _mixture(config, length, *, packed=False):
+    def source(start):
+        samples = [{"input_ids": np.full(length, i, np.int32)} for i in range(start, start + 11)]
+        if packed:
+            for row in samples:
+                row["input_ids"][5] = 0
+        dataset = CausalLmDataset(ListAsyncDataset(samples), Axis("position", length), eos_id=0)
+        return DirectDatasetComponent(datasets={"train": dataset})
+
+    components = {"docs": source(1)}
+    if packed:
+        components["code"] = source(20)
     data = dataclasses.replace(
         config.data,
         tokenizer="passthrough",
         vocab_size=64,
-        components={"docs": DirectDatasetComponent(datasets={"train": dataset})},
-        train_weights=[(0, {"docs": 1.0})],
+        components=components,
+        train_weights=[(0, {key: 1.0 for key in components})],
         mixture_block_size=8,
         shuffle=True,
         experiment_budget=None,
         target_budget=None,
     )
+    if packed:
+        data = dataclasses.replace(data, history_width=length // 4)
     schedule = config.trainer.trainer.batch_schedule
-    mixture = build_train_dataset(
+    return build_train_dataset(
         data, max_seq_len=length, batch_schedule=schedule, key=jax.random.PRNGKey(config.trainer.data_seed)
     )
+
+
+def _rows(config, step):
+    mixture = _mixture(config, config.model.max_seq_len)
+    schedule = config.trainer.trainer.batch_schedule
     offset = schedule.global_data_offset_by_step(step)
     return mixture.as_sync_dataset().get_batch(range(offset, offset + 3))
 
@@ -122,6 +139,67 @@ def _ids(row: GrugLmExample) -> jax.Array:
     segments = row.attn_mask.segment_ids
     assert segments is not None
     return segments[0]
+
+
+@pytest.mark.parametrize("size,period", PERIODIC_PILOTS)
+def test_periodic_recipe_keeps_direct_parent_and_ordinary_schedule(size, period):
+    step, trial = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64), period=period)
+    control, ordinary = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64))
+    assert step.name == f"grug/{PERIODIC_PILOTS[size, period]}"
+    assert [dep.adopt_source for dep in step.deps] == [dep.adopt_source for dep in control.deps]
+    assert trial.trainer.trainer.load_checkpoint_path[-1] == ordinary.trainer.trainer.load_checkpoint_path[-1]
+    assert trial.model == ordinary.model and trial.optimizer == ordinary.optimizer
+    assert trial.stop_step == ordinary.stop_step
+    assert trial.trainer.data_seed == ordinary.trainer.data_seed
+    assert not trial.trainer.balance_attention_rows
+    assert trial.trainer.trainer.batch_schedule.segments == ordinary.trainer.trainer.batch_schedule.segments
+    for field in dataclasses.fields(ordinary.data):
+        assert getattr(trial.data, field.name) == getattr(ordinary.data, field.name)
+
+
+@pytest.mark.parametrize("period", [2, 4])
+def test_periodic_history_follows_absolute_mixture_slots_across_fetches_and_restart(period):
+    # d1536 hands off at an odd step. Global update numbers would shift the treatment by one.
+    _, trial = _pilot("d1536", train.History.DOCUMENT, saves=(8, 16, 32, 64), period=period)
+    _, control = _pilot("d1536", train.History.CHUNKS_65K)
+    mix, short = (_mixture(c, 16, packed=True) for c in (trial, control))
+    start = trial.trainer.trainer.batch_schedule.global_data_offset_by_step(trial.stop_step - 64)
+    # Interleave arbitrary rank slices, out-of-order fetches and duplicate slots
+    # across all updates, including both ends of the 16-row full batches.
+    offsets = [16 * i + j for i in range(64) for j in (0, 15)] + list(range(48, 64)) + [47, 48]
+    indices = [start + i for i in np.random.default_rng(0).permutation(offsets)]
+    mixed = mix.as_sync_dataset().get_batch(indices)
+    cut = short.as_sync_dataset().get_batch(indices)
+    for idx, actual, expected in zip(indices, mixed, cut, strict=True):
+        np.testing.assert_array_equal(actual.tokens, expected.tokens)
+        np.testing.assert_array_equal(actual.loss_weight, expected.loss_weight)
+        full = (idx - start) % (period * 16) >= (period - 1) * 16
+        if full:
+            np.testing.assert_array_equal(_ids(actual), np.arange(16) >= 6)
+        else:
+            np.testing.assert_array_equal(_ids(actual), _ids(expected))
+
+    replay = _mixture(trial, 16, packed=True)
+    restarted = replay.as_sync_dataset()
+    for i in (16 * 32, 16 * 36 - 1, 16 * 64 - 1):
+        resumed = restarted[start + i]
+        original = mixed[indices.index(start + i)]
+        np.testing.assert_array_equal(resumed.tokens, original.tokens)
+        np.testing.assert_array_equal(resumed.loss_weight, original.loss_weight)
+        np.testing.assert_array_equal(_ids(resumed), _ids(original))
+
+    # Resume through Grug's actual prefetch path across a cut/full/cut transition.
+    loader = build_train_loader(replay, batch_schedule=trial.trainer.trainer.batch_schedule, mesh=compact_grug_mesh())
+    with closing(loader.iter_from_step(trial.stop_step - 5)) as batches:
+        for i in range(59, 64):
+            batch = next(batches)
+            expected_ids = _ids(mixed[indices.index(start + i * 16)])
+            np.testing.assert_array_equal(_ids(batch), np.broadcast_to(expected_ids, (16, 16)))
+
+
+def test_periodic_schedule_rejects_cross_segment_continuation():
+    with pytest.raises(ValueError, match="full-history-period"):
+        _pilot("d768", train.History.DOCUMENT, saves=(8, 16, 32, 64), after=(32,), period=2)
 
 
 def test_resumed_rows_match_uninterrupted_mixture_on_both_arms():

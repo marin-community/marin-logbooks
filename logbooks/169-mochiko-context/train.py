@@ -23,6 +23,9 @@ Use --attention inherit and --long-weight 16 to retain that recipe across widths
 On that direct-parent recipe, add --history chunks65k to reset each training row's
 history at inputs 65536, 131072 and 196608 as well as the normal document starts.
 Keep the 262K packing, labels, weights and schedule. Evaluate both arms with full history.
+For 64 updates with saves at 8, 16, 32 and 64, use --full-history-period 2 or 4
+to keep full document histories every second or fourth 16-row batch, starting
+at update 2 or 4 respectively. All intervening batches use the 65K boundaries.
 Alternatively add --long-pool-min 262144 to fill eligible long slots with documents
 over 262,144 tokens. The mixture still splits at 65,536. Add --pool-report to check
 the supply of complete training rows before launching.
@@ -168,7 +171,7 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, HistoryDirection
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
-from .chunk_boundary import with_chunk_boundaries
+from .chunk_boundary import PERIODIC_BATCH, with_chunk_boundaries
 from .cooldown import Cooldown
 from .curriculum import SWAP_FRACTION, SWAP_SEED, Curriculum, Order, with_curriculum
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
@@ -462,6 +465,7 @@ def pilot(
     return_density: ReturnArm | None = None,
     intact: IntactRows | None = None,
     history: History = History.DOCUMENT,
+    full_history_period: int | None = None,
     lr_multiplier: float = 1.0,
     expert_bank_lr_multiplier: float = 1.0,
     global_attention_lr_multiplier: float = 1.0,
@@ -862,6 +866,24 @@ def pilot(
             )
         suffix += f"-density-{return_density}"
         variant = (*variant, "return_density", return_density, DENSITY_RECIPE)
+    if full_history_period is not None:
+        if (
+            full_history_period not in (2, 4)
+            or not from_direct_65k
+            or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
+            or rows != PERIODIC_BATCH
+            or history != History.DOCUMENT
+            or return_density is not None
+            or long_pool_min is not None
+            or continue_after
+            or (*sorted(at_update), updates) != PILOT_WINDOW
+        ):
+            raise ValueError(
+                "--full-history-period 2 or 4 requires the direct 65K parent, standard document sampling, "
+                "16 rows per update and saves at 8, 16, 32 and 64. Use GB200 at d2048 and H100 elsewhere."
+            )
+        suffix += f"-period{full_history_period}"
+        variant = (*variant, "full_history_period", full_history_period, rows, LCE_65K.seq_len)
     if history == History.ROW:
         if (
             phase != "65k"
@@ -874,7 +896,13 @@ def pilot(
             raise ValueError("Whole-row history requires regular 65K sampling and loss")
         suffix += "-row"
         variant = (*variant, "history", history)
-    elif history == History.CHUNKS_65K or delayed or pool_262k or return_density is not None:
+    elif (
+        history == History.CHUNKS_65K
+        or delayed
+        or pool_262k
+        or return_density is not None
+        or full_history_period is not None
+    ):
         if (
             (not from_direct_65k and not delayed)
             or attention != Attention.INHERIT
@@ -891,8 +919,8 @@ def pilot(
             or step_diagnostic
         ):
             raise ValueError(
-                "--history chunks65k, --long-pool-min at 262K, --return-density, --from-matched-65k "
-                "and --from-fractional-65k require "
+                "--history chunks65k, --full-history-period, --long-pool-min at 262K, --return-density, "
+                "--from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:
@@ -1026,10 +1054,10 @@ def pilot(
             data = with_curriculum(data, curriculum)
         elif history == History.ROW:
             data = dataclasses.replace(data, block_cross_document_attention=False)
-        elif history == History.CHUNKS_65K:
+        elif history == History.CHUNKS_65K or full_history_period is not None:
             if execution.balance_attention_rows:
                 raise ValueError("Attention-based row balancing would change the order of masked rows")
-            data = with_chunk_boundaries(data, width=LCE_65K.seq_len)
+            data = with_chunk_boundaries(data, width=LCE_65K.seq_len, full_history_period=full_history_period)
         elif intact is not None:
             data = with_intact_rows(data, intact)
         elif long_pool_min is not None:
@@ -1302,6 +1330,11 @@ def pilot(
     help="Audit N initial mixture rows on CPU with --tail-factor, --prefix-factor or --relabel, then exit.",
 )
 @click.option("--history", type=click.Choice([h.value for h in History]), default=History.DOCUMENT.value)
+@click.option(
+    "--full-history-period",
+    type=click.Choice((2, 4)),
+    help="Use full history every kth 16-row update and fixed 65K chunks otherwise. Direct 262K pilots only.",
+)
 @click.option("--intact-plan", nargs=2, help="Private slot archive URI and SHA-256 for same-cell intact replacements.")
 @click.option("--intact-source", nargs=2, help="Alternate intact source URI and SHA-256 for the same planned slots.")
 @click.option("--code-weight", type=float, default=1.0, help="Relative weight of code and software clusters.")
@@ -1331,6 +1364,7 @@ def main(
     long_pool_min: int | None,
     return_density: str | None,
     history: str,
+    full_history_period: int | None,
     intact_plan: tuple[str, str] | None,
     intact_source: tuple[str, str] | None,
     pool_report: bool,
@@ -1409,6 +1443,7 @@ def main(
         return_density=ReturnArm(return_density) if return_density else None,
         intact=intact,
         history=History(history),
+        full_history_period=full_history_period,
         lr_multiplier=lr_multiplier,
         expert_bank_lr_multiplier=expert_bank_lr_multiplier,
         global_attention_lr_multiplier=global_attention_lr_multiplier,

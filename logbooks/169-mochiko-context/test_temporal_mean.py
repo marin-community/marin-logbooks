@@ -15,7 +15,7 @@ from levanter.testing.devices import use_cpu_devices
 from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .analysis import read_scores
-from .chunk_boundary import CUT_PILOTS
+from .chunk_boundary import CUT_PILOTS, PERIODIC_PILOTS
 from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .interpolate import Endpoint
 from .matched_continuation import MATCHED_PILOTS
@@ -215,7 +215,10 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
 
 
 @pytest.mark.parametrize("size,start", [("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
-@pytest.mark.parametrize("pilots,arms", [(RATE_PILOTS, ("half", "focus")), (DENSITY_PILOTS, ("placebo", "return"))])
+@pytest.mark.parametrize(
+    "pilots,arms",
+    [(RATE_PILOTS, ("half", "focus")), (DENSITY_PILOTS, ("placebo", "return")), (PERIODIC_PILOTS, (2, 4))],
+)
 def test_pilot_mean_cannot_mix_arms_with_identical_step_numbers(size, start, pilots, arms):
     steps = [start + t for t in (8, 16, 32, 64)]
     control, treatment = [parse_args(_long_args(size, pilots[size, arm], steps)) for arm in arms]
