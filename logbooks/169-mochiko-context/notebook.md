@@ -340,3 +340,25 @@ Run `train --phase 262k --long-weight 16 --from-direct-65k --attention inherit -
 Use `direct_262 --root scratch/scores --corpus /tmp/m169-longbooks262-v1.jsonl.gz --recipient d1024 --origin 0`. Repeat at origin 8 after measuring only through 8. For d1536 use 0 and 16, for d2048 use 0 and 32. For staged at d2048 use `--recipient staged --origin 128`. Add `--verify` with the requested endpoints only after recording the forecasts. The steps comparator uses every donor supporting the target. For the direct d2048 pilot the same-width staged changes give one additional comparator. The staged forecast uses smaller direct donors and no direct d2048 outcomes. All direct runs share inherited attention. This removes the staged donor mismatch in the original transfer, though their smaller optimizer differences and pretraining and data reuse still matter.
 
 The 65K parent and 262K scores must specify identical attention settings on these prompts. The absolute step is insufficient to identify a parent at d2048. Check artifact names and revisions, target hashes and prompts before estimation. Error intervals resample the same books for all comparisons. Maximum absolute error is computed across the five metrics within each draw. Two synthetic transfer tests passed, covering a same-step parent mix-up, untranslated offsets, and held-out verification. The full training file passed 77 tests.
+
+### 2026-12-24 03:26 UTC - A narrow stop at 1792 and a clean MRCR replication
+
+**Stop.** The [early 1792 prediction](https://github.com/marin-community/marin-logbooks/blob/0798146bdeff3a5e430785fe8cbf512116b079e6/logbooks/169-mochiko-context/notebook.md#2026-12-24-0120-utc---predict-a-stop-and-distinguish-the-experiment-cost) passed both point checks against 2048 on d1536. Run `long_stop --recipient d1536 --endpoint 2048 --verify`. Differences are early minus late.
+
+| Panel | Δ4K | Δfull | ΔG4 | Earliest passing save | Fraction of paired resamples passing at 1792 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 79 | −.000418 | +.000075 | −.000493 | 1792 | 44.7% |
+| 238 | −.000094 | +.000156 | −.000250 | 1664 | 79.5% |
+
+The gain limit of −.000500 is barely met on 79. Its paired interval is [−.001191,+.000181]. The measured training path took 12,349 s and 108.24 H100 hours to 1792, 14,037 s and 123.24 hours to 2048. Elapsed speedup is 1.137× vs 1.138× predicted and 1.143× by tokens or FLOPs. The 1,688 s difference corresponds to 15.00 H100 hours. We paid for the later training to check the forecast.
+
+**Rolling prediction.** At 2048 we measured .595470/.561747/.033723 on 79 and .570708/.530980/.039727 on 238. The maximum errors from 768 at 2048 were .000735/.000908 and those from 1280 were .000422/.000141. Both matched the frozen outputs. Run `long_transfer --recipient d1536 --extended-d1024 --origin 2048` with the same files for the next forecast. SHA-256 `14dbbdbe19de2da2a1d47a4c09709ead7ec464f4158bababe161ce0e01dc85b9`. Before scoring 2304 and 2560, the blend predicts .594962/.561240/.033722 and .594537/.560899/.033637 on 79, .570515/.530670/.039845 and .570318/.530366/.039952 on 238. Keep the 768-origin stop test.
+
+**OpenAI MRCR.** On the 108 new examples at 262K, inherited extension at update 128 improved teacher-forced answer PPL 1.04348 → 1.04038. The same answer conditioned on 4K regressed 4.0021 → 4.0286. Full BPB fell .012734 → .011845, Δ−.000888 [−.001321,−.000457]. The 4K loss rose .001972 [.001391,.002540]. That explains 69% of +.002860 in G4. Paired recovery change +.000602 [−.001194,+.002404]. At evidence distances ≥131,072 the full change is −.000123 [−.000672,+.000436]. Qwen3.5-2B-Base has higher G4 (.465742 vs .405060), worse full (.028671 vs .011845) and worse 4K (.494413 vs .416905). No inference about free generation follows. Use `mrcr_effect` with the repl262 results for d2048-65ih, d2048-262x16ih-u128 and q2b. The four tests passed after adding the paired 4K interval. Next check whether the frozen 62% interpolation helps protect 4K on this task.
+
+**Independent repository test.** Found 96 eligible code targets in 140 archives. Each 65K history equals the corresponding 64K view in the 262K panel, with the same shorter prompts, UID and continuation. No shared UID, full prompt or exact target across the 16 exclusion panels per the paired generation check. No claim of pretraining disjointness.
+
+| Corpus | SHA-256 raw | SHA-256 compressed |
+| --- | --- | --- |
+| `s3://marin-us-east-02a/marin/experiments/cg169/corpus/fresh65-7ebabde0.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Ffresh65-7ebabde0.jsonl.gz)) | `7ebabde074f5e2570af09c6dce996212de6e7ccd0b8b1feb24e9a434b0fe603f` | `a1d95eb8485bbd8437bb4033a9596b14893b706d71de7c2ac79dba96b171ea0d` |
+| `s3://marin-us-east-02a/marin/experiments/cg169/corpus/fresh262-0fcffc4b.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Ffresh262-0fcffc4b.jsonl.gz)) | `0fcffc4b54d056332abbf236fec425e372844ae25dfecacfdf3f3ba1572d9a46` | `33f707344ece77ee4ad7d06e8e8e34de9fb583468ad3c8be08cf5f2519d082d8` |

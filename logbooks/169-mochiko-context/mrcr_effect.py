@@ -39,11 +39,13 @@ class Result:
     conversations: int
     target_bytes: int
     target_tokens: int
+    recent_bpb: Estimate
     full_bpb: Estimate
     gain_bpb: Estimate
     recovery: Estimate | None
     ppl_4k: Estimate
     ppl_full: Estimate
+    delta_recent_bpb: Estimate | None
     delta_full_bpb: Estimate | None
     delta_gain_bpb: Estimate | None
     delta_recovery: Estimate | None
@@ -80,6 +82,7 @@ def compare(corpus: Path, reference: Path, candidates: Sequence[Path]) -> list[R
         uids = [row.uid for row in subset]
         sizes = weights @ np.array([row.n_bytes for row in subset])[:, None]
         bits = {c: np.array([[scores["mrcr", uid, c].bits for scores in files] for uid in uids]) for c in CONDITIONS}
+        recent = (weights @ bits["4k"]) / sizes
         full = (weights @ bits["full"]) / sizes
         gain = (weights @ (bits["4k"] - bits["full"])) / sizes
         isolated = weights @ (bits["query"] - bits["oracle"])
@@ -99,11 +102,13 @@ def compare(corpus: Path, reference: Path, candidates: Sequence[Path]) -> list[R
                     conversations=len(uids),
                     target_bytes=int(sizes[0, 0]),
                     target_tokens=summary.tokens,
+                    recent_bpb=_estimate(recent[:, i]),
                     full_bpb=_estimate(full[:, i]),
                     gain_bpb=_estimate(gain[:, i]),
                     recovery=summary.recovery,
                     ppl_4k=summary.ppl["4k"],
                     ppl_full=summary.ppl["full"],
+                    delta_recent_bpb=_estimate(recent[:, i] - recent[:, 0]) if i else None,
                     delta_full_bpb=_estimate(full[:, i] - full[:, 0]) if i else None,
                     delta_gain_bpb=_estimate(gain[:, i] - gain[:, 0]) if i else None,
                     delta_recovery=(
@@ -122,11 +127,14 @@ def main():
     parser.add_argument("--compact", action="store_true")
     args = parser.parse_args()
     if args.compact:
-        print("group n model | full BPB | gain | recovery | PPL 4K | PPL full | Δfull BPB | Δgain | Δrecovery (95% CI)")
+        print(
+            "group n model | 4K BPB | full BPB | gain | recovery | PPL 4K | PPL full | Δ4K BPB | "
+            "Δfull BPB | Δgain | Δrecovery (95% CI)"
+        )
     for row in compare(args.corpus, args.reference, args.candidates):
         if args.compact:
-            levels = row.full_bpb, row.gain_bpb, row.recovery, row.ppl_4k, row.ppl_full
-            changes = row.delta_full_bpb, row.delta_gain_bpb, row.delta_recovery
+            levels = row.recent_bpb, row.full_bpb, row.gain_bpb, row.recovery, row.ppl_4k, row.ppl_full
+            changes = row.delta_recent_bpb, row.delta_full_bpb, row.delta_gain_bpb, row.delta_recovery
             label = f"{row.group} {row.conversations} {Path(row.model).name}"
             print(label, *map(_interval, (*levels, *changes)), sep=" | ")
         else:

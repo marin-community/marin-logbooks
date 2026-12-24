@@ -29,7 +29,9 @@ def test_paired_changes_preserve_the_frozen_recovery_and_tokenizer_specific_perp
     panel, base = mrcr_scores(tmp_path, cases)
 
     def improve(row):
-        # Save .25 BPB, retaining a .125 gain in the ratio for every possible sample.
+        # Two thirds of the .75 gain comes from worsening the truncated condition.
+        if row["condition"] == "4k":
+            row["bits"] += 0.5 * row["n_bytes"]
         if row["condition"] in {"full", "remove_needle"}:
             row["bits"] -= 0.25 * row["n_bytes"]
         if row["condition"] == "remove_needle":
@@ -47,13 +49,15 @@ def test_paired_changes_preserve_the_frozen_recovery_and_tokenizer_specific_perp
         assert result.ppl_full == original.ppl["full"]
 
     ref = rows["overall", str(base)]
+    assert ref.recent_bpb.value == 4
     assert ref.full_bpb.value == ref.gain_bpb.value == 2
     assert ref.recovery is not None and ref.recovery.low < ref.recovery.high
-    assert ref.delta_full_bpb is ref.delta_gain_bpb is ref.delta_recovery is None
+    assert ref.delta_recent_bpb is ref.delta_full_bpb is ref.delta_gain_bpb is ref.delta_recovery is None
     candidate = rows["overall", str(better)]
     for change, expected in [
+        (candidate.delta_recent_bpb, 0.5),
         (candidate.delta_full_bpb, -0.25),
-        (candidate.delta_gain_bpb, 0.25),
+        (candidate.delta_gain_bpb, 0.75),
         (candidate.delta_recovery, 0.125),
     ]:
         assert change is not None
