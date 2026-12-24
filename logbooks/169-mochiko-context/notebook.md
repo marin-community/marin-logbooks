@@ -2937,3 +2937,15 @@ Use [odds_transfer](https://github.com/marin-community/marin-logbooks/blob/f8176
 At d1024 update 128, 16× won as predicted. The observed 8× differences were +.000230/+.000388/−.000158 and −.000414/+.000035/−.000449. At 32 and 64 the choice from the d768 development curve would have been wrong. The same 16× optimum at these three saves makes a useful control for adaptive selection.
 
 **Other hypothesis.** At 262K update 128 with 75% of the change in weights from the parent, the 24-book G64 improvement is .002266 [.000255, .004686]. Full improves .002202 [−.000049, .004650]. 4K improves .001336 and 64K worsens .000064. Repeat on the other 72 and check whether the 16K window stays stable.
+
+### 2026-12-24 01:33 UTC - Two longer predictions and a test at 1,024
+
+**At d1536 1,024.** On 79 the measured 4K/full/G4 was .597000/.564501/.032499. The frozen blend had maximum absolute error .000470 vs .001212 for holding and .000404 for log. On 238 it was .571387/.532757/.038631. Blend error .000883 exceeded holding .000799, log .000739 and the integrated-rate model .000514. The short view accounts for the largest miss. Limit claims about transfer to specific budgets.
+
+**Extend the table.** Run `long_transfer --recipient d1536 --extended-d1024` with the two later d1024 observations. The first six targets are byte-identical to the original. Digest `b4bcaed4ae8b9c41e9e4580014ee69f792b23ce414785d600e3f48f58bc662ba`. For 2304 the predictions are .595571/.562146/.033424 and .569608/.530056/.039553. For 2560 they are .595293/.561898/.033395 and .569393/.529724/.039670. Stop at 2304 for a predicted 1.111× by tokens, about 1.108× by elapsed including the restart. The inverse-root comparator would stop at 2048.
+
+**Weight transfer.** At d1024 256 select 8× on development (forecast Δ4K/full/G4 −.000478/−.000081/−.000396). The 238 forecast would choose 16× (+.000259/+.000631/−.000373 for 8×). Use `odds_transfer --recipient d1024 --targets 8 32 64 128 256 --verify 8 32 64 128`. SHA-256 `6fee1b73b801c31e3a6dcbeb2d86b4abbffe07a8045fd45b57120fa13647681e`. At update 8 only raw transfer has support.
+
+**262K.** At the default rate, 128 inherited updates improve full .001780 on 96 new books and .000976 on 63 new projects, while worsening 64K .001671 and .000399 respectively. At quarter rate on 24 books the 64-update gain over the 64K view was .010503, below both transfers. Maximum error exceeded .0028 for all methods.
+
+**Other controls.** Averaging four saves at d768 changes G4 by −.001172 [−.001866, −.000527] relative to the final and changes full by +.000050. The midpoint of 512 and 768 beats four-way averaging on full by .001366 [.000741, .002060]. The CPU suite through f8176c10fa passed 500 tests with one skip.
