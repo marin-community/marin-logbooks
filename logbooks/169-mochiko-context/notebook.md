@@ -932,3 +932,11 @@ Predict both 2048-update jobs to take the historical 16× time of 8872 seconds a
 | 2048 | 8872 | 156.853 | 1.000 | 1.000 |
 
 The 07:01 launch index covers 2,398 records, 98 source snapshots and 34 panels. Each launcher has monitoring metadata and a digest.
+
+### 2026-12-24 07:09 UTC - Validate the steering calculation and preserve the sampling decision
+
+For the [D2048 selection](https://github.com/marin-community/marin-logbooks/blob/ca48c69619292ac2f1797b022430494fda2282b3/logbooks/169-mochiko-context/notebook.md#2026-12-24-0703-utc---price-the-advantage-of-sampling-at-the-highest-width) run `odds_savings --development-only` and freeze. Repeat without this flag once 768 and 1536 on the 238-document panel are scored with `--conditions 4k 16k full` under the 1024 naming convention. Verify the two references separately with `--verify-arm 8` and `--verify-arm 4`. The timing forecast file has SHA-256 `9fce9a57b1b48c5ffaea252a05737c04ad77730111cedfdc1f17a1673f36ff17`. The effect and timing paths passed 15 and 3 synthetic checks.
+
+**D1024 weights.** The three-trajectory [unit transfer](https://github.com/marin-community/marin-logbooks/blob/b1770dc62a1f5ab12d56ca6c04e6adf93330751e/logbooks/169-mochiko-context/notebook.md#2026-12-24-0643-utc---align-the-averaging-budgets-and-measure-the-d1024-history-change) predicted −.001778 full and +.001564 G64 against the matched 65K average on 159 documents. Observed −.001757 [−.002170,−.001373] and +.001543 [+.001150,+.001978]. At 4K/16K/64K the costs are +.000236/+.000637/−.000214. Books fail at 16K (+.000830), code passes (+.000444). The small error in predicting the two long-context measures requires the 262K control experiment at the target width. At d1536 predict −.003598 and +.003442 against the matched mean. At half strength use half of each measured full minus cut contrast at its own width. Keep the same short limits.
+
+**Split at d1024 on 24 books.** Trained for equal estimated FLOPs and using aligned averages, the 4K/64K/full/G64 differences vs matched 65K are +.000115/+.000045/−.000413/+.000459. Just 47.2% of paired draws pass. Late averaging alone gives +.001946/+.000981/+.000164/+.000817. The overstatement of the 4K cost dominates the aligned midpoint forecast error (.001116).
