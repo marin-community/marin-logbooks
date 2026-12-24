@@ -692,3 +692,18 @@ At d768 the raw 262K switch raises full by .002070 even as G64 rises .001892. At
 **Forecast at 262K.** At d1024 the 254 mean vs parent lowers full .006815 and raises G64 .001535. Transfer of the averaging effect missed by .001679 at worst vs .003072 from no change. At d1536 update 16 the 24 books give .881419/.860575/.853344/.028075/.007231. The forecast from the parent missed G64 by .008791. The parent has negative G64 and the model recovers faster than the smaller ones. Run `direct_262 --recipient d1536 --origin 16` to predict .852628/+.007714 full/G64 at 32, .851737/+.008143 at 64 and .849844/+.008650 at 754. SHA-256 `76047185b89ec0e1a724e41689b666008c8b3daa40d160b005645af873166cf9`.
 
 The strict manifest through 05:31 maps all 2,296 launches to their commands, monitoring and inputs across 93 snapshots and 34 panels.
+
+### 2026-12-24 05:36 UTC - Predict the value of access to longer training histories
+
+At d768 on 159 documents, compare complete 262K training histories to cuts every 65K inputs. Run `chunk_effect --recipient d768 --target 64 --panel cross --mean` at the previous revision. Before reading the d1024 reset comparisons, copy the d768 full minus cut change across widths at 64. This is a forecast of the contrast conditional on both models seeing the same training rows. The unmasked d1024 result is known. The d1024 control jobs have been submitted. Score by maximum absolute error across 4K, 64K, full, G4 and G64 vs predicting no difference. Use both cohorts separately.
+
+| Panel | Weights | Δ4K | Δ64K | Δfull | ΔG4 | ΔG64 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 24 books | Raw | +.000856 | −.000127 | −.002513 | +.003369 | +.002387 |
+| 24 books | Mean | +.000628 | −.000231 | −.002622 | +.003250 | +.002391 |
+| 159 paired | Raw | +.000480 | −.000128 | −.002219 | +.002699 | +.002091 |
+| 159 paired | Mean | +.000363 | +.000033 | −.001790 | +.002153 | +.001823 |
+
+The 159-document mean G64 effect has a 95% interval of +.001495 to +.002159. Resetting during training still improves full by .002160 relative to the parent when averaged, but gives only +.000051 G64. The comparable change for complete histories is −.003950 full and +.001874 G64. Check the d1536 transfer using the arithmetic average of the two smaller widths as the main forecast before scoring its cut arm. Test a common final gain separately because d1536 recovers from a worse 65K parent.
+
+At 65K `odds_transfer --anchored --recipient d1536 --targets 128 256 512 768` predicts anchored until 256 then growing on 79, and anchored throughout on 238. At 768 anchored minus growing is +.000601/−.000193/+.000794 and −.000180/−.000148/−.000033 respectively. SHA-256 `621414429c31c2f939efdd614e6be2b05fb26263963323dd0daa67539fadb897`.
