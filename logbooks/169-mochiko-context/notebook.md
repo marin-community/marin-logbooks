@@ -2236,3 +2236,31 @@ The mean closes 32.8% [23.5%,46.0%] and 27.8% [21.0%,36.3%] of the 65K parent's 
 On the [1,173 tool calls](https://github.com/marin-community/marin-logbooks/blob/561a3c7782c7e87ba6f250c923788b944e807286/logbooks/169-mochiko-context/notebook.md#2026-12-24-1725-utc---freeze-the-tool-history-analysis) the direct gain over the smaller cap goes .007917 at the parent, .008134 at 128, .008117 at 256 and .008187 at 512. The final change from the parent is +.000270 [.000001,.000351] while larger-cap BPB improves .000616 [.000372,.000783]. Intervals resample repositories on this fixed run.
 
 Apply the registered log-step fit. The forecast at 1,024 is .106724 smaller / .098525 larger / .008198 gain. At 1,833 it is .106790 / .098569 / .008220. Transferring code predicts .008748 gain at 1,833 or .008437 scaled. Holding gives .008187. SHA-256 of the forecasts begins `142f2c83f166880c` and `48ad1d4250c064f7`.
+
+### 2026-12-24 18:01 UTC - The direct 1.76× stop misses quality
+
+The [matched-progress rule](https://github.com/marin-community/marin-logbooks/blob/8fcbd22e351fb69abeba72c53b162e4b17197b8b/logbooks/169-mochiko-context/notebook.md#2026-12-24-1655-utc---the-direct-mean-stopping-rule-uses-the-whole-budget) forecast the full 1,833 steps. That was the earliest acceptable D2048 four-save mean among the tested stops from 256. These are ratios of elapsed training time to the save, counting both launches. The penalties are the worst loss or gain regression across caps and sources relative to the final mean. Each must be at most .0005. The last column includes training from 4K to 65K.
+
+| Stop | Forecast ratio | Measured | 159 penalty | 192 penalty | Measured from 4K |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 256 | 6.385× | 6.350× | .003512 | .002402 | 1.839× |
+| 512 | 3.407× | 3.400× | .002256 | .001974 | 1.619× |
+| 1,024 | 1.763× | 1.760× | .001155 | .000865 | 1.305× |
+| 1,833 | 1× | 1× | 0 | 0 | 1× |
+
+At 1,024, 0 of 4,000 draws pass on 159 and 3.15% pass on 192. Comparing a model with itself in this stopping test does not ensure that its short losses match the 65K parent.
+
+**Extrapolation.** Average absolute next-point errors across the eight matched windows, weighting D1024, D1536 and D2048 equally. The rows give millionths of a bit per byte for full / G64 / worst of five. Only the last D2048 target was still unseen at registration.
+
+| Method | 159 | 192 |
+| --- | ---: | ---: |
+| Hold | 811 / 409 / 811 | 565 / 312 / 583 |
+| Three-point log | 316 / 144 / 433 | 318 / 236 / 411 |
+| Matched progress | 212 / 154 / 343 | 357 / 191 / 453 |
+| Relative transfer | 200 / 189 / 332 | 254 / 212 / 390 |
+
+For the terminal mean alone the three-point log gain error beats matched progress on 159 by .000002. Matched progress wins on 192 and on both five-measure comparisons.
+
+**Endpoint weight blends.** On 159 / 192 at 1,833, moving one quarter back to the 65K parent predicts costs of .001150 / .000842 full BPB and .000889 / .000686 lost gain. Preserving global projections predicts .000260 / .000155 cost and unchanged gain. The latter passes in 53.8% / 54.5% of draws. SHA-256 begins `adbc07a3965160eb` and `13f74b47a8953f97`.
+
+**Synthetic preflight.** After removing passages with familiar openings all four audits pass. D768, D1024, D1536 and D2048 have .586%, .577%, .558% and .559% of mass on the boosted originals. Distinct clean code spans are 1,619, 1,592, 1,598 and 1,566. Start with the [paired D1024 test](https://github.com/marin-community/marin-logbooks/blob/e2b5c66a6a9cf42252b09ec33dce737bf7180a8b/logbooks/169-mochiko-context/notebook.md#2026-12-24-1741-utc---does-a-verbatim-passage-teach-the-model-to-read-farther-back).
