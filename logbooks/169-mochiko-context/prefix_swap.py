@@ -11,6 +11,8 @@ Compare checkpoints on the same exchange panel. The first pair is the reference.
 For a length sensitivity, build Marin with --write-pairing PLAN.json then
 build Qwen and analyze either with --pairing PLAN.json. This fixes donor
 groups by Marin distant length. Each tokenizer still chooses its own cut.
+At 262K, measure --length-matched-swap reproduces the same exchange from
+the original corpus in memory, including the canonical panel digest.
 
 Benefit is swapped BPB minus true full BPB. Distractor cost is swapped minus recent
 BPB and includes the topic break, changed positions and retained bridge. Their
@@ -27,22 +29,18 @@ from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, replace
 from itertools import accumulate
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 from transformers import AutoTokenizer
 
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest as fingerprint
-from experiments.marin_tokenizer import marin_tokenizer
 
-from . import history_contrast, history_transfer, mrcr_replication
 from .analysis import NATURAL, RESAMPLES, SEED, Estimate, Key, _estimate, attention_settings
 from .corpus import TOKENIZER_REVISION, Example, encode
-from .interpolate import Endpoint
-from .long_agents import QWEN_REVISION, write_panel
-from .measure import read_examples
-from .policy_comparison import _checkpoint
-from .temporal_mean import TemporalMean
 
+# Importing experiments.marin_tokenizer loads the JAX training stack on PyTorch workers.
+MARIN_TOKENIZER = "marin-community/marin-tokenizer"
 CONDITIONS = ("4k", "full", "swapped")
 RECENT = ("4k", "16k", "64k")
 BRIDGE = 16
@@ -97,8 +95,7 @@ def _manifest(groups: list[list[Example]], recent: str, lengths: dict[str, int])
     return dict(plan, sha256=fingerprint(plan))
 
 
-def write_pairing(path: Path, examples: Sequence[Example], marin, recent: str) -> str:
-    """Freeze adjacent pairs and the smallest-spread eligible trio using only Marin prompts."""
+def _distant_lengths(examples: Sequence[Example], marin, recent: str) -> dict[str, int]:
     if any(recent not in ex.prompts or "full" not in ex.prompts for ex in examples):
         raise ValueError(f"Need {recent} and full prompts on every document")
     lengths = {
@@ -106,6 +103,12 @@ def write_pairing(path: Path, examples: Sequence[Example], marin, recent: str) -
     }
     if any(n <= 0 for n in lengths.values()):
         raise ValueError("Need a positive distant history for every document")
+    return lengths
+
+
+def write_pairing(path: Path, examples: Sequence[Example], marin, recent: str) -> str:
+    """Freeze adjacent pairs and the smallest-spread eligible trio using only Marin prompts."""
+    lengths = _distant_lengths(examples, marin, recent)
     plan = _manifest(list(blocks(examples, lengths)), recent, lengths)
     with path.open("x") as out:
         json.dump(plan, out, sort_keys=True, separators=(",", ":"))
@@ -151,6 +154,22 @@ def _exchange(group: list[Example], tok, recent_label: str) -> tuple[list[Exampl
     raise ValueError(f"No clean common token boundary for {[ex.uid for ex in group]}")
 
 
+def in_memory_swap(examples: Sequence[Example], tokenizer, *, marin=None) -> tuple[str, list[Example]]:
+    """Match by Marin length, swap beyond 64K with the scorer tokenizer and hash the virtual panel."""
+    if marin is None:
+        marin = AutoTokenizer.from_pretrained(MARIN_TOKENIZER, revision=TOKENIZER_REVISION)
+    lengths = _distant_lengths(examples, marin, "64k")
+    digest = hashlib.sha256()
+    result = []
+    for group in blocks(examples, lengths):
+        rows, _, _ = _exchange(group, tokenizer, "64k")
+        for row in rows:
+            # Match long_agents.write_panel before dropping the unscored prompts.
+            digest.update((json.dumps(asdict(row), ensure_ascii=False, sort_keys=True) + "\n").encode())
+            result.append(replace(row, prompts={"swapped": row.prompts["swapped"]}))
+    return digest.hexdigest(), result
+
+
 def supplement(examples: Sequence[Example], tok, recent: str = "4k", *, pairing: Path | None = None) -> list[Example]:
     """Exchange the exact remote tokens once each, leaving target bytes and positions fixed."""
     result, cuts, bridges = [], [], []
@@ -164,13 +183,18 @@ def supplement(examples: Sequence[Example], tok, recent: str = "4k", *, pairing:
     return result
 
 
+class _Endpoint(Protocol):
+    @property
+    def path(self) -> str: ...
+
+
 @dataclass(frozen=True)
 class Model:
     size: str
     checkpoint: str
     attention: tuple
     overrides: str
-    endpoints: tuple[Endpoint, ...]
+    endpoints: tuple[_Endpoint, ...]
 
     @property
     def stage(self) -> str:
@@ -243,6 +267,11 @@ def paired_blocks(
 
 def _model(row: dict) -> Model:
     """Bind each score to its checkpoint and validate derived weights without restoring them."""
+    from . import history_contrast, history_transfer  # noqa: PLC0415 - JAX analysis only.
+    from .interpolate import Endpoint  # noqa: PLC0415 - JAX analysis only.
+    from .policy_comparison import _checkpoint  # noqa: PLC0415 - depends on measure.
+    from .temporal_mean import TemporalMean  # noqa: PLC0415 - JAX analysis only.
+
     checkpoint = _checkpoint(row)
     size = row["size"]
     if not checkpoint or not size:
@@ -437,11 +466,15 @@ def main():
         action.add_argument("--recent", choices=RECENT, default="4k")
     args = parser.parse_args()
     if args.command == "build":
+        from . import mrcr_replication  # noqa: PLC0415 - panel builders import JAX.
+        from .long_agents import QWEN_REVISION, write_panel  # noqa: PLC0415 - panel builders import JAX.
+        from .measure import read_examples  # noqa: PLC0415 - measure uses in_memory_swap.
+
         if args.write_pairing and args.tokenizer != "marin":
             parser.error("--write-pairing requires --tokenizer marin")
         _, examples = read_examples(args.corpus, 0, args.sources)
         if args.tokenizer == "marin":
-            tok = AutoTokenizer.from_pretrained(marin_tokenizer, revision=TOKENIZER_REVISION)
+            tok = AutoTokenizer.from_pretrained(MARIN_TOKENIZER, revision=TOKENIZER_REVISION)
         else:
             repo, revision = "Qwen/Qwen3.5-0.8B-Base", QWEN_REVISION
             if args.recent == "64k":

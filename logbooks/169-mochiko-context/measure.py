@@ -18,6 +18,7 @@ import numpy as np
 from rigging.filesystem.buckets import filesystem_for
 
 from .corpus import Example, encode
+from .prefix_swap import in_memory_swap
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,13 @@ def grouped_trials(tokenizer, examples: list[Example], conditions: list[str] | N
     if not groups:
         raise ValueError("No conditions matched")
     return groups
+
+
+def scoring_trials(args: argparse.Namespace, tokenizer, digest: str, examples: list[Example]):
+    """Prepare the scored conditions and their exact dataset identity."""
+    if args.length_matched_swap:
+        digest, examples = in_memory_swap(examples, tokenizer, marin=None if args.stage == "qwen" else tokenizer)
+    return digest, grouped_trials(tokenizer, examples, args.conditions)
 
 
 def warn_if_short_scaled(groups, floor: int) -> None:
@@ -221,11 +229,20 @@ def add_global_kv(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def add_length_matched_swap(parser: argparse.ArgumentParser) -> None:
+    """Enable the in-memory exchange in workers using scoring_trials."""
+    parser.add_argument(
+        "--length-matched-swap",
+        action="store_true",
+        help="Use an original 262K panel. Match documents by Marin length and exchange prefixes beyond 64K in memory.",
+    )
+
+
 def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser | None = None) -> argparse.Namespace:
     """Read the common scoring options, with optional caller-specific arguments."""
     if parser is None:
         parser = argparse.ArgumentParser()
-    parser.set_defaults(tail_slope=None, global_kv=None, query_gate_scale=0.0)
+    parser.set_defaults(tail_slope=None, global_kv=None, query_gate_scale=0.0, length_matched_swap=False)
     parser.add_argument("--corpus", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--size", required=True)
@@ -268,6 +285,22 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     parser.add_argument("--conditions", nargs="+")
     parser.add_argument("--sources", nargs="+")
     args = parser.parse_args(argv)
+    if args.length_matched_swap:
+        if args.stage == "ctx262k":
+            from experiments.grug.moe_hero_ep.launch_h100_scaling_ladder import H100_LADDER_SIZES  # noqa: PLC0415
+
+            if args.size not in (*H100_LADDER_SIZES, "d2048"):
+                parser.error("--length-matched-swap requires a Mochiko ladder size at ctx262k")
+        elif args.stage != "qwen" or args.size != "2B":
+            parser.error("--length-matched-swap requires ctx262k or Qwen 2B")
+        if (
+            args.sources not in (["book"], ["code"])
+            or args.per_source != 0
+            or args.conditions != ["swapped"]
+            or args.continuous_cache
+            or args.context_scales
+        ):
+            parser.error("Use one complete book or code source and --conditions swapped without caches or logit scales")
     if args.global_kv is not None and (args.stage == "qwen" or args.query_adapter or args.tail_slope is not None):
         parser.error("--global-kv requires native weights without tail or fitted query adapters")
     if args.tail_slope is not None and (
@@ -344,6 +377,7 @@ def load_scorer(args: argparse.Namespace):
 def parse_measure_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = scoring_parser(__doc__)
     add_global_kv(parser)
+    add_length_matched_swap(parser)
     parser.add_argument(
         "--query-gate-scale",
         type=float,
@@ -394,7 +428,8 @@ def main():
         blend = RecentBlend(args.recent_beta, FLOORS[args.stage])
         scorer.model = blend.apply(scorer.model)
         recent_metadata = blend.metadata()
-    groups = grouped_trials(scorer.tokenizer, examples, args.conditions)
+    digest, groups = scoring_trials(args, scorer.tokenizer, digest, examples)
+    del examples
     floor = config.log_scaling_n_floor if config is not None else None
     if floor is not None:
         warn_if_short_scaled(groups, floor)

@@ -1263,3 +1263,16 @@ On [length-matched pairs](https://github.com/marin-community/marin-logbooks/blob
 | --- | --- | --- | --- |
 | project262 | `8e7760d79a5418884f9b759eec4a504371a55c5f1fec97287fb3e9bef1bb5afe` | `23b33301870dfc76205ecfde396f71b85244b4ce06408108289b97c25b404495` | `3fdc5e4ccbbb2e5d3d16c4606b788ed977b6e1de310f8530381ab18d26db0977` |
 | crossbooks262 | `90e3628073ed84ef967df6e5b556c9d1b546ae8fbd6b74c7d4f732e6edcf6d82` | `1e9febc8599bf5ff7c7accf58c47de67a8ade4f89b06dc9e8ab19356540774ba` | `4d626eb52cfde81b3329ce6a806bff675ca5f56e36af82d2dac4462d878cb96a` |
+
+### 2026-12-24 09:40 UTC - First scaled calibration and a lower endpoint weight
+
+On the [proportional schedule](https://github.com/marin-community/marin-logbooks/blob/70d62bc6a61969ec242a7d7c9e63df361efb21d1/logbooks/169-mochiko-context/notebook.md#2026-12-24-0925-utc---the-gain-repeats-but-the-short-limit-fails), the d768 switch effect vs continuing at 65K is smaller at 16 than at 64. Use the first row to predict d1024 at 44, SHA-256 `8fa09f820633287d0879650da3ec1c7088a4f50702c45263be123abd53f56b13` or `28c39edf35c211f1fc8286e0785a3532604dcd5dcc64d44ec66fa125e29aad7a` after the project exclusion. Neither policy meets the 16K limit on average. Each comparison holds training compute approximately equal within the row. The two rows use different amounts of training.
+
+| D768 vs its control | 4K | 16K | 64K | Full | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Scaled | +.000399 | +.000570 | +.000126 | −.000291 | +.000417 |
+| Fixed | +.000447 | +.000651 | +.000320 | −.000486 | +.000806 |
+
+**Endpoint weight.** At d1536 on 192 the uniform switch exceeds the short limit by .000114. Transfer half the final save's weight to the last common save on both the continuation and the switch. Keep the first two weights fixed. Forecast half the uniform effect relative to the equally reweighted control at every history. Compare copying the uniform effect and predicting zero. Also check against the original uniform control in case the lighter control loses quality. Require the two domains individually to improve full and G64 with ≤.0005 cost at each short length. The rule was chosen using the uniform results. Test d1024 at 64, d1536 at 128, and d2048 at 64 and 312. Replicate on 192 at d1536 and d2048 where the ordinary models are available. These are ordinary single-pass models with no extra training. The weighted scorer passed 12 tests including a four-device comparison to a separate FP64 reference.
+
+**Exchange sensitivity.** Use the original 262K objects with `--conditions swapped --length-matched-swap` on the existing book and code models. Perform the swap in memory using the same Marin pairing for both tokenizers. Save only the usual score rows. Compare against the [independent fingerprints](https://github.com/marin-community/marin-logbooks/blob/70d62bc6a61969ec242a7d7c9e63df361efb21d1/logbooks/169-mochiko-context/notebook.md#2026-12-24-0929-utc---most-of-the-d1536-gain-comes-from-less-distraction). On synthetic inputs the exchanged hashes and scores matched the serialized path on both tokenizers. All 122 offline tests passed.

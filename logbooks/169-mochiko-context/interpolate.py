@@ -202,11 +202,14 @@ class CountPolicy:
 def parse_variant_args(argv: list[str] | None, parser: argparse.ArgumentParser) -> argparse.Namespace:
     """Opt into the fixed count policy by supplying its controls on a native scoring command."""
     add_controls(parser)
+    measure.add_length_matched_swap(parser)
     parser.set_defaults(history_guard=None, similarity_scale=None)
     args = measure.parse_args(argv, parser=parser)
     args.counts = None
     if args.history_guard is None and args.similarity_scale is None:
         return args
+    if args.length_matched_swap:
+        parser.error("The count policy cannot be combined with --length-matched-swap")
     if args.history_guard != 0 or args.similarity_scale != TEMPERATURE or not args.token_losses:
         parser.error("Use --history-guard 0 --similarity-scale 16 --token-losses for policy comparison")
     if args.stage not in STAGE_CAPS or set(args.sources or ()) - set(NATURAL):
@@ -326,7 +329,8 @@ def score_variant(
                 raise ValueError(f"Expected every natural panel cap for {ex.source}/{ex.uid}")
     scorer = _scorer(args, load_weights)
     cfg = scorer.model.config
-    groups = measure.grouped_trials(scorer.tokenizer, examples, args.conditions)
+    dataset_hash, groups = measure.scoring_trials(args, scorer.tokenizer, dataset_hash, examples)
+    del examples
     if max(width for width, _ in groups) > cfg.max_seq_len:
         raise ValueError(f"Cohort exceeds the {args.stage} window")
     if cfg.log_scaling_n_floor is not None:

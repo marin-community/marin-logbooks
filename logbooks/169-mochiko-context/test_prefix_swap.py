@@ -10,10 +10,12 @@ import pytest
 from tokenizers import Tokenizer, decoders, models
 from transformers import PreTrainedTokenizerFast
 
+from . import history_transfer, temporal_mean
 from .analysis import Estimate
 from .corpus import Example, encode
+from .direct_262 import PILOTS
 from .long_agents import write_panel
-from .measure import grouped_trials, pack
+from .measure import grouped_trials, measure, pack, parse_measure_args, read_examples, scoring_trials
 from .prefix_swap import blocks, paired_blocks, summarize, supplement, write_pairing
 
 
@@ -160,11 +162,16 @@ def test_marginal_exchange_preserves_the_entire_intermediate_suffix(tmp_path, ca
     assert combined.bpb["gain"] == Estimate(1.5, 1.5, 1.5)
 
 
-def test_adjacent_pairing_keeps_the_tight_trio_and_is_independent_of_targets_and_tokenizer(tmp_path):
+def _wide_examples():
     docs = []
     for c, n in zip("abcdefg", (70, 71, 118, 118, 119, 161, 162), strict=True):
         suffix = " é " + c
         docs.append(Example("code", c, {"64k": suffix, "full": c + (" " + c) * n + suffix}, "éa"))
+    return docs
+
+
+def test_adjacent_pairing_keeps_the_tight_trio_and_is_independent_of_targets_and_tokenizer(tmp_path):
+    docs = _wide_examples()
     marin, other = _tokenizer(), _tokenizer("a")
     path, replay = tmp_path / "plan.json", tmp_path / "replay.json"
     write_pairing(path, docs, marin, "64k")
@@ -192,6 +199,75 @@ def test_adjacent_pairing_keeps_the_tight_trio_and_is_independent_of_targets_and
     path.write_text(json.dumps(plan))
     with pytest.raises(ValueError, match="order"):
         paired_blocks(docs, "64k", path)
+
+
+class _CopyFirst:
+    """Give the exchanged first token half the mass in a vocabulary of 32 symbols."""
+
+    def score(self, tokens, positions, targets):
+        return np.log(np.where(targets == tokens[:, :1], 0.5, 0.5 / 31))
+
+
+@pytest.mark.parametrize("model", ["native", "qwen", "mean", "transfer"])
+def test_in_memory_scores_and_digest_match_the_serialized_exchange(tmp_path, monkeypatch, capsys, model):
+    monkeypatch.chdir(tmp_path)
+    marin = _tokenizer()
+    # Merging only these letters would change the donor groups if used for length matching.
+    tok = _tokenizer("bfg") if model == "qwen" else marin
+    if model == "qwen":
+        marin.save_pretrained("marin-community/marin-tokenizer")
+    docs = _wide_examples()
+    plan, panel = tmp_path / "plan.json", tmp_path / "reference.gz"
+    write_pairing(plan, docs, marin, "64k")
+    write_panel(panel, supplement(docs, tok, "64k", pairing=plan))
+    expected_hash, swapped = read_examples(str(panel), 0, ["code"])
+    reference = measure(_CopyFirst(), grouped_trials(tok, swapped, ["swapped"]), 16384)
+
+    flags = "--corpus original --out scores --length-matched-swap --sources code --conditions swapped".split()
+    if model == "qwen":
+        args = parse_measure_args([*flags, "--stage", "qwen", "--size", "2B"])
+    else:
+        flags += "--stage ctx262k --size d768".split()
+        if model == "native":
+            args = parse_measure_args(flags)
+        else:
+            flags += ["--checkpoint", f"root/grug/{PILOTS['d768']}/2026.12.23/checkpoints/step-11740"]
+            flags += "--steps 11684 11692 11708 11740 --qk 1.48 --log-scale 16384 .2 1".split()
+            if model == "mean":
+                args = temporal_mean.parse_args(flags)
+            else:
+                args = history_transfer.parse_args([*flags, "--anchor", "cut", "--strength", ".5"])
+            with pytest.raises(SystemExit):
+                temporal_mean.parse_args([*flags, "--history-guard", "0", "--similarity-scale", "16", "--token-losses"])
+
+    before = set(tmp_path.rglob("*"))
+    digest, groups = scoring_trials(args, tok, "original", docs[::-1])
+    rows = measure(_CopyFirst(), groups, args.batch_tokens)
+    assert digest == expected_hash
+    assert rows == reference
+    assert set(tmp_path.rglob("*")) == before
+    logs = capsys.readouterr()
+    serialized = json.dumps(rows, ensure_ascii=False) + logs.out + logs.err
+    assert all(ex.target not in serialized and ex.prompts["swapped"] not in serialized for ex in swapped)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        "--stage ctx65k --size d1536",
+        "--stage qwen --size 0.8B",
+        "--per-source 1",
+        "--sources book code",
+        "--sources agent",
+        "--conditions 64k full swapped",
+        "--continuous-cache",
+        "--context-scales 0 1",
+    ],
+)
+def test_in_memory_swap_rejects_incompatible_sampling_and_scoring(options):
+    base = "--stage ctx262k --size d2048 --corpus original --out scores --sources book --conditions swapped"
+    with pytest.raises(SystemExit):
+        parse_measure_args([*base.split(), "--length-matched-swap", *options.split()])
 
 
 def test_length_pair_bootstrap_validates_recorded_native_lengths_and_exchange_cycles(tmp_path):
