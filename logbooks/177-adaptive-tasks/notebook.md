@@ -34,3 +34,7 @@ Read [the paired SkyRL experiment](https://github.com/marin-community/marin/pull
 ### 2026-12-24 14:11 UTC · Which comparisons should precede any new run?
 
 The [staged plan](design.md#3--experiments-in-spending-order) starts with split integrity, the actual rewrite interface, a public outcome replay and a controlled CPU learning experiment. The first three can veto a naive integration. The last probes whether feedback can improve learning in an environment with known skill structure. Keep learner-scale validation as an open decision.
+
+### 2026-12-24 14:14 UTC · Freeze the CPU protocol
+
+[Commands and parameters](protocol.md) and source for the [three diagnostics](checks.py) and [policy experiment](composition.py) precede execution. The eight arms include a complete bank of short exercises, balanced practice and shuffled position feedback. This makes it possible to check whether the value comes from knowing the error location or simply doing shorter exercises. The toy allocation is 20% of decisions. The proposed Marin pilot starts at 10%.
