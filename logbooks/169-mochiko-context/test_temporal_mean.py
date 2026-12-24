@@ -15,7 +15,9 @@ from levanter.testing.devices import use_cpu_devices
 from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .analysis import read_scores
+from .direct_262 import PILOTS, STAGED_END
 from .interpolate import Endpoint
+from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
 from .temporal_mean import TemporalMean, parse_args
@@ -23,24 +25,35 @@ from .testing_native import small_model
 from .testing_policy import conditional_panel
 
 
+def _long_args(size, run, steps, root="root"):
+    last = f"{root}/grug/{run}/2026.12.23/checkpoints/step-{steps[-1]}"
+    return [
+        *f"--stage ctx262k --size {size} --corpus data --out out --checkpoint".split(),
+        last,
+        *"--qk 1.48 --log-scale 16384 .2 1 --steps".split(),
+        *map(str, steps),
+    ]
+
+
 @pytest.mark.multidevice
 @pytest.mark.timeout(240)
 def test_streamed_mean_preserves_shards_and_casts_only_after_combining_corrected_masters(tmp_path):
     config = small_model()
+    steps = (224900, 224916, 224948, 225012)
+    paths = parse_args(_long_args("d2048", CONTINUATION, steps, tmp_path)).source_paths
     with use_cpu_devices(4):
         with jax.set_mesh(compact_grug_mesh(expert_axis_size=4, replica_axis_size=1)):
             base = Transformer.init(config, key=jax.random.key(102))
             endpoints, corrected = [], []
             # Averaging the four BF16-rounded norm weights gives 1.0. The FP32 mean rounds up.
-            for step, delta in enumerate((0.002, 0.002, 0.007, 0.007), 1):
+            for i, (step, path, delta) in enumerate(zip(steps, paths, (0.002, 0.002, 0.007, 0.007), strict=True), 1):
                 model = jax.tree.map(lambda x, d=delta: x + d, base)
-                pending = jnp.array([[1, 0, -2, 2], [-2, 3, 1, 1]], dtype=jnp.float32) * step
+                pending = jnp.array([[1, 0, -2, 2], [-2, 3, 1, 1]], dtype=jnp.float32) * i
                 state = dict(
                     master_params=model,
                     params=jax.tree.map(lambda x: jnp.zeros_like(x, dtype=jnp.bfloat16), model),
                     pending_qb_betas=pending,
                 )
-                path = str(tmp_path / "checkpoints" / f"step-{step}")
                 save_checkpoint(state, step=step, checkpoint_path=path, is_temporary=False)
                 endpoints.append(Endpoint.open(path))
                 corrected.append(apply_qb_betas(model, pending))
@@ -82,6 +95,58 @@ def test_four_steps_are_confined_to_the_requested_65k_segment_and_policy():
         [*args, "--steps", "224372", "223860", *steps[3:], *policy],
         [*args, *steps[:-1], "224883", *policy],
         [*direct, *steps, *policy],
+    ):
+        with pytest.raises(SystemExit):
+            parse_args(invalid)
+
+
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
+def test_direct_262k_uses_the_real_parent_and_keeps_all_saves_in_the_direct_segment(size, start):
+    steps = [start + t for t in (8, 16, 32, 64)]
+    run = PILOTS[size]
+    args = _long_args(size, run, steps)
+    native = parse_args([*args, "--conditions", "4k", "64k", "full"])
+    assert native.source_paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{t}" for t in steps)
+    policy = "--history-guard 0 --similarity-scale 16 --token-losses".split()
+    counts = parse_args([*args, *policy])
+    assert counts.source_paths == native.source_paths
+    assert counts.conditions == ["4k", "16k", "32k", "64k", "128k", "full"]
+    assert counts.counts.guard == 0 and counts.counts.temperature == 16
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, run, [start, *steps[1:]]))
+
+
+@pytest.mark.parametrize(
+    "steps,runs",
+    [
+        ((224900, 224916, 224948, 225012), (DEFAULT, DEFAULT, CONTINUATION, CONTINUATION)),
+        ((225140, 225396, 225908, 226717), (STAGED_END,) * 4),
+        ((224900, 224916, 225012, 225140), (DEFAULT, DEFAULT, CONTINUATION, STAGED_END)),
+    ],
+)
+def test_staged_262k_uses_the_original_owner_of_each_save_and_pins_it_in_scores(steps, runs):
+    args = parse_args(_long_args("d2048", runs[-1], steps))
+    saves = tuple(Endpoint(path, f"h{i}", "master_params") for i, path in enumerate(args.source_paths))
+    metadata = TemporalMean(saves).metadata()
+    assert [source["path"] for source in metadata["temporal_sources"]] == [
+        f"root/grug/{run}/2026.12.23/checkpoints/step-{step}" for run, step in zip(runs, steps, strict=True)
+    ]
+    # A matching absolute step cannot certify membership in the same training branch.
+    other = dataclasses.replace(saves[0], path=saves[0].path.replace(runs[0], PILOTS["d2048"]))
+    with pytest.raises(ValueError, match="one run"):
+        TemporalMean((other, *saves[1:]))
+
+
+def test_staged_262k_rejects_unknown_branches_wrong_terminal_segments_and_inference_settings():
+    steps = (224900, 224916, 224948, 225012)
+    args = _long_args("d2048", CONTINUATION, steps)
+    for invalid in (
+        _long_args("d2048", QUARTER, steps),
+        _long_args("d2048", STAGED_END, steps),
+        _long_args("d2048", DEFAULT, steps),
+        [s.replace("2026.12.23", "2026.12.22") for s in args],
+        [s.replace("1.48", "1.66") for s in args],
+        [*args, "--depth-ramp", "0.1"],
     ):
         with pytest.raises(SystemExit):
             parse_args(invalid)
@@ -129,15 +194,19 @@ def test_analysis_keeps_uid_and_rejects_changed_donor_or_inference_policy(tmp_pa
             read_scores(path)
 
 
-def test_count_policy_validates_all_temporal_donors(tmp_path):
-    panel = conditional_panel(tmp_path, "book", "code")
+@pytest.mark.parametrize("stage", ["ctx65k", "ctx262k"])
+def test_count_policy_validates_all_temporal_donors(tmp_path, stage):
+    panel = conditional_panel(tmp_path, "book", "code", stage=stage)
     path = panel[-1]
-    saves = tuple(Endpoint(f"run/v1/checkpoints/step-{s}", f"h{s}", "master_params") for s in range(1, 5))
+    paths = [f"run/v1/checkpoints/step-{s}" for s in range(1, 5)]
+    if stage == "ctx262k":
+        paths = parse_args(_long_args("d2048", CONTINUATION, (224900, 224916, 224948, 225012))).source_paths
+    saves = tuple(Endpoint(p, f"h{i}", "master_params") for i, p in enumerate(paths))
     metadata = TemporalMean(saves).metadata()
     rows = [dict(r, **metadata) for r in map(json.loads, path.read_text().splitlines())]
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    results = compare([panel], 0.125)
+    results = compare([panel], 0.125, stage=stage)
     assert any(r.source == "book_code" and r.candidate == "joint_both" for r in results)
-    path.write_text(path.read_text().replace("step-2", "step-9", 1))
+    path.write_text(path.read_text().replace(paths[1], paths[0], 1))
     with pytest.raises(ValueError, match="Inconsistent temporal_mean"):
-        compare([panel], 0.125)
+        compare([panel], 0.125, stage=stage)

@@ -501,3 +501,19 @@ Use `shuffle_transfer --recipient d1024 --origin 32 --target 64`. SHA-256 `98e19
 The original development-only blend chooses 4608. It predicts a .000466 full cost on 79 and a failure at .000737 on 238. Keep that choice. As secondary checks the earliest feasible blend on both selects 5120 and the shared model on both selects 5632. Use the prospective .0005 limits on increases in 4K and full, and on the decrease in G4, at both panels. At 17,837 seconds to 4096 plus 250 seconds to restart and 4.24 seconds per update projected, the time ratios are 1.321×, 1.194× and 1.088×. Token and analytic training FLOP ratios are 1.333×, 1.200× and 1.091×. Measure the path through both restart points including all charged training attempts. The training run itself continues through 6144.
 
 SHA-256 fingerprints in the same order as the commands above are `656d75acf705a04120cc774a1433710cac53c64bee97b719932d871f19956c5d`, `7be3b1c6f86e556a00100c61d373f8f487b7ae874d323062116ee183bd17f4af` and `662cc4e625732469ba3af1cf9c4f080edeb422c667079c092c2cb5ef0e8b7d85`.
+
+### 2026-12-24 04:30 UTC - Can averaging protect code after the 262K phase?
+
+**65K result on the new samples.** At d2048 update 4096, averaging four direct saves reduced 4K/16K/full by .001246/.001296/.001122 on 192 documents. At full the interval is [−.001596,−.000665]. G4 changed by −.000124 [−.000540,+.000292]. The full improvement is .001477 [.000682,.002304] on books and .000766 [.000290,.001238] on code. At native settings, losses improve across contexts and there is little change in point gain. The lower bound on gain still exceeds the .0005 tolerance in magnitude.
+
+**262K mean.** Use `temporal_mean --stage ctx262k --checkpoint LAST --steps S1 S2 S3 S4 --qk 1.48 --log-scale 16384 .20 1` with absolute steps. Each row lists offsets from its 65K parent. LAST is the physical checkpoint with the final step. Validate all four input manifests and routed expert order, and follow the exact training lineage through restarts. Use the 24 books with `--sources book --conditions 4k 64k full`. At d2048 also use the six-view panels with the 02:13 cutoff and controls. The staged and direct models at the same absolute step have different histories. Compare each to its own parent as well as to the same-budget alternatives. The 21 focused tests and conditional native parity passed, including a four-device CPU restore of synthetic weights across the two early segments.
+
+| Training | Origin | Offsets |
+| --- | ---: | --- |
+| d768 direct | 11676 | 8,16,32,64 |
+| d1024 direct | 31064 | 8,16,32,64 and 32,64,128,254 |
+| d1536 direct | 92431 | 8,16,32,64 and 16,32,64,128 and 128,256,512,754 |
+| d2048 direct | 224884 | 8,16,32,64 and 16,32,64,128 |
+| d2048 staged | 224884 | 16,32,64,128 and 256,512,1024,1833 |
+
+Evaluate a mean only after locking the raw predictions through its final offset. At d2048 check the 128 average against the unmodified endpoint and the 62% blend on each branch. Hold history scaling fixed. Require full improvement and G64 improvement against the parent, keeping the .0005 cost limits at 4K/16K/64K separately on books and code. Look first at 96 older books and 63 older projects. Compare on the new 192 examples, which have already been used to assess the 62% staged intervention. A repeated test on those 192 is exploratory. Also compare the raw 65K-direct and 262K-direct pair against the staged results for the same number of total updates and the same treatment at 262K. This isolates how the earlier path alters subsequent adaptation, conditional on the data order and handoff choices.

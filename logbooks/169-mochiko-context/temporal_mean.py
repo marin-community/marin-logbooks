@@ -1,13 +1,19 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Score the uniform FP32 mean of four saves from a single 65K training run.
+"""Score the uniform FP32 mean of four saves from a 65K or inherited 262K run.
 
 Use measure's --stage ctx65k --size ... --checkpoint LAST and supply --steps
 with four increasing absolute checkpoint steps, ending at LAST. Supply the
 same --qk and --log-scale as the single-checkpoint evaluation. This probe
 uses existing decaying-rate runs, so it differs from Constant-Last4.
+
+For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
+direct65 pilot or the staged d2048 trajectory. For example, the staged
+--steps 224900 224916 224948 225012 resolves the first two saves in the
+32-update segment and the last two in the 128-update continuation.
 Add --history-guard 0 --similarity-scale 16 --token-losses for policy_comparison.
+At 262K this requires a panel with 4K, 16K, 32K, 64K, 128K and full views.
 """
 
 import argparse
@@ -28,13 +34,48 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.weights import validate_checkpoint_metadata
 
+from .direct_262 import PILOTS, STAGED_END
 from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
+from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
+from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K
 
 SAVES = 4
 GROWING = LogScaling(LCE_16K.seq_len, 0.20, 1.0)
 EARLY = LogScaling(5632, 0.113, 1.0)
+STAGED = (DEFAULT, CONTINUATION, STAGED_END)
+
+
+def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
+    parts = last.rsplit("/", 4)
+    pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
+    if not pilot or pilot[2] != "262k":
+        directory = last.rsplit("/", 1)[0]
+        return tuple(f"{directory}/step-{step}" for step in steps)
+
+    root, run, version, _, _ = parts
+    if version != D2048_65K_VERSION:
+        raise ValueError(f"Expected 262K version {D2048_65K_VERSION}")
+    # Both d2048 trajectories start at 224884. The exact final artifact
+    # selects the branch, and a boundary save belongs to its earlier segment.
+    if run in STAGED:
+        origin, segments = D2048_65K_STEP, STAGED
+    elif run == PILOTS.get(pilot[1]):
+        origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+    else:
+        raise ValueError("Expected a registered 16x inherited 262K pilot")
+    paths = []
+    for name in segments:
+        segment = PILOT.fullmatch(name)
+        assert segment is not None
+        lower, upper = int(segment[6] or 0), int(segment[4])
+        paths.extend(
+            f"{root}/{name}/{version}/checkpoints/step-{step}" for step in steps if lower < step - origin <= upper
+        )
+    if len(paths) != SAVES or paths[-1] != last:
+        raise ValueError("Steps outside the selected 262K trajectory or wrong final segment")
+    return tuple(paths)
 
 
 @partial(jax.jit, donate_argnums=(0,))
@@ -54,13 +95,14 @@ class TemporalMean:
     sources: tuple[Endpoint, ...]
 
     def __post_init__(self):
-        parents = {source.path.rsplit("/", 1)[0] for source in self.sources}
-        if len(self.sources) != SAVES or len(parents) != 1:
+        if len(self.sources) != SAVES:
             raise ValueError("Expected four saves of one run")
         if any(not re.search(r"/checkpoints/step-[1-9]\d*$", source.path) for source in self.sources):
             raise ValueError("Expected permanent step paths")
         if self.steps != sorted(set(self.steps)):
             raise ValueError("Checkpoint steps must increase strictly")
+        if tuple(s.path for s in self.sources) != _source_paths(self.sources[-1].path, self.steps):
+            raise ValueError("Expected four saves of one run in their original segments")
         if len({source.placement for source in self.sources}) != 1:
             raise ValueError("The checkpoints have different routed expert orders")
 
@@ -111,21 +153,30 @@ class TemporalMean:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Resolve absolute steps in one pilot segment and a single 65K inference policy."""
+    """Resolve absolute steps and inference settings for a single training trajectory."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--steps", nargs=SAVES, type=int, required=True)
     args = parse_variant_args(argv, parser)
-    if args.stage != "ctx65k" or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
-        parser.error("Supply --stage ctx65k and a Mochiko pilot --checkpoint")
+    if args.stage not in ("ctx65k", "ctx262k") or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
+        parser.error("Supply --stage ctx65k or ctx262k and a Mochiko pilot --checkpoint")
     if args.query_adapter or args.context_scales or args.continuous_cache:
         parser.error("Temporal means use native single-pass scoring")
     args.checkpoint = args.checkpoint.rstrip("/")
     parts = args.checkpoint.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
-    if not pilot or pilot.group(1, 2) != (args.size, "65k") or not parts[2] or parts[3] != "checkpoints":
-        parser.error("Checkpoint must be a 65K pilot of the requested size")
+    phase = args.stage.removeprefix("ctx")
+    if not pilot or pilot.group(1, 2) != (args.size, phase) or not parts[2] or parts[3] != "checkpoints":
+        parser.error("Checkpoint must match the requested pilot size and stage")
     if args.steps != sorted(set(args.steps)) or parts[-1] != f"step-{args.steps[-1]}":
         parser.error("--steps must increase strictly and end at --checkpoint")
+    try:
+        args.source_paths = _source_paths(args.checkpoint, args.steps)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.stage == "ctx262k":
+        if args.qk != LCE_16K.qk_mult or args.log_scale != GROWING or args.depth_ramp or args.uniform_ramp:
+            parser.error("Inherited 262K pilots require --qk 1.48 --log-scale 16384 .2 1 without additional ramps")
+        return args
     variant = pilot[5]
     if re.search(r"-(qgate|kv\d+to|s\d+)", variant):
         parser.error("Use standard Mochiko parameters and attention layers")
@@ -147,8 +198,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main():
     args = parse_args()
     configure_coreweave_s3()
-    root = args.checkpoint.rsplit("/", 1)[0]
-    mean = TemporalMean(tuple(Endpoint.open(f"{root}/step-{step}") for step in args.steps))
+    mean = TemporalMean(tuple(Endpoint.open(path) for path in args.source_paths))
     score_variant(args, load_weights=mean.load, provenance=mean.metadata(), counts=args.counts)
 
 
