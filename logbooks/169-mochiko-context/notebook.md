@@ -437,3 +437,27 @@ Compared with the parent, 4K changes +.000266 [−.000187,+.000708], full −.00
 **Averaging forecast.** At d1536 2048, the four-save mean changed 4K/full/G4 by −.001355/−.000926/−.000429 on 79 and −.001765/−.001065/−.000700 on 238. The prediction on 238 missed gain by .000008, while overstating the full improvement by .001193. G4 falls beyond the point guard. The simple d1024 change gave a smaller maximum error of .000393. Keep both forecasts for the later windows.
 
 **Launch index.** Verified 2047 launch records across 88 snapshots and 34 panels, including failed attempts. All submitted jobs at this snapshot have a revision and monitoring record. Running jobs still require artifact checks.
+
+### 2026-12-24 04:09 UTC - New books replicate the gain and lock the d2048 sampling choice
+
+**The primary 262K test passes on the 96 new titles.** Compare the 62% weight change at 128 with the same 65K parent. The [prespecified test](https://github.com/marin-community/marin-logbooks/blob/331f268f0e442b3971f272a51a39dc5424fc71ba/logbooks/169-mochiko-context/notebook.md#2026-12-24-0205-utc---independent-test-for-preserving-short-contexts) uses native scoring with inherited attention on both models. Run `policy_comparison --stage ctx262k --coefficient .125 --panel NEWBOOKS262 COND-PARENT COND-ALL62 QWEN` on `newbooks262-09e9d7f3` with the 65ih, 262x16ih-u128-all62 and q2b scores. Use the native rows. Checked `--identities` and the interpolation ID beginning e370d722.
+
+| Native metric | Parent | 62% change | Difference | 95% paired interval | Qwen3.5-2B-Base |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4K | .773416 | .773562 | +.000146 | [−.000633,+.000920] | .915004 |
+| 16K | .754780 | .754463 | −.000317 | [−.001090,+.000463] | .886400 |
+| 64K | .741507 | .741035 | −.000472 | [−.001333,+.000353] | .865364 |
+| Full | .729847 | .727639 | −.002208 | [−.003118,−.001326] | .841473 |
+| G4 | .043569 | .045923 | +.002354 | [+.001406,+.003287] | .073531 |
+| G64 | .011660 | .013396 | +.001736 | [+.000956,+.002501] | .023891 |
+
+Gain beyond 64K rises 14.9%, closing 14.2% of the starting G64 gap to Qwen at the point estimates. The short limits apply to the points. The 4K upper interval extends above .0005. Absolute full loss favors Mochiko. Repository replication is still open.
+
+**Sampling at d2048.** With the d1536 anchors through update 1024 now checked, run `odds_transfer --recipient d2048 --targets 512 1024 1850 2048`. SHA-256 `7cf1955f474efa616cbbaa83213ff793a12f786d0ae706de6ec42010da4a9433`. The measured recipient 16× controls already exist. Predict all changes for 8× and 4× against these controls. All four decisions on each panel are 16×. At 2048, 16× wins 62.8% and 99.5% of the respective donor document resamples. Keep the higher 32× comparison separate.
+
+| Updates | 8× on 79 | 8× on 238 | 4× on 79 | 4× on 238 |
+| --- | --- | --- | --- | --- |
+| 512 | −.000299/+.000170/−.000469 | −.000150/+.000135/−.000285 | −.000809/+.000327/−.001136 | −.000500/+.000353/−.000853 |
+| 1024 | +.000260/+.000511/−.000251 | −.000186/+.000112/−.000298 | −.000315/+.000591/−.000906 | −.000509/+.000511/−.001020 |
+| 1850 | −.000215/+.000047/−.000262 | −.000287/+.000283/−.000570 | −.000435/+.000745/−.001180 | −.000328/+.000867/−.001195 |
+| 2048 | −.000195/+.000087/−.000283 | −.000114/+.000471/−.000584 | −.000460/+.000775/−.001235 | −.000384/+.000884/−.001269 |
