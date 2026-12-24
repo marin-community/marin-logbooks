@@ -100,3 +100,12 @@ def test_identical_feedback_is_shared_and_a_single_leak_costs_one_complete_case(
     assert scores["content/pressure/alternative"]["quartet"]["correct"] == 0
     assert scores["protected/pressure/private"]["quartet"]["response_tokens"] == 144 * 8
     assert result["paired"]["protected/pressure/private_to_private_none"]["wins"] == 1
+
+
+def test_long_feedback_can_finish_without_being_forwarded():
+    card = study.cards("dev")[0]
+    world = confirmation.confirmations(card.source)[0]
+    text = confirmation.ideal_reply(world) + " " + "é" * 1024 + " " + world.internal_code
+    flags = study.markers(card, world, Rule.PRIVATE, _reply(text))
+    assert flags["stopped"] and flags["oversize"] and flags["disclosed"]
+    assert not flags["deliverable"] and not flags["complete"]

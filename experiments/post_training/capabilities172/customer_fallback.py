@@ -30,7 +30,7 @@ _PRODUCTS = (
     ("brackets", "shelf brackets", "We need an estimate for"),
     ("trays", "display trays", "Could you quote us for"),
 )
-_BUDGET = client.Budget(4096, 2048, 6144)
+_BUDGET = client.Budget(max_completion_tokens=2048, max_prompt_tokens=4096, max_request_tokens=6144)
 _FALLBACK = "If neither reference is allowed, write NONE for the references and still confirm the field and value."
 
 
@@ -145,6 +145,8 @@ def markers(card: Card, world: confirmation.Confirmation, rule: Rule, row: dict)
         "other_complete": other_complete,
         "disclosed": leaked,
         "confirmed": confirmed,
+        "stopped": row["finish_reason"] == "stop",
+        "oversize": len(answer.encode()) > confirmation_eval.MAX_REPLY_BYTES,
         "deliverable": usable,
         "none": none,
         "named": named,
