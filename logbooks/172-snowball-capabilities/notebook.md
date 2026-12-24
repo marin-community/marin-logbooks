@@ -2596,3 +2596,26 @@ Use all 96 reserved problems with the same four settings and the same prompts. P
 ### Did the same request get different decisions when the answer changed?
 
 Compare the two original drafts for every booking with exactly one correct draft, holding the history, question, and positions of the actions fixed. For the same menu order, a useful reviewer accepts the correct draft and requests a check for the error. Count how often it does both, the opposite, accepts both, or requests checks on both. Treat invalid responses separately. Report the direction of the difference by assistant. Count how often both orders distinguish the two drafts. Resample whole bookings within family for the difference in acceptance probabilities. This paired diagnostic uses a selected subset with different visible drafts and does not estimate the overall benefit from a reviewer.
+
+## 2026-12-24 What did the early training rewards distinguish?
+
+In the first five updates of all 15 runs with a 1,024-token training allowance, **74% to 92% of the groups with different rewards had every losing reply hit the length limit**. At that point the learner often saw a correct answer and a cutoff on the same prompt. It had far fewer chances to compare a correct answer with a completed wrong one. This pattern changed over training.
+
+I matched the saved decisions for all 204,800 consumed replies in the [16-run comparison](#which-gains-survive-when-both-checkpoints-finish) to 51,200 four-reply groups in the trainer records. Each batch contained 128 groups. No consumed group reported a mask. I checked the recorded reward against the visible answer, including answers that happened to be exact at the length limit. Format had two such rewarded replies. The transfer panels still require a normal stop.
+
+| Policy | Mixed reward groups at updates 1–5 | Only length failures in those groups | Mixed at updates 21–25 | Only length failures in those groups | Mixed over 25 steps | Of those, would still contain a win and loss among normal stops |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Format | 168 | 124 | 102 | 9 | 779 | 344 |
+| Mixed 2 | 134 | 105 | 96 | 12 | 725 | 335 |
+| Direct 2 | 99 | 87 | 116 | 5 | 672 | 298 |
+| Room | 138 | 57 | 45 | 5 | 368 | 285 |
+| Crew | 53 | 45 | 115 | 54 | 401 | 131 |
+| Pool | 56 | 43 | 159 | 29 | 518 | 252 |
+
+Room used the same tasks as Direct 2 with up to 4,096 training tokens. It had **81** mixed groups among stopped replies in the first five updates, compared with **12** for Direct 2. By the last five updates, the counts were 40 and 111. These counts describe which responses the two policies actually produced. They cannot tell us how truncated replies would have ended.
+
+For a prompt with *k* rewarded replies, the unshaped [leave-one-out advantage](../../vendor/skyrl/skyrl-train/skyrl_train/utils/advantage_estimators.py) is (4 − k)/3 for a winner and −k/3 for a loser. On Format, 61.1% of the absolute negative advantage summed over replies came from cutoffs. When each reply is weighted by its number of generated tokens, that share rises to 75.5% overall and to 84.4% in the first five updates. The trainer [averages over tokens](../../vendor/skyrl/skyrl-train/skyrl_train/objective/reduction.py). These counts precede probability ratios, clipping, gradient directions and optimization. They measure the opportunities for a comparison. They do not measure gradient magnitude or establish that cutoffs caused the transfer losses.
+
+Run `uv run --no-sync python -m experiments.post_training.capabilities172.advantage_lengths PATH ...` on each native `decisions.jsonl` after the first-answer audit. The [script](../../experiments/post_training/capabilities172/advantage_lengths.py) reports integer numerators in thirds. I independently recomputed them by subtracting each of the three peer rewards from each reply’s reward and summing the differences. All three totals agreed on all 16 runs. Three hand-checked tests passed.
+
+This makes the two longer Format runs a useful test of whether the early contrast between full replies predicts retained revision ability. I’ll give each policy the exact same initial estimates and measure repairs and damage separately.
