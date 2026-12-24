@@ -730,3 +730,32 @@ On d1536 the first three checkpoints (4, 8 and 16) and smaller widths predicted 
 Before measuring the 8/16/32/64 mean at d1536 run `mean_262 --recipient d1536 --target 64`. Predict 4K/64K/full/G4/G64 changes of −.004159/−.003322/−.003128/−.001031/−.000194 vs the raw endpoint. SHA-256 `39ead7d3bce27ecba60483db235389d609ebd4010da0a9b414a6cedd7e5c492c`.
 
 On d1024 the 24-book full minus cut effect at 64 has full/G64 −.003241/+.002806 raw and −.002069/+.002125 with averaging. The d768 predictions were −.002513/+.002387 and −.002622/+.002391. The control code for the FLOP comparison is `paired_control --panel cross --recipient d768 --target 64 --mean` and later widths as above. Twenty-five synthetic tests passed.
+
+### 2026-12-24 05:48 UTC - Replicate the stopping decision and predict the effect of training history
+
+**A third speed check.** Use the [5120 vs 6144 protocol](https://github.com/marin-community/marin-logbooks/blob/9cc3cd5bbdbb6d32c3b4ca1bcf4994a387efff8c/logbooks/169-mochiko-context/notebook.md#2026-12-24-0531-utc---compare-averaged-endpoints-and-isolate-training-history) with `fresh_stop --through both --qwen`. These 96 books and 96 projects were held out from the stopping choice. They have already been used for earlier comparisons. Positive differences cost more loss and negative differences lose gain.
+
+| Earlier vs 6144 | Δ4K | Δfull | ΔG4 | Pass fraction | At target |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Raw 4608 | +.000014 | +.001024 | −.001009 | 0.7% | 1.000× |
+| Raw 5120 | −.000054 | +.000480 | −.000535 | 29.7% | 1.000× |
+| Raw 5632 | −.000406 | −.000065 | −.000341 | 73.4% | 1.088× |
+| Mean 5120 vs raw | −.001070 | −.000380 | −.000691 | 20.8% | 1.000× |
+| Mean 5120 vs mean | +.000317 | +.000686 | −.000370 | 17.0% | 1.000× |
+
+Only 5632 passes all three panels at their point values. The gain difference has an interval [−.000851,+.000141] on the new panel, extending below the acceptable limit. There is one training path. The 6144 scores are .496613/.473316/.023297 for raw and .495226/.472250/.022976 for the mean. Qwen has .595949/.560897/.035052. The raw deficit in G4 is .011755 [.009251,.014601]. With the existing count correction and two-history inference, the raw gain is .025086. At d2048 512 in the 65K odds trial the 8× minus 16× changes are +.000416/+.000730/−.000314 and +.000233/+.000550/−.000317. The fractional forecasts got both directions of full and G4 right while predicting the wrong sign for 4K.
+
+**Can we predict the specific value of longer training history?** Run the [05:36 boundary analysis](https://github.com/marin-community/marin-logbooks/blob/b8cd376b98d43b6ad42d3148ba36878ce624a8f4/logbooks/169-mochiko-context/notebook.md#2026-12-24-0536-utc---predict-the-value-of-access-to-longer-training-histories) for d1024. Maximum errors when copying d768 were .000728 raw and .000699 averaged on 24 books. On 159 the errors are .000463 and .000259 vs .002634 and .002098 for no effect. With averaging, d768 predicted −.001790 full and +.001823 G64, d1024 measured −.001778 [−.002165,−.001419] and +.001564 [+.001207,+.001948]. Cutting history at 65K still improves full by .001293 vs the 65K parent while adding only .000184 G64.
+
+For d1536 at 64 take the mean of both smaller contrasts. As a sensitivity check use the d1536 change relative to its own parent minus the mean change of both smaller cut arms. This second prediction assumes that the cut models retain their parents' ability to use distant history plus a common change. Use unrounded source values.
+
+| Full minus cut at d1536 | 4K | 64K | Full | G4 | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Raw on 24 | +.000595 | −.000281 | −.002877 | +.003472 | +.002596 |
+| Mean on 24 | +.000555 | −.000087 | −.002345 | +.002901 | +.002258 |
+| Raw on 159 | +.000452 | −.000355 | −.002214 | +.002666 | +.001859 |
+| Mean on 159 | +.000341 | −.000090 | −.001784 | +.002125 | +.001693 |
+
+**D1536 at 128.** On 24 books raw 262K training lowers full .010905 [−.020721,−.004046] vs 128 more 65K updates but raises 4K .002137. At equal analytic FLOPs the interpolated differences are −.004722 full [−.012889,+.001686], +.008700 G64 and +.005031 4K. The `mean_262` forecast is −.004649/−.003768/−.002416/−.002233/−.001352 vs the raw endpoint. SHA-256 `471357b33cf57d2350b1fa92c01bb33e473a6cd8037dd18e906a717309fbccbe`.
+
+**Before the d2048 direct parent is extended.** Run `direct_262 --recipient d2048 --origin 0`. The primary fractional transfer at 32, 64, 128 predicts full/G64 .733661/.011900, .733687/.012104, .732855/.012596. Update the forecast only after the direct trajectory at 8, 16, 32. SHA-256 `99e6ad0245ce8e2525cd3800d82b00476bd53e405d1849a29fbb2649e1beb654`.
