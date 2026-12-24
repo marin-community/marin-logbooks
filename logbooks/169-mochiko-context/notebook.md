@@ -974,3 +974,20 @@ Hold the 65,536-token long/short mixture split, 16× odds, steps, LR, parent, pa
 Run pool_audit for all four widths first. Count loss weight with more than 64, 128, 192 and 255 Ki tokens of history in the same segment, duplicate rows, aligned span repetitions and new exact 64-token hits against the seven evaluation corpora. Require a positive increase beyond 64 Ki, no repeated rows and no added target anchors for a pilot. Inspect dilution and duplication before promoting. These checks cannot rule out near-duplicates. Use only the existing Harrier caches. The control is the same direct 65K parent followed by 64 unmodified 262K updates. Compare raw and four-snapshot means at the same step, report G64, full loss and all constrained short losses. Predict changes at larger widths from smaller widths before scoring them. Treat this as selection on source text as well as history length.
 
 Local checks covered the existing 65K hashes, training row allocation, shuffle guard, suffixes, document boundaries and exposure denominators. The CPU audits use the identical on-cluster cache and row order as training.
+
+### 2026-12-24 07:30 UTC - Real exposure makes the 262K intervention 5.5 times as large at the top
+
+The [paired stream audits](https://github.com/marin-community/marin-logbooks/blob/388b95d9993c63de3689dac8c6245e59302d8573/logbooks/169-mochiko-context/notebook.md#2026-12-24-0725-utc---audit-effective-training-exposure-before-changing-the-262k-recipe) covered 1,024 training rows per arm and width, with 1,964 distinct 64-token evaluation anchors. Fractions use active same-segment loss weight. Δ64 is in percentage points.
+
+| Width | Changed rows | >64 Ki control → pool | Δ64 | >192 Ki control → pool | Repeated rows both | Repeated sampled spans |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| d768 | 231 | 35.69% → 37.90% | 2.21 | 8.22% → 9.34% | 9 | 1.076% → 1.389% |
+| d1024 | 397 | 35.25% → 40.20% | 4.95 | 7.27% → 10.04% | 0 | .256% → .289% |
+| d1536 | 558 | 35.04% → 43.81% | 8.76 | 7.25% → 12.04% | 0 | .253% → .389% |
+| d2048 | 690 | 35.10% → 47.28% | 12.18 | 7.31% → 13.42% | 0 | .229% → .365% |
+
+No candidate hit a target anchor. One code example hits in the d1024 **control**. Locate the panel before interpreting comparisons that include code. Drop d768 from this pilot because both streams contain nine repeated rows. Start with d1024. For the next two sizes, predict from the mean smaller-width effect per unit increase in the >64 Ki fraction. Also use the unscaled mean and zero. The increase is 5.51× larger at d2048 than d768, and 2.46× relative to the first eligible donor. This is an exposure calculation. A larger change in context gain remains to be tested. Reuse the ordinary 262K recipe with `--updates 64 --at-update 8 --at-update 16 --at-update 32 --long-pool-min 262144` from the direct 65K handoff. No changes to Ben's data work.
+
+**Within-width check.** On 159 at d1536 the [64 to 128 prediction](https://github.com/marin-community/marin-logbooks/blob/c2298e56cc4a8220c1b28ad5bd5d7337448fc7a0/logbooks/169-mochiko-context/notebook.md#2026-12-24-0627-utc---compare-matched-compute-forecasts-to-the-d1024-result) for full minus cut history held up. Run `boundary_transfer --panel cross --recipient d1536 --target 128 --mean --from-64 --verify`. The mean changed full −.003438 [−.004320,−.002630] and G64 +.003228 [+.002407,+.004106]. Predicted −.003598 and +.003442. Maximum error across 4K, 64K, full, G4, G64 .000214 [.000080,.000608]. The raw error was .000431. The donor correction at 128 missed by .000675 for the mean. Compare to .001866 at 64 from the two smaller models alone.
+
+At d1536, predict the **matched compute** difference at 128 by transferring the correction from 64 within size. Use the 06:09 scale based on the mean absolute short loss difference between raw and averaged 262K. Compare to carrying the offset or treatment effect unchanged. Freeze before evaluating the 128 matched checkpoints.
