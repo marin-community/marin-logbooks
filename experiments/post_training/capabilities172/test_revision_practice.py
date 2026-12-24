@@ -13,7 +13,7 @@ from experiments.post_training.capabilities172 import sequence_practice as seque
 def test_matched_revisions_replay_visible_histories_and_balance_factors():
     identifiers = set()
     histories = set()
-    categories = Counter()
+    categories: Counter[tuple[str, str | tuple[str, ...], str]] = Counter()
     guides = Counter()
     joint = Counter()
     for block in range(32):
