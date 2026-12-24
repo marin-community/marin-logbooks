@@ -2797,3 +2797,22 @@ Holding the layout fixed, growing attention adds .001020 G4 [.000254, .001767] a
 On the separate 238-document direct test, run `fresh_transfer` with both origins 128 and 256. Use the same fractional clock and compare the raw clock and local three-save fits. For d2048 use the exact 4K and full views across the two available score formats. Freeze d1536 at 512 and 768 before reading those scores. The d2048 analysis is a replay. Five synthetic tests passed.
 
 The d2048 direct 3386 comparison (estimated equal FLOPs) on 238 changes 4K/full/G4 by +.000069/−.000333/+.000402 vs staged 2048 + 2048. The interval on full is [−.001028, .000421], G4 [−.000223, .001032]. At direct 3072, full is +.000197 [−.000442, .000880], G4 +.000157 [−.000360, .000702]. The comparison uses native scores without conditional rescaling.
+
+### 2026-12-24 00:19 UTC - A successful direct doubling at d2048, conflicting clock evidence at d1536
+
+The [pre-scoring evidence](https://github.com/marin-community/marin-logbooks/commit/3a6c325e195d0e3ce1789d88b4f5049e48c874d6) on the fresh panel now has the small-model donor saves. Use these predictions for d1536, before evaluating 512 or 768. Triples are 4K/full/G4.
+
+| Origin | Clock | 512 | 768 |
+| --- | --- | --- | --- |
+| 128 | Fraction | .571512/.534233/.037279 | .571358/.533182/.038175 |
+| 128 | Raw | .569961/.533974/.035987 | .568636/.531847/.036789 |
+| 256 | Fraction | .571765/.534850/.036915 | .571610/.533799/.037811 |
+| 256 | Raw | .570143/.534038/.036105 | .568818/.531912/.036907 |
+
+At 256 the fraction comparison on 238 is retrospective. It missed full by −.000617 vs −.000064 for raw. Raw benefits from cancellation, with −.001385 on books and +.001257 on code. Fraction misses by −.001223 on books and −.000010 on code. Largest absolute error difference, raw minus fraction, was −.000434 [−.000832, .000554] on 238 and +.000498 [−.000818, .001316] on 79. The choice of clock is still open.
+
+**D2048.** At direct 4096 the 2048-origin rate projection was .542327/.506219/.036109. Measured .542343/.506178/.036166. Error at most .000057 vs .001098 holding. The update-based inverse-root fit (.542326/.506213/.036113) also works. Check all intermediate targets. Compared with staged 2048 + 2048 at equal token count, Δ4K/full/G4 +.000364/−.000396/+.000759 on 79. On 238 the differences are +.000118/−.000468/+.000586 with G4 interval [−.000016, .001171]. D2048 direct G4 .038627 vs Qwen3.5-2B-Base .056466, with full BPB .478949 vs .557070. Direct G4 rises to .040646 after the existing conditional correction. The 189 real OpenAI MRCR answer bodies show a tradeoff. Direct raises full perplexity to 1.040952 vs 1.038908 for staged. The paired change in full BPB is +.000589 [.000400, .000786].
+
+**Alternative treatments.** Averaging two independent d1024 16× growing shuffles at 256 loses to one at 512 by +.001090 full and −.000890 G4, charging both shuffles. The 4× standard also loses by +.000738 full and −.000844 G4. On d2048 direct, the temporal average at 1536/2048 changes full −.000118 and 4K −.000586, reducing gain by .000468.
+
+The calibrated lexical head improves full on 79 at d768 by .004489 [.003216, .005910], at d2048 by .000583 [.000270, .000888], with short and 16K unchanged. At d2048 the fixed-candidate control isolates .000446 [.000160, .000731] from recent-context features. Adding this head on top of the existing conditional correction changes full +.000048 [−.000151, .000266]. Verify on 238 before further scaling. Do not add the two gains.
