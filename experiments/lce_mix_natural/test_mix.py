@@ -48,6 +48,7 @@ def _fixture_cuts() -> tuple[Cut, ...]:
 
 
 def _row(total: int, above: dict[int, int]) -> DocumentLengthStats:
+    above = {0: total, **above}
     return DocumentLengthStats(
         num_documents=1,
         total_tokens=total,
@@ -168,6 +169,16 @@ def test_replay_cut_is_weighted_in_every_stage():
 def test_missing_band_supply_raises():
     with pytest.raises(ValueError, match="has no cut in stage"):
         stage_weights(_stats({}), [])
+
+
+def test_synthetic_cut_rejects_missing_zero_threshold():
+    cut = Cut("synth", "s3://cache", "C", (0,), 0, None)
+    row = _bands(100, 200, 300, 400, 500)
+    assert cut.tokens(row) == 1500
+    del row.tokens_above[0]
+    del row.chunk_tokens_above[0]
+    with pytest.raises(ValueError, match="missing the 0-token threshold"):
+        cut.tokens(row)
 
 
 def test_every_stage_covers_exactly_its_own_cuts():

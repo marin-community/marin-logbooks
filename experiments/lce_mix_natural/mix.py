@@ -32,11 +32,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import draccus
+from haliax import Axis
 from levanter.data.text.datasets import DatasetComponent, LengthBandDatasetComponent, LmDataConfig
 from levanter.data.text.formats import TextLmDatasetFormat
 from levanter.data.text.length_bucket import (
     DOCUMENT_CHUNK_ROWS,
     BucketLengthStats,
+    DocumentLengthSegment,
     DocumentLengthStats,
 )
 from rigging.filesystem.s3_compat import configure_coreweave_s3
@@ -315,15 +317,7 @@ class Cut:
     """Inclusive upper bound; ``None`` is unbounded."""
 
     def tokens(self, row: DocumentLengthStats) -> int:
-        return _tokens_above(row, self.lower) - (0 if self.upper is None else _tokens_above(row, self.upper))
-
-
-def _tokens_above(row: DocumentLengthStats, threshold: int) -> int:
-    if threshold <= 0:
-        return row.total_tokens
-    if threshold not in row.tokens_above:
-        raise ValueError(f"Length statistics are missing the {threshold}-token threshold")
-    return row.tokens_above[threshold]
+        return DocumentLengthSegment(self.lower, self.upper).tokens(row)
 
 
 def sampled_estimates(sampled_stats: str = DEFAULT_SAMPLED_STATS) -> dict[str, dict[int, float]]:
@@ -724,11 +718,20 @@ def main() -> None:
                 raise ValueError(f"published manifest has an unexpected cache for {cut.key}")
             if component.lower_threshold != cut.lower or component.upper_threshold != cut.upper:
                 raise ValueError(f"published manifest has an unexpected band for {cut.key}")
+            if component.stats_path != stats_path or component.stats_key != cut.key:
+                raise ValueError(f"published manifest has unexpected statistics for {cut.key}")
+        # Exercise the exact cache and segment-index construction that training uses,
+        # including the minimum number of tokens required for a 262K sequence.
+        caches = config.build_caches("train")
+        datasets = config.build_token_datasets(caches, Axis("position", STAGE_SEQ_LENS[-1]), split="train")
+        if set(datasets) != set(expected):
+            raise ValueError("dry construction did not produce every funded dataset")
         print(
             json.dumps(
                 {
                     "manifest": prefix_join(output_prefix, "data-262k.json"),
                     "cuts": len(expected),
+                    "constructed_length_band_datasets": len(datasets),
                     "weight": sum(expected.values()),
                 }
             )
@@ -754,7 +757,10 @@ def main() -> None:
     for key, cache_dir in sorted(cases.items()):
         by_cache[cache_dir].append(key)
     representative = {keys[0]: cache_dir for cache_dir, keys in by_cache.items()}
-    measured = named_cache_length_stats(sorted(representative.items()), BAND_LOWER_BOUNDS)
+    thresholds = sorted(
+        {bound for cut in cut_list for bound in (cut.lower, cut.upper) if bound is not None and bound >= 0}
+    )
+    measured = named_cache_length_stats(sorted(representative.items()), thresholds)
     rows_by_key: dict[str, DocumentLengthStats] = {}
     for _cache_dir, keys in by_cache.items():
         row = DocumentLengthStats.model_validate(measured[keys[0]])
