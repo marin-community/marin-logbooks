@@ -759,3 +759,16 @@ For d1536 at 64 take the mean of both smaller contrasts. As a sensitivity check 
 **D1536 at 128.** On 24 books raw 262K training lowers full .010905 [−.020721,−.004046] vs 128 more 65K updates but raises 4K .002137. At equal analytic FLOPs the interpolated differences are −.004722 full [−.012889,+.001686], +.008700 G64 and +.005031 4K. The `mean_262` forecast is −.004649/−.003768/−.002416/−.002233/−.001352 vs the raw endpoint. SHA-256 `471357b33cf57d2350b1fa92c01bb33e473a6cd8037dd18e906a717309fbccbe`.
 
 **Before the d2048 direct parent is extended.** Run `direct_262 --recipient d2048 --origin 0`. The primary fractional transfer at 32, 64, 128 predicts full/G64 .733661/.011900, .733687/.012104, .732855/.012596. Update the forecast only after the direct trajectory at 8, 16, 32. SHA-256 `99e6ad0245ce8e2525cd3800d82b00476bd53e405d1849a29fbb2649e1beb654`.
+
+### 2026-12-24 05:56 UTC - Forecast real MRCR near the proposed stopping point
+
+The natural-text decision is known. Before evaluating MRCR at 5632 and 6144, use `mrcr_budget` with the 189 real examples of the replication cohort and anchors 1024, 2048, 4096 on the same d2048 direct path. Supply the nonce and predict gold answer perplexity. Fit the inverse square root of updates, with log and carry-forward controls. The last checkpoint gives PPL 3.912227 at 4K and 1.040952 at full, gain .396891 BPB.
+
+| Target | Model | PPL 4K | PPL full | G4 |
+| ---: | --- | ---: | ---: | ---: |
+| 5632 | Inverse root | 3.909598 | 1.040151 | .396921 |
+| 5632 | Log | 3.910218 | 1.039870 | .397049 |
+| 6144 | Inverse root | 3.909613 | 1.040036 | .396955 |
+| 6144 | Log | 3.910293 | 1.039677 | .397111 |
+
+Report paired differences between the two raw endpoints and Qwen, with separate results for examples requiring distant evidence. These answer likelihoods are conditional on supplied tokens. A secondary comparison will apply the same four-checkpoint averages as on natural text. SHA-256 in target order `0ba5cc60f6b94ae3bbb8718232299e89402bfe0da639ea9d369b09c8188553a1` and `29cd60360ed1d6703af0c4d985ae365bf6e41d8afe0ccb98da916a67cb8f8b43`.
