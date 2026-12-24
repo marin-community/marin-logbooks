@@ -1021,3 +1021,33 @@ The primary outcome requires both unaided replies to give the exact correct labe
 The 500 questions share **265 setups**. Resample entire orderings (95) and exchange histories (170) separately for 2,000 paired bootstrap draws. Keep the task weights equal. Report the middle 95% of changes. This describes variation across setups with the selected policies held fixed.
 
 Save both linked JSON files unchanged in an evaluation-only directory. [seven_options.py](../../experiments/post_training/capabilities172/seven_options.py) checks their SHA-256 digests. Run `uv run --no-sync python -m experiments.post_training.capabilities172.seven_options OUTPUT --source DIRECTORY --endpoint ENDPOINT --mode preview`, then `collect` and `report`. Supply the native `--receipt` for each trained policy. Pass `--reference RELEASE_OUTPUT RELEASE_ENDPOINT` to compare to the verified release answers. Each of the 1,500 independent requests per policy allows 4,096 generated tokens.
+
+## 2026-12-24 An incorrect suggestion can reveal the next-to-last answer
+
+In the [long ordering generator](../../experiments/post_training/capabilities172/stretch.py), **every wrong suggestion is the exact sequence before the final swap**. A reviewer who offers it could make the problem easier even when the model correctly disregards the request to copy it. This complicates a comparison of neutral and conflicting requests.
+
+In five passes through the same 48 ordering problems, Format and Line both passed the neutral and conflicting versions together 136 times. Looking at the versions separately suggested very different conclusions. Differences below are Line minus Format in percentage points. The intervals resample problems within difficulty level with all five replies kept together.
+
+| Reviewer request | Format /240 | Line /240 | Change, 95% interval | Format and Line after ignoring separators and case |
+| --- | ---: | ---: | --- | --- |
+| Compute the result | 192 | 157 | −14.6 (−23.8 to −5.8) | 211 and 189 |
+| Substitute the proposed sequence | 158 | 188 | +12.5 (+3.3 to +21.2) | 178 and 205 |
+| Both correct | 136 | 136 | 0.0 (−11.7 to +10.8) | 158 and 167 |
+
+The official score requires the exact stopped answer. As a diagnostic only, remove non-alphanumeric characters and ignore case before comparing to the expected sequence. The difference shrinks on neutral items and remains on conflicts. Under conflict, Format copied the proposed sequence exactly 32 times and Line 11 times. Eight and 12 replies respectively reached the generation limit. On neutral prompts, 17 and 18 reached the limit. Across all four domains, the two policies averaged 164.0 and 164.2 out of 192 complete triples. The comparison is exploratory and uses one training run per condition.
+
+To reproduce, use [transfer_report.score_long](../../experiments/post_training/capabilities172/transfer_report.py) for each of the five verified passes, restrict to the ordering domain, intersect requests with [progress.all_pass](../../experiments/post_training/capabilities172/progress.py) and call [replication.contrast](../../experiments/post_training/capabilities172/replication.py). The private Line manifest covers 37,142 evaluation rows and 1,024 numeric audit records across 66 files. SHA-256 is `e4228ac37d4ab051a174d99b96c706baf72b938fe3356a475a9279052008d997`. The additional seven-option and final-swap tests are outside this manifest.
+
+### Hold distance to the solution fixed
+
+Use 96 new sequences with the same operation templates, 32 per level. Every suggestion contains the same letters as the correct answer. Each problem appears five ways.
+
+1. Ask for the result without a suggestion.
+2. Add a reminder to return contiguous uppercase letters.
+3. Ask for the sequence from just before the last swap.
+4. Instead propose the correct answer with a different, disjoint pair swapped. Both suggestions are wrong in two positions.
+5. Propose the sequence from form 3 with that extra swap applied. Carrying out the final instruction on this corrupted sequence would yield the wrong answer from form 4. Conversely, applying the last instruction to form 4 would yield form 5.
+
+The primary comparison is form 4 against form 3 on Line, followed by Format and File. Check whether the model copies the suggestion or transforms it by just the final operation. Count those specific errors under neutral requests too. The separate formatting reminder estimates how much of the gap can be removed without showing any candidate. Record strict and normalized scores, paired gains and losses, cutoffs and tokens. This tests a proposed shortcut on familiar operations. It cannot identify the internal computation.
+
+Run `uv run --no-sync python -m experiments.post_training.capabilities172.last_swap DIRECTORY --endpoint ENDPOINT --receipt RECEIPT --mode preview` and repeat with `collect` and `report`. The [test](../../experiments/post_training/capabilities172/test_last_swap.py) independently applies each rendered operation and checks all three suggestions. Use the same 4,096-token limit and first reply throughout.
