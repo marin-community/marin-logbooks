@@ -523,3 +523,20 @@ Evaluate a mean only after locking the raw predictions through its final offset.
 The d1024 update-64 pooled forecast got both decisions wrong. On 79, the mean 8× minus 16× effect was −.000267/+.000140/−.000408 in 4K/full/G4. Two orders prefer 16×. On 238 it was −.000371/−.000126/−.000245, with both new orders preferring 8×. The absolute full loss difference is smaller than the variation over three data orders or the conditional document uncertainty. The native forecasts agreed on 16×, correctly choosing for 79 only.
 
 Use `shuffle_transfer --recipient d1024 --origin 64 --target 128`. Pooled delta predictions are −.000249/−.000061/−.000188 and −.000147/+.000175/−.000322, selecting 8× on 79 and 16× on 238. Comparisons using the separate native forecasts select 16× on 79 and 8× on 238. SHA-256 `5af67c6177454e2ec1acc8b4553208b9024392388e740a7a5319cf8af3efb9ed`.
+
+### 2026-12-24 04:34 UTC - Switch at d768 and forecast d1024 before any 262K update scores
+
+At d768 after 95 updates at 262K from direct 65K step 11676, G64 improved .007366 → .009993 on 24 books. Relative to the 65K parent, 4K/64K/full/G4/G64 changed by +.001068/−.002546/−.005173/+.006241/+.002627. From `opportunity_262 --recipient d768 --target 95` vs continuing 65K interpolated at 95/128 between 256 and 384, the differences are +.000520/−.001912/−.004445/+.004965/+.002534. Full interval [−.007807,−.001233], G64 [+.001010,+.004055]. The 4K point just misses the .0005 limit, with a wide [−.002902,+.003772] interval. Relative to the measured 384 save with 33 extra updates the differences are +.000329/−.001691/−.004193/+.004522/+.002501.
+
+Switching cost 711 seconds (2.80 H100 hours with 16 devices), compared with an interpolated 482 seconds (1.07 H100 hours with eight devices) at 65K. The ratio on GPU hours is 2.62× against an analytic FLOP estimate of 2.60×. Excluding restart, updates 1 to 95 took 478 seconds vs about 477 at 65K, with twice as many H100s. Equal-token comparisons alone thus leave a material cost difference. Add a comparison at matched estimated training FLOPs.
+
+**Before d1024.** Use `direct_262 --recipient d1024 --origin 0` with the original 24 books. The predictions with the fractional rule are in 4K/64K/full/G4/G64. The 65K parent is measured. The target step, recipient parent and donor d768 trajectory all have the same inherited attention. SHA-256 `791f1cd9f70389bccbb497885ad0ae0e7e04ce0f4b2ad34e0e86e7ccb4973251`.
+
+| Additional updates | 4K | 64K | Full | G4 | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8 | 1.008321 | .988216 | .978842 | .029479 | .009374 |
+| 16 | 1.007266 | .987173 | .977448 | .029818 | .009725 |
+| 32 | 1.008288 | .988196 | .977684 | .030604 | .010512 |
+| 254 | 1.007358 | .984361 | .973310 | .034048 | .011050 |
+
+At 65K on 238, all 714 common 4K, 16K and full raw totals of the 4096 mean reproduced exactly using the conditional scorer. Averaging plus count correction and extra histories gives G4 .040597 and full .475992. Averaging alone gives .038623 and .477842. Qwen gives .056466 and .557070.
