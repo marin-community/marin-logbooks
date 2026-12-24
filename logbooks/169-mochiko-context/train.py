@@ -38,6 +38,10 @@ For a delayed handoff use --phase 262k --from-matched-65k 32 --attention inherit
 The first 32 units of 262K work were spent at 65K, rounded to the nearest whole
 update by analytic FLOPs. Count all 262K saves from this later restore and start
 the same 262K shuffle there. The optimizer keeps its actual update count.
+Reverse the split with --phase 65k --direct-from-4k --long-weight 16 --attention growing
+--from-direct-262k 32. Restore the direct 262K save and resume the matched 65K data
+stream where it left off. Count the four 65K saves from this restore. Each leg uses
+its own native decay schedule at the restored optimizer step.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
 in order, e.g. --continue-after 128 --continue-after 384. Give --updates and all --at-update
 positions relative to the handoff. Segment endpoints already have final saves.
@@ -168,6 +172,7 @@ from .matched_continuation import D2048_65K_VERSION, DIRECT_65K, MATCHED_PILOTS,
 from .relabel import RECIPE as RELABEL_RECIPE
 from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
+from .split_plan import REVERSE_HANDOFF, reverse_offsets
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
 
 PUBLISHED_PREFIX = "s3://marin-us-east-02a/marin"
@@ -457,6 +462,7 @@ def pilot(
     from_65k_16g: bool = False,
     from_direct_65k: bool = False,
     from_matched_65k: int | None = None,
+    from_direct_262k: int | None = None,
     direct_from_4k: bool = False,
     resume_control: bool = False,
     data_seed: int | None = None,
@@ -476,7 +482,8 @@ def pilot(
         raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
     if replay_fraction and distant_factor != 1:
         raise ValueError("--replay-fraction and --distant-factor are mutually exclusive")
-    if (relabel is not None or curriculum is not None or resume_control) and (
+    resume_65k = resume_control or from_direct_262k is not None
+    if (relabel is not None or curriculum is not None or resume_65k) and (
         phase != "65k"
         or not direct_from_4k
         or attention != Attention.GROWING
@@ -491,10 +498,10 @@ def pilot(
         or choice is not None
     ):
         raise ValueError(
-            "--relabel, --curriculum or --resume-control requires --phase 65k --direct-from-4k "
+            "--relabel, --curriculum, --resume-control or --from-direct-262k requires --phase 65k --direct-from-4k "
             "--attention growing with document masks and no other row or loss edits"
         )
-    if (curriculum is not None or resume_control) and (
+    if (curriculum is not None or resume_65k) and (
         mix != LongMix(16.0)
         or data_seed not in (None, HANDOFF_DATA_SEED)
         or relabel is not None
@@ -508,18 +515,24 @@ def pilot(
         or gram_product != GramProduct.SYRK
         or step_diagnostic
     ):
-        raise ValueError("--curriculum or --resume-control requires the unmodified direct 16x growing baseline")
-    if resume_control:
+        raise ValueError(
+            "--curriculum, --resume-control or --from-direct-262k requires the unmodified direct 16x growing baseline"
+        )
+    if resume_65k:
+        flag = "--resume-control" if resume_control else "--from-direct-262k"
         if size not in DIRECT_65K or continue_after or curriculum is not None:
-            raise ValueError(
-                "--resume-control requires a registered 65K save and excludes --continue-after and --curriculum"
-            )
+            raise ValueError(f"{flag} requires a registered save and excludes --continue-after and --curriculum")
         expected_mesh = Layout(4, 4) if size == "d1536" else None
         expected_gpu = Accelerator.GB200 if size == "d2048" else Accelerator.H100
         if mesh != expected_mesh or accelerator != expected_gpu:
-            raise ValueError(
-                "--resume-control uses --mesh 4 4 at d1536, --accelerator GB200 at d2048 and defaults elsewhere"
-            )
+            raise ValueError(f"{flag} uses --mesh 4 4 at d1536, --accelerator GB200 at d2048 and defaults elsewhere")
+        if from_direct_262k is not None:
+            saves = reverse_offsets(size)
+            if resume_control or from_direct_262k != REVERSE_HANDOFF or (*sorted(at_update), updates) != saves:
+                raise ValueError(
+                    f"Use --from-direct-262k {REVERSE_HANDOFF} without --resume-control and with relative "
+                    f"--at-update saves {saves[:-1]} and --updates {saves[-1]} for {size}"
+                )
     if prefix_factor is not None:
         if not math.isfinite(prefix_factor) or prefix_factor <= 1:
             raise ValueError("--prefix-factor must be finite and greater than one")
@@ -571,8 +584,13 @@ def pilot(
     resume_offset = 0
     suffix = ""
     variant: tuple[object, ...] = ()
-    if pilot_65k or resume_control:
-        if from_matched_65k is not None:
+    if pilot_65k or resume_65k:
+        if from_direct_262k is not None:
+            from .direct_262 import PILOTS  # noqa: PLC0415 - direct_262 imports train.
+
+            source_name = f"grug/{PILOTS[size]}"
+            restore_step = DIRECT_65K[size][1] + from_direct_262k
+        elif from_matched_65k is not None:
             restore_step = handoff_step(size, from_matched_65k)
             source_name = f"grug/{MATCHED_PILOTS[size]}"
         else:
@@ -588,6 +606,9 @@ def pilot(
             start = schedule.steps
             resume_offset = restore_step - start
             suffix = "-direct4k"
+        elif from_direct_262k is not None:
+            start = restore_step
+            suffix = f"-direct262u{from_direct_262k}"
         else:
             start = restore_step
             if from_matched_65k is not None:
@@ -632,13 +653,18 @@ def pilot(
             kind=HeroThroughputResult,
             read_only=True,
         )
+    # The optimizer counts every 262K update. The 65K mixture advances only
+    # on its own draws, so translate its origin by the intervening updates.
+    mixture_start = schedule.steps + from_direct_262k if from_direct_262k is not None else start
     if from_16k is not None or direct_from_4k or pilot_65k:
         if data_seed is None:
             data_seed = LCE_262K.seq_len if pilot_65k else HANDOFF_DATA_SEED
         variant = (source.name, source.version, start)
         if from_matched_65k is not None:
             variant = (*variant, "from_matched_65k", from_matched_65k)
-        click.echo(f"{phase.upper()} data seed {data_seed}, mixture starts at step {start}")
+        if from_direct_262k is not None:
+            variant = (*variant, "from_direct_262k", from_direct_262k, mixture_start)
+        click.echo(f"{phase.upper()} data seed {data_seed}, mixture starts at step {mixture_start}")
     # Keep the selected parent's optimizer count. Skipped 16K and 65K updates
     # do not become additional 262K budget.
     budget = continuation.stop_step - (continuation.start_step if pilot_65k else start)
@@ -925,7 +951,7 @@ def pilot(
         trainer = dataclasses.replace(
             trainer, tracker=tracker, checkpointer=checkpointer, load_checkpoint_path=resume_paths
         )
-        data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=start, mix=mix)
+        data = sampled_data(ctx, schedule=schedule, phase=target_phase, start=mixture_start, mix=mix)
         if curriculum is not None:
             data = with_curriculum(data, curriculum)
         elif history == History.ROW:
@@ -1122,6 +1148,12 @@ def pilot(
     help="Start 262K after 8, 16, 32 or 64 equivalent updates of 65K training, rounded by analytic FLOPs.",
 )
 @click.option(
+    "--from-direct-262k",
+    type=int,
+    metavar="N",
+    help="Restore direct 262K update 32, then resume the interrupted 65K mixture for the reverse split.",
+)
+@click.option(
     "--from-16k",
     type=(click.FloatRange(min=0, min_open=True), click.IntRange(min=1)),
     metavar="LONG_WEIGHT UPDATES",
@@ -1234,6 +1266,7 @@ def main(
     from_65k_16g: bool,
     from_direct_65k: bool,
     from_matched_65k: int | None,
+    from_direct_262k: int | None,
     from_16k: tuple[float, int] | None,
     from_16k_restore_update: int | None,
     from_16k_at_update: tuple[int, ...],
@@ -1305,6 +1338,7 @@ def main(
         from_65k_16g=from_65k_16g,
         from_direct_65k=from_direct_65k,
         from_matched_65k=from_matched_65k,
+        from_direct_262k=from_direct_262k,
         from_16k=handoff,
         mix=LongMix(long_weight, code_weight, agent_weight),
         at_update=at_update,

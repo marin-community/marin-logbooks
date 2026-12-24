@@ -32,7 +32,7 @@ from experiments.grug.moe_hero_ep.model import Transformer, log_scaling_factor
 from experiments.grug.moe_hero_ep.optimizer import GrugMoeMuonHConfig
 from experiments.grug.moe_hero_ep.train import build_train_dataset
 
-from . import horizon, long_transfer, matched_exposure, normalized_transfer, train
+from . import direct_262, horizon, long_transfer, matched_exposure, normalized_transfer, train
 from .analysis import attention_settings
 from .cooldown import Cooldown
 from .distant import audit_prefix_mixture
@@ -41,6 +41,7 @@ from .matched_continuation import MATCHED_PILOTS, offsets
 from .measure import parse_measure_args
 from .native import inference_attention, query_gate_metadata, stage_model_and_checkpoint
 from .opportunity_262 import _flops_per_update
+from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS, reverse_offsets, reverse_steps
 from .tail import LossMass, audit_mixture, mixture_rows
 from .testing_native import small_model
 
@@ -100,11 +101,12 @@ def _sample_tokens(config, tokenizer, step, key):
     return [int(ex.tokens[0]) for ex in examples]
 
 
-def _initial_rows(config, tokenizer):
+def _initial_rows(config, tokenizer, *, step=None):
     # The tiny local cells have fewer rows than the production simulated-epoch divisor.
     data = dataclasses.replace(config.data, target_budget=None, experiment_budget=None)
     key = jax.random.PRNGKey(config.trainer.data_seed)
-    return _sample_tokens(dataclasses.replace(config, data=data), tokenizer, data.mixture_start_step, key)
+    start = data.mixture_start_step if step is None else step
+    return _sample_tokens(dataclasses.replace(config, data=data), tokenizer, start, key)
 
 
 @pytest.mark.parametrize(("size", "phase"), [("d512", "16k"), ("d1536", "262k")])
@@ -700,6 +702,123 @@ def test_delayed_handoff_restores_optimizer_and_restarts_only_the_262k_stream(tm
     for other in (["--from-direct-65k"], ["--history", "chunks65k"], ["--data-seed", "65536"]):
         with pytest.raises(ValueError, match="--from-matched-65k"):
             CliRunner().invoke(train.main, flags + other, catch_exceptions=False)
+
+
+@pytest.fixture
+def split_runs(tmp_path, sample, monkeypatch):
+    monkeypatch.setattr(train, "PUBLISHED_PREFIX", str(tmp_path))
+    monkeypatch.setenv("MARIN_TEMP_PREFIX", str(tmp_path / "scratch"))
+
+    def build(size):
+        def config(phase, saves, **options):
+            step = train.pilot(
+                size,
+                phase=phase,
+                attention=train.Attention.GROWING if phase == "65k" else train.Attention.INHERIT,
+                direct_from_4k=phase == "65k",
+                mesh=train.Layout(4, 4) if size == "d1536" and phase == "65k" else None,
+                accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+                updates=saves[-1],
+                at_update=saves[:-1],
+                version="2026.12.23",
+                mix=train.LongMix(16.0),
+                wandb_mode="offline",
+                **options,
+            )
+            assert step.deps[0].read_only
+            return materialized_config(step, str(tmp_path))
+
+        matched = config("65k", offsets(size), resume_control=True)
+        direct = config("262k", direct_262.SAVES[size], from_direct_65k=True)
+        forward = config("262k", (4, 8, 16, 32), from_matched_65k=32)
+        reverse = config("65k", reverse_offsets(size), from_direct_262k=32)
+        return matched, direct, forward, reverse
+
+    return build
+
+
+@pytest.mark.parametrize("size", MATCHED_PILOTS)
+def test_reverse_split_preserves_registered_parents_work_and_absolute_steps(size, split_runs):
+    matched, direct, forward, reverse = split_runs(size)
+    assert matched.trainer.trainer.id == MATCHED_PILOTS[size]
+    assert direct.trainer.trainer.id == direct_262.PILOTS[size]
+    assert forward.trainer.trainer.id == SPLIT_PILOTS[size, 64]
+    trainer = reverse.trainer.trainer
+    assert trainer.id == REVERSE_PILOTS[size]
+    base = train.DIRECT_65K[size][1]
+    assert trainer.load_checkpoint_path[-1] == f"{direct.trainer.trainer.checkpointer.base_path}/step-{base + 32}"
+    ratio = _flops_per_update(size, train.LCE_262K) / _flops_per_update(size, train.LCE_65K)
+    saves = tuple(base + 32 + round(t * ratio) for t in (4, 8, 16, 32))
+    assert reverse_steps(size) == saves
+    assert trainer.checkpointer.keep == [{"every": n, "until": n} for n in saves[:-1]]
+    assert reverse.stop_step == forward.stop_step == saves[-1]
+    assert reverse.trainer.data_seed == matched.trainer.data_seed == 65_536
+    assert direct.trainer.data_seed == forward.trainer.data_seed == 262_144
+    assert reverse.data == dataclasses.replace(matched.data, mixture_start_step=trainer.num_train_steps + 32)
+    assert forward.data == dataclasses.replace(direct.data, mixture_start_step=base + round(32 * ratio))
+    assert reverse.model == matched.model and reverse.optimizer == matched.optimizer
+    assert direct.model == forward.model and direct.optimizer == forward.optimizer
+    assert trainer.batch_schedule.segments == matched.trainer.trainer.batch_schedule.segments
+    # The native tails have different lengths, even at one absolute optimizer count.
+    last = saves[-1] - 1
+    for phase, run in ((train.LCE_65K, reverse), (train.LCE_262K, forward)):
+        steps = trainer.num_train_steps
+        end = train.lce_continuation(steps, phase).stop_step
+        rate = run.optimizer.lr_scheduler(steps)
+        assert float(rate(last)) / run.optimizer.learning_rate == pytest.approx(
+            0.05 - 0.04 * (last - steps) / (end - steps)
+        )
+
+
+def test_reverse_split_restores_real_moments_and_replays_both_training_streams(split_runs, sample):
+    matched, direct, forward, reverse = split_runs("d768")
+    trainer = reverse.trainer.trainer
+    base = train.DIRECT_65K["d768"][1]
+    fork = base + 32
+    for first, second, start, delayed, count in (
+        (matched, reverse, base, fork, 83),
+        (direct, forward, base, base + 83, 32),
+    ):
+        for i in (0, count - 1):
+            assert _initial_rows(first, sample, step=start + i) == _initial_rows(second, sample, step=delayed + i)
+    assert _initial_rows(matched, sample, step=fork) != _initial_rows(reverse, sample, step=fork)
+
+    # Dense CPU kernels exercise the real three-group optimizer with a small model.
+    params, grads = _rate_test_tensors()
+    steps = trainer.num_train_steps
+    before = dataclasses.replace(direct.optimizer, use_syrk=False).build(steps)
+    after = dataclasses.replace(reverse.optimizer, use_syrk=False).build(steps)
+    saved = jax.lax.fori_loop(0, fork, lambda _, s: before.update(grads, s, params)[1], before.init(params))
+    template = dict(step=jnp.asarray(0), opt_state=after.init(params))
+    save_checkpoint(dict(step=saved.count, opt_state=saved), fork, trainer.load_checkpoint_path[-1])
+    restored = _restore_state(trainer, template)["opt_state"]
+    jax.tree.map(np.testing.assert_array_equal, restored, saved)
+    for count in (fork, reverse.stop_step - 1):
+        restored = jax.lax.fori_loop(restored.count, count + 1, lambda _, s: after.update(grads, s, params)[1], restored)
+        assert int(restored.count) == count + 1
+        assert float(restored.hyperparams["learning_rate"]) == pytest.approx(
+            float(reverse.optimizer.lr_scheduler(steps)(count))
+        )
+        if count == fork:
+            retry = f"{trainer.checkpointer.temporary_base_path}/step-{count + 1}"
+            save_checkpoint(dict(step=restored.count, opt_state=restored), count + 1, retry)
+            again = _restore_state(trainer, template)["opt_state"]
+            jax.tree.map(np.testing.assert_array_equal, restored, again)
+            restored = again
+
+
+def test_reverse_split_cli_rejects_unmatched_layout_draws_and_budgets():
+    flags = (
+        "--size d1536 --mesh 4 4 --phase 65k --direct-from-4k --long-weight 16 --attention growing "
+        "--from-direct-262k 32 --at-update 10 --at-update 20 --at-update 41 --updates 82 "
+        "--wandb-mode offline --version 2026.12.23"
+    ).split()
+    runner = CliRunner()
+    plan = runner.invoke(train.main, flags, catch_exceptions=False)
+    assert plan.exit_code == 0 and REVERSE_PILOTS["d1536"] in plan.output
+    for change in ("--from-direct-262k 64", "--resume-control", "--mesh 4 1", "--data-seed 262144", "--updates 83"):
+        with pytest.raises(ValueError, match="--from-direct-262k"):
+            runner.invoke(train.main, [*flags, *change.split()], catch_exceptions=False)
 
 
 @pytest.fixture

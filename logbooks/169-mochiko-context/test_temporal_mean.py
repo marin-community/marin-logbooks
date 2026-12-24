@@ -22,7 +22,7 @@ from .matched_continuation import MATCHED_PILOTS
 from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
-from .split_plan import SPLIT_PILOTS
+from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
 from .temporal_mean import POOL_PILOTS, TemporalMean, parse_args
 from .testing_native import small_model
 from .testing_policy import conditional_panel
@@ -166,6 +166,41 @@ def test_aligned_split_resolves_the_65k_handoff_and_262k_endpoint_to_their_owner
     for invalid in ((*steps[:2], steps[2] + budget // 16, steps[-1]), (*steps[:3], steps[-1] - 1)):
         with pytest.raises(SystemExit):
             parse_args(_long_args(size, split, invalid))
+
+
+@pytest.mark.parametrize(
+    "size,start,late",
+    [
+        ("d768", 11676, (11718, 11729, 11750, 11791)),
+        ("d1024", 31064, (31107, 31117, 31138, 31181)),
+        ("d1536", 92431, (92473, 92483, 92504, 92545)),
+        ("d2048", 224884, (224926, 224935, 224954, 224992)),
+    ],
+)
+def test_reverse_65k_endpoint_selects_direct_262k_prefix_only_for_aligned_mean(size, start, late):
+    run = REVERSE_PILOTS[size]
+    aligned = (start + 8, start + 16, start + 32, late[-1])
+    paths = parse_args(_long_args(size, run, late)).source_paths
+    assert paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{t}" for t in late)
+    args = _long_args(size, run, aligned)
+    donors = parse_args(args).source_paths
+    assert donors[:-1] == tuple(f"root/grug/{PILOTS[size]}/2026.12.23/checkpoints/step-{t}" for t in aligned[:3])
+    assert donors[-1] == paths[-1]
+    sources = tuple(Endpoint(path, "digest", "master_params") for path in donors)
+    wrong = dataclasses.replace(sources[2], path=donors[2].replace(PILOTS[size], run))
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((*sources[:2], wrong, sources[-1]))
+    for invalid in (
+        _long_args(size, run, [late[0] + 1, *late[1:]]),
+        _long_args(size, run, [*aligned[:3], aligned[-1] - 1]),
+        _long_args(size, run[:-8] + "ffffffff", aligned),
+        _long_args(size, SPLIT_PILOTS[size, 64], aligned),
+        [arg.replace("2026.12.23", "2026.12.24") for arg in args],
+        [arg.replace("1.48", "1.49") for arg in args],
+        [arg.replace("ctx262k", "ctx65k") for arg in args],
+    ):
+        with pytest.raises(SystemExit):
+            parse_args(invalid)
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

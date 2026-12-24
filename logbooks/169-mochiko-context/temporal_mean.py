@@ -15,6 +15,9 @@ plus 8, 16, 32 and 64 updates. For a delayed switch, supply either the four save
 the 262K phase or the three matched 65K saves through the handoff followed
 by the final 262K save. For example, the latter uses --steps 11697 11718
 11759 11791 at d768 with the split checkpoint ending in step-11791.
+For the reverse split, supply the final 65K checkpoint and either the four
+65K saves or the direct 262K saves at 8, 16, 32 plus the reverse endpoint.
+At d768 the aligned reverse window is --steps 11684 11692 11708 11791.
 For matched 65K continuations scored at 262K, use one of the exact four-save
 windows printed by matched_continuation. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
@@ -52,7 +55,7 @@ from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
-from .split_plan import SPLIT_PILOTS
+from .split_plan import REVERSE_HANDOFF, REVERSE_PILOTS, SPLIT_PILOTS, reverse_steps
 from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K
 
 SAVES = 4
@@ -76,9 +79,26 @@ def aligned_split_steps(size: str, target: int) -> tuple[int, ...]:
     return (*matched, matched[-1] + target // 2)
 
 
+def aligned_reverse_steps(size: str) -> tuple[int, ...]:
+    """Return the three direct 262K saves through handoff and the final reverse 65K save."""
+    start = DIRECT_65K[size][1]
+    direct = tuple(start + REVERSE_HANDOFF // divisor for divisor in (4, 2, 1))
+    return (*direct, reverse_steps(size)[-1])
+
+
 def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     parts = last.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
+    if pilot and parts[1] == REVERSE_PILOTS.get(pilot[1]):
+        root, run, version, _, _ = parts
+        size = pilot[1]
+        if version != D2048_65K_VERSION or last != f"{root}/{run}/{version}/checkpoints/step-{reverse_steps(size)[-1]}":
+            raise ValueError("Expected the registered reverse split endpoint")
+        if tuple(steps) == aligned_reverse_steps(size):
+            directory = f"{root}/{PILOTS[size]}/{version}/checkpoints"
+            return (*(f"{directory}/step-{step}" for step in steps[:-1]), last)
+        if tuple(steps) != reverse_steps(size):
+            raise ValueError("Expected the aligned or second-phase saves for the reverse split")
     if pilot and parts[1] == MATCHED_PILOTS.get(pilot[1]):
         saves = [DIRECT_65K[pilot[1]][1] + step for step in offsets(pilot[1])]
         windows = [saves[i : i + SAVES] for i in range(len(saves) - SAVES + 1)]
@@ -239,11 +259,13 @@ def parse_args(argv: list[str] | None = None, *, parser: argparse.ArgumentParser
     parts = args.checkpoint.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
     phase = args.stage.removeprefix("ctx")
-    matched = args.stage == "ctx262k" and len(parts) == 5 and parts[1] == MATCHED_PILOTS.get(args.size)
     if not pilot or pilot[1] != args.size or not parts[2] or parts[3] != "checkpoints":
         parser.error("Checkpoint must match the requested pilot size and stage")
-    if pilot[2] != phase and not matched:
-        parser.error("Only the registered matched 65K controls may cross stages")
+    reverse = parts[1] == REVERSE_PILOTS.get(args.size)
+    if reverse and phase != "262k":
+        parser.error("Score the reverse split with --stage ctx262k")
+    if pilot[2] != phase and not (phase == "262k" and (reverse or parts[1] == MATCHED_PILOTS.get(args.size))):
+        parser.error("Only registered matched or reverse 65K runs may cross stages")
     if args.steps != sorted(set(args.steps)) or parts[-1] != f"step-{args.steps[-1]}":
         parser.error("--steps must increase strictly and end at --checkpoint")
     try:
