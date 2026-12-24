@@ -788,3 +788,21 @@ Use `interpolate --fraction .62 --scope all --parent-checkpoint PARENT --checkpo
 D1536 at 64 on 159 documents has mean minus parent 4K/16K/64K/full/G64 +.000234/+.000228/−.000128/−.005288/+.005160. Against the interpolated raw 65K continuation at equal analytic FLOPs the same differences are +.000737/+.000994/+.000303/−.005300/+.005603. The 4K and 16K changes fail. At d768 the matched four-save 65K control is now available on 24 books. At 64 the full 262K mean costs .001753 at 4K, saves .000832 full and adds .001221 G64 vs that control.
 
 Every width uses 4,194,304 tokens per optimizer step, 64 rows at 65K or 16 at 262K. The ladder sets the step budget from active parameters. The inherited optimizer heuristic uses that budget and hidden width. The training comparisons keep qk 1.48 and the .20 log slope with floor 16K unless otherwise specified. The direct 65K handoffs vary with scale. Keep the fixed 64-update tests separate from the reference 262K lengths of 95, 254, 754 and 1833 updates.
+
+### 2026-12-24 06:09 UTC - The 65K mean changes the decision at d768
+
+On the 159-document panel the measured [four-save control](https://github.com/marin-community/marin-logbooks/blob/8c682d0c08b6e4246af3838113bdcf6a513f325b/logbooks/169-mochiko-context/notebook.md#2026-12-24-0539-utc---give-the-65k-control-its-own-average) uses .99897 times the estimated FLOPs of the 262K run. The 262K average minus the 65K average changes 4K/16K/64K/full/G64 by +.002689/+.002967/+.002414/+.000334/+.002080. Full interval [−.000407,+.001048], G64 [+.001568,+.002632]. G64 improves but full does not. On raw endpoints at the same budget the change is +.004997/+.005391/+.004366/+.002212/+.002154. Keep averaging on both arms.
+
+**Before measuring d1024 controls.** Write A for the `paired_control` 262K mean minus matched 65K mean and B for the previous `repeat_262` 262K mean minus interpolated raw 65K. Let s be the mean absolute 262K averaging effect vs raw over 4K/16K/64K on the same panel. Predict A at a new width from its B plus s times the mean donor (A−B)/s. Compare max absolute error across the five metrics to B alone, constant A and an unscaled offset. For d1536 at 64 average both donors as soon as d1024 is measured.
+
+| Predicted d1024 effect | 4K | 16K | 64K | Full | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Scaled | +.001188 | +.001583 | +.000570 | −.001217 | +.001787 |
+| Previous B | −.000105 | +.000470 | −.000433 | −.001843 | +.001410 |
+| Unscaled offset | +.002766 | +.002941 | +.001794 | −.000453 | +.002247 |
+
+**D2048 staged 262K.** At 128 on 24 books the mean improves full .002090 [.000271,.003994] and G64 .002273 [.000541,.004479] vs its staged parent. The 4K and 64K changes are −.001099 and +.000184. The forecast of averaging relative to the raw endpoint has max error .000736 vs .002506 holding.
+
+**Real MRCR.** The [late inverse-root forecast](https://github.com/marin-community/marin-logbooks/blob/d84a1a3973b11201d405778ea345660f9195376e/logbooks/169-mochiko-context/notebook.md#2026-12-24-0556-utc---forecast-real-mrcr-near-the-proposed-stopping-point) expected 1.040151 then 1.040036. Measured 1.039865 then 1.041910. On all 189 answers the later save costs .000589 [.000445,.000733] full BPB. At distances 4–16K, 16–32K and 32–65K it costs .000775, .000599 and .000389. All three intervals exclude zero. At 5632 full loss is .011719 BPB vs Qwen .015401 and G4 .397465 vs .475301. Use BPB across tokenizers. The inverse-root and log models missed the direction of the change. The 6144 log G4 prediction was within .000010 because its 4K and full errors nearly cancelled.
+
+**History contrast.** On 24 books at d768 the 1.5 strength changes full and G64 by −.000245 [−.001004,+.000466] and +.000647 [−.000244,+.001616] vs the full mean. 4K and 64K cost .000431 and .000402. The joint bootstrap pass rate is 28%. Test 1.5 and 1.25 on 159 documents. A second experiment will add the full minus cut difference to the stronger matched 65K mean instead. Count all three training paths in the cost.
