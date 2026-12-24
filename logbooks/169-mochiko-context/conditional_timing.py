@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Time warmed teacher-forced scoring of paired 4K and 65K rows on one host.
+"""Time warmed teacher-forced scoring of paired 4K and 65K or 262K rows on one host.
 
 Reuse packed host inputs across methods. Each pass includes device transfers,
 scoring, and CPU reductions. The conditional path computes all six corrections
@@ -33,6 +33,7 @@ from .measure import Trial, grouped_trials, load_scorer, pack, parse_args, read_
 from .native import TOKENIZER_REVISION, NativeScorer
 
 VIEWS = ("4k", "full")
+WIDTHS = {"ctx65k": 65_536, "ctx262k": 262_144}
 
 
 class Method(StrEnum):
@@ -60,7 +61,7 @@ class Batch:
 type Groups = dict[Bucket, list[Batch]]
 
 
-def select_pairs(groups, sources: list[str], per_source: int) -> list[tuple[Trial, Trial]]:
+def select_pairs(groups, sources: list[str], per_source: int, stage: str) -> list[tuple[Trial, Trial]]:
     """Choose a fixed number per source in hashed ID order after checking both tokenized views."""
     by_doc = defaultdict(dict)
     for trials in groups.values():
@@ -73,7 +74,7 @@ def select_pairs(groups, sources: list[str], per_source: int) -> list[tuple[Tria
     for key, doc in by_doc.items():
         if doc.keys() != set(VIEWS) or doc["4k"].target_ids != doc["full"].target_ids:
             raise ValueError("Each document needs both views of the same target")
-        if doc["full"].shape == (65536, 512) and doc["full"].target_ids:
+        if doc["full"].shape == (WIDTHS[stage], 512) and doc["full"].target_ids:
             eligible[key[0]].append(key)
     pairs = []
     for source in sources:
@@ -219,8 +220,10 @@ def main():
     args = parse_args(parser=parser)
     sources = args.sources or ["book", "code"]
     per_source = args.per_source or 8
-    if args.stage == "qwen" or args.continuous_cache or args.context_scales or args.token_losses:
-        parser.error("Timing requires native scoring without extra cache, interpolation or per-token outputs")
+    if args.stage not in WIDTHS or args.continuous_cache or args.context_scales or args.token_losses:
+        parser.error(
+            "Timing requires native 65K or 262K scoring without extra cache, interpolation or per-token outputs"
+        )
     if set(args.conditions or VIEWS) != set(VIEWS) or set(sources) - set(NATURAL) or len(sources) != len(set(sources)):
         parser.error("Use distinct natural sources and --conditions 4k full")
     if min(per_source, args.repeats, args.batch_tokens) < 1:
@@ -234,7 +237,7 @@ def main():
     scorer, config, devices = load_scorer(args)
     jax.block_until_ready(scorer.scoring_model)
     restored = time.perf_counter()
-    pairs = select_pairs(grouped_trials(scorer.tokenizer, examples, list(VIEWS)), sources, per_source)
+    pairs = select_pairs(grouped_trials(scorer.tokenizer, examples, list(VIEWS)), sources, per_source, args.stage)
     tokenized = time.perf_counter()
     groups = prepare(pairs, args.batch_tokens, devices, args.history_guard)
     sample = workload(groups)

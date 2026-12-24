@@ -24,14 +24,24 @@ def test_select_after_tokenization_skips_ineligible_rows_without_truncation():
     pairs.extend(_pair(i) for i in range(3, 7))
     pairs.extend(_pair(i, source="code") for i in range(2))
     trials = [trial for pair in pairs for trial in pair]
-    selected = select_pairs({0: trials}, ["book", "code"], 2)
-    assert selected == select_pairs({0: trials[::-1]}, ["book", "code"], 2)
+    selected = select_pairs({0: trials}, ["book", "code"], 2, "ctx65k")
+    assert selected == select_pairs({0: trials[::-1]}, ["book", "code"], 2, "ctx65k")
     assert {p[1].example.uid for p in selected[:2]} <= {f"private-{i}" for i in range(3, 7)}
     assert {p[1].example.uid for p in selected[2:]} == {"private-0", "private-1"}
     with pytest.raises(ValueError, match="Only 4 eligible"):
-        select_pairs({0: trials}, ["book"], 5)
+        select_pairs({0: trials}, ["book"], 5, "ctx65k")
     with pytest.raises(ValueError, match="same target"):
-        select_pairs({0: [*trials[:-1], replace(trials[-1], target_ids=[0] * 240)]}, ["code"], 1)
+        select_pairs({0: [*trials[:-1], replace(trials[-1], target_ids=[0] * 240)]}, ["code"], 1, "ctx65k")
+
+
+def test_timing_filters_on_the_requested_stage_and_uses_the_entire_262k_prefix():
+    trials = [*_pair(1), *_pair(2, prompt=262_000), *_pair(3, prompt=251_000)]
+    selected = select_pairs({0: trials}, ["book"], 1, "ctx262k")
+    groups = prepare(selected, batch_tokens=16_384, devices=4, guard=0)
+    stats = workload(groups)
+    assert stats["full_prompt_tokens"] == 251_000
+    assert stats["two_view_prompt_tokens"] == 251_000 + 3840
+    assert stats["buckets"][1]["width"] == 262_144
 
 
 def test_four_device_workload_counts_real_tokens_and_keeps_fixed_shapes():
