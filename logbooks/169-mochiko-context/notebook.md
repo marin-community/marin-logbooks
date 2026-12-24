@@ -1607,3 +1607,17 @@ The large D1536 effect is hard to explain by history exposure alone. For the sep
 **Three D2048 paths.** At 128 the 262K mean vs training at 262K with 65K boundaries improves full by .002061 and G64 by .001538 on 159. The forecast carrying 64 forward predicts .001181 and .001087. On 108 real MRCR targets, full answer loss improves .000579 [.000437,.000724] for the aligned split vs continued 65K at matched FLOPs. Direct 262K improves .001613 [.001260,.001974] there.
 
 **D1536 evidence exchange.** After the 4,096-byte cap, 152 documents remain on development and 186 on replication. Longer training histories increase the benefit of true vs unrelated history by .000329 [.000054,.000611] and −.000171 [−.000417,.000076]. Reduced distraction accounts for .001097 and .001205. The small benefit on development fails to repeat.
+
+### 2026-12-24 12:11 UTC - Speedup on D768 costs too much on books
+
+Both interleaving schedules fail at D768. Full history every second batch saves 24.2% of elapsed 262K training time. Books lose .000702 on full and .000803 on G64. Code loses .000417 and .000485. About 1% of joint document resamples pass all checks against full history. Every fourth batch loses .000986 on full and .001020 on G64 in aggregate, with no passing draws. Half of updates retain 64.7% of the full-minus-cut gain. One in four retains 44.1%.
+
+**D1024 before scoring.** Transfer from D768 predicts .000646 full cost and .000568 G64 loss for every other batch, .001018 and .000896 for every fourth. The primary proportional rule predicts .000889 and .000782, .001333 and .001173. Expect 1.217× and 1.365× marginal elapsed speedups, neither within the loss limits. SHA-256 `7bdd80b767fd925b8c9e4287a08ad84f4d284829645d635f16f6c1305281d9bd` and `8897743bf99abd373b713a5dbdea3bc0c84256a3e648fb5a671e6451841f689b`.
+
+**Mention treatment.** D768 and D1024 have 9 and 1 repeated rows with 45 and 5 duplicate queries. Skip both widths. D2048 passed on 2,796 distinct queries in 612 fragments at .0656% of total weight moved. Start at D1536. All 187 training and averaging tests and 31 comparison tests pass.
+
+**D1536 shuffles at 256 in the 65K phase.** All three development comparisons prefer 16×. The separate panel prefers 8× twice. The 8× minus 16× full difference averages +.000635 and −.000071 vs −.000116 and +.000087 forecast. Both decisions missed. At 512 predict +.000287 and +.000131 (16× twice). SHA-256 `6ac056718af79c45c1d68e306fa08a04cfa3c1893f324848c5a320af29f57903`.
+
+**D2048 through 256.** On 24 books G64 is .011395 vs .013795 forecast from the parent, .011662 from 128 using budget fractions, .010875 from 128 using the blend. On the 159 at 128, the aligned split vs matched changes full/G64 by −.000478/+.000598 with .000332 maximum aggregate short cost. The late mean improves full .001009 and G64 .001790 but costs .001428 at 16K.
+
+**Inference clock.** On 16 books, median seconds over six warmed passes on four H100s were 41.745 for native, 42.013 for 4K and full, 45.856 adding conditional correction. On 16 code projects they were 41.728, 41.995, 45.620. The paired conditional/native ratios are 1.098× and 1.093×. This is teacher-forced scoring cost at 262K.
