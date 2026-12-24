@@ -2098,3 +2098,19 @@ Counting training for all five requires 3.30 H100 hours. The result at D768 coul
 The [previous fourth-width forecast](https://github.com/marin-community/marin-logbooks/blob/bd4d8a397493461b47ab1b53a2bc8ec37235eb16/logbooks/169-mochiko-context/notebook.md#2026-12-24-0824-utc---keep-the-fourth-width-test-separate-from-the-fourth-checkpoint) scored raw saves. For the terminal weight mean at 1,833, predict the D2048 change from its direct 65K parent as the arithmetic mean of changes from the 65K parents at D768, D1024 and D1536 to their respective 95, 254 and 754 weight means. Compare a line in log width on these changes, copying D1536, scaling by 64K loss, and holding the parent. Compare to the three-point forecasts made within D2048. Test on 159, 192 and removing the one overlapping project on 159, reporting errors in G64 and full and the largest across these and 4K, 16K, 64K. The terminal recipient mean is unseen. Earlier raw and averaged results informed the selection of models.
 
 **Tail repeat.** Of the 576 code rows at D768 in the second run with slope .24, only two differ from the first, both at 4K and only on total and first-token bits. They now match native exactly. On 192 the .16 slope saves .000300 [.000123,.000480] full BPB and .24 costs .000688 [.000484,.000892]. For MRCR at D2048, evaluate .16 and .24 against .20 on the terminal weight mean. Freeze the natural-text choice from smaller widths. Test teacher-forced full-answer likelihood on 108 conversations overall and the subset at least 131,072 tokens away. Require improvement in both for an MRCR win. Report gain vs 4K separately.
+
+### 2026-12-24 16:44 UTC - A full-budget D2048 prediction from the three smaller widths
+
+Use `mean_width --panel cross --recipient d2048`. Add `--exclude-overlap` separately and use `--panel fresh` after measuring the remaining 65K parents on the 192 documents. Add `--verify` only to open the terminal recipient mean. Repeat at D1024 and D1536 as replays. Five synthetic tests pass. The [prior](https://github.com/marin-community/marin-logbooks/blob/8aaaaa654e1436271b75b42d3c4547ce4ad5748e/logbooks/169-mochiko-context/notebook.md#2026-12-24-1641-utc---fourth-width-test-for-the-four-save-mean) uses no D2048 extension measurements in the fit. SHA-256 `feed592af97cdbd1f7f704a6fc47eb2c6223b7e2bbdc526f6df005fe37ac5696`.
+
+| Method on 159 | Full BPB | G64 |
+| --- | ---: | ---: |
+| Hold parent | .473216 | .015782 |
+| Average change | .467379 | .019633 |
+| Nearest change | .465269 | .022789 |
+| Line in log width | .464343 | .024454 |
+| Relative change | .468468 | .019011 |
+
+Excluding the project, the primary prediction is .467817 / .019817. Both sources are forecast to pass the short limits on all 4,000 paired draws. This is a substantive forecast given the 16K regression on code at 1,024.
+
+**History views.** At D1024 forcing access to the far keys in one global layer costs .001899 [.001242,.002569] full BPB and loses .000532 G64 compared with the near view. Cost vs ordinary is .002365. The paired exchange gives −.000197 [−.000723,+.000321] additional benefit from the true prefix and +.000335 cost of distraction. Exclusion gives .001886 higher full loss vs near. Stop this treatment at D1024.
