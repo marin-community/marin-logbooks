@@ -9,6 +9,8 @@ can be different budgets of the same recipe, for example 128 and 1024.
 Use --identities with the same panels to audit the ordered score paths,
 checkpoints and attention settings as JSON lines before scoring. A null qk
 means the stage default. This mode checks model metadata only.
+For interpolate and temporal_mean, the checkpoint ID also pins the ordered
+source metadata, averaging weights, scope and numerical precision.
 
 Both Mochiko scores must include conditional token losses at 4K, 16K, 32K and
 full with history guard zero and similarity scale 16. Use --stage ctx262k
@@ -36,6 +38,8 @@ from pathlib import Path
 
 import numpy as np
 
+from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
+
 from . import newton_scores
 from .analysis import (
     ATTENTION_FIELDS,
@@ -60,6 +64,28 @@ from .residual_report import CAPS
 
 type Panel = tuple[Path, Path, Path] | tuple[Path, Path, Path, Path]
 STAGE_CAPS = {"ctx65k": CAPS, "ctx262k": (*CAPS, *LONG_CAPS)}
+WEIGHT_FIELDS = {
+    "interpolation": (
+        "parent_checkpoint",
+        "child_checkpoint",
+        "parent_metadata_digest",
+        "child_metadata_digest",
+        "parent_weights",
+        "child_weights",
+        "fraction",
+        "scope",
+        "interpolation_dtype",
+        "compute_dtype",
+    ),
+    "temporal_mean": (
+        "temporal_sources",
+        "temporal_steps",
+        "temporal_weights",
+        "scope",
+        "accumulation_dtype",
+        "compute_dtype",
+    ),
+}
 POLICIES = ("native", "bias", "ensemble", "both")
 NAMES = tuple(f"{recipe}_{policy}" for recipe in ("standard", "joint") for policy in POLICIES)
 NEWTON = ("joint_newton", "joint_newton_bias")
@@ -112,10 +138,19 @@ class Result:
     ridge: int | None = None
 
 
+def _checkpoint(row: dict) -> str | None:
+    checkpoint = row.get("checkpoint")
+    kind, _, checksum = (checkpoint or "").partition(":")
+    if fields := WEIGHT_FIELDS.get(kind):
+        if any(k not in row for k in fields) or digest({k: row[k] for k in fields}) != checksum:
+            raise ValueError(f"Inconsistent {kind} checkpoint metadata for {row.get('uid')}")
+    return checkpoint
+
+
 def _identity(path: Path, expected_stage: str = "ctx65k") -> tuple:
     with path.open() as rows:
         identities = {
-            (r.get("size"), r.get("checkpoint"), r.get("tokenizer_revision"), *attention_settings(r))
+            (r.get("size"), _checkpoint(r), r.get("tokenizer_revision"), *attention_settings(r))
             for r in map(json.loads, rows)
         }
     if len(identities) != 1:

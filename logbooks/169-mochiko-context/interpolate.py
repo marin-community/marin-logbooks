@@ -14,6 +14,8 @@ step when comparing variants. For a temporal average, supply an earlier
 save of the same run as the parent. Use --scope attention --fraction 1 to transplant
 the entire attention branch from the second run into the first.
 For AgenticBPB pass --tool-arguments and the pinned session parquet.
+For policy_comparison add --history-guard 0 --similarity-scale 16 --token-losses
+to record conditional changes alongside native token losses at every panel cap.
 
 Fraction 0 uses parent parameters, 1 uses pilot parameters. With --scope attention
 only the attention residual branch moves, including its input norms, gates and
@@ -50,9 +52,12 @@ from experiments.grug.moe_hero_ep.weights import (
     validate_checkpoint_metadata,
 )
 
-from . import agent_score, measure
+from . import agent_score, conditional_bias, measure
+from .analysis import NATURAL
+from .conditional_report import TEMPERATURE, add_controls
 from .horizon import PILOT
-from .native import NativeScorer, WeightLoader, stage_model_and_checkpoint
+from .native import TOKENIZER_REVISION, NativeScorer, WeightLoader, stage_model_and_checkpoint
+from .policy_comparison import STAGE_CAPS
 from .train import D2048_65K_NAME, D2048_65K_STEP, D2048_65K_VERSION
 
 ATTENTION = tuple(f"stacked_blocks.stacked.{name}." for name in ("rms_attn", "attn_gated_norm", "attn", "sconv_attn"))
@@ -187,6 +192,32 @@ class Interpolation:
         return tree.unflatten(output)
 
 
+@dataclass(frozen=True)
+class CountPolicy:
+    guard: int
+    temperature: float
+
+
+def parse_variant_args(argv: list[str] | None, parser: argparse.ArgumentParser) -> argparse.Namespace:
+    """Opt into the fixed count policy by supplying its controls on a native scoring command."""
+    add_controls(parser)
+    parser.set_defaults(history_guard=None, similarity_scale=None)
+    args = measure.parse_args(argv, parser=parser)
+    args.counts = None
+    if args.history_guard is None and args.similarity_scale is None:
+        return args
+    if args.history_guard != 0 or args.similarity_scale != TEMPERATURE or not args.token_losses:
+        parser.error("Use --history-guard 0 --similarity-scale 16 --token-losses for policy comparison")
+    if args.stage not in STAGE_CAPS or set(args.sources or ()) - set(NATURAL):
+        parser.error("Use natural sources at ctx65k or ctx262k for the count policy")
+    caps = (*STAGE_CAPS[args.stage], "full")
+    if args.conditions and sorted(args.conditions) != sorted(caps):
+        parser.error(f"Use --conditions {' '.join(caps)} for the count policy")
+    args.conditions = list(caps)
+    args.counts = CountPolicy(args.history_guard, args.similarity_scale)
+    return args
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Resolve paired 65K checkpoints or the 65K parent of a 262K pilot."""
     parser = measure.scoring_parser(__doc__)
@@ -194,9 +225,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--tool-arguments", action="store_true")
     parser.add_argument("--fraction", required=True, type=float)
     parser.add_argument("--scope", type=Scope, choices=list(Scope), default=Scope.ALL)
-    args = measure.parse_args(argv, parser=parser)
-    if args.tool_arguments and args.stage != "ctx65k":
-        parser.error("Use 65K peers for the tool-argument comparison")
+    args = parse_variant_args(argv, parser)
+    if args.tool_arguments and (args.stage != "ctx65k" or args.counts is not None):
+        parser.error("Use 65K peers without the count policy for the tool-argument comparison")
     if args.stage not in ("ctx65k", "ctx262k") or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
         parser.error("Supply --stage ctx65k or ctx262k and a corresponding Mochiko pilot --checkpoint")
     if not 0 <= args.fraction <= 1 or args.context_scales or args.continuous_cache or args.query_adapter:
@@ -261,12 +292,31 @@ def _scorer(args: argparse.Namespace, load_weights: WeightLoader) -> NativeScore
     )
 
 
-def score_variant(args: argparse.Namespace, *, load_weights: WeightLoader, provenance: dict) -> None:
+def _score_rows(scorer: NativeScorer, groups, args: argparse.Namespace, counts: CountPolicy | None) -> list[dict]:
+    if counts is None:
+        return measure.measure(
+            scorer, groups, args.batch_tokens, num_devices=scorer.mesh.size, token_losses=args.token_losses
+        )
+    rows = conditional_bias.score(
+        scorer, groups, args.batch_tokens, guard=counts.guard, temperature=counts.temperature, token_losses=True
+    )
+    for row in rows:
+        row["tokenizer_revision"] = TOKENIZER_REVISION
+    return rows
+
+
+def score_variant(
+    args: argparse.Namespace, *, load_weights: WeightLoader, provenance: dict, counts: CountPolicy | None = None
+) -> None:
     """Score one in-memory weight intervention with its own identity on every native row."""
     fs, key = filesystem_for(args.out)
     if fs.exists(key):
         raise FileExistsError(args.out)
     dataset_hash, examples = measure.read_examples(args.corpus, args.per_source, args.sources)
+    if counts is not None:
+        for ex in examples:
+            if ex.source not in NATURAL or set(args.conditions) - ex.prompts.keys():
+                raise ValueError(f"Expected every natural panel cap for {ex.source}/{ex.uid}")
     scorer = _scorer(args, load_weights)
     cfg = scorer.model.config
     groups = measure.grouped_trials(scorer.tokenizer, examples, args.conditions)
@@ -274,9 +324,7 @@ def score_variant(args: argparse.Namespace, *, load_weights: WeightLoader, prove
         raise ValueError(f"Cohort exceeds the {args.stage} window")
     if cfg.log_scaling_n_floor is not None:
         measure.warn_if_short_scaled(groups, cfg.log_scaling_n_floor)
-    rows = measure.measure(
-        scorer, groups, args.batch_tokens, num_devices=scorer.mesh.size, token_losses=args.token_losses
-    )
+    rows = _score_rows(scorer, groups, args, counts)
     metadata = dict(
         **provenance,
         **scorer.tail_metadata,
@@ -314,7 +362,7 @@ def main():
             dict(**blend.metadata(), **scorer.tail_metadata, adapter_sha256=None),
         )
         return
-    score_variant(args, load_weights=blend.load, provenance=blend.metadata())
+    score_variant(args, load_weights=blend.load, provenance=blend.metadata(), counts=args.counts)
 
 
 if __name__ == "__main__":

@@ -17,8 +17,10 @@ from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 from .analysis import read_scores
 from .interpolate import Endpoint
 from .native import COMPUTE_POLICY, _restore
+from .policy_comparison import compare
 from .temporal_mean import TemporalMean, parse_args
 from .testing_native import small_model
+from .testing_policy import conditional_panel
 
 
 @pytest.mark.multidevice
@@ -66,6 +68,10 @@ def test_four_steps_are_confined_to_the_requested_65k_segment_and_policy():
     parsed = parse_args([*args, *steps, *policy])
     assert parsed.log_scale.n_floor == 5632
     assert parsed.steps == [223860, 224372, 224756, 224884]
+    assert parsed.counts is None
+    counts = parse_args([*args, *steps, *policy, "--history-guard", "0", "--similarity-scale", "16", "--token-losses"])
+    assert counts.conditions == ["4k", "16k", "32k", "full"]
+    assert counts.counts.guard == 0 and counts.counts.temperature == 16
     direct = [arg.replace("p2048", "direct4k").replace("224884", "222836") for arg in args]
     parse_args([*direct, *"--steps 221812 222324 222708 222836".split(), *policy])
     for invalid in (
@@ -121,3 +127,17 @@ def test_analysis_keeps_uid_and_rejects_changed_donor_or_inference_policy(tmp_pa
         path.write_text(json.dumps(short) + "\n" + json.dumps(other) + "\n")
         with pytest.raises(ValueError, match="Mixed checkpoint"):
             read_scores(path)
+
+
+def test_count_policy_validates_all_temporal_donors(tmp_path):
+    panel = conditional_panel(tmp_path, "book", "code")
+    path = panel[-1]
+    saves = tuple(Endpoint(f"run/v1/checkpoints/step-{s}", f"h{s}", "master_params") for s in range(1, 5))
+    metadata = TemporalMean(saves).metadata()
+    rows = [dict(r, **metadata) for r in map(json.loads, path.read_text().splitlines())]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    results = compare([panel], 0.125)
+    assert any(r.source == "book_code" and r.candidate == "joint_both" for r in results)
+    path.write_text(path.read_text().replace("step-2", "step-9", 1))
+    with pytest.raises(ValueError, match="Inconsistent temporal_mean"):
+        compare([panel], 0.125)

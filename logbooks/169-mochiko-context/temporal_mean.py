@@ -7,6 +7,7 @@ Use measure's --stage ctx65k --size ... --checkpoint LAST and supply --steps
 with four increasing absolute checkpoint steps, ending at LAST. Supply the
 same --qk and --log-scale as the single-checkpoint evaluation. This probe
 uses existing decaying-rate runs, so it differs from Constant-Last4.
+Add --history-guard 0 --similarity-scale 16 --token-losses for policy_comparison.
 """
 
 import argparse
@@ -27,9 +28,8 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.weights import validate_checkpoint_metadata
 
-from . import measure
 from .horizon import PILOT, _handoff
-from .interpolate import Endpoint, Scope, score_variant
+from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .native import COMPUTE_POLICY
 
 SAVES = 4
@@ -114,7 +114,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Resolve absolute steps in one pilot segment and a single 65K inference policy."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--steps", nargs=SAVES, type=int, required=True)
-    args = measure.parse_args(argv, parser=parser)
+    args = parse_variant_args(argv, parser)
     if args.stage != "ctx65k" or args.size not in (*H100_LADDER_SIZES, "d2048") or not args.checkpoint:
         parser.error("Supply --stage ctx65k and a Mochiko pilot --checkpoint")
     if args.query_adapter or args.context_scales or args.continuous_cache:
@@ -149,7 +149,7 @@ def main():
     configure_coreweave_s3()
     root = args.checkpoint.rsplit("/", 1)[0]
     mean = TemporalMean(tuple(Endpoint.open(f"{root}/step-{step}") for step in args.steps))
-    score_variant(args, load_weights=mean.load, provenance=mean.metadata())
+    score_variant(args, load_weights=mean.load, provenance=mean.metadata(), counts=args.counts)
 
 
 if __name__ == "__main__":

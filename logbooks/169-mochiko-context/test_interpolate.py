@@ -19,9 +19,14 @@ from experiments.grug.moe_hero_ep.expert_placement import ExpertPlacement
 from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .analysis import read_scores
-from .interpolate import Endpoint, Interpolation, Scope, parse_args
+from .corpus import TOKENIZER_REVISION, Example
+from .interpolate import Endpoint, Interpolation, Scope, _score_rows, parse_args
+from .long_agents import write_panel
+from .measure import Trial
 from .native import BATCH_AXES, COMPUTE_POLICY, _restore, target_logprobs
-from .testing_native import small_model
+from .policy_comparison import compare
+from .testing_native import TinyScorer, small_model
+from .testing_policy import conditional_panel
 
 
 def _save_pair(tmp_path, config):
@@ -197,3 +202,92 @@ def test_analysis_rejects_mixed_interpolations_on_same_pilot(tmp_path):
         else:
             with pytest.raises(ValueError, match="Mixed checkpoint"):
                 read_scores(path)
+
+
+def _long_args():
+    child = "cg169-d2048-262k-x16-128-s224884-inherit-gb200-e06c562e"
+    parent = "cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
+    return (
+        f"--stage ctx262k --size d2048 --corpus data --out out --fraction .62 "
+        f"--checkpoint root/grug/{child}/2026.12.23/checkpoints/step-225012 "
+        f"--parent-checkpoint root/grug/{parent}/2026.12.23/checkpoints/step-224884 "
+        "--qk 1.48 --log-scale 16384 .2 1 --token-losses"
+    ).split()
+
+
+def test_count_policy_requires_all_caps_fixed_controls_and_native_losses():
+    base = _long_args()
+    policy = "--history-guard 0 --similarity-scale 16".split()
+    caps = "--conditions 4k 16k 32k 64k 128k full".split()
+    assert parse_args([*base, *caps]).counts is None
+    assert parse_args([*base, *policy]).conditions == caps[1:]
+    for invalid in (
+        [*base[:-1], *policy],
+        [*base, *policy[:-1], "8"],
+        [*base, *policy, *caps[:-1]],
+        [*base, *policy, "--sources", "lookup"],
+    ):
+        with pytest.raises(SystemExit):
+            parse_args(invalid)
+
+
+class _SmallTrial(Trial):
+    @property
+    def shape(self):
+        return 16, 8
+
+
+@pytest.mark.timeout(240)
+def test_conditional_interpolation_preserves_every_native_token_and_supports_paired_comparison(tmp_path):
+    args = parse_args([*_long_args(), "--history-guard", "0", "--similarity-scale", "16", "--batch-tokens", "16"])
+    scorer = TinyScorer()
+    with jax.set_mesh(scorer.mesh):
+        sources, _ = _save_pair(tmp_path, small_model())
+    blend = Interpolation(*sources, args.fraction, args.scope)
+    scorer.model, _ = _restore(sources[1].path, small_model(), expert_shards=1, load_weights=blend.load)
+    prompts = {cap: list(range(1, i + 5)) for i, cap in enumerate(args.conditions)}
+    example = Example("book", "doc", {cap: str(ids) for cap, ids in prompts.items()}, "abc")
+    groups = {(16, 8): [_SmallTrial(example, cap, ids, [1, 2, 3]) for cap, ids in prompts.items()]}
+    native = _score_rows(scorer, groups, args, None)
+    calibrated = _score_rows(scorer, groups, args, args.counts)
+    corpus = tmp_path / "panel.gz"
+    dataset_hash = write_panel(corpus, [example])
+    path = tmp_path / "joint.jsonl"
+    with path.open("w") as output:
+        for raw, row in zip(native, calibrated, strict=True):
+            assert {k: row[k] for k in raw} == raw
+            assert row["tokenizer_revision"] == TOKENIZER_REVISION
+            assert row["conditional"]["bank"] == row["prompt_tokens"] - 1
+            row.update(blend.metadata(), stage=args.stage, size=args.size, dataset_hash=dataset_hash)
+            output.write(json.dumps(row) + "\n")
+    results = compare([(corpus, path, path)], 0.125, stage="ctx262k")
+    levels = {r.candidate: r for r in results if r.reference is None}
+    assert levels["joint_native"].bpb_full.value == pytest.approx(native[-1]["bits"] / 3)
+    assert levels["joint_both"].g64 is not None
+    assert levels["joint_bias"].bpb_full != levels["joint_native"].bpb_full
+
+
+def test_weight_identity_checks_each_document_and_both_panels(tmp_path):
+    panels = [conditional_panel(tmp_path, source, stage="ctx262k") for source in ("book", "code")]
+    pair = Endpoint("parent", "aa", "master_params"), Endpoint("child", "bb", "master_params")
+
+    def assign(path, fraction):
+        metadata = Interpolation(*pair, fraction, Scope.ALL).metadata()
+        rows = [dict(r, **metadata) for r in map(json.loads, path.read_text().splitlines())]
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    for _, _, path in panels:
+        assign(path, 0.62)
+    compare(panels, 0.125, stage="ctx262k")
+    code = panels[1][-1]
+    assign(code, 0.75)
+    with pytest.raises(ValueError, match="inconsistent ordered checkpoints"):
+        compare(panels, 0.125, stage="ctx262k")
+    assign(code, 0.62)
+    original = code.read_text()
+    code.write_text(original.replace('"fraction": 0.62', '"fraction": 0.75', 1))
+    with pytest.raises(ValueError, match="Inconsistent interpolation"):
+        compare(panels, 0.125, stage="ctx262k")
+    code.write_text(original.replace('"temperature": 16', '"temperature": 8', 1))
+    with pytest.raises(ValueError, match="Different conditional settings"):
+        compare(panels, 0.125, stage="ctx262k")
