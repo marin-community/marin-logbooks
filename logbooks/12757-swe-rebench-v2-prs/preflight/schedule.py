@@ -15,10 +15,12 @@ from queue_plan import CHECKOUT_RECEIPT_SHA, check_probes
 MAX_RETRIES = 2
 FATAL = {"isolation_error", "cleanup_uncertain", "controller_error"}
 RETRY = {"provider_error", "interrupted", "disconnected"}
+PROXY_MARKERS = (["502"], ["503"], ["504"])
+SETUP_COMMAND_FAILURE = re.compile(
+    r"Daytona cannot reach sandbox ([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}): Failed to execute command: (.*)"
+)
 MISSING_IP = re.compile(
-    r"Daytona cannot reach sandbox ([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}): "
-    r"Failed to execute command: bad request: failed to resolve container IP after \d+ attempts: "
-    r"no IP address found\. Is the Sandbox started\?"
+    r"bad request: failed to resolve container IP after \d+ attempts: no IP address found\. Is the Sandbox started\?"
 )
 TOOL_ERROR = re.compile(
     r"(?:^|\s)(go|cargo|node|npm|mvn|java|sbt|mix|julia|php|Rscript|R|swift|dart|opam|nvim|lein)"
@@ -67,18 +69,32 @@ def cleanup_sandbox(rec):
     if (
         rec.get("phase") == "grade"
         and rec.get("exception") == "ConnectionError"
-        and rec.get("markers") in (["502"], ["503"], ["504"])
+        and rec.get("markers") in PROXY_MARKERS
         and rec.get("cutoff") is True
         and rec.get("checkout_exit") == 0
         and rec.get("head")
         and rec.get("ancestry_size", 0) > 0
     ):
         return rec.get("sandbox")
-    if rec.get("phase") == "open" and rec.get("exception") == "ConnectionError" and not rec["cutoff"]:
-        # Shellbox failed before opened.json. Only its specific provider error identifies this sandbox.
-        match = MISSING_IP.fullmatch(rec.get("detail", ""))
-        if match and "sandbox" not in rec:
-            return match.group(1)
+    if (
+        rec.get("phase") == "open"
+        and rec.get("exception") == "ConnectionError"
+        and rec.get("cutoff") is False
+        and "sandbox" not in rec
+    ):
+        # Before opened.json the provider error is the only source of the sandbox ID.
+        match = SETUP_COMMAND_FAILURE.fullmatch(rec.get("detail", ""))
+        if not match:
+            return None
+        sandbox, detail = match.groups()
+        markers = rec.get("markers", [])
+        if "egress" in markers or "network is blocked" in markers:
+            return None
+        if MISSING_IP.fullmatch(detail):
+            return sandbox
+        # A proxy can return an empty body. The marker scan also sees the UUID itself.
+        if not detail and markers in PROXY_MARKERS and markers[0] not in sandbox:
+            return sandbox
     return None
 
 
