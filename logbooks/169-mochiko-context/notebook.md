@@ -2348,3 +2348,30 @@ Use `train --version 2026.12.23 --phase 262k --from-direct-65k --attention inher
 **Prospective terminal choice.** For the D2048 1,833-update run, consider four chunks at periods 5 through 10 and two chunks at period 4. For the first family, take the average effect of four chunks at period 4 across the three smaller endpoints and D2048 at 256. Multiply by ceil(1833/k)/459. For two chunks use the corresponding observed average effect without rescaling. Predict the change relative to the measured D2048 ordinary mean. Compare the smaller widths alone, D2048 alone and zero. Use the four observations for selection and both primary panels with no exclusion. Retain candidates with worst point cost over all losses and G64 by source at most .0004 and at least 70% of joint paired draws meeting .0005. Prefer the largest fraction of removed pairs, breaking ties on smallest worst cost then longer period. If none pass, the highest joint pass fraction defines an exploratory comparison. Compare elapsed time and allocated GPU hours separately. Account for the restart in the ordinary reference. The savings exclude search.
 
 The terminal runs start at the direct 65K handoff and own all saves. Cut batches in the final window are 1,833 at periods 4 and 8, 256 at period 5, and 512 at period 7. The other three schedules have no cut batch in this window. All 11 CPU plans have distinct identities. All 209 training and boundary checks and 144 mean and forecast checks passed. Scoped lint and Pyrefly passed.
+
+### 2026-12-24 18:52 UTC - Forecast the D2048 recipe at 7% of the budget
+
+At D1536 through update 53 the D768 and D1024 forecast kept the standard recipe. This choice wins on both panels and after dropping the overlapping project. None of the alternatives meets the source-level requirements. Predicting the size of the change remains difficult. The 1.5× global rate was expected to help gain slightly. It hurts on 159 by .000227 [.000040,.000410]. Training all five consumed 40.44 H100 hours including 8.82 for standard.
+
+Changes in full BPB / G64 are in millionths. Negative full loss and positive gain favor the alternative.
+
+| Arm | Forecast D1536 | Actual 159 | Actual 192 | Forecast D2048 |
+| --- | ---: | ---: | ---: | ---: |
+| 8× long | −105 / −261 | +148 / −196 | +240 / −92 | −21 / −239 |
+| 32× long | +197 / +84 | +2 / +65 | +209 / −501 | +132 / +78 |
+| 1.5× global rate | −22 / +19 | +106 / −227 | −71 / −30 | +21 / −63 |
+| 2× global rate | +22 / −63 | −32 / +5 | −44 / +20 | +4 / −40 |
+
+**D2048 through 128.** The primary transfer keeps 16× odds and the inherited attention learning rate in 93.8% of draws. Nominate the 1.5× rate as the closest challenger. This choice is unstable. 38.6% nominate 1.5× and 44.0% nominate 2×. Dropping the project changes the choice to 2×. The raw check at D1536 favored 2× in advance and lost .000154 G64. Its D2048 selection is standard with 2× as challenger. SHA-256 starts `71223cce71a81d37` for the mean, `f75db1f8974c0cdd` excluding the project, `ce6c7f3d80412fa8` for raw.
+
+**Two chunks every fourth update.** The [two-thirds rule](https://github.com/marin-community/marin-logbooks/blob/779d2aa4906115149c98e2af06a9c26b6e2278a4/logbooks/169-mochiko-context/notebook.md#2026-12-24-1847-utc---do-two-128k-chunks-work-better-than-four-65k-chunks) predicts these elapsed times, ratios to full, and terminal means. All point predictions pass. The document fractions condition on the training seed and the scaling rule.
+
+| Width | Seconds | Speed | H100 hours | Forecast full / G64 on 159 | On 192 | Paired pass fractions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| D768 | 630.55 | 1.127× | 2.512 | .670837 / .018630 | .666403 / .016244 | .973 / .897 |
+| D1024 | 2508.74 | 1.086× | 10.868 | .591495 / .018233 | .580385 / .016360 | .716 / .949 |
+| D1536 | 9617.74 | 1.081× | 84.927 | .524287 / .017784 | .512260 / .015219 | .513 / .972 |
+
+**MRCR.** On the staged D2048 mean at 512, full-answer perplexity reached 1.038349 vs 1.039267 at 256. A log trend through 128, 256 and 512 predicts 1.037905 at 1,024. Hash starts `b1bc04a746545ca6`.
+
+**Audit record.** One CPU submission reused the previous audit artifact due to an outdated source revision. Exclude this duplicate. The next launch specifies the revision with per-step routing diagnostics.
