@@ -32,6 +32,8 @@ from PIL import Image, ImageDraw
 MODELS_TIMEOUT_SECONDS = 20
 CHAT_TIMEOUT_SECONDS = 300
 POLL_SECONDS = 20
+# Reasoning teachers answer after thinking, so a small budget would report an empty content field.
+MAX_TOKENS = 512
 CHART_VALUES = (12, 47, 33, 58, 21)
 CHART_LABELS = ("A", "B", "C", "D", "E")
 ANSWER_EXCERPT_CHARS = 240
@@ -96,7 +98,7 @@ def _post_chat(address: str, model: str, messages: list[dict]) -> dict:
     try:
         response = requests.post(
             f"{address}/v1/chat/completions",
-            json={"model": model, "messages": messages, "max_tokens": 64, "temperature": 0},
+            json={"model": model, "messages": messages, "max_tokens": MAX_TOKENS, "temperature": 0},
             timeout=CHAT_TIMEOUT_SECONDS,
         )
     except Exception as exc:  # noqa: BLE001 - a probe reports every failure mode as a result line
@@ -107,10 +109,15 @@ def _post_chat(address: str, model: str, messages: list[dict]) -> dict:
     payload = response.json()
     choices = payload.get("choices") or [{}]
     message = choices[0].get("message") or {}
+    answer = str(message.get("content") or "")
+    if not answer:
+        # Reasoning teachers spend a small budget on thinking first; record what they did emit.
+        answer = "[reasoning only] " + str(message.get("reasoning_content") or "")
     return {
         "status": response.status_code,
         "latency_ms": latency_ms,
-        "answer": str(message.get("content") or "")[:ANSWER_EXCERPT_CHARS],
+        "answer": answer[:ANSWER_EXCERPT_CHARS],
+        "finish_reason": choices[0].get("finish_reason"),
         "prompt_tokens": (payload.get("usage") or {}).get("prompt_tokens"),
         "completion_tokens": (payload.get("usage") or {}).get("completion_tokens"),
     }
