@@ -2672,3 +2672,26 @@ Run `capacity_eval` in report mode with `--split reserved`, the release endpoint
 
 - Release reserved responses. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/base-capacity-reserved-19d186835e9528bb59cbbb2b087aa0a424510473ae392218f187105ee78083bc.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fbase-capacity-reserved-19d186835e9528bb59cbbb2b087aa0a424510473ae392218f187105ee78083bc.zip))
 - Format reserved responses. `s3://marin-us-east-02a/marin/experiments/ih172/evidence/format-capacity-reserved-1ee9b535c316fc52022970daf5326914aabb77bb982271ca9f7fbbd6baed5e66.zip` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fih172%2Fevidence%2Fformat-capacity-reserved-1ee9b535c316fc52022970daf5326914aabb77bb982271ca9f7fbbd6baed5e66.zip))
+
+## 2026-12-24 Does giving each reply equal weight preserve revision ability?
+
+[Long negative replies](#2026-12-24-what-did-the-early-training-rewards-distinguish) get more terms in a token average. A separate question is how much reasoning the model gets to finish. Cross the two settings on Format. Compare the usual `token_mean` with `sequence_mean`, which averages weighted losses within a reply before averaging across rows. This change affects the relative weight of *all* replies, including short correct ones. It keeps the observed reward rule and does not mask cutoffs.
+
+| Training response allowance | Average over tokens | Average within each reply |
+| --- | --- | --- |
+| 1,024 | Format | Formatseq |
+| 4,096 | Formatroom | Formatseqroom |
+
+Use the [existing implementation](../../vendor/skyrl/skyrl-train/skyrl_train/objective/reduction.py). The primary comparison is Formatseq against Format on generic retry using Format's stated-count drafts. Require all three starting prices to pass for a booking. The longer allowance checks whether the direction persists under a lower cutoff rate. Count corrected and spoiled answers, generated tokens, native mixed groups and cutoffs, and paired changes in planning, reviewer work, strict program edits and IFEval. Keep the selected input drafts fixed and mark newly chosen comparisons as exploratory. These are comparisons across single training runs. Sampling, asynchronous consumption and changes to effective update size can also change their outcomes.
+
+Both generated inputs matched Format byte for byte, including the validation panel. For each allowance, the fully resolved SkyRL settings differ only in loss reduction. Each run starts fresh from the release. The 15 materialization and audit tests passed with the existing pytest configuration warning.
+
+## 2026-12-24 Can a customer point to the right problem when the estimate shows the unit price?
+
+In the [customer study](https://github.com/marin-community/marin-logbooks/blob/e753fe39398c710be6b4cee598056da6d04c6d8b/logbooks/170-user-feedback/notebook.md#2026-12-24-the-customer-spotted-the-wrong-estimates-and-usually-asked-for-an-arithmetic-check), the visible estimate omitted the price the assistant used. The same wrong total could come from an outdated rate or an arithmetic mistake. Make that distinction observable and vary only one line of the draft.
+
+The [new owner requests](../../experiments/post_training/capabilities172/itemized_owner.py) cover three settings. The customer replaces both a rate and a quantity. One draft shows the old rate and a total consistent with it. A second changes only the rate to the confirmed one, leaving exactly the same wrong total. The third is fully correct. The customer should ask about the rate, ask about arithmetic, and accept, respectively. When the rate line is hidden, the two errors are identical. Show the hidden error once and the hidden correct answer once, now with the simpler choice of accepting or asking for a check.
+
+The [primary test](../../experiments/post_training/capabilities172/itemized_eval.py) on the release requires all three itemized answers to be right in both rotations of the choices. Compare asking the customer to check the inputs and the calculation separately with a generic independent check. Score plain wording too. Record changes on the correct draft, false acceptances, wrong checks, incomplete replies, paired intervals over whole bills within setting and token cost. The hidden test measures detection in a different menu. It cannot by itself isolate the effect of adding an itemized rate. Check Format for transfer.
+
+Use 72 development estimates with both price directions, both count directions and all six arrangements of the three actions balanced within each setting. Each split has 1,584 unique prompts. All fit within the 1,024-token input budget. Reserve 72 fresh numerical histories for confirmation. These are controlled drafts. They let us measure the quality of a request for a check separately from whether that check helps a particular assistant.

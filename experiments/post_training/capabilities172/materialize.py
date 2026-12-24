@@ -72,6 +72,7 @@ class PracticeArm:
     trainer_seed: int
     outputs: Literal["plain", "varied"] = "plain"
     rollout_tokens: int = VALIDATION_BUDGET.max_completion_tokens
+    loss_reduction: Literal["token_mean", "sequence_mean"] = "token_mean"
 
     @property
     def training_budget(self) -> Budget:
@@ -96,6 +97,10 @@ ARMS = {
     "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
     "formatmid": PracticeArm("mixed", 172002, 20261223, outputs="varied", rollout_tokens=2048),
     "formatroom": PracticeArm("mixed", 172002, 20261223, outputs="varied", rollout_tokens=4096),
+    "formatseq": PracticeArm("mixed", 172002, 20261223, outputs="varied", loss_reduction="sequence_mean"),
+    "formatseqroom": PracticeArm(
+        "mixed", 172002, 20261223, outputs="varied", rollout_tokens=4096, loss_reduction="sequence_mean"
+    ),
     "operands": PracticeArm("operands", 172002, 20261223),
     "varied": PracticeArm("varied", 172002, 20261223),
     "twins": PracticeArm("twins", 172002, 20261223),

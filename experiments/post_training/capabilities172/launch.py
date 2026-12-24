@@ -91,7 +91,9 @@ def recipe(preset: Preset, smoke: bool, treatment: PracticeArm) -> SkyRLRecipe:
             eval_num_prompts=None,
             dump_eval_results=True,
             callbacks=workload.callbacks(preset, primary, {}, count, None),
-            algorithm=sections.Algorithm(rloo_n_filter_zero_reward_groups=False),
+            algorithm=sections.Algorithm(
+                rloo_n_filter_zero_reward_groups=False, loss_reduction=treatment.loss_reduction
+            ),
         ),
         generator=sections.Generator(
             chat_template_kwargs={"enable_thinking": True},
