@@ -389,6 +389,12 @@ def parse_measure_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=0.0,
         help="Mix 4096-key NoPE attention into each global branch above 16K (ctx65k) or 64K (ctx262k).",
     )
+    parser.add_argument(
+        "--induction-lag",
+        type=int,
+        choices=(1, 2),
+        help="Read successors at lag 1 or use the lag 2 control above 64K with inherited ctx262k attention.",
+    )
     args = parse_args(argv, parser=parser)
     if args.query_gate_scale and (
         not abs(args.query_gate_scale) < 0.5
@@ -399,7 +405,7 @@ def parse_measure_args(argv: list[str] | None = None) -> argparse.Namespace:
         or args.recent_beta
     ):
         parser.error("--query-gate-scale requires |scale| < 0.5 and native ctx65k without another attention adapter")
-    if args.recent_beta and (
+    if (args.recent_beta or args.induction_lag) and (
         not math.isfinite(args.recent_beta)
         or args.stage not in ("ctx65k", "ctx262k")
         or args.query_adapter
@@ -410,8 +416,29 @@ def parse_measure_args(argv: list[str] | None = None) -> argparse.Namespace:
         or args.context_scales
         or args.continuous_cache
     ):
-        parser.error("--recent-beta requires a finite coefficient and ordinary native ctx65k or ctx262k scoring")
+        parser.error("--recent-beta and --induction-lag require ordinary native attention without other overrides")
+    if args.induction_lag and (
+        args.stage != "ctx262k"
+        or args.recent_beta
+        or args.query_gate_scale
+        or args.qk != 1.48
+        or args.log_scale is None
+        or (args.log_scale.n_floor, args.log_scale.alpha, args.log_scale.power) != (16384, 0.2, 1.0)
+    ):
+        parser.error("--induction-lag requires native --stage ctx262k --qk 1.48 --log-scale 16384 .2 1")
     return args
+
+
+def _attention_override(args: argparse.Namespace):
+    if args.recent_beta:
+        from .recent_attention import FLOORS, RecentBlend  # noqa: PLC0415 - JAX only.
+
+        return RecentBlend(args.recent_beta, FLOORS[args.stage])
+    if args.induction_lag:
+        from .induction_read import InductionRead  # noqa: PLC0415 - JAX only.
+
+        return InductionRead(args.induction_lag)
+    return None
 
 
 def main():
@@ -421,13 +448,11 @@ def main():
         raise FileExistsError(args.out)
     digest, examples = read_examples(args.corpus, args.per_source, args.sources)
     scorer, config, devices = load_scorer(args)
-    recent_metadata = {}
-    if args.recent_beta:
-        from .recent_attention import FLOORS, RecentBlend  # noqa: PLC0415 - JAX only.
-
-        blend = RecentBlend(args.recent_beta, FLOORS[args.stage])
-        scorer.model = blend.apply(scorer.model)
-        recent_metadata = blend.metadata()
+    override = _attention_override(args)
+    attention_metadata = {}
+    if override is not None:
+        scorer.model = override.apply(scorer.model)
+        attention_metadata = override.metadata()
     digest, groups = scoring_trials(args, scorer.tokenizer, digest, examples)
     del examples
     floor = config.log_scaling_n_floor if config is not None else None
@@ -464,7 +489,7 @@ def main():
                 row.update(scorer.kv_metadata)
             if args.query_gate_scale:
                 row.update(scorer.gate_metadata)
-            row.update(recent_metadata)
+            row.update(attention_metadata)
             output.write(json.dumps(row, allow_nan=False) + "\n")
     print("wrote", len(results), args.out, flush=True)
 
