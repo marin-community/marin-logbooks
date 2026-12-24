@@ -26,3 +26,11 @@ Compare the same initial policy on a fixed mix, adaptive selection and generatio
 The [research and implementation survey](survey.md) compares the five starting papers with earlier curricula, self-play, task generators and trajectory repair. Read papers and repository sources, including the trace-masked ablation in ArtRL and the exact comparison rows in MagicBeanStalk. This is a targeted review of public work through December 24. No training result follows from reading the papers.
 
 A successful generated exercise, a better training reward and improved skill on an unrelated problem are three different outcomes. Compare a generator blind to performance with one conditioned on outcomes, then test what additional value the actual trace supplies. The next step is to check which parts Marin has already run.
+
+### 2026-12-24 14:10 UTC · What does the previous Marin run justify?
+
+Read [the paired SkyRL experiment](https://github.com/marin-community/marin/pull/10623), [the ranking results](https://github.com/marin-community/marin/pull/12313#issuecomment-7204265224) and current rollout, Taskforge, selection and trainer code. Snowball’s +27.1 points on generated probes versus −5.1 on Smartie motivates the independent test. Preserve quotas and the evaluator by materializing a locked selection between runs. [Implementation notes](design.md) distinguish the historical PR from current code.
+
+### 2026-12-24 14:11 UTC · Which comparisons should precede any new run?
+
+The [staged plan](design.md#3--experiments-in-spending-order) starts with split integrity, the actual rewrite interface, a public outcome replay and a controlled CPU learning experiment. The first three can veto a naive integration. The last probes whether feedback can improve learning in an environment with known skill structure. Keep learner-scale validation as an open decision.
