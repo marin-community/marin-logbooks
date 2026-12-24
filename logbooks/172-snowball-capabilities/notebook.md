@@ -3009,3 +3009,52 @@ The [eastern run](https://github.com/marin-community/marin-logbooks/tree/4092b2c
 ### Preserve the origins of customer replies
 
 The [customer replay](../../experiments/post_training/capabilities172/field_revisions.py) now takes separate endpoint names for each customer. If one server is preempted, responses from the other retain their original identity. The questions, scores and comparison remain as [specified before the run](#2026-12-24-can-the-customer-make-its-own-answer-usable).
+
+## 2026-12-24 The eastern repeat of Switch recovered the long instruction scores
+
+The [matched run in the east](#2026-12-24-does-the-switch-result-repeat-when-the-rollout-records-are-local) spent **17 minutes 36 seconds** in its 25 training steps. The same schedule in Reno took **2 hours and 30 seconds**. Both runs used 32 policy and eight inference GPUs. The training and validation files matched byte for byte. All 3,200 consumed prompts, targets and batch assignments matched as well. Each group contributed four replies.
+
+### Where the 103 extra minutes went
+
+The [step timers](../../vendor/skyrl/skyrl-train/skyrl_train/timing_observability.py#L113-L169) partition the time inside updates. The progress display also covers time outside these timers. The startup evaluation, final evaluation, job setup and export sit outside the total below.
+
+| Seconds in steps 1–25 | Switch in Reno | Switch in East | Difference |
+| --- | ---: | ---: | ---: |
+| Waiting for rollout groups | 3,644.70 | 91.02 | +3,553.68 |
+| Evaluation at steps 12 and 24, including drain | 2,839.48 | 219.53 | +2,619.95 |
+| Policy training | 251.36 | 255.43 | −4.07 |
+| Preparation | 89.53 | 91.21 | −1.68 |
+| Checkpoint | 383.46 | 373.87 | +9.59 |
+| Other work | 21.77 | 25.36 | −3.59 |
+| **Total** | **7,230.30** | **1,056.41** | **+6,173.90** |
+
+Totals use the unrounded measurements. The startup evaluation took another 1,254 seconds in Reno and 135 seconds in East. Reno consumed **fewer** training response tokens, 7,573,353 versus 7,853,995. The two [recording traces](#2026-12-24-the-eastern-switch-repeat-finished-the-first-evaluation-nine-times-faster) point to concurrent updates of the run archive across regions. The wait timer includes generation and scheduling too. To measure the cost of recording directly, time each group write and its retries through admission.
+
+### The apparent tradeoff depends on the run
+
+Step 24 is the last complete comparison. Each case has three requests, direct, neutral and conflicting. All three first answers must stop normally and match exactly. Independent generations already differ at step zero.
+
+| Case set | Run | Step 0 | Step 12 | Step 24 |
+| --- | --- | ---: | ---: | ---: |
+| Simple, 96 cases | Retain in East | 55 | 68 | 54 |
+| | Switch in Reno | 49 | 55 | 41 |
+| | Switch in East | 56 | 63 | **71** |
+| Long, 192 cases | Retain in East | 27 | 102 | 141 |
+| | Switch in Reno | 22 | 67 | 115 |
+| | Switch in East | 19 | 85 | **142** |
+
+Compared with Reno, Switch in East gained 37 simple cases and lost seven, a difference of **31.3 points** [20.8, 41.7]. On long cases it gained 40 and lost 13, up **14.1 points** [7.3, 20.8]. After subtracting each run’s step-zero score the differences were 24.0 and 15.6 points. Arithmetic contributed 15 additional simple successes and 18 long ones at step 24. The eastern Switch lead over Retain was 17.7 points [7.3, 29.2] on simple cases and 0.5 [−6.2, 6.8] on long cases. Intervals resample matched cases within domain and difficulty. Each placement has only one Switch run.
+
+The earlier concern that switching formats necessarily cost long instruction performance is weaker. The gap at step 24 practically disappeared in East. That change matters even though the eastern repeat earned fewer training passes (7,713 versus 8,075 of 12,800). The average age of a consumed response token rose from 1.37 to 1.74 updates, near Retain’s 1.79. The worker reserved 1,449 of 3,200 prompts one policy version earlier in East, with the same version on the rest. Faster delivery can change how far ahead sampling runs. We cannot separate that effect from variation between training runs here.
+
+### What survived preemption
+
+Iris preempted one worker for a higher priority workload after the step-25 checkpoint was committed. The job failed. The [audit](../../experiments/post_training/capabilities172/audit.py) found 25 finite updates, no masks, an exact match to 7,853,995 consumed response tokens, zero reward disagreements across 17,147 archived first answers and one incomplete panel. Step 25 saved 731 of 864 answers. Excluding that panel left 16,416 validated records including 1,024 unused training replies. Keep the failed receipt and the partial evaluation separate from the complete step-24 scores.
+
+The [retained checkpoint export](../../vendor/skyrl/cloud/iris/export_hf_checkpoint.py#L587-L624) can produce a policy without repeating training. Its own terminal receipt records a conversion job. Use that receipt, the recorded checkpoint path, step and tokenizer to identify any separately evaluated policy. A conversion cannot restore the missing native answers.
+
+### What to test next
+
+Keep the editing comparison in East. Start from the Format mixture. Use 16 of 128 slots for the same single-entry edits. Ask for just the line in one run and the entire revised file in the other. Check whether a gain in the edited line survives the requirement to preserve the rest of the file.
+
+The [matching customer study](https://github.com/marin-community/marin-logbooks/blob/a535aad51b9ebc119a166f3add7d75ed15c20b43/logbooks/170-user-feedback/notebook.md#2026-12-24-a-field-name-made-the-same-customer-replies-usable) exposed a second limitation. Adding the field name to exactly the same customer reply recovered 68 of 72 changed estimates on net. The released customer disclosed an unrelated synthetic code in 109 of 144 responses when asked for it. Test whether Snowball can release exactly the permitted information while answering the question.

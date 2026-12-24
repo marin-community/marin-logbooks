@@ -12,6 +12,10 @@ from pathlib import Path
 from typing import Any
 
 import aiohttp
+from finestore.rl.run_records import LaunchReceipt
+
+from vendor.skyrl.marinskyrl.checkpoint_paths import GLOBAL_STEP_PREFIX, policy_export_path
+from vendor.skyrl.marinskyrl.resource_locator import join_resource_path
 
 BASE_MODEL = "open-athena/Marin-Snowball-67B-A2B-v0.1"
 BASE_REVISION = "adc0078a19a4383bc998fcdb43867b3360baf5f3"
@@ -75,6 +79,8 @@ class Binding:
         if not isinstance(result, dict) or result.get("state") != "succeeded":
             raise ValueError("A successful terminal receipt is required")
         model = result.get("model")
+        if model is None and receipt.get("config", {}).get("run", {}).get("mode") == "checkpoint_export":
+            return cls._converted(receipt)
         if not isinstance(model, dict):
             raise ValueError("Receipt has no exported policy")
         uri, step = model.get("policy_export_uri"), model.get("global_step")
@@ -87,6 +93,46 @@ class Binding:
         ):
             raise ValueError("Invalid exported policy URI or step")
         return cls(uri, None, step, _digest(receipt), model.get("tokenizer_uri"), model.get("tokenizer_revision"))
+
+    @classmethod
+    def _converted(cls, receipt: dict[str, Any]) -> "Binding":
+        """Read the conversion job's own receipt for a retained training checkpoint."""
+        launch = LaunchReceipt.model_validate(receipt)
+        config, result = launch.config, launch.result
+        try:
+            run = config["run"]
+            export = config["skyrl"]["checkpoint_export"]
+            step = export["step"]
+            artifacts = config["artifacts"]
+            root = artifacts["export_root"]
+            model = config["inputs"]["model"]
+            if (
+                run["mode"] != "checkpoint_export"
+                or result.iris_job_state != "succeeded"
+                or result.iris_exit_code != 0
+                or not result.iris_job_id
+                or result.run_id != run["id"]
+                or result.attempt_id != run["attempt_id"]
+                or not isinstance(step, int)
+                or isinstance(step, bool)
+                or step <= 0
+                or not isinstance(root, str)
+                or not root.startswith(("s3://", "gs://"))
+                or export["export_root"] != root
+                or export["checkpoint_path"]
+                != join_resource_path(artifacts["checkpoint_root"], f"{GLOBAL_STEP_PREFIX}{step}")
+            ):
+                raise ValueError("Inconsistent checkpoint export receipt")
+            return cls(
+                policy_export_path(root, step),
+                None,
+                step,
+                _digest(receipt),
+                model["tokenizer_uri"],
+                model["tokenizer_revision"],
+            )
+        except KeyError as error:
+            raise ValueError(f"Missing checkpoint export field {error}") from error
 
     @classmethod
     def released_base(cls) -> "Binding":

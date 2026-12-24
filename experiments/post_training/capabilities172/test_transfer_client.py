@@ -200,3 +200,43 @@ def test_handover_keeps_first_answers_and_pins_each_endpoint(tmp_path):
     path.write_bytes(complete.replace(b'"A"', b'"X"', 1))
     with pytest.raises(ValueError, match="Damaged"):
         client.load_rows(path, tasks, binding, budget, "three")
+
+
+def test_conversion_receipt_identifies_saved_step_and_separate_export():
+    config = {
+        "run": {"mode": "checkpoint_export", "id": "east", "attempt_id": "east-export-25"},
+        "artifacts": {"checkpoint_root": "s3://bucket/train/checkpoints", "export_root": "s3://bucket/score/exports"},
+        "skyrl": {
+            "checkpoint_export": {
+                "step": 25,
+                "checkpoint_path": "s3://bucket/train/checkpoints/global_step_25",
+                "export_root": "s3://bucket/score/exports",
+            }
+        },
+        "inputs": {"model": {"tokenizer_uri": client.BASE_MODEL, "tokenizer_revision": client.BASE_REVISION}},
+    }
+    result = {
+        "state": "succeeded",
+        "run_id": "east",
+        "attempt_id": "east-export-25",
+        "iris_job_id": "/test/export",
+        "iris_job_state": "succeeded",
+        "iris_exit_code": 0,
+        "model": None,
+    }
+    receipt = {"result": result, "config": config}
+    binding = client.Binding.exported(receipt)
+    assert binding.api_model == "s3://bucket/score/exports/global_step_25/policy"
+    assert binding.tokenizer_revision == client.BASE_REVISION
+    assert binding.global_step == 25
+    wrong_attempt = {**result, "attempt_id": "other-export-25"}
+    with pytest.raises(ValueError, match="Inconsistent checkpoint"):
+        client.Binding.exported({**receipt, "result": wrong_attempt})
+    with pytest.raises(ValueError, match="successful"):
+        client.Binding.exported({**receipt, "result": {**result, "state": "failed"}})
+    with pytest.raises(ValueError, match="Inconsistent checkpoint"):
+        client.Binding.exported({**receipt, "result": {**result, "iris_job_state": "worker_failed"}})
+    for change in ({"step": 24}, {"export_root": "s3://bucket/train/exports"}):
+        updated = {**config["skyrl"]["checkpoint_export"], **change}
+        with pytest.raises(ValueError, match="Inconsistent checkpoint"):
+            client.Binding.exported({**receipt, "config": {**config, "skyrl": {"checkpoint_export": updated}}})
