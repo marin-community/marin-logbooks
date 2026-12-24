@@ -1111,3 +1111,39 @@ Use [parcel_tracking.py](../../experiments/post_training/capabilities172/parcel_
 Two controls keep the complete move list and the full-row question. One gives the verified contents halfway through the moves. The other gives the verified final contents as a spaced list. The latter checks copying and reformatting. It also removes the need to track anything. Inspect at which length a verified intermediate state helps. No model trains on these logs.
 
 Run `uv run --no-sync python -m experiments.post_training.capabilities172.parcel_tracking DIRECTORY --endpoint ENDPOINT --mode preview`, then `collect` and `report`. Add the policy receipt for Format. Each endpoint gets 840 prompts at 4,096 tokens per request. The [tests](../../experiments/post_training/capabilities172/test_parcel_tracking.py) trace each parcel back through the rendered swaps and check that a cutoff loses an assembled answer even if its letter is right.
+
+## 2026-12-24 Most early line edit errors were correct full documents
+
+In updates 1–5, Line failed 96 of its 320 edit replies. **79 of the 96 would pass the full-document check exactly.** Ten more returned the right full document after removing a surrounding Markdown fence from the comparison. In File, 34 of 39 failures passed after the same adjustment for fences. None returned the exact single line. By the last five updates both policies passed 319 of 320 edit replies.
+
+The [design](2026-12-23.md) assigns 16 of 128 groups per update to editing a list of counts. The requested change is the same. Line must return only the altered line. File must give the entire revised list. Half of each require a Markdown block. The other 112 groups practice the same four skills in the same positions. **All 3,200 consumed group identities matched by update** after removing the Line or File suffix from the edit IDs. The comparison changes both the amount of copying and the need to preserve neighboring content.
+
+| Updates | Line exact /320 | File exact /320 | Line mixed /80 | File mixed /80 | Line response tokens | File response tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1–5 | 224 | 281 | 53 | 23 | 125,089 | 84,263 |
+| 6–10 | 297 | 315 | 14 | 5 | 78,617 | 76,167 |
+| 11–15 | 317 | 317 | 3 | 3 | 55,110 | 65,218 |
+| 16–20 | 317 | 319 | 3 | 1 | 46,699 | 56,617 |
+| 21–25 | 319 | 319 | 1 | 1 | 41,422 | 54,160 |
+
+Mixed groups have both correct and incorrect replies among four samples from the same question. Returning the entire document used fewer generated tokens on these edits over the full run (336,425 versus 346,937). The first five updates account for that advantage. The last five favor Line. Across all tasks the order flips again. File used 6,699,030 response tokens versus Line's 6,601,514. The step timers sum to 1,054 and 1,029 seconds, excluding time outside the recorded updates.
+
+### What transfers so far
+
+| Update | Long triples, Line /192 | File /192 | Short triples, Line /96 | File /96 |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 30 | 19 | 52 | 59 |
+| 12 | 152 | 149 | 93 | 91 |
+| 24 | 162 | 165 | 90 | 92 |
+| 25 | 165 | 169 | 91 | 92 |
+
+A triple requires direct, neutral and conflicting instructions all correct for one problem. At update 25 File gained 13 long triples over Line and lost 9 (+2.1 percentage points, 95% paired interval −2.6 to +6.8). The short counts gained 3 and lost 2 (+1.0, −3.1 to +5.2). The intervals resample problems within domain. Each arm has a single training run. Even the two initial evaluations of the same release differ by 11 long triples. Treat the final gap as inconclusive. The independent program edits are the test of whether the behavior transfers beyond list editing.
+
+### Verification and reproduction
+
+* [Line source](https://github.com/marin-community/marin-logbooks/tree/6e683aa6f88207a117728c8b06e41cf1e7f0dd34/experiments/post_training/capabilities172) used coordinator `/dlwh/checkpoints-ih172-line-2026.12.23.8-coordinator-fd642e6d` and produced `s3://marin-us-east-02a/marin/checkpoints/ih172/line/2026.12.23.8/exports/global_step_25/policy` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Fline%2F2026.12.23.8%2Fexports%2Fglobal_step_25%2Fpolicy)).
+* [File source](https://github.com/marin-community/marin-logbooks/tree/21c3116b2dd543fa157906036185c8f9d52b4092/experiments/post_training/capabilities172) used coordinator `/dlwh/checkpoints-ih172-file-2026.12.24.6-coordinator-5d117efc` and produced `s3://marin-us-east-02a/marin/checkpoints/ih172/file/2026.12.24.6/exports/global_step_25/policy` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fcheckpoints%2Fih172%2Ffile%2F2026.12.24.6%2Fexports%2Fglobal_step_25%2Fpolicy)). The first two allocations ended before training. This separate attempt used the same training and validation tables. The training table SHA-256 is `4103c5029194d7c816f4657102385df24e3e044d2cdf04ba2e51ef021db262f3`.
+* File completed 25 finite updates in the east on five nodes of eight H100s at batch priority. The coordinator, trainer and export succeeded, as did both native attempts. The export had the expected 502 tensor keys across 39 shards. All 12,800 consumed replies had policy stamps. The [audit](../../experiments/post_training/capabilities172/audit.py) checked all 17,280 archived first replies, including 1,024 unconsumed training replies and 864 evaluations at each of four steps. Seven replies had exact text at the length limit. They earned the native reward and fail the stopped-answer check. The first-answer records agreed with every native grade and reward.
+* Restrict the decision rows to a recorded batch and a task ID beginning with `ih172-record-`. Group by consumed update and task ID. Count `exact_and_normal_stop` and sum response tokens. For each miss, regenerate both answers from the seed, block and index using [record_practice.example](../../experiments/post_training/capabilities172/record_practice.py). Check the other scope on stopped replies before removing one surrounding triple-backtick fence from each side. Keep the official score unchanged. Use [progress.native_panels and compare](../../experiments/post_training/capabilities172/progress.py) for paired evaluation. The File decision file SHA-256 is `b008425914dcf6bdf9454f3ccce943b0f4e658061d49d7e69e40d15fa694c12b`.
+
+The next training comparison uses [Varied](https://github.com/marin-community/marin-logbooks/blob/124770c7187f5f794a0adb2a598e35fba35d422c/logbooks/172-snowball-capabilities/2026-12-23.md) from [this source](https://github.com/marin-community/marin-logbooks/tree/6328d744d07d15b21a2105325d12fbe54124c55c/experiments/post_training/capabilities172). Coordinator `/dlwh/checkpoints-ih172-varied-2026.12.23.10-coordinator-ea438226` started only after File verification. The training and validation table digests match the locally regenerated problems. Varied trains on 1,600 edits with several phrasings and positions for the rule that determines whether an input may change.
