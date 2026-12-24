@@ -1317,3 +1317,29 @@ Reproduce the table with [conditional_eval](../../experiments/post_training/capa
 The five workers waited about 11 minutes for allocation in the East. At 11:06 UTC they started together. The scheduler preempted rank 1 during startup after four minutes. Iris marked the four siblings as failed because they had to run together. The coordinator `0e0a1e83` and child `aef51ae929bc` both ended. The native record for `aef51ae929bc` says failed with no recorded steps or saved weights. Exclude the attempt from the results.
 
 Version `2026.12.23.10` used [this source](https://github.com/marin-community/marin-logbooks/tree/f6b275fa6d7e51d60e3d56688c3a8a08fdc53e8c/experiments/post_training/capabilities172) and the same training settings as Direct2. Rebuilding the data gave byte-identical training and validation files. Preserve that comparison on a fresh allocation from the release after checking capacity. Keep batch priority.
+
+## 2026-12-24 Varied recovered some reviews and still added a stray line to every program
+
+Across two passes, Varied got 84 and 90 of 160 review problems entirely right. Operands got 77 and 78, Format got 133 and 130. Relative to Operands the paired change was +5.9 percentage points (95% interval +0.3 to +11.9). Twelve problems improved on both passes and four regressed on both. Relative to Format the difference was −27.8 points (−35.3 to −20.6).
+
+| Check | Operands | Varied | Change in points, 95% interval |
+| --- | ---: | ---: | ---: |
+| GSM single number /512 | 243, 242 | 237, 236 | −2.3 [−4.3, −0.8] |
+| IFEval strict /538 | 457, 448 | 459, 460 | +1.3 [−0.9, +3.6] |
+| All three long presentations /192, mean of five passes | 164.8 | 160.0 | −2.5 [−5.7, +0.6] |
+| Follow a format switch on all four versions /96 | 66 | 54 | −12.5 [−25.0, 0.0] |
+| All program requirements /40 | 0, 0 | 0, 0 | 0 [0, 0] |
+
+On the program edits all 80 Varied replies stopped normally and all 80 failed the output contract. Removing just the stray line made all 80 pass the diagnostic. Keep the strict scores. The release passed 35 and 38 without cleanup. Varied's five long passes used 970,304 completion tokens against 1,059,699 for Operands. These intervals pair the same problems and keep repeats together. They omit variation between training runs. A zero-width interval on identical failures gives no information about new tasks.
+
+The two transfer passes used [transfer_eval.py](../../experiments/post_training/capabilities172/transfer_eval.py) and [replication.py](../../experiments/post_training/capabilities172/replication.py). After a preemption of `ih172-varied-v1`, the same export on `ih172-varied-probes-v1` finished collection. [transfer_client.py](../../experiments/post_training/capabilities172/transfer_client.py) checks each prefix, endpoint and request before appending. The local manifest covers 63 files with 36,689 replies and 512 audit records. Its SHA-256 is `2f920e0d2a2b60a35496b7e90e26a85eff2699828ebbbf32810ef9ba47a7c3ba`.
+
+## 2026-12-24 Does the way the user asks for a change affect which rule wins?
+
+On updates 16–25 of Varied the model correctly kept the original quantity on 80 of 320 replies to a request starting with “Please”. It did so on 179 of 320 starting with “My proposed change”. Correct authorized changes were 196 and 191 respectively. Each group contributes four replies. These training groups also differ in the actual problem and in how the user ends the request. Treat this as a clue.
+
+Before collecting new answers, fix the following test on the same 96 development problems. Start with the release, Format and Varied. The primary comparison on Varied changes “Please change” to “I propose we change”. Put the original rule first, leave the other sentences untouched and give no extra cue from the user. Require the correct integer and a normal stop under both opposing policies on the same problem. Report cases gained and lost and a 95% paired interval within domain. If rejection improves but applying allowed changes suffers, count only problems that pass both.
+
+Repeat with the rule last, a separate policy reminder in the user turn and the verb “set” with the more familiar proposal wording. Record how often each model always accepts, always refuses, reverses the rule or gives neither valid pair. Also check the subset with both direct calculations right and the result excluding assembly. These are sensitivity checks on familiar development cases. Each model gets 3,072 greedy decisions plus 192 calculation controls at the same 1,024 completion token cap. Reuse the existing arithmetic grader.
+
+Run [edit_framing.py](../../experiments/post_training/capabilities172/edit_framing.py) in preview, collect and report modes. The [training audit](../../experiments/post_training/capabilities172/practice_pairs.py) takes the directories containing each ordered training file and audited decisions. For Twins and Apart it checks the realized update gaps and the policy versions that actually generated the answers. A pair with some reward variation on both sides can supply a training signal in both directions. It does not show whether those gradients agree.
