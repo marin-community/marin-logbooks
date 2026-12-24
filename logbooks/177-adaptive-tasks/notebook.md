@@ -47,3 +47,15 @@ Ran the [published commands](https://github.com/marin-community/marin-logbooks/b
 - The ArtRL reporting interface suggested a direction in five constructed cases the proposed wrapper would hold back. Both retained the two clean, unanimous controls. A complete group can still be noisy.
 - The public Big Mochi counts reproduced 425 and 496 correct attempts out of 594. Among 34 all-fail SFT groups, 29 had at least one length cap.
 - Trace targeting beat blind decomposition by 7.79 points but lost to adaptive short-task replay by 2.13 points across 32 seeds. The full bank is unusually favorable to retrieval. The [follow-up protocol](protocol.md#follow-up-after-the-first-four-checks) tests the cost of missing coverage. The 512-row seed table has SHA-256 `725d4a2eabe0a92318fecaabce2c1e5d4c43a2c8d86224bf61ea15f9552bdf74`. It can be regenerated locally.
+
+### 2026-12-24 14:18 UTC · Test the coverage explanation and verify the overlap
+
+Executed the [follow-up commands](https://github.com/marin-community/marin-logbooks/blob/641a8e321754fc4adb12c0568435c5a5e591689b/logbooks/177-adaptive-tasks/protocol.md#follow-up-after-the-first-four-checks) at `641a8e321754fc4adb12c0568435c5a5e591689b` on the same CPU environment. Repeated the original policy experiment after adding the scheduler hook. The seed table and printed summaries matched byte for byte. The repeat, expansion and prompt screen took about 4.3, 7.4 and 7.1 seconds wall time. The tokenizer ran locally without model weights. No GPU, external teacher or cluster resources were used.
+
+[Results, controls and limitations](results.md) include both studies, the actual SDK decisions and the aggregate GPQA transition table. The 384-row expansion table has SHA-256 `54aeed3776ad299a6eef23a9ca553346761d47915a6b4a3fd70e9beae40c19a9`. All 128 overlaps survived the length filter. The new seeds show a benefit from adding missing short exercises selectively, with no resolved advantage over filling gaps by low exposure. The two studies differ in bank coverage, seeds, choice rules and timing. Use within-study contrasts.
+
+## Final decision for the CPU stage
+
+Test retrieval and a least-practiced baseline before paying for trace-based authoring. Keep selection, synthesis and demonstration repair separate. The automatic all-fail rewrite rule and the existing arithmetic validation bin are unsuitable for deciding whether to scale. No production algorithm was selected for a Marin PR. A corrected pilot panel needs a new version and baseline. The open question is how much genuinely missing coverage remains after diagnosis on Marin training data, and whether paying to fill it improves independent performance per dollar.
+
+Reproduce with [the pinned inputs and commands](protocol.md). The [research survey](survey.md) and [Marin design](design.md) document the sources for the proposed model comparison.
