@@ -269,6 +269,18 @@ def test_anchored_predicts_before_opening_the_recipient_and_verifies_matching_do
     assert late.decisions["fixed_growing"].regret == pytest.approx(0.0015 * mean)
 
 
+def test_first_sampling_donor_compares_observed_arms_without_extrapolation(tmp_path, pilots: Pilots):
+    panels, save = pilots
+    save("d768", 32, 64, short=-0.001, full=-0.002)
+    rows = list(fit(tmp_path, *panels, "d768", above=True, verify=(64,)))
+    pooled = next(row for row in rows if row.panel == "fresh" and row.domain == "book_code")
+    assert pooled.actual[32]["G4"].value == pytest.approx(0.0015)
+    assert pooled.optimal_weight == 32
+    assert "fraction" not in pooled.forecasts
+    with pytest.raises(ValueError, match="--verify"):
+        list(fit(tmp_path, *panels, "d768", above=True, targets=(64, 128), verify=(64,)))
+
+
 def test_first_anchored_donor_only_opens_verified_saves_and_checks_attention(tmp_path, pilots: Pilots):
     panels, save = pilots
     path = save("d768", "anchored", 128, short=0.001, full=-0.002)

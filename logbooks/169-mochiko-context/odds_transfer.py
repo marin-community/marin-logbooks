@@ -15,7 +15,7 @@ Use --above to compare 32x against 16x. Its d2048 targets are 512 and 1024.
 Use --anchored instead to forecast anchored minus growing attention, both
 at 16x, on the original target grid. This compares training and scoring
 recipes jointly. For the smallest donor's paired effects without forecasts
-use --anchored --recipient d768 --verify 8 32 64 128 256.
+use --recipient d768 --verify 8 32 64 128 256 with any of these grids.
 
 Compare 4x and 8x with 16x on the same documents at growing attention.
 Fraction averages paired changes interpolated in log updates at equal
@@ -285,8 +285,8 @@ def fit(
         raise ValueError("Use either --anchored or --above")
     weights = RAMPS if anchored else ABOVE if above else WEIGHTS
     if recipient == "d768":
-        if not anchored or not verify or (targets and set(targets) != set(verify)):
-            raise ValueError("d768 has no smaller donors. Use --anchored and --verify for observed effects only")
+        if not verify or (targets and set(targets) != set(verify)):
+            raise ValueError("d768 has no smaller donors. Use --verify for observed effects only")
         allowed = SMALL
         targets = verify
     else:

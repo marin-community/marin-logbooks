@@ -407,3 +407,11 @@ Before the new d1024 runs, `shuffle_transfer --recipient d1024 --target 32` give
 **The common exponent.** [Shared shape](https://github.com/marin-community/marin-logbooks/commit/15b3db26ea15f332c3c8882b32e6980a95905c89) fitted to d768 and d1024 selects the boundary p = 0 on both panels. The 95% document intervals end at .15 and .10. A doubling thus predicts .001489 and .001233 additional G4, with raw and normalized steps indistinguishable after fitting the intercept. On a retrospective check at six d1536 saves from 1024 through 2048 using only three recipient observations through 768 to set the intercept, the mean maximum absolute error was .000426/.000321 compared with .000655/.000734 for the original blend. For gain alone on 238 the improvement was small, .000279 to .000256. This is a local trend over the specified budget range. The form and intervention were chosen after observing the d1536 errors.
 
 From 2048 the shared curve predicts G4 .034104/.039996 at 2304 and .034330/.040183 at 2560. SHA-256 `c96b48dd6f42939a971efc3d1dcce1cf21b9a37e2003c0b4c70344d0a70fa21a`. This calculation overlapped evaluation at 2304. Use d2048 as the prospective test. Keep the published 2048-origin blend as the primary rolling forecast.
+
+### 2026-12-24 03:54 UTC - Check recency and report d768 without a donor
+
+At d1536 update 2304 the measured triples were .595669/.561826/.033843 and .570600/.530506/.040094. Maximum errors for the blends from 768, 1280 and 2048 were .000418/.000090/.000707 on 79 and .000991/.000055/.000249 on 238. All three predictions reproduced exactly. Choosing the most recent window costs accuracy here. The shared curve from 2048 had errors .000647 and .000148.
+
+Across the three d768 data orders on 238, the SD of the 8× relative to 16× full-loss contrast was .000259/.000383/.000400/.000523 at 8/32/64/128. Their magnitudes exceed the uncertainty in the mean contrast from resampling documents (.000161/.000180/.000232/.000251). With three shuffles these are noisy estimates. At 128 the 8× contrast averages +.000134 full and −.000499 G4. Two shuffles favor 16×, one 8×. At 64 all three favor 16× on these documents.
+
+Use `odds_transfer --recipient d768 --verify 8 32 64 128 256 --above` to display 32× vs 16× effects and omit `--above` for 4×/8× vs 16×. The first donor has no smaller-width forecast. Twelve focused tests passed.
