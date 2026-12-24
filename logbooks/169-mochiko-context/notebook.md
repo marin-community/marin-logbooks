@@ -2862,3 +2862,18 @@ The [manifest](launches.md) covers 1,709 attempts through 00:31 UTC.
 **Inference intervention.** The learned retrieval gate with 64 neighbors and longest matching suffix improves full BPB on the 238 by .004445 [.003179, .005894] at d768 direct 128. It beats the constant gate by .002367, semantic retrieval alone by .000323, lexical alone by .003709 and a rotated-follower control by .004446. With the existing correction on both sides the improvement is .003056. At d2048 standard 4× 512 the development improvement is only .000387 [.000117, .000686], or .000306 with correction. Check d2048 on the 238. The endpoint, training treatment and relative budget also differ between these models.
 
 **262K.** At d2048, inherited 16× after 32 steps on 96 other books vs the 65K parent increases G64 by .001392 [.000355, .002496]. The 64K loss goes up .002228, full goes up .000836 [−.000358, .002028]. On 72 other books G64 increases .001429 and full goes up .000005. On 63 projects G64 increases .000033 and full goes up .000553. The gain estimate on books still needs the shorter-loss guard.
+
+### 2026-12-24 00:52 UTC - Does the best mixture change with size?
+
+**Cooldown.** D2048 direct at 2048 with 192 final steps of linear decay yielded .542285/.507063/.035221 on 79. Relative to the unmodified run, the forecast change was −.000290/−.000225/−.000065 and measurement was −.000283/−.000212/−.000071. The .000490 full-loss cost vs staged 2048 + 2048 passes the .0005 point limit by .000010. On the other 238, the change vs unmodified direct was −.000542/−.000643/+.000101, with gain interval [−.000165, .000378]. The cost vs staged was +.000298/+.000600/−.000302. This fails on full loss. Compared with direct 2362 it differs by +.000235/+.000179/+.000056 on 238. The cooldown is a plausible cheaper way to reach the 2362 model but the intervals extend outside tolerance. At the scaled d768 and d1024 stops on 238, full improved .000406 and .000464 while gain fell .000125 and .000160.
+
+**Training intervention.** Run the direct 4K to 65K path from [train47](https://github.com/marin-community/marin-logbooks/commit/d20af9f26608c2dd13714f94c7e94782b13f4e32). Vary length odds within each Harrier cell only. Use the same growing attention, 4,194,304 tokens per update, original optimizer state, size-dependent schedules, CP4 at d1536, and GB200 at d2048. The earlier d512 sweep saw saturation beyond 16×. Test whether shorter samples protect the smaller models from forgetting, and whether the best odds shift with size. This changes no shared datasets.
+
+| Width | Save updates in the new pilots | 4× | 8× |
+| --- | --- | --- | --- |
+| d768 | 8, 32, 64, 128, 256 | 51b941fa | d08783fd |
+| d1024 | 8, 32, 64, 128, 256, 384 | 593fc808 | 0b945e4e |
+| d1536 | 128, 256, 512, 768, 1024 | 286a4a74 | 6b7ba32f |
+| d2048 | 512, 1024, 1850, 2048 | a8f693b2 | 8008b133 |
+
+Predict each treatment change from direct 16× at the same update. Average smaller models' paired changes interpolated in log steps at equal shares of 4K training. Compare nearest donor, zero change and raw update counts when covered. Freeze before scoring d1536 at 128/256/512/768 and d2048 at 512/1024/1850/2048. Use only earlier widths for the decision. Minimize full loss with at most .0005 cost in either short BPB or G4 vs fixed 16×. Break ties toward the higher weight. Compare with always 16×, always 8× and the best observed feasible weight. Report paired uncertainty, actual constraint failures and single-arm coverage if computing only one new d2048 intervention. The primary selection uses the 79 documents, with the 238 as an independent check of that decision.
