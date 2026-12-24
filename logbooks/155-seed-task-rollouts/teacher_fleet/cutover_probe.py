@@ -135,23 +135,18 @@ def _error_class(response: requests.Response) -> str:
     return message[:ANSWER_EXCERPT_CHARS] or f"http {response.status_code}"
 
 
-def _probe(endpoint: str, task_prefix: str | None, wait_minutes: float) -> list[dict]:
-    wait_started = time.monotonic()
-    instance, registered = _wait_for_instance(endpoint, task_prefix, wait_minutes)
-    waited_s = round(time.monotonic() - wait_started)
+def _probe_instance(endpoint: str, instance, registered: int, task_prefix: str | None) -> list[dict]:
+    """Run the three checks against one registered instance of ``endpoint``."""
     header = {
         "endpoint": endpoint,
         "task_prefix": task_prefix,
         "registered_instances": registered,
-        "waited_s": waited_s,
+        "task_id": instance.task_id,
     }
-    if instance is None:
-        return [{**header, "kind": "select", "status": None, "error": "no matching instance"}]
     address = instance.address.rstrip("/")
     if not address.startswith(("http://", "https://")):
         address = f"http://{address}"
     header["address"] = address
-    header["task_id"] = instance.task_id
     models = _models(address)
     if models is None:
         return [{**header, "kind": "models", "status": None, "error": "not answering"}]
@@ -181,6 +176,25 @@ def _probe(endpoint: str, task_prefix: str | None, wait_minutes: float) -> list[
     ]
 
 
+def _probe(endpoint: str, task_prefix: str | None, wait_minutes: float, all_instances: bool) -> list[dict]:
+    wait_started = time.monotonic()
+    instance, registered = _wait_for_instance(endpoint, task_prefix, wait_minutes)
+    waited_s = round(time.monotonic() - wait_started)
+    header = {
+        "endpoint": endpoint,
+        "task_prefix": task_prefix,
+        "registered_instances": registered,
+        "waited_s": waited_s,
+    }
+    if instance is None:
+        return [{**header, "kind": "select", "status": None, "error": "no matching instance"}]
+    instances = iris_ctx().client.list_endpoint_instances(endpoint) if all_instances else [instance]
+    lines: list[dict] = []
+    for each in instances:
+        lines.extend(_probe_instance(endpoint, each, registered, task_prefix))
+    return lines
+
+
 def _capacity() -> dict:
     """Summarize worker occupancy and GPUs on this cluster."""
     workers = iris_ctx().client.list_workers()
@@ -207,6 +221,12 @@ def main() -> int:
     parser.add_argument(
         "--wait-minutes", type=float, default=0.0, help="poll for the selected instance before probing"
     )
+    parser.add_argument(
+        "--all-instances",
+        action="store_true",
+        help="probe every registration of the name, not just one, so a name served by several roots is fully"
+        " covered",
+    )
     args = parser.parse_args()
 
     if args.mode == "capacity":
@@ -216,7 +236,7 @@ def main() -> int:
         parser.error("probe needs at least one endpoint")
     failed = 0
     for endpoint in args.endpoints:
-        for line in _probe(endpoint, args.task_prefix, args.wait_minutes):
+        for line in _probe(endpoint, args.task_prefix, args.wait_minutes, args.all_instances):
             print(json.dumps(line, sort_keys=True), flush=True)
             if line.get("status") != 200:
                 failed += 1
