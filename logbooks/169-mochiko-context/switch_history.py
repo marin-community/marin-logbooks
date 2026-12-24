@@ -11,6 +11,12 @@ handoff, separately within books and code. Average domains equally.
 Refit through the origin within paired exchange block resamples. On
 --fresh freeze calibration and resample the new panel. With --verify also
 decompose the natural switch effect using paired document intervals.
+
+--max-bridge-bytes 4096 restricts calibration and evaluation to complete
+two-document exchanges with at most 4096 extra shared UTF-8 bytes beyond
+64K in each direction. Sizes count retained documents per exchange panel.
+The separate full_panel_contrasts use ordinary documents without the bridge
+filter. The project overlap option still removes the hit from those contrasts.
 """
 
 import argparse
@@ -86,6 +92,8 @@ def _panel(
     digests: dict[str, str],
     sizes: dict[str, int],
     exclude: str | None,
+    *,
+    max_bridge_bytes: int | None = None,
 ) -> np.ndarray:
     digest, examples = _read(corpus_dir / f"m169-{tag}-m64-marin.jsonl.gz")
     plan = corpus_dir / f"m169-{tag}-pairs64.json"
@@ -121,16 +129,18 @@ def _panel(
     if exclude and tag == "project262":
         skip = overlapping_uid(panel.sha256, (ex.uid for ex in examples), exclude)
         groups = [g for g in groups if all(ex.uid != skip for ex in g)]
-    if not groups:
-        raise ValueError("No complete exchange blocks")
-    sizes[tag] = sum(map(len, groups))
     units = []
     for group in groups:
         bridge = _bridges(group, "64k")
+        if max_bridge_bytes is not None and (len(group) != 2 or bridge > max_bridge_bytes):
+            continue
         bits = np.array(
             [[sum(s.bits[source, ex.uid, cap] for ex in group) for cap in ("64k", "full", "swapped")] for s in scores]
         )
         units.append(Block(len(group), sum(len(ex.target.encode()) for ex in group), (bridge, bridge), bits))
+    if not units:
+        raise ValueError(f"No complete exchange blocks remain in {tag}")
+    sizes[tag] = sum(unit.documents for unit in units)
     return _draws(source, units).swapaxes(0, 1)
 
 
@@ -211,10 +221,13 @@ def fit(
     verify: bool = False,
     fresh: bool = False,
     exclude: str | None = None,
+    max_bridge_bytes: int | None = None,
 ) -> Result:
-    """Separate the effect of access to history from the rest of the switch."""
+    """Filter exchange blocks for the mechanism only. Contrasts use ordinary document panels."""
     if recipient not in WIDTHS[1:]:
         raise ValueError("Need a smaller donor width")
+    if max_bridge_bytes is not None and max_bridge_bytes < 0:
+        raise ValueError("Expected a nonnegative bridge limit")
     donors = WIDTHS[: WIDTHS.index(recipient)]
     digests, sizes, models = {}, {}, {}
 
@@ -222,7 +235,18 @@ def fit(
         panels = panel_paths(corpus_dir, group)
         return np.stack(
             [
-                _panel(root, corpus_dir, tag, panels[tag], trials, models, digests, sizes, exclude)
+                _panel(
+                    root,
+                    corpus_dir,
+                    tag,
+                    panels[tag],
+                    trials,
+                    models,
+                    digests,
+                    sizes,
+                    exclude,
+                    max_bridge_bytes=max_bridge_bytes,
+                )
                 for tag in GROUPS[group]
             ],
             axis=1,
@@ -251,7 +275,7 @@ def fit(
     )
 
 
-def main():
+def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, default=Path("scratch/scores"))
     parser.add_argument("--corpus-dir", type=Path, default=Path("/tmp"))
@@ -259,16 +283,32 @@ def main():
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument(
+        "--max-bridge-bytes",
+        type=int,
+        metavar="N",
+        help="Keep pairs only, with at most N shared UTF-8 bytes beyond 64K in both swaps (e.g. 4096)",
+    )
+    parser.add_argument(
         "--exclude-overlap",
         type=str.lower,
         metavar="HEX",
         help="Drop the entire exchange block for the hit and only the hit in ordinary document comparisons",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     result = fit(
-        args.root, args.corpus_dir, args.recipient, verify=args.verify, fresh=args.fresh, exclude=args.exclude_overlap
+        args.root,
+        args.corpus_dir,
+        args.recipient,
+        verify=args.verify,
+        fresh=args.fresh,
+        exclude=args.exclude_overlap,
+        max_bridge_bytes=args.max_bridge_bytes,
     )
-    print(json.dumps(asdict(result), allow_nan=False))
+    report = asdict(result)
+    if args.max_bridge_bytes is not None:
+        report.update(max_bridge_bytes=args.max_bridge_bytes, pairs_only=True)
+        report["full_panel_contrasts"] = report.pop("contrasts")
+    print(json.dumps(report, allow_nan=False))
 
 
 if __name__ == "__main__":
