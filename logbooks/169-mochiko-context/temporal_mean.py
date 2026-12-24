@@ -9,8 +9,8 @@ same --qk and --log-scale as the single-checkpoint evaluation. This probe
 uses existing decaying-rate runs, so it differs from Constant-Last4.
 
 For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
-direct65 pilot, the fixed 65K boundary control, the long pool, a delayed
-switch or the staged d2048 trajectory. The long pool uses the direct parent
+direct65 pilot, the fixed 65K boundary control, the long pool, a tile rotation,
+a delayed switch or the staged d2048 trajectory. The long pool and tile rotations use the direct parent
 plus 8, 16, 32 and 64 updates. For a delayed switch, supply either the four saves in
 the 262K phase or the three matched 65K saves through the handoff followed
 by the final 262K save. For example, the latter uses --steps 11697 11718
@@ -71,7 +71,7 @@ from .split_plan import (
     fractional_steps,
     reverse_steps,
 )
-from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K, PILOT_WINDOW
+from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K, PILOT_WINDOW, TILE_PILOTS
 
 SAVES = 4
 GROWING = LogScaling(LCE_16K.seq_len, 0.20, 1.0)
@@ -175,6 +175,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         or run in RATE_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in MOVE_PILOTS.values()
+        or run in TILE_PILOTS.values()
         or run in PERIODIC_PILOTS.values()
         or run in CUT_PERIODIC_PILOTS.values()
         or run in REPEAT_PILOTS.values()

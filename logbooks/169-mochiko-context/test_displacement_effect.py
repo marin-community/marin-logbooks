@@ -9,7 +9,7 @@ import pytest
 from .corpus import Example
 from .direct_transfer import Panel
 from .displacement import MOVE_PILOTS
-from .displacement_effect import compare, main
+from .displacement_effect import Treatment, compare, main
 from .interpolate import Endpoint
 from .long_agents import write_panel
 from .long_books import HISTORY_GRID
@@ -19,12 +19,14 @@ from .prefix_swap import _hash, _key, _manifest, blocks
 from .repeat_262 import GROUPS, PANELS, _checkpoint
 from .repeat_pilots import repeat_pilot
 from .temporal_mean import TemporalMean
+from .train import TILE_PILOTS
 
 
-def _files(root, size, group, *, exchanged=False):
+def _files(root, size, group, *, exchanged=False, treatment=Treatment.MENTION):
     seed = 262145 if size == "d1024" else 262144
     runs = {"dirs262145" if size == "d1024" else "dir": repeat_pilot(size, seed, "full")}
-    runs.update({f"move{arm}": MOVE_PILOTS[size, arm] for arm in ("far", "near")})
+    pilots = TILE_PILOTS if treatment == Treatment.PASSAGE else MOVE_PILOTS
+    runs.update({f"{treatment}{arm}": pilots[size, arm] for arm in ("far", "near")})
     panels, first = {}, {}
     for tag in GROUPS[group]:
         domain = PANELS[tag][0]
@@ -59,7 +61,7 @@ def _files(root, size, group, *, exchanged=False):
                 ("", "", {"checkpoint": saves[-1].path}, digest),
                 ("", "mean", TemporalMean(saves).metadata(), digest),
             ]
-            if exchanged and label.startswith("move"):
+            if exchanged and label.startswith(treatment):
                 files.append(("m64", "mean", TemporalMean(saves).metadata(), swapped_hash))
             for prefix, suffix, identity, sha in files:
                 path = root / f"cg169-{prefix}{tag}-{size}-262x16{label}{suffix}-u64-a.jsonl"
@@ -67,9 +69,9 @@ def _files(root, size, group, *, exchanged=False):
                     for ex, _, i, j in reversed(records) if prefix else records:
                         for condition in (("swapped",) if prefix else HISTORY_GRID):
                             value = 1.0 + i + j
-                            if condition == "full" and label.startswith("move"):
+                            if condition == "full" and label.startswith(treatment):
                                 value -= 0.0002
-                            if label == "movefar":
+                            if label == f"{treatment}far":
                                 # Exchange partners have opposite swapped shocks. Block sums cancel them.
                                 change = {
                                     "4k": 0.0002,
@@ -129,6 +131,17 @@ def test_single_width_uses_its_own_control_and_checks_all_domains_and_caps(tmp_p
         altered = compare(tmp_path, panels, size)
         assert not altered.both_sources["mean"]["all"].passed
         assert altered.outcomes["book_code"]["mean"].joint["all"].passed
+
+
+def test_passage_uses_own_checkpoints_for_native_and_exchanged_history(tmp_path):
+    panels, _ = _files(tmp_path, "d1536", "cross", exchanged=True, treatment=Treatment.PASSAGE)
+    result = compare(tmp_path, panels, "d1536", treatment=Treatment.PASSAGE, swapped=True)
+    assert result.outcomes["book_code"]["mean"].changes["far_minus_near"]["full"].value == pytest.approx(-0.0009)
+    assert result.swapped["all"].outcomes["book_code"].far_minus_near["benefit"].value == pytest.approx(0.00085)
+    path = tmp_path / "cg169-project262-d1536-262x16tilefar-u64-a.jsonl"
+    path.write_text(path.read_text().replace(TILE_PILOTS["d1536", "far"], MOVE_PILOTS["d1536", "far"]))
+    with pytest.raises(ValueError, match="Unexpected checkpoint"):
+        compare(tmp_path, panels, "d1536", treatment=Treatment.PASSAGE)
 
 
 def test_unchanged_control_can_veto_a_positive_near_comparison(tmp_path):

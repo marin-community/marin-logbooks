@@ -41,6 +41,8 @@ dense cues and the placebo uses the preflight's deterministic coin.
 After a passing displacement_audit --near-window recent64, use --move-mention
 far or near on the same 64-update pilot. Use --data-seed 262145 at d1024
 for both arms and the full-history control. Keep the original seed elsewhere.
+After a passing tile_audit, use --tile far or near at d1536 (H100) or
+d2048 (GB200). Both arms use seed 262144 and saves at 8, 16, 32 and 64.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 Phase handoffs restart the shuffled cooldown stream. To compare with staying at 65K, use
 --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control.
@@ -199,6 +201,9 @@ from .relabel import Relabel, audit_relabel_mixture, with_relabel
 from .replay import BLOCK_SIZE, MIN_GAP, with_replay
 from .split_plan import FRACTIONAL_MATCHED, FRACTIONAL_TARGETS, REVERSE_HANDOFF, fractional_steps, reverse_offsets
 from .tail import PREFIX_KEYS, TAIL_KEYS, audit_mixture, with_tail_loss
+from .tile import RECIPE as TILE_RECIPE
+from .tile import Arm as TileArm
+from .tile import with_tiles
 
 PUBLISHED_PREFIX = "s3://marin-us-east-02a/marin"
 # The d2048 recipe at f37fbcfec5 selects 20 evenly spaced shards per Harrier cell.
@@ -222,6 +227,12 @@ DIRECT_262_SEED = LCE_262K.seq_len
 REPEAT_SEEDS = (DIRECT_262_SEED + 1, DIRECT_262_SEED + 2)
 # A held-out anchor touches two query windows in the original d1024 stream.
 MOVE_SEEDS = {size: REPEAT_SEEDS[0] if size == "d1024" else DIRECT_262_SEED for size in DIRECT_65K}
+TILE_PILOTS = {
+    ("d1536", "far"): "cg169-d1536-262k-x16-64-direct65-inherit-tile-far-9d388015",
+    ("d1536", "near"): "cg169-d1536-262k-x16-64-direct65-inherit-tile-near-9e342fee",
+    ("d2048", "far"): "cg169-d2048-262k-x16-64-direct65-inherit-tile-far-gb200-b3036f50",
+    ("d2048", "near"): "cg169-d2048-262k-x16-64-direct65-inherit-tile-near-gb200-f7976ebf",
+}
 PILOT_WINDOW = (8, 16, 32, 64)
 # This staged run and the direct 4K → 65K control have the same final step.
 D2048_65K_NAME = "grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
@@ -478,6 +489,7 @@ def pilot(
     long_pool_min: int | None = None,
     return_density: ReturnArm | None = None,
     move_mention: MoveArm | None = None,
+    tile: TileArm | None = None,
     intact: IntactRows | None = None,
     history: History = History.DOCUMENT,
     full_history_period: int | None = None,
@@ -926,6 +938,28 @@ def pilot(
             )
         suffix += f"-move-{move_mention}"
         variant = (*variant, "move_mention", move_mention, NearWindow.RECENT64.recipe)
+    if tile is not None:
+        if (
+            not isinstance(tile, TileArm)
+            or (size, tile) not in TILE_PILOTS
+            or not from_direct_65k
+            or data_seed != DIRECT_262_SEED
+            or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
+            or rows != PERIODIC_BATCH
+            or history != History.DOCUMENT
+            or long_pool_min is not None
+            or return_density is not None
+            or move_mention is not None
+            or periodic
+            or continue_after
+            or (*sorted(at_update), updates) != PILOT_WINDOW
+        ):
+            raise ValueError(
+                "--tile requires d1536 (H100) or d2048 (GB200), the direct 65K parent, "
+                "unmodified document history, seed 262144 and saves at 8, 16, 32 and 64"
+            )
+        suffix += f"-tile-{tile}"
+        variant = (*variant, "tile", tile, TILE_RECIPE)
     repeat = from_direct_65k and data_seed in REPEAT_SEEDS
     if repeat and (
         history not in (History.DOCUMENT, History.CHUNKS_65K)
@@ -958,6 +992,7 @@ def pilot(
         or delayed
         or pool_262k
         or move_mention is not None
+        or tile is not None
         or return_density is not None
         or periodic
     ):
@@ -979,7 +1014,7 @@ def pilot(
             raise ValueError(
                 "Paired --data-seed repeats, --history chunks65k, --full-history-period, --cut-history-period, "
                 "--long-pool-min at 262K, "
-                "--move-mention, --return-density, --from-matched-65k and --from-fractional-65k require "
+                "--move-mention, --tile, --return-density, --from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:
@@ -1014,6 +1049,8 @@ def pilot(
     )
     if move_mention is not None and run.run_id != MOVE_PILOTS[size, move_mention]:
         raise ValueError("--move-mention requires the registered pilot with --version 2026.12.23 --wandb-mode offline")
+    if tile is not None and run.run_id != TILE_PILOTS[size, tile]:
+        raise ValueError("--tile requires the registered pilot with --version 2026.12.23 --wandb-mode offline")
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
     source_step = start + resume_offset
@@ -1134,6 +1171,10 @@ def pilot(
             data = with_passage_return(data, arm=return_density, match=ReturnMatch.DENSITY)
         elif move_mention is not None:
             data = with_displacement(data, arm=move_mention, near_window=NearWindow.RECENT64)
+        elif tile is not None:
+            if execution.balance_attention_rows:
+                raise ValueError("--tile requires the audited optimizer batch ordering")
+            data = with_tiles(data, arm=tile)
         elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
         elif relabel is not None:
@@ -1391,6 +1432,11 @@ def pilot(
     help="Direct 262K only. Rotate prior mentions into the far or near band after recent64 preflight.",
 )
 @click.option(
+    "--tile",
+    type=click.Choice([arm.value for arm in TileArm]),
+    help="Direct 262K only. Place the matched distractor after or before the true passage following tile_audit.",
+)
+@click.option(
     "--tail-factor",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
@@ -1442,6 +1488,7 @@ def main(
     long_pool_min: int | None,
     return_density: str | None,
     move_mention: str | None,
+    tile: str | None,
     history: str,
     full_history_period: int | None,
     cut_history_period: int | None,
@@ -1522,6 +1569,7 @@ def main(
         long_pool_min=long_pool_min,
         return_density=ReturnArm(return_density) if return_density else None,
         move_mention=MoveArm(move_mention) if move_mention else None,
+        tile=TileArm(tile) if tile else None,
         intact=intact,
         history=History(history),
         full_history_period=full_history_period,

@@ -46,7 +46,7 @@ from .opportunity_262 import _flops_per_update
 from .repeat_pilots import ORIGINAL_SEED, REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS, reverse_offsets, reverse_steps
 from .tail import LossMass, audit_mixture, mixture_rows
-from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS
+from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS, TILE_PILOTS
 from .testing_native import small_model
 
 
@@ -813,6 +813,66 @@ def test_move_mention_rejects_failed_and_unregistered_streams_or_coupled_treatme
             _repeat_config("d1536", "full", move_mention=train.MoveArm.NEAR, **options)
     with pytest.raises(ValueError, match="--move-mention"):
         _repeat_config("d1024", "cut", 262145, move_mention=train.MoveArm.FAR)
+
+
+@pytest.mark.parametrize("size", ["d1536", "d2048"])
+def test_tile_uses_preflight_parent_seed_and_registered_absolute_saves(size):
+    original = _repeat_config(size, "full", saves=direct_262.SAVES[size])
+    trainer = original.trainer.trainer
+    start = train.DIRECT_65K[size][1]
+    for arm in train.TileArm:
+        seed = None if arm == train.TileArm.NEAR else ORIGINAL_SEED
+        run = _repeat_config(size, "full", seed, tile=arm)
+        selected = run.trainer.trainer
+        assert selected.id == TILE_PILOTS[size, arm]
+        assert selected.load_checkpoint_path[-1] == trainer.load_checkpoint_path[-1]
+        assert selected.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (8, 16, 32)]
+        assert run.stop_step == start + 64 and selected.seed == trainer.seed
+        assert run.trainer.data_seed == original.trainer.data_seed == 262144
+        assert not run.trainer.balance_attention_rows
+        assert run.model == original.model and run.optimizer == original.optimizer
+        assert run.data == train.with_tiles(original.data, arm=arm)
+        assert run.data.mixture_start_step == start
+
+
+def test_tile_rejects_unregistered_streams_and_paired_interventions():
+    for size, history, seed in (
+        ("d768", "full", 262144),
+        ("d1024", "full", 262145),
+        ("d1536", "full", 262145),
+        ("d2048", "full", 262146),
+        ("d1536", "cut", 262144),
+    ):
+        with pytest.raises(ValueError, match="--tile"):
+            _repeat_config(size, history, seed, tile=train.TileArm.FAR)
+    for options in (
+        dict(saves=(4, 16, 32, 64)),
+        dict(continue_after=(32,)),
+        dict(lr_multiplier=0.5),
+        dict(full_history_period=2),
+        dict(cut_history_period=4),
+        dict(return_density=train.ReturnArm.RETURN),
+        dict(move_mention=train.MoveArm.NEAR),
+        dict(long_pool_min=262144),
+    ):
+        with pytest.raises(ValueError, match="--tile"):
+            _repeat_config("d1536", "full", tile=train.TileArm.NEAR, **options)
+
+
+def test_tile_cli_binds_artifact_to_published_version_hardware_and_offline_setting():
+    flags = (
+        "--size d2048 --phase 262k --from-direct-65k --attention inherit --long-weight 16 --tile far "
+        "--at-update 8 --at-update 16 --at-update 32 --updates 64 --data-seed 262144"
+    ).split()
+    options = "--version 2026.12.23 --accelerator GB200 --wandb-mode offline".split()
+    runner = CliRunner()
+    result = runner.invoke(train.main, [*flags, *options], catch_exceptions=False)
+    assert result.exit_code == 0 and f"grug/{TILE_PILOTS['d2048', 'far']}@2026.12.23" in result.output
+    for index, replacement in ((1, "2026.12.24"), (3, "H100"), (5, "online")):
+        changed = options.copy()
+        changed[index] = replacement
+        with pytest.raises(ValueError, match="--tile"):
+            runner.invoke(train.main, [*flags, *changed], catch_exceptions=False)
 
 
 @pytest.mark.parametrize("size", MATCHED_PILOTS)

@@ -1,11 +1,12 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Test whether relocating earlier mentions improves use of genuine distant history.
+"""Test whether relocating earlier mentions or passages improves use of genuine distant history.
 
     uv run python -m logbooks.169-mochiko-context.displacement_effect --recipient d768 --panel cross
 
-Use --panel fresh for replication. Each width needs only its own three
+Use --treatment tile for the terminal 128K passage experiment at d1536
+or d2048. Use --panel fresh for replication. Each width needs only its own three
 raw and three mean score files per source. The primary mean spans updates
 8, 16, 32 and 64. Compare far against near and unchanged on the same
 shuffle. Require at least .0005 lower full BPB, higher G64 and at most
@@ -25,6 +26,7 @@ gate and whole donor blocks for exchanges, conditional on the trained runs.
 import argparse
 import json
 from dataclasses import asdict, dataclass
+from enum import StrEnum
 from pathlib import Path
 
 import numpy as np
@@ -46,9 +48,14 @@ from .pool_effect import Metrics
 from .prefix_swap import _bridges, paired_blocks, verified_scores
 from .repeat_262 import GROUPS, PANELS
 from .repeat_pilots import ORIGINAL_SEED, repeat_pilot
-from .train import MOVE_SEEDS, PILOT_WINDOW
+from .train import MOVE_SEEDS, PILOT_WINDOW, TILE_PILOTS
 
 COMPARISONS = (("far", "near"), ("far", "original"), ("near", "original"))
+
+
+class Treatment(StrEnum):
+    MENTION = "move"
+    PASSAGE = "tile"
 
 
 @dataclass(frozen=True)
@@ -81,6 +88,7 @@ class Sensitivity:
 @dataclass(frozen=True)
 class Result:
     recipient: str
+    treatment: Treatment
     seed: int
     target: int
     mean_window: tuple[int, ...]
@@ -116,6 +124,7 @@ def _blocks(
     checkpoints: dict[str, str],
     hashes: dict[str, str],
     exclude_overlap: str | None,
+    treatment: Treatment,
 ) -> list[Block]:
     directory = panel.corpus.parent
     digest, examples = _read_exchange(directory / f"m169-{tag}-m64-marin.jsonl.gz")
@@ -125,7 +134,7 @@ def _blocks(
         raise ValueError(f"Unexpected exchange domain for {tag}")
     scores = []
     for arm in ("far", "near"):
-        suffix = f"{tag}-{size}-262x16move{arm}mean-u{TARGET}-a.jsonl"
+        suffix = f"{tag}-{size}-262x16{treatment}{arm}mean-u{TARGET}-a.jsonl"
         data = verified_scores(examples, digest, root / f"cg169-{suffix}", root / f"cg169-m64{suffix}", "64k")
         if data.original_hash != panel.sha256 or data.model.checkpoint != checkpoints[f"mean_{arm}"]:
             raise ValueError("Exchange requires the same original panel and four-save mean")
@@ -187,6 +196,7 @@ def compare(
     panels: dict[str, Panel],
     recipient: str,
     *,
+    treatment: Treatment = Treatment.MENTION,
     exclude_overlap: str | None = None,
     swapped: bool = False,
 ) -> Result:
@@ -195,12 +205,17 @@ def compare(
         raise ValueError("Select a registered width and one complete cross or fresh panel")
     if exclude_overlap is not None and "project262" not in panels:
         raise ValueError("Exclusion requires project262")
-    seed = MOVE_SEEDS[recipient]
+    if treatment == Treatment.PASSAGE:
+        pilots, seed = TILE_PILOTS, ORIGINAL_SEED
+    else:
+        pilots, seed = MOVE_PILOTS, MOVE_SEEDS[recipient]
+    if (recipient, "far") not in pilots:
+        raise ValueError(f"No {treatment} pilot at {recipient}")
     suffix = "" if seed == ORIGINAL_SEED else f"s{seed}"
     steps = tuple(DIRECT_65K[recipient][1] + t for t in PILOT_WINDOW)
     runs = [Trajectory("original", f"262x16dir{suffix}", repeat_pilot(recipient, seed, "full"), steps)]
     for arm in ("far", "near"):
-        runs.append(Trajectory(arm, f"262x16move{arm}", MOVE_PILOTS[recipient, arm], steps))
+        runs.append(Trajectory(arm, f"262x16{treatment}{arm}", pilots[recipient, arm], steps))
     reference, checkpoints = {}, {}
     levels = {run.arm: _read(root, panels, recipient, run, reference, checkpoints, exclude_overlap) for run in runs}
     outcomes: dict[str, dict[str, Outcome]] = {source: {} for source in SOURCES}
@@ -217,12 +232,23 @@ def compare(
     exchange = {}
     if swapped:
         data = {
-            PANELS[tag][0]: _blocks(root, tag, panel, recipient, checkpoints, hashes, exclude_overlap)
+            PANELS[tag][0]: _blocks(root, tag, panel, recipient, checkpoints, hashes, exclude_overlap, treatment)
             for tag, panel in panels.items()
         }
         exchange = {"all": _exchange(data, None), "pairs4096": _exchange(data, BRIDGE_LIMIT)}
     return Result(
-        recipient, seed, TARGET, PILOT_WINDOW, checkpoints, hashes, documents, exclude_overlap, outcomes, both, exchange
+        recipient,
+        treatment,
+        seed,
+        TARGET,
+        PILOT_WINDOW,
+        checkpoints,
+        hashes,
+        documents,
+        exclude_overlap,
+        outcomes,
+        both,
+        exchange,
     )
 
 
@@ -234,6 +260,7 @@ def main(argv: list[str] | None = None):
     parser.add_argument("--corpus-dir", type=Path, default=Path("/tmp"))
     parser.add_argument("--panel", choices=PANELS_USED, required=True)
     parser.add_argument("--recipient", choices=DIRECT_65K, required=True)
+    parser.add_argument("--treatment", type=Treatment, choices=list(Treatment), default=Treatment.MENTION)
     parser.add_argument("--exclude-overlap", nargs="?", const=PROJECT_OVERLAP, type=str.lower, metavar="HEX")
     parser.add_argument("--swapped", action="store_true")
     args = parser.parse_args(argv)
@@ -241,6 +268,7 @@ def main(argv: list[str] | None = None):
         args.root,
         panel_paths(args.corpus_dir, args.panel),
         args.recipient,
+        treatment=args.treatment,
         exclude_overlap=args.exclude_overlap,
         swapped=args.swapped,
     )

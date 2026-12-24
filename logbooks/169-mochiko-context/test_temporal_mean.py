@@ -24,7 +24,7 @@ from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
 from .repeat_pilots import REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
-from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS, POOL_PILOTS, RATE_PILOTS, TemporalMean, parse_args
+from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS, POOL_PILOTS, RATE_PILOTS, TILE_PILOTS, TemporalMean, parse_args
 from .testing_native import small_model
 from .testing_policy import conditional_panel
 
@@ -235,6 +235,22 @@ def test_pilot_mean_cannot_mix_arms_with_identical_step_numbers(size, start, pil
         TemporalMean((saves[0], switched, *saves[2:]))
     with pytest.raises(SystemExit):
         parse_args(_long_args(size, pilots[size, arms[1]], [start + 4, *steps[1:]]))
+
+
+@pytest.mark.parametrize("size,start", [("d1536", 92431), ("d2048", 224884)])
+def test_tile_mean_requires_same_registered_rotation_at_every_save(size, start):
+    steps = [start + t for t in (8, 16, 32, 64)]
+    run = TILE_PILOTS[size, "far"]
+    args = parse_args(_long_args(size, run, steps))
+    saves = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(args.source_paths))
+    assert TemporalMean(saves).steps == steps
+    for other in (PILOTS[size], MOVE_PILOTS[size, "far"], TILE_PILOTS[size, "near"]):
+        donor = parse_args(_long_args(size, other, steps))
+        switched = dataclasses.replace(saves[1], path=donor.source_paths[1])
+        with pytest.raises(ValueError, match="original segments"):
+            TemporalMean((saves[0], switched, *saves[2:]))
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, run, [start + 4, *steps[1:]]))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
