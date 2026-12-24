@@ -2887,3 +2887,18 @@ Predict each treatment change from direct 16× at the same update. Average small
 **Choice objective.** The joint retrieval gate at d2048 on the 238 lowers full loss by .000183 [.000055, .000329]. Semantic retrieval alone accounts for all but .000009. To test whether the model can learn to distinguish plausible old tokens without inference changes, take labels whose most recent occurrence is in the same segment at least 16,384 tokens before the predictor. Use up to 128 per row, weighting for subsampling. Add 0.25 times cross-entropy with a detached output head and a fixed token denominator. Compare normalization over all equally eligible token IDs in that prefix with the full vocabulary on the same positions. Keep original language modeling loss, optimizer, data and inference fixed.
 
 Run `--distant-choice restricted` or `unrestricted` on the 16× direct growing prescription. First d768 through 128 (0780f186, e2edaee2), then d1024 through 256 (e6a1080e, 01e80a2e) if informative. Save 8/32/64/128 when interior. Require a full-loss improvement with at most .0005 short cost and improved G4 before promoting. Compare at equal tokens and report any overhead. The six synthetic tests include CP4 normalization and gradients against enumeration, subsampling across layouts and a BF16 optimizer step. Six trainer checks passed. The previous full suite passed 482 tests with one skip. Seven synthetic checks of the separate `odds_transfer` forecasts passed.
+
+### 2026-12-24 01:02 UTC - Register longer direct d1536 predictions
+
+On 79 documents at 768, actual was .597337/.565713/.031624. From 256 the [fraction and raw projections](https://github.com/marin-community/marin-logbooks/blob/3bbe6537fd712d2b48f948745c27f6483608f43e/logbooks/169-mochiko-context/notebook.md) gave maximum errors .000772 and .002945. Raw got G4 nearly exactly because the errors on both losses were almost identical. The analogous 238-panel test favored fractional transfer on all three metrics. The later 128/256/512 log fit misses G4 by .000267 on development and .000363 on 238. Inverse root misses by .000220 and .000114, but misses both 238-panel losses by more than .0008. A good gain fit alone is insufficient for choosing when to stop.
+
+Use [long_transfer](https://github.com/marin-community/marin-logbooks/blob/f8176c10fa740d554eef6d9c26c22bc2b2e32c1c/logbooks/169-mochiko-context/long_transfer.py) with `--recipient d1536` from 768. The SHA-256 of the output before reading any of these scores is `aaa0b3919fa941b082e617da0579d0580da18b8a3bf3c28f971b97420e763fb2`. Compare the frozen blend to simple extrapolations and fixed-fraction transfer. Each triple is 4K/full/G4.
+
+| Update | Development | 238 documents |
+| ---: | --- | --- |
+| 1024 | .596971/.564943/.032028 | .570504/.532118/.038386 |
+| 1280 | .596493/.564105/.032388 | .570203/.531499/.038704 |
+| 1536 | .596063/.563355/.032708 | .570103/.531172/.038931 |
+| 1664 | .595981/.563107/.032874 | .570018/.530951/.039067 |
+| 1792 | .595908/.562882/.033026 | .569940/.530750/.039190 |
+| 2048 | .595774/.562482/.033292 | .569800/.530394/.039406 |
