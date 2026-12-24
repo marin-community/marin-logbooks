@@ -2078,3 +2078,17 @@ Use `repeat_interleave --exclude-overlap`, then add `--verify 262145` and finall
 For the D768 direct four-save mean at 95 on 159 documents, changing the slope above 65,536 from .20 to .16 saves .000325 [.000084,.000566] full BPB. Books save .000190 and code .000460. The .24 slope costs .000576 [.000324,.000820]. Protected losses are identical. Select .16 for D1024. Forecast the same gains (`260eb06de27514cae206c7560f8aa8eb71b14c8c804cd3c75c840fdd91d5b7ad`).
 
 On 192 all .16 checks pass. At .24 two of 96 code documents show a 4K difference. The absolute maximum is .302104 bits over the suffix, .003367 on its first token, and the net code shift is −.00000202 BPB. The prompt and target lengths, batch setting and checkpoint agree. All 16K, 32K and 64K losses match exactly. The [strict numerical check](https://github.com/marin-community/marin-logbooks/blob/d3f35e56696dab5459e1a70fd27e844938369037/logbooks/169-mochiko-context/mean_tail.py) caught this. Keep this failure. Replicate the .24 code run with identical options and check both results. Use this second pass separately. The first .16 books and code gains were .000187 and .000413.
+
+### 2026-12-24 16:38 UTC - D768 favors the standard recipe at matched progress
+
+At seven updates (7.37%) the [five-arm comparison](https://github.com/marin-community/marin-logbooks/blob/367fa7f156c03afdec8f472c7ed1a846a5c8d70d/logbooks/169-mochiko-context/notebook.md#2026-12-24-1602-utc---select-the-262k-recipe-at-comparable-training-progress) keeps 16× long sampling and the inherited global rate on both panels. Each alternative misses a source constraint. Changes are millionths of a bit per byte from the standard mean. Lower full and higher G64 are better.
+
+| D768 arm | Full / G64 on 159 | Full / G64 on 192 | H100 hours |
+| --- | ---: | ---: | ---: |
+| Standard | 0 / 0 | 0 / 0 | .630 |
+| 8× long | +3 / −428 | +19 / −238 | .557 |
+| 32× long | +293 / +244 | +380 / +153 | .629 |
+| 1.5× global rate | −29 / +83 | −67 / +50 | .777 |
+| 2× global rate | −43 / +43 | −112 / −10 | .706 |
+
+Counting training for all five requires 3.30 H100 hours. The result at D768 could be dominated by the first few batches. Use column two for the locked D1024 forecasts. Select standard in 87.3% of paired draws and nominate 2× global rate as closest challenger (55.9% of draws). Project exclusion does not change either choice. Raw uses standard and 1.5×. Forecast SHA-256 for mean `2251e46f37c7b7641e6b68539952d7d5b5beba8effa75f7b6acea153c2073b18` and raw `b46efb657941ed0cec549ffbdcd1589db183558a0608e66e00d97ff9a66871ee`.
