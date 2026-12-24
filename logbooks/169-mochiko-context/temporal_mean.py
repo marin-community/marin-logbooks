@@ -63,6 +63,7 @@ from .chunk_boundary import (
     PERIODIC_PILOTS,
     long_cut_saves,
 )
+from .cue_training import CUE_PILOTS
 from .direct_262 import DIRECT_END, LONG_TARGETS, PILOTS, STAGED_END
 from .direct_262 import SAVES as DIRECT_SAVES
 from .displacement import MOVE_PILOTS
@@ -228,6 +229,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         or run in EVIDENCE_PILOTS.values()
         or run in TEACHER_PILOTS.values()
         or run in HISTORY_PILOTS.values()
+        or run in CUE_PILOTS.values()
         or run in DENSITY_PILOTS.values()
         or run in MOVE_PILOTS.values()
         or run in TILE_PILOTS.values()

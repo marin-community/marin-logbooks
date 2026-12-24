@@ -18,10 +18,11 @@ All checkpoints and inference calls use the ordinary model tree.
 
 import logging
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import wraps
+from typing import Protocol, runtime_checkable
 
 import equinox as eqx
 import jax
@@ -277,21 +278,26 @@ class HistoryView:
         return reshard(jnp.zeros((), jnp.float32), P()), stats
 
 
+@runtime_checkable
+class AttentionTrainingHook(Protocol):
+    def patch(self) -> AbstractContextManager[None]: ...
+
+
 def _worker(config: trainer.GrugRunConfig) -> None:
     view = config.trainer.auxiliary_loss
-    if not isinstance(view, HistoryView):
-        raise ValueError("History-view training requires a registered rule")
-    logger.info("Training history view %s", view)
+    if not isinstance(view, AttentionTrainingHook):
+        raise ValueError("Attention training requires a worker hook")
+    logger.info("Training with attention hook %s", view)
     with view.patch():
         trainer._run_grug_local(config)
 
 
-def run_history_view(config: trainer.GrugRunConfig) -> None:
+def run_attention_training(config: trainer.GrugRunConfig) -> None:
     """Use the hero dispatch settings with a worker-local training hook."""
     execution = config.trainer
     run_id = execution.trainer.id
-    if run_id is None or not isinstance(execution.auxiliary_loss, HistoryView) or config.eval is not None:
-        raise ValueError("Use a named history-view pilot without in-loop evaluation")
+    if run_id is None or not isinstance(execution.auxiliary_loss, AttentionTrainingHook) or config.eval is not None:
+        raise ValueError("Use a named attention pilot without in-loop evaluation")
     trainer._apply_hero_ep_runtime_defaults(
         inline_watch_enabled=execution.trainer.watch.is_enabled and execution.watch_mode == trainer.WatchMode.INLINE,
         processes_per_task=config.processes_per_task,

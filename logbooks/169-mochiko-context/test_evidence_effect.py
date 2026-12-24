@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from .corpus import Example
+from .cue_training import CUE_PILOTS
 from .direct_transfer import Panel
 from .evidence_effect import Objective, compare, main
 from .history_view import HISTORY_PILOTS
@@ -30,6 +31,8 @@ def _files(root, size="d1024", group="cross", *, swapped=False, objective=Object
         pilots.update({f"tch{arm}": TEACHER_PILOTS[size, arm] for arm in ("aligned", "randomized")})
     elif objective == Objective.HISTORY:
         pilots.update({f"view{arm}": HISTORY_PILOTS[size, arm] for arm in ("far", "near")})
+    elif objective == Objective.CUE:
+        pilots.update({f"cue{arm}": CUE_PILOTS[size, arm] for arm in ("aligned", "shifted")})
     else:
         pilots.update({f"ev{arm}": EVIDENCE_PILOTS[size, arm] for arm in ("current", "delayed")})
     panels = {}
@@ -69,7 +72,7 @@ def _files(root, size="d1024", group="cross", *, swapped=False, objective=Object
                     for ex, i, j in docs:
                         for cap in (("swapped",) if prefix else HISTORY_GRID):
                             value = 1.0 - 0.0001 * (cap == "full" and not label.startswith("dir"))
-                            if label in ("evcurrent", "tchaligned", "viewfar"):
+                            if label in ("evcurrent", "tchaligned", "viewfar", "cuealigned"):
                                 # Large opposite shocks cancel only when retaining the donor pairs.
                                 value += {
                                     "64k": 0.0001,
@@ -198,4 +201,45 @@ def test_history_comparison_requires_improvement_over_ordinary_and_equal_count_c
     revised = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.HISTORY)
     assert revised.both_sources["mean"]["far_minus_near"].passed
     assert not revised.both_sources["mean"]["far_minus_native"].passed
+    assert not revised.primary_passed
+
+
+def test_cue_equal_source_exchange_gate_uses_both_benefit_and_swapped_loss(tmp_path):
+    panels = _files(tmp_path, swapped=True, objective=Objective.CUE)
+    path = tmp_path / "cg169-m64project262-d1024-262x16cuealignedmean-u64-a.jsonl"
+    _shift(path, "swapped", 0.00008)
+    result = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.CUE)
+    assert result.primary_passed and not result.swapped["all"].both_sources.passed
+    change = result.swapped["all"].outcomes["book_code"].treatment_minus_placebo
+    assert change["benefit"].value == pytest.approx(0.00089)
+    assert change["distractor_cost"].value == pytest.approx(-0.00011)
+    assert change["swapped"].high == pytest.approx(-0.00001)
+    assert result.outcomes["book_code"]["mean"].changes["aligned_minus_shifted"]["G64"].value == pytest.approx(0.001)
+    assert not result.both_sources["raw"]["all"].passed
+    for shift, reason in ((0.00012, "swapped"), (-0.001, "benefit")):
+        _shift(path, "swapped", shift)
+        revised = compare(tmp_path, panels, "d1024", swapped=True, objective=Objective.CUE)
+        delta = revised.swapped["all"].outcomes["book_code"].treatment_minus_placebo
+        assert (delta["swapped"].value > 0) == (reason == "swapped")
+        assert (delta["benefit"].value < 0.0005) == (reason == "benefit")
+        assert revised.both_sources["mean"]["all"].passed and not revised.primary_passed
+
+
+@pytest.mark.parametrize("size,group", [("d1024", "cross"), ("d1536", "fresh"), ("d2048", "cross")])
+def test_cue_keeps_source_level_short_limits_and_registered_seed(tmp_path, size, group):
+    panels = _files(tmp_path, size, group, swapped=True, objective=Objective.CUE)
+    result = compare(tmp_path, panels, size, swapped=True, objective=Objective.CUE)
+    assert result.seed == (262145 if size == "d1024" else 262144)
+    assert result.primary_passed
+    if group == "cross":
+        skip = overlap_digest(panels["project262"].sha256, "a")
+        reduced = compare(tmp_path, panels, size, swapped=True, objective=Objective.CUE, exclude_overlap=skip)
+        assert reduced.documents["code"] == 3
+        assert reduced.swapped["all"].outcomes["code"].documents == 2
+    tag = next(t for t in panels if PANELS[t][0] == "code")
+    _shift(tmp_path / f"cg169-{tag}-{size}-262x16cueshiftedmean-u64-a.jsonl", "4k", -0.0008)
+    revised = compare(tmp_path, panels, size, swapped=True, objective=Objective.CUE)
+    assert revised.outcomes["book_code"]["mean"].joint["all"].passed
+    assert revised.both_sources["mean"]["aligned_minus_native"].passed
+    assert not revised.both_sources["mean"]["aligned_minus_shifted"].passed
     assert not revised.primary_passed

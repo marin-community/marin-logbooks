@@ -52,10 +52,11 @@ far or near on the same 64-update pilot. Use --data-seed 262145 at d1024
 for both arms and the full-history control. Keep the original seed elsewhere.
 After a passing tile_audit, use --tile far or near at d1536 (H100) or
 d2048 (GB200). Both arms use seed 262144 and saves at 8, 16, 32 and 64.
-For --evidence-loss audit or --teacher-loss audit use d1024 --data-seed 262147 --updates 8 with
+For --evidence-loss audit, --teacher-loss audit or --cue-loss audit use d1024 --data-seed 262147 --updates 8 with
 no intermediate saves. It runs the ordinary optimizer with auxiliary diagnostics.
 For current or delayed, or --teacher-loss aligned or randomized, use saves 8,
 16, 32 and 64 with --data-seed 262145 at d1024 and 262144 at d1536 or d2048.
+Use --cue-loss aligned or shifted to supervise one query head per global KV group at the selected layer.
 Use --history-view far or near with the same 64-update settings. For a
 training smoke test of either view, use d1024 --updates 8 --data-seed 262147
 without intermediate saves. Both smoke and pilot modify one global layer
@@ -207,6 +208,7 @@ from .chunk_boundary import (
     with_chunk_boundaries,
 )
 from .cooldown import Cooldown
+from .cue_training import Cue, CueTraining
 from .curriculum import SWAP_FRACTION, SWAP_SEED, Curriculum, Order, with_curriculum
 from .displacement import MOVE_PILOTS, NearWindow, with_displacement
 from .displacement import Arm as MoveArm
@@ -214,7 +216,7 @@ from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_lo
 from .distant_choice import Choice, ChoiceObjective
 from .distill import Distill, DistillObjective
 from .evidence_loss import Evidence, EvidenceObjective
-from .history_view import HISTORY_SEEDS, HistoryView, View, run_history_view
+from .history_view import HISTORY_SEEDS, HistoryView, View, run_attention_training
 from .intact import Archive, IntactRows, with_intact_rows
 from .kv_expansion import GlobalKVExpansion
 from .long_pool import LongPoolDataConfig, long_pool_report, with_long_pool
@@ -523,6 +525,7 @@ def pilot(
     evidence_loss: EvidenceObjective | None = None,
     teacher_loss: TeacherObjective | None = None,
     history_view: View | None = None,
+    cue_loss: Cue | None = None,
     step_diagnostic: bool = False,
     gram_product: GramProduct = GramProduct.SYRK,
     accelerator: Accelerator = Accelerator.H100,
@@ -881,12 +884,18 @@ def pilot(
         model = adjusted
         suffix += f"-cap{expert_capacity:g}".replace(".", "p")
         variant = (*variant, "expert_capacity", float(expert_capacity))
-    if sum(x is not None for x in (teacher_loss, evidence_loss, history_view)) > 1:
-        raise ValueError("--teacher-loss, --evidence-loss and --history-view are mutually exclusive")
+    if sum(x is not None for x in (teacher_loss, evidence_loss, history_view, cue_loss)) > 1:
+        raise ValueError("--teacher-loss, --evidence-loss, --history-view and --cue-loss are mutually exclusive")
     view = HistoryView.for_model(size, history_view, model) if history_view is not None else None
-    paired = view or teacher_loss or evidence_loss
+    cue = CueTraining.for_model(size, cue_loss, model) if cue_loss is not None else None
+    paired = view or cue or teacher_loss or evidence_loss
     if paired is not None:
-        name = "view" if view is not None else "teacher" if teacher_loss is not None else "evidence"
+        if view is not None:
+            name = "view"
+        elif cue is not None:
+            name = "cue"
+        else:
+            name = "teacher" if teacher_loss is not None else "evidence"
         flag = "history-view" if view is not None else f"{name}-loss"
         audit = updates == 8 if view is not None else paired.mode.value == "audit"
         streams = {"d1024": EVIDENCE_AUDIT_SEED} if audit else EVIDENCE_SEEDS
@@ -1134,7 +1143,7 @@ def pilot(
         ):
             raise ValueError(
                 "Paired --data-seed repeats, --history chunks65k, --full-history-period, --cut-history-period, "
-                "--long-pool-min at 262K, --evidence-loss, --teacher-loss, --history-view, "
+                "--long-pool-min at 262K, --evidence-loss, --teacher-loss, --history-view, --cue-loss, "
                 "--move-mention, --tile, --replay-span, --return-density, --from-matched-65k and --from-fractional-65k "
                 "require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
@@ -1239,7 +1248,7 @@ def pilot(
         keep = [{"every": start + offset, "until": start + offset} for offset in run.saves]
         execution = template.trainer
         if paired is not None and execution.balance_attention_rows:
-            raise ValueError("--evidence-loss, --teacher-loss and --history-view require the original batch ordering")
+            raise ValueError("Paired auxiliary losses require the original batch ordering")
         trainer = execution.trainer
         if step_diagnostic:
             # Force one standalone loss/gradient computation on the real phase handoff batch.
@@ -1333,8 +1342,8 @@ def pilot(
 
     deps = (source, SAMPLE, kv_parent) if expansion is not None and run.previous is not None else (source, SAMPLE)
     handle = dataclasses.replace(stage, deps=deps, build_config=build_config)
-    if view is not None:
-        handle = dataclasses.replace(handle, run=run_history_view)
+    if view is not None or cue is not None:
+        handle = dataclasses.replace(handle, run=run_attention_training)
     click.echo(f"Start at {final_checkpoint_path(source.path(PUBLISHED_PREFIX), source_step)}")
     new_tokens = (stop_step - source_step) * schedule.tokens_per_step
     click.echo(f"Train {new_tokens:,} tokens and save under {handle.name}/{run.version}")
@@ -1463,6 +1472,11 @@ def pilot(
     "--teacher-loss",
     type=click.Choice([mode.value for mode in Teacher]),
     help="Direct 262K only. Audit or distill an aligned or randomized distant-passage contrast.",
+)
+@click.option(
+    "--cue-loss",
+    type=click.Choice([mode.value for mode in Cue]),
+    help="Direct 262K only. Supervise the attention to distant continuations or the matched adjacent keys.",
 )
 @click.option(
     "--history-view",
@@ -1629,6 +1643,7 @@ def main(
     evidence_loss: str | None,
     teacher_loss: str | None,
     history_view: str | None,
+    cue_loss: str | None,
     step_diagnostic: bool,
     gram_product: str,
     accelerator: str,
@@ -1714,6 +1729,7 @@ def main(
         evidence_loss=EvidenceObjective(Evidence(evidence_loss)) if evidence_loss else None,
         teacher_loss=TeacherObjective(Teacher(teacher_loss)) if teacher_loss else None,
         history_view=View(history_view) if history_view else None,
+        cue_loss=Cue(cue_loss) if cue_loss else None,
         step_diagnostic=step_diagnostic,
         gram_product=GramProduct(gram_product),
         accelerator=Accelerator(accelerator),

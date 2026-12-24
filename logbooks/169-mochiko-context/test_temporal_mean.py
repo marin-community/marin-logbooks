@@ -23,6 +23,7 @@ from .chunk_boundary import (
     PERIODIC_PILOTS,
     long_cut_saves,
 )
+from .cue_training import CUE_PILOTS
 from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .history_view import HISTORY_PILOTS
 from .interpolate import Endpoint
@@ -243,6 +244,7 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
         (EVIDENCE_PILOTS, ("current", "delayed")),
         (TEACHER_PILOTS, ("aligned", "randomized")),
         (HISTORY_PILOTS, ("far", "near")),
+        (CUE_PILOTS, ("aligned", "shifted")),
         (GLOBAL_PILOTS, ("fixed", "scaled")),
         (DENSITY_PILOTS, ("placebo", "return")),
         (PERIODIC_PILOTS, (2, 4)),

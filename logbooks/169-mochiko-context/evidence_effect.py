@@ -5,16 +5,18 @@
 
     uv run python -m logbooks.169-mochiko-context.evidence_effect --recipient d1024 --panel cross --swapped
 
-Use --objective teacher for aligned vs random teacher orientation, history
-for far vs near keys at one global layer, or weighting for current vs
-delayed evidence. Each uses the same native
-shuffle for its width. Use --exclude-overlap on cross for the project sensitivity. Re-run with
+Use --objective cue for aligned vs shifted continuation keys, teacher for
+aligned vs random teacher orientation, history for far vs near keys at one
+global layer, or weighting for current vs delayed evidence. Each uses the same
+native shuffle for its width. Use --exclude-overlap on cross for the project sensitivity. Re-run with
 --panel fresh for replication. Raw u64 is a sensitivity for the primary
 8/16/32/64 mean. On books and code separately require .0005 lower full
 BPB, higher G64, and at most .0005 higher 4K, 16K and 64K BPB than both
 placebo and native. The optional mean exchange additionally requires
 .0005 more benefit (swapped minus full) and no higher swapped loss than
-placebo. Report the complete point decision only when exchanges are supplied.
+placebo. Cue training applies this exchange gate to the equal-source mean.
+Other objectives require each source to pass it. Distraction is swapped minus
+64K BPB. Report the complete point decision only when exchanges are supplied.
 
 Paired document intervals and whole exchange-block intervals condition on
 the trained runs. Their pass fractions use different resampling units.
@@ -32,6 +34,7 @@ import numpy as np
 
 from .chunk_effect import panel_paths
 from .contrast_effect import Joint
+from .cue_training import CUE_PILOTS
 from .density_effect import PANELS_USED, PROJECT_OVERLAP, _joint, _passes
 from .direct_transfer import Panel
 from .displacement_effect import Outcome, _exchange
@@ -55,6 +58,7 @@ class Objective(StrEnum):
     WEIGHTING = "weighting"
     TEACHER = "teacher"
     HISTORY = "history"
+    CUE = "cue"
 
 
 @dataclass(frozen=True)
@@ -69,6 +73,7 @@ TRIALS = {
     Objective.WEIGHTING: Arms("current", "delayed", "ev", EVIDENCE_PILOTS),
     Objective.TEACHER: Arms("aligned", "randomized", "tch", TEACHER_PILOTS),
     Objective.HISTORY: Arms("far", "near", "view", HISTORY_PILOTS),
+    Objective.CUE: Arms("aligned", "shifted", "cue", CUE_PILOTS),
 }
 
 
@@ -192,6 +197,8 @@ def compare(
         raise ValueError("Exclusion requires project262")
     seed = EVIDENCE_SEEDS[recipient]
     arms = TRIALS[objective]
+    if any((recipient, arm) not in arms.pilots for arm in (arms.treatment, arms.placebo)):
+        raise ValueError(f"Missing registered {objective} pilots for {recipient}")
     suffix = "" if seed == ORIGINAL_SEED else f"s{seed}"
     steps = tuple(DIRECT_65K[recipient][1] + t for t in PILOT_WINDOW)
     runs = [Trajectory("native", f"262x16dir{suffix}", repeat_pilot(recipient, seed, "full"), steps)]
@@ -221,6 +228,8 @@ def compare(
         exchange = {"all": _swapped(data, None), "pairs4096": _swapped(data, BRIDGE_LIMIT)}
         check = exchange["all"].both_sources
         if check is not None:
+            if objective == Objective.CUE:
+                check = exchange["all"].outcomes["book_code"].joint
             passed = both["mean"]["all"].passed and check.passed
     return Result(
         recipient,

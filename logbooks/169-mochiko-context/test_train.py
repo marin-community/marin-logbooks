@@ -35,6 +35,7 @@ from experiments.grug.moe_hero_ep.train import build_train_dataset
 from . import direct_262, horizon, long_transfer, matched_exposure, normalized_transfer, train
 from .analysis import attention_settings
 from .cooldown import Cooldown
+from .cue_training import CUE_AUDIT, CUE_PILOTS
 from .displacement import NearWindow
 from .displacement_audit import control_pilot
 from .distant import audit_prefix_mixture
@@ -890,6 +891,23 @@ def test_history_view_preserves_training_stream_and_native_checkpoint_config(siz
         start = train.DIRECT_65K[size][1]
         assert run.stop_step == start + 64
         assert trainer.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (8, 16, 32)]
+
+
+@pytest.mark.parametrize("size,seed,layer", [("d1024", 262145, 8), ("d1536", 262144, 12), ("d2048", 262144, 16)])
+def test_data_matched_cue_supervision_uses_the_same_handoff_and_model(size, seed, layer):
+    saves = train.PILOT_WINDOW if size == "d1024" else direct_262.SAVES[size]
+    ordinary = _repeat_config(size, "full", seed, saves=saves)
+    for arm in (train.Cue.ALIGNED, train.Cue.SHIFTED):
+        run = _repeat_config(size, "full", seed, cue_loss=arm)
+        assert run.trainer.trainer.id == CUE_PILOTS[size, arm]
+        assert run.trainer.auxiliary_loss == train.CueTraining(arm, layer)
+        assert run.trainer.trainer.load_checkpoint_path[-1] == ordinary.trainer.trainer.load_checkpoint_path[-1]
+        assert run.model == ordinary.model and run.data == ordinary.data and run.optimizer == ordinary.optimizer
+        assert run.trainer.data_seed == seed and not run.trainer.balance_attention_rows
+    if size == "d1024":
+        audit = _repeat_config(size, "full", 262147, saves=(8,), cue_loss=train.Cue.AUDIT)
+        assert audit.trainer.trainer.id == CUE_AUDIT
+        assert audit.stop_step == train.DIRECT_65K[size][1] + 8
 
 
 def test_history_view_smoke_is_disjoint_and_cannot_be_mixed_with_other_treatments():
