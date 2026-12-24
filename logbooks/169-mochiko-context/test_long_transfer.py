@@ -75,6 +75,23 @@ def _extra(save):
         save("d1024", t, 0.004 * math.log2(t / 512))
 
 
+def test_moving_origin_forecasts_the_fourth_save_without_reading_it(tmp_path, pilots):
+    panels, save = pilots
+    for t in (1024, 1280):
+        save("d1536", t, 0.003 * math.log2(t / 768))
+    save("d1536", 1536, 0).write_text("sealed")
+    rows = [
+        r for r in fit(tmp_path, *panels, "d1536", origin=1280) if r.panel == "development" and r.domain == "book_code"
+    ]
+    assert {r.target for r in rows} == {1536, 1664, 1792, 2048}
+    methods = {r.method: r for r in rows if r.target == 1536}
+    assert methods["log"].forecast["G4"] == pytest.approx(0.04 + 1.5 * 0.003)
+    assert methods["hold"].forecast["G4"] == pytest.approx(0.04 + 1.5 * 0.003 * math.log2(1280 / 768))
+    assert methods["fraction"].donor_updates["d768"][0] == pytest.approx(1280 * 11420 / 90767)
+    with pytest.raises(ValueError, match="Verification"):
+        list(fit(tmp_path, *panels, "d1536", origin=1280, verify=(1024,)))
+
+
 def test_fixed_origin_with_mapped_donor_kinks_rate_and_paired_document_effects(tmp_path, pilots):
     panels, save = pilots
     save("d1536", 1024, 0).write_text("sealed")

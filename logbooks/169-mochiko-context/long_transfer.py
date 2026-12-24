@@ -12,6 +12,9 @@ The primary blend averages the local inverse-root fit on the last three
 saves and the mean smaller-run increment. Interpolate donor scores in log
 updates at the same fractions of 4K steps. Rate fits inverse square root
 of cumulative LR at 256/768 or 2048/4096. Freeze before passing --verify.
+Use --origin to move the forecast to a later registered save. It advances
+the local three-point window and the donor start while retaining the
+initial rate anchor. Only --verify opens later recipient saves.
 
 For d1536, --extended-d1024 adds donor saves 896 and 1024 and enables
 targets 2304 and 2560. D2048 uses all three extended ledgers and reports
@@ -110,9 +113,14 @@ def _read(
 
 
 def _predict(
-    curve: Curve, size: str, target: int, rate_weight: float, donors: dict[str, tuple[int, ...]], windows: Windows
+    curve: Curve,
+    size: str,
+    target: int,
+    rate_weight: float,
+    donors: dict[str, tuple[int, ...]],
+    windows: Windows,
+    steps: tuple[int, ...],
 ) -> dict[str, np.ndarray]:
-    steps = PREFIX[size][-3:]
     hold = curve[size, steps[-1]]
     values = np.stack([curve[size, t] for t in steps], axis=-1)
     fits = extrapolate(list(steps), target, values.reshape(-1, 3))
@@ -146,11 +154,11 @@ def fit(
     recipient: str,
     *,
     extended_d1024: bool = False,
+    origin: int | None = None,
     verify: tuple[int, ...] = (),
 ) -> Iterator[LongForecast]:
     """Forecast fixed horizons and score only explicitly requested observations."""
     prefix = PREFIX[recipient]
-    origin = prefix[-1]
     targets = TARGETS[recipient]
     donors = {"d768": tuple(SAVES), "d1024": tuple(SAVES)}
     if extended_d1024 or recipient == "d2048":
@@ -159,6 +167,12 @@ def fit(
         targets = targets[:-2]
     if recipient == "d2048":
         donors["d1536"] = (*PREFIX["d1536"], *TARGETS["d1536"])
+    if origin is None:
+        origin = prefix[-1]
+    if origin not in (prefix[-1], *targets[:-1]):
+        raise ValueError("Choose a registered forecast origin with a later target")
+    prefix = (*prefix, *(t for t in targets if t <= origin))
+    targets = tuple(t for t in targets if t > origin)
     if not set(verify) <= set(targets):
         raise ValueError("Verification requires a supported target. For late d1536 add --extended-d1024")
     plan = donors | {recipient: (*prefix, *sorted(set(verify)))}
@@ -188,7 +202,7 @@ def fit(
             support.update(fraction_without_d1536=pair, blend_without_d1536=pair)
         for panel, curves in panels.items():
             for domain, curve in curves.items():
-                forecasts = _predict(curve, recipient, target, weight, donors, windows)
+                forecasts = _predict(curve, recipient, target, weight, donors, windows, prefix[-3:])
                 actual = curve.get((recipient, target))
                 worst = {}
                 if actual is not None:
@@ -225,6 +239,7 @@ def main():
     parser.add_argument("--code", type=Path, required=True)
     parser.add_argument("--recipient", choices=PREFIX, required=True)
     parser.add_argument("--extended-d1024", action="store_true")
+    parser.add_argument("--origin", type=int)
     parser.add_argument("--verify", nargs="+", type=int, default=())
     args = parser.parse_args()
     for row in fit(
@@ -234,6 +249,7 @@ def main():
         Panel(args.code, CODE_HASH),
         args.recipient,
         extended_d1024=args.extended_d1024,
+        origin=args.origin,
         verify=tuple(args.verify),
     ):
         print(json.dumps(asdict(row), allow_nan=False))
