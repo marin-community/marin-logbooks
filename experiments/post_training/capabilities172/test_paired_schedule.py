@@ -34,3 +34,23 @@ def test_an_interrupted_prefix_cannot_pass_the_full_audit(monkeypatch):
         practice_pairs.observations(tasks, rows)
     with pytest.raises(ValueError, match="Incomplete native validation"):
         progress.validation_panels([], False, (0, 12))
+
+
+def test_opposite_answer_requires_matching_request_and_normal_stop():
+    tasks = {f"a-{rule}": example("a", rule, 1, 0, 0, False).task for rule in ("freeze", "update")}
+    rows = [
+        {"task_id": f"a-{rule}", "batch": batch, "finish": finish, "visible": answer, "exact_and_normal_stop": correct}
+        for rule, batch, finish, answer, correct in (
+            ("freeze", 12, "stop", " 5\n", False),
+            ("freeze", 12, "length", "5", False),
+            ("freeze", 12, "stop", "Answer 5", False),
+            ("update", 13, "stop", "6", False),
+            ("update", 13, "stop", "5", True),
+        )
+    ]
+    counts = paired_schedule.reply_counts(tasks, rows)
+    assert counts["1-12"]["example/freeze"] == {"opposite": 1, "length": 1, "other": 1}
+    assert counts["13-17"]["example/update"] == {"correct": 1, "opposite": 1}
+    tasks["a-update"] = replace(tasks["a-update"], prompt=(("system", "update"), ("user", "Set it to 9.")))
+    with pytest.raises(ValueError, match="Unmatched targets"):
+        paired_schedule.reply_counts(tasks, rows)

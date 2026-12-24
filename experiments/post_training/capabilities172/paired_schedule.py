@@ -5,7 +5,7 @@
 
 import argparse
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,7 +20,39 @@ SAMPLES = 4
 @dataclass(frozen=True)
 class Prefix:
     events: list[practice_pairs.Practice]
+    replies: dict[str, dict[str, Counter[str]]]
     validation: dict[int, dict[str, dict[str, list[progress.Outcome]]]]
+
+
+def reply_counts(tasks: dict[str, audit.Expected], consumed: list[dict]) -> dict[str, dict[str, Counter[str]]]:
+    """Score consumed replies against both targets even if the other rule comes in a later batch."""
+    result: dict[str, dict[str, Counter[str]]] = {f"{start}-{end}": defaultdict(Counter) for start, end in WINDOWS}
+    for row in consumed:
+        question, rule = row["task_id"].rsplit("-", 1)
+        if rule not in practice_pairs.RULES:
+            continue
+        original, edited = (tasks[f"{question}-{name}"] for name in practice_pairs.RULES)
+        if (
+            original.domain != edited.domain
+            or original.prompt[-1] != edited.prompt[-1]
+            or original.prompt == edited.prompt
+            or original.answer.strip() == edited.answer.strip()
+        ):
+            raise ValueError(f"Unmatched targets or requests for {question}")
+        foil = edited if rule == "freeze" else original
+        if row["finish"] == "length":
+            outcome = "length"
+        elif row["finish"] != "stop":
+            raise ValueError(f"Unexpected finish for {question}")
+        elif row["exact_and_normal_stop"]:
+            outcome = "correct"
+        elif row["visible"].strip() == foil.answer.strip():
+            outcome = "opposite"
+        else:
+            outcome = "other"
+        window = next(f"{start}-{end}" for start, end in WINDOWS if start <= row["batch"] <= end)
+        result[window][f"{original.domain}/{rule}"][outcome] += 1
+    return result
 
 
 def read_prefix(training: Path, run: Path) -> Prefix:
@@ -36,7 +68,7 @@ def read_prefix(training: Path, run: Path) -> Prefix:
     validation = progress.validation_panels(
         (r for r in rows if r["phase"] == "eval" and r["evaluation_step"] in EVALUATIONS), False, EVALUATIONS
     )
-    return Prefix(events, validation)
+    return Prefix(events, reply_counts(tasks, consumed), validation)
 
 
 def _counts(events: list[practice_pairs.Practice]) -> Counter:
@@ -82,7 +114,11 @@ def compare(left: Prefix, right: Prefix) -> dict:
         expected = 32 * (end - start + 1)
         if any(len(f) != expected or u["groups"] != expected for f, u in zip(frozen, updated, strict=True)):
             raise ValueError("Expected 32 groups of each rule per update")
-        windows[f"{start}-{end}"] = {"frozen": matched_frozen(*frozen), "authorized_counts": updated}
+        windows[f"{start}-{end}"] = {
+            "frozen": matched_frozen(*frozen),
+            "authorized_counts": updated,
+            "replies": [arm.replies[f"{start}-{end}"] for arm in (left, right)],
+        }
     validation = {
         step: {
             panel: progress.compare(left.validation[step][panel], right.validation[step][panel])

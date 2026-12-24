@@ -23,7 +23,7 @@ from experiments.post_training.capabilities172.materialize import (
     build_data,
 )
 from experiments.post_training.rl_compose import _training_config, run_step
-from experiments.post_training.rl_presets import NO_DRAFT, Preset
+from experiments.post_training.rl_presets import NO_DRAFT, Preset, Training
 from experiments.post_training.snowball_rl import EVALUATIONS, P40, SNOWBALL
 
 MODEL_ID = "open-athena/Marin-Snowball-67B-A2B-v0.1"
@@ -32,10 +32,11 @@ RENO_CLUSTER = SNOWBALL.by_name["train-long-rno2a"].recipe.layout.cluster
 TRAINING_CLUSTERS = (P40.cluster, RENO_CLUSTER)
 FULL_UPDATES = 25
 SMOKE_UPDATES = 2
+REFERENCE_NODES = 2
 
 
-def training_preset(smoke: bool, training_cluster: str) -> Preset:
-    """Run the published 40-GPU Snowball layout from the measured v0.1 revision."""
+def training_preset(smoke: bool, training_cluster: str, treatment: PracticeArm) -> Preset:
+    """Keep the policy layout fixed and allocate separate GPUs for the frozen reference."""
     base = SNOWBALL.by_name["data-medium"].with_updates(SMOKE_UPDATES if smoke else FULL_UPDATES)
     model = ArtifactHfModel(
         step=download_model(ModelConfig(MODEL_ID, REVISION)),
@@ -46,8 +47,14 @@ def training_preset(smoke: bool, training_cluster: str) -> Preset:
     if training_cluster not in TRAINING_CLUSTERS:
         raise ValueError(f"Unverified Snowball placement {training_cluster}")
     layout = replace(base.recipe.layout, priority="batch", cluster=training_cluster)
+    if treatment.reference_kl is not None:
+        # Policy and reference together exhausted GPU memory before the first update.
+        assert isinstance(layout.workload, Training)
+        plan = replace(layout.workload.plan, reference_num_nodes=REFERENCE_NODES)
+        layout = replace(layout, workload=replace(layout.workload, plan=plan))
     return replace(
         base,
+        seed=treatment.trainer_seed,
         recipe=replace(base.recipe, layout=layout),
         model=model,
         default_draft=None,
@@ -123,7 +130,7 @@ def experiment(
     name = f"checkpoints/ih172/{slug}"
     version = resolve_version(name, version)
     data = apply(f"datasets/ih172/{slug}", build_data, version=version, arm=arm, smoke=smoke, output=OUT)
-    preset = replace(training_preset(smoke, training_cluster), seed=ARMS[arm].trainer_seed)
+    preset = training_preset(smoke, training_cluster, ARMS[arm])
     layout = preset.recipe.layout
     workload = layout.workload
     plan = workload.plan

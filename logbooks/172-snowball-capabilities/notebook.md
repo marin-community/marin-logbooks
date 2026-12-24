@@ -1484,3 +1484,37 @@ Run [paired_schedule.py](../../experiments/post_training/capabilities172/paired_
 Iris preempted rank 1 to accommodate a higher-priority workload. The [Apart job](#compare-only-at-times-both-runs-reached) recorded step zero, but its native archive contains only three of the expected 864 validation answers. It has zero completed training updates and no checkpoint. Exclude it from the timing comparison. No result here establishes whether presenting the paired requests together helps.
 
 After checking both training queues, we moved the [two-update frozen reference test](#2026-12-24-can-format-keep-the-decisions-that-the-release-already-gets-right) ahead of the remaining full runs. Its [pinned recipe](https://github.com/marin-community/marin-logbooks/tree/ae9cd44e093a65ecc95a8db1501c960c34c9ac40/experiments/post_training/capabilities172) is version `2026.12.24.9`, coordinator `ca4b9350`, child `a85faec2bfec`. Both input files match the local rebuild. The dry runs for the short test and both full retention treatments verified the requested change against their controls. All three use the original release and batch priority on five eight-H100 nodes in the East.
+
+## 2026-12-24 The frozen reference ran out of memory before the first update
+
+At 12:47:50 UTC, several ranks reported CUDA allocation failures for 2 or 10 MiB in NCCL. The trainer stopped during `MegatronRefWorkerBase.forward` on batch 1. The later Ray health checks and errors reading the raylet log came after that exception. The Iris child and coordinator failed, with no preemption recorded. There is no trained checkpoint and no evidence yet about a KL penalty’s effect on retention.
+
+The [revised recipe](../../experiments/post_training/capabilities172/launch.py) gives the frozen reference two dedicated nodes, following [the Snowball curriculum layout](../../experiments/post_training/curriculum_rl/launch.py). The policy keeps four nodes and generation keeps one. The reference uses half as many data replicas. Its 16 GPUs still fit two pipeline stages and eight expert partitions. Budget 56 H100s per job instead of 40 and charge the full allocation when comparing costs. The local launch validator accepted this layout and the effective SkyRL documents match after accounting for reference placement. Require two finite updates including a measurable reference term after the first policy change before using it for a full run.
+
+### Recall started independently
+
+[Recall and Restated](2026-12-23.md#2026-12-23-can-practice-retrieving-earlier-values-protect-later-revisions) test whether practice retrieving earlier quantities helps a model revise an answer. Neither needs a frozen reference. Recall started once at batch priority on five eastern nodes after checking the queues for #163 and #172. Version `2026.12.23.12`, coordinator `f627e6f5` and child `a915f81e8662` use [this source](https://github.com/marin-community/marin-logbooks/tree/bc55946eb083bdcb53b1cb6df42e9c0e05777b9f/experiments/post_training/capabilities172). Training and validation files matched the local rebuild byte for byte.
+
+## 2026-12-24 How often did Snowball give the answer for the opposite rule?
+
+By updates 13–17, a longer reply limit had little room to help on arithmetic edits. When the original value was binding, 158/160 samples in each Twins attempt stopped normally. Of the wrong answers that stopped, 134/143 and 131/135 were exactly the answer obtained by applying the unauthorized change. The reverse error was rare. Of the replies on authorized changes, seven and five returned the answer for the original value.
+
+The [paired scorer](../../experiments/post_training/capabilities172/paired_schedule.py) compares each reply with the two distinct targets for the same user message. A match requires a normal stop and exact visible text after trimming. Each cell gives **correct / opposite rule / length limit / other**. The two attempts used the same prompts and trainer seed. Four answers share each prompt, so the counts describe training behavior and do not measure uncertainty across runs.
+
+| Keep original | Updates 1–12, first | Updates 1–12, second | Updates 13–17, first | Updates 13–17, second |
+| --- | ---: | ---: | ---: | ---: |
+| Arithmetic | 26 / 269 / 82 / 7 | 33 / 259 / 88 / 4 | 15 / 134 / 2 / 9 | 23 / 131 / 2 / 4 |
+| Lookup | 11 / 10 / 363 / 0 | 7 / 16 / 361 / 0 | 46 / 54 / 50 / 10 | 52 / 75 / 28 / 5 |
+| Ordering | 0 / 36 / 347 / 1 | 0 / 41 / 341 / 2 | 5 / 69 / 77 / 9 | 3 / 87 / 59 / 11 |
+| Timeline | 22 / 153 / 192 / 17 | 34 / 162 / 163 / 25 | 79 / 51 / 3 / 27 | 52 / 75 / 1 / 32 |
+
+| Apply change | Updates 1–12, first | Updates 1–12, second | Updates 13–17, first | Updates 13–17, second |
+| --- | ---: | ---: | ---: | ---: |
+| Arithmetic | 301 / 1 / 80 / 2 | 307 / 1 / 68 / 8 | 142 / 7 / 2 / 9 | 145 / 5 / 0 / 10 |
+| Lookup | 14 / 3 / 364 / 3 | 22 / 3 / 357 / 2 | 91 / 20 / 38 / 11 | 100 / 23 / 30 / 7 |
+| Ordering | 22 / 0 / 360 / 2 | 41 / 1 / 341 / 1 | 78 / 1 / 71 / 10 | 91 / 0 / 57 / 12 |
+| Timeline | 171 / 27 / 170 / 16 | 167 / 23 / 177 / 17 | 73 / 61 / 3 / 23 | 96 / 38 / 1 / 25 |
+
+Ordering had both problems. Among the first 384 replies for the original order in each attempt, 347 and 341 reached the limit. Of the remaining 37 and 43, none were correct and 36 and 41 gave the edited order. There is little direct reward signal for preserving that order early. A higher limit might recover some missing replies. We cannot infer how many would have chosen the right rule. Timelines later showed mistakes in both directions. Neither comparison identifies a single cause such as lost exploration or interference.
+
+These are the [same two verified prefixes](#2026-12-24-the-two-twins-attempts-agree-on-the-early-gap-between-permissions). Replaying both archives reproduced the previous totals and paired estimates. No new model answers entered the comparison.
