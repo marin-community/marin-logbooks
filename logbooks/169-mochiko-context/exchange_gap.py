@@ -161,7 +161,7 @@ def _draws(source: str, units: list[Block]) -> np.ndarray:
     counts[1:] = rng.multinomial(n, np.full(n, 1 / n), size=RESAMPLES)
     lengths = np.array([b.target_bytes for b in units])[:, None]
     totals = np.stack([b.bits.ravel() for b in units])
-    return ((counts @ totals) / (counts @ lengths)).reshape(len(counts), 2, 3)
+    return ((counts @ totals) / (counts @ lengths)).reshape(len(counts), -1, 3)
 
 
 def _metrics(samples: np.ndarray) -> dict[str, Estimate]:

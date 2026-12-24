@@ -1359,3 +1359,22 @@ In the [length-matched exchange](https://github.com/marin-community/marin-logboo
 **CPU gate.** Run `return_audit --size d1024 --corpus` with the seven P2 panels in the launch index and repeat at D1536. Report redistributed dose, total and by-domain evidence for new distant match starts relative to the placebo, and exact target overlaps. Train only if the policy enriches the next block in new starts and same-passage starts. Measure ordinary full loss and G64, short costs ≤.0005 per source and the true benefit and distractor cost separately. A useful improvement should reduce full BPB by .0005 or more vs the plain mean, improve G64 and increase true benefit without worsening swapped loss. Use the unchanged direct control and the paired placebo. Check the D1024 overlap both ways. If eligible, fit D1536 effects from the smaller width per unit of moved mass.
 
 All 27 synthetic CPU checks passed with no scoped type errors. The preflight writes aggregates and hashes only.
+
+### 2026-12-24 10:15 UTC - Commit to the first three points at D2048 on 159
+
+For G64 the measured direct 262K values at 8/16/32 were .016726/.016932/.016646. Full was .474111/.473335/.474105. At 32 the [original projection](https://github.com/marin-community/marin-logbooks/blob/ac36f85db8dac59255d941097f72dd1333787043/logbooks/169-mochiko-context/notebook.md#2026-12-24-0822-utc---forecast-the-d2048-direct-trajectory-on-159-documents) predicted .017938/.471768 for G64/full. Worst five-metric errors were .002337 for averaging the donor changes at matched fractions, .005818 for log-width regression on those changes, .013873 for absolute log width and .002544 for holding the parent. All miss. Project 64 and later using the three direct scores. Neither rule projects Qwen's .026635.
+
+| Stop | Blend full | Blend G64 | Slope full | Slope G64 |
+| --- | ---: | ---: | ---: | ---: |
+| 64 | .473811 | .016883 | .473190 | .017428 |
+| 128 | .473712 | .017048 | .472860 | .017758 |
+| 256 | .473566 | .017260 | .472529 | .018088 |
+| 512 | .473135 | .017421 | .472199 | .018419 |
+| 1024 | .473203 | .017566 | .471869 | .018749 |
+| 1833 | .472727 | .017711 | .471592 | .019026 |
+
+The stopping rule selects 1833 on the blend. The selected end appears in 86.1% of paired draws. SHA-256 `85459592ae283eb0435c062f2ddcd34a5ac775e358893442cedb11d49cdbc9ed` for the blend file, `31a9fecf17da311f4286b870f0235a8557c9ed94e1c66f6f9b47eb0e998c41f4` for the slope and `2a2c9a2811afbf2a357d043beb03a71e3bdb316e41ea300c37e7f5ee9b88639f` for stopping. The exclusion also chooses 1833.
+
+**Endpoint weight.** At D1536 the effect of reweighting both arms is much easier to predict. On 159/192 the maximum errors of the half-effect forecast are .000088/.000085. Both reweighted comparisons meet the point limits. Relative to the original uniform 65K control, the 192 gains are +.001071 with full −.000622, but the 4K and 16K costs of .000522 and .000507 miss even in the aggregate. Relative to the uniform switch itself, reweighting worsens full by .001056/.000731. Keep the operational and reweighted comparisons separate.
+
+Use `switch_history --recipient d1536` after the two smaller cut controls finish. The 22 paired projection, transfer and exchange checks passed.

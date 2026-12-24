@@ -41,7 +41,14 @@ from .mean_horizon import Comparison, _compare, _domains
 from .mean_transfer import _mean_id
 from .pool_audit import overlapping_uid
 from .repeat_262 import GROUPS, PANELS, _checkpoint
-from .split_plan import FRACTIONAL_MATCHED, FRACTIONAL_OFFSETS, FRACTIONAL_SPLIT, FRACTIONAL_TARGETS, SPLIT_PILOTS
+from .split_plan import (
+    FRACTIONAL_CUT,
+    FRACTIONAL_MATCHED,
+    FRACTIONAL_OFFSETS,
+    FRACTIONAL_SPLIT,
+    FRACTIONAL_TARGETS,
+    SPLIT_PILOTS,
+)
 from .switch_weight import checkpoint_id
 from .temporal_mean import _source_paths
 
@@ -73,9 +80,10 @@ class Result:
 
 
 def _files(root: Path, tag: str, size: str, policy: str) -> list[tuple[Path, list[str]]]:
-    if policy == "scaled":
+    if policy in ("scaled", "cut"):
         target = FRACTIONAL_TARGETS[size]
-        control, switch = FRACTIONAL_MATCHED[size], FRACTIONAL_SPLIT[size]
+        control = FRACTIONAL_MATCHED[size]
+        switch = (FRACTIONAL_CUT if policy == "cut" else FRACTIONAL_SPLIT)[size]
         saves = FRACTIONAL_OFFSETS[size]
     else:
         target = FIXED
@@ -84,7 +92,8 @@ def _files(root: Path, tag: str, size: str, policy: str) -> list[tuple[Path, lis
     steps = [DIRECT_65K[size][1] + n for n in saves]
     aligned = [*steps[:-1], steps[-2] + target // 2]
     files = []
-    for name, run, window in (("65matchedmean", control, steps), ("262x16splitalignedmean", switch, aligned)):
+    switch_label = "262x16splitcutmean" if policy == "cut" else "262x16splitalignedmean"
+    for name, run, window in (("65matchedmean", control, steps), (switch_label, switch, aligned)):
         path = root / f"cg169-{tag}-{size}-{name}-u{target}-a.jsonl"
         endpoint = _checkpoint(f"grug/{run}", window[-1])
         files.append((path, list(_source_paths(endpoint, window))))
