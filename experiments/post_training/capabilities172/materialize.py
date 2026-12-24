@@ -7,7 +7,7 @@ import json
 import random
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Literal
 
@@ -75,12 +75,16 @@ class PracticeArm:
     outputs: Literal["plain", "varied"] = "plain"
     rollout_tokens: int = VALIDATION_BUDGET.max_completion_tokens
     loss_reduction: Literal["token_mean", "sequence_mean"] = "token_mean"
+    learning_rate: float | None = None
+    reference_kl: float | None = None
 
     @property
     def training_budget(self) -> Budget:
         prompt = VALIDATION_BUDGET.max_prompt_tokens
         return Budget(self.rollout_tokens, prompt, prompt + self.rollout_tokens)
 
+
+_FORMAT = PracticeArm("mixed", 172002, 20261223, outputs="varied")
 
 ARMS = {
     "direct": PracticeArm("direct", 172, 20261020),
@@ -96,7 +100,9 @@ ARMS = {
     "restated": PracticeArm("restated", 172002, 20261223, outputs="varied"),
     "line": PracticeArm("line", 172002, 20261223, outputs="varied"),
     "file": PracticeArm("file", 172002, 20261223, outputs="varied"),
-    "format": PracticeArm("mixed", 172002, 20261223, outputs="varied"),
+    "format": _FORMAT,
+    "formathalf": replace(_FORMAT, learning_rate=5e-7),
+    "formatkl": replace(_FORMAT, reference_kl=0.04),
     "formatmid": PracticeArm("mixed", 172002, 20261223, outputs="varied", rollout_tokens=2048),
     "formatroom": PracticeArm("mixed", 172002, 20261223, outputs="varied", rollout_tokens=4096),
     "formatseq": PracticeArm("mixed", 172002, 20261223, outputs="varied", loss_reduction="sequence_mean"),

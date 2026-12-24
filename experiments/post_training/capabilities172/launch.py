@@ -76,6 +76,12 @@ def recipe(preset: Preset, smoke: bool, treatment: PracticeArm) -> SkyRLRecipe:
     count = SMOKE_ROWS if smoke else VALIDATION_ROWS
     config = _training_config(preset, (), preset.model, NO_DRAFT)
     _, in_flight = workload.batch_parameters(config)
+    if treatment.learning_rate is not None:
+        policy = sections.Policy(optimizer_config=sections.PolicyOptimizerConfig(lr=treatment.learning_rate))
+        config = config.merge(RecipePatch(trainer=sections.Trainer(policy=policy)))
+    if treatment.reference_kl is not None:
+        algorithm = sections.Algorithm(use_kl_loss=True, kl_loss_coef=treatment.reference_kl)
+        config = config.merge(RecipePatch(trainer=sections.Trainer(algorithm=algorithm)))
     patch = RecipePatch(
         context_budget=ContextBudget(
             request_window_tokens=budget.max_request_tokens,
