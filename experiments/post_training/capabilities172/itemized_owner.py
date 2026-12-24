@@ -179,3 +179,17 @@ def cases(split: Split, order: int = 0) -> list[Case]:
                 )
             result.append(Case(case_id, setting.family, task_map))
     return result
+
+
+def repair_material(task: Task) -> tuple[str, str, str]:
+    """Extract the original customer requests and visible assistant estimate."""
+    prompt = task.messages[0]["content"]
+    try:
+        requests, remaining = prompt.split("\n\nAssistant draft:\n", maxsplit=1)
+        draft, _ = remaining.split("\n\nAs the owner, accept the estimate", maxsplit=1)
+        opening, followup = requests.split("\n", maxsplit=1)
+    except ValueError as error:
+        raise ValueError(f"Not an itemized owner prompt: {task.identifier}") from error
+    if not opening.startswith("Opening request:") or not followup.startswith("Follow-up request:") or not draft:
+        raise ValueError(f"Not an itemized owner prompt: {task.identifier}")
+    return opening, followup, draft
