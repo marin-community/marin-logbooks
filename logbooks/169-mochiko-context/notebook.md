@@ -1406,3 +1406,27 @@ Try `return_audit --match density` with the same panels and schedule. Compare op
 | 512 | 6,200 | 107.92 | 3.407× | 1.621× |
 | 1024 | 11,984 | 210.75 | 1.763× | 1.306× |
 | 1833 | 21,123 | 373.22 | 1× | 1× |
+
+### 2026-12-24 10:35 UTC - The fourth checkpoint and fourth width answer different questions
+
+The [three-point forecast](https://github.com/marin-community/marin-logbooks/blob/794b6886cad7f8adde2684574bfaf70e0d4568fc/logbooks/169-mochiko-context/notebook.md#2026-12-24-1015-utc---commit-to-the-first-three-points-at-d2048) on 159 gets G64 at 64 within .000237 vs .001210 using the three smaller widths and the parent. Full loss still misses by .001029. Measured G64 improves .001337 vs parent but full only improves .000434, so two thirds of the increase is worse 64K loss.
+
+| D2048 prediction at 64 | G64 | Full | Worst error |
+| --- | ---: | ---: | ---: |
+| Absolute linear on log width | .015089 | .462905 | .012514 |
+| Change linear on log width | .021740 | .468427 | .004621 |
+| Average change | .018329 | .471506 | .001276 |
+| Hold 32 | .016646 | .474105 | .001323 |
+| 8/16/32, blend | .016883 | .473811 | .001222 |
+| 8/16/32, common G64 slope | .017428 | .473190 | .000716 |
+| Measured | .017119 | .472782 | — |
+
+At 128 G64 is .018018 and full .472817. The same blend misses G64 by .000970, worse than the average change from parent (.000651). Using the common slope for each loss yields maximum error .000260, vs .000677 applying it to G64 alone.
+
+**Cost.** At D2048 64 forecast cut equal to direct, 906.392 s and 15.22766 GB200-hours. For the three-run half-strength transfer add both and the measured 65K continuation. From 4K add the shared parent once. Use the D1536 ratio of cut to full as a sensitivity.
+
+**Long prediction using 32/64/128.** On 159 the blend at 256/512/1024/1833 gives G64 .018366/.018668/.018913/.019118 and full .472369/.471803/.471776/.471241. The separate G64 slope yields .017921/.018252/.018582/.018859. The blend favors running all 1833, with 98.45% of bootstrap draws agreeing. No speedup forecast. File SHA-256 `874c654b4892074ed4ba5db59eb8f6df86195e00fb277dcef5e99efbb58cca3d`, `d97c713327d2575f1ac7f8f6f04fa0e15e8cc47c6f835adc993e2adf7aa2148f` and `c9a4958eeba9b6b1b1f0fcadce8e4f6f9d82e10089c8d5c98d8ab8161d31fd7b`.
+
+**History after the switch.** D1024 gain vs cut is .000482 vs .000317 projected, comprising .000518 less distraction and −.000036 true benefit. Predict +.000545 for D1536 (+.000649 books, +.000441 code) vs +.000401 for copying donors. SHA-256 `f3b0791051a52a0be1b78881e3977d19f3a2ff9d7764ec9b18d9469e6866d2e8`. Removing the overlapping block gives +.000535. At D1536 and 64, reversing the order with aligned saves improves full .003340 and G64 .004300 vs matched while losing .001232 at 16K. Mean of only the second leg improves full .000056 and G64 .000986 for .000929 of 16K cost. Neither passes.
+
+The [density pilot](https://github.com/marin-community/marin-logbooks/blob/794b6886cad7f8adde2684574bfaf70e0d4568fc/logbooks/169-mochiko-context/notebook.md#2026-12-24-1025-utc---test-a-denser-cue-and-forecast-the-long-direct-run) enriches new starts by 1.410× at D1024 and 1.442× at D1536. Novel continuations increase 1.371× and 1.398×, continuing copies 1.372× and 1.460×. Novel ratios exceed 1.33 on every training source group. Dose is 1.73%/1.71%. The D1024 placebo boosts the known project, so exclude it in the primary analysis. D1536 is clean. Compare both to unchanged training. Use native full history and a uniform four-save mean. Predict D1536 from D1024 scaled by excess new starts per supervised token and compare raw copying and zero.
