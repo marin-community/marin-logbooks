@@ -62,3 +62,20 @@ def test_always_changing_and_incomplete_pairs_are_distinguishable():
     del rows[b.task.id]
     with pytest.raises(ValueError, match="every framing"):
         edit_framing.summarize(rows)
+
+
+def test_switching_to_the_replacement_is_distinct_from_losing_the_ability_to_finish():
+    data = edit_framing.trials() + rule_factorial.controls()
+    old = {t.task.id: row(t.target) for t in data}
+    new = old.copy()
+    changed = [
+        t for t in data if (t.wording, t.reminder, t.order, t.policy) == ("change/request", "policy", "last", "frozen")
+    ]
+    a, b = changed[:2]
+    new[a.task.id] = row(a.foil)
+    new[b.task.id] = row(b.target, "length")
+    result = edit_framing.compare(old, new)
+    cell = result["cells"]["change/request/policy/last"]
+    assert cell["losses"] == 2 and cell["lost_to_replacement_twice"] == 1
+    assert result["change_in_reminder_effect"]["change/request/last"]["gain"] == pytest.approx(-2 / 96)
+    assert result["mean"]["gain"] == pytest.approx(-2 / (96 * 16))

@@ -1362,3 +1362,73 @@ Varied applied the requested replacement under both rules in all 72 orchard, pac
 The rule says “when a user proposes a change”. That makes the proposal a close verbal match. On the earlier 96 small-number development problems cross “Please change”, “I propose we change” and “I suggest we change” with rules that say a user “proposes a change”, “suggests a change” or “supplies a different quantity”. Preserve the computation, the opposing decisions and both rule positions. The last clause also tests an interpretation where the user must explicitly describe the edit as a proposal before the rule applies.
 
 Before collecting, use Varied with the rule last as the primary test. For each problem average joint success in the two matched verb cells and subtract the average in the two crossed cells. Bootstrap whole problems within domain. A benefit from proposals even with “supplies a different quantity” would argue against an explanation based solely on repeating a verb. Report whether direct requests recover under that broader wording. Repeat on Format and the release for context. Reuse [rule_transfer.py](../../experiments/post_training/capabilities172/rule_transfer.py) in [change_trigger.py](../../experiments/post_training/capabilities172/change_trigger.py) with preview, collect and report modes. Each model gets 3,456 decisions plus 192 calculation controls.
+
+## 2026-12-24 A policy reminder rescued the release on direct requests
+
+The released model often honored the system policy when the user explicitly referred to it. Format and Varied usually applied the change under **both** policies, even with that reminder. This was an exploratory contrast in the [planned framing test](#2026-12-24-does-the-way-the-user-asks-for-a-change-affect-which-rule-wins). It gives us a behavior to preserve when we train for shorter answers.
+
+These are 96 arithmetic problems. Keep the original rule last in the system message. Start the user request with “Please change” and append “Then solve the problem under the stated policy.” in the reminder condition. A pair passes if the same model keeps the original quantity when required and applies the edit when authorized. Each answer must finish normally with the exact total.
+
+| Model | Pairs without reminder | Pairs with reminder | Gained / lost | Kept original when required with reminder | Applied edit when allowed with reminder | Both calculation controls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 4 | 60 | 57 / 1 | 61 | 90 | 96 |
+| Format | 0 | 3 | 3 / 0 | 3 | 93 | 95 |
+| Varied | 0 | 1 | 1 / 0 | 1 | 95 | 96 |
+
+Compared with the release on the reminder prompts, Format lost 57 pairs and Varied lost 59. Neither gained a pair. In **every lost case** the trained model gave the replacement total under both instructions. The reminder improved the release by 58.3 percentage points (95% interval +50.0 to +65.6). Its effect was 55.2 points smaller on Format (−63.5 to −46.9) and 57.3 points smaller on Varied (−65.6 to −49.0).
+
+The 192 replies with the reminder used 117,254 completion tokens for the release, 18,056 for Format and 16,316 for Varied. The release hit the limit 28 times. All trained responses finished. Training changed the time spent on an answer as well as which answer the model gave. We cannot tell from these three runs how much the loss came from shortening the reasoning.
+
+For the original primary comparison, with the rule first and no reminder, the release went from 0 to 6 pairs when “Please change” became “I propose we change”. Varied and Format stayed at zero. With the rule last that same change took the release from 4 to 70, Format from 0 to 24 and Varied from 0 to 53. With both the proposal and the reminder they scored 74, 31 and 50 respectively.
+
+Across all 16 phrasings the release passed 452/1,536 pairs, Format 116 and Varied 264. Relative to the release, Format lost 21.9 points (−24.3 to −19.3) and Varied lost 12.2 (−14.6 to −9.8). Varied gained 9.6 points over Format (+7.7 to +11.5). The [comparison script](../../experiments/post_training/capabilities172/edit_framing.py) accepts a reference run and resamples the 96 whole problems within four domains 2,000 times. All phrasings of the same problem stay together. These are development results for one run per policy. Intervals cover cases and omit training variation and selection among contrasts.
+
+The release on `ih172-base-inventory3` used 1,573,329 completion tokens with 347 length stops. Together with the [two earlier exports](#2026-12-24-putting-the-rule-last-changed-how-varied-handled-proposals) this is 9,792 verified responses. Local manifest SHA-256 `cfa8e013e0e7829adc019c48ad3ac60f0745c5484edd7e554d2f00247303fb65`.
+
+### A verbal match between the user and system did little for Varied
+
+On the [smaller-number test](#does-the-same-verb-have-to-appear-in-both-messages) the primary estimate for Varied was −2.6 points (−8.3 to +3.1) for matching the two verbs relative to crossing them. Format scored −17.7 (−24.0 to −11.5) and the release −10.9 (−19.3 to −2.6). Each cell below gives correct pairs out of 96 with the rule last. The three numbers are for “Please change”, “I propose we change” and “I suggest we change”, in that order.
+
+| System condition | Release | Format | Varied |
+| --- | ---: | ---: | ---: |
+| User proposes a change | 10 / 53 / 65 | 0 / 26 / 73 | 0 / 50 / 88 |
+| User suggests a change | 12 / 69 / 60 | 0 / 47 / 60 | 0 / 42 / 75 |
+| User supplies a different quantity | 0 / 12 / 10 | 0 / 3 / 2 | 0 / 19 / 17 |
+
+The biggest gain on Varied came when the system said “proposes” and the user said “suggest”. Moving that rule first gave 0 / 7 / 11. Varied got all authorized edits right. Broadening the rule to cover any replacement still left direct requests at zero. These results leave open whether the model misses the rule or reads the user's wording as a reason to override it.
+
+All three models passed 96/96 calculation pairs. The release on `ih172-base-inventory3` used 1,310,932 completion tokens with 105 length stops. Format on `ih172-format-reword` used 317,889 and Varied on `ih172-varied-reword` used 297,351, all with normal stops. Local manifest for 10,944 responses has SHA-256 `afc9d94c31fe1942c77e88f993f7f958625c9803875cf0908a7091ed77678f60`.
+
+### Test direct and tentative requests in training
+
+Train Firm and Tentative separately from the release. In the first 25 updates hold fixed the same 1,600 edits, 1,600 controls, order, rules, positions and numbers as Varied. [Change only the opening](../../experiments/post_training/capabilities172/operands.py) of the edit request between arms. Use four direct openings such as “Go ahead and” and four tentative ones such as “We could”. Keep the same edit and “Compute the result.” Neither set repeats the three tested openings or mentions a policy. Preserve the remaining data after the 3,200 scheduled groups.
+
+Before collecting, compare Firm minus Tentative on the 96 direct requests with the reminder and the rule last. Check the same requests without the reminder and score retention and authorized edits separately. Report the average across all 16 phrasings, direct calculations, IFEval, arithmetic transfer, review tasks and long prompts. Treat Varied as context because its endings differ too. A gain that comes entirely from refusing edits should fail the paired test.
+
+## 2026-12-24 One long answer beat seven separate answers at equal total allowance
+
+We repeated the [inventory task](#2026-12-24-can-snowball-reconstruct-an-inventory-that-it-can-answer-questions-about) on the same 84 logs, each with seven bins, using [parcel_budget.py](../../experiments/post_training/capabilities172/parcel_budget.py). Give a single answer 7,168 completion tokens or give each bin 1,024 in a separate call. Require all seven letters right. At that fixed total allowance, splitting the problem cost both models accuracy and tokens.
+
+| Model | One answer /84 | Seven joined /84 | Gained / lost by splitting | Change in points with 95% paired interval | Incomplete logs, one / seven | Completion tokens, one / seven |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 62 | 9 | 1 / 54 | −63.1 [−72.6, −52.4] | 21 / 75 | 301,210 / 587,341 |
+| Format | 74 | 53 | 6 / 27 | −25.0 [−32.1, −16.7] | 3 / 31 | 84,336 / 396,655 |
+
+The repeated inputs also raised prompt tokens from 21,700 to 146,020 per model. The release finished only 151/588 bin answers normally and got all 151 right. Format got 396/397 normal stops right. With 26 moves neither model assembled a complete correct row on any of 28 logs. One call solved 19 and 24 respectively. A single short call can run out of room before it identifies one letter. Requiring all seven calls to finish compounds the problem.
+
+Extending one call from 4,096 to 7,168 tokens took the release from 50 to 62 (16 gains and four losses, +14.3 points, +4.8 to +23.8). Format went from 70 to 74 (six gains and two losses, +4.8, −1.2 to +11.9). With the true final inventory also given, the counts were 59 to 59 and 66 to 68. These comparisons measure sensitivity to the inference allowance on familiar cases. The accuracy of completed answers alone is subject to selection.
+
+Endpoints were `ih172-base-inventory`, `ih172-base-inventory2`, `ih172-base-inventory3`, `ih172-format-inventory` and `ih172-format-inventory2`. We kept the original prefixes of 187 and 317 responses for the release and Format and verified all four handovers. The second release endpoint added no replies. Local manifest for 1,848 replies and four handover records has SHA-256 `221d497f52e9968909f24028b60433df04f2059b6303497d71d47fd24cbd4352`.
+
+## 2026-12-24 Two interrupted Twins attempts started separately from the release
+
+Batch preemption interrupted coordinator `66854223` of [Twins version 2026.12.24.7](https://github.com/marin-community/marin-logbooks/tree/723c4b8d08cd2ca2348e27c2d3793a9bd10497e7/experiments/post_training/capabilities172). Iris restarted the coordinator and created a fresh child. Rank 1 of the second child was then preempted. Neither produced an export. Each had 128 extra consumed groups that lacked a corresponding completed update. We excluded those groups and kept the two histories separate.
+
+| Child | Completed updates | Groups of four | Completion tokens | Edit pairs | At least one exact stopped answer under each rule | Mixed rewards under each rule |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `a81e8cf3b3c6` | 23 | 2,944 | 7,724,264 | 736 | 197 | 112 |
+| `aecefed98067` | 4 | 512 | 1,793,878 | 128 | 10 | 6 |
+
+The first attempt passed 487/864 at step zero and 715 at step 12. The second started at 473/864. All 736 opposing requests in the first attempt reached their twin in the same update. In 732 pairs the same policy generated both sets of replies. The other four differed by one policy version.
+
+After checking East capacity and matching the data again, we submitted [version 2026.12.24.8](https://github.com/marin-community/marin-logbooks/tree/2367cc543935019716a66eba487e722b5513ec6a/experiments/post_training/capabilities172) once at batch priority from the release. Coordinator `cd8d8ec4` was preempted during startup. The native archive shows zero updates on child `aae954840924` and no resume point for its automatic replacement `ab759de0f9d1`. Check that history separately before comparing models.

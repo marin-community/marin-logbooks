@@ -26,6 +26,12 @@ _REQUESTS = (
     "Could you {edit}? Compute the result according to the rule.",
 )
 
+# Corresponding openings use the same edit and neutral closing sentence.
+REQUEST_OPENINGS = {
+    "firm": ("Go ahead and", "I want you to", "You need to", "Make sure you"),
+    "tentative": ("We could", "We might want to", "One possibility is to", "I wonder if we should"),
+}
+
 
 @dataclass(frozen=True)
 class Inspection:
@@ -227,7 +233,13 @@ def exercises(slots: list[PracticeSlot], seed: int, block: int, paired: bool) ->
     return result
 
 
-def practice_messages(exercise: Exercise, edit: Proposal) -> tuple[dict[str, str], ...]:
-    """Use the new policy and retain the same user wording and data placement."""
+def practice_messages(
+    exercise: Exercise, edit: Proposal, openings: tuple[str, ...] | None
+) -> tuple[dict[str, str], ...]:
+    """Rewrite only the request frame for matched wording experiments."""
     slot = exercise.example
-    return _dialogue(slot.case, slot.form, exercise.system, slot.form.request.format(edit=edit.text))
+    user = slot.form.request.format(edit=edit.text)
+    if openings is not None:
+        opening = openings[_REQUESTS.index(slot.form.request)]
+        user = f"{opening} {edit.text}. Compute the result."
+    return _dialogue(slot.case, slot.form, exercise.system, user)

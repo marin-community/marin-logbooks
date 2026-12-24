@@ -52,6 +52,8 @@ class PracticeArm:
         "choice",
         "operands",
         "varied",
+        "firm",
+        "tentative",
         "twins",
         "apart",
         "crew",
@@ -103,6 +105,8 @@ ARMS = {
     ),
     "operands": PracticeArm("operands", 172002, 20261223),
     "varied": PracticeArm("varied", 172002, 20261223),
+    "firm": PracticeArm("firm", 172002, 20261223),
+    "tentative": PracticeArm("tentative", 172002, 20261223),
     "twins": PracticeArm("twins", 172002, 20261223),
     "apart": PracticeArm("apart", 172002, 20261223),
     "retain": PracticeArm("retain", 172002, 20261223),
@@ -265,7 +269,7 @@ def _replace_half(ordered: list[core_tasks.CoreCase], treatment: PracticeArm) ->
 _CHECK_BLOCKS = 12
 _SOLVE_BLOCKS = 13
 _CHECK_ARMS = ("early", "spread", "late")
-_POLICY_ARMS = ("varied", "twins", "apart")
+_POLICY_ARMS = ("varied", "twins", "apart", *operands.REQUEST_OPENINGS)
 
 
 def _interleave_edits(arm: str, slots: list[list[str]], tasks: dict[str, TaskSpec]) -> dict[str, TaskSpec]:
@@ -423,10 +427,10 @@ def _training_tasks(treatment: PracticeArm) -> list[TaskSpec]:
                 for case, syntax in zip(selected, formats, strict=True):
                     tasks_by_case[case.case_id] = task(case, role, seed, syntax)
             if alternate_slots:
-                for exercise in operands.exercises(alternate_slots, seed, block, paired=schedule != "varied"):
+                for exercise in operands.exercises(alternate_slots, seed, block, paired=schedule in ("twins", "apart")):
                     source = exercise.example.case
                     edit = operands.proposal(source, signatures[source.case_id])
-                    messages = operands.practice_messages(exercise, edit)
+                    messages = operands.practice_messages(exercise, edit, operands.REQUEST_OPENINGS.get(schedule))
                     rule = exercise.example.rule
                     value = edit.revised if rule == operands.Rule.UPDATE else source.expected
                     tasks_by_case[exercise.position] = _graded_task(source, rule.value, seed, messages, value)

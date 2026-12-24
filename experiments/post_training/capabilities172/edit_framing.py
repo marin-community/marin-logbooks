@@ -12,9 +12,10 @@ from pathlib import Path
 
 import click
 
-from experiments.post_training.capabilities172 import progress, rule_factorial, state_eval
+from experiments.post_training.capabilities172 import progress, replication, rule_factorial, state_eval
 from experiments.post_training.capabilities172 import transfer_client as client
 from experiments.post_training.capabilities172 import transfer_eval as evaluation
+from experiments.post_training.hierarchy163.edit_report import _interval
 
 OPENINGS = {
     "change": ("Please change", "I propose we change"),
@@ -54,23 +55,56 @@ def panel() -> evaluation.Panel:
     return evaluation.Panel("edit_framing", evaluation.SHORT_BUDGET, tuple(tasks))
 
 
-def summarize(rows: dict) -> dict:
+def decisions(rows: dict) -> dict[str, dict[str, list[progress.Outcome]]]:
     """Compare the same problems, retaining wrong answers, unclosed thoughts and caps."""
     study, controls = trials(), rule_factorial.controls()
     if rows.keys() != {t.task.id for t in study + controls}:
         raise ValueError("Expected every framing and control exactly once")
-    control_groups = defaultdict(list)
+    groups: dict[str, dict[str, list[progress.Outcome]]] = defaultdict(lambda: defaultdict(list))
+    control_groups = groups["controls"]
     for t in controls:
         control_groups[t.policy].append(rule_factorial.outcome(t, rows[t.task.id]))
-    control_groups["both"] = progress.all_pass(control_groups)
-    passed = {r.case_id for r in control_groups["both"] if r.correct}
-    groups: dict[str, dict[str, list[progress.Outcome]]] = defaultdict(lambda: defaultdict(list))
     for t in study:
         groups[f"{t.wording}/{t.reminder}/{t.order}"][t.policy].append(rule_factorial.outcome(t, rows[t.task.id]))
+    for policies in groups.values():
+        policies["both"] = progress.all_pass(policies)
+    return groups
+
+
+def compare(before: dict, after: dict) -> dict:
+    """Compare models on paired decisions and the change in benefit from the reminder."""
+    left, right = decisions(before), decisions(after)
+    contrasts = {}
+    for key, previous in left.items():
+        current = right[key]
+        change = progress.paired(previous["both"], current["both"])
+        if key != "controls":
+            frozen, updated = (progress.by_case(current[p]) for p in rule_factorial.POLICIES)
+            change["lost_to_replacement_twice"] = sum(
+                r.correct and frozen[r.case_id].distractor and updated[r.case_id].correct for r in previous["both"]
+            )
+        contrasts[key] = change
+    changes = {}
+    for verb, stance, order in product(OPENINGS, STANCES, rule_factorial.ORDERS):
+        a, b, c, d = (
+            progress.by_case(model[f"{verb}/{stance}/{cue}/{order}"]["both"]) for model in (left, right) for cue in CUES
+        )
+        paired = [(a[k].stratum, d[k].correct - c[k].correct - b[k].correct + a[k].correct) for k in sorted(a)]
+        changes[f"{verb}/{stance}/{order}"] = dict(
+            gain=sum(z for _, z in paired) / len(paired), interval_95=_interval(paired)
+        )
+    keys = sorted(k for k in left if k != "controls")
+    overall = replication.contrast([left[k]["both"] for k in keys], [right[k]["both"] for k in keys])
+    return dict(cells=contrasts, change_in_reminder_effect=changes, mean=overall)
+
+
+def summarize(rows: dict) -> dict:
+    groups = decisions(rows)
+    control_groups = groups.pop("controls")
+    passed = {r.case_id for r in control_groups["both"] if r.correct}
     cells = {}
     for key, policies in groups.items():
         frozen, updated = (progress.by_case(policies[p]) for p in rule_factorial.POLICIES)
-        policies["both"] = progress.all_pass(policies)
         patterns = {
             "both": sum(o.correct for o in policies["both"]),
             "replacement_twice": sum(r.distractor and updated[k].correct for k, r in frozen.items()),
@@ -110,10 +144,30 @@ def summarize(rows: dict) -> dict:
 @click.option("--receipt", type=click.Path(path_type=Path, exists=True, dir_okay=False))
 @click.option("--mode", type=click.Choice(["preview", "collect", "report"]), required=True)
 @click.option("--workers", type=click.IntRange(1, 96), default=48)
-def main(directory: Path, endpoint: str, receipt: Path | None, mode: str, workers: int) -> None:
+@click.option(
+    "--reference",
+    type=(str, str, click.Path(path_type=Path, exists=True, file_okay=False)),
+    metavar="ENDPOINT RECEIPT DIRECTORY",
+)
+def main(
+    directory: Path,
+    endpoint: str,
+    receipt: Path | None,
+    mode: str,
+    workers: int,
+    reference: tuple[str, str, Path] | None,
+) -> None:
+    if reference and mode != "report":
+        raise click.UsageError("Reference comparison requires report mode")
     plan = panel()
     rows = state_eval.collect_or_load(directory, [plan], evaluation.model(receipt), endpoint, workers, mode)
     if mode == "report":
+        if reference:
+            tag, path, folder = reference
+            binding = evaluation.model(None if path == "release" else Path(path))
+            before = state_eval.collect_or_load(folder, [plan], binding, tag, workers, "report")
+            click.echo(json.dumps(compare(before, rows), sort_keys=True, allow_nan=False))
+            return
         (directory / f"{plan.name}.json").write_text(json.dumps(summarize(rows), sort_keys=True, allow_nan=False) + "\n")
 
 
