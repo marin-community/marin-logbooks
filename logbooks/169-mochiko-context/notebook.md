@@ -1103,3 +1103,9 @@ On d1536 at 754 the initial [fraction forecast](https://github.com/marin-communi
 | 32/64/128 → 754 | .017987 | .018305 | .001338 | .002172 |
 
 On the separate 24 books, averaging at 754 increased full by .003261 (forecast +.003206) and reduced G64 by .000535 (forecast −.002125). The full change has interval [−.001638,+.009925]. The worst error was .001645. The extra 754 checkpoint does not guarantee a benefit from averaging.
+
+### 2026-12-24 08:24 UTC - Keep the fourth-width test separate from the fourth checkpoint
+
+Use `uv run --no-sync python -m logbooks.169-mochiko-context.fourth_width` and repeat with `--absolute-only`. The first has access to d2048's 65K parent. The second predicts the absolute level with no d2048 input. Repeat both with the 07:48 overlap exclusion. The primary fit at 64 through 1833 projects the change on log hidden width from the three smaller models at matched fractions of the nominal budget. The equal-step fit has all three donors only through 64. Report donor support and keep all primary widths. The 11 synthetic tests passed.
+
+**D1536 change of order on 24.** The aligned 65K then 262K split at 64 changes 4K/64K/full/G64 by +.000971/+.000841/−.002216/+.003057 vs continuing at 65K for matched compute. The aligned prediction missed by at most .001313. The late mean also misses the 4K limit (+.003600) while gaining .008310. Use those measurements to predict the reverse order. SHA-256 `ebdc4899c98562d6c170f9e3bdd5198308939b17d87d83c857e153f99933229a` aligned and `0e34b05c744ccdb70c9d21152a83c82406797b6469aeb7d483becf427ea699f5` late.
