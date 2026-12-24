@@ -56,7 +56,7 @@ def _archive(root, group, size, window):
                     elif arm == "dirmean":
                         delta = {"4k": 0.0001, "16k": 0.0004, "64k": -0.0002, "full": -0.0002 - gap}
                     else:
-                        gain = 0.75 * gap if arm == "haall" else gap
+                        gain = {"haall": 0.75, "haglobal": 1.0, "haboost": 1.5}[arm] * gap
                         delta = {"4k": 0.000075, "16k": 0.0003, "64k": -0.00015, "full": -0.00015 - gain}
                         if code:
                             delta["16k"] += extra_short
@@ -157,3 +157,40 @@ def test_rejects_internally_valid_but_different_anchors_and_swapped_scope(tmp_pa
     save("haglobal", replace(preserved, mean=changed).metadata())
     with pytest.raises(ValueError, match="scored uniform mean"):
         compare(*args, verify=True)
+
+
+def test_boost_only_opens_outcomes_on_explicit_verification_and_reuses_paired_draws(tmp_path):
+    panels, parent, mean, save = _archive(tmp_path, "cross", "d1536", (128, 256, 512, 754))
+    args = tmp_path, panels, "d1536", 754
+    digest = overlap_digest(panels["project262"].sha256, "a")
+    save("haall", HandoffMean(parent, mean, Scope.ALL).metadata())
+    with pytest.raises(FileNotFoundError, match="haglobal"):
+        compare(*args, boost=True)
+    preserved = HandoffMean(parent, mean, Scope.PRESERVE_GLOBAL)
+    save("haglobal", preserved.metadata())
+    save("haboost", preserved.metadata())
+    assert "haboost" not in compare(*args, verify=True).checkpoints
+    frozen = compare(*args, boost=True, exclude_overlap=digest)
+    assert frozen.documents == {"book": 2, "code": 1}
+    assert set(frozen.outcomes["book_code"]) == {"haboost"}
+    forecast = frozen.outcomes["book_code"]["haboost"]
+    assert forecast.actual is None
+    # Pooled G64 averages .001 from books and .0016 from the retained project.
+    assert forecast.prediction["linear"]["G64"].value == pytest.approx(0.00065)
+    assert forecast.prediction["linear"]["full"].value == pytest.approx(-0.0006)
+    assert forecast.prediction["hold"]["full"].value == pytest.approx(0.00005)
+    with pytest.raises(ValueError, match="scope"):
+        compare(*args, verify=True, boost=True)
+
+    save("haboost", replace(preserved, scope=Scope.BOOST_GLOBAL).metadata(), extra_short=0.0003)
+    checked = compare(*args, boost=True, verify=True, exclude_overlap=digest)
+    effect = checked.outcomes["book_code"]["haboost"]
+    assert effect.prediction == forecast.prediction
+    assert effect.max_absolute_error["linear"].value == pytest.approx(0.00015)
+    assert checked.outcomes["book"]["haboost"].max_absolute_error["linear"].high < 1e-14
+    assert effect.max_absolute_error["hold"].value == pytest.approx(0.00065)
+    assert effect.max_absolute_error["zero"].value == pytest.approx(0.00065)
+    checks = checked.joint["haboost"]
+    assert checks["linear"]["both_sources"].passed
+    assert checks["actual"]["book_code"].passed
+    assert not checks["actual"]["both_sources"].passed

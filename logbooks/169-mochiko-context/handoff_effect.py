@@ -10,8 +10,11 @@ Changes subtract the uniform mean. Quarter predicts one quarter of the
 parent-minus-mean change. For haglobal, preserve keeps the same three
 short-loss changes and holds G64 at the mean, implying the full loss.
 For haglobal_minus_haall, preserve contrasts this projection with quarter.
-Zero predicts no effect. Errors subtract observations. Only --verify reads
-the two treatments. Native bits can come from conditional score aliases.
+Zero predicts no effect. Errors subtract observations. By default --verify
+opens haall and haglobal. With --boost, those measurements are inputs to a
+forecast of haboost alone, and only --verify opens haboost. Linear extends
+the observed effect from .75 and 1 to 1.5 global displacement. Hold copies
+haglobal. Native bits can come from conditional score aliases.
 
 Joint requires at least .0005 lower full BPB, higher G64 and at most .0005
 higher 4K, 16K and 64K BPB than the parent. Against the uniform mean, full
@@ -49,6 +52,7 @@ from .temporal_mean import TemporalMean
 from .train import DIRECT_65K
 
 ARMS = {"haall": Scope.ALL, "haglobal": Scope.PRESERVE_GLOBAL}
+BOOST = "haboost"
 CONTRAST = "haglobal_minus_haall"
 
 
@@ -95,7 +99,7 @@ def _read(
     panels: dict[str, Panel],
     size: str,
     target: int,
-    verify: bool,
+    arms: dict[str, Scope],
     exclude_overlap: str | None,
 ) -> tuple[dict[str, str], dict[str, int], dict[str, np.ndarray]]:
     parent, start = DIRECT_65K[size]
@@ -113,13 +117,12 @@ def _read(
             "mean": root / f"{prefix}262x16dirmean-u{target}-a.jsonl",
         }
         ids = {"parent": _checkpoint(parent, start), "mean": _mean_id(files["mean"], paths)}
-        if verify:
-            for arm, scope in ARMS.items():
-                path = files[arm] = root / f"{prefix}262x16{arm}-u{target}-a.jsonl"
-                ids[arm], endpoint = _treatment(path, scope, ids["parent"], ids["mean"])
-                parents.add(endpoint)
-            if len(parents) != 1:
-                raise ValueError("Different handoff manifests across treatments or panels")
+        for arm, scope in arms.items():
+            path = files[arm] = root / f"{prefix}262x16{arm}-u{target}-a.jsonl"
+            ids[arm], endpoint = _treatment(path, scope, ids["parent"], ids["mean"])
+            parents.add(endpoint)
+        if len(parents) > 1:
+            raise ValueError("Different handoff manifests across treatments or panels")
         if checkpoints and checkpoints != ids:
             raise ValueError("Different checkpoint manifests across panels")
         checkpoints = ids
@@ -165,32 +168,43 @@ def compare(
     target: int,
     *,
     verify: bool = False,
+    boost: bool = False,
     exclude_overlap: str | None = None,
 ) -> Result:
-    """Predict both changes from the measured parent and uniform mean, then optionally verify."""
+    """Predict the original two arms or extrapolate their observed effects to boosted global projections."""
     if (recipient, target) not in WINDOWS or not any(panels.keys() == set(GROUPS[group]) for group in PANELS_USED):
         raise ValueError("Use a registered handoff window and one complete cross or fresh panel")
     if exclude_overlap is not None and "project262" not in panels:
         raise ValueError("Overlap exclusion requires project262")
-    ids, documents, draws = _read(root, panels, recipient, target, verify, exclude_overlap)
+    inputs = ARMS if verify or boost else {}
+    if boost and verify:
+        inputs = {**ARMS, BOOST: Scope.BOOST_GLOBAL}
+    ids, documents, draws = _read(root, panels, recipient, target, inputs, exclude_overlap)
     change = draws["mean"] - draws["parent"]
-    quarter = -PARENT_WEIGHT * change
-    preserved = quarter.copy()
-    preserved[..., 4] = 0
-    preserved[..., 3] = preserved[..., 2]
-    zero = np.zeros_like(quarter)
-    values = {
-        "haall": {"quarter": quarter, "zero": zero},
-        "haglobal": {"quarter": quarter, "preserve": preserved, "zero": zero},
-        CONTRAST: {"preserve": preserved - quarter, "zero": zero},
-    }
+    zero = np.zeros_like(change)
+    if boost:
+        hold = draws["haglobal"] - draws["mean"]
+        linear = 3 * hold - 2 * (draws["haall"] - draws["mean"])
+        values = {BOOST: {"linear": linear, "hold": hold, "zero": zero}}
+    else:
+        quarter = -PARENT_WEIGHT * change
+        preserved = quarter.copy()
+        preserved[..., 4] = 0
+        preserved[..., 3] = preserved[..., 2]
+        values = {
+            "haall": {"quarter": quarter, "zero": zero},
+            "haglobal": {"quarter": quarter, "preserve": preserved, "zero": zero},
+            CONTRAST: {"preserve": preserved - quarter, "zero": zero},
+        }
+    arms = (BOOST,) if boost else tuple(ARMS)
     if verify:
-        for arm in ARMS:
+        for arm in arms:
             values[arm]["actual"] = draws[arm] - draws["mean"]
-        values[CONTRAST]["actual"] = draws["haglobal"] - draws["haall"]
+        if not boost:
+            values[CONTRAST]["actual"] = draws["haglobal"] - draws["haall"]
 
     joint, levels, outcomes = {}, {}, {}
-    for arm in ARMS:
+    for arm in arms:
         joint[arm] = {}
         for name, delta in values[arm].items():
             parent_ok = np.stack([_passes(v) for v in _domains(change + delta).values()])
@@ -226,6 +240,7 @@ def main():
     parser.add_argument("--recipient", choices=PILOTS, required=True)
     parser.add_argument("--target", type=int, choices=sorted({t for _, t in WINDOWS}), required=True)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--boost", action="store_true", help="Use measured haall and haglobal to forecast haboost")
     parser.add_argument("--exclude-overlap", nargs="?", const=PROJECT_OVERLAP, type=str.lower, metavar="HEX")
     args = parser.parse_args()
     result = compare(
@@ -234,6 +249,7 @@ def main():
         args.recipient,
         args.target,
         verify=args.verify,
+        boost=args.boost,
         exclude_overlap=args.exclude_overlap,
     )
     print(json.dumps(asdict(result), allow_nan=False))

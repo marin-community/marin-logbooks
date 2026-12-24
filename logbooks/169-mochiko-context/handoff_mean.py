@@ -10,6 +10,8 @@ r"""Score a four-save direct 262K mean shrunk toward its own 65K handoff.
 
 The handoff supplies 1/4 of the weights and each corrected save supplies 3/16.
 With --scope preserve-global, global Q/K/V/O alone retain the uniform mean.
+With --scope boost-global these projections move 1.5 times as far from
+the handoff as the uniform mean. Local projections retain the 1/4 blend.
 The combined model uses one native forward per history.
 """
 
@@ -38,6 +40,7 @@ from .temporal_mean import SAVES, TemporalMean, _finish, stream_groups
 from .temporal_mean import parse_args as parse_mean_args
 
 PARENT_WEIGHT = 0.25
+GLOBAL_BOOST = 1.5
 WINDOWS = {
     **{(size, 64): EARLY for size in PILOTS},
     **{(size, BUDGETS[size]): saves[-SAVES:] for size, saves in DIRECT_SAVES.items() if size != "d2048"},
@@ -48,6 +51,7 @@ WINDOWS = {
 class Scope(StrEnum):
     ALL = "all"
     PRESERVE_GLOBAL = "preserve-global"
+    BOOST_GLOBAL = "boost-global"
 
 
 def _check_lineage(parent: str, last: str, steps: list[int]) -> None:
@@ -67,6 +71,14 @@ def _check_lineage(parent: str, last: str, steps: list[int]) -> None:
 def _projections(model: Transformer):
     attn = model.stacked_blocks.stacked.attn
     return attn.w_q, attn.w_k, attn.w_v, attn.w_o
+
+
+@jax.jit
+def _mix_projection(parent: jax.Array, total: jax.Array, mask: jax.Array, displacement: float) -> jax.Array:
+    # Select FP32 sums before the single division and compute-precision cast.
+    local = PARENT_WEIGHT * SAVES * parent + (1 - PARENT_WEIGHT) * total
+    global_sum = (1 - displacement) * SAVES * parent + displacement * total
+    return _finish(jnp.where(mask, global_sum, local))
 
 
 @dataclass(frozen=True)
@@ -89,7 +101,7 @@ class HandoffMean:
         return (self.parent, *self.mean.sources)
 
     def metadata(self) -> dict:
-        """Bind both scopes to the ordered manifests and their default coefficients."""
+        """Bind the scope, ordered manifests and coefficients to the model identity."""
         identity = dict(
             parent_source=asdict(self.parent),
             temporal_sources=[asdict(s) for s in self.mean.sources],
@@ -100,6 +112,8 @@ class HandoffMean:
             accumulation_dtype="float32",
             compute_dtype=jnp.dtype(COMPUTE_POLICY.compute_dtype).name,
         )
+        if self.scope == Scope.BOOST_GLOBAL:
+            identity["global_displacement"] = GLOBAL_BOOST
         return dict(checkpoint=f"handoff_mean:{digest(identity)}", **identity)
 
     def _group(self, template: Transformer, mesh: jax.sharding.Mesh) -> Transformer:
@@ -109,14 +123,17 @@ class HandoffMean:
             raise ValueError(f"Expected authoritative FP32 weights at {self.parent.path}")
         # _combine divides both terms by SAVES. The handoff is a single checkpoint.
         mix = partial(_combine, coefficient=PARENT_WEIGHT * SAVES, strength=1 - PARENT_WEIGHT)
-        result = jax.tree.map(mix, parent, total)
-        if self.scope == Scope.PRESERVE_GLOBAL and template.stacked_blocks.stacked.attn.w_q is not None:
-            cfg = template.config
-            mask = _long_layer_schedule(cfg.num_layers, cfg.global_every)[:, None, None]
-            projections = jax.tree.map(
-                lambda x, y: jnp.where(mask, _finish(x), y), _projections(total), _projections(result)
-            )
-            result = eqx.tree_at(_projections, result, projections)
+        if self.scope == Scope.ALL or template.stacked_blocks.stacked.attn.w_q is None:
+            return jax.block_until_ready(jax.tree.map(mix, parent, total))
+        # Route only the four stacked attention matrices to the layer-aware mix.
+        # This tree holds functions, so each group still has only one output buffer.
+        functions = jax.tree.map(lambda _: mix, template)
+        cfg = template.config
+        mask = _long_layer_schedule(cfg.num_layers, cfg.global_every)[:, None, None]
+        displacement = GLOBAL_BOOST if self.scope == Scope.BOOST_GLOBAL else 1.0
+        project = partial(_mix_projection, mask=mask, displacement=displacement)
+        functions = eqx.tree_at(_projections, functions, replace_fn=lambda _: project)
+        result = jax.tree.map(lambda fn, p, s: fn(p, s), functions, parent, total)
         return jax.block_until_ready(result)
 
     def load(self, checkpoint: str, config: GrugModelConfig, mesh: jax.sharding.Mesh) -> Transformer:
@@ -128,7 +145,9 @@ def checkpoint_id(row: dict) -> str:
     """Verify manifests, physical save ownership, coefficients and scope offline."""
     mean = TemporalMean(tuple(Endpoint(**s) for s in row["temporal_sources"]))
     expected = HandoffMean(Endpoint(**row["parent_source"]), mean, Scope(row["scope"])).metadata()
-    if any(row.get(key) != value for key, value in expected.items()):
+    if any(row.get(key) != value for key, value in expected.items()) or row.get("global_displacement") != expected.get(
+        "global_displacement"
+    ):
         raise ValueError("Inconsistent handoff mean metadata")
     return expected["checkpoint"]
 

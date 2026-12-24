@@ -39,7 +39,7 @@ def _args(root, size, offsets, scope="all"):
 
 @pytest.mark.multidevice
 @pytest.mark.timeout(240)
-def test_sharded_handoff_blend_matches_corrected_fp64_reference_and_preserves_only_global_projections(tmp_path):
+def test_sharded_handoff_blend_matches_corrected_fp64_reference_and_changes_only_global_projections(tmp_path):
     args = parse_args(_args(tmp_path, "d2048", (64, 128, 256, 512)))
     # Layer 2 is periodic and layer 3 is also global because it is last.
     cfg = replace(small_model(), num_layers=3)
@@ -72,12 +72,20 @@ def test_sharded_handoff_blend_matches_corrected_fp64_reference_and_preserves_on
             for tensor in jax.tree.leaves(model.stacked_blocks.stacked.mlp.expert_mlp):
                 assert sum(s.data.nbytes for s in tensor.addressable_shards) == tensor.nbytes
             names = jax.tree.leaves(leaf_key_paths(model))
-            for name, actual, mixed, avg in zip(
-                names, jax.tree.leaves(model), jax.tree.leaves(expected), jax.tree.leaves(mean), strict=True
+            for name, actual, mixed, avg, initial in zip(
+                names,
+                jax.tree.leaves(model),
+                jax.tree.leaves(expected),
+                jax.tree.leaves(mean),
+                jax.tree.leaves(parent),
+                strict=True,
             ):
                 ref = mixed.copy()
-                if scope == Scope.PRESERVE_GLOBAL and name.startswith("stacked_blocks.stacked.attn.w_"):
-                    ref[1:] = avg[1:]
+                if name.startswith("stacked_blocks.stacked.attn.w_"):
+                    if scope == Scope.PRESERVE_GLOBAL:
+                        ref[1:] = avg[1:]
+                    elif scope == Scope.BOOST_GLOBAL:
+                        ref[1:] = 1.5 * avg[1:] - 0.5 * initial[1:]
                 assert actual.dtype == jnp.bfloat16
                 np.testing.assert_array_equal(actual, ref.astype(jnp.bfloat16), err_msg=name)
 
@@ -115,6 +123,20 @@ def test_handoff_source_manifests_include_original_segments_and_scope(size, offs
             checkpoint_id(changed)
     with pytest.raises(ValueError, match="expert orders"):
         replace(model, parent=replace(model.parent, placement="other"))
+
+
+def test_boost_manifest_binds_global_displacement_and_distinguishes_scope():
+    args = parse_args(_args("root", "d768", (8, 16, 32, 64), "boost-global"))
+    mean = TemporalMean(tuple(Endpoint(p, f"hash{i}", "master_params") for i, p in enumerate(args.source_paths)))
+    model = HandoffMean(Endpoint(args.parent_checkpoint, "pinned", "master_params"), mean, args.scope)
+    row = model.metadata()
+    preserved = replace(model, scope=Scope.PRESERVE_GLOBAL).metadata()
+    assert checkpoint_id(row) != checkpoint_id(preserved)
+    assert row["global_displacement"] == 1.5
+    assert "global_displacement" not in preserved
+    for changed in (dict(row, global_displacement=1.0), dict(row, scope="preserve-global")):
+        with pytest.raises(ValueError, match="Inconsistent"):
+            checkpoint_id(changed)
 
 
 def test_rejects_cross_branch_handoff_wrong_windows_and_additional_corrections():
