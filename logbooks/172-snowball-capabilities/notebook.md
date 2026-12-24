@@ -849,3 +849,46 @@ In the [test with verified results](#2026-12-24-can-snowball-use-an-answer-it-do
 Use [another 96 questions](../../experiments/post_training/capabilities172/choice_wording.py) with new facts. Keep the single-turn problem, answer, field name and both layouts fixed. Change just the placeholder from `<owner>` to `<value>` or `<confirmed value>`. No example or verified result is supplied. Count all four decisions for each source and individual uses of a label in an otherwise correct reply. The primary comparison is `<confirmed value>` against `<owner>` in 32 new office problems for eastern Switch. Check selection, routing and Retain as controls. Look for a paired improvement and count regressions individually. A gain here would qualify the interpretation of the earlier single-turn contrast.
 
 Use the same generation settings as the result test. Run `choice_wording` with the endpoint, receipt and a fresh directory through `--mode preview`, then `collect` and `report`. The 1,152 responses cover all three phrasings on the same questions.
+
+## 2026-12-24 Changing layouts in training eliminated the stale layout but introduced other errors
+
+Both Switch runs stopped reusing an old layout when the owner requested a change. Neither improved the [primary measure](2026-12-23.md#2026-12-23-can-the-model-learn-when-to-abandon-an-old-output-format) over Retain. The two Switch runs used the same prompt schedule, initial checkpoint and seed. Transfer to long instructions varied substantially.
+
+### The result the user would receive
+
+On [96 held-out problems](../../experiments/post_training/capabilities172/carry_format.py), supply a provisional answer in one of two layouts. The user confirms or revises a decision. Count the problem only if all four combinations of decision and initial layout produce the correct final choice, result, ticket and layout. Each column for a given instruction has 96 possible successes. Cost covers all 1,152 replies.
+
+| Policy | Change layout | Repeat layout | Leave layout implicit | Response tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 77 | 83 | 88 | 1,277,973 |
+| Format | 34 | 78 | 81 | 417,325 |
+| Retain | **84** | **91** | 86 | 418,639 |
+| Switch in Reno | 81 | 89 | 88 | 367,120 |
+| Switch in East | 76 | 83 | 84 | 369,561 |
+
+For changing the layout, Reno gained eight cases and lost 11 against Retain (−3.1 percentage points, paired 95% interval −11.5 to +5.2). East gained seven and lost 15 (−8.3 points, −17.7 to +1.0). East also lost ground on repeating the same layout (two gains, ten losses, −8.3 points, −14.6 to −2.1). The implicit request changed little (eight gains, ten losses, −2.1 points, −10.4 to +6.2).
+
+Inspect the **384 individual change requests** per policy. Retain got 369 exactly right and used the old layout eight times with all values right. Both Switch policies used the old layout zero times. Reno got 366 right. Of the 18 misses, 15 contained a wrong result, one a wrong choice and two malformed output. East got 359 right. It had 16 wrong results with the correct owner and ticket, three wrong choices and six malformed outputs. All 16 incorrect results matched neither legal choice. The [follow-up](#2026-12-24-can-snowball-use-an-answer-it-does-not-have-to-compute) checks whether supplying verified results recovers these errors on fresh problems.
+
+### Other work the model can still do
+
+These are mean counts of successes per pass at the exported step 25. Run the [main panels](../../experiments/post_training/capabilities172/transfer_eval.py) twice and the long panel three additional times. Preserve whole cases and all repeated answers when [resampling within domain](../../experiments/post_training/capabilities172/replication.py). The intervals describe case uncertainty conditional on these policies. Two runs with a shared seed cannot quantify variation across independent training seeds.
+
+| Policy | Long triples /192 | Reviewer /160 | Strict Python /40 | Other edits /120 | IFEval strict /538 | GSM8K number /256 | Response tokens for two main passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 101.2 | 32 | 36.5 | 120 | 416 | 244 | 5,739,442 |
+| Format | 164.0 | 131.5 | 23 | 118 | 459 | 240.5 | 2,339,067 |
+| Retain | 146.6 | 17.5 | 3.5 | 116.5 | 458.5 | 244 | 2,322,107 |
+| Switch in Reno | 128.8 | 7.5 | 40 | 118 | 465 | 243 | 2,101,424 |
+| Switch in East | 145.8 | 8 | 35 | 116.5 | 460 | 239.5 | 2,255,549 |
+
+* On long triples East finished close to Retain (−0.4 points, −5.0 to +3.6), ahead of Reno (+8.9, +4.8 to +13.0) and behind Format (−9.5, −13.6 to −5.3). The [timing comparison](#2026-12-24-the-eastern-repeat-of-switch-recovered-the-long-instruction-scores) establishes a large difference in run duration. It cannot assign the score difference to placement.
+* The reviewer weakness repeated. East got nine and seven cases right on its two passes. The gap from Format was −77.2 points (−81.9 to −71.9). East and Reno differed by only +0.3 points (−2.8 to +3.1).
+* Strict Python improved by 78.8 points over Retain (+68.8 to +87.5). Removing a stray closing fence from the saved answers recovered all 35 and 38 Retain misses and all five East misses on each pass. Keep the strict scores above. The extra check gives no evidence that Switch learned more Python.
+* The released model still matched or exceeded both Switch runs on the single-number math question and the 120 other edits. Keep the release as the general baseline. Use Format for the next comparison on file editing because it preserves the reviewer skill.
+
+### Evidence
+
+The [training source](https://github.com/marin-community/marin-logbooks/tree/4092b2cead76bd990e76596d68eff23ab62c08aa/experiments/post_training/capabilities172) and the [separate conversion](https://github.com/marin-community/marin-logbooks/blob/dca503e1c24ac9cf40792432a0adf9a381c9ab2a/vendor/skyrl/cloud/iris/export_hf_checkpoint.py) produced the [recovered policy](#recovery-of-the-eastern-policy). The original training job remained incomplete. Step 24 remains the last complete evaluation inside training.
+
+The main server `ih172-switcheast-v1` used `6e683aa6f88207a117728c8b06e41cf1e7f0dd34`. The replacement probe server `ih172-switcheast-probes-v2` used `9b3d42175322818d8829d50f475d12ceff2bd206`. The previous probe server lost both allocations before collecting replies. Both active endpoints restarted automatically. Verified the 5,226 main replies and 3,707 probe replies already saved before resuming. All model calls used the conversion receipt. Reproduce with `serve_transfer.sh` and the main and carry panels above. In [owner_results.py](../../experiments/post_training/capabilities172/owner_results.py), `error` separates wrong results from stale layouts. The private manifest covers 36,868 first answers and 1,024 derived grading records in 64 files. Its SHA-256 is `9619a97ad22394ad6e85dc1b4642ab3ac2c75ef2d406b75da4b5bdfadd2089d0`.
