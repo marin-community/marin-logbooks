@@ -1581,3 +1581,24 @@ The [timing check](../../experiments/post_training/capabilities172/archive_clock
 Saving began at 13:53:10 UTC. At 13:54:33 Ray reported 1,710.18 of 1,800 GB in use on the head node and killed a worker for memory pressure. The later RPC errors followed that event. The coordinator, child and native attempt all failed. Both training batches had 128 groups of four, no masks, and 850,089 generated training tokens in total. The archive has 2,048 training replies including prefetched work. Exactly 1,024 matched the consumed groups. Steps 0 and 1 each have all 144 evaluation replies. Step 2 has neither evaluation replies nor a native metrics row. There is no verified export or final score. Exclude this run from model comparisons.
 
 Return to the earlier 32 policy GPUs with the optimizer on device and eight generation GPUs. Keep synchronous grouped writes. Require a fresh two-update smoke with a verified export before training the full 25-update control. The [Reno names](../../experiments/post_training/capabilities172/materialize.py) keep the old artifacts separate. Local checks confirmed the same 4,096 tasks, data order, trainer seed and SkyRL recipe as their original 40-GPU counterparts. Compare Format with a half learning rate under this same placement. Measure the delay across the entire run before recommending the change elsewhere.
+
+## 2026-12-24 Does finishing twice predict what Snowball will finish next time?
+
+**All 24 trained policies scored above the release on a separate 4,096-token pass through the 400 IFEval prompts that the release had finished twice.** On this pass the release itself failed to finish 19 of those prompts. A model can gain ground here by finishing on time even if it makes more errors when both answers are complete.
+
+The [earlier comparison](2026-12-23.md#which-gains-survive-when-both-checkpoints-finish) described what happened when all four answers in the comparison ended normally. That selects prompts using the same decodes that determine the scores. To check what happens on *another pass*, use only the first two release decodes to group the prompts. Then set both aside. Score separate saved replies from each model at 4,096 and 7,168 generated tokens. Give zero credit to every unfinished answer. Prompt content, first-answer grading and the 538 eligible prompts stay fixed.
+
+| Number of earlier normal stops | Prompts | Release at 4,096 | Format at 4,096 | Format repeat at 4,096 | Release at 7,168 | Format at 7,168 | Format repeat at 7,168 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| None | 53 | 9 | 24 | 23 | 18 | 30 | 32 |
+| One | 85 | 49 | 67 | 70 | 57 | 68 | 70 |
+| Two | 400 | 349 | 361 | 363 | 358 | 365 | 358 |
+| Total | 538 | 407 | 452 | 456 | 433 | 463 | 460 |
+
+For the 400 prompts at 4,096, Format gained 31 and lost 19 (+3.0 percentage points, paired 95% interval −0.25 to +6.25). The separate Format training seed gained 32 and lost 18 (+3.5 points, +0.25 to +7.0). Format generated 224,911 tokens versus 603,272 for the release. Of the 381 prompts where both finished, Format lost four net. Its gain of 16 on the rest brought the total to +12.
+
+Across the 24 trained policies the net gain on these 400 prompts ranged from four to 22. Restricting each comparison to prompts where both actually finished, 18 policies lost ground, one tied and five gained. At 7,168 tokens, 17 of 24 scored above the release across all 400 and every policy lost ground on the subset where both finished, by two to 20 answers. Format scored 365 against the release’s 358 at this limit (25 gains, 18 losses, +1.75 points, −1.25 to +5.0). It lost eight net across the 380 where both finished and gained 15 elsewhere.
+
+Use the unconditional score to measure what users get within budget. Keep reporting which gains come from completing a response and which come from following the instruction more often when both finish. Neither conditioning rule isolates a causal effect. Selecting on earlier completion alone does not make a set immune to timeouts. This is a retrospective analysis of existing decodes. The intervals resample whole prompts within instruction-count strata. They leave out variation across decodes and training runs, and the policies share prompts and often training data.
+
+Reproduce with [prior_completion.py](../../experiments/post_training/capabilities172/prior_completion.py). Supply the pinned IFEval JSONL, `--release FIRST SECOND NEW` for the two initial release directories and the separate mechanisms directory, then `--policy NAME RECEIPT NEW` for each checkpoint. The 16 initial policies are joined by Switch, Crewroom, Poolroom, the Format repeat, the eastern Switch repeat, Line, File and Varied. Each record is checked against its request, serving endpoint, model and budget. No new inference entered this analysis.
