@@ -2279,3 +2279,16 @@ A 4,096-byte limit on boundary compensation retains 152 / 186 documents and chan
 **Staged 262K.** Predicting the 256 mean by applying the direct change from 128 gives .471824 full / .017398 G64 vs .471630 / .017360 measured on 159. On 192 the result is .460431 / .014276. Using 256 as the new origin predicts .469187 / .018581 and .458927 / .015183 at 1,833. Forecast hashes start `a3dbf2351a145326` and `085898cff304c5c8`. On MRCR the staged mean reaches 1.039267 at 256. The extra .000060 improvement in answer BPB over 128 has interval [−.000053,+.000175].
 
 **Cap comparison.** The earlier tool-call run on the staged parent used the old 5,632 floor and .113 slope. The paired validator rejected it. Rescore that exact parent with the original `agent_score --size d2048 --stage ctx65k --qk 1.48 --log-scale 16384 .20 1 --conditions 4k 16k 65k --batch-tokens 32768`. Hold position scaling fixed on both sides of the implementation check. Preserve the old result separately.
+
+### 2026-12-24 18:10 UTC - Repeating the D1024 speedup
+
+The first independent shuffle (262145) with [one cut every seven updates](https://github.com/marin-community/marin-logbooks/blob/be0a2248df7b87e5d6835898735786ba65488277/logbooks/169-mochiko-context/notebook.md) passes the short, full and gain limits on both panels. Full training through 254 took 2,689.199 s and 11.699 H100 hours. The cut schedule took 2,535.451 s and 11.025 H100 hours, a 1.061× elapsed ratio vs 1.091× forecast. These ratios compare just the 262K leg. They do not charge the search that chose the schedule.
+
+| Documents | Forecast full / gain change | Measured | Both sources pass in paired draws |
+| --- | ---: | ---: | ---: |
+| 159 | +.000204 / −.000140 | +.000248 / −.000172 | 70.2% |
+| 192 | +.000156 / −.000070 | +.000205 / −.000008 | 96.1% |
+
+**Tool predictions.** At D2048 step 1,024, gain on argument bytes is .008293 vs .008198 predicted from the first three means. Full BPB is .098114 vs .098525 predicted. Maximum error over three metrics is .000411 vs .000336 for holding and .000239 for code transfer. The measured change in gain from the parent is +.000376 [.000070,.000541]. Both losses improve.
+
+Refitting on 256, 512 and 1,024 predicts .106381 / .098020 / .008361 smaller cap, larger cap and gain at 1,833. Transferring code gains outright predicts .008891, scaled .008559. Hold .008293. SHA-256 `cdacc51ede8c2b115a1f620fa51f8e6d82b14242b57149e3b3ab63ed10ca84a7`.
