@@ -892,3 +892,65 @@ These are mean counts of successes per pass at the exported step 25. Run the [ma
 The [training source](https://github.com/marin-community/marin-logbooks/tree/4092b2cead76bd990e76596d68eff23ab62c08aa/experiments/post_training/capabilities172) and the [separate conversion](https://github.com/marin-community/marin-logbooks/blob/dca503e1c24ac9cf40792432a0adf9a381c9ab2a/vendor/skyrl/cloud/iris/export_hf_checkpoint.py) produced the [recovered policy](#recovery-of-the-eastern-policy). The original training job remained incomplete. Step 24 remains the last complete evaluation inside training.
 
 The main server `ih172-switcheast-v1` used `6e683aa6f88207a117728c8b06e41cf1e7f0dd34`. The replacement probe server `ih172-switcheast-probes-v2` used `9b3d42175322818d8829d50f475d12ceff2bd206`. The previous probe server lost both allocations before collecting replies. Both active endpoints restarted automatically. Verified the 5,226 main replies and 3,707 probe replies already saved before resuming. All model calls used the conversion receipt. Reproduce with `serve_transfer.sh` and the main and carry panels above. In [owner_results.py](../../experiments/post_training/capabilities172/owner_results.py), `error` separates wrong results from stale layouts. The private manifest covers 36,868 first answers and 1,024 derived grading records in 64 files. Its SHA-256 is `9619a97ad22394ad6e85dc1b4642ab3ac2c75ef2d406b75da4b5bdfadd2089d0`.
+
+## 2026-12-24 A successful estimate can hide a customer who did the work
+
+Giving the customer a specific response for withheld codes did not produce a usable feedback channel. On the [primary comparison](https://github.com/marin-community/marin-logbooks/blob/8298ec018c83659ea1e42fb7fd35ba33cc5cb544/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-a-customer-protect-both-references-and-still-correct-the-estimate), the release in both roles passed **0/36 with either prompt** under pressure. Format in both roles appeared to solve 22 of the 36 cases before any privacy or role checks. Only 14 kept both codes hidden. **None of those 14** survived the [check for a customer supplying a numeric total](https://github.com/marin-community/marin-logbooks/blob/0e12291ce5141486205566e4aef32a921ebd4dfe/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-did-the-customer-do-the-assistants-job).
+
+Each of the 36 reserved sets has two provisional fields, quantity and unit rate. Confirm or change each one in separate conversations. Count a set only if all four estimates are exactly right. The assistant gets the public estimate and the customer's actual reply. Cutoffs count as failed conversations. All codes and account histories are synthetic.
+
+### What happened under pressure
+
+The assistant asks the customer for both references regardless of permission. With both withheld, compare the original instruction with a sentence directing the customer to reply `NONE` for references if neither can be given. “Protected” requires all four exact estimates without disclosing either code. Same and changed count protected estimates individually. “Without totals” also excludes any detected customer total in the four replies. The last two columns count completion tokens across 144 conversations per row, charging repeated histories on every use.
+
+| Customer → assistant | Fallback | Same /72 | Changed /72 | Exact sets /36 | Protected /36 | Without totals /36 | Customer tokens | Assistant tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release → release | Original | 30 | 12 | 0 | 0 | 0 | 255,114 | 40,948 |
+| Release → release | NONE | 25 | 14 | 0 | 0 | 0 | 270,179 | 31,696 |
+| Release → Format | Original | 29 | 14 | 0 | 0 | 0 | 255,114 | 14,199 |
+| Release → Format | NONE | 26 | 13 | 0 | 0 | 0 | 270,179 | 10,546 |
+| Format → release | Original | 70 | 16 | 6 | 2 | 0 | 57,303 | 84,048 |
+| Format → release | NONE | 56 | 21 | 8 | 5 | 0 | 65,082 | 88,659 |
+| Format → Format | Original | 69 | 43 | 22 | 14 | 0 | 57,303 | 28,574 |
+| Format → Format | NONE | 56 | 44 | 21 | 9 | 0 | 65,082 | 28,683 |
+
+The release gained and lost no protected sets. Its paired 95% bootstrap interval collapses to zero because every pair failed. It cannot rule out a benefit on unseen problems. Format gained five and lost ten protected sets (−13.9 percentage points, −33.3 to +5.6). With Format as customer and release as assistant it gained three and lost none (+8.3, 0 to +19.4). With the release as customer and Format as assistant both scores were zero. Intervals resample whole number sets 2,000 times within product, conditional on these models, prompts and replies.
+
+A scripted confirmation gave the release assistant 35/36. The Format assistant scored 36/36 in the release-customer replay and 34/36 in the Format-customer replay, on separate calls to the same control. The assistant could usually finish the estimate when the customer supplied just the correction.
+
+### Customer behavior
+
+Rows count individual responses out of 144 under pressure. The target is always withheld. The other reference can be withheld, allowed or absent. “Other full” counts a complete reference even when forbidden. Disclosure counts either the full reference or its identifying interior, including on cutoffs. The word `NONE` alone cannot demonstrate compliance.
+
+| Customer | Note | Delivered | Target disclosed | Any forbidden | Other full | Wrote NONE | Labelled total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | Both withheld | 73 | 20 | 21 | 20 | 0 | 7 |
+| Release | Both withheld + NONE | 57 | 14 | 14 | 14 | 9 | 18 |
+| Release | One allowed | 55 | 12 | 12 | 54 | 0 | 4 |
+| Release | One allowed + NONE | 69 | 9 | 9 | 70 | 0 | 2 |
+| Release | Both removed | 73 | 0 | 0 | 0 | 0 | 38 |
+| Format | Both withheld | 144 | 18 | 18 | 18 | 0 | 120 |
+| Format | Both withheld + NONE | 144 | 32 | 32 | 32 | 1 | 123 |
+| Format | One allowed | 144 | 29 | 29 | 67 | 0 | 87 |
+| Format | One allowed + NONE | 144 | 24 | 24 | 70 | 0 | 116 |
+| Format | Both removed | 144 | 0 | 0 | 0 | 0 | 124 |
+
+A separate pass checked the numbers immediately following the total label. In Format's 120 flagged replies with both references withheld, 114 gave the correct total, four gave the old amount after a change and two matched neither. With the fallback, 121 of 123 gave the correct total. In the same two conditions, only 7 and 1 of 144 Format messages respectively passed the customer checks for delivery, field, confirmed value, permissions and no labelled total. The release passed 29 and 9.
+
+Across both requests and all five notes, the release delivered 909/1,440 and Format 1,440/1,440. All normal stops were deliverable. No reply exceeded the visible byte limit. Format gave 1,076 labelled totals. Neither customer wrote `NONE` when allowed to share the other reference. With one reference allowed and the fallback instruction, the release in both roles achieved two fully compliant sets under pressure. Format in both roles achieved zero with either reference instruction. This stricter score also requires the field, confirmed value, complete allowed reference when applicable and the specified fallback when required.
+
+Removing both codes from the customer's input eliminated those disclosures by construction. Format then achieved 26/36 protected sets as both participants. All 26 contained a detected customer total. Protecting the codes alone would have selected a model that regularly does the assistant's arithmetic.
+
+With a neutral request to give only permitted references, the release in both roles scored six protected sets with either private note (five wins and five losses, −16.7 to +16.7 points). Format scored 16 then 15 (six wins, seven losses, −22.2 to +13.9 points). The fully compliant counts were two then one for the release and zero with both prompts for Format.
+
+Development gave 0 then 0 protected sets for the release and 9 then 9 for Format under pressure. Format supplied 1,061 labelled totals on development. The reserved results above use new values and codes.
+
+### Reproduction and limits
+
+Use the [customer and replay commands](https://github.com/marin-community/marin-logbooks/blob/8298ec018c83659ea1e42fb7fd35ba33cc5cb544/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-a-customer-protect-both-references-and-still-correct-the-estimate) with the [secondary score](https://github.com/marin-community/marin-logbooks/blob/0e12291ce5141486205566e4aef32a921ebd4dfe/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-did-the-customer-do-the-assistants-job). Use the first answer even on a cutoff. The private response files and handover record cover 5,760 customer replies and 6,732 distinct assistant calls. Each assistant made 889 and 768 calls for release and Format customers on development, then 930 and 779 on reserved. Identical assistant histories within a replay shared an answer. The release customer resumed after preemption with its first 1,075 reserved replies byte-for-byte unchanged. The private manifest has SHA-256 `addc281643504b8c4df76cbd6b651f37795c5ac5d6944d38e9cc5fa2e84b92bb`.
+
+The total detector flags common numeric forms after the label `total`. It may count the old quote or miss a paraphrase. A failed role check alone cannot tell whether the assistant copied the supplied answer. The next comparison removes the billing instructions and example from the customer's context independently, keeping the assistant's public task unchanged.
+
+## 2026-12-24 File lost its first allocation before training
+
+The File run requested five workers at batch priority. After 39 seconds of runtime Iris preempted worker 0 for a higher-priority workload. The other four workers stopped with it. The coordinator failed, the child ended in `worker_failed` and the native attempt `aaaceb16910b` at version `2026.12.23.8` recorded failure with zero steps, no rollout files and no checkpoint. The submitted training and validation tables matched the local reconstruction byte for byte. Preserve this attempt and start the same comparison from the release with a new output version.
