@@ -362,3 +362,22 @@ The gain limit of −.000500 is barely met on 79. Its paired interval is [−.00
 | --- | --- | --- |
 | `s3://marin-us-east-02a/marin/experiments/cg169/corpus/fresh65-7ebabde0.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Ffresh65-7ebabde0.jsonl.gz)) | `7ebabde074f5e2570af09c6dce996212de6e7ccd0b8b1feb24e9a434b0fe603f` | `a1d95eb8485bbd8437bb4033a9596b14893b706d71de7c2ac79dba96b171ea0d` |
 | `s3://marin-us-east-02a/marin/experiments/cg169/corpus/fresh262-0fcffc4b.jsonl.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fcg169%2Fcorpus%2Ffresh262-0fcffc4b.jsonl.gz)) | `0fcffc4b54d056332abbf236fec425e372844ae25dfecacfdf3f3ba1572d9a46` | `33f707344ece77ee4ad7d06e8e8e34de9fb583468ad3c8be08cf5f2519d082d8` |
+
+### 2026-12-24 03:36 UTC - Predict the effect of averaging at a scaled training budget
+
+The earlier 65K improvements from averaging the last four saves motivate a transfer test at similar fractions of training. Match endpoints first and measure the cost of a stale average separately. The four saves lag the endpoint by 53%, 38%, 19% and 7.5% on average in the first window at each successive size. The latter two widths share 256-update spacing. Temporal averaging adds checkpoint reads and FP32 addition but uses no extra training updates or model passes at inference.
+
+For each window use [temporal_mean](https://github.com/marin-community/marin-logbooks/blob/d5daec8bfc55831af8d29ee79ff8603c83fa8434/logbooks/169-mochiko-context/temporal_mean.py), `--stage ctx65k --steps` with the absolute steps from the table, `--checkpoint` set to the last, and `--qk 1.48 --log-scale 16384 .20 1`. Use native 4K and full scores on 79 and 238. D768 is a calibration run already launched. The development d1024 mean is known. Reserve the four d1536 and d2048 means for prospective tests.
+
+| Width | Direct updates | Absolute saves | Donor |
+| --- | --- | --- | --- |
+| d768 | 32, 64, 128, 256 | 11452 11484 11548 11676 | — |
+| d1024 | 256, 384, 512, 768 | 30808 30936 31064 31320 | d768 256 |
+| d1536 | 1280, 1536, 1792, 2048 | 92047 92303 92559 92815 | d1024 768 |
+| d1536 | 1792, 2048, 2304, 2560 | 92559 92815 93071 93327 | d1024 768 |
+| d2048 | 4352, 4608, 4864, 5120 | 225140 225396 225652 225908 | d1536 2048 |
+| d2048 | 5376, 5632, 5888, 6144 | 226164 226420 226676 226932 | d1536 2560 |
+
+Use `mean_transfer --recipient d1536 --target 2048` with the usual three 65K panels, repeat per row, add `--verify` to reveal the mean. The target is the score change of averaged weights relative to the final save. Start with the difference between the average of four individual scores and the last score. Add the earlier width's difference between scoring the averaged weights and averaging the scores. Compare maximum absolute error over 4K/full/G4 against each of zero, the local difference alone and transferring the entire treatment change. This conditions on scoring all four recipient saves. Report separately whether the mean at 5120 passes the .0005 three-way limit against the raw d2048 model at 6144. Seven synthetic tests passed.
+
+One d768 u32 code evaluation at 8× on shuffle 65538 failed during client authentication. Iris and the output store showed no job or score under that ID. A new submission after renewal succeeded.
