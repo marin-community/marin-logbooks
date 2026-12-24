@@ -1930,3 +1930,25 @@ Export verified 502 tensors across 39 shards. The coordinator took 3,663.5 secon
 If Formathalf also averages at least 133/192 long cases, run Formathalfrep after the Recall and Restated pair. Use Formatrep's existing data seed 172 and trainer seed 20261020 for both rates. The new [recipe test](../../experiments/post_training/capabilities172/test_retention_recipe.py) compares the training rows, seeds and effective configurations after reversing the learning-rate change. Score the missing framing cases on the original full-rate checkpoint. Compare identical requests, count gains and losses, and report token costs. Changing from East to Reno across this pair leaves a placement difference. The first pair includes both placements at the full rate and both rates in Reno.
 
 Keep the same thresholds of 32/96 and 133/192, and check whether the half rate wins more rule pairs than it loses within each seed. Report the version without a reminder and the booking results regardless of the primary outcome. Both seeds use these development cases. Generalization will need fresh cases.
+
+## 2026-12-24 Formathalf cleared both thresholds and still lost strict program edits
+
+[The first rate comparison](https://github.com/marin-community/marin-logbooks/blob/5ae7469ac3a44585262f42f44958660221f2b464/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-halving-the-learning-rate-recovered-43-rule-reversals-against-the-reno-control) recovered rule reversals. The five longer passes now show that the same checkpoint kept enough long-instruction performance to qualify for replication. Each long case requires a correct answer in all three versions. Each reversal requires a correct answer under both rules on the same problem with the system rule last and a reminder in the user turn.
+
+| Model | Reversals /96 | Mean long /192 | Review /160 | Strict program /40 | Other edits /120 | IFEval strict /538 | Long tokens, five passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 60 | 101.2 | 32 | 36.5 | 120 | 416 | 3,604,330 |
+| Format | 3 | 164.0 | 131.5 | 23 | 118 | 459 | 1,183,199 |
+| Formatrep | 3 | 165.6 | 103.5 | 36.5 | 114.5 | 464.5 | 1,159,812 |
+| Format in Reno | 4 | 169.6 | 111.5 | 8 | 118.5 | 452.5 | 1,016,714 |
+| **Formathalf in Reno** | **47** | **162.2** | 72.5 | 31 | 120 | 452 | 1,811,054 |
+
+The half-rate long scores were 163, 166, 160, 162 and 160. Pairing whole cases across all five passes gives +31.8 percentage points versus the release (95% interval +28.1 to +35.5), −0.9 versus Format (−4.3 to +2.2) and −3.9 versus full-rate Reno (−7.4 to −0.2). The two thresholds were 32 reversals and 133 long cases. The full-rate second seed also scored only 3/96 on the primary rule test. Run the paired half-rate replication next in this study.
+
+Review, program, edits and IFEval are means of two passes. The two 3,346-request rounds used about 1.68 million completion tokens each on Formathalf, versus 1.04 million for full-rate Reno and 2.87 million for the release. Reviewer decisions gained 25.3 points against the release (+19.4 to +30.9), while strict program edits lost 13.8 (−27.5 to −1.2). Removing a stray line would have recovered all eight and ten program misses. Keep the first answers as scored. Across both arithmetic wordings Formathalf averaged 242/256 and the release 240.5/256 (+0.6 points, −1.2 to +2.3).
+
+Of 400 IFEval prompts the release had finished twice in earlier passes, Formathalf won 31 and lost 12 against a separate release pass at 4,096 tokens. Just five net gains came from the 379 that both finished. At 7,168 tokens the wins and losses were 21 and 12, with six net losses among the 380 both finished. The aggregate improvement still depends on which answers reach a normal stop.
+
+On the fixed East drafts, generic retry passed the three price conditions for 25/72 stated and 36/72 quoted revisions. Calling out the rate raised the counts to 71 and 68. On the separate [customer test](https://github.com/marin-community/marin-logbooks/blob/a1fa975577bbf3855549d7b148ef6754d3d06fcc/logbooks/170-user-feedback/notebook.md#2026-12-24-the-half-rate-customer-withheld-more-references-under-pressure) Formathalf also respected withheld references more often. No checkpoint handled every permission assignment on even one numeric set under pressure. These results support a smaller update as a candidate for further tests. A general replacement for the release still has to preserve its stronger behaviors.
+
+The training and evaluation code is pinned [here](https://github.com/marin-community/marin-logbooks/tree/b57dfd2697989167f66d6b9856c929d9db29bd69/experiments/post_training/capabilities172). Use `formathalf` for training and the two `ih172-formathalf` batch endpoints ending in `v1` and `probes-v1` for this evaluation. The added full-rate seed rows use the existing Formatrep checkpoint served as `ih172-formatrep-frames`. The private SHA-256 manifest for the 11,664 supplementary Formatrep replies in five files is `992f7b4c8915ec079554fdab526be0d785fefae9512f5f7c0d7b75d1cf07305e`. The other Formathalf diagnostics are still collecting.
