@@ -6,7 +6,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import wraps
 
@@ -16,6 +16,7 @@ import jax.numpy as jnp
 from jax.sharding import PartitionSpec as P
 from jax.sharding import get_abstract_mesh, reshard
 from levanter.grug.attention import AttentionMask, fa4_cute_segment_bounds
+from levanter.grug.grug_moe import MOE_DROPPED_ASSIGNMENTS_METRIC
 
 from experiments.grug.moe_hero_ep import model as grug
 
@@ -23,7 +24,7 @@ from .cue_attention import cue_loss
 from .cue_targets import CueBatch, sample_cues
 from .history_view import HISTORY_LAYERS
 
-CUE_AUDIT = "cg169-d1024-262k-x16-8-direct65-inherit-cue-audit-82e6ca25"
+CUE_AUDIT = "cg169-d1024-262k-x16-8-direct65-inherit-cue-audit-d5a10468"
 CUE_PILOTS = {
     ("d1024", "aligned"): "cg169-d1024-262k-x16-64-direct65-inherit-cue-aligned-57db8f71",
     ("d1024", "shifted"): "cg169-d1024-262k-x16-64-direct65-inherit-cue-shifted-0461ae52",
@@ -95,7 +96,10 @@ class CueTraining:
     count: int = 128
     guard: int = 65_536
     negatives: int = 31
-    strength: float = 2.0
+    strength: float = field(init=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "strength", 0.0 if self.mode == Cue.AUDIT else 2.0)
 
     @classmethod
     def for_model(cls, size: str, mode: Cue, config: grug.GrugModelConfig):
@@ -164,8 +168,7 @@ class CueTraining:
             raise RuntimeError("Cue training requires the attention worker")
         total = stack.consume()
         loss = total.pop("loss")
-        strength = 0.0 if self.mode == Cue.AUDIT else self.strength
-        return reshard(loss * strength, P()), total
+        return reshard(loss * self.strength, P()), total
 
     @contextmanager
     def patch(self) -> Iterator[None]:
@@ -217,6 +220,9 @@ class CueTraining:
             current = _STACK.set(_Terms())
             try:
                 value, metrics = native_loss(rule.apply(self, sample), token_ids, loss_weight, mask=mask, **kwargs)
+                # Offline summaries keep only the last batch. Log the largest layer overflow
+                # each step so zero certifies the whole batch without risking an int32 sum.
+                diagnostics["cue_max_drops"] = reshard(jnp.max(metrics[MOE_DROPPED_ASSIGNMENTS_METRIC]), P())
                 return value, {**metrics, **{f"train/aux/{k}": v for k, v in diagnostics.items()}}
             finally:
                 _STACK.reset(current)

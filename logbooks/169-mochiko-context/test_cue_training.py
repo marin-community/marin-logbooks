@@ -14,6 +14,7 @@ from jax.sharding import NamedSharding
 from jax.sharding import PartitionSpec as P
 from levanter.data.text.examples import GrugLmExample
 from levanter.grug.attention import AttentionMask
+from levanter.grug.grug_moe import MOE_DROPPED_ASSIGNMENTS_METRIC
 from levanter.grug.sharding import compact_grug_mesh
 from levanter.testing.devices import use_cpu_devices
 
@@ -88,6 +89,7 @@ def test_native_loss_and_gradients_when_cues_are_audited_or_absent():
                 np.testing.assert_array_equal(no_cues, empty_ref)
                 assert unused["train/aux/cue_count"] == 0 and unused["train/aux_loss"] == 0
                 np.testing.assert_array_equal(scores["train/cross_entropy_loss"], reference["train/cross_entropy_loss"])
+                assert scores["train/aux/cue_max_drops"] == np.max(reference[MOE_DROPPED_ASSIGNMENTS_METRIC])
                 assert scores["train/aux/cue_count"] == scores["train/aux/cue_matches"] == 1
                 assert scores["train/aux/cue_shifted_matches"] == 0
                 q = np.asarray(grad.stacked_blocks.stacked.attn.w_q)
