@@ -1,6 +1,8 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import hashlib
+
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -35,6 +37,9 @@ def test_actual_exposure_excludes_transitions_and_distinguishes_preexisting_over
     assert result["candidate"]["repeated_rows"] == 0
     assert result["candidate"]["overlap"] == {"code": 1, "agent": 1}
     assert result["added_overlap"] == {"agent": 1}
+    assert set(result["candidate"]["overlap_hashes"]) - set(result["control"]["overlap_hashes"]) == {
+        hashlib.sha256(b"new").hexdigest()
+    }
 
 
 def test_extended_exposure_counts_predictors_with_enough_same_document_history():

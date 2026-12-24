@@ -9,8 +9,9 @@ same --qk and --log-scale as the single-checkpoint evaluation. This probe
 uses existing decaying-rate runs, so it differs from Constant-Last4.
 
 For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
-direct65 pilot, the fixed 65K boundary control, a delayed switch or the staged
-d2048 trajectory. For a delayed switch, supply either the four saves in
+direct65 pilot, the fixed 65K boundary control, the long pool, a delayed
+switch or the staged d2048 trajectory. The long pool uses the direct parent
+plus 8, 16, 32 and 64 updates. For a delayed switch, supply either the four saves in
 the 262K phase or the three matched 65K saves through the handoff followed
 by the final 262K save. For example, the latter uses --steps 11697 11718
 11759 11791 at d768 with the split checkpoint ending in step-11791.
@@ -58,6 +59,13 @@ SAVES = 4
 GROWING = LogScaling(LCE_16K.seq_len, 0.20, 1.0)
 EARLY = LogScaling(5632, 0.113, 1.0)
 STAGED = (DEFAULT, CONTINUATION, STAGED_END)
+POOL_WINDOW = (8, 16, 32, 64)
+POOL_PILOTS = {
+    "d768": "cg169-d768-262k-x16-64-direct65-inherit-pool262144-5658b885",
+    "d1024": "cg169-d1024-262k-x16-64-direct65-inherit-pool262144-13143d37",
+    "d1536": "cg169-d1536-262k-x16-64-direct65-inherit-pool262144-cfb37f0f",
+    "d2048": "cg169-d2048-262k-x16-64-direct65-inherit-pool262144-gb200-587a473c",
+}
 
 
 def aligned_split_steps(size: str, target: int) -> tuple[int, ...]:
@@ -94,6 +102,10 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
             raise ValueError("Expected permanent saves from the direct d2048 continuation")
     elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+    elif run == POOL_PILOTS.get(pilot[1]):
+        origin, segments = DIRECT_65K[pilot[1]][1], (run,)
+        if steps != [origin + t for t in POOL_WINDOW]:
+            raise ValueError("Expected the four registered long-pool saves")
     elif run == SPLIT_PILOTS.get((pilot[1], int(pilot[4]) * 2)):
         duration = int(pilot[4])
         origin, segments = handoff_step(pilot[1], duration), (run,)

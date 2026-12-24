@@ -4,7 +4,7 @@
 """Compare 65K or 262K mixture slots and scan training text for fixed evaluation anchors.
 
 Run on CPU with the same read-only cache as training. The trainer never reads the
-evaluation files. Only aggregate counts and per-corpus digests leave the job.
+evaluation files. Only aggregate counts and digests of matching document IDs leave the job.
 """
 
 import argparse
@@ -113,6 +113,7 @@ class Exposure:
             repeated_rows=self.rows - len(self.row_ids),
             repeated_fraction=1 - len(self.distinct_spans) / self.sampled_spans,
             overlap=Counter(source for source, _ in self.hits),
+            overlap_hashes=sorted(hashlib.sha256(uid.encode()).hexdigest() for _, uid in self.hits),
         )
 
 

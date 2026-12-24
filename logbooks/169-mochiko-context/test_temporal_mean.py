@@ -23,7 +23,7 @@ from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
 from .split_plan import SPLIT_PILOTS
-from .temporal_mean import TemporalMean, parse_args
+from .temporal_mean import POOL_PILOTS, TemporalMean, parse_args
 from .testing_native import small_model
 from .testing_policy import conditional_panel
 
@@ -177,6 +177,24 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
     other = dataclasses.replace(saves[0], path=saves[0].path.replace(CUT_PILOTS[size], PILOTS[size]))
     with pytest.raises(ValueError, match="one run"):
         TemporalMean((other, *saves[1:]))
+
+
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
+def test_long_pool_must_use_all_four_pool_saves_even_at_identical_direct_steps(size, start):
+    steps = [start + t for t in (8, 16, 32, 64)]
+    run = POOL_PILOTS[size]
+    args = parse_args(_long_args(size, run, steps))
+    assert args.source_paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{step}" for step in steps)
+    saves = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(args.source_paths))
+    direct = dataclasses.replace(saves[0], path=saves[0].path.replace(run, PILOTS[size]))
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((direct, *saves[1:]))
+    for invalid in (
+        _long_args(size, run, [start + 1, *steps[1:]]),
+        _long_args(size, run.replace("pool262144", "pool131072"), steps),
+    ):
+        with pytest.raises(SystemExit):
+            parse_args(invalid)
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
