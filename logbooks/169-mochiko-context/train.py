@@ -36,6 +36,9 @@ For the matched 64-update pilot use --return-density return or --return-density
 placebo with --at-update 8 --at-update 16 --at-update 32. Both redistribute
 half a matched block's loss within the same document. The return arm favors
 dense cues and the placebo uses the preflight's deterministic coin.
+After a passing displacement_audit --near-window recent64, use --move-mention
+far or near on the same 64-update pilot. Use --data-seed 262145 at d1024
+for both arms and the full-history control. Keep the original seed elsewhere.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
 Phase handoffs restart the shuffled cooldown stream. To compare with staying at 65K, use
 --phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control.
@@ -177,6 +180,8 @@ from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, G
 from .chunk_boundary import PERIODIC_BATCH, with_chunk_boundaries
 from .cooldown import Cooldown
 from .curriculum import SWAP_FRACTION, SWAP_SEED, Curriculum, Order, with_curriculum
+from .displacement import MOVE_PILOTS, NearWindow, with_displacement
+from .displacement import Arm as MoveArm
 from .distant import PREFIX, DistantMatch, audit_prefix_mixture, with_distant_loss
 from .distant_choice import Choice, ChoiceObjective
 from .distill import Distill, DistillObjective
@@ -213,6 +218,8 @@ GROWING_ALPHA = 0.20
 HANDOFF_DATA_SEED = 65_536
 DIRECT_262_SEED = LCE_262K.seq_len
 REPEAT_SEEDS = (DIRECT_262_SEED + 1, DIRECT_262_SEED + 2)
+# A held-out anchor touches two query windows in the original d1024 stream.
+MOVE_SEEDS = {size: REPEAT_SEEDS[0] if size == "d1024" else DIRECT_262_SEED for size in DIRECT_65K}
 PILOT_WINDOW = (8, 16, 32, 64)
 # This staged run and the direct 4K → 65K control have the same final step.
 D2048_65K_NAME = "grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148"
@@ -468,6 +475,7 @@ def pilot(
     tail_factor: float = 1.0,
     long_pool_min: int | None = None,
     return_density: ReturnArm | None = None,
+    move_mention: MoveArm | None = None,
     intact: IntactRows | None = None,
     history: History = History.DOCUMENT,
     full_history_period: int | None = None,
@@ -889,6 +897,25 @@ def pilot(
             )
         suffix += f"-period{full_history_period}"
         variant = (*variant, "full_history_period", full_history_period, rows, LCE_65K.seq_len)
+    if move_mention is not None:
+        if (
+            not isinstance(move_mention, MoveArm)
+            or not from_direct_65k
+            or data_seed != MOVE_SEEDS[size]
+            or accelerator != (Accelerator.GB200 if size == "d2048" else Accelerator.H100)
+            or history != History.DOCUMENT
+            or long_pool_min is not None
+            or return_density is not None
+            or full_history_period is not None
+            or continue_after
+            or (*sorted(at_update), updates) != PILOT_WINDOW
+        ):
+            raise ValueError(
+                "--move-mention requires the direct 65K parent, document history, no other row edits, "
+                "saves at 8, 16, 32 and 64, --data-seed 262145 at d1024 only, and GB200 at d2048 only"
+            )
+        suffix += f"-move-{move_mention}"
+        variant = (*variant, "move_mention", move_mention, NearWindow.RECENT64.recipe)
     repeat = from_direct_65k and data_seed in REPEAT_SEEDS
     if repeat and (
         history not in (History.DOCUMENT, History.CHUNKS_65K)
@@ -920,6 +947,7 @@ def pilot(
         or repeat
         or delayed
         or pool_262k
+        or move_mention is not None
         or return_density is not None
         or full_history_period is not None
     ):
@@ -940,7 +968,7 @@ def pilot(
         ):
             raise ValueError(
                 "Paired --data-seed repeats, --history chunks65k, --full-history-period, --long-pool-min at 262K, "
-                "--return-density, --from-matched-65k and --from-fractional-65k require "
+                "--move-mention, --return-density, --from-matched-65k and --from-fractional-65k require "
                 "--phase 262k --attention inherit --long-weight 16 with the unmodified recipe"
             )
         if history == History.CHUNKS_65K:
@@ -973,6 +1001,8 @@ def pilot(
         curriculum=curriculum,
         resume_offset=resume_offset,
     )
+    if move_mention is not None and run.run_id != MOVE_PILOTS[size, move_mention]:
+        raise ValueError("--move-mention requires the registered pilot with --version 2026.12.23 --wandb-mode offline")
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
     source_step = start + resume_offset
@@ -1086,6 +1116,8 @@ def pilot(
             )
         elif return_density is not None:
             data = with_passage_return(data, arm=return_density, match=ReturnMatch.DENSITY)
+        elif move_mention is not None:
+            data = with_displacement(data, arm=move_mention, near_window=NearWindow.RECENT64)
         elif replay_fraction:
             data = with_replay(data, fraction=replay_fraction)
         elif relabel is not None:
@@ -1338,6 +1370,11 @@ def pilot(
     help="Direct 262K only. Move half a block's loss toward dense distant cues or the matched placebo.",
 )
 @click.option(
+    "--move-mention",
+    type=click.Choice([arm.value for arm in MoveArm]),
+    help="Direct 262K only. Rotate prior mentions into the far or near band after recent64 preflight.",
+)
+@click.option(
     "--tail-factor",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
@@ -1383,6 +1420,7 @@ def main(
     tail_factor: float,
     long_pool_min: int | None,
     return_density: str | None,
+    move_mention: str | None,
     history: str,
     full_history_period: int | None,
     intact_plan: tuple[str, str] | None,
@@ -1461,6 +1499,7 @@ def main(
         tail_factor=tail_factor,
         long_pool_min=long_pool_min,
         return_density=ReturnArm(return_density) if return_density else None,
+        move_mention=MoveArm(move_mention) if move_mention else None,
         intact=intact,
         history=History(history),
         full_history_period=full_history_period,

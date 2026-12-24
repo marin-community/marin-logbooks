@@ -214,6 +214,17 @@ def test_audit_counts_overlaps_after_planning_and_exposes_only_aggregates():
     assert "duplicate_queries" in repeated["failures"]
 
 
+def test_unchanged_overlap_inside_a_query_still_fails_preflight():
+    ids = _tokens(gap=63000)
+    anchors = Anchors()
+    anchors.add("code", "protected", ids[QUERY - 2000 : QUERY - 1936])
+    report = audit([("c14q2", _row(ids))], PIECES, anchors, near_window=NearWindow.RECENT64)
+    assert not report["passed"] and "affected_evaluation_anchors" in report["failures"]
+    for name in ("original", "near", "far"):
+        assert report["touched"][name] == {"queries": 1, "boosted": 0, "passages": 0}
+    assert report["added_overlap"] == {"far": 0, "near": 0}
+
+
 @pytest.mark.parametrize("near_window,gap", [(NearWindow.ORIGINAL, 16384), (NearWindow.RECENT64, 63000)])
 def test_both_training_rotations_match_preflight_after_shuffling_and_restart(tmp_path, near_window, gap):
     Tokenizer(models.WordLevel(vocab=VOCAB)).save(str(tmp_path / "tokenizer.json"))
@@ -252,7 +263,9 @@ def test_both_training_rotations_match_preflight_after_shuffling_and_restart(tmp
         assert tokens.hexdigest() == report["tokens_sha256"][arm]
         assert weights.hexdigest() == report["weights_sha256"]
         replay = changed.train_mixture(position, schedule, key=key).as_sync_dataset()
-        np.testing.assert_array_equal(replay[53].tokens, stream.as_sync_dataset()[53].tokens)
+        resumed, earlier = replay[53], stream.as_sync_dataset()[53]
+        np.testing.assert_array_equal(resumed.tokens, earlier.tokens)
+        np.testing.assert_array_equal(resumed.loss_weight, earlier.loss_weight)
         for held, _ in changed.raw_tagged_eval_sets(position):
             validation = held.as_sync_dataset()[0]
             assert validation.loss_weight[QUERY - 1] == 1

@@ -52,6 +52,7 @@ from experiments.grug.moe_hero_ep.weights import validate_checkpoint_metadata
 from .chunk_boundary import CUT_PILOTS, PERIODIC_PILOTS
 from .direct_262 import DIRECT_END, LONG_TARGETS, PILOTS, STAGED_END
 from .direct_262 import SAVES as DIRECT_SAVES
+from .displacement import MOVE_PILOTS
 from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
 from .matched_continuation import MATCHED_PILOTS, handoff_step, offsets
@@ -169,6 +170,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         run == POOL_PILOTS.get(pilot[1])
         or run in RATE_PILOTS.values()
         or run in DENSITY_PILOTS.values()
+        or run in MOVE_PILOTS.values()
         or run in PERIODIC_PILOTS.values()
         or run in REPEAT_PILOTS.values()
     ):

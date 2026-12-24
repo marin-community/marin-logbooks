@@ -43,6 +43,16 @@ HALVE = 38
 EXTRA = 3 * (2 + HALVE // 2)
 DOSE_LIMIT = 0.01
 SEPARATORS = string.whitespace + string.punctuation + "ĠĊĉ"
+MOVE_PILOTS = {
+    ("d768", "far"): "cg169-d768-262k-x16-64-direct65-inherit-move-far-fb8eb1c5",
+    ("d768", "near"): "cg169-d768-262k-x16-64-direct65-inherit-move-near-a10eb2a9",
+    ("d1024", "far"): "cg169-d1024-262k-x16-64-direct65-inherit-move-far-39f89934",
+    ("d1024", "near"): "cg169-d1024-262k-x16-64-direct65-inherit-move-near-968127f6",
+    ("d1536", "far"): "cg169-d1536-262k-x16-64-direct65-inherit-move-far-2031526b",
+    ("d1536", "near"): "cg169-d1536-262k-x16-64-direct65-inherit-move-near-e2c9af77",
+    ("d2048", "far"): "cg169-d2048-262k-x16-64-direct65-inherit-move-far-gb200-8dc078fd",
+    ("d2048", "near"): "cg169-d2048-262k-x16-64-direct65-inherit-move-near-gb200-ad2be677",
+}
 RECIPE = (
     SEED.decode(),
     PASSAGE,

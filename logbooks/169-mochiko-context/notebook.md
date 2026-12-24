@@ -1588,3 +1588,22 @@ A swap can require a long common suffix beyond the nominal 64K cutoff. One pair 
 **Moving a mention.** D1536 passes the wider-window audit with 2,762 distinct queries across 615 fragments. The far arm puts these earlier mentions entirely beyond 65K and the near arm within 65K but outside 4K. An estimated .0648% of total supervised mass moves. D1024 has 2,873 queries but two selected query neighborhoods intersect the known evaluation anchor. Neither the overlap itself nor the weights on those anchor tokens change. The [predeclared rule](https://github.com/marin-community/marin-logbooks/blob/cb20c9a34cccc2e1d501efb7c68a47ae0c3c7491/logbooks/169-mochiko-context/notebook.md#2026-12-24-1135-utc---can-we-train-the-model-to-recover-a-specific-distant-mention) rejects this arm. Do not train it.
 
 Try D768 at the original data seed and D1024 at 262145 only, the first planned repeat for which a matching unchanged run is also planned. Keep D1536 and D2048 at the original shuffle. Require the same CPU checks independently for each. Do not pick individual training examples using the evaluation set. Proceed at widths which pass. Record the change of shuffle when assessing any transfer.
+
+### 2026-12-24 12:02 UTC - Exposure by width and two measured interleaving clocks
+
+The twelve full and fixed-cut training streams passed the paired token, weight and boundary checks. Each pair of shuffles shared at most two unique rows out of 1,024. D768 had 7–15 duplicate rows per shuffle, D1024 had 0–4, the two larger widths had none. Only D1024 at 262144 and 262146 hit a known evaluation project. Keep the original descriptive comparison and drop the project in the sensitivity.
+
+| Width | Weight beyond 64K | Beyond 128K | Beyond 192K |
+| --- | ---: | ---: | ---: |
+| 768 | 35.7–37.1% | 18.3–19.3% | 8.2–8.4% |
+| 1024 | 34.1–35.7% | 17.1–18.7% | 7.3–8.1% |
+| 1536 | 34.6–35.0% | 17.2–17.8% | 7.3–7.7% |
+| 2048 | 34.6–35.1% | 17.3–17.7% | 7.3–7.7% |
+
+The large D1536 effect is hard to explain by history exposure alone. For the separate mention treatment use `train --move-mention far` or `near` on the 64-update direct recipe after preflight, adding `--data-seed 262145` at D1024. Use `displacement_effect --panel cross --recipient d1024 --exclude-overlap --swapped`. Compare both controls for the four-save mean and require the [earlier thresholds](https://github.com/marin-community/marin-logbooks/blob/cb20c9a34cccc2e1d501efb7c68a47ae0c3c7491/logbooks/169-mochiko-context/notebook.md#2026-12-24-1135-utc---can-we-train-the-model-to-recover-a-specific-distant-mention). Recheck using just the exchange pairs with 4,096 or fewer additional shared bytes in each direction. The paired block analysis and ordinary document analysis have separate uncertainty estimates.
+
+**Time through update 64.** D768 full training took 554.788 s. Every second update took 420.349 s vs 459.248 predicted (1.320× vs 1.208×). Every fourth took 389.205 s vs 411.478 predicted (1.425× vs 1.348×). Including training from 4K the speeds are 1.071× and 1.089×. Wait for held-out loss before claiming any saving at matched quality. Direct D2048 at 256 took 3,319.101 s vs 3,308.326 predicted, using 56.365 vs 56.509 GB200-hours.
+
+**Three D2048 paths.** At 128 the 262K mean vs training at 262K with 65K boundaries improves full by .002061 and G64 by .001538 on 159. The forecast carrying 64 forward predicts .001181 and .001087. On 108 real MRCR targets, full answer loss improves .000579 [.000437,.000724] for the aligned split vs continued 65K at matched FLOPs. Direct 262K improves .001613 [.001260,.001974] there.
+
+**D1536 evidence exchange.** After the 4,096-byte cap, 152 documents remain on development and 186 on replication. Longer training histories increase the benefit of true vs unrelated history by .000329 [.000054,.000611] and −.000171 [−.000417,.000076]. Reduced distraction accounts for .001097 and .001205. The small benefit on development fails to repeat.

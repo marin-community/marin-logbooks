@@ -35,6 +35,8 @@ from experiments.grug.moe_hero_ep.train import build_train_dataset
 from . import direct_262, horizon, long_transfer, matched_exposure, normalized_transfer, train
 from .analysis import attention_settings
 from .cooldown import Cooldown
+from .displacement import NearWindow
+from .displacement_audit import control_pilot
 from .distant import audit_prefix_mixture
 from .long_pool import LongPoolDataConfig
 from .matched_continuation import MATCHED_PILOTS, offsets
@@ -44,7 +46,7 @@ from .opportunity_262 import _flops_per_update
 from .repeat_pilots import ORIGINAL_SEED, REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS, reverse_offsets, reverse_steps
 from .tail import LossMass, audit_mixture, mixture_rows
-from .temporal_mean import DENSITY_PILOTS
+from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS
 from .testing_native import small_model
 
 
@@ -754,6 +756,61 @@ def test_repeat_cannot_change_budget_or_optimizer_or_mix_in_other_arms():
             _repeat_config("d1024", "full", 262145, **options)
     with pytest.raises(ValueError, match="chunks65k"):
         _repeat_config("d1024", "cut", 262147)
+
+
+@pytest.mark.usefixtures("sample")
+@pytest.mark.parametrize("size,seed", [("d768", 262144), ("d1024", 262145), ("d1536", 262144), ("d2048", 262144)])
+def test_move_mention_matches_its_preflight_stream_parent_and_schedule(tmp_path, size, seed):
+    original = materialized_config(control_pilot(size, seed), str(tmp_path))
+    trainer = original.trainer.trainer
+    start = train.DIRECT_65K[size][1]
+    if size == "d1024":
+        assert trainer.id == repeat_pilot(size, seed, "full")
+        old = materialized_config(control_pilot(size, ORIGINAL_SEED), str(tmp_path))
+        assert old.trainer.trainer.id == "cg169-d1024-262k-x16-64-direct65-inherit-8c0763b3"
+    for arm in train.MoveArm:
+        handle = train.pilot(
+            size,
+            phase="262k",
+            updates=64,
+            at_update=(8, 16, 32),
+            from_direct_65k=True,
+            accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
+            mix=train.LongMix(16.0),
+            attention=train.Attention.INHERIT,
+            version="2026.12.23",
+            wandb_mode="offline",
+            data_seed=seed if size == "d1024" else None,
+            move_mention=arm,
+        )
+        run = materialized_config(handle, str(tmp_path))
+        selected = run.trainer.trainer
+        assert selected.id == MOVE_PILOTS[size, arm]
+        assert selected.load_checkpoint_path[-1] == trainer.load_checkpoint_path[-1]
+        assert selected.checkpointer.keep == [{"every": start + n, "until": start + n} for n in (8, 16, 32)]
+        assert selected.checkpointer.base_path != trainer.checkpointer.base_path
+        assert run.stop_step == start + 64 and selected.seed == trainer.seed
+        assert run.trainer.data_seed == original.trainer.data_seed == seed
+        assert run.model == original.model and run.optimizer == original.optimizer
+        assert run.data == train.with_displacement(original.data, arm=arm, near_window=NearWindow.RECENT64)
+
+
+def test_move_mention_rejects_failed_and_unregistered_streams_or_coupled_treatments():
+    for size, seed in (("d1024", None), ("d1024", 262144), ("d1024", 262146), ("d1536", 262145)):
+        with pytest.raises(ValueError, match="--move-mention"):
+            _repeat_config(size, "full", seed, move_mention=train.MoveArm.FAR)
+    for options in (
+        dict(saves=(8, 16, 32, 128)),
+        dict(continue_after=(32,)),
+        dict(lr_multiplier=0.5),
+        dict(full_history_period=2),
+        dict(return_density=train.ReturnArm.RETURN),
+        dict(long_pool_min=262144),
+    ):
+        with pytest.raises(ValueError, match="--move-mention"):
+            _repeat_config("d1536", "full", move_mention=train.MoveArm.NEAR, **options)
+    with pytest.raises(ValueError, match="--move-mention"):
+        _repeat_config("d1024", "cut", 262145, move_mention=train.MoveArm.FAR)
 
 
 @pytest.mark.parametrize("size", MATCHED_PILOTS)

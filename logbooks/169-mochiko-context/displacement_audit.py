@@ -8,6 +8,8 @@
 Use --near-window recent64 for 4,224 to 65,440 token gaps for both the
 original and relocated near mentions. This keeps the entire near passage
 visible at 64K and outside 4K. The original 8 to 32 Ki band remains the default.
+At d1024 pass --data-seed 262145 for the registered paired repeat. Omitting
+the seed reproduces the original audit, including its overlap check.
 
 Pass the seven evaluation panels used for return_audit. The plan sees only
 training text. Check exact 64-token target anchors afterwards and retain only
@@ -58,7 +60,20 @@ from .displacement import (
 from .pool_audit import ANCHOR, Anchors, Exposure, panel_anchors
 from .return_audit import UPDATES, named_rows
 from .tail import _predictor_ranges
-from .train import AGENT_CLUSTER, CODE_CLUSTERS, DIRECT_65K, PUBLISHED_PREFIX, SAMPLE, Attention, LongMix, pilot
+from .train import (
+    AGENT_CLUSTER,
+    CODE_CLUSTERS,
+    D2048_65K_VERSION,
+    DIRECT_65K,
+    DIRECT_262_SEED,
+    MOVE_SEEDS,
+    PUBLISHED_PREFIX,
+    SAMPLE,
+    Accelerator,
+    Attention,
+    LongMix,
+    pilot,
+)
 
 SUPPORT = {"total": (2048, 128), "code": (128, 32), "other": (128, 32)}
 
@@ -301,30 +316,40 @@ def audit(
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--corpus", nargs="+", required=True)
-    parser.add_argument("--size", choices=("d1024", "d1536"), required=True)
-    parser.add_argument("--near-window", type=NearWindow, choices=list(NearWindow), default=NearWindow.ORIGINAL)
-    args = parser.parse_args()
-    configure_coreweave_s3()
-    run = pilot(
-        args.size,
+def control_pilot(size: str, data_seed: int):
+    """Build the unedited training stream, retaining the original d1024 audit as a control."""
+    if data_seed not in (DIRECT_262_SEED, MOVE_SEEDS[size]):
+        raise ValueError("Use the original seed or the d1024 paired repeat --data-seed 262145")
+    return pilot(
+        size,
         phase="262k",
         updates=UPDATES,
         at_update=(8, 16, 32),
         mix=LongMix(16.0),
         attention=Attention.INHERIT,
         from_direct_65k=True,
-        version="2026.12.23",
+        accelerator=Accelerator.GB200 if size == "d2048" else Accelerator.H100,
+        data_seed=data_seed,
+        version=D2048_65K_VERSION,
         wandb_mode="offline",
     )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--corpus", nargs="+", required=True)
+    parser.add_argument("--size", choices=tuple(MOVE_SEEDS), required=True)
+    parser.add_argument("--near-window", type=NearWindow, choices=list(NearWindow), default=NearWindow.ORIGINAL)
+    parser.add_argument("--data-seed", type=int, default=DIRECT_262_SEED)
+    args = parser.parse_args()
+    run = control_pilot(args.size, args.data_seed)
+    configure_coreweave_s3()
     config = materialized_config(run, PUBLISHED_PREFIX)
     origin = DIRECT_65K[args.size][1]
     seed = config.trainer.data_seed
     schedule = config.trainer.trainer.batch_schedule
-    if config.data.mixture_start_step != origin or seed != 262144 or config.model.max_seq_len != 262144:
-        raise ValueError("Expected the original direct 262K schedule and seed")
+    if config.data.mixture_start_step != origin or seed != args.data_seed or config.model.max_seq_len != 262144:
+        raise ValueError("Expected the original direct 262K schedule with the requested seed")
     with jax.default_device(jax.devices("cpu")[0]):
         tokenizer = config.data.the_tokenizer
         pieces = piece_table(tokenizer.get_vocab(), tokenizer.all_special_ids)

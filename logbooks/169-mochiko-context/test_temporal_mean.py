@@ -24,7 +24,7 @@ from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
 from .repeat_pilots import REPEAT_SEEDS, repeat_pilot
 from .split_plan import REVERSE_PILOTS, SPLIT_PILOTS
-from .temporal_mean import DENSITY_PILOTS, POOL_PILOTS, RATE_PILOTS, TemporalMean, parse_args
+from .temporal_mean import DENSITY_PILOTS, MOVE_PILOTS, POOL_PILOTS, RATE_PILOTS, TemporalMean, parse_args
 from .testing_native import small_model
 from .testing_policy import conditional_panel
 
@@ -218,7 +218,12 @@ def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, st
 @pytest.mark.parametrize("size,start", [("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
 @pytest.mark.parametrize(
     "pilots,arms",
-    [(RATE_PILOTS, ("half", "focus")), (DENSITY_PILOTS, ("placebo", "return")), (PERIODIC_PILOTS, (2, 4))],
+    [
+        (RATE_PILOTS, ("half", "focus")),
+        (DENSITY_PILOTS, ("placebo", "return")),
+        (PERIODIC_PILOTS, (2, 4)),
+        (MOVE_PILOTS, ("far", "near")),
+    ],
 )
 def test_pilot_mean_cannot_mix_arms_with_identical_step_numbers(size, start, pilots, arms):
     steps = [start + t for t in (8, 16, 32, 64)]
@@ -247,18 +252,20 @@ def test_repeat_mean_keeps_all_four_saves_on_one_data_seed(size, start, arm):
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
-def test_long_pool_must_use_all_four_pool_saves_even_at_identical_direct_steps(size, start):
+@pytest.mark.parametrize("arm", [None, "far", "near"])
+def test_four_save_mean_rejects_direct_saves_at_identical_steps(size, start, arm):
     steps = [start + t for t in (8, 16, 32, 64)]
-    run = POOL_PILOTS[size]
+    run = POOL_PILOTS[size] if arm is None else MOVE_PILOTS[size, arm]
     args = parse_args(_long_args(size, run, steps))
     assert args.source_paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{step}" for step in steps)
     saves = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(args.source_paths))
-    direct = dataclasses.replace(saves[0], path=saves[0].path.replace(run, PILOTS[size]))
+    control = repeat_pilot(size, 262145, "full") if size == "d1024" and arm else PILOTS[size]
+    direct = dataclasses.replace(saves[0], path=saves[0].path.replace(run, control))
     with pytest.raises(ValueError, match="original segments"):
         TemporalMean((direct, *saves[1:]))
     for invalid in (
         _long_args(size, run, [start + 1, *steps[1:]]),
-        _long_args(size, run.replace("pool262144", "pool131072"), steps),
+        _long_args(size, run.replace("pool262144", "pool131072").replace("move-", "density-"), steps),
     ):
         with pytest.raises(SystemExit):
             parse_args(invalid)
