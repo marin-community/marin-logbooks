@@ -1338,3 +1338,16 @@ The length-matched check reproduced both independently built swap digests in eac
 Use `fractional_split --size d768 --cut` at each size to print the commands. The registered suffixes are `chunks65k-eaa9a373`, `chunks65k-931a850c`, `chunks65k-4a5d4981`, `chunks65k-gb200-d350c12e` at 8/22/64/156 updates after the handoff. All 17 focused and 54 regression tests passed, including a toy next-token gradient check.
 
 Before opening a recipient cut, predict the full-minus-cut G64 change from its handoff distractor cost, swapped minus 64K BPB. Fit one line through the origin within each domain on narrower models. Average domains equally. Compare the mean effect from the same donors and zero. Use D768 and D1024 to predict D1536, then include D1536 to predict D2048. Predict zero change in the benefit of true text. Treat less than half of a positive gain explained by lower distraction or a gain error over .0005 as a miss. Resample intact exchange blocks. Repeat at D1536 on 192. Include a sensitivity dropping the entire exchange block of the overlapping project.
+
+### 2026-12-24 10:09 UTC - First D2048 direct 262K measurements on the 24 titles
+
+On [24 books](https://github.com/marin-community/marin-logbooks/blob/1167fdb05e6ae1c4014f963c363400f91877a5d5/logbooks/169-mochiko-context/direct_262.py) the parent-based projection at 32 predicted full .733661 and G64 .011900. Measured .737012 and .009075. The staged increment from the same width was closer at .737142 and .009804. In the raw observation, G64 improves by .000816 despite full worsening .000858 vs the identical handoff and 64K loss worsening .001673. This is a caution for predicting just the gap.
+
+Use the 8/16/32 blend to predict 64 and 128 as below. SHA-256 `6ae8460b41b2b0bbe40e6c5e7c2bbe22ce2b202df48713eaa8d50e373965693f`. Fit the 159-document panel separately before comparing any 64 score on those documents.
+
+| Update | 4K | 64K | Full | G4 | G64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 64 | .769087 | .745921 | .736792 | .032295 | .009129 |
+| 128 | .769137 | .745579 | .736367 | .032770 | .009213 |
+
+**Averaging at D1024.** The [half-endpoint projection](https://github.com/marin-community/marin-logbooks/blob/7a3f41d4dceb3f28ba9cba7643c37e5966d32a0a/logbooks/169-mochiko-context/notebook.md#2026-12-24-0945-utc---test-the-linear-response-to-checkpoint-averaging) has maximum error .000089 vs .000315 for holding the effect and .000386 for zero. Yet the new switch fails. The full change vs the reweighted control is −.000045 with G64 +.000221. Against the stronger unmodified control the full loss *rises* .000149. The model with less weight on the last save performs worse at full length by .000352 relative to the uniform switch. The corresponding result after excluding the overlapping project is +.000356.
