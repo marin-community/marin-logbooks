@@ -26,8 +26,10 @@ from . import direct_262, train
 from .chunk_boundary import (
     ADAPTIVE_PILOTS,
     CUT_PERIODIC_PILOTS,
+    HALF_CUT_PILOTS,
     LONG_CUT_PILOTS,
     PERIODIC_PILOTS,
+    TERMINAL_CUT_PILOTS,
     long_cut_saves,
     split_history,
 )
@@ -35,7 +37,7 @@ from .repeat_pilots import ORIGINAL_SEED, REPEAT_SEEDS, interleave_pilot
 from .testing_native import small_model
 
 
-def _pilot(size, history, *, saves=None, after=(), period=None, cut_period=None, seed=None):
+def _pilot(size, history, *, saves=None, after=(), period=None, cut_period=None, width=None, seed=None):
     saves = saves or direct_262.SAVES[size]
     step = train.pilot(
         size,
@@ -49,6 +51,7 @@ def _pilot(size, history, *, saves=None, after=(), period=None, cut_period=None,
         history=history,
         full_history_period=period,
         cut_history_period=cut_period,
+        cut_history_width=width,
         data_seed=seed,
         accelerator=train.Accelerator.GB200 if size == "d2048" else train.Accelerator.H100,
         version="2026.12.23",
@@ -73,7 +76,8 @@ def test_chunk_pilot_keeps_published_recipe_and_restore_point(size):
         assert getattr(masked.data, field.name) == getattr(regular.data, field.name)
 
 
-def test_mask_bounds_on_real_width_preserve_every_shifted_target_and_loss_weight():
+@pytest.mark.parametrize("width,cuts", [(65_536, [65_536, 131_072, 196_608]), (131_072, [131_072])])
+def test_mask_bounds_on_real_width_preserve_every_shifted_target_and_loss_weight(width, cuts):
     size = 262_144
     ids = np.zeros(size, dtype=np.int32)
     ids[10_000:140_000] = 1
@@ -81,8 +85,8 @@ def test_mask_bounds_on_real_width_preserve_every_shifted_target_and_loss_weight
     row = GrugLmExample.causal(
         jnp.arange(size) % 64, segment_ids=jnp.asarray(ids), loss_weight=jnp.linspace(0.1, 2, size)
     )
-    masked = split_history(row, width=65_536)
-    # Rebuilding the causal example from the new segments would incorrectly drop three labels.
+    masked = split_history(row, width=width)
+    # Rebuilding the causal example from the new segments would incorrectly drop boundary labels.
     assert masked.tokens is row.tokens and masked.loss_weight is row.loss_weight
     assert np.all(np.asarray(masked.loss_weight)[65_535:-1:65_536] > 0)
     assert masked.loss_weight[9_999] == 0
@@ -98,9 +102,7 @@ def test_mask_bounds_on_real_width_preserve_every_shifted_target_and_loss_weight
         lower, local, valid, scale = (np.asarray(a[0]) for a in bounds(masked.attn_mask))
     np.testing.assert_array_equal(valid, ids >= 0)
     positions = np.arange(243_000)
-    starts = np.maximum.accumulate(
-        np.where(np.isin(positions, [10_000, 65_536, 131_072, 140_000, 196_608]), positions, 0)
-    )
+    starts = np.maximum.accumulate(np.where(np.isin(positions, [10_000, *cuts, 140_000]), positions, 0))
     np.testing.assert_array_equal(lower[valid], starts)
     np.testing.assert_array_equal(local[valid], np.maximum(starts, positions - 2047))
     expected = 1.0 + 0.2 * np.log(np.maximum(1, (positions - starts + 1) / 16_384))
@@ -172,18 +174,25 @@ def test_periodic_recipe_keeps_direct_parent_and_ordinary_schedule(size, period,
         assert getattr(trial.data, field.name) == getattr(ordinary.data, field.name)
 
 
-@pytest.mark.parametrize("size", direct_262.PILOTS)
-@pytest.mark.parametrize("period", range(4, 11))
-def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_all_saves(size, period):
+@pytest.mark.parametrize(
+    "size,period,width,registered",
+    [
+        *((size, 4, None, LONG_CUT_PILOTS[size]) for size in direct_262.PILOTS),
+        *((size, p, None, ADAPTIVE_PILOTS[size, p]) for size in direct_262.PILOTS for p in range(5, 11)),
+        *((size, 4, 131_072, HALF_CUT_PILOTS[size]) for size in direct_262.PILOTS),
+        *(("d2048", p, 131_072 if p == 4 else None, TERMINAL_CUT_PILOTS[p]) for p in range(4, 11)),
+    ],
+)
+def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_all_saves(size, period, width, registered):
     offsets = direct_262.SAVES[size]
     if size == "d2048":
-        offsets = (*offsets, 256)
+        later = direct_262.LONG_TARGETS if registered in TERMINAL_CUT_PILOTS.values() else (256,)
+        offsets = (*offsets, *later)
     initial, pilot = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64), cut_period=4)
-    step, trial = _pilot(size, train.History.DOCUMENT, saves=offsets, cut_period=period)
-    registered = LONG_CUT_PILOTS[size] if period == 4 else ADAPTIVE_PILOTS[size, period]
+    step, trial = _pilot(size, train.History.DOCUMENT, saves=offsets, cut_period=period, width=width)
     assert step.name == f"grug/{registered}"
     assert [dep.adopt_source for dep in step.deps] == [dep.adopt_source for dep in initial.deps]
-    assert trial.data == dataclasses.replace(pilot.data, cut_history_period=period)
+    assert trial.data == dataclasses.replace(pilot.data, cut_history_period=period, history_width=width or 65_536)
     assert trial.model == pilot.model and trial.optimizer == pilot.optimizer
     assert trial.trainer.data_seed == pilot.trainer.data_seed == 262144
     trainer = trial.trainer.trainer
@@ -198,7 +207,7 @@ def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_al
     indices = [16 * (origin + u - 1) + 7 for u in updates]
     examples = _mixture(trial, 262_144).as_sync_dataset().get_batch(indices)
     for u, example in zip(updates, examples, strict=True):
-        expected = np.arange(262_144) // 65_536 if u % period == 1 else np.zeros(262_144)
+        expected = np.arange(262_144) // (width or 65_536) if u % period == 1 else np.zeros(262_144)
         np.testing.assert_array_equal(_ids(example), expected)
 
 
@@ -265,6 +274,22 @@ def test_long_cut_rejects_partial_grids_pilot_handoffs_and_other_patterns():
         _pilot("d2048", train.History.DOCUMENT, cut_period=4, saves=direct_262.SAVES["d2048"])
 
 
+def test_midpoint_and_terminal_cuts_are_standalone_registered_treatments():
+    grid = (*direct_262.SAVES["d2048"], *direct_262.LONG_TARGETS)
+    for options in (
+        dict(width=131_072),  # Never silently run the full-history control.
+        dict(width=131_072, period=4),
+        dict(width=131_072, cut_period=4, saves=(8, 16, 32, 64)),
+        dict(width=131_072, cut_period=4, saves=grid, after=(256,)),
+        dict(width=131_072, cut_period=4, saves=grid, seed=262_145),
+        dict(width=131_072, cut_period=7, saves=grid),
+        dict(cut_period=4, saves=grid),
+        dict(cut_period=7, saves=grid[1:]),
+    ):
+        with pytest.raises(ValueError, match=r"history-|data-seed"):
+            _pilot("d2048", train.History.DOCUMENT, **options)
+
+
 @pytest.mark.parametrize("period,cut_period,full", [(2, None, (2, 4)), (4, None, (4,)), (None, 4, (2, 3, 4))])
 def test_periodic_history_follows_absolute_mixture_slots_across_fetches_and_restart(period, cut_period, full):
     # d1536 hands off at an odd step. Global update numbers would shift the treatment by one.
@@ -304,17 +329,18 @@ def test_periodic_history_follows_absolute_mixture_slots_across_fetches_and_rest
             np.testing.assert_array_equal(_ids(batch), np.broadcast_to(expected_ids, (16, 16)))
 
 
-def test_cut_first_real_length_rows_keep_all_three_shifted_targets_and_full_saves():
-    _, trial = _pilot("d768", train.History.DOCUMENT, saves=(8, 16, 32, 64), cut_period=4)
-    _, ordinary = _pilot("d768", train.History.DOCUMENT, saves=(8, 16, 32, 64))
+@pytest.mark.parametrize("width,saves", [(None, (8, 16, 32, 64)), (131_072, direct_262.SAVES["d768"])])
+def test_cut_first_real_length_rows_keep_shifted_targets_and_full_batches(width, saves):
+    _, trial = _pilot("d768", train.History.DOCUMENT, saves=saves, cut_period=4, width=width)
+    _, ordinary = _pilot("d768", train.History.DOCUMENT, saves=saves)
     updates = (1, 2, 3, 4, 5, 8, 16, 32, 33, 61, 64)
-    indices = [16 * (trial.stop_step - 64 + n - 1) for n in updates]
+    indices = [16 * (trial.stop_step - saves[-1] + n - 1) for n in updates]
     base, changed = (_mixture(c, 262_144).as_sync_dataset().get_batch(indices) for c in (ordinary, trial))
     for n, before, after in zip(updates, base, changed, strict=True):
         np.testing.assert_array_equal(after.tokens, before.tokens)
         np.testing.assert_array_equal(after.loss_weight, before.loss_weight)
         assert np.all(np.asarray(after.loss_weight)[65_535:-1:65_536] > 0)
-        expected = np.repeat(np.arange(4), 65_536) if n in (1, 5, 33, 61) else _ids(before)
+        expected = np.arange(262_144) // (width or 65_536) if n in (1, 5, 33, 61) else _ids(before)
         np.testing.assert_array_equal(_ids(after), expected)
 
 
@@ -393,7 +419,8 @@ def test_delayed_switch_same_rows_and_targets_but_only_full_history_carries_grad
 
 @pytest.mark.multidevice
 @pytest.mark.timeout(180)
-def test_four_context_shards_cannot_carry_perturbed_tokens_past_cut():
+@pytest.mark.parametrize("width", (4, 8))
+def test_four_context_shards_cannot_carry_perturbed_tokens_past_cut(width):
     # Exercise local and global layers with non-identity convolution taps at all three sites.
     cfg = dataclasses.replace(small_model(), log_scaling_n_floor=3, log_scaling_alpha=0.2, log_scaling_power=1.0)
     with use_cpu_devices(4), jax.set_mesh(compact_grug_mesh(context_axis_size=4)):
@@ -407,11 +434,13 @@ def test_four_context_shards_cannot_carry_perturbed_tokens_past_cut():
         tokens = jnp.arange(16)
         changed = tokens.at[:4].add(17)
         row = GrugLmExample.causal(tokens, segment_ids=jnp.zeros_like(tokens))
-        split = split_history(row, width=4)
+        split = split_history(row, width=width)
         full_ids, cut_ids = _ids(row), _ids(split)
         mask = AttentionMask.causal().with_segment_ids(jnp.stack((full_ids, full_ids, cut_ids, cut_ids)))
         batch = jnp.stack((tokens, changed, tokens, changed))
         logits = np.asarray(jax.jit(Transformer.logits)(model, batch, mask))
     assert np.isfinite(logits).all()
-    assert np.any(logits[0, 4:] != logits[1, 4:])
-    np.testing.assert_array_equal(logits[2, 4:], logits[3, 4:])
+    assert np.any(logits[0, width:] != logits[1, width:])
+    if width == 8:
+        assert np.any(logits[2, 4:8] != logits[3, 4:8])
+    np.testing.assert_array_equal(logits[2, width:], logits[3, width:])

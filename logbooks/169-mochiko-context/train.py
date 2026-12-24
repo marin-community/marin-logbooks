@@ -38,6 +38,10 @@ For longer runs, start again at the direct 65K parent with --cut-history-period
 k from 4 through 10. Cut on update 1 and every kth update thereafter. Use every
 offset in chunk_boundary.long_cut_saves(size), ending at 95, 254, 754 or 256
 updates at d768, d1024, d1536 or d2048 respectively.
+Add --cut-history-width 131072 with period 4 to keep the same cut batches
+and split each row only at its midpoint. For a standalone d2048 run to
+1833 use every offset in chunk_boundary.TERMINAL_CUT_SAVES with that
+midpoint rule or the original 65K boundaries at periods 5 through 10.
 For paired 254-update d1024 repeats, use --data-seed 262145 or 262146
 with that full save grid. Run each seed with and without --cut-history-period 7.
 Alternatively add --long-pool-min 262144 to fill eligible long slots with documents
@@ -202,8 +206,10 @@ from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, G
 from .chunk_boundary import (
     CUT_PATTERNS,
     CUT_PERIODS,
+    HALF_HISTORY_WIDTH,
     LONG_CUT_PILOTS,
     PERIODIC_BATCH,
+    TERMINAL_CUT_SAVES,
     long_cut_saves,
     with_chunk_boundaries,
 )
@@ -543,6 +549,7 @@ def pilot(
     history: History = History.DOCUMENT,
     full_history_period: int | None = None,
     cut_history_period: int | None = None,
+    cut_history_width: int | None = None,
     lr_multiplier: float = 1.0,
     expert_bank_lr_multiplier: float = 1.0,
     global_attention_lr_multiplier: float = 1.0,
@@ -984,6 +991,11 @@ def pilot(
             )
         suffix += f"-density-{return_density}"
         variant = (*variant, "return_density", return_density, DENSITY_RECIPE)
+    if cut_history_width is not None and (
+        cut_history_width != HALF_HISTORY_WIDTH or cut_history_period != 4 or updates <= PILOT_WINDOW[-1]
+    ):
+        raise ValueError("--cut-history-width 131072 requires --cut-history-period 4 on the long save grid")
+    history_width = LCE_65K.seq_len if cut_history_width is None else cut_history_width
     periodic = full_history_period is not None or cut_history_period is not None
     if periodic:
         long_cut = (
@@ -992,6 +1004,10 @@ def pilot(
             and (cut_history_period != 4 or updates > PILOT_WINDOW[-1])
         )
         expected_saves = long_cut_saves(size) if long_cut else PILOT_WINDOW
+        if long_cut and size == "d2048" and updates == TERMINAL_CUT_SAVES[-1]:
+            if cut_history_period == 4 and cut_history_width is None:
+                raise ValueError("At 1833 updates --cut-history-period 4 requires --cut-history-width 131072")
+            expected_saves = TERMINAL_CUT_SAVES
         if (
             (full_history_period, cut_history_period) not in CUT_PATTERNS
             or not from_direct_65k
@@ -1010,8 +1026,10 @@ def pilot(
             )
         if cut_history_period is not None:
             suffix += f"-cutperiod{cut_history_period}"
+            if cut_history_width is not None:
+                suffix += f"-w{history_width}"
             cuts = CUT_PATTERNS[None, cut_history_period]
-            variant = (*variant, "cut_history_period", cut_history_period, rows, LCE_65K.seq_len, cuts)
+            variant = (*variant, "cut_history_period", cut_history_period, rows, history_width, cuts)
         else:
             suffix += f"-period{full_history_period}"
             variant = (*variant, "full_history_period", full_history_period, rows, LCE_65K.seq_len)
@@ -1292,7 +1310,7 @@ def pilot(
                 raise ValueError("Attention-based row balancing would change the order of masked rows")
             data = with_chunk_boundaries(
                 data,
-                width=LCE_65K.seq_len,
+                width=history_width,
                 full_history_period=full_history_period,
                 cut_history_period=cut_history_period,
             )
@@ -1621,7 +1639,12 @@ def pilot(
 @click.option(
     "--cut-history-period",
     type=click.Choice(CUT_PERIODS),
-    help="Cut history to 65K on the first batch of every k. Direct 262K only, k=4 for the shorter 64-update pilot.",
+    help="Cut history on the first batch of every k. Direct 262K only, k=4 for the shorter 64-update pilot.",
+)
+@click.option(
+    "--cut-history-width",
+    type=click.Choice((HALF_HISTORY_WIDTH,)),
+    help="Split cut batches into two 131072-token blocks instead of four 65K blocks. Long period-4 runs only.",
 )
 @click.option("--intact-plan", nargs=2, help="Private slot archive URI and SHA-256 for same-cell intact replacements.")
 @click.option("--intact-source", nargs=2, help="Alternate intact source URI and SHA-256 for the same planned slots.")
@@ -1661,6 +1684,7 @@ def main(
     history: str,
     full_history_period: int | None,
     cut_history_period: int | None,
+    cut_history_width: int | None,
     intact_plan: tuple[str, str] | None,
     intact_source: tuple[str, str] | None,
     pool_report: bool,
@@ -1748,6 +1772,7 @@ def main(
         history=History(history),
         full_history_period=full_history_period,
         cut_history_period=cut_history_period,
+        cut_history_width=cut_history_width,
         lr_multiplier=lr_multiplier,
         expert_bank_lr_multiplier=expert_bank_lr_multiplier,
         global_attention_lr_multiplier=global_attention_lr_multiplier,

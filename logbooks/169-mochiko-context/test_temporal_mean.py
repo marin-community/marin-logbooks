@@ -19,8 +19,11 @@ from .chunk_boundary import (
     ADAPTIVE_PILOTS,
     CUT_PERIODIC_PILOTS,
     CUT_PILOTS,
+    HALF_CUT_PILOTS,
     LONG_CUT_PILOTS,
     PERIODIC_PILOTS,
+    TERMINAL_CUT_PILOTS,
+    TERMINAL_CUT_SAVES,
     long_cut_saves,
 )
 from .cue_training import CUE_PILOTS
@@ -283,7 +286,23 @@ def test_tile_mean_requires_same_registered_rotation_at_every_save(size, start):
 @pytest.mark.parametrize("period", range(4, 11))
 def test_long_cut_mean_uses_consecutive_saves_from_the_standalone_run(size, start, period):
     run = LONG_CUT_PILOTS[size] if period == 4 else ADAPTIVE_PILOTS[size, period]
-    saves = [start + t for t in long_cut_saves(size)]
+    other = CUT_PERIODIC_PILOTS[size, 4] if period == 4 else LONG_CUT_PILOTS[size]
+    _check_standalone(size, start, run, other, long_cut_saves(size))
+
+
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
+def test_half_cut_mean_rejects_the_65k_boundary_schedule(size, start):
+    _check_standalone(size, start, HALF_CUT_PILOTS[size], LONG_CUT_PILOTS[size], long_cut_saves(size))
+
+
+@pytest.mark.parametrize("period", range(4, 11))
+def test_terminal_cut_mean_rejects_the_256_update_run_of_the_same_period(period):
+    other = HALF_CUT_PILOTS["d2048"] if period == 4 else ADAPTIVE_PILOTS["d2048", period]
+    _check_standalone("d2048", 224884, TERMINAL_CUT_PILOTS[period], other, TERMINAL_CUT_SAVES)
+
+
+def _check_standalone(size, start, run, other, offsets):
+    saves = [start + t for t in offsets]
     for i in range(3, len(saves)):
         steps = saves[i - 3 : i + 1]
         args = parse_args(_long_args(size, run, steps))
@@ -292,7 +311,6 @@ def test_long_cut_mean_uses_consecutive_saves_from_the_standalone_run(size, star
     args = parse_args(_long_args(size, run, window))
     sources = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(args.source_paths))
     assert TemporalMean(sources).steps == window
-    other = CUT_PERIODIC_PILOTS[size, 4] if period == 4 else LONG_CUT_PILOTS[size]
     old = dataclasses.replace(sources[0], path=sources[0].path.replace(run, other))
     with pytest.raises(ValueError, match="original segments"):
         TemporalMean((old, *sources[1:]))

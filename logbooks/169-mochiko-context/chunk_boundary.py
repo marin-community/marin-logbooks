@@ -32,6 +32,8 @@ CUT_PILOTS = {
 }
 PERIODIC_BATCH = 16
 CUT_PERIODS = tuple(range(4, 11))
+HALF_HISTORY_WIDTH = 131_072
+TERMINAL_CUT_SAVES = (8, 16, 32, 64, 128, 256, 512, 1024, 1833)
 # Keys are (full-history period, cut-history period). Each flag applies to a
 # complete optimizer batch, starting at the first draw of the direct 262K leg.
 CUT_PATTERNS: dict[tuple[int | None, int | None], tuple[bool, ...]] = {
@@ -60,6 +62,23 @@ LONG_CUT_PILOTS = {
     "d1024": "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod4-86833f0c",
     "d1536": "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod4-2c55fe21",
     "d2048": "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod4-gb200-709d34b3",
+}
+HALF_CUT_PILOTS = {
+    "d768": "cg169-d768-262k-x16-95-direct65-inherit-cutperiod4-w131072-4111c99d",
+    "d1024": "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod4-w131072-c460b284",
+    "d1536": "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod4-w131072-9d65ab81",
+    "d2048": "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod4-w131072-gb200-4150e311",
+}
+# The 1833-update d2048 runs restart at the direct parent, including the first
+# 256 updates. Period 4 uses 131072-token blocks. Periods 5 through 10 use 65536.
+TERMINAL_CUT_PILOTS = {
+    4: "cg169-d2048-262k-x16-1833-direct65-inherit-cutperiod4-w131072-gb200-ecb00e37",
+    5: "cg169-d2048-262k-x16-1833-direct65-inherit-cutperiod5-gb200-04ebce77",
+    6: "cg169-d2048-262k-x16-1833-direct65-inherit-cutperiod6-gb200-7e78b1e3",
+    7: "cg169-d2048-262k-x16-1833-direct65-inherit-cutperiod7-gb200-a2c4cba4",
+    8: "cg169-d2048-262k-x16-1833-direct65-inherit-cutperiod8-gb200-906146f2",
+    9: "cg169-d2048-262k-x16-1833-direct65-inherit-cutperiod9-gb200-7d97aaf5",
+    10: "cg169-d2048-262k-x16-1833-direct65-inherit-cutperiod10-gb200-10a195f4",
 }
 ADAPTIVE_PILOTS = {
     ("d768", 5): "cg169-d768-262k-x16-95-direct65-inherit-cutperiod5-64b3bd90",

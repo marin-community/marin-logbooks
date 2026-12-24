@@ -59,8 +59,11 @@ from .chunk_boundary import (
     ADAPTIVE_PILOTS,
     CUT_PERIODIC_PILOTS,
     CUT_PILOTS,
+    HALF_CUT_PILOTS,
     LONG_CUT_PILOTS,
     PERIODIC_PILOTS,
+    TERMINAL_CUT_PILOTS,
+    TERMINAL_CUT_SAVES,
     long_cut_saves,
 )
 from .cue_training import CUE_PILOTS
@@ -216,9 +219,14 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
         if steps != [origin + t for t in PROGRESS_WINDOWS[pilot[1]]]:
             raise ValueError("Expected the registered four saves at seven percent of the direct 262K budget")
-    elif run == LONG_CUT_PILOTS.get(pilot[1]) or run in ADAPTIVE_PILOTS.values() or run in INTERLEAVE_REPEATS.values():
+    elif (
+        run in (LONG_CUT_PILOTS.get(pilot[1]), HALF_CUT_PILOTS.get(pilot[1]))
+        or run in ADAPTIVE_PILOTS.values()
+        or run in INTERLEAVE_REPEATS.values()
+        or run in TERMINAL_CUT_PILOTS.values()
+    ):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
-        saves = long_cut_saves(pilot[1])
+        saves = TERMINAL_CUT_SAVES if run in TERMINAL_CUT_PILOTS.values() else long_cut_saves(pilot[1])
         window = tuple(step - origin for step in steps)
         if not any(saves[i : i + SAVES] == window for i in range(len(saves) - SAVES + 1)):
             raise ValueError("Expected consecutive permanent saves from the standalone run")
