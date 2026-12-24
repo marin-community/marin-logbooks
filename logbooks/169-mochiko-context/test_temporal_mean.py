@@ -18,6 +18,7 @@ from .analysis import read_scores
 from .chunk_boundary import CUT_PILOTS
 from .direct_262 import PILOTS, STAGED_END
 from .interpolate import Endpoint
+from .matched_continuation import MATCHED_PILOTS
 from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
 from .native import COMPUTE_POLICY, _restore
 from .policy_comparison import compare
@@ -96,6 +97,21 @@ def test_four_steps_are_confined_to_the_requested_65k_segment_and_policy():
         [*args, "--steps", "224372", "223860", *steps[3:], *policy],
         [*args, *steps[:-1], "224883", *policy],
         [*direct, *steps, *policy],
+    ):
+        with pytest.raises(SystemExit):
+            parse_args(invalid)
+
+
+def test_matched_65k_windows_use_only_their_own_four_saves_at_262k():
+    run = MATCHED_PILOTS["d1536"]
+    steps = [92451, 92472, 92513, 92595, 92758]
+    for window in (steps[:-1], steps[1:]):
+        args = parse_args(_long_args("d1536", run, window))
+        assert args.source_paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{s}" for s in window)
+    for invalid in (
+        _long_args("d1536", run, [steps[0], *steps[2:]]),
+        _long_args("d1536", run.replace("-matched", ""), steps[:4]),
+        _long_args("d1536", run.replace("36cfc5ce", "01234567"), steps[:4]),
     ):
         with pytest.raises(SystemExit):
             parse_args(invalid)

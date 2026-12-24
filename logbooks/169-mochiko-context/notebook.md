@@ -707,3 +707,18 @@ At d768 on 159 documents, compare complete 262K training histories to cuts every
 The 159-document mean G64 effect has a 95% interval of +.001495 to +.002159. Resetting during training still improves full by .002160 relative to the parent when averaged, but gives only +.000051 G64. The comparable change for complete histories is −.003950 full and +.001874 G64. Check the d1536 transfer using the arithmetic average of the two smaller widths as the main forecast before scoring its cut arm. Test a common final gain separately because d1536 recovers from a worse 65K parent.
 
 At 65K `odds_transfer --anchored --recipient d1536 --targets 128 256 512 768` predicts anchored until 256 then growing on 79, and anchored throughout on 238. At 768 anchored minus growing is +.000601/−.000193/+.000794 and −.000180/−.000148/−.000033 respectively. SHA-256 `621414429c31c2f939efdd614e6be2b05fb26263963323dd0daa67539fadb897`.
+
+### 2026-12-24 05:39 UTC - Give the 65K control its own average
+
+Resume the direct 65K model from exactly the parent used in the 262K trials. Keep the original 65K optimizer schedule and data position, then save at the nearest whole count of updates to the estimated training FLOPs at 8, 16, 32 and 64 updates at 262K. At d1536 and d2048 save again for 128. Use the four saves ending at each target, with uniform weight. The primary effects are 262K mean minus 65K mean in full loss and G64 on the 159 documents, equal weights for the two sources. Require a lower full loss, a higher G64, paired intervals excluding zero and ≤.0005 extra loss at 4K, 16K and 64K within each source. Report endpoint minus endpoint and mean minus mean separately. Report the 24 books and the new 192 separately. Keep these control windows fixed.
+
+Use `matched_continuation --size d768` etc. to print each training command. Add `--run` for execution. Score both controls at 262K with the inherited QK and log scale from 03:05. The artifact names are pinned in `matched_continuation`. The 22 focused training tests passed. Another 42 tests cover averaging and score handling.
+
+| Width | Restored absolute step | Additional saves at 65K | Suffix |
+| --- | ---: | --- | --- |
+| d768 | 11676 | 21, 42, 83, 166 | 4b70e260 |
+| d1024 | 31064 | 21, 42, 85, 170 | 547a8914 |
+| d1536 | 92431 | 20, 41, 82, 164, 327 | 36cfc5ce |
+| d2048 | 224884 | 19, 38, 76, 153, 305 | bc9ae541 |
+
+Matching analytic FLOPs leaves differences in the realized cost of packed attention. The data stream changes when the context length changes. The reset experiment uses identical rows to address that confound.

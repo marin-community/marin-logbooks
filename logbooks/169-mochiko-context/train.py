@@ -24,7 +24,12 @@ On that direct-parent recipe, add --history chunks65k to reset each training row
 history at inputs 65536, 131072 and 196608 as well as the normal document starts.
 Keep the 262K packing, labels, weights and schedule. Evaluate both arms with full history.
 Repeat --from-direct-65k on continuations. Keep the published 262K budget at each width.
-All arms restart the shuffled cooldown stream at the handoff. Paired evaluation runs separately.
+Phase handoffs restart the shuffled cooldown stream. To compare with staying at 65K, use
+--phase 65k --direct-from-4k --long-weight 16 --attention growing --resume-control.
+This restores the same direct 65K save selected above without resetting its data stream or
+optimizer. Supply three or four --at-update saves and a final --updates, all measured from
+that save. Use --mesh 4 4 for d1536 and --accelerator GB200 for d2048. The artifact name
+records cumulative 65K progress so temporal means can check the full trajectory.
 To lengthen a pilot, repeat its recipe and all intermediate saves. List each completed endpoint
 in order, e.g. --continue-after 128 --continue-after 384. Give --updates and all --at-update
 positions relative to the handoff. Segment endpoints already have final saves.
@@ -287,6 +292,7 @@ def _pilot_run(
     cooldown: Cooldown | None = None,
     cool_to_update: int | None = None,
     curriculum: Curriculum | None = None,
+    resume_offset: int = 0,
 ) -> _PilotRun:
     """Reconstruct each completed segment's identity before binding the final restore point."""
     saves = sorted(set(at_update))
@@ -297,6 +303,14 @@ def _pilot_run(
     if accelerator == Accelerator.GB200:
         suffix += "-gb200"
         variant = (*variant, accelerator)
+    if resume_offset:
+        if len(saves) != len(at_update) or len(saves) not in (3, 4):
+            raise ValueError("--resume-control requires three or four distinct intermediate --at-update saves")
+        # From here on all saves and the endpoint are relative to the original 4K handoff.
+        saves = [resume_offset + n for n in saves]
+        updates += resume_offset
+        suffix += f"-matched-from{resume_offset}"
+        variant = (*variant, "resume_control", resume_offset)
 
     def identify(start: int, count: int, previous: ArtifactStep[HeroThroughputResult] | None) -> _PilotRun:
         offsets = [n for n in saves if start < n < count]
@@ -442,6 +456,7 @@ def pilot(
     from_65k_16g: bool = False,
     from_direct_65k: bool = False,
     direct_from_4k: bool = False,
+    resume_control: bool = False,
     data_seed: int | None = None,
     wandb_mode: str = "online",
     version: str | None = None,
@@ -459,7 +474,7 @@ def pilot(
         raise ValueError("Disjoint source and replay blocks require a fraction between 0 and 0.5")
     if replay_fraction and distant_factor != 1:
         raise ValueError("--replay-fraction and --distant-factor are mutually exclusive")
-    if (relabel is not None or curriculum is not None) and (
+    if (relabel is not None or curriculum is not None or resume_control) and (
         phase != "65k"
         or not direct_from_4k
         or attention != Attention.GROWING
@@ -474,10 +489,10 @@ def pilot(
         or choice is not None
     ):
         raise ValueError(
-            "--relabel or --curriculum requires --phase 65k --direct-from-4k --attention growing with document masks "
-            "and no other row or loss edits"
+            "--relabel, --curriculum or --resume-control requires --phase 65k --direct-from-4k "
+            "--attention growing with document masks and no other row or loss edits"
         )
-    if curriculum is not None and (
+    if (curriculum is not None or resume_control) and (
         mix != LongMix(16.0)
         or data_seed not in (None, HANDOFF_DATA_SEED)
         or relabel is not None
@@ -491,7 +506,18 @@ def pilot(
         or gram_product != GramProduct.SYRK
         or step_diagnostic
     ):
-        raise ValueError("--curriculum requires the unmodified direct 16x growing baseline")
+        raise ValueError("--curriculum or --resume-control requires the unmodified direct 16x growing baseline")
+    if resume_control:
+        if size not in DIRECT_65K or continue_after or curriculum is not None:
+            raise ValueError(
+                "--resume-control requires a registered 65K save and excludes --continue-after and --curriculum"
+            )
+        expected_mesh = Layout(4, 4) if size == "d1536" else None
+        expected_gpu = Accelerator.GB200 if size == "d2048" else Accelerator.H100
+        if mesh != expected_mesh or accelerator != expected_gpu:
+            raise ValueError(
+                "--resume-control uses --mesh 4 4 at d1536, --accelerator GB200 at d2048 and defaults elsewhere"
+            )
     if prefix_factor is not None:
         if not math.isfinite(prefix_factor) or prefix_factor <= 1:
             raise ValueError("--prefix-factor must be finite and greater than one")
@@ -530,10 +556,11 @@ def pilot(
     rows = schedule.tokens_per_step // target_phase.seq_len
     continuation = lce_continuation(schedule.steps, target_phase)
     start = continuation.start_step
+    resume_offset = 0
     suffix = ""
     variant: tuple[object, ...] = ()
-    if pilot_65k:
-        source_name, start = DIRECT_65K[size] if from_direct_65k else (D2048_65K_NAME, D2048_65K_STEP)
+    if pilot_65k or resume_control:
+        source_name, restore_step = (D2048_65K_NAME, D2048_65K_STEP) if from_65k_16g else DIRECT_65K[size]
         source = ArtifactStep.adopt(
             source_name,
             D2048_65K_VERSION,
@@ -541,7 +568,13 @@ def pilot(
             kind=HeroThroughputResult,
             read_only=True,
         )
-        suffix = "-direct65" if from_direct_65k else f"-s{start}"
+        if resume_control:
+            start = schedule.steps
+            resume_offset = restore_step - start
+            suffix = "-direct4k"
+        else:
+            start = restore_step
+            suffix = "-direct65" if from_direct_65k else f"-s{start}"
     elif from_16k is not None:
         if target_phase != LCE_65K:
             raise ValueError("--from-16k selects the 16K pilot for a 65K run")
@@ -588,8 +621,8 @@ def pilot(
     # Keep the selected parent's optimizer count. Skipped 16K and 65K updates
     # do not become additional 262K budget.
     budget = continuation.stop_step - (continuation.start_step if pilot_65k else start)
-    if not 0 < updates <= budget:
-        raise ValueError(f"{size} supports 1 to {budget} updates at {phase}")
+    if not 0 < updates <= budget - resume_offset:
+        raise ValueError(f"{size} supports 1 to {budget - resume_offset} updates at {phase}")
 
     model_phase = target_phase
     if attention == Attention.EARLY and target_phase != LCE_65K:
@@ -769,10 +802,11 @@ def pilot(
         cooldown=cooldown,
         cool_to_update=cool_to_update,
         curriculum=curriculum,
+        resume_offset=resume_offset,
     )
 
     # Only the restore point advances. The optimizer and shuffled mixture keep their original phase origin.
-    source_step = start
+    source_step = start + resume_offset
     stop_step = start + run.stop_update
     if run.previous is not None:
         source = run.previous
@@ -959,7 +993,9 @@ def pilot(
     metavar="EIGHT_GPU_GROUPS CONTEXT_SHARDS",
     help="Set the number of eight-GPU replicas and context shards. Keep the global batch and schedule.",
 )
-@click.option("--updates", type=click.IntRange(min=1), required=True, help="Total updates since the phase handoff.")
+@click.option(
+    "--updates", type=click.IntRange(min=1), required=True, help="Updates since the handoff or --resume-control save."
+)
 @click.option(
     "--curriculum",
     type=(click.Choice([order.value for order in Order]), click.IntRange(min=1), click.IntRange(min=1)),
@@ -1036,6 +1072,11 @@ def pilot(
     "--direct-from-4k",
     is_flag=True,
     help="Start 65K at the published 4K checkpoint with the same fresh shuffle as --from-16k.",
+)
+@click.option(
+    "--resume-control",
+    is_flag=True,
+    help="Continue the direct 16x growing 65K parent. Count --updates and --at-update from this restore.",
 )
 @click.option(
     "--from-65k-16g",
@@ -1156,6 +1197,7 @@ def main(
     curriculum: tuple[str, int, int] | None,
     continue_after: tuple[int, ...],
     direct_from_4k: bool,
+    resume_control: bool,
     from_65k_16g: bool,
     from_direct_65k: bool,
     from_16k: tuple[float, int] | None,
@@ -1225,6 +1267,7 @@ def main(
         curriculum=Curriculum(Order(curriculum[0]), *curriculum[1:]) if curriculum else None,
         continue_after=continue_after,
         direct_from_4k=direct_from_4k,
+        resume_control=resume_control,
         from_65k_16g=from_65k_16g,
         from_direct_65k=from_direct_65k,
         from_16k=handoff,

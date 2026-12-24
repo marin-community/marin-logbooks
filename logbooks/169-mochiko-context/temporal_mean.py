@@ -9,7 +9,9 @@ same --qk and --log-scale as the single-checkpoint evaluation. This probe
 uses existing decaying-rate runs, so it differs from Constant-Last4.
 
 For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
-direct65 pilot, its fixed 65K boundary control or the staged d2048 trajectory. The staged
+direct65 pilot, its fixed 65K boundary control or the staged d2048 trajectory.
+For matched 65K continuations scored at 262K, use one of the exact four-save
+windows printed by matched_continuation. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
 32-update segment and the last two in the 128-update continuation.
 Add --history-guard 0 --similarity-scale 16 --token-losses for policy_comparison.
@@ -38,6 +40,7 @@ from .chunk_boundary import CUT_PILOTS
 from .direct_262 import PILOTS, STAGED_END
 from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
+from .matched_continuation import MATCHED_PILOTS, offsets
 from .matched_exposure import CONTINUATION, DEFAULT
 from .native import COMPUTE_POLICY
 from .train import D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K
@@ -51,6 +54,11 @@ STAGED = (DEFAULT, CONTINUATION, STAGED_END)
 def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     parts = last.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
+    if pilot and parts[1] == MATCHED_PILOTS.get(pilot[1]):
+        saves = [DIRECT_65K[pilot[1]][1] + step for step in offsets(pilot[1])]
+        windows = [saves[i : i + SAVES] for i in range(len(saves) - SAVES + 1)]
+        if parts[2] != D2048_65K_VERSION or steps not in windows:
+            raise ValueError("Expected a registered four-save window for this matched 65K continuation")
     if not pilot or pilot[2] != "262k":
         directory = last.rsplit("/", 1)[0]
         return tuple(f"{directory}/step-{step}" for step in steps)
@@ -166,8 +174,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parts = args.checkpoint.rsplit("/", 4)
     pilot = PILOT.fullmatch(parts[1]) if len(parts) == 5 else None
     phase = args.stage.removeprefix("ctx")
-    if not pilot or pilot.group(1, 2) != (args.size, phase) or not parts[2] or parts[3] != "checkpoints":
+    matched = args.stage == "ctx262k" and len(parts) == 5 and parts[1] == MATCHED_PILOTS.get(args.size)
+    if not pilot or pilot[1] != args.size or not parts[2] or parts[3] != "checkpoints":
         parser.error("Checkpoint must match the requested pilot size and stage")
+    if pilot[2] != phase and not matched:
+        parser.error("Only the registered matched 65K controls may cross stages")
     if args.steps != sorted(set(args.steps)) or parts[-1] != f"step-{args.steps[-1]}":
         parser.error("--steps must increase strictly and end at --checkpoint")
     try:
