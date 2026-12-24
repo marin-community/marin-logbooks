@@ -132,6 +132,10 @@ ARMS = {
 for _control in ("format", "formathalf", "recall", "restated", "review", "guided"):
     ARMS[f"{_control}24"] = replace(ARMS[_control], policy_gpus=16)
 
+# Keep the new Reno artifacts distinct from the original runs and interrupted Recall prefix.
+for _control in ("format", "recall", "switch"):
+    ARMS[f"{_control}reno"] = ARMS[_control]
+
 _VALIDATION_SEED = 172
 VALIDATION_ROWS = (len(stretch.cases("heldout")) + 96) * 3
 SMOKE_ROWS = (2 * len(core_tasks.DOMAINS) * 3 * 2) * 3

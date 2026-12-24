@@ -1563,3 +1563,21 @@ The [local benchmark](../../experiments/post_training/capabilities172/archive_be
 Reproduce with `PYTHONPATH=lib/finestore/src:. uv run --no-sync python -m experiments.post_training.capabilities172.archive_benchmark --limits 1,4,8,16`. Run twice more in reverse order. Thread timing and backoff vary. The simulation exaggerates how often work is already waiting, and CPU time is unscaled. It tests an explanation for the delay. Only a live trace can tell us how much time we save in Reno.
 
 Test a limit of 16 in a new two-update Format24 smoke at batch priority in Reno. Keep all rollout evidence, the original Snowball weights, four replies per prompt and the same grading and token limits. Require complete native and Iris receipts, including export. Match each consumed first-batch group and all four finish timestamps to the [original files](../../experiments/post_training/capabilities172/archive_clock.py) even when files hold several groups. Check the file count, the time from final reply to final file and delivery to training. An earlier run on a different allocation and task mix provides context only. The altered schedule can change which groups get consumed, so every treatment needs a control using the same writer and placement.
+
+## 2026-12-24 Reno delivered the first batch in 25 seconds after the last reply
+
+The [grouped archive smoke](https://github.com/marin-community/marin-logbooks/blob/f9f66a64bcd40e31d6fff0afb41e46c13b351832/logbooks/172-snowball-capabilities/notebook.md#2026-12-24-can-reno-spend-less-time-saving-the-same-answers) reached two weight updates. We matched each of the 128 consumed groups from the first update to all four response timestamps in the original data files. Each of four writers served 32 groups. The files contained up to 16 matched groups. File times have one-second precision. Delivery means the first Finelog consumption event.
+
+| First update | Files | First to last reply | Last reply to last file | Last file to delivery | Last reply to delivery |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Switch in Reno | 128 | 10.16 s | 251.14 s | 1.16 s | 252.30 s |
+| Switch in the east | 128 | 10.32 s | 14.55 s | 0.15 s | 14.70 s |
+| Format24 smoke in Reno, grouped | 19 | 10.53 s | 14.03 s | 10.73 s | 24.76 s |
+
+The [timing check](../../experiments/post_training/capabilities172/archive_clock.py) reproduced both Switch baselines. For this smoke use `--updates 2`, child `/dlwh/checkpoints-ih172-format24-smoke-2026.12.24.14-coordinator-6cf5831a/checkpoints-ih172-format24-smoke-2026.12.24.14-a327acfd3f31`, execution `iris:1ba65da51a9d78e7` and the matching FineStore export. Storage still retried conditional writes. The raw elapsed times support the contention explanation but the prompts, hardware allocation and time of day also changed.
+
+### The smaller allocation ran out of host memory while saving
+
+Saving began at 13:53:10 UTC. At 13:54:33 Ray reported 1,710.18 of 1,800 GB in use on the head node and killed a worker for memory pressure. The later RPC errors followed that event. The coordinator, child and native attempt all failed. Both training batches had 128 groups of four, no masks, and 850,089 generated training tokens in total. The archive has 2,048 training replies including prefetched work. Exactly 1,024 matched the consumed groups. Steps 0 and 1 each have all 144 evaluation replies. Step 2 has neither evaluation replies nor a native metrics row. There is no verified export or final score. Exclude this run from model comparisons.
+
+Return to the earlier 32 policy GPUs with the optimizer on device and eight generation GPUs. Keep synchronous grouped writes. Require a fresh two-update smoke with a verified export before training the full 25-update control. The [Reno names](../../experiments/post_training/capabilities172/materialize.py) keep the old artifacts separate. Local checks confirmed the same 4,096 tasks, data order, trainer seed and SkyRL recipe as their original 40-GPU counterparts. Compare Format with a half learning rate under this same placement. Measure the delay across the entire run before recommending the change elsewhere.
