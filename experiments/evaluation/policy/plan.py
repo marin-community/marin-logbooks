@@ -510,6 +510,7 @@ def plan_launch(
                 platform=platform,
                 accelerator=None,
                 limit=limit,
+                instances=model.serve.instances,
                 records_prefix=records_prefix,
                 submission_cluster=EVALUATION_CONTROLLER_CLUSTER,
                 federated_cluster=federated_cluster,
