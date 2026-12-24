@@ -136,8 +136,15 @@ def _error_class(response: requests.Response) -> str:
 
 
 def _probe(endpoint: str, task_prefix: str | None, wait_minutes: float) -> list[dict]:
+    wait_started = time.monotonic()
     instance, registered = _wait_for_instance(endpoint, task_prefix, wait_minutes)
-    header = {"endpoint": endpoint, "task_prefix": task_prefix, "registered_instances": registered}
+    waited_s = round(time.monotonic() - wait_started)
+    header = {
+        "endpoint": endpoint,
+        "task_prefix": task_prefix,
+        "registered_instances": registered,
+        "waited_s": waited_s,
+    }
     if instance is None:
         return [{**header, "kind": "select", "status": None, "error": "no matching instance"}]
     address = instance.address.rstrip("/")
