@@ -15,7 +15,7 @@ from levanter.testing.devices import use_cpu_devices
 from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .analysis import read_scores
-from .chunk_boundary import CUT_PERIODIC_PILOTS, CUT_PILOTS, PERIODIC_PILOTS
+from .chunk_boundary import CUT_PERIODIC_PILOTS, CUT_PILOTS, LONG_CUT_PILOTS, PERIODIC_PILOTS, long_cut_saves
 from .direct_262 import DIRECT_END, PILOTS, STAGED_END
 from .interpolate import Endpoint
 from .matched_continuation import MATCHED_PILOTS
@@ -263,6 +263,25 @@ def test_tile_mean_requires_same_registered_rotation_at_every_save(size, start):
             TemporalMean((saves[0], switched, *saves[2:]))
     with pytest.raises(SystemExit):
         parse_args(_long_args(size, run, [start + 4, *steps[1:]]))
+
+
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
+def test_long_cut_mean_uses_consecutive_saves_from_the_standalone_run(size, start):
+    run = LONG_CUT_PILOTS[size]
+    saves = [start + t for t in long_cut_saves(size)]
+    for i in range(3, len(saves)):
+        steps = saves[i - 3 : i + 1]
+        args = parse_args(_long_args(size, run, steps))
+        assert args.source_paths == tuple(f"root/grug/{run}/2026.12.23/checkpoints/step-{t}" for t in steps)
+    window = [start + u for u in (8, 16, 32, 64)]
+    args = parse_args(_long_args(size, run, window))
+    sources = tuple(Endpoint(path, str(i), "master_params") for i, path in enumerate(args.source_paths))
+    assert TemporalMean(sources).steps == window
+    old = dataclasses.replace(sources[0], path=sources[0].path.replace(run, CUT_PERIODIC_PILOTS[size, 4]))
+    with pytest.raises(ValueError, match="original segments"):
+        TemporalMean((old, *sources[1:]))
+    with pytest.raises(SystemExit):
+        parse_args(_long_args(size, run, [saves[-5], *saves[-3:]]))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])

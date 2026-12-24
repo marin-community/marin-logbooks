@@ -31,6 +31,9 @@ to keep full document histories every second or fourth 16-row batch, starting
 at update 2 or 4 respectively. All intervening batches use the 65K boundaries.
 Use --cut-history-period 4 instead for 65K boundaries on updates 1, 5, ...,
 61 and full history on the other 48 updates, including the saved steps.
+For longer three-in-four runs, start again at the direct 65K parent and use
+all offsets in chunk_boundary.long_cut_saves(size), ending at 95, 254, 754
+or 256 updates at d768, d1024, d1536 or d2048 respectively.
 Alternatively add --long-pool-min 262144 to fill eligible long slots with documents
 over 262,144 tokens. The mixture still splits at 65,536. Add --pool-report to check
 the supply of complete training rows before launching.
@@ -185,7 +188,7 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, HistoryDirection
 from experiments.grug.moe_hero_ep.small_scale_abl_launch import SMALL_SHAPES
 from experiments.grug.moe_hero_ep.train import HERO_TERMINATION_GRACE_SECONDS, GrugRunConfig, RouterBiasMode, WatchMode
 
-from .chunk_boundary import CUT_PATTERNS, PERIODIC_BATCH, with_chunk_boundaries
+from .chunk_boundary import CUT_PATTERNS, LONG_CUT_PILOTS, PERIODIC_BATCH, long_cut_saves, with_chunk_boundaries
 from .cooldown import Cooldown
 from .curriculum import SWAP_FRACTION, SWAP_SEED, Curriculum, Order, with_curriculum
 from .displacement import MOVE_PILOTS, NearWindow, with_displacement
@@ -932,6 +935,8 @@ def pilot(
         variant = (*variant, "return_density", return_density, DENSITY_RECIPE)
     periodic = full_history_period is not None or cut_history_period is not None
     if periodic:
+        long_cut = cut_history_period == 4 and size in LONG_CUT_PILOTS and updates > PILOT_WINDOW[-1]
+        expected_saves = long_cut_saves(size) if long_cut else PILOT_WINDOW
         if (
             (full_history_period, cut_history_period) not in CUT_PATTERNS
             or not from_direct_65k
@@ -941,12 +946,12 @@ def pilot(
             or return_density is not None
             or long_pool_min is not None
             or continue_after
-            or (*sorted(at_update), updates) != PILOT_WINDOW
+            or (*sorted(at_update), updates) != expected_saves
         ):
             raise ValueError(
                 "Choose --full-history-period 2 or 4 or --cut-history-period 4 with the direct 65K parent, "
-                "standard document sampling, "
-                "16 rows per update and saves at 8, 16, 32 and 64. Use GB200 at d2048 and H100 elsewhere."
+                f"standard document sampling, 16 rows per update and standalone saves at {expected_saves}. "
+                "Use GB200 at d2048 and H100 elsewhere."
             )
         if cut_history_period is not None:
             suffix += f"-cutperiod{cut_history_period}"

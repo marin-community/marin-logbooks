@@ -23,7 +23,7 @@ from experiments.grug.moe_hero_ep.model import Transformer, _global_query_scale
 from experiments.grug.moe_hero_ep.train import build_train_dataset, build_train_loader
 
 from . import direct_262, train
-from .chunk_boundary import CUT_PERIODIC_PILOTS, PERIODIC_PILOTS, split_history
+from .chunk_boundary import CUT_PERIODIC_PILOTS, LONG_CUT_PILOTS, PERIODIC_PILOTS, long_cut_saves, split_history
 from .testing_native import small_model
 
 
@@ -161,6 +161,47 @@ def test_periodic_recipe_keeps_direct_parent_and_ordinary_schedule(size, period,
     assert trial.trainer.trainer.batch_schedule.segments == ordinary.trainer.trainer.batch_schedule.segments
     for field in dataclasses.fields(ordinary.data):
         assert getattr(trial.data, field.name) == getattr(ordinary.data, field.name)
+
+
+@pytest.mark.parametrize("size", direct_262.PILOTS)
+def test_long_cut_runs_restart_from_direct_parent_with_unchanged_schedule_and_all_saves(size):
+    offsets = direct_262.SAVES[size]
+    if size == "d2048":
+        offsets = (*offsets, 256)
+    initial, pilot = _pilot(size, train.History.DOCUMENT, saves=(8, 16, 32, 64), cut_period=4)
+    step, trial = _pilot(size, train.History.DOCUMENT, saves=offsets, cut_period=4)
+    assert step.name == f"grug/{LONG_CUT_PILOTS[size]}"
+    assert [dep.adopt_source for dep in step.deps] == [dep.adopt_source for dep in initial.deps]
+    assert trial.data == pilot.data and trial.model == pilot.model and trial.optimizer == pilot.optimizer
+    assert trial.trainer.data_seed == pilot.trainer.data_seed == 262144
+    trainer = trial.trainer.trainer
+    assert trainer.load_checkpoint_path[-1] == pilot.trainer.trainer.load_checkpoint_path[-1]
+    assert step.path("root") != initial.path("root")
+    origin = train.DIRECT_65K[size][1]
+    assert trial.stop_step == origin + offsets[-1]
+    assert trainer.checkpointer.keep == [{"every": origin + t, "until": origin + t} for t in offsets[:-1]]
+
+    # Cross the pilot boundary and the final incomplete cycle at arbitrary read offsets.
+    updates = (64, 65, 66, 68, 69, offsets[-1] - 1, offsets[-1])
+    indices = [16 * (origin + u - 1) + 7 for u in updates]
+    examples = _mixture(trial, 262_144).as_sync_dataset().get_batch(indices)
+    for u, example in zip(updates, examples, strict=True):
+        expected = np.arange(262_144) // 65_536 if u % 4 == 1 else np.zeros(262_144)
+        np.testing.assert_array_equal(_ids(example), expected)
+
+
+def test_long_cut_rejects_partial_grids_pilot_handoffs_and_other_patterns():
+    grid = long_cut_saves("d768")
+    for options in (
+        dict(cut_period=4, saves=grid[1:]),
+        dict(cut_period=4, saves=grid, after=(64,)),
+        dict(period=2, saves=grid),
+        dict(period=4, saves=grid),
+    ):
+        with pytest.raises(ValueError, match="history-period"):
+            _pilot("d768", train.History.DOCUMENT, **options)
+    with pytest.raises(ValueError, match="history-period"):
+        _pilot("d2048", train.History.DOCUMENT, cut_period=4, saves=direct_262.SAVES["d2048"])
 
 
 @pytest.mark.parametrize("period,cut_period,full", [(2, None, (2, 4)), (4, None, (4,)), (None, 4, (2, 3, 4))])

@@ -54,6 +54,21 @@ CUT_PERIODIC_PILOTS = {
     ("d1536", 4): "cg169-d1536-262k-x16-64-direct65-inherit-cutperiod4-326eb7f2",
     ("d2048", 4): "cg169-d2048-262k-x16-64-direct65-inherit-cutperiod4-gb200-b1745edc",
 }
+LONG_CUT_PILOTS = {
+    "d768": "cg169-d768-262k-x16-95-direct65-inherit-cutperiod4-f54bf588",
+    "d1024": "cg169-d1024-262k-x16-254-direct65-inherit-cutperiod4-86833f0c",
+    "d1536": "cg169-d1536-262k-x16-754-direct65-inherit-cutperiod4-2c55fe21",
+    "d2048": "cg169-d2048-262k-x16-256-direct65-inherit-cutperiod4-gb200-709d34b3",
+}
+
+
+def long_cut_saves(size: str) -> tuple[int, ...]:
+    """Return all offsets in the standalone three-in-four run from the direct 65K parent."""
+    from .direct_262 import LONG_TARGETS, SAVES  # noqa: PLC0415 - direct_262 imports train and hence this module.
+
+    if size not in LONG_CUT_PILOTS:
+        raise ValueError("Expected a registered three-in-four width")
+    return (*SAVES[size], LONG_TARGETS[0]) if size == "d2048" else SAVES[size]
 
 
 def split_history(row: GrugLmExample, *, width: int) -> GrugLmExample:
