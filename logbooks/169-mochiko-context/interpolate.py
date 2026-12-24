@@ -5,7 +5,7 @@
 
 Use measure.py's arguments with --stage ctx262k --checkpoint PILOT --fraction 0.5.
 The parent defaults to the published 65K checkpoint at d512 through d1536.
-At d2048 pass --parent-checkpoint for the staged 16x growing pilot. Keep --qk
+For direct pilots or d2048 pass --parent-checkpoint for the exact 65K handoff. Keep --qk
 and --log-scale fixed across fractions, including the zero-update control.
 
 For 65K comparisons, --parent-checkpoint gives the fraction-zero model
@@ -55,10 +55,11 @@ from experiments.grug.moe_hero_ep.weights import (
 from . import agent_score, conditional_bias, measure
 from .analysis import NATURAL
 from .conditional_report import TEMPERATURE, add_controls
+from .direct_262 import PILOTS
 from .horizon import PILOT
 from .native import TOKENIZER_REVISION, NativeScorer, WeightLoader, stage_model_and_checkpoint
 from .policy_comparison import STAGE_CAPS
-from .train import D2048_65K_NAME, D2048_65K_STEP, D2048_65K_VERSION
+from .train import D2048_65K_NAME, D2048_65K_STEP, D2048_65K_VERSION, DIRECT_65K
 
 ATTENTION = tuple(f"stacked_blocks.stacked.{name}." for name in ("rms_attn", "attn_gated_norm", "attn", "sconv_attn"))
 
@@ -256,10 +257,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         elif parts[-1] != other[-1]:
             parser.error("Different 65K runs must use the same checkpoint step")
         return args
-    if args.size == "d2048":
-        expected = f"{D2048_65K_NAME}/{D2048_65K_VERSION}/checkpoints/step-{D2048_65K_STEP}"
-        if not args.parent_checkpoint or f"s{D2048_65K_STEP}" not in pilot[5].split("-"):
-            parser.error("d2048 requires a staged 262K pilot and its explicit --parent-checkpoint")
+    if args.size == "d2048" or "direct65" in pilot[5].split("-"):
+        if not args.parent_checkpoint or parts[2] != D2048_65K_VERSION:
+            parser.error("Use the registered 262K pilot version and an explicit --parent-checkpoint")
+        if parts[1] == PILOTS.get(args.size):
+            name, start = DIRECT_65K[args.size]
+        elif args.size == "d2048" and f"s{D2048_65K_STEP}" in pilot[5].split("-") and "direct65" not in pilot[5]:
+            name, start = D2048_65K_NAME, D2048_65K_STEP
+        else:
+            parser.error("Unrecognized 262K handoff")
+        expected = f"{name}/{D2048_65K_VERSION}/checkpoints/step-{start}"
     else:
         _, published = stage_model_and_checkpoint(args.size, "ctx65k")
         expected = "/".join(published.rsplit("/", 5)[1:])

@@ -146,6 +146,27 @@ def test_staged_d2048_needs_its_own_parent_not_the_same_step_direct_arm():
     assert parsed.scope == Scope.ATTENTION
 
 
+def test_direct_262k_interpolation_keeps_the_registered_handoff_and_segment():
+    child = "root/grug/cg169-d2048-262k-x16-128-direct65-inherit-gb200-c0005085/2026.12.23/checkpoints/step-225012"
+    parent = (
+        "root/grug/cg169-d2048-65k-x16-4096-direct4k-growing-gb200-from2048-8d8ebbf4/2026.12.23/checkpoints/step-224884"
+    )
+    staged = _long_args()[_long_args().index("--parent-checkpoint") + 1]
+    args = "--stage ctx262k --corpus data --out out --size d2048 --fraction .62".split()
+    parsed = parse_args([*args, "--checkpoint", child, "--parent-checkpoint", parent])
+    assert (parsed.parent_checkpoint, parsed.checkpoint) == (parent, child)
+    for invalid, base in (
+        (child, staged),
+        (child, parent.replace("224884", "224883")),
+        (child.replace("225012", "225013"), parent),
+        (child.replace("225012", "224884"), parent),
+        (child.replace("2026.12.23", "2026.12.22"), parent),
+        (child.replace("c0005085", "cccccccc"), parent),
+    ):
+        with pytest.raises(SystemExit):
+            parse_args([*args, "--checkpoint", invalid, "--parent-checkpoint", base])
+
+
 def test_peer_interpolation_requires_the_same_step_and_width():
     base = "root/grug/cg169-d768-65k-x16-128-direct4k-growing-relabelweight-75a69cd1/2026.12.23/checkpoints/step-11548"
     donor = base.replace("relabelweight-75a69cd1", "relabelswap-e688949b")
