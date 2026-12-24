@@ -21,6 +21,12 @@ from levanter.data.text.datasets import LmDataConfig
 from levanter.data.text.examples import GrugLmExample
 from levanter.store.cache import TreeCache
 
+CUT_PILOTS = {
+    "d768": "cg169-d768-262k-x16-64-direct65-inherit-chunks65k-9506cf60",
+    "d1024": "cg169-d1024-262k-x16-64-direct65-inherit-chunks65k-82502152",
+    "d1536": "cg169-d1536-262k-x16-128-direct65-inherit-chunks65k-dff1d52d",
+}
+
 
 def split_history(row: GrugLmExample, *, width: int) -> GrugLmExample:
     """Intersect contiguous packed documents with equal-width blocks anchored at row start."""

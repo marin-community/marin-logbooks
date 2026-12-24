@@ -644,3 +644,22 @@ Use the 03:05 commands with `--history chunks65k` for training, truncate the ori
 **D2048 at 65K.** The 5120 mean minus raw changes are −.000719/−.001141/+.000422 on 79 and −.000770/−.000935/+.000165 on 238. The transfer prediction missed by at most .000478/.000542. Raw 5888 measured .541975/.504943/.037032 and .516548/.477857/.038691. The 4096 blend has maximum errors .000499/.000592 and the 4608 blend .002095/.000366. Use `mean_stop` with the same three panel arguments and `--through early` for comparisons against raw 6144 and `--through both` for the two averaged endpoints. It passes 13 synthetic tests.
 
 **Operations.** A submission review could not distinguish queued jobs within a batch from the whole new request. The 104 H100 limit covers every submitted, pending and running experiment here. A new lock serializes the ledger check and submission. Check each remaining single-job request against the available slots.
+
+### 2026-12-24 05:19 UTC - The smallest predicted saving survives at d2048
+
+At the 6144 endpoint the measured 4K/full/G4 triples are .541353/.504859/.036495 and .516518/.477699/.038819. From 4096 the largest blend errors were .000833/.000523 and the shared shape errors were .001032/.000630. Starting later from 4608 gave blend errors .001788/.000425 and shared errors .000648/.000552. The later fit improved the prediction on the larger document panel while sometimes making the other one worse.
+
+Run the [04:25 tests](https://github.com/marin-community/marin-logbooks/blob/841ae0def54dac76c499addeeeefd2acf1682d3f/logbooks/169-mochiko-context/notebook.md#2026-12-24-0425-utc---a-failed-second-stop-and-the-d2048-forecast-from-4096) with `--verify` and `mean_stop --through early`. Compare to the raw endpoint. Positive loss differences are costs. Higher gain helps. The plus or minus .0005 criterion is directional in each of the three coordinates. Percentages are joint success within a panel across paired document resamples, conditional on one training path.
+
+| Stop | Time forecast | Measured | 4K/full/G4 difference on 79 | On 238 | Pass fraction 79/238 | Both pass at point |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| 4608 primary | 1.321× | 1.322× | −.000186/+.000118/−.000304 | +.000765/+.001097/−.000332 | 50.8/3.4% | No |
+| 5120 blend using both | 1.194× | 1.194× | −.000439/−.000093/−.000346 | +.000207/+.000516/−.000309 | 61.2/39.1% | No |
+| 5632 shared using both | 1.088× | 1.088× | +.000033/−.000462/+.000495 | −.000018/−.000039/+.000021 | 85.8/88.3% | Yes |
+| 5120 mean | 1.194× | 1.194× | −.001158/−.001234/+.000076 | −.000563/−.000419/−.000144 | 93.1/90.1% | Yes |
+
+This is training time through a saved checkpoint. It excludes evaluation and materializing the average. All training was completed, so the savings would apply to a repeated run. The primary policy has a quality-constrained ratio of 1.000×. Neither passing alternative has 95% support. The secondary rules used both panels for selection on predicted values. Add the independent 96 books and 96 projects test with unchanged averaging windows and decision limits, then measure against the same average at 6144.
+
+**Freeze before scoring the final average.** Run `mean_transfer --recipient d2048 --target 6144`. Transfer predicts a mean minus raw change of −.001579/−.001992/+.000413 on 79 and −.001607/−.001503/−.000104 on 238. SHA-256 `7b620bf250f15ba8b6fa9070caa6933f8ed89f2188c09e0139bf019224124e76`.
+
+**Code and run records.** The 262K mean scorer now distinguishes the three fixed-boundary trajectories from their unmasked partners. The 27 focused tests passed. The earlier train54 suite passed 621 with one skip. A Cloudflare timeout preceded submission of `cg169-project262-d768-262x16dir-u64-a` at 05:14. No job or output existed on two checks. The launcher and failure log were archived and the single evaluation was submitted at 05:18.

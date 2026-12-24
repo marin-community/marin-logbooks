@@ -9,7 +9,7 @@ same --qk and --log-scale as the single-checkpoint evaluation. This probe
 uses existing decaying-rate runs, so it differs from Constant-Last4.
 
 For --stage ctx262k use --qk 1.48 --log-scale 16384 .2 1 with a registered
-direct65 pilot or the staged d2048 trajectory. For example, the staged
+direct65 pilot, its fixed 65K boundary control or the staged d2048 trajectory. The staged
 --steps 224900 224916 224948 225012 resolves the first two saves in the
 32-update segment and the last two in the 128-update continuation.
 Add --history-guard 0 --similarity-scale 16 --token-losses for policy_comparison.
@@ -34,6 +34,7 @@ from experiments.grug.moe_hero_ep.model import GrugModelConfig, Transformer
 from experiments.grug.moe_hero_ep.ops.vibe_check.completions import digest
 from experiments.grug.moe_hero_ep.weights import validate_checkpoint_metadata
 
+from .chunk_boundary import CUT_PILOTS
 from .direct_262 import PILOTS, STAGED_END
 from .horizon import PILOT, _handoff
 from .interpolate import Endpoint, Scope, parse_variant_args, score_variant
@@ -61,7 +62,7 @@ def _source_paths(last: str, steps: list[int]) -> tuple[str, ...]:
     # selects the branch, and a boundary save belongs to its earlier segment.
     if run in STAGED:
         origin, segments = D2048_65K_STEP, STAGED
-    elif run == PILOTS.get(pilot[1]):
+    elif run in (PILOTS.get(pilot[1]), CUT_PILOTS.get(pilot[1])):
         origin, segments = DIRECT_65K[pilot[1]][1], (run,)
     else:
         raise ValueError("Expected a registered 16x inherited 262K pilot")

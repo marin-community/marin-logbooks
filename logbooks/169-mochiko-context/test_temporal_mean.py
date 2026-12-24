@@ -15,6 +15,7 @@ from levanter.testing.devices import use_cpu_devices
 from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
 
 from .analysis import read_scores
+from .chunk_boundary import CUT_PILOTS
 from .direct_262 import PILOTS, STAGED_END
 from .interpolate import Endpoint
 from .matched_exposure import CONTINUATION, DEFAULT, QUARTER
@@ -98,6 +99,17 @@ def test_four_steps_are_confined_to_the_requested_65k_segment_and_policy():
     ):
         with pytest.raises(SystemExit):
             parse_args(invalid)
+
+
+@pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431)])
+def test_boundary_control_never_pulls_an_unmasked_save_at_the_same_step(size, start):
+    steps = [start + t for t in (8, 16, 32, 64)]
+    args = parse_args(_long_args(size, CUT_PILOTS[size], steps))
+    saves = tuple(Endpoint(path, f"h{i}", "master_params") for i, path in enumerate(args.source_paths))
+    assert [s.path for s in saves] == [f"root/grug/{CUT_PILOTS[size]}/2026.12.23/checkpoints/step-{t}" for t in steps]
+    other = dataclasses.replace(saves[0], path=saves[0].path.replace(CUT_PILOTS[size], PILOTS[size]))
+    with pytest.raises(ValueError, match="one run"):
+        TemporalMean((other, *saves[1:]))
 
 
 @pytest.mark.parametrize("size,start", [("d768", 11676), ("d1024", 31064), ("d1536", 92431), ("d2048", 224884)])
