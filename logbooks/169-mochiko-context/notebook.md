@@ -2292,3 +2292,21 @@ The first independent shuffle (262145) with [one cut every seven updates](https:
 **Tool predictions.** At D2048 step 1,024, gain on argument bytes is .008293 vs .008198 predicted from the first three means. Full BPB is .098114 vs .098525 predicted. Maximum error over three metrics is .000411 vs .000336 for holding and .000239 for code transfer. The measured change in gain from the parent is +.000376 [.000070,.000541]. Both losses improve.
 
 Refitting on 256, 512 and 1,024 predicts .106381 / .098020 / .008361 smaller cap, larger cap and gain at 1,833. Transferring code gains outright predicts .008891, scaled .008559. Hold .008293. SHA-256 `cdacc51ede8c2b115a1f620fa51f8e6d82b14242b57149e3b3ab63ed10ca84a7`.
+
+### 2026-12-24 18:26 UTC - The fourth point on two other prediction tasks
+
+**Real OpenAI MRCR.** Across [108 conversations](https://github.com/marin-community/marin-logbooks/blob/dae73242da200d5a8ea4e2ae0e5928cdee305a5a/logbooks/169-mochiko-context/notebook.md#2026-12-24-1753-utc---the-averaged-endpoint-is-predictable-from-1024), the D2048 direct terminal mean reaches 1.037025 answer perplexity. The average change over the smaller widths gives 1.048162 from the parent or 1.051723 from the 7% point. Holding the D2048 observations gives 1.046789 and 1.040837. Width transfer is worse than holding on both. Extrapolating three D2048 means beats holding the most recent value three times.
+
+| Updates in fit | Target | Log forecast | Hold | Measured |
+| --- | ---: | ---: | ---: | ---: |
+| 64, 128, 256 | 512 | 1.040665 | 1.040712 | 1.039619 |
+| 128, 256, 512 | 1,024 | 1.039171 | 1.039619 | 1.039027 |
+| 256, 512, 1,024 | 1,833 | 1.038237 | 1.039027 | 1.037025 |
+
+Compared with the parent, full BPB improves .002804 [.002361,.003277]. Full BPB is .010878 against .028671 for Qwen. MRCR gain over 4K is .404008 against .465742. Compare BPB across tokenizers.
+
+**Attention slope.** At D2048, .16 relative to the inherited .20 saves .000027 [−.000165,+.000228] full BPB on 159, much less than the .000145 forecast. On 192 it costs .000030 [−.000147,+.000200]. On real MRCR it hurts overall (.000125 BPB), helping at ≥131K distance (.000088). The .24 slope has the opposite signs at −.000083 and +.000090 BPB. Neither alternative meets the retrieval rule. Use the original .20.
+
+**Tool-call arguments.** With 1,173 calls, the D2048 direct terminal mean has .106018 BPB under the smaller cap and .097753 under the larger. Gain is .008265 vs .008361 predicted from 1,024 and .008220 from 512. Holding 1,024 gives the smallest gain error at .000028. Full loss improves .001313 [.001143,.001797] vs the direct parent. Gain increases .000348 [.000079,.000565]. This closes just 4.8% of the byte-weighted gap in tool-call gain. Weighting the 20 repositories equally gives gain .011293 vs .010497 for Qwen. Dropping the largest gives .012213 vs .016144. The results depend on weighting.
+
+The [repeated 65K condition](https://github.com/marin-community/marin-logbooks/blob/c3580a4d0bb6860e44aa77143fa835edd82a6c37/logbooks/169-mochiko-context/notebook.md#2026-12-24-1808-utc---how-much-more-does-the-correct-prefix-help) agrees on all 3,329 calls in the selected sessions after matching the attention parameters. For staged 1,833, transferring the direct change after 128 predicts .106185 / .098248 / .007937. Copying predicts .008265 and holding .007807. SHA-256 `6cd0deae1b43b1bddbcdd0aa32aec1bfcb9bb0ee9a93863fec5edae49c75f3c7`. The staged clock through 512 is 6,557 s / 111.784 GB200 hours vs 6,586 / 112.153 predicted.
