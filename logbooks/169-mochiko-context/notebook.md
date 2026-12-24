@@ -2910,3 +2910,17 @@ Use [long_transfer](https://github.com/marin-community/marin-logbooks/blob/f8176
 **Charge the retry.** D2048 cooled 2048 vs direct 2362 has a 1.153× token ratio on the resulting model path. Training through the intermediate save at 1850 and then running the fork took 9,091 s (159.8 GB200 hours). The full experiment also completed the unused parent suffix, costing 9,985 s (175.1 GB200 hours). Against the 2362 reference, 10,486 s and 183.4 GB200 hours, the measured ratio is 1.050× by time or 1.047× by GPU hours. Against staged the actual time ratio is 1.536× but that comparison missed the .0005 full-loss target on 238. D1024 short cooldown incurred an extra .846 H100 hours in its failed first attempt. The d1536 fork ran concurrently with the parent for 1,376 s, so actual combined GPU time and elapsed time differ materially.
 
 **262K.** At d2048 128 the inherited model reached G64 .012510 vs exposure .011918 and local .010449. Relative to its parent the 24-book G64 improvement was .003758 [.000901, .007096]. Full improved .001609, but 4K and 64K cost .001407 and .002149. The 64K cost is more than half of the apparent gain. Check the other books, projects and slower rate before drawing conclusions.
+
+### 2026-12-24 01:25 UTC - Quarter-rate predictions and a smoothing probe
+
+At the ordinary rate on the other 72 books, d2048 update 128 increases G64 by .003297 [.001949, .004840]. Full improves .001682 [.000178, .003258]. 4K, 16K and 64K losses increase .001986, .002754 and .001616. On 24, forecast the quarter-rate arm from its own 8/16/32 observations using `matched_exposure`. Values are 4K/full/G4/64K/G64.
+
+| Steps | Transfer by cumulative rate | Transfer by updates | Extrapolate local rate |
+| ---: | --- | --- | --- |
+| 64 | .769582/.736609/.032972/.748475/.011865 | .769953/.736670/.033283/.748766/.012096 | .768493/.737765/.030728/.747853/.010088 |
+| 128 | .768551/.735025/.033526/.747378/.012353 | .768733/.735046/.033687/.747525/.012479 | .768592/.737695/.030897/.747891/.010196 |
+| 256 | .768607/.733645/.034963/.747079/.013434 | .768925/.733774/.035151/.747371/.013598 | .768663/.737646/.031017/.747918/.010272 |
+
+**Early choices.** Direct d768 at 128 with restricted vocabulary gave ΔG4 +.000170 and Δfull −.000194 on 79. On 238 these reversed to −.000195 and +.000052, with G4 interval [−.000398, .000008]. Against unrestricted on the same labels, G4 fell .000207 on 238 and full changed by −.000002. Stop the choice intervention. On the length odds check from d768 to d1024, the 79 selected 8× at 32 and 64, while 16× won both measurements. At d1024 128 the smaller-width prediction on both panels is 16×.
+
+**Four saves.** Test temporal averaging on the direct pilot using the same 1.48 QK and .2 global ramp after 16K. [Qiao et al.](https://arxiv.org/abs/2610.29352) average under a constant learning rate. Our training uses decaying rates. Start at d768 and d1024 with 256/384/512/768, then d1536 with those saves and d2048 with 3072/3386/3584/4096. Compare an FP32 mean with the final save, decay fork and the midpoint where available. Report the cost of restoring all four checkpoints separately. Four CPU checks passed, including expert placement and delayed router corrections.

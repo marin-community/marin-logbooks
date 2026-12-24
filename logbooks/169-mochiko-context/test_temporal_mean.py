@@ -1,0 +1,123 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+import dataclasses
+import json
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+from levanter.checkpoint import save_checkpoint
+from levanter.grug.sharding import compact_grug_mesh
+from levanter.testing.devices import use_cpu_devices
+
+from experiments.grug.moe_hero_ep.model import Transformer, apply_qb_betas
+
+from .analysis import read_scores
+from .interpolate import Endpoint
+from .native import COMPUTE_POLICY, _restore
+from .temporal_mean import TemporalMean, parse_args
+from .testing_native import small_model
+
+
+@pytest.mark.multidevice
+@pytest.mark.timeout(240)
+def test_streamed_mean_preserves_shards_and_casts_only_after_combining_corrected_masters(tmp_path):
+    config = small_model()
+    with use_cpu_devices(4):
+        with jax.set_mesh(compact_grug_mesh(expert_axis_size=4, replica_axis_size=1)):
+            base = Transformer.init(config, key=jax.random.key(102))
+            endpoints, corrected = [], []
+            # Averaging the four BF16-rounded norm weights gives 1.0. The FP32 mean rounds up.
+            for step, delta in enumerate((0.002, 0.002, 0.007, 0.007), 1):
+                model = jax.tree.map(lambda x, d=delta: x + d, base)
+                pending = jnp.array([[1, 0, -2, 2], [-2, 3, 1, 1]], dtype=jnp.float32) * step
+                state = dict(
+                    master_params=model,
+                    params=jax.tree.map(lambda x: jnp.zeros_like(x, dtype=jnp.bfloat16), model),
+                    pending_qb_betas=pending,
+                )
+                path = str(tmp_path / "checkpoints" / f"step-{step}")
+                save_checkpoint(state, step=step, checkpoint_path=path, is_temporary=False)
+                endpoints.append(Endpoint.open(path))
+                corrected.append(apply_qb_betas(model, pending))
+            expected = jax.tree.map(lambda a, b, c, d: (a + b + c + d) / 4, *corrected)
+            expected = jax.tree.map(np.asarray, COMPUTE_POLICY.cast_to_compute(expected))
+
+        mean = TemporalMean(tuple(endpoints))
+        model, _ = _restore(endpoints[-1].path, config, expert_shards=4, load_weights=mean.load)
+        for weight in jax.tree.leaves(model.stacked_blocks.stacked.mlp.expert_mlp):
+            assert sum(shard.data.nbytes for shard in weight.addressable_shards) == weight.nbytes
+        assert model.stacked_blocks.stacked.rms_attn.weight[0, 0].item() == 1.0078125
+        for actual, reference in zip(jax.tree.leaves(model), jax.tree.leaves(expected), strict=True):
+            np.testing.assert_array_equal(actual, reference)
+
+        wrong = dataclasses.replace(config, vocab_size=128)
+        with pytest.raises(ValueError, match="token_embed"):
+            _restore(endpoints[-1].path, wrong, expert_shards=4, load_weights=mean.load)
+
+
+def test_four_steps_are_confined_to_the_requested_65k_segment_and_policy():
+    run = "root/grug/cg169-d2048-65k-x16-2048-p2048-growing-gb200-from512-6cf90148/v1/checkpoints"
+    args = f"--stage ctx65k --size d2048 --corpus data --out out --checkpoint {run}/step-224884".split()
+    steps = "--steps 223860 224372 224756 224884".split()
+    policy = "--qk 1.48 --log-scale 5632 .113 1".split()
+    parsed = parse_args([*args, *steps, *policy])
+    assert parsed.log_scale.n_floor == 5632
+    assert parsed.steps == [223860, 224372, 224756, 224884]
+    direct = [arg.replace("p2048", "direct4k").replace("224884", "222836") for arg in args]
+    parse_args([*direct, *"--steps 221812 222324 222708 222836".split(), *policy])
+    for invalid in (
+        [*args, *steps],  # Would silently load the staged model with standard attention.
+        [*args, *steps, *policy, "--continuous-cache", "--sources", "book"],
+        [*args, *steps, *policy, "--query-adapter", "adapter"],
+        [*args, "--steps", "223348", *steps[2:], *policy],  # Belongs to the preceding pilot.
+        [*args, "--steps", "224372", "223860", *steps[3:], *policy],
+        [*args, *steps[:-1], "224883", *policy],
+        [*direct, *steps, *policy],
+    ):
+        with pytest.raises(SystemExit):
+            parse_args(invalid)
+
+
+def test_mixed_version_and_expert_permutation_are_rejected():
+    saves = tuple(Endpoint(f"run/v1/checkpoints/step-{s}", f"h{s}", "master_params") for s in range(1, 5))
+    for replacement, message in (
+        (dataclasses.replace(saves[1], path="run/v2/checkpoints/step-2"), "one run"),
+        (dataclasses.replace(saves[1], placement="permuted"), "expert orders"),
+        (saves[2], "increase strictly"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            TemporalMean((saves[0], replacement, *saves[2:]))
+
+
+def test_analysis_keeps_uid_and_rejects_changed_donor_or_inference_policy(tmp_path):
+    saves = tuple(Endpoint(f"run/v1/checkpoints/step-{s}", f"h{s}", "master_params") for s in range(1, 5))
+    mean = TemporalMean(saves)
+    changed = TemporalMean((saves[0], dataclasses.replace(saves[1], metadata_digest="new"), *saves[2:]))
+    row = dict(
+        source="book",
+        uid="doc",
+        bits=2.5,
+        n_bytes=2,
+        n_tokens=1,
+        dataset_hash="dataset",
+        target_hash="target",
+        prompt_hash="prompt",
+        distance=None,
+        needles=None,
+        greedy_exact=None,
+        stage="ctx65k",
+        size="d2048",
+        qk=1.48,
+    )
+    path = tmp_path / "scores.jsonl"
+    short = dict(**row, **mean.metadata(), condition="4k")
+    full = dict(**row, **mean.metadata(), condition="full")
+    path.write_text(json.dumps(short) + "\n" + json.dumps(full) + "\n")
+    assert set(read_scores(path)) == {("book", "doc", "4k"), ("book", "doc", "full")}
+    for other in ({**full, **changed.metadata()}, dict(full, qk=1.66)):
+        path.write_text(json.dumps(short) + "\n" + json.dumps(other) + "\n")
+        with pytest.raises(ValueError, match="Mixed checkpoint"):
+            read_scores(path)
