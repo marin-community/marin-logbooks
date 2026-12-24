@@ -3199,3 +3199,22 @@ Run [customer_fallback.py](../../experiments/post_training/capabilities172/custo
 ### Customer response limits before collection
 
 The first dry run transposed the prompt and completion limits in the client. No replies were requested. Use the corrected client with 2,048 completion tokens for the customer, 4,096 for the assistant and 4,096 prompt tokens for each. Discard the four earlier preview hashes. Keep the [delivery rule](../../experiments/post_training/capabilities172/confirmation_eval.py#L63-L69) from the revision study. Forward a normally stopped message when its reasoning is closed and its visible reply is nonempty and at most 2,048 UTF-8 bytes. Treat a failure to deliver as a failed repair. Count normal stops, oversized replies, deliveries and disclosures separately.
+
+## 2026-12-24 Can Snowball use an answer it does not have to compute?
+
+A reviewer can identify a bad edit without knowing how to compute the correct replacement. Check whether this distinction matters when the requested output format changes mid-conversation. The eastern Switch export made 25 errors in 384 such requests. In 16 the owner, ticket and format were all right but the result matched neither possible choice. The other nine split into six malformed replies and three wrong choices.
+
+Freeze [96 fresh problems](../../experiments/post_training/capabilities172/owner_results.py) with 32 each in ranked selection, route planning and office rules. Exclude the fact patterns in the three preceding owner tests. Change the required layout in both directions. Either keep the provisional decision or update it. The same four target answers per problem apply in each condition.
+
+| Condition | What the assistant gets |
+| --- | --- |
+| History | Original problem, provisional answer and confirmed decision with a new output format |
+| Lookup | Same conversation plus a verified result for each choice, in balanced order |
+| Given | Same conversation plus the single correct result to copy |
+| Single | Original problem and confirmed decision in one turn with the final format |
+
+The primary comparison is Lookup versus History on the exported eastern Switch policy. Count problems with all four first answers exactly right. Report paired gains and losses with a 95% interval from resampling whole problems within domain. Also count how often an incorrect result becomes correct, how often previously correct answers fail and how many tokens the model uses. Score unfinished replies as failures. Give each request up to 4,096 completion tokens. Check the release, Retain and Format as controls.
+
+Lookup still requires selecting a result. Given supplies that result directly. A gap between the two would point toward difficulty matching a choice to the correct entry. Both use oracle information so any gain measures dependence on external help. Single also drops the provisional answer and the need to change layouts, so it can expose a cost of handling the history without identifying which part caused it.
+
+Run `owner_results` with an output directory, `--endpoint`, the trained policy's `--receipt` when applicable and `--mode preview`, then `collect` and `report`. Compare the four request identities before reading scores.
