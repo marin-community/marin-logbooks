@@ -2949,3 +2949,21 @@ At d1024 update 128, 16× won as predicted. The observed 8× differences were +.
 **262K.** At the default rate, 128 inherited updates improve full .001780 on 96 new books and .000976 on 63 new projects, while worsening 64K .001671 and .000399 respectively. At quarter rate on 24 books the 64-update gain over the 64K view was .010503, below both transfers. Maximum error exceeded .0028 for all methods.
 
 **Other controls.** Averaging four saves at d768 changes G4 by −.001172 [−.001866, −.000527] relative to the final and changes full by +.000050. The midpoint of 512 and 768 beats four-way averaging on full by .001366 [.000741, .002060]. The CPU suite through f8176c10fa passed 500 tests with one skip.
+
+### 2026-12-24 01:43 UTC - Is shuffle noise bigger than the scaling improvement?
+
+**New experiment.** Existing bands resample paired documents. The same models and training shuffle recur in every draw. A .0003 BPB win on these models may vanish when the order of the training data changes. Keep the 4K model, optimizer, length distribution rule, attention, budgets and evaluator fixed. Vary the shuffled training data only. Pair the 8× and 16× arms at each of three seeds. The previous pilots used 65536. The additional seeds are 65537 and 65538. They are new training draws, with shared data and an identical base across seeds. They do not measure variability in pretraining.
+
+Use [train](https://github.com/marin-community/marin-logbooks/blob/d5daec8bfc55831af8d29ee79ff8603c83fa8434/logbooks/169-mochiko-context/train.py) with `--direct-from-4k --phase 65k --attention growing --data-seed SEED --long-weight W --wandb-mode offline --version 2026.12.23`. Set the last save as `--updates` and preceding saves as `--at-update`. The final step is identical across new arms at each width. Pilot suffixes below are in order 8× seed 65537, 8× seed 65538, 16× seed 65537, 16× seed 65538.
+
+| Width | Saves | Pilot ID suffixes |
+| --- | --- | --- |
+| 768 | 8, 32, 64, 128, 256 | a67c0350 56414960 5c9011ed 7bdfe500 |
+| 1024 | 8, 32, 64, 128, 256, 384 | e143041f aa13be90 566a3a62 283eb797 |
+| 1536 with mesh 4 4 | 128, 256, 512, 768 | 8bb8a118 611292e3 e92ea023 06371922 |
+
+Score natural 4K/full/G4 on 79 and 238. Compare sample SD among the three paired treatment effects to the conditional document intervals. Report each sign and selection on its own. Two width transfers are possible. Use fractional progress to interpolate the signed paired effects on each smaller width, average over seeds and widths, and apply the existing full-loss choice with short cost and G4 deficit each ≤.0005. Diagnose sensitivity to replacing the single donor stream. Judge the two additional shuffles separately from the original. Since 4× is omitted, this is specifically a test of moving from 16× to 8×. Include the cost of exploratory seeds in the research cost, outside the single-path speed estimates.
+
+**Replication at 262K.** At 75% interpolation on 72 books the full drop is .002523 [.001257, .003854], with 4K/16K/64K costs +.000115/+.001163/+.000240. G64 increases .002763 [.001506,.004121]. On 96 books and 63 projects, weight domains equally. Full improves .001931 versus .001378 at 100% and G64 increases .001797 versus .002413. The 4K/16K/64K changes are +.000716/+.000572/−.000133. The default at 100% costs +.001525/+.001828/+.001035. Fit a quadratic through 0, .75 and 1 on the 159. At .62 the estimated changes for 4K and 16K are about +.00041 and +.00013. Test .62 on those documents and report as reuse of development data. Separately, 24-book quarter-rate 128 vs full-rate 32 yields G64 +.001441 [−.000450, .003451]. At 128 the exposure maximum error .001015 beats steps .001163 and local .003112.
+
+**Four saves.** At d1024 and d1536 four-way averaging reduces G4 by .001561 and .000978 at 768. Both intervals exclude zero. Full changes −.000498 and −.000191, with both intervals crossing zero. Early saves improve 4K by more than they help full.
