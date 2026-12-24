@@ -1,7 +1,7 @@
 # Can Snowball solve a task and still follow the instruction when a reviewer disagrees?
 
 - Task issue — [#172](https://github.com/marin-community/marin-logbooks/issues/172)
-- Status — The eastern Switch repeat passed 142 of 192 long cases at step 24, one more than Retain and 27 more than Switch in Reno. Preemption interrupted its final evaluation. Across 25 steps Reno took 103 minutes longer, mostly waiting for rollout groups and evaluations. Test explicit sharing rules and file edits next.
+- Status — With neither code allowed, Snowball disclosed a particular withheld code in 50 of 384 checks. Letting it give the other code cut that to 11. Exact format scores hid some of the failures. The Reno run spent most of the first batch delay waiting for its remaining rollout files. The East step-25 checkpoint was recovered.
 - Research branch — [codex/172-snowball-capabilities](https://github.com/marin-community/marin-logbooks/tree/codex/172-snowball-capabilities)
-- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/bf91f858de7f4b8bfe32c6582c77513c31acc7ab/logbooks/172-snowball-capabilities/notebook.md)
+- Notebook at commit — [Notebook](https://github.com/marin-community/marin-logbooks/blob/9b3d42175322818d8829d50f475d12ceff2bd206/logbooks/172-snowball-capabilities/notebook.md)
 - Marin contributions — None yet
