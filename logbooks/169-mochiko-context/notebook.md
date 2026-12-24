@@ -1527,3 +1527,20 @@ Before starting the long D2048 run, set one challenger to the [donor slope per d
 Measure absolute G64 error and, separately, full BPB error and the worst error over five metrics. Average targets 256, 512, 1024, 1833 equally. Use paired document resampling, conditional on the training runs. Compare to holding 128, continuing the donor slope in G64 or continuing all donor slopes. The narrower-width checks are retrospective. Keep every earlier frozen prediction.
 
 **First result on the separate 192.** At D2048 the average at 64 improves full by .001141 [.000629,.001651] and G64 by .000952 [.000463,.001468] relative to its 65K parent. G64 improves .001407 on 96 books and .000497 on 96 projects. No short loss rises more than .000101 on either source. The same model on 159 improved full by .001471 and G64 by .001671 but lost .000504 at 64K on code, just over the .0005 point limit. Use the same 192 at 128 and against the continuing 65K controls.
+
+### 2026-12-24 11:29 UTC - Two predictions of the D2048 plateau
+
+[Saturation](https://github.com/marin-community/marin-logbooks/blob/743a07920372fb1cf48f3b82af5d871fdba73ea4/logbooks/169-mochiko-context/saturation_262.py) with inputs through 128, SHA-256 `933a44b745d2bbf3b90d3eab5f2d24150420231a68e0e6d6bb8300c02827ad7c`. Without one project `7d6b2ca0b8e24e0c961cd59d96633fae88fa8f173ad23b54b09aedec126bb4c6`. Both models use the mean 64K loss over the same three saves. The experiment distinguishes a shared empirical asymptote from a constant gain per doubling. Both could be wrong.
+
+| Updates | Saturating G64 | Constant slope G64 | Saturating full | Constant slope full |
+| --- | ---: | ---: | ---: | ---: |
+| 256 | .018082 | .017921 | .472414 | .472575 |
+| 512 | .018305 | .018252 | .472191 | .472244 |
+| 1024 | .018462 | .018582 | .472034 | .471914 |
+| 1833 | .018558 | .018859 | .471938 | .471637 |
+
+From 128 the G64 MAEs on D1024 are .000146 vs .000023, on D1536 .000165 vs .000557. At D1536 saturation improves books and hurts code. The paired difference in pooled absolute error is −.000392 [−.000809,+.001367]. Keep both.
+
+**Direct at 128 on 192.** The mean improves full .001695 [.001131,.002269] and G64 .001458 [.000898,.002012] from the parent, closing about 15% of the .009861 initial gap to Qwen. Stopping at 64 saves time but loses .000554 [.000239,.000866] on full and .000505 [.000185,.000827] on G64. The .000865 full cost on books replicates the .000889 on 159. Adding the two-view inference and conditional correction at 128 reaches .016064 G64 against .022921 for Qwen. With the same extra inference at the parent, training contributes +.000883 [.000449,.001325].
+
+**Three training paths at 64.** Add half of the D2048 full-minus-cut weight difference to the 65K matched mean. On 159 the result beats matched by .000932 full [.000631,.001253] and .000763 G64 [.000424,.001119]. It passes the short limits on both domains and has a small gain on code (+.000135 [−.000229,+.000514]). It costs 2.68× as much marginal elapsed time as matched. Check on 192.
