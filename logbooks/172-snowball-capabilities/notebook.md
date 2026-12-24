@@ -2405,3 +2405,13 @@ Each user asks for the complete JSON with corrections and all correct details pr
 | Format | 139 | 77 | 128 | 88 |
 
 The [runner](../../experiments/post_training/capabilities172/repair_eval.py) checked each first-answer request, endpoint and model binding. Each model has 1,728 distinct continuations at 4,096 tokens. Two tests on exact draft replay, eligibility, grading, and damaged controls passed. Use the [customer-feedback study](https://github.com/marin-community/marin-logbooks/issues/170) to assess the choice of feedback once there is a measurable benefit.
+
+## 2026-12-24 Can the assistant restore one field and preserve another without computing a total?
+
+The booking requests require both historical decisions and multiplication. This test removes the calculation. In a dispatch record an owner changes a destination and a time slot, then changes the contact. Three scripted assistant drafts are correct. The last message requests a fresh contact, a new quantity and the restoration of just one field from the first draft. The remaining field must keep its latest confirmed value. A copy of any earlier draft fails.
+
+Use 96 development manifests across four settings. The required quantity is either supplied or taken from one of three release cards in the original message. Test both wordings with and without an explicitly obsolete quote. The target is the same across all four. Counterbalance which field to restore and which prior draft the user quotes. Include two controls per case. In one, reproduce the entire latest draft despite a quote. In the other, write a record when all values are given together.
+
+The main comparison on the release requires **both** ways of requesting the quantity. Compare complete success with and without the quote, resampling manifests within setting. Report the effect of stating the quantity separately. For errors with the right quantity, check the restored and preserved fields individually. Repeat on Format. Finish with the count of cases that pass all four updates and both controls. Neither result alone would identify why prices go wrong. A failure here would show that the problem extends to literal field values. Leave the 96 reserved records unused.
+
+The [generator](../../experiments/post_training/capabilities172/routing_history.py) creates new IDs, field values and wordings. [The evaluation](../../experiments/post_training/capabilities172/routing_eval.py) uses one 4,096-token reply per independent conversation, 576 per model.
