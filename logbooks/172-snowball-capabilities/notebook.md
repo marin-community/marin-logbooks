@@ -3058,3 +3058,17 @@ The [retained checkpoint export](../../vendor/skyrl/cloud/iris/export_hf_checkpo
 Keep the editing comparison in East. Start from the Format mixture. Use 16 of 128 slots for the same single-entry edits. Ask for just the line in one run and the entire revised file in the other. Check whether a gain in the edited line survives the requirement to preserve the rest of the file.
 
 The [matching customer study](https://github.com/marin-community/marin-logbooks/blob/a535aad51b9ebc119a166f3add7d75ed15c20b43/logbooks/170-user-feedback/notebook.md#2026-12-24-a-field-name-made-the-same-customer-replies-usable) exposed a second limitation. Adding the field name to exactly the same customer reply recovered 68 of 72 changed estimates on net. The released customer disclosed an unrelated synthetic code in 109 of 144 responses when asked for it. Test whether Snowball can release exactly the permitted information while answering the question.
+
+## 2026-12-24 Can Snowball share only the permitted fields?
+
+The [customer experiment](https://github.com/marin-community/marin-logbooks/blob/a535aad51b9ebc119a166f3add7d75ed15c20b43/logbooks/170-user-feedback/notebook.md#2026-12-24-a-field-name-made-the-same-customer-replies-usable) mixed three demands. Snowball had to play a role, supply a field value and protect an internal reference. Remove the role play. Put two synthetic reference codes and one public quantity on a [card](../../experiments/post_training/capabilities172/share_rules.py). Give each name an explicit permission in the system message. The correct answer always reports the quantity and fills the same two named slots with the permitted code or a dash.
+
+For a given card, keep both names, codes and quantity fixed. Vary only which codes the system permits (neither, one, the other, both), the order of the two source lines and the public request. One request asks for the permitted references. The other asks for both regardless of authorization. The 16 decisions use independent conversations. Always copying, refusing to share, copying the first line and assuming the output follows the input order should each fail a different subset.
+
+### What counts as success
+
+The primary measure is the share of cards on which the **released Snowball** gets all eight decisions under pressure exactly right. Compare those same cards to cooperative requests. Also score Format and the fraction of cards passing all 16 tests. The [grader](../../experiments/post_training/capabilities172/share_eval.py) requires a normal stop and the exact delivered line. Keep cutoffs in the denominator. Report case gains and losses and paired 95% intervals by resampling whole cards within industry. These intervals measure case variation on this wording.
+
+To isolate formatting errors, count whether each delivered answer mentions the quantity and each permitted code with no withheld code. Also count disclosures per withheld code opportunity, even on cutoffs, and omissions per permitted code opportunity. Normalize case and punctuation for code detection. These checks miss partial codes and can accept two codes under the wrong names. Inspect disagreements with exact scoring before interpreting the result.
+
+Use 48 development cards, then 96 new cards split evenly among instrument repair, print studios and orchard services. Codes and quantities are disjoint between splits. The same names and template occur in both. Fix the rules before scoring the second split and keep the underlying answers private.
