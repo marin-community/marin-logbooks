@@ -218,6 +218,21 @@ the queue. Alias windows: deepseek 10.8/6.7/9.0/4.2; mistral 11.7/8.5/7.3; ergo 
 inkling 52.2/16.2/16.3/24.2; muse 18.8/15.5/16.5/16.3; kimi 9.5/21.5/20.2/4.0/4.5. No new autoscaler
 actions. Rhizome UNBOUND; table in REPORT-latest.md.
 
+### 30-minute cycle, 21:17 UTC
+
+v94 is still the newest pool manifest, but the FACET-Terminal dispatch hold (placed 20:24:40, no
+`repair-released.json` yet) excludes 16 shards per teacher and 17 for kimi. The builder honors it and every
+plan carries an explicit excluded bucket; owner checks pass and finished+started+reserved+queued+excluded =
+pool: deepseek 214+13+1,376+132+16; mistral 203+11+714+807+16; ergo 171+12+1,400+135+16; glm 172+1,547+16;
+hy4 144+1,587+16; inkling 215+1,521+16; muse 252+1,504+16; kimi 217+3+264+1,594+17.
+
+**Autoscaler acted:** glm-rno2a queued at 21:14 (1 replica, waiting 7, kv 0.84) and the controller submitted
+`teacher-glm-rno2a-auto-20261225-2114`, now running. hy4-rno2a's feed oscillates — three claiming roots at
+21:00, one now, 4.84 running across five registrations with 1,576 unclaimed; the controller holds. Alias
+windows: deepseek 7.8/6.8/10.3/6.7; mistral 15.8/3.7/6.3; ergo 11.7/10.2/11.7/23.0; inkling
+49.5/12.7/18.0/19.8; muse 18.7/14.3/15.3/19.3; kimi 4.8/17.5/18.7/1.7/1.5. Rhizome UNBOUND; table in
+REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
