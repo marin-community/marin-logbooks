@@ -111,6 +111,8 @@ It now strips only the marker's final suffix; deepseek reports 149 of 157 unclai
 
 ## Layer 2 contract
 
+- Cross-region claim proof: one runner in cw-rno2a and one in cw-us-east-02a claimed from the same
+  rno2a-hosted mistral queue at the same time and received two different shards, then released them.
 - Queue root: `<root>/queue/<teacher>/` with `plan.json` (release, source manifest, shard count, digest),
   `plan.jsonl` (ordered rows), `claims/<shard>.json` (lease), `done/<shard>.json` (completion receipt).
 - The plan is published only from a manifest whose exclusion proof already passed; `source` and `release`
