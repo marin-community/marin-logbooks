@@ -207,6 +207,17 @@ Kimi runs 54.5 across five replicas (spread 19.8), 1,604 unclaimed, not queueing
 11.0/11.2/10.8/11.5; kimi 8.7/8.7/25.2/5.3/6.7. No new autoscaler actions. Rhizome UNBOUND; table in
 REPORT-latest.md.
 
+### 30-minute cycle, 21:03 UTC
+
+Plans rebuilt from v94 (pool-v94), owner checks and sums exact: deepseek 212/13/1,377/149=1,751; mistral
+202/11/716/822=1,751; ergo 171/12/1,401/150=1,734; glm 170/1,565=1,735; hy4 144/1,603=1,747; inkling
+214/1,538=1,752; muse 252/1,520=1,772; kimi 218/3/264/1,610=2,095. hy4's claiming roots are back (3
+driver-widen streams), claims landing again; controller holds hy4 at replicas=6 running=4 waiting=0.
+Reservations draining: deepseek s0 1,392 -> 1,377 and amazon 1,415 -> 1,401, released shards returning to
+the queue. Alias windows: deepseek 10.8/6.7/9.0/4.2; mistral 11.7/8.5/7.3; ergo 11.8/11.2/10.3/25.7;
+inkling 52.2/16.2/16.3/24.2; muse 18.8/15.5/16.5/16.3; kimi 9.5/21.5/20.2/4.0/4.5. No new autoscaler
+actions. Rhizome UNBOUND; table in REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
