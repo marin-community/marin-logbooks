@@ -250,6 +250,24 @@ queueing alias; no new actions. Alias windows: deepseek 7.0/3.3/8.8/4.8; mistral
 10.7/12.5/11.0/14.0; inkling 50.8/11.8/22.8/24.5; muse 23.0/23.0/21.0/22.5; kimi 6.3/17.2/15.8/5.8/6.2.
 Rhizome UNBOUND; table in REPORT-latest.md.
 
+### 30-minute cycle, 22:19 UTC
+
+v94 remains the newest pool manifest and there is still no full-kimi release, so kimi runs v94 + parity
+routing. FACET-Terminal hold persists (16 held per teacher, 17 kimi). All eight plans rebuilt (pool-v94),
+owner check pass, and finished+started+reserved+queued+held = pool: deepseek 219+13+1,376+127+16; mistral
+207+11+714+803+16; ergo 175+13+1,399+131+16; glm 174+1,545+16; hy4 147+1,584+16; inkling 221+1,515+16; muse
+259+1,497+16; kimi 228+3+256+1,591+17.
+
+**glm-rno2a is at its replica cap.** It scaled at 21:14 and 21:45 and now sits at 4 replicas while still
+queueing (running 13, waiting 10, kv 1.71 controller / 1.00 in probe); the log says "hold (queueing but
+already at 4 replicas)". Raising the cap needs a controller restart, which retires the auto roots it owns
+(deepseek -1902, ergo -1642, hy4 -1538/-1611/-1638, glm -2114/-2145), so it is waiting on coordinator
+approval. Fleet otherwise well fed: deepseek 62, kimi 69.8, ergo 59.7, inkling 96.6; hy4-rno2a 8.0 across 5
+registrations against 1,575 unclaimed with its 3 claimants continuously up (heavy shards, not starvation).
+Alias windows: deepseek 25.8/9.2/15.2/11.8; mistral 12.0/9.0/10.7; ergo 13.0/12.3/13.5/20.8; inkling
+50.0/7.6/22.0/17.0; muse 9.7/9.7/9.0/9.7; kimi 13.0/16.7/14.8/13.0/12.3. Rhizome UNBOUND; table in
+REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
