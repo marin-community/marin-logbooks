@@ -96,6 +96,28 @@ Full queue ownership after the s0 authorisation (13:53 UTC; release pool-v75, ev
 | muse | 1,562 | 0 | 1,560 | 0 | 31.5 total, spread 14.6 |
 | kimi | 5 | 0 | 5 | 0 | 65.5 total, spread 25.9 |
 
+Per-alias window at 14:24-14:26 UTC (6 samples per registration):
+
+| alias | replicas | running per replica | KV max | queue (planned/claimed/unclaimed) | claiming streams |
+| --- | ---: | --- | ---: | --- | ---: |
+| deepseek | 3 | 9.8 / 14.3 / 8.3 | 0.12 | 153/8/142 | 5 |
+| mistral | 3 | 12.0 / 11.7 / 11.5 | 0.17 | 840/8/830 | 6 |
+| ergo | 3 | 19.0 / 21.7 / 26.7 | 0.28 | 153/0/153 | 2 |
+| glm-rno2a | 1 (brokered) | 11.8 aggregate | 0.69 | 1,604/6/1,595 (teacher) | 4 |
+| glm-02a | 1 (brokered) | 11.0 aggregate | 0.94 | shared above | 2 |
+| hy4-rno2a | 2 (brokered) | 1.2 then 4 aggregate | 0.44-0.87 | 1,619/10/1,606 (teacher) | 3 |
+| hy4-02a | 2 (brokered) | 2.0 / 2.7 (4.7 total) | 0.79 | shared above | 3 |
+| inkling | 4 | 9.8 / 17.2 / 10.3 / 14.5 | 0.68 | 1,577/6/1,568 | 5 |
+| muse | 4 | 21.5 / 29.2 / 19.5 / 26.3 | 0.11 | 1,562/4/1,555 | 2 |
+| kimi | 5 | 8.0 / 17.5 / 25.2 / 0.0 / 4.0 | 0.82 | 5/0/5 | 0 |
+
+glm-rno2a recovered from 0.6 to 11.8 per brokered registration; hy4 stays the laggard at 1-5 running
+across 12 in-flight shards with KV well below the gate, so it is setup/absorption-bound and replicas, not
+streams, are its lever.
+
+The autoscaler gained a fallback: when a region's Finelog has no recent series for an alias (02a exports
+sparsely), it reads the alias's own `/metrics` registrations in-region instead of holding blind.
+
 Two builder defects were found and fixed before they could cost a shard: the pool labels
 (`glm-5.3-awq-int4`) and the live map's short labels (`glm`) differ, and `manifest.parquet` uses short
 labels for some teachers, so slices were briefly under-reserved and several teachers showed ~1,600
