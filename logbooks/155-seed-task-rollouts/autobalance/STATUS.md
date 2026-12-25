@@ -169,6 +169,15 @@ reserved / 1,612 queued; five claiming roots live. Alias windows: deepseek 12.3/
 9.3/21.8/19.0/5.0/8.7; hy4-rno2a five registrations with one at KV 0.99; glm small. Autoscaler healthy, no
 new actions; hy4 autonomous replicas and ergo's remain. Rhizome UNBOUND; table in REPORT-latest.md.
 
+### 30-minute cycle, 18:44 UTC
+
+Plans rebuilt from v94 (pool-v94), owner checks and sums exact. Counts: deepseek 201/13/1,396/141; mistral
+195/11/718/827; ergo 163/12/1,418/141; glm 159/1,576; hy4 141/1,606; inkling 201/1,551; muse 241/1,531;
+kimi 203/3/277/1,612. Alias windows: deepseek 6.5/11.8/7.2; mistral 10.7/5.8/6.5; ergo
+11.5/10.2/10.5/26.0; inkling 16.5/15.7/13.8/17.5; muse 19.3/16.5/14.3/12.0; kimi 8.5/26.0/25.3/7.3/8.7;
+hy4-rno2a five registrations; glm small. Autoscaler healthy, no new actions. Rhizome UNBOUND; table in
+REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
