@@ -275,13 +275,14 @@ FLEET: tuple[Root, ...] = (
         description="teacher-fleet: GLM-5.3 text-only, 3 rno2a replicas off the staged region cache (guarded)",
     ),
     Root(
-        name="teacher-hy4-rno2a",
+        name="teacher-hy4-rno2a-n5",
+        endpoint="teacher-hy4-rno2a",
         model_config="RedHatAI/Hy4-NVFP4.yaml",
         cluster="cw-rno2a",
-        instances=3,
+        instances=5,
         max_in_flight=16,
         worker_env=RNO2A_CACHE,
-        description="teacher-fleet: Hy4 image-enabled, 3 rno2a replicas off the staged region cache (guarded)",
+        description="teacher-fleet: Hy4 image-enabled, 5 rno2a replicas off the staged region cache (guarded)",
     ),
     # 02a copy of the same pair, 2 replicas each, ruled in at 23:25 EST once the driver's re-deal was
     # actually loading the rno2a endpoints (engine counters above zero on all six workers).
@@ -295,13 +296,14 @@ FLEET: tuple[Root, ...] = (
         description="teacher-fleet: GLM-5.3 text-only, 2 02a replicas off the staged region cache (guarded)",
     ),
     Root(
-        name="teacher-hy4-02a",
+        name="teacher-hy4-02a-n4",
+        endpoint="teacher-hy4-02a",
         model_config="RedHatAI/Hy4-NVFP4.yaml",
         cluster="cw-us-east-02a",
-        instances=2,
+        instances=4,
         max_in_flight=16,
         worker_env=EAST02A_CACHE,
-        description="teacher-fleet: Hy4 image-enabled, 2 02a replicas off the staged region cache (guarded)",
+        description="teacher-fleet: Hy4 image-enabled, 4 02a replicas off the staged region cache (guarded)",
     ),
 )
 
