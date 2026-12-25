@@ -213,6 +213,50 @@ def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str, 
     )
 
 
+def submit_service(
+    client: IrisClient,
+    service: IrisServiceConfig,
+    submission: ResourceConfig,
+    *,
+    secret_refs: tuple[str, ...],
+    job_name: str,
+    description: str | None,
+) -> object:
+    """Submit one serving root from an already-lowered service.
+
+    Shared by the CLI and the replica autoscaler, so an automatic replica is submitted with exactly the
+    environment, priority, tags and retry policy a hand-launched one gets.
+    """
+    env_vars = {
+        **WORKER_ENV_VARS,
+        **(dict(service.iris.worker_environment.env_vars) if service.iris.worker_environment else {}),
+    }
+    environment = EnvironmentSpec(
+        extras=(),
+        env_vars=env_vars,
+        secrets={},
+        secret_behavior=SecretBehavior.ISOLATE,
+        secret_refs=list(secret_refs),
+    )
+    tags = JobTags(category=JobCategory.INFERENCE, gh_issue=GH_ISSUE)
+    return client.submit(
+        entrypoint=Entrypoint.from_callable(run_iris_service, service),
+        name=job_name,
+        resources=convert_resources(submission),
+        environment=environment,
+        ports=["http"],
+        replicas=submission.replicas,
+        coscheduling=resolve_coscheduling(submission, submission.replicas),
+        constraints=convert_constraints(submission) or None,
+        max_retries_failure=0,
+        max_retries_preemption=service.iris.max_retries_preemption,
+        task_image=None,
+        priority_band=service.iris.priority,
+        tags=job_pb2.JobTags(category=tags.category, gh_issue=tags.gh_issue),
+        description=description,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-config", type=Path, required=True, help="catalog YAML to serve unchanged")
@@ -311,35 +355,14 @@ def main() -> int:
     if args.dry_run:
         return 0
 
-    env_vars = {
-        **WORKER_ENV_VARS,
-        **worker_env,
-        **(dict(service.iris.worker_environment.env_vars) if service.iris.worker_environment else {}),
-    }
-    environment = EnvironmentSpec(
-        extras=(),
-        env_vars=env_vars,
-        secrets={},
-        secret_behavior=SecretBehavior.ISOLATE,
-        secret_refs=list(secret_refs),
-    )
-    tags = JobTags(category=JobCategory.INFERENCE, gh_issue=GH_ISSUE)
     with connect_controller(cluster_name=args.cluster) as endpoint_info:
         with IrisClient.remote(endpoint_info.url, workspace=Path.cwd(), credentials=endpoint_info.credentials) as client:
-            job = client.submit(
-                entrypoint=Entrypoint.from_callable(run_iris_service, service),
-                name=job_name,
-                resources=convert_resources(submission),
-                environment=environment,
-                ports=["http"],
-                replicas=submission.replicas,
-                coscheduling=resolve_coscheduling(submission, submission.replicas),
-                constraints=convert_constraints(submission) or None,
-                max_retries_failure=0,
-                max_retries_preemption=service.iris.max_retries_preemption,
-                task_image=None,
-                priority_band=service.iris.priority,
-                tags=job_pb2.JobTags(category=tags.category, gh_issue=tags.gh_issue),
+            job = submit_service(
+                client,
+                service,
+                submission,
+                secret_refs=secret_refs,
+                job_name=job_name,
                 description=args.description,
             )
             proxy_url = client.resolve_endpoint(args.endpoint_name)
