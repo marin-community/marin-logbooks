@@ -37,6 +37,12 @@ STATE_FILE = Path(__file__).with_name("fleet_guard_state.json")
 SERVE = str(Path(__file__).with_name("serve_teacher.py"))
 MODELS = "experiments/evaluation/serve/models"
 HF_SECRET_REF = "secret/tasks/users/me/hf"
+# Pinned, already-staged region-local copies (see stage_regional_weights.py).
+KIMI_RNO2A_SNAPSHOT = (
+    "s3://marin-rno2a/marin/users/benfeuer/models/seed155/Kimi-K3.1-Pro-REAP50/c584c8fbee992c928998ada12efc605a34d0927e"
+)
+RNO2A_CACHE = ("MARIN_TEMP_PREFIX=s3://marin-rno2a/marin",)
+EAST02A_CACHE = ("MARIN_TEMP_PREFIX=s3://marin-us-east-02a/marin",)
 LIST_LINE = re.compile(r"^(?P<job>/\S+)\s+(?P<state>\S+)\s+\S+")
 
 
@@ -56,6 +62,11 @@ class Root:
     # still held the production one (Iris refuses a duplicate running name), so it keeps serving the
     # pre-cutover endpoint name from a new root name.
     endpoint: str | None = None
+    # A replica can read the same pinned snapshot from a region-local copy instead of the shared
+    # us-east-08a serving cache: either an explicit object-store snapshot, or the cluster's own
+    # bucket via MARIN_TEMP_PREFIX.
+    model_location: str | None = None
+    worker_env: tuple[str, ...] = ()
 
     @property
     def endpoint_name(self) -> str:
@@ -85,6 +96,10 @@ class Root:
         ]
         if self.endpoint is not None:
             args += ["--job-name", self.name]
+        if self.model_location is not None:
+            args += ["--model-location", self.model_location]
+        for pair in self.worker_env:
+            args += ["--worker-env", pair]
         if self.preemptible:
             args.append("--preemptible")
         if self.max_in_flight is not None:
@@ -216,6 +231,27 @@ FLEET: tuple[Root, ...] = (
         )
         for index in (1, 2, 3)
     ),
+    # Region-local widen replicas (2026-12-24 21:00 EST). DeepSeek and Mistral replicas are not added:
+    # their rno2a gauges are near idle and their limit is rollout feed, not serving capacity.
+    *(
+        Root(
+            name=f"teacher-kimi-widen-{index}",
+            endpoint="teacher-kimi",
+            model_config="penfever/Kimi-K3.1-Pro-REAP50.yaml",
+            cluster="cw-rno2a",
+            model_location=KIMI_RNO2A_SNAPSHOT,
+            description=f"teacher-fleet: Kimi rno2a widen replica {index} from the staged rno2a snapshot" " (guarded)",
+        )
+        for index in (1, 2)
+    ),
+    Root(
+        name="teacher-muse-widen-1",
+        endpoint="teacher-muse",
+        model_config="unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml",
+        cluster="cw-us-east-02a",
+        worker_env=EAST02A_CACHE,
+        description="teacher-fleet: Muse 02a widen replica from the staged 02a serving cache (guarded)",
+    ),
 )
 
 
@@ -269,9 +305,7 @@ def save_streak(streak: dict[str, int]) -> None:
 
 def repair(root: Root, checkout: Path) -> str:
     """Resubmit one root and return the job id the launcher reports."""
-    result = subprocess.run(
-        root.serve_args(), cwd=checkout, capture_output=True, text=True, check=False
-    )
+    result = subprocess.run(root.serve_args(), cwd=checkout, capture_output=True, text=True, check=False)
     for line in (result.stdout + result.stderr).splitlines():
         if line.startswith("job "):
             return line.split()[1]

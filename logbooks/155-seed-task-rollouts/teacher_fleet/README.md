@@ -183,6 +183,32 @@ uv run python logbooks/155-seed-task-rollouts/teacher_fleet/serve_teacher.py \
   --priority batch --preemptible --secret-ref secret/tasks/users/me/hf
 ```
 
+## Region-local weights
+
+Every CoreWeave cluster resolves the vLLM serving cache to the shared
+`s3://marin-us-east-08a/tmp/ttl=14d/quick-serve-models/<slug>` prefix, so a replica on `cw-rno2a` or
+`cw-us-east-02a` stages 450-780 GiB across regions at boot (500-2700 s measured). Two flags on
+`serve_teacher.py` let a replica read a region-local copy instead, without touching the catalog entry:
+
+- `--worker-env MARIN_TEMP_PREFIX=s3://<cluster-bucket>/marin` moves the serving cache into that cluster's
+  own bucket. `stage_regional_weights.py` fills it from a CPU job; it resolves the destination through
+  `resolve_cached_model_path`, the same call the replica makes, so the populated path is the one the
+  replica reads, and it leaves the completion marker so the replica logs `model cache hit` at boot.
+- `--model-location s3://<bucket>/<prefix>` serves the same pinned snapshot straight from an object-store
+  directory. That works only for entries with `auto_overrides: false` (Kimi pins it this way): otherwise
+  the lowering path reads `config.json` from the location at submit time, which needs object-store
+  credentials on the submitting workstation.
+
+The served model alias comes from the catalog `name`, never from the storage path, so a region copy still
+advertises the teacher's production name.
+
+## Endpoint naming per region
+
+Endpoints are same-cluster only, and `list_endpoint_instances(name)` returns federated peer rows too while
+the rollout client takes `instances[0]`, so one endpoint name must live on exactly one cluster. A copy of a
+teacher in another region therefore takes a region-suffixed name (`-west`, `-w1..w3`, `-rno2a`, `-02a`);
+the served alias stays the production one.
+
 ## Liveness guard
 
 `fleet_guard.py` keeps the fleet whole. One `iris job list` call per pass reports every root's state and

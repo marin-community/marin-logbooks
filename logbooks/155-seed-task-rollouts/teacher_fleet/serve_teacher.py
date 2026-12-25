@@ -23,6 +23,7 @@ import argparse
 import json
 import logging
 import sys
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -33,20 +34,30 @@ from iris.client.client import IrisClient
 from iris.cluster.types import Entrypoint, EnvironmentSpec, JobCategory
 from iris.rpc import job_pb2
 from iris.rpc.proto_display import priority_band_value
-from rigging.connect import proxy_path
-from rigging.secrets import SecretBehavior
-
 from marin.evaluation.hardware import AcceleratorChoice, Platform, serving_geometry
 from marin.evaluation.model_config import load_model_config
 from marin.evaluation.serving_config import inference_config_for_model
-from marin.inference.config import BrokerConfig, InferenceProxyConfig, InferenceWorkerConfig, IrisConfig
+from marin.inference.config import BrokerConfig, InferenceProxyConfig, InferenceWorkerConfig
 from marin.inference.iris import IrisServiceConfig, run_iris_service
+from rigging.connect import proxy_path
+from rigging.secrets import SecretBehavior
 
 logger = logging.getLogger(__name__)
 
 API_MODEL_PREFIX = "teacher-"
 GH_ISSUE = "https://github.com/marin-community/marin-logbooks/issues/155"
 WORKER_ENV_VARS = {"HF_HUB_DISABLE_XET": "1"}
+
+
+def _parse_worker_env(pairs: list[str]) -> dict[str, str]:
+    """Turn repeated ``KEY=VALUE`` flags into worker environment variables."""
+    env: dict[str, str] = {}
+    for pair in pairs:
+        key, separator, value = pair.partition("=")
+        if not separator or not key:
+            raise ValueError(f"--worker-env takes KEY=VALUE, not {pair!r}")
+        env[key] = value
+    return env
 
 
 def _accelerator(gpu: str) -> AcceleratorChoice:
@@ -67,7 +78,9 @@ def _default_gpu(model) -> str:
     return "H100x8"
 
 
-def _workspace_environment(secret_refs: tuple[str, ...], extra_env_vars: dict[str, str] | None = None) -> EnvironmentConfig:
+def _workspace_environment(
+    secret_refs: tuple[str, ...], extra_env_vars: dict[str, str] | None = None
+) -> EnvironmentConfig:
     """Run the worker from the submitted checkout instead of a published marin-core."""
     env_vars = {**WORKER_ENV_VARS, **(extra_env_vars or {})}
     return create_environment(
@@ -109,17 +122,23 @@ def _service_for(
     secret_refs: tuple[str, ...],
     broker: BrokerConfig | None = None,
     gpu: str | None = None,
+    model_location: str | None = None,
+    worker_env: Mapping[str, str] | None = None,
 ) -> tuple[IrisServiceConfig, ResourceConfig]:
     """Lower one catalog entry into a persistent service plus its top-level submission resources."""
     model = load_model_config(model_config_path)
+    if model_location is not None:
+        # Same pinned snapshot, read from a region-local copy: a storage choice, not a serving one.
+        model = replace(model, location=model_location)
     accelerator = _accelerator(gpu or _default_gpu(model))
     accelerator = replace(accelerator, geometry=serving_geometry(model.serve, accelerator, model.resource_hint))
     priority_band = priority_band_value(priority)
     api_model = API_MODEL_PREFIX + model.name
+    run_env = {**WORKER_ENV_VARS, **(worker_env or {})}
     remote = inference_config_for_model(
         model,
         accelerator,
-        env_vars=dict(WORKER_ENV_VARS),
+        env_vars=run_env,
         priority=priority_band,
         api_model=api_model,
         instances=instances,
@@ -132,7 +151,7 @@ def _service_for(
     iris = replace(
         remote.iris,
         worker_resources=worker_resources,
-        worker_environment=_workspace_environment(secret_refs, base_env_vars),
+        worker_environment=_workspace_environment(secret_refs, {**base_env_vars, **(worker_env or {})}),
     )
     service = IrisServiceConfig(
         model=remote.model,
@@ -147,9 +166,7 @@ def _service_for(
     if instances > 1:
         # Multiple instances are brokered: the root job is the lightweight broker and the servers are
         # its children, so the top-level placement is CPU on the teacher's cluster.
-        submission = ResourceConfig.with_cpu(
-            cpu=2, ram="8g", disk="20g", preemptible=False, target_cluster=cluster
-        )
+        submission = ResourceConfig.with_cpu(cpu=2, ram="8g", disk="20g", preemptible=False, target_cluster=cluster)
     else:
         submission = replace(worker_resources, regions=None, target_cluster=cluster)
     return service, submission
@@ -172,14 +189,16 @@ def _plan(service: IrisServiceConfig, submission: ResourceConfig, cluster: str, 
             "max_model_len": service.model.max_model_len,
             "object_store_load_mode": str(service.model.object_store_load_mode),
             "instances": service.instances,
-            "broker": None
-            if broker is None
-            else {
-                "max_in_flight": broker.worker.max_in_flight,
-                "worker_timeout_s": broker.worker.request_timeout_seconds,
-                "lease_timeout_s": broker.request_lease_timeout_seconds,
-                "proxy_timeout_s": broker.proxy.request_timeout_seconds,
-            },
+            "broker": (
+                None
+                if broker is None
+                else {
+                    "max_in_flight": broker.worker.max_in_flight,
+                    "worker_timeout_s": broker.worker.request_timeout_seconds,
+                    "lease_timeout_s": broker.request_lease_timeout_seconds,
+                    "proxy_timeout_s": broker.proxy.request_timeout_seconds,
+                }
+            ),
             "geometry": geometry.label if geometry is not None else "worker-resolved",
             "tasks": submission.replicas,
             "gpus_per_task": service.iris.worker_resources.device.count,
@@ -207,6 +226,20 @@ def main() -> int:
         " replacement under a temporary name while the old root still owns the production name.",
     )
     parser.add_argument("--instances", type=int, default=1, help="replicas behind one endpoint")
+    parser.add_argument(
+        "--model-location",
+        default=None,
+        help="read the same pinned snapshot from this object-store/region copy instead of the catalog's"
+        " location; the launch identity (name, geometry, engine, parsers) is unchanged",
+    )
+    parser.add_argument(
+        "--worker-env",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="extra environment variable for the serving workers, e.g. MARIN_TEMP_PREFIX=s3://marin-rno2a/marin"
+        " to read the serving cache from the cluster's own region bucket",
+    )
     parser.add_argument("--priority", default="interactive", choices=("interactive", "batch", "production"))
     parser.add_argument("--preemptible", action="store_true", help="allow preemptible placement")
     parser.add_argument(
@@ -229,9 +262,7 @@ def main() -> int:
         help="seconds a broker worker waits for one generation; the library default is 180",
     )
     parser.add_argument("--lease-timeout", type=float, default=None, help="broker request lease in seconds")
-    parser.add_argument(
-        "--proxy-request-timeout", type=float, default=None, help="broker proxy timeout in seconds"
-    )
+    parser.add_argument("--proxy-request-timeout", type=float, default=None, help="broker proxy timeout in seconds")
     parser.add_argument("--dry-run", action="store_true", help="print the resolved plan and exit")
     args = parser.parse_args()
 
@@ -262,6 +293,7 @@ def main() -> int:
             lease_timeout_seconds=args.lease_timeout or stock.request_lease_timeout_seconds,
             proxy_timeout_seconds=args.proxy_request_timeout or stock.proxy.request_timeout_seconds,
         )
+    worker_env = _parse_worker_env(args.worker_env)
     service, submission = _service_for(
         args.model_config,
         cluster=args.target_cluster,
@@ -272,6 +304,8 @@ def main() -> int:
         secret_refs=secret_refs,
         broker=broker,
         gpu=args.gpu,
+        model_location=args.model_location,
+        worker_env=worker_env,
     )
     print(_plan(service, submission, args.target_cluster, job_name))
     if args.dry_run:
@@ -279,6 +313,7 @@ def main() -> int:
 
     env_vars = {
         **WORKER_ENV_VARS,
+        **worker_env,
         **(dict(service.iris.worker_environment.env_vars) if service.iris.worker_environment else {}),
     }
     environment = EnvironmentSpec(
@@ -290,9 +325,7 @@ def main() -> int:
     )
     tags = JobTags(category=JobCategory.INFERENCE, gh_issue=GH_ISSUE)
     with connect_controller(cluster_name=args.cluster) as endpoint_info:
-        with IrisClient.remote(
-            endpoint_info.url, workspace=Path.cwd(), credentials=endpoint_info.credentials
-        ) as client:
+        with IrisClient.remote(endpoint_info.url, workspace=Path.cwd(), credentials=endpoint_info.credentials) as client:
             job = client.submit(
                 entrypoint=Entrypoint.from_callable(run_iris_service, service),
                 name=job_name,
