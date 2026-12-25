@@ -161,6 +161,14 @@ inkling 196+1,556=1,752; muse 238+1,534=1,772; kimi 188+3+280+1,624=2,095). Kimi
 5 replicas with no waiting; autoscaler holds. hy4-rno2a runs 5 registrations (two autonomous replicas),
 ergo 4 (one autonomous). 41 claiming roots total. Rhizome was UNBOUND; table in REPORT-latest.md.
 
+### 30-minute cycle, 18:14 UTC
+
+Plans rebuilt from v94 (pool-v94), owner checks and sums exact. Kimi 200 finished / 3 started / 280
+reserved / 1,612 queued; five claiming roots live. Alias windows: deepseek 12.3/13.3/12.2; mistral
+15.3/4.5/7.0; ergo 7.3/6.2/5.2/29.3; inkling 17.8/13.5/11.3/19.2; muse 19.7/10.3/8.5/8.2; kimi
+9.3/21.8/19.0/5.0/8.7; hy4-rno2a five registrations with one at KV 0.99; glm small. Autoscaler healthy, no
+new actions; hy4 autonomous replicas and ergo's remain. Rhizome UNBOUND; table in REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
