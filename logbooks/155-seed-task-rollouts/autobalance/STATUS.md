@@ -59,6 +59,30 @@ Sampled by `load_probe.py` in-region, and independently by fleet-widen-2 over 5-
 A single read is not evidence: an idle worker can be packing the shard it just finished. Every
 before/after figure in this lane is a window mean and reports the sample count.
 
+## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
+
+The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
+manifests reserve most of it. `experiments/seed_rollouts/autobalance/queue_build.py` builds a teacher's plan
+as: pool shards minus finished (rollout object or queue receipt) minus started (a ledger row, written at
+shard start) minus shards in a live static root's slice (from the lane's published `active-slots.json`,
+never from ended job names). It refuses to publish on any overlap and its receipt names the pool, every
+live slice and the exclusion counts.
+
+First publish, release `pool-v75`:
+
+| teacher | pool | finished | started | reserved | queued | claimed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| deepseek-v4.1-flash-1214 | 1,748 | 177 | 200 | 1,484 | 143 | 0 |
+| mistral-5-flash-preview | 1,748 | 174 | 206 | 1,388 | 216 | 0 |
+
+Cutover to full ownership: stop each static root at a boundary and do not relaunch it as static; its slab
+leaves the reserved set and enters the queue on the next rebuild, while its in-flight shard stays out
+through its ledger row. The root on `manifest.parquet` alone reserves ~1,045 deepseek shards. When a
+teacher's last static root stops, the plan is every not-started shard and no runner reads a static list.
+
+The pool here is the agentic pool only. The non-agentic chat pool (about 208 deepseek shards, 143
+untouched) has its own slot-queue ownership map and joins once that lane publishes one.
+
 ## Layer 1 measurement
 
 Before, peak running per worker over a five-minute window (fleet-widen-2, 06:50 UTC):
