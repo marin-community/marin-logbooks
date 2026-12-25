@@ -188,6 +188,15 @@ even across five replicas (14.7-17.3, KV<=0.42) and draining the parity plan (20
 6.3/9.7/6.3/25.0; inkling 19.7/20.5/16.2/11.7; muse 25.2/25.3/20.7/23.8; kimi 14.7/16.8/17.3/15.0/15.5.
 Rhizome UNBOUND; table in REPORT-latest.md.
 
+### 30-minute cycle, 19:43 UTC
+
+Plans rebuilt from v94 (pool-v94), owner checks and sums exact. deepseek's auto replica from 19:02 is now
+registered (4 registrations). hy4-rno2a is down to one claiming root and reads only 10.7 running across 5
+registrations with 1,594 unclaimed — a feed problem, not capacity. kimi holds 5 replicas with KV up to 1.00
+on one worker and 1,604 unclaimed. Alias windows: deepseek 4.8/6.2/7.7/6.5; mistral 15.7/6.5/7.5; ergo
+4.8/7.5/6.2/23.7; inkling 9.7/19.7/9.8/22.8; muse 11.0/13.0/10.7/17.0; kimi 10.0/23.2/21.5/9.8/12.7. No new
+autoscaler actions. Rhizome UNBOUND; table in REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
