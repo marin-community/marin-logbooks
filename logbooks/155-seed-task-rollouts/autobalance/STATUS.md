@@ -13,8 +13,8 @@ layers, each useful alone, shipped in order.
 | layer | what | code | state |
 | --- | --- | --- | --- |
 | 1 | least-outstanding client routing across every registration of an alias, plus dead/unhealthy registration cooldown and a KV-cache admission gate for brokered workers | `lib/marin/src/marin/inference/routing.py`, `lib/marin/src/marin/inference/worker.py` (`KvCacheGate`) | PR https://github.com/marin-community/marin/pull/13865 (agentic-lint); live on the first deepseek root via driver-widen's cherry-pick |
-| 2 | one leased, shared shard queue per teacher with atomic claim, heartbeat and stale-lease takeover | `lib/marin/src/marin/rollouts/shard_queue.py` | PR pending; in-region smoke passed (8 workers, 5 shards, 5 distinct claims, 0 duplicates) |
-| 3 | in-region CPU replica autoscaler driven by vLLM telemetry plus unclaimed queue work | `lib/marin/src/marin/rollouts/replica_scaling.py`, `experiments/seed_rollouts/autobalance/autoscaler.py` | policy implemented and unit-tested; dry run pending |
+| 2 | one leased, shared shard queue per teacher with atomic claim, heartbeat and stale-lease takeover | `lib/marin/src/marin/rollouts/shard_queue.py` | PR https://github.com/marin-community/marin/pull/13867; plans published for deepseek (157 shards) and mistral (235); smoke passed (8 workers, 5 shards, 5 distinct claims, 0 duplicates); conversion of a static deepseek stream agreed with driver-widen |
+| 3 | in-region CPU replica autoscaler driven by vLLM telemetry plus unclaimed queue work | `lib/marin/src/marin/rollouts/replica_scaling.py`, `experiments/seed_rollouts/autobalance/autoscaler.py` | live on cw-rno2a as `/benfeuer/autobalance-rno2a` (180 s pass); holding deepseek and mistral because neither queues |
 
 ## Why layer 1 is client resolution, not per-request routing
 
@@ -83,10 +83,15 @@ controlled A/B.
 
 ## Layer 3 dry run
 
-`autoscaler.py --once --dry-run` in-region on cw-rno2a at 11:51 UTC read deepseek at 3 replicas, 12
-running, KV 0.01, 150 unclaimed shards and mistral at 3 replicas, 4 running, 227 unclaimed shards, and
-held both (no queueing, so no action). Ergo, Kimi, GLM and Hy4 currently report no vLLM telemetry to the
-regional Finelog, so the autoscaler holds them rather than acting on a missing signal.
+`autoscaler.py --once --dry-run` in-region on cw-rno2a read deepseek at 3 replicas, 3 running, 149
+unclaimed shards and mistral at 3 replicas, 10 running, 227 unclaimed, and held both (no queueing, so no
+action). The live job `/benfeuer/autobalance-rno2a` runs the same pass every 180 s; it is holding.
+Teachers without a published queue (ergo, kimi, glm, hy4) hold with "remaining work is unknown", and a
+teacher whose vLLM series the regional Finelog has not scraped in the window holds as well.
+
+The completion-marker scan had a live-only defect: seed shard ids embed the teacher label (`v4.1`), and
+splitting a marker name at its first dot never matched a planned id, so every shard read as unclaimed.
+It now strips only the marker's final suffix; deepseek reports 149 of 157 unclaimed and mistral 227 of 235.
 
 ## Decisions
 
