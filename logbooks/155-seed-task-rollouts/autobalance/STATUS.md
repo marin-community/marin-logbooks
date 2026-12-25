@@ -83,6 +83,25 @@ root names so liveness comes from the controller). The root on `manifest.parquet
 deepseek shards. When a teacher's last static root stops, the plan is every not-started shard and no runner
 reads a static list.
 
+Full queue ownership after the s0 authorisation (13:53 UTC; release pool-v75, every publish owner-check pass):
+
+| teacher | queued | claimed | unclaimed | claiming streams | running per replica |
+| --- | ---: | ---: | ---: | ---: | --- |
+| deepseek | 153 | 8 | 145 | 5 | 13.9 / 15.8 / 14.9 (spread 2.4) |
+| mistral | 840 | 9 | 831 | 6 | ~12.1 each (spread 1.5) |
+| ergo | 153 | 0 | 153 | 0 | 45.6 total, spread 18.9 |
+| glm | 1,604 | 0 | 1,603 | 0 | rno2a 0.6, 02a 8.3 |
+| hy4 | 1,619 | 10 | 1,608 | new | rno2a 0.4, 02a 2.1 |
+| inkling | 1,577 | 0 | 1,574 | 0 | 18.7 total, spread 5.4 |
+| muse | 1,562 | 0 | 1,560 | 0 | 31.5 total, spread 14.6 |
+| kimi | 5 | 0 | 5 | 0 | 65.5 total, spread 25.9 |
+
+Two builder defects were found and fixed before they could cost a shard: the pool labels
+(`glm-5.3-awq-int4`) and the live map's short labels (`glm`) differ, and `manifest.parquet` uses short
+labels for some teachers, so slices were briefly under-reserved and several teachers showed ~1,600
+"unowned" shards while their legacy s0 roots were live. The builder now matches both label forms and
+filters slices on either, and every publish re-runs the owner check.
+
 First conversions (13:22-13:34 UTC): driver-widen stopped its wedged static roots
 `bulk-v5-deepseek-s3/s4`, `bulk-v6-deepseek-s5` and `bulk-v5-mistral-s2/s3/s4/s5`; the rebuilds reclaimed
 their abandoned shards and returned the stopped slabs to the queue. Plans after the rebuild: deepseek 153
