@@ -9,6 +9,13 @@ children are fewer than its instance count is short. A root must look wrong on
 ``FAILURES_TO_REPAIR`` consecutive passes before it is resubmitted, so a rolling restart or a preemption
 during placement does not fight the guard.
 
+A replica that is waiting for a GPU node is not a missing replica. Both CoreWeave clusters run at their
+full quota, so a root submitted at its final instance count can sit with some children ``building``
+(SchedulingGated on Kueue quota) for as long as another root holds those nodes. Counting only ``running``
+children made the guard treat that expected state as a fault and try to resubmit a root that already
+exists, which Iris refuses. ``waiting`` children therefore count toward the replica set and suppress the
+repair; a child that failed or was killed does not.
+
 This runs on the submitting machine, not in a cluster: it only reads job state from the hub and shells out
 to ``serve_teacher.py`` with the exact flags that built the root. Endpoint HTTP health is the readiness
 watcher's job, because endpoints answer only from inside their own cluster.
@@ -24,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -240,7 +248,7 @@ FLEET: tuple[Root, ...] = (
             model_config="penfever/Kimi-K3.1-Pro-REAP50.yaml",
             cluster="cw-rno2a",
             model_location=KIMI_RNO2A_SNAPSHOT,
-            description=f"teacher-fleet: Kimi rno2a widen replica {index} from the staged rno2a snapshot" " (guarded)",
+            description=f"teacher-fleet: Kimi rno2a widen replica {index} from the staged rno2a snapshot (guarded)",
         )
         for index in (1, 2)
     ),
@@ -252,11 +260,39 @@ FLEET: tuple[Root, ...] = (
         worker_env=EAST02A_CACHE,
         description="teacher-fleet: Muse 02a widen replica from the staged 02a serving cache (guarded)",
     ),
+    # GLM and Hy4 had no rno2a presence at all, so every #155 shard that needs their graded rows had to
+    # run on west-01a. They take a region-suffixed endpoint because a name takes instances[0] of every
+    # registration and the rollout client does not filter by cluster; the served model alias stays the
+    # catalog's production name. Weights come from the region-local cache that
+    # stage_regional_weights.py fills, so a replica stages from its own bucket.
+    Root(
+        name="teacher-glm-rno2a",
+        model_config="cyankiwi/GLM-5.3-AWQ-INT4.yaml",
+        cluster="cw-rno2a",
+        instances=3,
+        max_in_flight=16,
+        worker_env=RNO2A_CACHE,
+        description="teacher-fleet: GLM-5.3 text-only, 3 rno2a replicas off the staged region cache (guarded)",
+    ),
+    Root(
+        name="teacher-hy4-rno2a",
+        model_config="RedHatAI/Hy4-NVFP4.yaml",
+        cluster="cw-rno2a",
+        instances=3,
+        max_in_flight=16,
+        worker_env=RNO2A_CACHE,
+        description="teacher-fleet: Hy4 image-enabled, 3 rno2a replicas off the staged region cache (guarded)",
+    ),
 )
 
 
-def job_states(checkout: Path) -> dict[str, tuple[str, int]]:
-    """Return root state and live replica count for every job under the teacher prefix."""
+def job_states(checkout: Path) -> dict[str, tuple[str, int, int]]:
+    """Return root state, live replica count and waiting replica count for every job under the prefix.
+
+    ``waiting`` counts children that are not running yet but are also not terminal, i.e. replicas held at
+    ``SchedulingGated`` because the cluster has no free node. They belong to the replica set the root was
+    submitted with, so they must not read as a short fleet.
+    """
     listing = subprocess.run(
         ["uv", "run", "iris", "--cluster", HUB, "job", "list", "--prefix", JOB_PREFIX, "--limit", "400"],
         cwd=checkout,
@@ -264,8 +300,8 @@ def job_states(checkout: Path) -> dict[str, tuple[str, int]]:
         text=True,
         check=True,
     )
-    states: dict[str, tuple[str, int]] = {}
-    children: dict[str, int] = {}
+    states: dict[str, tuple[str, int, int]] = {}
+    children: dict[str, Counter[str]] = {}
     for line in listing.stdout.splitlines():
         match = LIST_LINE.match(line)
         if not match:
@@ -273,23 +309,33 @@ def job_states(checkout: Path) -> dict[str, tuple[str, int]]:
         job, state = match.group("job"), match.group("state")
         parent, marker, _ = job.partition("/inference-")
         if marker:
-            if state == "running":
-                children[parent] = children.get(parent, 0) + 1
+            children.setdefault(parent, Counter())[state] += 1
             continue
-        states[parent] = (state, 0)
-    return {job: (state, children.get(job, 0)) for job, (state, _) in states.items()}
+        states[parent] = (state, 0, 0)
+
+    def replica_counts(job: str) -> tuple[int, int]:
+        counts = children.get(job, Counter())
+        return counts["running"], counts["building"] + counts["pending"]
+
+    return {job: (state, *replica_counts(job)) for job, (state, _, _) in states.items()}
 
 
-def evaluate(root: Root, observed: tuple[str, int] | None) -> str | None:
+def evaluate(root: Root, observed: tuple[str, int, int] | None) -> str | None:
     """Return a repair reason, or None when the root looks healthy."""
     if observed is None:
         return "root job is absent"
-    state, live = observed
+    state, live, waiting = observed
     if state != "running":
         return f"root state is {state}"
-    if root.instances > 1 and live < root.instances:
+    if root.instances == 1:
+        return None
+    if live + waiting == 0:
+        # A brokered root creates its worker jobs from inside the broker, so a root that is running but has
+        # no children yet is still starting. Resubmitting it would only be refused (the name exists).
+        return None
+    if live + waiting < root.instances:
         expected = root.instances
-        return f"{live}/{expected} replicas running"
+        return f"{live}/{expected} replicas running, {waiting} waiting"
     return None
 
 
