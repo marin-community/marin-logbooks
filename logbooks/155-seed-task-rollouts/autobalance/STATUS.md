@@ -86,6 +86,16 @@ volume-daytona-v65 30, kimi-v43-2 10, v59-front 5, volume-daytona-v82 2 (outside
 bucket 292. Hublot's 646 shards / 50,779 tasks exceed v92 by 179 shards and ~45,400 tasks with no approved
 row. A full plan needs the lead's full-kimi release; the builder is ready to take it as the pool.
 
+### 30-minute cycle, 16:45 UTC
+
+Plans rebuilt from v92 (release `pool-v92`), owner checks and sums exact (deepseek 197+12+1,399+143=1,751;
+mistral 190+11+719+831=1,751; ergo 156+13+1,419+146=1,734; glm 149+1,586=1,735; hy4 137+1,610=1,747;
+inkling 195+1,557=1,752; muse 231+1,541=1,772; kimi 171+3+288+5=467). Streams rose to 35 claimants
+(mistral 8, inkling 7, deepseek 4, glm 4+2, hy4 3+3, ergo 2, muse 2). hy4-rno2a had a second autonomous
+replica added at 16:39 (`teacher-hy4-rno2a-auto-20261225-1638`); it remains setup-bound at ~7.2 running
+with ~8 waiting despite 4 registrations and 1,601 unclaimed. Ergo is 1 of 2 queueing passes. Kimi is still
+release-starved; no full-kimi release is in the prefix yet.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
