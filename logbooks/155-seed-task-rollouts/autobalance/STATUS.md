@@ -197,6 +197,16 @@ on one worker and 1,604 unclaimed. Alias windows: deepseek 4.8/6.2/7.7/6.5; mist
 4.8/7.5/6.2/23.7; inkling 9.7/19.7/9.8/22.8; muse 11.0/13.0/10.7/17.0; kimi 10.0/23.2/21.5/9.8/12.7. No new
 autoscaler actions. Rhizome UNBOUND; table in REPORT-latest.md.
 
+### 30-minute cycle, 20:13 UTC
+
+Plans rebuilt from v94 (pool-v94), owner checks and sums exact. deepseek's autonomous replica is serving
+(4 registrations). **hy4-rno2a lost all claiming roots** (driver-widen's five streams stopped/failed) while
+11 claims remain and 1,593 shards are unclaimed; it runs 6.5 across 5 registrations, one worker at KV 0.95.
+Kimi runs 54.5 across five replicas (spread 19.8), 1,604 unclaimed, not queueing. Alias windows: deepseek
+8.8/6.7/12.7/9.0; mistral 15.3/11.2/10.3; ergo 3.7/9.3/3.5/23.7; inkling 17.0/12.5/9.8/15.5; muse
+11.0/11.2/10.8/11.5; kimi 8.7/8.7/25.2/5.3/6.7. No new autoscaler actions. Rhizome UNBOUND; table in
+REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
