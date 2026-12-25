@@ -59,6 +59,33 @@ Sampled by `load_probe.py` in-region, and independently by fleet-widen-2 over 5-
 A single read is not evidence: an idle worker can be packing the shard it just finished. Every
 before/after figure in this lane is a window mean and reports the sample count.
 
+## Reconciliation against Hublot (2026-12-25 11:00 EST)
+
+Plans rebuilt from approved **v92** (v76-v92 landed overnight). Every publish passed the owner check and
+the disclosed partition, e.g. deepseek 190+12+1,402+147 = 1,751.
+
+| teacher | Hublot total / not_started / tasks | v92 pool | finished | started | reserved | queued |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| deepseek | 1,967 / 1,668 / 592,668 | 1,751 | 190 | 12 | 1,402 | 147 |
+| mistral | 1,962 / 1,617 / 592,864 | 1,751 | 188 | 11 | 719 | 833 |
+| ergo | 1,944 / 1,697 / 592,561 | 1,734 | 153 | 15 | 1,419 | 147 |
+| glm | 1,950 / 1,653 / 589,932 | 1,735 | 146 | 0 | 0 | 1,589 |
+| hy4 | 1,965 / 1,755 / 593,401 | 1,747 | 137 | 0 | 0 | 1,610 |
+| inkling | 1,966 / 1,542 / 590,875 | 1,752 | 189 | 0 | 0 | 1,563 |
+| muse | 1,996 / 1,594 / 591,660 | 1,772 | 227 | 0 | 0 | 1,545 |
+| kimi | 646 / 332 / 50,779 | 467 | 167 | 3 | 292 | 5 |
+
+Hublot counts roughly 200 more shards per teacher than v92: the non-agentic chat pool and rows from other
+releases are in Hublot but not in the agentic roster, so the two universes differ. This lane will not call
+a teacher done, empty or exhausted without Hublot's `not_started` and `tasks_planned` beside its numbers.
+
+**Kimi was wrongly reported as nearly exhausted.** The plan (5 queued) is limited by the release, not by
+pinning: v92 has 467 kimi shards / 5,347 tasks (~11 tasks per shard against ~234 for the others), and its
+kimi rows are early sample pins. Roots reserving kimi (in-pool): bulk-w1-0 158, bulk-w1-1 158,
+volume-daytona-v65 30, kimi-v43-2 10, v59-front 5, volume-daytona-v82 2 (outside v92); union 361, reserved
+bucket 292. Hublot's 646 shards / 50,779 tasks exceed v92 by 179 shards and ~45,400 tasks with no approved
+row. A full plan needs the lead's full-kimi release; the builder is ready to take it as the pool.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
