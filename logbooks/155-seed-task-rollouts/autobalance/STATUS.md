@@ -115,6 +115,11 @@ glm-rno2a recovered from 0.6 to 11.8 per brokered registration; hy4 stays the la
 across 12 in-flight shards with KV well below the gate, so it is setup/absorption-bound and replicas, not
 streams, are its lever.
 
+Root uptime, not the harness abort, is the wedge: driver-widen re-ran the exact shard an 80-minute-silent
+root held as a fresh single-shard root, and attempts landed one minute after the same abort message. The
+remedy is a rolling recycle at 3.5 h uptime per claiming root, relying on the queue's stale-lease takeover
+so a recycled root costs at most one partial shard per slot and never a shard.
+
 The autoscaler gained a fallback: when a region's Finelog has no recent series for an alias (02a exports
 sparsely), it reads the alias's own `/metrics` registrations in-region instead of holding blind.
 
