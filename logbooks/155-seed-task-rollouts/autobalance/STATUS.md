@@ -115,6 +115,15 @@ glm-rno2a recovered from 0.6 to 11.8 per brokered registration; hy4 stays the la
 across 12 in-flight shards with KV well below the gate, so it is setup/absorption-bound and replicas, not
 streams, are its lever.
 
+First autonomous replica (15:38 UTC): `/benfeuer/autobalance-rno2a` grew `hy4-rno2a` after two queueing
+passes (waiting 13 then 6) with 1,603 unclaimed shards, submitting
+`/benfeuer/autobalance-rno2a/teacher-hy4-rno2a-auto-20261225-1538` behind the same endpoint at
+interactive priority. The submit path needed two fixes: a task token can only launch descendants, so the
+replica is a child of the controller with its cluster/region pins dropped (it inherits the controller's
+placement), and growth now requires unclaimed >= 2x current replicas so a nearly exhausted teacher does not
+spawn a replica. An auto replica is therefore a descendant of the controller: restarting the controller
+retires its auto replicas, and the queue re-admits the work if the alias is still queueing.
+
 Root uptime, not the harness abort, is the wedge: driver-widen re-ran the exact shard an 80-minute-silent
 root held as a fresh single-shard root, and attempts landed one minute after the same abort message. The
 remedy is a rolling recycle at 3.5 h uptime per claiming root, relying on the queue's stale-lease takeover
