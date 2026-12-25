@@ -152,6 +152,15 @@ TIR), not Nemotron-Math-Proofs-v3-RL (chat-only). The exclusion was removed and 
 no excluded bucket: queued deepseek 142, mistral 828, ergo 143, glm 1,582, hy4 1,609, inkling 1,556, muse
 1,536, kimi 1,633. Kimi keeps its 20 `backend: local` rows. The Math-Proofs hold stays with chat dispatch.
 
+### 30-minute cycle, 17:46 UTC
+
+Plans rebuilt from v94 (release pool-v94), owner checks and sums exact (deepseek 199+13+1,397+142=1,751;
+mistral 193+11+719+828=1,751; ergo 160+13+1,418+143=1,734; glm 153+1,582=1,735; hy4 138+1,609=1,747;
+inkling 196+1,556=1,752; muse 238+1,534=1,772; kimi 188+3+280+1,624=2,095). Kimi has five claiming roots
+(one failed and is being retried), 6 claimed / 1,617 unclaimed, per-row backend honored. Kimi runs 77 on
+5 replicas with no waiting; autoscaler holds. hy4-rno2a runs 5 registrations (two autonomous replicas),
+ergo 4 (one autonomous). 41 claiming roots total. Rhizome was UNBOUND; table in REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
