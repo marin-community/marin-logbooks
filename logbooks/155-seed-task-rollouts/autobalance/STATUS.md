@@ -113,6 +113,12 @@ It now strips only the marker's final suffix; deepseek reports 149 of 157 unclai
 
 - Cross-region claim proof: one runner in cw-rno2a and one in cw-us-east-02a claimed from the same
   rno2a-hosted mistral queue at the same time and received two different shards, then released them.
+- Conversion protocol (agreed with driver-widen after a near-miss): a plan grows one converted stream at
+  a time. The static root stops at a shard boundary and is confirmed gone from Iris, then its slice is
+  appended, then the claiming root launches. Ownership must be read from live Iris roots, never from
+  which job names have ended: a relaunch under a new prefix keeps the same slice, and calling a slice
+  free from name history almost let two runners write the same rollout parquet. While a slice waits in
+  the plan for its conversion, the unclaimed count overstates available work by that slice.
 - Queue root: `<root>/queue/<teacher>/` with `plan.json` (release, source manifest, shard count, digest),
   `plan.jsonl` (ordered rows), `claims/<shard>.json` (lease), `done/<shard>.json` (completion receipt).
 - The plan is published only from a manifest whose exclusion proof already passed; `source` and `release`
