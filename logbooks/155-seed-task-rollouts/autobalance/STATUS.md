@@ -77,8 +77,18 @@ First publish, release `pool-v75`:
 
 Cutover to full ownership: stop each static root at a boundary and do not relaunch it as static; its slab
 leaves the reserved set and enters the queue on the next rebuild, while its in-flight shard stays out
-through its ledger row. The root on `manifest.parquet` alone reserves ~1,045 deepseek shards. When a
-teacher's last static root stops, the plan is every not-started shard and no runner reads a static list.
+through its ledger row. An abandoned attempt is reclaimed: a ledger row whose root is no longer running in
+Iris no longer retains its shard (the row's root is read from the ledger, and the active-slots map carries
+root names so liveness comes from the controller). The root on `manifest.parquet` alone reserves ~1,045
+deepseek shards. When a teacher's last static root stops, the plan is every not-started shard and no runner
+reads a static list.
+
+First conversions (13:22-13:34 UTC): driver-widen stopped its wedged static roots
+`bulk-v5-deepseek-s3/s4`, `bulk-v6-deepseek-s5` and `bulk-v5-mistral-s2/s3/s4/s5`; the rebuilds reclaimed
+their abandoned shards and returned the stopped slabs to the queue. Plans after the rebuild: deepseek 153
+queued / 5 claimed, mistral 840 queued / 3 claimed. Two claiming roots per teacher, two shards in flight
+each. Deepseek's remaining reserved slab belongs to the legacy lane's
+`seed-agentic-teacher-deepseek-s0`, which only the coordinator or that lane can stop.
 
 The pool here is the agentic pool only. The non-agentic chat pool (about 208 deepseek shards, 143
 untouched) has its own slot-queue ownership map and joins once that lane publishes one.
