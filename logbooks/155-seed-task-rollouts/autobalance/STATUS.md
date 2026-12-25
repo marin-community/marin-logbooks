@@ -118,7 +118,14 @@ claimant roots that survive from the old release reserve 281 (bulk-w1-0 158, bul
 volume-daytona-v65 30, v43-2 10, v59-front 5). driver-widen was told the plan is live and asked to launch
 kimi claiming roots and honor the per-row backend.
 
-## v94 correction (12:35 UTC)
+## v94 final (12:35-12:40 UTC)
+
+Corrected plans, no exclusions, owner check pass and sums exact: queued deepseek 142, mistral 828, ergo
+143, glm 1,582, hy4 1,609, inkling 1,556, muse 1,536, kimi 1,633. `math_tir` is Nemotron Ultra RLVR-1 SFT
+math TIR, not the Math-Proofs chat source; the Math-Proofs hold stays with chat-pool dispatch. Kimi keeps
+its 20 `backend: local` rows.
+
+## v94 initial publish (superseded)
 
 The first v94 publish excluded the `math_tir` source under the Math-Proofs-v3-RL hold. That was wrong:
 `math_tir` rows carry keys `math_tir:nemotron_ultra_rlvr1_ultra_sft_step3200_math_tir-<sha>` and are the
