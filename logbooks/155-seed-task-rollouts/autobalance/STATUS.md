@@ -118,6 +118,25 @@ claimant roots that survive from the old release reserve 281 (bulk-w1-0 158, bul
 volume-daytona-v65 30, v43-2 10, v59-front 5). driver-widen was told the plan is live and asked to launch
 kimi claiming roots and honor the per-row backend.
 
+## v94 correction (12:35 UTC)
+
+The first v94 publish excluded the `math_tir` source under the Math-Proofs-v3-RL hold. That was wrong:
+`math_tir` rows carry keys `math_tir:nemotron_ultra_rlvr1_ultra_sft_step3200_math_tir-<sha>` and are the
+Nemotron Ultra RLVR-1 SFT math TIR source, not Nemotron-Math-Proofs-v3-RL (which is a chat source). The
+exclusion was removed from every plan and all eight were republished (owner check pass, no excluded bucket,
+sums exact): queued deepseek 142, mistral 828, ergo 143, glm 1,582, hy4 1,609, inkling 1,556, muse 1,536,
+kimi 1,633. Kimi keeps its 20 `backend: local` rows. The Math-Proofs hold stays with chat-pool dispatch.
+
+### Per-alias window, 17:24-17:26 UTC
+
+rno2a: deepseek 3 reps 15.5/16.0/13.5; mistral 3 reps 9.7/6.2/6.8; ergo 4 reps 7.3/21.5/6.2/34.5 (one is an
+autoscaler replica); glm-rno2a 5.0 on one brokered registration; hy4-rno2a 5 reps 2.8/2.2/1.8/4.3+3.2w/0.3;
+kimi 5 reps 9.2/16.0/24.0/0.5/8.0.
+02a: glm-02a 5.7; hy4-02a 1.0/2.0; inkling 12.0/11.0/19.2/17.8; muse 20.7/15.0/15.7/18.8.
+
+The autoscaler has now added replicas for hy4-rno2a (two, `-1538` and `-1638`, plus a third at 17:0x) and
+for ergo; it will size kimi against 1,633 unclaimed once kimi queues.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
