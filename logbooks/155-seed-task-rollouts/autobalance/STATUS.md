@@ -53,6 +53,7 @@ Sampled by `load_probe.py` in-region, and independently by fleet-widen-2 over 5-
 | `/serve/teacher-inkling` | `instances[0]` per slot | scale155-2 88 running / 60 waiting, KV 88%; scale155-1 20/2; mm 21/5 |
 | `/serve/teacher-deepseek` | `instances[0]` per slot | mm workers 16/0 both (at the in-flight cap), scale155-1 6-8, scale155-2 6-10 |
 | `/serve/teacher-kimi` | round-robin transport | widen-1 read 0 running while scale155-rno-v2-2 sat at 29 running / 4 waiting, KV 98% |
+| `/serve/teacher-inkling` | `instances[0]` per slot | 12-sample window 12:37-12:57 UTC, four direct registrations: running means 56.3 / 7.1 / 4.8 / 4.1, spread 52.1, two registrations timing out on some samples |
 | `/serve/teacher-hy4-*` | one brokered registration | 02a KV 91-100% on one worker while others near zero (broker not steering off a full cache) |
 
 A single read is not evidence: an idle worker can be packing the shard it just finished. Every
