@@ -233,6 +233,23 @@ windows: deepseek 7.8/6.8/10.3/6.7; mistral 15.8/3.7/6.3; ergo 11.7/10.2/11.7/23
 49.5/12.7/18.0/19.8; muse 18.7/14.3/15.3/19.3; kimi 4.8/17.5/18.7/1.7/1.5. Rhizome UNBOUND; table in
 REPORT-latest.md.
 
+### 30-minute cycle, 21:50 UTC
+
+v94 is still the newest pool manifest and no full-kimi release exists yet, so kimi stays on v94 plus the
+`backend: local` routing. The FACET-Terminal hold remains (no `repair-released.json`), leaving 16 held
+shards per teacher, 17 for kimi. All eight plans rebuilt (pool-v94), owner check pass, and
+finished+started+reserved+queued+held = pool: deepseek 216+13+1,376+130+16; mistral 205+11+714+805+16; ergo
+173+13+1,399+133+16; glm 173+1,546+16; hy4 146+1,585+16; inkling 220+1,516+16; muse 258+1,498+16; kimi
+222+3+260+1,593+17.
+
+**Correction:** the hy4-rno2a "claimant outage" (20:13) and "oscillating feed" (21:17) were artifacts of
+`iris job list --limit 80/90` truncating the oldest rows. With `--limit 500` hy4-rno2a's a/b/c streams have
+been running since 13:52 and there are 41 claiming roots; the driver-widen note is retracted. Autoscaler:
+glm-rno2a's 21:14 replica is serving but still catching up (4.8 running, 5.8 waiting, kv 0.94), the only
+queueing alias; no new actions. Alias windows: deepseek 7.0/3.3/8.8/4.8; mistral 10.2/6.2/6.5; ergo
+10.7/12.5/11.0/14.0; inkling 50.8/11.8/22.8/24.5; muse 23.0/23.0/21.0/22.5; kimi 6.3/17.2/15.8/5.8/6.2.
+Rhizome UNBOUND; table in REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
