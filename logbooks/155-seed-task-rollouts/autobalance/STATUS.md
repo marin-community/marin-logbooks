@@ -178,6 +178,16 @@ kimi 203/3/277/1,612. Alias windows: deepseek 6.5/11.8/7.2; mistral 10.7/5.8/6.5
 hy4-rno2a five registrations; glm small. Autoscaler healthy, no new actions. Rhizome UNBOUND; table in
 REPORT-latest.md.
 
+### 30-minute cycle, 19:13 UTC
+
+Plans rebuilt from v94 (pool-v94), owner checks and sums exact. New autonomous replica: deepseek crossed
+the threshold at 19:02 (waiting 3, unclaimed 129) and the controller submitted
+`teacher-deepseek-auto-20261225-1902`. Existing autonomies: hy4-rno2a 1538/1611/1638, ergo 1642. Kimi is
+even across five replicas (14.7-17.3, KV<=0.42) and draining the parity plan (204 finished, 1,611 queued,
+1,605 unclaimed), not queueing. Alias windows: deepseek 4.3/12.8/8.5; mistral 15.2/5.8/4.7; ergo
+6.3/9.7/6.3/25.0; inkling 19.7/20.5/16.2/11.7; muse 25.2/25.3/20.7/23.8; kimi 14.7/16.8/17.3/15.0/15.5.
+Rhizome UNBOUND; table in REPORT-latest.md.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
