@@ -96,6 +96,28 @@ replica added at 16:39 (`teacher-hy4-rno2a-auto-20261225-1638`); it remains setu
 with ~8 waiting despite 4 registrations and 1,601 unclaimed. Ergo is 1 of 2 queueing passes. Kimi is still
 release-starved; no full-kimi release is in the prefix yet.
 
+## v94 Kimi parity (17:16 UTC)
+
+Every plan rebuilt from `manifest.v94.parquet` (release `pool-v94`), owner check pass, sums exact. Hold
+applied: source `math_tir` (Math-Proofs-v3-RL, 134 rows) excluded from every plan (16-18 per teacher).
+Kimi routing merged: 20 shards carry `backend: local` in their plan rows.
+
+| teacher | v94 pool | finished | started | reserved | queued | excluded |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| deepseek | 1,751 | 196 | 12 | 1,384 | 143 | 16 |
+| mistral | 1,751 | 190 | 11 | 719 | 815 | 16 |
+| ergo | 1,734 | 155 | 13 | 1,404 | 145 | 17 |
+| glm | 1,735 | 151 | 0 | 0 | 1,567 | 17 |
+| hy4 | 1,747 | 135 | 0 | 0 | 1,595 | 17 |
+| inkling | 1,752 | 195 | 0 | 0 | 1,541 | 16 |
+| muse | 1,772 | 233 | 0 | 0 | 1,522 | 17 |
+| kimi | 2,095 | 176 | 3 | 281 | 1,617 | 18 |
+
+Kimi parity: 2,095 shards / 392,103 tasks in v94; Hublot's 646 / 50,779 is the pre-parity release. The
+claimant roots that survive from the old release reserve 281 (bulk-w1-0 158, bulk-w1-1 158,
+volume-daytona-v65 30, v43-2 10, v59-front 5). driver-widen was told the plan is live and asked to launch
+kimi claiming roots and honor the per-row backend.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
