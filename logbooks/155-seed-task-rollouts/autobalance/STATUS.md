@@ -1,0 +1,139 @@
+# 155-autobalance: automatic load balancing for the teacher fleet
+
+Session `ses_d531eae11ffe43s0CDCxLxlKMk` (OpenCode). Coordinator: `610073d-d871-4fd6-a41f-c087d2723ec1`.
+Lanes coordinated with: `155-driver-widen` (`ses_d551f29d0ffeYPEMK3sMX3xKUS`),
+`155-fleet-widen-2` (`ses_d54ff7f7fffegWotyeTb6cQd0o`).
+
+Today the fleet is rebalanced by hand every 15 minutes: `fleet_guard.py` only repairs dead or short roots,
+and the per-stream manifest deals are fixed at dispatch. This lane builds the automatic version in three
+layers, each useful alone, shipped in order.
+
+## Layer status
+
+| layer | what | code | state |
+| --- | --- | --- | --- |
+| 1 | least-outstanding client routing across every registration of an alias, plus dead/unhealthy registration cooldown and a KV-cache admission gate for brokered workers | `lib/marin/src/marin/inference/routing.py`, `lib/marin/src/marin/inference/worker.py` (`KvCacheGate`) | PR https://github.com/marin-community/marin/pull/13865 (agentic-lint); live on the first deepseek root via driver-widen's cherry-pick |
+| 2 | one leased, shared shard queue per teacher with atomic claim, heartbeat and stale-lease takeover | `lib/marin/src/marin/rollouts/shard_queue.py` | PR pending; in-region smoke passed (8 workers, 5 shards, 5 distinct claims, 0 duplicates) |
+| 3 | in-region CPU replica autoscaler driven by vLLM telemetry plus unclaimed queue work | `lib/marin/src/marin/rollouts/replica_scaling.py`, `experiments/seed_rollouts/autobalance/autoscaler.py` | policy implemented and unit-tested; dry run pending |
+
+## Why layer 1 is client resolution, not per-request routing
+
+Every teacher alias has several registrations, one per serving root:
+
+```
+/serve/teacher-deepseek  <- teacher-deepseek-scale155-1, -scale155-2, -mm
+/serve/teacher-mistral   <- teacher-mistral-scale155-1, -scale155-2, -mm
+/serve/teacher-inkling   <- teacher-inkling-scale155-1, -scale155-2, -mm
+/serve/teacher-kimi      <- five roots
+/serve/teacher-muse      <- teacher-muse-mm, -scale155-1, -widen-1
+```
+
+`RemoteClient.resolve_endpoint` and the rollout clients' own `resolve_endpoint` return `instances[0]`,
+which is the registry's insertion order. A nonagentic slot resolves once per shard and keeps that base URL
+for the shard's whole life, so one registration can carry a teacher while a sibling sits at zero.
+The agentic runner refreshes a round-robin transport per request, which spreads but does not account for a
+replica that is slower, or nearly out of KV cache, or dead-but-still-listed.
+
+The resolver therefore decides at resolution time: list every registration, read each one's
+`vllm:num_requests_running` and `num_requests_waiting`, put non-answering registrations on a cooldown,
+pick the minimum, and add a small local penalty for replicas this process already chose since the last
+sample so a burst spreads instead of herding. Brokered aliases (`teacher-glm-rno2a`, `teacher-hy4-rno2a`,
+`-glm-02a`, `-hy4-02a`) have one registration — their proxy — so the client side cannot fix worker
+balance inside them. That half is the broker policy: a brokered worker whose engine KV cache is at or
+above 95% stops pulling from the broker until it drains below 85%, so the broker's queue steers the next
+request to a worker with spare cache.
+
+## Before numbers (2026-12-25, per-replica engine counters)
+
+Sampled by `load_probe.py` in-region, and independently by fleet-widen-2 over 5-minute windows.
+
+| alias | routing today | observation |
+| --- | --- | --- |
+| `/serve/teacher-mistral` | `instances[0]` per slot | scale155-1 received **no traffic at all**, scale155-2 peaked 11 running / 9 waiting, mm 2 |
+| `/serve/teacher-inkling` | `instances[0]` per slot | scale155-2 88 running / 60 waiting, KV 88%; scale155-1 20/2; mm 21/5 |
+| `/serve/teacher-deepseek` | `instances[0]` per slot | mm workers 16/0 both (at the in-flight cap), scale155-1 6-8, scale155-2 6-10 |
+| `/serve/teacher-kimi` | round-robin transport | widen-1 read 0 running while scale155-rno-v2-2 sat at 29 running / 4 waiting, KV 98% |
+| `/serve/teacher-hy4-*` | one brokered registration | 02a KV 91-100% on one worker while others near zero (broker not steering off a full cache) |
+
+A single read is not evidence: an idle worker can be packing the shard it just finished. Every
+before/after figure in this lane is a window mean and reports the sample count.
+
+## Layer 1 measurement
+
+Before, peak running per worker over a five-minute window (fleet-widen-2, 06:50 UTC):
+
+| alias | per-worker peak running |
+| --- | --- |
+| deepseek | `teacher-deepseek-mm` 16 and 16 (both at the in-flight cap), scale155-1 6 and 8, scale155-2 10 and 6 |
+| mistral | mm 2, scale155-1 **no traffic**, scale155-2 11 |
+
+After the router landed on the first deepseek runner root (`bulk-v6-teacher-deepseek-s5`, relaunched by
+driver-widen at a shard boundary), a 12-sample window at 10-second spacing (11:32-11:42 UTC):
+
+| alias | replicas | running mean total | spread of per-replica means | replicas at zero |
+| --- | --- | --- | --- | --- |
+| deepseek | 3 | 22.2 | **0.5** | 0 |
+| mistral (not yet on the router) | 3 | 24.0 | 5.1 | 0 |
+| ergo (not yet on the router) | 3 | 58.4 | 19.9 | 0 |
+| kimi (not yet on the router) | 5 | 56.9 | 24.9 | 0 |
+
+The remaining four deepseek roots move at their own shard boundaries. The window also contains new
+driver streams, so the attribution here is "the router's first root is live and deepseek is even", not a
+controlled A/B.
+
+## Layer 3 dry run
+
+`autoscaler.py --once --dry-run` in-region on cw-rno2a at 11:51 UTC read deepseek at 3 replicas, 12
+running, KV 0.01, 150 unclaimed shards and mistral at 3 replicas, 4 running, 227 unclaimed shards, and
+held both (no queueing, so no action). Ergo, Kimi, GLM and Hy4 currently report no vLLM telemetry to the
+regional Finelog, so the autoscaler holds them rather than acting on a missing signal.
+
+## Decisions
+
+- **Layer 1 lives in `marin.inference`, not in a teacher script.** The rollout clients and the broker
+  both import it; nothing is per teacher.
+- **Cooldown instead of eviction.** A registration that fails its metrics probe is skipped for 60 s; the
+  controller's own endpoint lease already removes a dead task within ~10 minutes, and the resolver does
+  not need to unregister anything.
+- **Proxy registrations are healthy with unknown load.** A brokered proxy answers `/metrics` without vLLM
+  gauges; treating that as unhealthy would strand every brokered alias.
+- **KV gate uses hysteresis (95/85).** A full engine stops pulling instead of accepting work it will
+  preempt; a failed probe never gates.
+- **Layer 2 leases use `rigging.filesystem.distributed_lock`.** S3 conditional writes already ship in
+  `finestore`, `model_cache` and task-curation; the queue reuses them instead of inventing a lock.
+- **The autoscaler only cancels roots it created.** It records every auto root in its own state; lane
+  roots and guard roots are never candidates for retirement.
+
+## Layer 2 contract
+
+- Queue root: `<root>/queue/<teacher>/` with `plan.json` (release, source manifest, shard count, digest),
+  `plan.jsonl` (ordered rows), `claims/<shard>.json` (lease), `done/<shard>.json` (completion receipt).
+- The plan is published only from a manifest whose exclusion proof already passed; `source` and `release`
+  are recorded in every completion receipt, so the lead's receipt chain stays intact.
+- A shard is owned by the claim that holds a live lease; a stale lease (90 s without a heartbeat) is taken
+  over by the next claimant. Completion writes the receipt (owner root, region, rollout object, rows)
+  before releasing the lease, so the owner record and the rollout parquet always agree.
+- `owner_check.py` stays valid for existing receipts; the queue report adds the same owner/rollout pairing
+  for shards claimed through the queue.
+
+## Layer 3 contract
+
+- Runs as a small in-region CPU job on `cw-rno2a` and `cw-us-east-02a` only; every action is interactive.
+- Telemetry: Finelog `marin-cw` / `telemetry_v1.vllm`, aggregated per `model_name`: `num_requests_running`,
+  `num_requests_waiting`, `kv_cache_usage_perc`, `queue_depth`, and counter deltas for
+  `request_queue_time_seconds_sum`, `e2e_request_latency_seconds_sum`, `generation_tokens_total`.
+- Scale up when a teacher's aliases queue (waiting > 2 or queue-time share > 20% of e2e) for two
+  consecutive passes and its queue still has unclaimed shards.
+- Scale down when the queue has no unclaimed shard and the alias has shown no running, waiting or
+  generated tokens for three consecutive passes.
+- Adds and retires whole single-instance roots behind the same endpoint name (the overlap-root swap
+  fleet-widen-2 uses); free nodes first, then interactive priority preempting batch/scavenger work.
+- Caps per teacher per region, cooldowns after every action, and one JSON action record per change.
+
+## Coordination log
+
+- 2026-12-25 06:10 UTC: asked driver-widen and fleet-widen-2 for root ownership, the manual rebalance
+  routine, and the exclusion/owner contract. Both answered; neither has routing code in flight.
+- 2026-12-25 06:50 UTC: fleet-widen-2 supplied the layer-1 before numbers above and the overlap-root swap
+  procedure. driver-widen supplied the static manifests and `owner_check.py` / `prove_redeal.py`
+  semantics, and warned that a `running == 0` read can be a packing shard.
