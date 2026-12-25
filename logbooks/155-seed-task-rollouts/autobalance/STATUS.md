@@ -144,6 +144,14 @@ kimi 5 reps 9.2/16.0/24.0/0.5/8.0.
 The autoscaler has now added replicas for hy4-rno2a (two, `-1538` and `-1638`, plus a third at 17:0x) and
 for ergo; it will size kimi against 1,633 unclaimed once kimi queues.
 
+## v94 correction (12:35 UTC)
+
+The first v94 publish excluded `math_tir` under the Math-Proofs-v3-RL hold. That was wrong: `math_tir` rows
+carry keys `math_tir:nemotron_ultra_rlvr1_ultra_sft_step3200_math_tir-<sha>` (Nemotron Ultra RLVR-1 SFT math
+TIR), not Nemotron-Math-Proofs-v3-RL (chat-only). The exclusion was removed and every plan republished with
+no excluded bucket: queued deepseek 142, mistral 828, ergo 143, glm 1,582, hy4 1,609, inkling 1,556, muse
+1,536, kimi 1,633. Kimi keeps its 20 `backend: local` rows. The Math-Proofs hold stays with chat dispatch.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
