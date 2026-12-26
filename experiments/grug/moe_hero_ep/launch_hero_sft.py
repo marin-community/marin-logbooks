@@ -147,6 +147,7 @@ FINAL_TURN_COMPONENT_PREFIX = "sft/final_turn/"
 REPLAY_COMPONENT_PREFIX = "replay/"
 # 10.05: constant learning rate, then linear decay to 0.1x over the final tenth, with no warmup.
 SFT_DECAY_FRACTION = 0.1
+SFT_PERMANENT_SAVE_INTERVAL = 500
 SFT_MIN_LR_RATIO = 0.1
 SPECIAL_TOKEN_LR_MULTIPLIER = math.sqrt(32)
 # Each EP group computes its six most-loaded experts outside the all-to-all, and the transport gives up
@@ -514,6 +515,7 @@ def build_sft_run(
     replay_store: ArtifactStep[Artifact] | None = None,
     replay_length_stats: ArtifactStep[Artifact] | None = None,
     final_turn_caches: Sequence[FinalTurnPasses] = (),
+    permanent_save_interval: int | None = SFT_PERMANENT_SAVE_INTERVAL,
 ) -> ArtifactStep[HeroThroughputResult]:
     """Build the hero SFT run that continues ``initialize_from`` at ``start_step``.
 
@@ -527,6 +529,8 @@ def build_sft_run(
     the block plan counts their draws with the stores, so replay keeps its share.
     ``checkpoint_root`` puts every checkpoint, permanent ones included, below one lifecycle-managed prefix.
     ``checkpoints`` selects periodic saves, a single final save, or training without checkpoint writes.
+    ``permanent_save_interval`` spaces the permanent saves of a periodic run in absolute steps; None keeps only the
+    final checkpoint beside the rolling resume saves.
     ``eval_every`` counts absolute steps, so the first eval lands on the first multiple after ``start_step``;
     the trainer's first-step eval never fires on a restored run. ``capacity_factor`` replaces the hero's routed
     expert capacity; with a frozen bias, SFT data overflows the hero's 1.5. ``shadow_experts`` takes each EP
@@ -711,7 +715,11 @@ def build_sft_run(
                 base_path=permanent_path,
                 temporary_base_path=temporary_path,
                 save_interval=RESUME_SAVE_INTERVAL if checkpoints == "periodic" else None,
-                keep=[{"every": 500}] if checkpoints == "periodic" else None,
+                keep=(
+                    [{"every": permanent_save_interval}]
+                    if checkpoints == "periodic" and permanent_save_interval is not None
+                    else None
+                ),
                 append_run_id_to_base_path=False,
                 delete_old_temp_checkpoints=True,
                 keep_last_temporary_checkpoints=1,

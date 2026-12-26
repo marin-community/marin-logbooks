@@ -29,6 +29,7 @@ from rigging.filesystem.storage_path import StoragePath
 from experiments.grug.moe_hero_ep.expert_placement import ExpertPlacement
 from experiments.grug.moe_hero_ep.hero_recipe import HeroThroughputResult
 from experiments.grug.moe_hero_ep.launch_hero_sft import (
+    SFT_PERMANENT_SAVE_INTERVAL,
     SFT_STORES_MANIFEST,
     SFT_TARGET_BLOCK_SIZE,
     FinalTurnPasses,
@@ -90,6 +91,8 @@ class MochiSFT:
     """The document-length statistics of ``replay_store``."""
     final_turn_caches: Sequence[FinalTurnPasses] = ()
     """Pre-packed final-turn caches added to the store plan, each with its pass count."""
+    permanent_save_interval: int | None = SFT_PERMANENT_SAVE_INTERVAL
+    """Absolute steps between permanent saves of a periodic run; None keeps only the final checkpoint."""
 
     def trained(
         self,
@@ -162,6 +165,7 @@ class MochiSFT:
             replay_store=self.replay_store,
             replay_length_stats=self.replay_length_stats,
             final_turn_caches=self.final_turn_caches,
+            permanent_save_interval=self.permanent_save_interval,
         )
         if prefix is None:
             return step

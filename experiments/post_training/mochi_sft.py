@@ -158,6 +158,51 @@ MIXTURE_1213_BRIDGE_MRCR_1500_262K_64NODE = replace(
 )
 
 
+def _leave_one_pillar_out(arm: str, target_block_size: int, caches: tuple[FinalTurnPasses, ...]) -> SFTPreset[MochiSFT]:
+    """The Bridge MRCR run with one pillar removed, the other two scaled back up to its MRCR share, and only the final
+    checkpoint kept."""
+    return replace(
+        MIXTURE_1213_BRIDGE_MRCR_1500_262K_64NODE,
+        recipe=replace(
+            MIXTURE_1213_BRIDGE_MRCR_1500_262K_64NODE.recipe,
+            run_id=f"mochi-sft-1226-bridge-mrcr-{arm}-4-rack-1500",
+            target_block_size=target_block_size,
+            final_turn_caches=caches,
+            permanent_save_interval=None,
+            version="2026.12.26",
+        ),
+        name=f"mixture-1226-bridge-mrcr-{arm}-1500-262k-64node",
+    )
+
+
+# The Snowball ablation's arms (#13683): whole passes in the Mochi pillar ratio at 9.9% of SFT sequences, with blocks
+# that keep replay at the Bridge run's share.
+MIXTURE_1226_BRIDGE_MRCR_P1_P2 = _leave_one_pillar_out(
+    "p1-p2",
+    62_720,
+    (
+        FinalTurnPasses("mrcr/pillar1-denovo", launch_hero_sft.MRCR_PILLAR1_DENOVO, passes=45, packed_sequences=130),
+        FinalTurnPasses("mrcr/30k/pillar2", launch_hero_sft.MRCR_30K_PILLAR2, passes=31, packed_sequences=2776),
+    ),
+)
+MIXTURE_1226_BRIDGE_MRCR_P1_P3 = _leave_one_pillar_out(
+    "p1-p3",
+    62_656,
+    (
+        FinalTurnPasses("mrcr/pillar1-denovo", launch_hero_sft.MRCR_PILLAR1_DENOVO, passes=97, packed_sequences=130),
+        FinalTurnPasses("mrcr/30k/pillar3", launch_hero_sft.MRCR_30K_PILLAR3, passes=67, packed_sequences=1178),
+    ),
+)
+MIXTURE_1226_BRIDGE_MRCR_P2_P3 = _leave_one_pillar_out(
+    "p2-p3",
+    62_656,
+    (
+        FinalTurnPasses("mrcr/30k/pillar2", launch_hero_sft.MRCR_30K_PILLAR2, passes=23, packed_sequences=2776),
+        FinalTurnPasses("mrcr/30k/pillar3", launch_hero_sft.MRCR_30K_PILLAR3, passes=23, packed_sequences=1178),
+    ),
+)
+
+
 def _updates_for(recipe: MochiSFT, sequences: int) -> int:
     """Updates that read at least ``sequences`` at the recipe's rack count."""
     seq_len = launch_hero_sft.sft_model_config(recipe.capacity_factor, recipe.shadow_experts).max_seq_len
@@ -190,6 +235,9 @@ MOCHI_SFT_PRESETS = (
     MIXTURE_1210_1500_262K_64NODE,
     MIXTURE_1212_FILTERED_REPLAY_1500_262K_64NODE,
     MIXTURE_1213_BRIDGE_MRCR_1500_262K_64NODE,
+    MIXTURE_1226_BRIDGE_MRCR_P1_P2,
+    MIXTURE_1226_BRIDGE_MRCR_P1_P3,
+    MIXTURE_1226_BRIDGE_MRCR_P2_P3,
     V10_1_262K_176NODE,
 )
 _BY_NAME = {preset.name: preset for preset in MOCHI_SFT_PRESETS}
