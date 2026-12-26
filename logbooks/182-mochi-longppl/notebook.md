@@ -194,3 +194,9 @@ The 8× pilot had reached its last save by the freeze. The code held its scores 
 ### 16:49 UTC — Both sampling pilots have finished
 
 The [frozen ranking](https://github.com/marin-community/marin-logbooks/commit/c6bf0690940d88190556d9adc0e93bfa9a732db6) put 32× sampling last. On the same 4K union at D2048 the raw 32× checkpoint scores 0.00591 nats lower than ordinary [−0.02153, 0.00864]. The expected change was +0.01632. Book losses rise 0.00258 nats and code losses fall 0.01440. The 8× change was −0.00189 [−0.02184, 0.01783] against +0.00098 predicted. These are the paired results using `paired --candidate ordinary ... --candidate odds32 ...` and likewise for odds8. Both intervals include zero. D1536 reversed the smaller widths' sampling effects, and the sign flipped back at D2048. Keep the registered ranking and both learning-rate checks unchanged.
+
+### Averaging and retention
+
+After each recipe's training succeeds, evaluate the last checkpoint and the four-save average independently on both sources. Require valid matching score files in storage, matching checkpoint metadata digests, and terminal success of the four evaluations. Then remove the three intermediate checkpoints and verify the retained endpoint's object inventory. The four final saves remain available for follow-up. Reproducing the averages from weights will require retraining. Use their stored per-token scores for reanalysis.
+
+Plot the primary verification with `uv run --no-sync python -m logbooks.182-mochi-longppl.recipe_figure RAW_4K.json recipe-comparison.png`. Each change is relative to the ordinary run at that width. The bootstrap covers document variation conditional on the runs.
