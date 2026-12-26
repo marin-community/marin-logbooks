@@ -33,3 +33,9 @@ All corpus and score objects use the regional store for the original run. The Qw
 | D1024 | 31064 | 16, 32, 64, 128, 254 |
 | D1536 | 92431 | 32, 64, 128, 256, 512, 754 |
 | D2048 | 224884 | 64, 128, 256, 512, 1024, 1833 |
+
+### 14:36 UTC — Run the two selectors
+
+[Mochi's pre-SFT checkpoint selection](https://github.com/marin-community/marin-logbooks/issues/37#issuecomment-6751602983) identifies step 393491. Confirmed the permanent save and OCDBT manifest, including the FP32 embedding shape 128256 × 6144. Run `uv run --no-sync python -m logbooks.182-mochi-longppl.launch --attempt 1 --gpus 32 --submit` on the committed snapshot. This uses the native query and position scaling, CP4, eight four-GPU workers on the same GB200 fabric, and the existing Grug weight loader. Verify a single document at all three lengths before the full panels. A synthetic four-device CPU case compares sharded predictor losses against a dense causal reference. This leaves multi-host restore and GPU kernels to verify.
+
+The smaller-width runs use [the initial archive](https://github.com/marin-community/marin-logbooks/commit/dcfff92718cff28bc640ab175eb221a6f136aa16). Each scores one source and checkpoint on the exact input paths in `launch.py`. For each short length use `paired --condition 4k --panel book BOOKS QWEN_B MOCHI_B --panel code CODE QWEN_C MOCHI_C --candidate parent BASE_B BASE_C --candidate final END_B END_C` and repeat for 64k. Four CPU tests cover exact matching, subset contributions and paired differences.
