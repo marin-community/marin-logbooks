@@ -70,3 +70,18 @@ The D768 parent GB200 pilot reproduced the original code inputs and checkpoint. 
 In the [paired comparison](https://github.com/marin-community/marin-logbooks/commit/f5ef54aca69ab13dfa61e4ed1589e213ae52565f), the 95% document interval for Qwen minus Mochi full BPB is [0.133, 0.185]. For gain it is [0.0176, 0.0301] from 4K and [0.0040, 0.0091] from 64K. On Qwen-only selections, the difference in full loss is 0.051 nats [−0.030, 0.139] at 4K and 0.017 [−0.086, 0.132] at 64K. On Mochi-only selections it is 1.439 [1.081, 1.802] and 1.505 [1.144, 1.945].
 
 The 4K BPB distribution has a near-zero tail. At <0.05 BPB, counts are 10/96 books and 31/63 projects for Mochi versus 0/96 and 15/63 for Qwen. This could reflect familiar text, repeated code or other predictability. The observations alone cannot establish training overlap. The following checks are exploratory. Run `sensitivity SOURCE QWEN MOCHI` separately for book and code. Exclude continuations with either 4K loss below 0.05, then separately compare only documents within 0.1 BPB at 4K. Conditioning on the local score changes the population and can induce regression to the mean.
+
+### Exploratory local difficulty check
+
+Using [the fixed filters](https://github.com/marin-community/marin-logbooks/commit/bdcc63d419e96b67e06fe497dbf159f2337a3c94) leaves a positive Qwen gain advantage on each source. Here gaps are Qwen minus Mochi BPB. Positive full gap favors Mochi, positive gain gap favors Qwen. Each interval resamples the retained documents.
+
+| Source and 4K filter | Documents | Local gap | Full gap | Gain gap [95% interval] |
+| --- | ---: | ---: | ---: | ---: |
+| Books, all | 96 | 0.2780 | 0.2500 | 0.0280 [0.0215, 0.0363] |
+| Both ≥0.05 BPB | 86 | 0.2256 | 0.1967 | 0.0289 [0.0216, 0.0383] |
+| Within 0.1 BPB | 17 | 0.0850 | 0.0694 | 0.0156 [0.0071, 0.0250] |
+| Code, all | 63 | 0.0844 | 0.0656 | 0.0188 [0.0098, 0.0298] |
+| Both ≥0.05 BPB | 32 | 0.0996 | 0.0630 | 0.0366 [0.0193, 0.0569] |
+| Within 0.1 BPB | 39 | 0.0272 | 0.0188 | 0.0083 [0.0030, 0.0146] |
+
+Removing nearly predictable targets does not erase the pattern. Narrowing the starting difference roughly halves the gain gap. Even in that subset the starting losses differ. This does not identify an intrinsic retrieval advantage.
