@@ -17,13 +17,16 @@ elif [[ ${1:-} == --state ]]; then
     shift
 fi
 if [[ $# -lt 2 || $# -gt 3 || ! "$1" =~ ^[a-z0-9-]+$ || ( $# == 3 && "$3" != --dry-run ) ]]; then
-    echo 'Usage: serve_transfer.sh [--supplement|--state|--revision] RUN_TAG base|TERMINAL_JSON [--dry-run]' >&2
+    echo 'Usage: serve_transfer.sh [--supplement|--state|--revision] RUN_TAG base|pretrained|TERMINAL_JSON [--dry-run]' >&2
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
 base=open-athena/Marin-Snowball-67B-A2B-v0.1
 revision=adc0078a19a4383bc998fcdb43867b3360baf5f3
-if [[ "$2" == base ]]; then
+if [[ "$2" == pretrained ]]; then
+    model=open-athena/snowball-67b-a2b-base-262k-qk175-skew8
+    flags=(--vllm-arg=--revision=058ecaf27b9e4f37219df221a51e7d490d58ec3d)
+elif [[ "$2" == base ]]; then
     model="$base"
     flags=(--vllm-arg="--revision=$revision")
 else
