@@ -2118,3 +2118,21 @@ The [pretrained probe](https://github.com/marin-community/marin-logbooks/blob/40
 The first History coordinator and its training child `run_levanter_train_lm-d7a2a1d1` failed before update one. Rank zero raised a W&B login error because no API key was configured. Peer connection failures followed. The dataset and model preparation had completed.
 
 For both arms, training version `2026.12.26.2` selects offline W&B logging on the workers. A local offline initialization succeeded without a key. Both dry runs retained their existing input artifacts and produced fresh training paths. Inspect Iris logs and the saved export to verify progress. Use the same preview and submit commands above with this revision. The new History root name is `/dlwh/ih172-cards-history-20261226-2`. Reminder remains conditional on verified History success.
+
+## 2026-12-26 History finished all 16 updates and exported 79 shards
+
+[Source for both arms](https://github.com/marin-community/marin-logbooks/tree/54cc91971f54cfbeb99bdd7ce4239a24c29481f0/experiments/post_training/capabilities172) used offline W&B and batch priority on 32 H100s in Reno. We ran these commands in order, waiting for the History coordinator, its four workers and the export checks before submitting Reminder.
+
+```bash
+src=experiments/post_training/capabilities172
+bash "$src/run_cards.sh" history preview
+bash "$src/run_cards.sh" history submit
+bash "$src/run_cards.sh" reminder preview
+bash "$src/run_cards.sh" reminder submit
+```
+
+The History coordinator `/dlwh/ih172-cards-history-20261226-2` and child `run_levanter_train_lm-c9788e87` succeeded. Finelog reported finite training losses at steps 0 through 15, from 0.10522 to 0.00001404. Step 15 appeared twice with the same value. The workers finished saving at 15:36 UTC before the coordination warnings during shutdown. The low training loss leaves open whether Snowball applies an earlier permission to a new task.
+
+The seven-day export at `s3://marin-us-east-02a/tmp/ttl=7d/ih172-cards/checkpoints/ih172/cards-history/2026.12.26.2/hf/step-15` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Ftmp%2Fttl%3D7d%2Fih172-cards%2Fcheckpoints%2Fih172%2Fcards-history%2F2026.12.26.2%2Fhf%2Fstep-15)) has a `grug_moe` config. The weight index (SHA-256 `dae50dcbe6df16719981668da6e09f4238ff070dfa4d98fde1c09fe193caa899`) maps 502 entries to exactly the 79 nonempty shards in storage, totaling 268,315,593,568 bytes. Verification covered metadata and file sizes. Inference will test loading the weights.
+
+Iris accepted `/dlwh/ih172-cards-reminder-20261226-2` at 15:41 UTC. The dry run selected `documents/ih172/cards-reminder_2cc3ba1a`, the same release revision `adc0078a19a4383bc998fcdb43867b3360baf5f3` and `checkpoints/ih172/cards-reminder_45984c16`. The control repeats the permission at the end while keeping the supervised tokens identical.
