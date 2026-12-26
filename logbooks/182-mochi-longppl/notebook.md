@@ -6,7 +6,7 @@ related_issues: ["marin-community/marin-logbooks#169"]
 research_branch: "codex/182-mochi-longppl"
 marin_base_revision: "89f85850977656e822aa7c4cc4d9d006f56ba62e"
 archive_template_revision: "71d46a7fbf0bc4a234bff5c562b60b097151cdf3"
-status: complete
+status: active
 ---
 
 # Where do Mochi and Qwen use distant context?
@@ -152,3 +152,15 @@ From the parent, the transfer misses Qwen-only and Mochi-only full loss at 4K by
 All 37 evaluations completed. The original 36 single-H100 requests were withdrawn while queued and replaced one for one with single-GB200 batch jobs using the same inputs. Mochi used 32 GB200s. Run the commands above from [this source snapshot](https://github.com/marin-community/marin-logbooks/tree/9357f6e1d53994525e89cee99d434facbe90b892/logbooks/182-mochi-longppl) in the Marin uv environment. For the comparison figure run `uv run --no-sync python -m logbooks.182-mochi-longppl.figure VERIFIED_4K.json mochi-qwen.png`.
 
 The regional score prefix is `PREFIX/experiments/lp182/scores/` with PREFIX defined in `launch.py`. It contains `lp182-mochi-1-{b,c}.jsonl` and `lp182-d{width}-u{update}-{b,c}.jsonl`. The prior inputs use `PREFIX/experiments/cg169/` and the pinned corpus names in `launch.py`. They require authorized storage access. Checked 9,063 rows for token sums and matched archived corpus, checkpoint, prompt and target identities. Against #169, the largest absolute change in mean document BPB within any rescored source, checkpoint and condition was 0.000221. The largest individual change was 0.00554. No fresh training or GPU work remains.
+
+### 26 December 2026 — Can the two fixed selectors predict which training recipe wins?
+
+Continue the [selector study](https://github.com/marin-community/marin-logbooks/commit/bd71e5bb0881b576d8ea28d9642ba1f16319610a) with the five matched treatments defined in [progress_recipes.py](https://github.com/marin-community/marin-logbooks/blob/bd71e5bb0881b576d8ea28d9642ba1f16319610a/logbooks/169-mochiko-context/progress_recipes.py). Use the same Mochi and Qwen scores and byte alignment, without tuning the selector. The extension budget scales with width. Compare at approximately 7% of each budget (7, 18, 53 and 128 updates). This tests cross-width recipe choice at a common training fraction. It cannot identify the best recipe at 1833 updates.
+
+Use ordinary 16× long sampling odds, 8×, 32×, and ordinary with 1.5× or 2× global attention learning rate. Start at the same direct 65K checkpoint within each width and measure a four-save average. Reuse the fifteen smaller runs and the ordinary D2048 control. Only the other four D2048 pilots need training. The smaller runs' aggregate losses were previously examined in #169. No alternative D2048 endpoint exists for this recipe grid. Use the published recipe and checkpoint IDs, keeping training separate from blinded evaluation.
+
+**Primary prediction.** On the 4K union, compute each arm's full loss change in nats from ordinary within each width, then average the three effects. Weight books and code equally. Rank by lowest predicted loss, with ordinary included at zero and first in ties. Compare the ranking and regret to ordinary, copying D1536, selecting by full BPB, and selecting by context gain in BPB. Report the cost to aggregate local and full BPB. Also check 64K selection, intersections, one-sided groups, individual sources and dropping the audit overlap. Repeat the entire paired comparison on 4000 document bootstrap draws. Report point winner, sign agreement, uncertainty and regret even if results are indistinguishable. Freeze the prediction before analyzing the alternative D2048 scores. No adaptive retraining. One shuffle per arm limits claims about small effects.
+
+**Commands.** From the archived Marin tree use `python -m logbooks.169-mochiko-context.train --version 2026.12.23 --size d2048 --phase 262k --updates 128 --at-update 16 --at-update 32 --at-update 64 --long-weight 8 --wandb-mode offline --accelerator GB200 --from-direct-65k --attention inherit --run`. Repeat for 32, and twice at 16 with `--global-attention-lr-multiplier` 1.5 or 2. Use one 64 GB200 training group at a time, 536,870,912 tokens each. The 8× dry run reproduced the registered ID and parent, with saves at 224900, 224916, 224948 and 225012.
+
+Use the same `temporal_mean` options above on each cohort, checkpointing at the four offsets in WINDOWS added to the direct 65K steps above. Score books and code separately on one GPU at batch priority. Save score files under `PREFIX/experiments/lp182/recipes/lp182-r-d{width}-{arm}-{b,c}.jsonl`. All training and scoring code is unchanged from [the previous snapshot](https://github.com/marin-community/marin-logbooks/tree/bd71e5bb0881b576d8ea28d9642ba1f16319610a/logbooks/169-mochiko-context).
