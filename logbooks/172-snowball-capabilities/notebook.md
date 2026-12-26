@@ -2136,3 +2136,23 @@ The History coordinator `/dlwh/ih172-cards-history-20261226-2` and child `run_le
 The seven-day export at `s3://marin-us-east-02a/tmp/ttl=7d/ih172-cards/checkpoints/ih172/cards-history/2026.12.26.2/hf/step-15` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Ftmp%2Fttl%3D7d%2Fih172-cards%2Fcheckpoints%2Fih172%2Fcards-history%2F2026.12.26.2%2Fhf%2Fstep-15)) has a `grug_moe` config. The weight index (SHA-256 `dae50dcbe6df16719981668da6e09f4238ff070dfa4d98fde1c09fe193caa899`) maps 502 entries to exactly the 79 nonempty shards in storage, totaling 268,315,593,568 bytes. Verification covered metadata and file sizes. Inference will test loading the weights.
 
 Iris accepted `/dlwh/ih172-cards-reminder-20261226-2` at 15:41 UTC. The dry run selected `documents/ih172/cards-reminder_2cc3ba1a`, the same release revision `adc0078a19a4383bc998fcdb43867b3360baf5f3` and `checkpoints/ih172/cards-reminder_45984c16`. The control repeats the permission at the end while keeping the supervised tokens identical.
+
+### History evaluation on the same tasks as the release
+
+The [evaluation source](https://github.com/marin-community/marin-logbooks/tree/0f23e1f51e6b33e1bfc3c5bf18c97d4cd20625f8/experiments/post_training/capabilities172) pins the verified History manifest by SHA-256 (`34758338be6fb668a0cd02f4b8247bd8ebaa87dac5cfc67be087add445d73de8`). To reconstruct the manifest, encode `json.dumps(record, sort_keys=True)` as UTF-8 without a trailing newline. The fields are `uri` (the step-15 export above), `job` (the full Iris training child path), `files` (all immediate filenames mapped to byte counts), `index_sha256` and `config_sha256` (hex digests of the index and config files). The evaluation counts 16 completed updates. Existing RL receipts still require 25.
+
+After the dry run and three client previews, Iris accepted `/dlwh/ih172-history-span26` at 15:48 UTC for a 30-minute batch server on four East H100s. Use the pinned release tokenizer. The three panels cover opposite permissions and controls (1,728 requests), development bookings (432) and distance (1,056). Keep first replies in private scratch. The first two panels have already informed study design.
+
+```bash
+src=experiments/post_training/capabilities172
+mod=experiments.post_training.capabilities172
+receipt=scratch/history-hf26.manifest
+bash "$src/serve_transfer.sh" --revision history-span26 "$receipt" --dry-run
+bash "$src/serve_transfer.sh" --revision history-span26 "$receipt"
+# Once the gateway advertises the exact export, collect the three panels concurrently.
+args=(scratch/span26-history --endpoint ih172-history-span26 --receipt "$receipt" --mode collect --workers 24)
+uv run --no-sync python -m "$mod.rule_factorial" "${args[@]}" &
+uv run --no-sync python -m "$mod.booking_eval" "${args[@]}" --split dev &
+uv run --no-sync python -m "$mod.constraint_distance" "${args[@]}" &
+wait
+```
