@@ -2098,3 +2098,17 @@ uv run --no-sync python -m "$mod.base_recall" scratch/base-span26.raw.jsonl --en
 uv run --no-sync python -m "$mod.constraint_distance" scratch/span26-base --endpoint ih172-base-span26 --mode collect
 uv run --no-sync python -m "$mod.constraint_distance" scratch/span26-base --endpoint ih172-base-span26 --mode report
 ```
+
+## 2026-12-26 Pretrained Snowball retrieved both values for 42 of 48 distant keys
+
+The pretrained checkpoint used information outside the 2,048-token local window on most keys. Moving the record from the end to the start of the same long context cost six paired passes. This establishes a distance effect on this particular prompt. It does not tell us why the chat policy struggles with permissions in short exchanges.
+
+| Placement | Server prompt tokens | Correct first tokens | Both values correct |
+| --- | ---: | ---: | ---: |
+| Short | 50 | 96/96 | 48/48 |
+| Near | 4,866 | 96/96 | 48/48 |
+| Far | 4,866 | 90/96 | 42/48 |
+
+The near-to-far change was −12.5 percentage points (paired 95% bootstrap interval −22.9 to −4.2, six losses and zero gains). We used [2,000 resamples](../../experiments/post_training/hierarchy163/edit_report.py) of the 48 keys with seed 1632026. This measures variation across these records under one template and demonstration order. All six errors replaced A with B, the last demonstration's answer. Reversing the demonstration order would help distinguish a preference for B from copying the latest example.
+
+The [pretrained probe](https://github.com/marin-community/marin-logbooks/blob/40858b3cf262180cdc9e4f41eb76a82eabc557df/experiments/post_training/capabilities172/base_recall.py) ran on `/dlwh/ih172-pretrained-span26` using the command above. The server reported one more prompt token than the local count without special tokens. We checked all 288 unique IDs, exact prompts, expected values and model IDs against the generated panel. Every completion used its single token and returned A or B after trimming whitespace. The length stop is expected for this forced one-token test. The private response file has SHA-256 `83987e4a63eb866fd98f98787d1176bdf5ea2ec7b4589c9d366eb8b7f091fcbc`.
