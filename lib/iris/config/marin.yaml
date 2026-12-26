@@ -33,16 +33,30 @@ auth:
     - file:/run/rigging/secrets/IRIS_PRINCIPAL_DIRECTORY
   signing_key:
     - file:/run/rigging/secrets/IRIS_SIGNING_KEY
+  # A `user` runs jobs under their login email and cannot submit PRODUCTION or
+  # elevated container profiles, so their user_budgets cap holds. Admins pick
+  # their own job user and skip it.
+  user_roles:
+    "principal:human-089": user
+    "principal:human-088": user
+    "principal:human-080": user
+    "principal:human-079": user
+    "principal:human-054": user
+  openbao_api_addr: https://openbao.oa.dev
+  secret_group_members:
+    research:
+      - "*@openathena.ai"
   cf_access:
     url: https://iris.oa.dev
     team_domain: openathena-ai-pages.cloudflareaccess.com
     audience: c66b005cee2c1916bd78b0cf0576c552beb3b6f4eb53ab401c4d6e88bdfcd91c
     allowed_domains: [openathena.ai]
-    domain_role: user
+    # Cloudflare Access already restricts who reaches the hub, so any admitted
+    # openathena.ai login acts as admin.
+    domain_role: admin
     service_tokens:
-      "b0e517057fc3832af4f804ee2c1e0c2f.access": { user_id: iris-ci, role: user }
       "852955793d8c6ddb3704dde1aff513eb.access": { user_id: iris-grafana, role: dashboard }
-      "548b213e2ae61e866b9af6707e16539f.access": { user_id: iris-loom, role: user }
+      "14bd2b27be97d25a7ce3aca0968b2126.access": { user_id: iris-marina, role: dashboard }
   storage_credentials_broker:
     openbao_addr: http://openbao-active.openbao.svc.cluster.local:8200
     k8s_auth_mount: kubernetes
@@ -50,14 +64,10 @@ auth:
     cw_object_endpoint: https://api.coreweave.com
     cw_org_id: "208261"
     default_oidc_role: cw-task-user
-    user_oidc_roles:
-      belay: cw-task-belay
-      loom: cw-task-belay
-      iris-loom: cw-task-belay
     ttl_seconds: 43200
   trusted_cidrs: [127.0.0.1/32, "::1/128"]
 
-budget_peers: [cw-rno2a, cw-us-east-02a, cw-us-east-08a]
+budget_peers: [cw-rno2a, cw-us-east-02a, cw-us-east-08a, cw-us-west-01a]
 
 peers:
   cw-rno2a:
@@ -66,6 +76,8 @@ peers:
     controller_address: https://iris-cw-us-east-02a.oa.dev
   cw-us-east-08a:
     controller_address: https://iris-cw-us-east-08a.oa.dev
+  cw-us-west-01a:
+    controller_address: https://iris-cw-us-west-01a.oa.dev
 
 # Pure federation hub: empty worker_provider advertises zero local capacity so
 # jobs always route to federated peers instead of trying to run in iris-hub.
@@ -101,12 +113,48 @@ defaults:
     port: 10001
     runtime: kubernetes
 
-# User budget tiers for budget_peers enforcement.
+
+# ---------------------------------------------------------------------------
+# Budget tiers by Iris job owner ID. Admin access comes from auth above.
+#
+# Active INTERACTIVE, PRODUCTION, and SYSTEM tasks count toward spend.
+# Only INTERACTIVE tasks can be downgraded to BATCH for exceeding the limit.
+#
+# At startup, later tiers override earlier ones. Removing an ID leaves its
+# saved budget in place. Users without a saved budget use the defaults.
+# ---------------------------------------------------------------------------
 user_budgets:
-  - user_ids: [runner, power, dlwh, rav, romain, held, larry, wmoss]
-    budget_limit: 75000
-    max_band: PRIORITY_BAND_PRODUCTION
+  # Production-ceiling budget.
   - user_ids:
+      - runner
+      - power
+      - dlwh
+      - rav
+      - romain
+      - held
+      - larry
+      - benjaminfeuer
+      - karan
+      - chrismcconnell
+      - dml
+      - betsy
+      - muchanem
+      - amysartran
+      - tim
+      - eczech
+      - ryan
+      - mwittmann
+    budget_limit: 250000
+    max_band: PRIORITY_BAND_PRODUCTION
+  # Loom service jobs keep their existing Interactive budget.
+  - user_ids: [loom]
+    budget_limit: 75000
+    max_band: PRIORITY_BAND_INTERACTIVE
+  # Collaborator Scavenger ceiling.
+  - user_ids:
+      - principal:human-079
+      - principal:human-080
+      - principal:human-088
       - ruili
       - quevedo
       - pc0618
@@ -114,20 +162,19 @@ user_budgets:
       - ahmedah
       - ahmed
       - rohith
-      - tim
-      - eczech
       - tonyhlee
       - kevin
       - calvinxu
       - moojink
       - michaelryan
       - kaiyue
-      - ryan
       - marinazh
-      - benjaminfeuer
       - morrisy
-      - loom
-      - karan
-      - chrismcconnell
-    budget_limit: 75000
-    max_band: PRIORITY_BAND_INTERACTIVE
+    budget_limit: 0
+    max_band: PRIORITY_BAND_SCAVENGER
+  # Collaborator Batch ceiling.
+  - user_ids:
+      - principal:human-054
+      - principal:human-089
+    budget_limit: 0
+    max_band: PRIORITY_BAND_BATCH

@@ -5,6 +5,7 @@
 
 import io
 import json
+import stat
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -12,19 +13,22 @@ from dataclasses import dataclass
 from email.message import Message
 from pathlib import Path
 
+import botocore.session
 import pytest
+from botocore.credentials import ProcessProvider
+from rigging import openbao as rigging_openbao
 from rigging.cw_oidc import (
+    AWS_CREDENTIAL_PROCESS_FILENAME,
     CW_OIDC_EXCHANGE_PATH,
     DEFAULT_CW_OBJECT_ENDPOINT,
     DEFAULT_CW_ORG_ID,
     DEFAULT_OPENBAO_ADDR,
     TemporaryS3Credentials,
     exchange_oidc_for_cw_s3,
-    fetch_openbao_oidc_token,
-    k8s_login_openbao,
     main,
     mint_cw_s3_via_openbao,
 )
+from rigging.openbao import OpenBaoClient, OpenBaoError
 
 
 @dataclass(frozen=True)
@@ -40,7 +44,7 @@ class _FakeHttpResponse:
         self.status = status
         self._data = json.dumps(payload).encode("utf-8")
 
-    def read(self) -> bytes:
+    def read(self, _amt: int = -1) -> bytes:
         return self._data
 
     def __enter__(self) -> "_FakeHttpResponse":
@@ -80,53 +84,69 @@ def _install_fake_http(
         return _FakeHttpResponse(payload, status=status)
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(rigging_openbao._NO_REDIRECT_OPENER, "open", fake_urlopen)
     return recorded
 
 
-def test_k8s_login_openbao_reads_sa_token_and_returns_client_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+def test_k8s_sa_login_via_mint_cw_s3_reads_sa_token_and_fetches_oidc_jwt(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
     sa_token_file = tmp_path / "token"
     sa_token_file.write_text("  k8s-sa-jwt-value\n", encoding="utf-8")
 
-    requests = _install_fake_http(
-        monkeypatch,
-        lambda _req: (200, {"auth": {"client_token": "s.openbao-client-token"}}),
-    )
+    def handler(req: RecordedRequest) -> tuple[int, object]:
+        if req.url.endswith("/login"):
+            return 200, {"auth": {"client_token": "s.openbao-client-token"}}
+        if "/v1/identity/oidc/token/" in req.url:
+            return 200, {"data": {"token": "eyJhbGciOiJSUzI1NiJ9.payload.sig"}}
+        return 200, {
+            "access_key_id": "CW_AKIA_K8S",
+            "secret_access_key": "k8s-secret",
+            "expiration": "2026-12-07T21:30:00Z",
+        }
 
-    token = k8s_login_openbao(
-        "iris-worker",
+    requests = _install_fake_http(monkeypatch, handler)
+
+    creds = mint_cw_s3_via_openbao(
+        "cw-iris-spoke",
         bao_addr="https://openbao.example.com/",
-        mount="kubernetes-cw",
+        k8s_role="iris-worker",
+        k8s_mount="kubernetes-cw",
         sa_token_path=sa_token_file,
     )
 
-    assert token == "s.openbao-client-token"
-    assert len(requests) == 1
+    assert creds.access_key_id == "CW_AKIA_K8S"
     assert requests[0].method == "POST"
     assert requests[0].url == "https://openbao.example.com/v1/auth/kubernetes-cw/login"
     assert requests[0].body == {"role": "iris-worker", "jwt": "k8s-sa-jwt-value"}
+    assert requests[1].url == "https://openbao.example.com/v1/identity/oidc/token/cw-iris-spoke"
+    assert requests[1].headers["x-vault-token"] == "s.openbao-client-token"
 
 
-def test_k8s_login_openbao_http_error_includes_status_and_body(monkeypatch: pytest.MonkeyPatch):
+def test_openbao_client_from_jwt_http_error_includes_status_and_body(monkeypatch: pytest.MonkeyPatch):
     _install_fake_http(
         monkeypatch,
         lambda _req: (403, {"errors": ["permission denied"]}),
     )
 
-    with pytest.raises(RuntimeError, match=r"HTTP 403.*permission denied"):
-        k8s_login_openbao("iris-worker", jwt_token="some-jwt")
+    with pytest.raises(OpenBaoError, match=r"HTTP 403.*permission denied"):
+        OpenBaoClient.from_jwt(
+            DEFAULT_OPENBAO_ADDR,
+            auth_path="kubernetes",
+            role="iris-worker",
+            jwt_token="some-jwt",
+            allow_http=True,
+        )
 
 
-def test_fetch_openbao_oidc_token_sends_vault_header_and_extracts_jwt(monkeypatch: pytest.MonkeyPatch):
+def test_openbao_client_oidc_token_sends_vault_header_and_extracts_jwt(monkeypatch: pytest.MonkeyPatch):
     requests = _install_fake_http(
         monkeypatch,
         lambda _req: (200, {"data": {"token": "eyJhbGciOiJSUzI1NiJ9.payload.sig"}}),
     )
 
-    oidc_jwt = fetch_openbao_oidc_token(
-        "cw-human",
-        bao_addr="https://openbao.example.com",
-        bao_token="s.client-token",
-    )
+    client = OpenBaoClient("https://openbao.example.com", "s.client-token")
+    oidc_jwt = client.oidc_token("cw-human")
 
     assert oidc_jwt == "eyJhbGciOiJSUzI1NiJ9.payload.sig"
     assert len(requests) == 1
@@ -135,11 +155,12 @@ def test_fetch_openbao_oidc_token_sends_vault_header_and_extracts_jwt(monkeypatc
     assert requests[0].headers["x-vault-token"] == "s.client-token"
 
 
-def test_fetch_openbao_oidc_token_missing_token_raises(monkeypatch: pytest.MonkeyPatch):
+def test_openbao_client_oidc_token_missing_token_raises(monkeypatch: pytest.MonkeyPatch):
     _install_fake_http(monkeypatch, lambda _req: (200, {"data": {}}))
 
-    with pytest.raises(RuntimeError, match=r"data\.token"):
-        fetch_openbao_oidc_token("cw-human", bao_token="s.client-token")
+    client = OpenBaoClient(DEFAULT_OPENBAO_ADDR, "s.client-token")
+    with pytest.raises(OpenBaoError, match=r"data\.token"):
+        client.oidc_token("cw-human")
 
 
 @pytest.mark.parametrize(
@@ -285,7 +306,6 @@ def test_mint_cw_s3_via_openbao_falls_back_to_k8s_login(monkeypatch: pytest.Monk
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     sa_file = tmp_path / "sa-token"
     sa_file.write_text("k8s-jwt", encoding="utf-8")
-    monkeypatch.setattr("rigging.cw_oidc.DEFAULT_K8S_SA_TOKEN_PATH", sa_file)
 
     def router(req: RecordedRequest) -> tuple[int, object]:
         if req.url == f"{DEFAULT_OPENBAO_ADDR}/v1/auth/kubernetes/login":
@@ -304,7 +324,7 @@ def test_mint_cw_s3_via_openbao_falls_back_to_k8s_login(monkeypatch: pytest.Monk
 
     _install_fake_http(monkeypatch, router)
 
-    creds = mint_cw_s3_via_openbao("cw-worker", k8s_role="iris-worker")
+    creds = mint_cw_s3_via_openbao("cw-worker", k8s_role="iris-worker", sa_token_path=sa_file)
     assert creds.access_key_id == "CW_WORKER_KEY"
     assert creds.secret_access_key == "cw-worker-secret"
 
@@ -355,3 +375,147 @@ def test_main_outputs_valid_credential_process_json_and_env_exports(
     assert "export AWS_SECRET_ACCESS_KEY=cli-secret" in env_output
     assert "export CW_KEY_ID=CW_CLI_KEY" in env_output
     assert "export CW_KEY_SECRET=cli-secret" in env_output
+
+
+def test_main_writes_credential_process_pair_and_rotates_via_new_inode(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+):
+    monkeypatch.setenv("BAO_TOKEN", "s.env-token")
+    monkeypatch.delenv("BAO_ADDR", raising=False)
+    minted_responses = iter(
+        [
+            {
+                "access_key_id": "CW_FILE_V1",
+                "secret_access_key": "file-secret-v1",
+                "session_token": "file-session-v1",
+                "expiration": "2099-12-07T21:30:00Z",
+            },
+            {
+                "access_key_id": "CW_FILE_V2",
+                "secret_access_key": "file-secret-v2",
+                "session_token": "file-session-v2",
+                "expiration": "2099-12-07T22:30:00Z",
+            },
+        ]
+    )
+
+    def router(req: RecordedRequest) -> tuple[int, object]:
+        if req.url == f"{DEFAULT_OPENBAO_ADDR}/v1/identity/oidc/token/cw-marina":
+            return 200, {"data": {"token": "marina-oidc-jwt"}}
+        if req.url == f"{DEFAULT_CW_OBJECT_ENDPOINT}{CW_OIDC_EXCHANGE_PATH}":
+            return 200, next(minted_responses)
+        raise AssertionError(f"unexpected request: {req}")
+
+    _install_fake_http(monkeypatch, router)
+    output_file = tmp_path / "creds" / ".aws-credentials"
+    cred_json_file = output_file.parent / AWS_CREDENTIAL_PROCESS_FILENAME
+
+    assert main(["--role", "cw-marina", "--output-file", str(output_file)]) == 0
+    assert stat.S_IMODE(output_file.stat().st_mode) == 0o600
+    assert stat.S_IMODE(cred_json_file.stat().st_mode) == 0o600
+    assert json.loads(cred_json_file.read_text(encoding="utf-8")) == {
+        "Version": 1,
+        "AccessKeyId": "CW_FILE_V1",
+        "SecretAccessKey": "file-secret-v1",
+        "Expiration": "2099-12-07T21:30:00Z",
+        "SessionToken": "file-session-v1",
+    }
+
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(output_file))
+    monkeypatch.delenv("AWS_CONFIG_FILE", raising=False)
+    session = botocore.session.Session()
+    loaded = ProcessProvider(profile_name="default", load_config=lambda: session.full_config).load()
+    assert loaded is not None
+    frozen = loaded.get_frozen_credentials()
+    assert (frozen.access_key, frozen.secret_key, frozen.token) == (
+        "CW_FILE_V1",
+        "file-secret-v1",
+        "file-session-v1",
+    )
+
+    original_json_inode = cred_json_file.stat().st_ino
+    assert main(["--role", "cw-marina", "--output-file", str(output_file)]) == 0
+    assert cred_json_file.stat().st_ino != original_json_inode
+    assert json.loads(cred_json_file.read_text(encoding="utf-8"))["AccessKeyId"] == "CW_FILE_V2"
+
+
+def test_main_refresh_loop_retries_promptly_after_transient_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+):
+    outcomes: list[TemporaryS3Credentials | Exception] = [
+        TemporaryS3Credentials("CW_V1", "secret-1", "2026-12-07T21:30:00Z", "tok-1"),
+        RuntimeError("transient OpenBao outage"),
+        TemporaryS3Credentials("CW_V2", "secret-2", "2026-12-07T22:30:00Z", "tok-2"),
+    ]
+    calls = iter(outcomes)
+    sleeps: list[float] = []
+
+    class _StopLoop(BaseException):
+        pass
+
+    def fake_mint(*_args: object, **_kwargs: object) -> TemporaryS3Credentials:
+        result = next(calls)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) == 3:
+            raise _StopLoop
+
+    monkeypatch.setattr("rigging.cw_oidc.mint_cw_s3_via_openbao", fake_mint)
+    monkeypatch.setattr("rigging.cw_oidc.time.sleep", fake_sleep)
+    output_file = tmp_path / ".aws-credentials"
+
+    with pytest.raises(_StopLoop):
+        main(["--role", "cw-marina", "--output-file", str(output_file), "--refresh-interval", "2400"])
+
+    assert sleeps == [2400, 60, 2400]
+    cred_json = json.loads((tmp_path / AWS_CREDENTIAL_PROCESS_FILENAME).read_text(encoding="utf-8"))
+    assert cred_json["AccessKeyId"] == "CW_V2"
+
+
+def test_mint_cw_s3_via_openbao_allows_non_loopback_http_only_for_k8s_role(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+):
+    non_loopback_http = "http://openbao.openbao.svc.cluster.local:8200"
+    monkeypatch.setenv("BAO_TOKEN", "s.personal-token")
+
+    with pytest.raises(ValueError, match="https://"):
+        mint_cw_s3_via_openbao("cw-human", bao_addr=non_loopback_http)
+
+    with pytest.raises(ValueError, match="https://"):
+        mint_cw_s3_via_openbao("cw-human", bao_addr=non_loopback_http, bao_token="s.explicit-token")
+
+    with pytest.raises(ValueError, match="https://"):
+        main(["--role", "cw-human", "--bao-addr", non_loopback_http])
+
+    sa_file = tmp_path / "sa-token"
+    sa_file.write_text("k8s-jwt", encoding="utf-8")
+
+    def router(req: RecordedRequest) -> tuple[int, object]:
+        if req.url == f"{non_loopback_http}/v1/auth/kubernetes/login":
+            return 200, {"auth": {"client_token": "s.k8s-bao-token"}}
+        if req.url == f"{non_loopback_http}/v1/identity/oidc/token/cw-worker":
+            return 200, {"data": {"token": "worker-oidc-jwt"}}
+        if req.url == f"{DEFAULT_CW_OBJECT_ENDPOINT}{CW_OIDC_EXCHANGE_PATH}":
+            return 200, {
+                "AccessKeyId": "CW_CLUSTER_KEY",
+                "SecretAccessKey": "cw-cluster-secret",
+                "Expiration": "2026-12-07T23:00:00Z",
+            }
+        raise AssertionError(f"unexpected request: {req}")
+
+    _install_fake_http(monkeypatch, router)
+
+    creds = mint_cw_s3_via_openbao(
+        "cw-worker",
+        bao_addr=non_loopback_http,
+        k8s_role="iris-worker",
+        sa_token_path=sa_file,
+    )
+    assert creds.access_key_id == "CW_CLUSTER_KEY"
