@@ -174,3 +174,19 @@ The #169 cleanup inventory included the pre-deletion list. The deletion plan rem
 The training and evaluation jobs use [the registered source](https://github.com/marin-community/marin-logbooks/commit/432a2df1a9db2b977eadb997c35ed39598a07adb) with the [final-checkpoint correction](https://github.com/marin-community/marin-logbooks/commit/9e0a30e213188cbcc7a85da5279dc5effe012d41). Training uses the CPU Iris driver with the same XLA shard autotuning setting as the ordinary 128-update control. The output folder names retain the #169 pilot IDs to match the archived training code. The #182 job names end with the arm in progress_recipes.py. The four training drivers are sequential and the evaluations run at batch priority. No changes to the 65K parent.
 
 Run `uv run --no-sync python -m logbooks.182-mochi-longppl.recipes --archive ARCHIVE --selectors SELECTORS --scores RECIPES --books BOOKS.gz --code CODE.gz --condition 4k` and repeat with 64k. Use the Qwen and Mochi files from the first experiment and the score filenames above. Omitting `--verify` opens only the smaller pilots and the ordinary D2048 final checkpoint. Compare against `--verify raw` on the full grid. Repeat with `--exclude-overlap` and separately with `--verify mean`, keeping the smaller inputs fixed. The latter estimates whether a decision made with single-save pilots also works after averaging the recipient. Project resampling is joint across widths and arms. Regret is the selected arm's loss minus the lowest observed loss. The best arm on this panel is chosen from noisy estimates. Bootstrap winner frequencies reflect document variation only.
+
+### 15:55 UTC — Frozen D2048 recipe forecast
+
+Ran the [blinded analysis](https://github.com/marin-community/marin-logbooks/commit/d83811ee7930342877ee0779914dcd1c880362c6) on the 30 smaller single-save panels and the two ordinary D2048 single-save panels. No alternative D2048 scores were loaded. All seven checks passed. Values below are changes in mean full loss (nats per token in the union) versus the ordinary 16× sampling rate and unmodified optimizer. Lower is better.
+
+| Arm | D768 | D1024 | D1536 | Predicted D2048 [95%] | 4K forecast level | 64K forecast level |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 0 | 0 | 0 | 0 | 1.0018 | 1.3076 |
+| 8× odds | −0.0080 | −0.0274 | +0.0384 | +0.00098 [−0.01555, 0.01821] | 1.0027 | 1.3217 |
+| 32× odds | −0.0031 | −0.0012 | +0.0533 | +0.01632 [0.00265, 0.03182] | 1.0181 | 1.3261 |
+| 1.5× global rate | +0.0005 | +0.0061 | −0.0022 | +0.00146 [−0.00136, 0.00585] | 1.0032 | 1.3075 |
+| 2× global rate | −0.0014 | −0.0001 | −0.0006 | −0.00069 [−0.00417, 0.00434] | 1.0011 | 1.3065 |
+
+**Choice before verification.** Choose 2× global rate under the registered rule. The 4K order is 2× rate, ordinary, 8× odds, 1.5× rate, 32× odds. The 64K selection also favors 2× rate. Transferred full BPB and both transferred gain BPBs choose the same optimizer change. Copying D1536 alone selects 1.5×. The predicted 4K advantage over ordinary is only 0.07% in LongPPL. The bootstrap selects 8× sampling in 41.3% of draws and 2× rate in 36.9%. This instability and disagreement between widths are material. The intervals here describe resampling the donor documents, without training or extrapolation uncertainty.
+
+The 8× pilot had reached its last save by the freeze. The code held its scores out. The two blinded SHA256 digests are `a7838c0a2d262d5ecd1c78d84e619dd54488362c166ca65ee798b9a2c75fea55` (4K) and `17e4cf243685ed3770661374f6e5b26458486a437bd3313f9f68c425cc0d8c9a` (64K).
