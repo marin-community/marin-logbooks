@@ -42,6 +42,8 @@ JOB_PREFIX = "/benfeuer/teacher"
 JOB_ROOT = "/benfeuer"
 FAILURES_TO_REPAIR = 3
 STATE_FILE = Path(__file__).with_name("fleet_guard_state.json")
+RNO2A_SERVING_HOLD = Path.home() / "Documents/experiments/active/seed-rollouts/held-sources/rno2a-serving-hold-162.json"
+RETIRED_TEACHERS = frozenset({"hy4"})
 SERVE = str(Path(__file__).with_name("serve_teacher.py"))
 MODELS = "experiments/evaluation/serve/models"
 HF_SECRET_REF = "secret/tasks/users/me/hf"
@@ -175,17 +177,6 @@ FLEET: tuple[Root, ...] = (
         description="teacher-fleet: GLM-5.3 AWQ, 10 instances on west-01a (guarded)",
     ),
     Root(
-        name="teacher-hy4-mm",
-        endpoint="teacher-hy4",
-        model_config="RedHatAI/Hy4-NVFP4.yaml",
-        cluster="cw-us-west-01a",
-        instances=10,
-        max_in_flight=16,
-        priority="batch",
-        preemptible=True,
-        description="teacher-fleet: Hy4 NVFP4, 10 image-enabled instances on west-01a (guarded)",
-    ),
-    Root(
         name="teacher-inkling-west-mm",
         endpoint="teacher-inkling-west",
         model_config="thinkingmachines/Inkling-2-Small-H100.yaml",
@@ -275,18 +266,6 @@ FLEET: tuple[Root, ...] = (
         description="teacher-fleet: GLM-5.3 text-only, 3 rno2a replicas off the staged region cache (guarded)",
     ),
     Root(
-        name="teacher-hy4-rno2a-n5",
-        endpoint="teacher-hy4-rno2a",
-        model_config="RedHatAI/Hy4-NVFP4.yaml",
-        cluster="cw-rno2a",
-        instances=5,
-        max_in_flight=16,
-        worker_env=RNO2A_CACHE,
-        description="teacher-fleet: Hy4 image-enabled, 5 rno2a replicas off the staged region cache (guarded)",
-    ),
-    # 02a copy of the same pair, 2 replicas each, ruled in at 23:25 EST once the driver's re-deal was
-    # actually loading the rno2a endpoints (engine counters above zero on all six workers).
-    Root(
         name="teacher-glm-02a",
         model_config="cyankiwi/GLM-5.3-AWQ-INT4.yaml",
         cluster="cw-us-east-02a",
@@ -294,16 +273,6 @@ FLEET: tuple[Root, ...] = (
         max_in_flight=16,
         worker_env=EAST02A_CACHE,
         description="teacher-fleet: GLM-5.3 text-only, 2 02a replicas off the staged region cache (guarded)",
-    ),
-    Root(
-        name="teacher-hy4-02a-n4",
-        endpoint="teacher-hy4-02a",
-        model_config="RedHatAI/Hy4-NVFP4.yaml",
-        cluster="cw-us-east-02a",
-        instances=4,
-        max_in_flight=16,
-        worker_env=EAST02A_CACHE,
-        description="teacher-fleet: Hy4 image-enabled, 4 02a replicas off the staged region cache (guarded)",
     ),
 )
 
@@ -371,8 +340,18 @@ def save_streak(streak: dict[str, int]) -> None:
     STATE_FILE.write_text(json.dumps(streak, indent=2, sort_keys=True) + "\n")
 
 
+def retired(root: Root) -> bool:
+    """Identify retired teachers by either the endpoint or the pinned model."""
+    identifiers = (root.name, root.endpoint_name, Path(root.model_config).stem)
+    return any(RETIRED_TEACHERS.intersection(identifier.lower().split("-")) for identifier in identifiers)
+
+
 def repair(root: Root, checkout: Path) -> str:
     """Resubmit one root and return the job id the launcher reports."""
+    if retired(root):
+        raise ValueError(f"{root.name}: retired teacher")
+    if root.cluster == "cw-rno2a" and RNO2A_SERVING_HOLD.exists():
+        raise ValueError(f"{root.name}: rno2a serving is held for #162")
     result = subprocess.run(root.serve_args(), cwd=checkout, capture_output=True, text=True, check=False)
     for line in (result.stdout + result.stderr).splitlines():
         if line.startswith("job "):
@@ -389,8 +368,9 @@ def main() -> int:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+    fleet = tuple(root for root in FLEET if not retired(root))
     if args.spec:
-        print(json.dumps([asdict(root) for root in FLEET], indent=2))
+        print(json.dumps([asdict(root) for root in fleet], indent=2))
         return 0
 
     configured = args.checkout or os.environ.get("MARIN_CHECKOUT")
@@ -403,7 +383,10 @@ def main() -> int:
     observed = job_states(checkout)
     streak = load_streak()
     repaired: list[str] = []
-    for root in FLEET:
+    for root in fleet:
+        if root.cluster == "cw-rno2a" and RNO2A_SERVING_HOLD.exists():
+            streak.pop(root.name, None)
+            continue
         reason = evaluate(root, observed.get(f"{JOB_ROOT}/{root.name}"))
         if reason is None:
             streak.pop(root.name, None)
@@ -418,8 +401,9 @@ def main() -> int:
         logger.warning("%s: resubmitting after %d bad passes (%s)", root.name, FAILURES_TO_REPAIR, reason)
         repaired.append(f"{root.name}: {repair(root, checkout)}")
         streak.pop(root.name, None)
-    save_streak(streak)
-    print(f"GUARD roots={len(FLEET)} repaired={len(repaired)}")
+    if not args.dry_run:
+        save_streak(streak)
+    print(f"GUARD roots={len(fleet)} repaired={len(repaired)}")
     for line in repaired:
         print(f"REPAIRED {line}")
     return 0
