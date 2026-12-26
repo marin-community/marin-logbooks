@@ -6,7 +6,7 @@ related_issues: ["marin-community/marin-logbooks#169"]
 research_branch: "codex/182-mochi-longppl"
 marin_base_revision: "89f85850977656e822aa7c4cc4d9d006f56ba62e"
 archive_template_revision: "71d46a7fbf0bc4a234bff5c562b60b097151cdf3"
-status: active
+status: complete
 ---
 
 # Where do Mochi and Qwen use distant context?
@@ -113,3 +113,42 @@ SHA256 of the complete pre-verification analyses including the gain forecasts an
 
 - 4K `d0d75f670f8fe642bcdf9a12490c329c560215eef30332361e281cb04a725313`
 - 64K `1fe36a1abac5f369be0cd46c5c9c5e7030327ad975b768be8f3225bdbfe21140`
+
+### Results at D2048 update 1833
+
+**Decision.** Keep both selectors for diagnosis. Report full loss, local loss and their difference together. There is no reliable evidence that the extension learns the Qwen-only subset more slowly. The late forecasts are useful on this panel. There is insufficient evidence to rank new recipes by transferring these curves.
+
+We [recorded forecasts](https://github.com/marin-community/marin-logbooks/commit/f4a7e964188e29efd1c954d7a75026fa1cf07d93) before opening the D2048 endpoint by selector. Adding `--verify` reproduced all forecasts and interval endpoints to within 1e-10. The 4K results follow. LongPPL is exp(mean full loss in nats) on each fixed subset. Each domain has half the weight.
+
+| Matched tokens | LongPPL parent → final | Full loss change, nats [95%] | Predicted from 1024 | Actual loss |
+| --- | ---: | ---: | ---: | ---: |
+| Both | 1.896 → 1.766 | −0.071 [−0.174, −0.017] | 0.5571 | 0.5690 |
+| Qwen only | 2.827 → 2.600 | −0.083 [−0.133, −0.040] | 0.9464 | 0.9557 |
+| Mochi only | 6.143 → 5.639 | −0.086 [−0.170, −0.018] | 1.7340 | 1.7297 |
+| All Qwen picks | 2.432 → 2.243 | −0.081 [−0.124, −0.047] | 0.7979 | 0.8078 |
+| All Mochi picks | 2.717 → 2.523 | −0.074 [−0.150, −0.028] | 0.9179 | 0.9256 |
+| Either | 2.821 → 2.602 | −0.081 [−0.122, −0.049] | 0.9478 | 0.9562 |
+| All aligned | 3.641 → 3.597 | −0.012 [−0.015, −0.009] | 1.2798 | 1.2802 |
+
+Qwen-only minus Mochi-only change is +0.002 nats [−0.086, 0.096] with 3,991 of 4,000 valid draws. Books give −0.002 [−0.159, 0.148] and code +0.006 [−0.075, 0.118]. At 64K the estimate is −0.102 [−0.246, 0.040], with 3,980 valid draws. Actual losses there are 0.7145 both, 1.2292 Qwen only, 2.0628 Mochi only, 1.0125 Qwen selected, 1.2247 Mochi selected and 1.2267 either. Adding `--exclude-overlap` removes one project and leaves both contrast estimates unchanged. The 4K all-byte gain gap moves from 0.0234 to 0.0235. Shared pretraining exposure remains unknown.
+
+The 771 tokens selected by either model at 4K comprise 2.2% of aligned tokens. They account for 0.000681 of the 0.004598 BPB decline across all bytes (15%). Full loss fell much faster on those tokens, but most of the aggregate improvement came from elsewhere.
+
+#### How much did the forecasts help?
+
+These are descriptive mean absolute errors in nats per token. Give equal weight to the three disjoint selected groups (both, Qwen only, Mochi only). The first number transfers changes from the smaller widths, the second holds the latest D2048 measurement. The line fits D2048 updates 256, 512 and 1024 against log steps.
+
+| Target | Parent transfer / hold | 512 transfer / hold | 1024 transfer / hold | Log line |
+| --- | ---: | ---: | ---: | ---: |
+| 4K selection, full loss | 0.0242 / 0.0800 | 0.0273 / 0.0141 | 0.0085 / 0.0156 | 0.0086 |
+| 64K selection, full loss | 0.0401 / 0.0895 | 0.0300 / 0.0270 | 0.0092 / 0.0283 | 0.0173 |
+| 4K selection, gain | 0.0242 / 0.0777 | 0.0226 / 0.0322 | 0.0244 / 0.0225 | 0.0269 |
+| 64K selection, gain | 0.0505 / 0.1013 | 0.0196 / 0.0362 | 0.0152 / 0.0352 | 0.0168 |
+
+From the parent, the transfer misses Qwen-only and Mochi-only full loss at 4K by only 0.0006 and 0.0035. That precision is fragile. The three smaller models differ sharply and the same method misses the shared group by 0.0685. D1536 improves by 0.388 nats there versus 0.071 at D2048. At 512 the transfer loses to holding for full loss at both distances. At 1024 it beats holding for full loss on all six groups, but each paired 95% interval for the difference in absolute errors includes zero. On all aligned tokens at 1024 the absolute error for full loss is 0.0004 versus 0.0024 holding. The corresponding 4K gain errors are 0.0010 versus 0.0006. This is one width, recipe and training history. The bootstrap represents document sampling, with no estimate of run variance.
+
+#### Execution and reproducibility
+
+All 37 evaluations completed. The original 36 single-H100 requests were withdrawn while queued and replaced one for one with single-GB200 batch jobs using the same inputs. Mochi used 32 GB200s. Run the commands above from [this source snapshot](https://github.com/marin-community/marin-logbooks/tree/9357f6e1d53994525e89cee99d434facbe90b892/logbooks/182-mochi-longppl) in the Marin uv environment. For the comparison figure run `uv run --no-sync python -m logbooks.182-mochi-longppl.figure VERIFIED_4K.json mochi-qwen.png`.
+
+The regional score prefix is `PREFIX/experiments/lp182/scores/` with PREFIX defined in `launch.py`. It contains `lp182-mochi-1-{b,c}.jsonl` and `lp182-d{width}-u{update}-{b,c}.jsonl`. The prior inputs use `PREFIX/experiments/cg169/` and the pinned corpus names in `launch.py`. They require authorized storage access. Checked 9,063 rows for token sums and matched archived corpus, checkpoint, prompt and target identities. Against #169, the largest absolute change in mean document BPB within any rescored source, checkpoint and condition was 0.000221. The largest individual change was 0.00554. No fresh training or GPU work remains.
