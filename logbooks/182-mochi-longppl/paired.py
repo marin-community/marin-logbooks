@@ -30,6 +30,7 @@ import numpy as np
 
 ref = import_module("logbooks.169-mochiko-context.reference_tokens")
 analysis = import_module("logbooks.169-mochiko-context.analysis")
+overlapping_uid = import_module("logbooks.169-mochiko-context.pool_audit").overlapping_uid
 SELECTORS = ("qwen", "mochi")
 CELLS = ("neither", "qwen_only", "mochi_only", "both")
 GROUPS = (*CELLS, "qwen_selected", "mochi_selected", "union", "aligned")
@@ -194,7 +195,9 @@ def _identity(path: Path) -> tuple:
     return row["stage"], row["size"], row["checkpoint"], analysis.attention_settings(row)
 
 
-def _read(panel: Panel, paths: list[Path], condition: str, tokenizers: list) -> tuple[Draws, str]:
+def _read(
+    panel: Panel, paths: list[Path], condition: str, tokenizers: list, *, exclude_overlap: str | None = None
+) -> tuple[Draws, str]:
     source = panel.source
     base = analysis._select(paths[0], [condition], [source])
     analysis._check_corpus(panel.corpus, base, [condition], [source], 0)
@@ -213,6 +216,8 @@ def _read(panel: Panel, paths: list[Path], condition: str, tokenizers: list) -> 
             ends = [boundaries[i] if tok is not None else boundaries[1] for i, tok in enumerate(tokenizers)]
             losses = [np.column_stack([scores[source, uid, c] for c in (condition, "full")]) for scores in rows]
             documents[uid] = partition(ends, losses)
+    if exclude_overlap:
+        del documents[overlapping_uid(next(iter(base.values())).dataset_hash, documents, exclude_overlap)]
     return paired_draws(source, [documents[k] for k in sorted(documents)]), next(iter(base.values())).dataset_hash
 
 
