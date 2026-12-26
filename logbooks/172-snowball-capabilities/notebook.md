@@ -2058,3 +2058,43 @@ Restated had 42 more correct replies and 46 fewer length stops. The group scores
 Six Restated evaluation clients received HTTP 520 during collection. Both servers stayed up. We froze 5,731 existing replies from the affected panels, continued on the same servers for missing IDs only and verified all ten prefixes byte for byte. The private manifests cover 49,728 Recall replies and 49,541 Restated replies, 69 files each. The difference is 187 follow-ups conditional on a valid owner choice. SHA-256 digests are `bf504b832004db660d8d2f0dcbe99b8d1bbfc3683820334d820de64b0c63512c` and `a9db4f93fd6a492e2f6169ccd2d34ae75746264021c0879e697857e5853036ff`.
 
 The additional experiment on Restated's own drafts is separate. The client's Iris login expired after 1,449 of 1,728 replies. The saved prefix is frozen. Exclude that experiment until all branches can be checked. The matched half-rate repeat completed training with all 3,200 groups verified and entered export. Check both native and scheduler completion before starting Review and Guided.
+
+## 2026-12-26 Can Snowball retrieve a rule and still apply it after an edit?
+
+The released policy passed all four edits on 70 of 72 bookings. It passed both decisions on 60 of 96 permission pairs. Restated passed 55 bookings and zero permission pairs, changing the value twice on 93 pairs. The existing evidence is consistent with a policy that applies almost every requested change. It leaves open whether that policy can still retrieve the original instruction.
+
+### Measure distance separately
+
+Use two independent probes. A pair passes only if both first answers are correct after changing an early fact or rule. Compare distances within the same 48 keys or dispatches. Changing a fact at constant query tests sensitivity to the input. These behavioral tests cannot identify which attention heads a model uses.
+
+* [Record lookup](../../experiments/post_training/capabilities172/base_recall.py) asks for a single A or B token after two plain-text demonstrations. The same key appears with each value. Run identical prompts on [Snowball base](https://huggingface.co/open-athena/snowball-67b-a2b-base-262k-qk175-skew8/tree/058ecaf27b9e4f37219df221a51e7d490d58ec3d) and [the v0.1 release](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.1/tree/adc0078a19a4383bc998fcdb43867b3360baf5f3). These are distinct checkpoints. The comparison cannot isolate a single post-training stage. The released tokenizer gives 49 tokens for short prompts and 4,865 each for near and far, with 8 or 4,824 tokens after the target line. Check whether the model can complete the short format before interpreting the distance effect.
+* [Dispatch edits](../../experiments/post_training/capabilities172/constraint_distance.py) test the released chat policy. Read one early number, carry it through two more assignments or apply a later request only when its author has permission. For the last test flip the authorized person while keeping the requester and replacement fixed. The long prompts move the same inventory ahead of or behind the initial instruction, matching length exactly within every pair. The relevant instruction ends 60–84 tokens before generation in the near version and 2,469–2,493 in the far version. Short controls combine the turns into one message or state the resolved fields explicitly. Count a cutoff or unfinished reasoning as a miss. The two probes use different gap sizes and response formats, so compare each against its own controls.
+
+### Teach cross-turn decisions
+
+[History and Reminder](../../experiments/post_training/capabilities172/constraint_sft_data.py) start from the same release. A first request defines the editor who can change the audience of a display card. Two editors then request different audiences. The paired conversation changes only the earlier assignment of authority. Reminder adds the resolved audience to the final user turn. A model can copy it there. History requires selecting the right editor. Both arms always have an authorized change. Test retention when neither change is authorized on separate permission problems before using this policy to simulate a customer.
+
+Both arms contain 512 pairs generated with seed 17226. Locally rendering every example with the training template and released tokenizer confirmed that both supervised spans contain identical token IDs across arms for every matched conversation. History used 295,897 total tokens and Reminder used 307,115. Each supervised 77,368 assistant tokens including turn endings. The longest input including targets was 343 tokens. The [SFT pilot](../../experiments/post_training/capabilities172/constraint_sft.py) schedules 16 updates of 64 unpacked sequences padded to 1,024 tokens at a peak learning rate of 0.000002. Each arm uses four H100 nodes of eight devices each at batch priority. Check for transfer to dispatches, opposite permission decisions and booking edits before expanding the data.
+
+### Run record
+
+Use the following commands from the repository root with the existing environment. The released endpoint used [7c13410](https://github.com/marin-community/marin-logbooks/commit/7c13410243dc93c1a31c7925afd7ceb92883b1d8) on East and the pretrained endpoint used [40858b3](https://github.com/marin-community/marin-logbooks/commit/40858b3cf262180cdc9e4f41eb76a82eabc557df) on Reno. Both use four H100s at batch priority. The [training revision](https://github.com/marin-community/marin-logbooks/commit/338b9ab47e10f1a29c48fc89a9b15775c6344b06) includes both clients. Raw responses stay in private scratch.
+
+```bash
+src=experiments/post_training/capabilities172
+mod=experiments.post_training.capabilities172
+bash "$src/serve_transfer.sh" --revision base-span26 base
+bash "$src/serve_transfer.sh" --revision pretrained-span26 pretrained
+bash "$src/run_cards.sh" history preview
+bash "$src/run_cards.sh" reminder preview
+bash "$src/run_cards.sh" history submit
+```
+
+The three Iris roots are `/dlwh/ih172-base-span26`, `/dlwh/ih172-pretrained-span26` and `/dlwh/ih172-cards-history-20261226-1`. History generated its data successfully. Reminder has only run the preview. Once each server advertises the bound model, use the matching client.
+
+```bash
+uv run --no-sync python -m "$mod.base_recall" scratch/pretrained-span26.raw.jsonl --endpoint ih172-pretrained-span26 --model open-athena/snowball-67b-a2b-base-262k-qk175-skew8 --workers 24
+uv run --no-sync python -m "$mod.base_recall" scratch/base-span26.raw.jsonl --endpoint ih172-base-span26 --model open-athena/Marin-Snowball-67B-A2B-v0.1 --workers 24
+uv run --no-sync python -m "$mod.constraint_distance" scratch/span26-base --endpoint ih172-base-span26 --mode collect
+uv run --no-sync python -m "$mod.constraint_distance" scratch/span26-base --endpoint ih172-base-span26 --mode report
+```
