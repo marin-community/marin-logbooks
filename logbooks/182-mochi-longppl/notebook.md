@@ -6,7 +6,7 @@ related_issues: ["marin-community/marin-logbooks#169"]
 research_branch: "codex/182-mochi-longppl"
 marin_base_revision: "89f85850977656e822aa7c4cc4d9d006f56ba62e"
 archive_template_revision: "71d46a7fbf0bc4a234bff5c562b60b097151cdf3"
-status: active
+status: complete
 ---
 
 # Where do Mochi and Qwen use distant context?
@@ -200,3 +200,46 @@ The [frozen ranking](https://github.com/marin-community/marin-logbooks/commit/c6
 After each recipe's training succeeds, evaluate the last checkpoint and the four-save average independently on both sources. Require valid matching score files in storage, matching checkpoint metadata digests, and terminal success of the four evaluations. Then remove the three intermediate checkpoints and verify the retained endpoint's object inventory. The four final saves remain available for follow-up. Reproducing the averages from weights will require retraining. Use their stored per-token scores for reanalysis.
 
 Plot the primary verification with `uv run --no-sync python -m logbooks.182-mochi-longppl.recipe_figure RAW_4K.json recipe-comparison.png`. Each change is relative to the ordinary run at that width. The bootstrap covers document variation conditional on the runs.
+
+### D2048 recipe verification
+
+**Keep the 16× baseline.** The [frozen transfer rule](https://github.com/marin-community/marin-logbooks/commit/c6bf0690940d88190556d9adc0e93bfa9a732db6) forecast 2× global attention learning rate first and 32× long sampling odds last. The lowest observed loss came from 32× odds on both the 4K and 64K selections. None of the four changes was distinguishable from zero on the primary panel. The data do not justify switching recipes.
+
+The primary result uses the 771 tokens selected by at least one model at 4K, matched exactly across tokenizers. Compare final checkpoints after 7, 18, 53 and 128 extension updates. Changes from ordinary are in nats per selected token. Lower is better. Intervals are paired 95% document bootstrap intervals. Both sources receive equal weight. Forecasts and intervals matched the blinded run to within 1e−10.
+
+| Recipe | Forecast | Measured [95%] | Books | Code | Fraction ranked first across draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 0 | 0 | 0 | 0 | 1.9% |
+| 8× odds | +0.00098 | −0.00189 [−0.02184, 0.01783] | −0.00348 | −0.00030 | 15.3% |
+| 32× odds | +0.01632 | −0.00591 [−0.02153, 0.00864] | +0.00258 | −0.01440 | 42.7% |
+| 1.5× rate | +0.00146 | −0.00481 [−0.01218, 0.00367] | −0.00481 | −0.00481 | 31.4% |
+| 2× rate | −0.00069 | −0.00269 [−0.01067, 0.00733] | −0.01025 | +0.00487 | 8.7% |
+
+The selected 2× rate came third. Its gap to 32× odds was 0.00322 nats [−0.01342, 0.02204]. Choosing by transferred full BPB or context gain also picked 2× rate. Copying D1536 would have picked 1.5× rate, 0.00110 nats behind the best observed loss. Keeping ordinary costs 0.00591 nats against that same estimate. Choosing the best observed arm after the fact biases these shortfalls upward.
+
+| Mean absolute effect error across four alternatives | 4K selection | 64K selection |
+| --- | ---: | ---: |
+| Three-width average | 0.00834 | 0.01569 |
+| D1536 alone | 0.02604 | 0.04602 |
+| Predict no change | 0.00382 | 0.00789 |
+
+The average got 1/4 directions right at 4K and 2/4 at 64K. D1536 alone got 2/4 and 1/4. At 4K, 32× odds improved selected-token loss by 0.0031 and 0.0012 at D768 and D1024. Its 0.0533 regression at D1536 dominated the forecast. The effect reversed again at D2048. Copying the nearest width made that error worse.
+
+#### Robustness
+
+| Recipe | Full BPB change | 4K BPB change | 4K gain change | Raw 64K union | Averaged 4K union | Averaged 64K union |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8× odds | −0.000196 | −0.000335 | −0.000139 | −0.00504 | +0.00281 | +0.00837 |
+| 32× odds | −0.000154 | +0.000071 | +0.000225 | −0.01772 | −0.00075 | +0.00338 |
+| 1.5× rate | −0.000048 | −0.000113 | −0.000066 | −0.00493 | +0.00039 | +0.00902 |
+| 2× rate | −0.000097 | −0.000082 | +0.000015 | −0.00386 | +0.00025 | +0.01248 |
+
+The first three columns use all bytes at the last save. Positive gain means greater improvement from extra history. The last three columns use nats per selected token from the indicated suffix. The 32× point advantage shrank from 0.59% lower LongPPL to 0.075% when averaging the four D2048 saves. The ordinary average scored best at 64K. Removing the project flagged for overlap left the primary point estimates unchanged.
+
+At 4K, 32× changes full loss by −0.01393 on shared selections, −0.00763 on Qwen-only and +0.01453 on Mochi-only. The 1.5× rate improved each group's point estimate slightly. One shuffle and few documents with Mochi-only tokens limit interpretation. On raw full BPB, 8× ranked first and every paired 95% interval crossed zero. Rescoring the raw D2048 control versus #169 moved full BPB by +0.000053 on books and −0.000012 on code. Differences on this scale call for repeated scoring and independent training seeds before selecting a winner. This pilot tests recipe effects early in extension. There is no measured full-budget speedup or reliable basis for extrapolating a winner to 1,833 updates.
+
+#### Cost and cleanup
+
+All four 64-GB200 training runs and 50 score jobs succeeded on the corrected grid. There were 30 failed reads of removed intermediate saves before the correction. For 8×, 32×, 1.5× and 2× respectively the training workers' Iris job durations were 1594, 1603, 1648 and 1614 seconds (roughly 115 GB200 hours combined, excluding evaluation). Each run used 536,870,912 tokens. The ordinary control was reused. Scores from all 50 files passed the row and token-sum checks. All 34 rescored reference files matched archived identities and target counts. The largest source-by-condition aggregate BPB change versus the prior archive was 0.000292.
+
+After verifying the four evaluations for each new recipe against the stored score files and the original metadata digests, removed steps 224900, 224916 and 224948 of those four runs. Deleted 15,711 objects totaling 3,355,364,748,878 bytes. All objects in the four retained final checkpoints at step 225012 matched their original sizes and ETags, totaling 1,118,456,521,539 bytes. Shared parents, previous control runs and the score files were untouched. No GPU work remains.
