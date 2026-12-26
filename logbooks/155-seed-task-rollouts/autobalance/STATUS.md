@@ -268,6 +268,26 @@ Alias windows: deepseek 25.8/9.2/15.2/11.8; mistral 12.0/9.0/10.7; ergo 13.0/12.
 50.0/7.6/22.0/17.0; muse 9.7/9.7/9.0/9.7; kimi 13.0/16.7/14.8/13.0/12.3. Rhizome UNBOUND; table in
 REPORT-latest.md.
 
+### 30-minute cycle and re-shard, 02:34 UTC 12/26
+
+On the coordinator's request every plan is now cut into ~32-task shards (was ~240), so rollout objects land
+in minutes instead of once a shard packs. `queue_build.py` grew `--split-target-tasks` / `--split-min-tasks`:
+unclaimed shards only, contiguous chunks of the same (task_ids, task_keys), derived ids `--sNNN`, claimed
+parents untouched, and `check_split_coverage` proves each parent's task keys appear once across its children.
+
+Kimi plan `.../rollouts-20261222-autobalance/queue/kimi-k3.1-pro-reap50-h100` (pool-v94) is 11,552 shards,
+mean 32.9, p50 32, max 256, 380,529 tasks, split from 1,412 parents. Others: hy4 12,172; glm 11,800;
+inkling 11,493; muse 11,390; mistral 5,919; amazon 890; deepseek 767. Sum guard and owner check pass on all
+eight; Math-Proofs and old-FACET holds untouched; 20 kimi local rows and their children keep backend=local.
+driver-widen was given the kimi path (rhizome accepted, message d9f3a126...), coordinator told (6cee28e4...).
+
+Parent-level partitions: deepseek 245+12+1,368+110+16; mistral 233+9+709+784+16; ergo 190+13+1,394+121+16;
+glm 193+1,526+16; hy4 153+1,578+16; inkling 243+1,493+16; muse 282+1,474+16; kimi 240+2+248+1,588+17.
+Claiming roots rose 41 -> 55. Caps binding: kimi at 7 replicas, glm at 4, both queueing; a cap raise needs a
+controller restart that retires the auto roots (deepseek -1902, ergo -1642, hy4 -1538/-1611/-1638, glm
+-2114/-2145, kimi -2234). Alias windows: deepseek 14.7/9.2/16.0/10.0; mistral 15.5/13.5/12.0; ergo
+19.0/18.7/18.0/25.3; inkling 11.4/11.2/20.7/18.2; muse 26.5/25.7/25.7/28.0; kimi 3.2/6.2/2.2/4.8/0.7/2.8.
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
