@@ -8,6 +8,7 @@ from dataclasses import replace
 import pytest
 
 from experiments.post_training.capabilities172 import transfer_client as client
+from experiments.post_training.capabilities172 import transfer_eval
 
 
 def _receipt() -> dict:
@@ -22,6 +23,15 @@ def _receipt() -> dict:
             },
         }
     }
+
+
+def test_cards_export_cannot_be_substituted_with_a_short_rl_run(tmp_path):
+    path = tmp_path / "receipt.json"
+    receipt = _receipt()
+    receipt["result"]["model"]["global_step"] = 16
+    path.write_text(json.dumps(receipt))
+    with pytest.raises(ValueError, match="25-update"):
+        transfer_eval.model(path)
 
 
 def test_resume_binds_entire_panel_receipt_endpoint_and_budgets(tmp_path):
