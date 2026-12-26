@@ -14,7 +14,7 @@ uv run --no-sync python -m "$recipe" --preset "$1"
 if [[ $2 == preview ]]; then
     exit 0
 fi
-name=ih172-cards-$1-20261226-1
+name=ih172-cards-$1-20261226-2
 jobs=$(uv run --no-sync iris --cluster=marin job list --prefix /dlwh/ih172-cards --limit 500)
 if grep -Fq "/dlwh/$name" <<<"$jobs" || grep -Eq '[[:space:]](pending|building|running|assigned)[[:space:]]' <<<"$jobs"; then
     echo 'A cards run exists or is active. Check its status.' >&2
