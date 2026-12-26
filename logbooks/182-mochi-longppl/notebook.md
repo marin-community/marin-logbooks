@@ -85,3 +85,31 @@ Using [the fixed filters](https://github.com/marin-community/marin-logbooks/comm
 | Within 0.1 BPB | 39 | 0.0272 | 0.0188 | 0.0083 [0.0030, 0.0146] |
 
 Removing nearly predictable targets does not erase the pattern. Narrowing the starting difference roughly halves the gain gap. Even in that subset the starting losses differ. This does not identify an intrinsic retrieval advantage.
+
+### Frozen predictions for D2048 update 1833
+
+Use the [forecast source](https://github.com/marin-community/marin-logbooks/commit/c4a66d639da6fefd5baee87a58c3bb715888cd68) on the [analysis revision](https://github.com/marin-community/marin-logbooks/commit/9357f6e1d53994525e89cee99d434facbe90b892) without the verification flag. All three smaller endpoints were checked separately. Qwen-only minus Mochi-only full loss changes were +0.056, −0.086 and +0.028 nats. Each 95% paired interval included zero. Their average is near zero. The transfer rule predicts similar changes on the two groups from the D2048 parent. This forecasts the newly defined split only. The earlier study already examined the aggregate endpoint.
+
+Each cell gives a predicted full loss in nats per matched token. The three transfers start at the parent, 512 and 1024. The last two columns hold the last value or extrapolate a line in log steps from 256 through 1024.
+
+| Suffix | Selection | From parent | From 512 | From 1024 | Hold 1024 | Log line |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 4K | both | 0.5005 | 0.5257 | 0.5571 | 0.5852 | 0.5846 |
+| 4K | qwen only | 0.9563 | 0.9336 | 0.9464 | 0.9677 | 0.9600 |
+| 4K | mochi only | 1.7332 | 1.7132 | 1.7340 | 1.7482 | 1.7355 |
+| 4K | qwen selected | 0.7909 | 0.7799 | 0.7979 | 0.8215 | 0.8159 |
+| 4K | mochi selected | 0.8766 | 0.8896 | 0.9179 | 0.9422 | 0.9384 |
+| 4K | union | 0.9442 | 0.9303 | 0.9478 | 0.9704 | 0.9638 |
+| 4K | aligned | 1.2764 | 1.2794 | 1.2798 | 1.2826 | 1.2811 |
+| 64K | both | 0.6348 | 0.6660 | 0.7049 | 0.7492 | 0.7460 |
+| 64K | qwen only | 1.2461 | 1.2128 | 1.2227 | 1.2573 | 1.2314 |
+| 64K | mochi only | 2.0389 | 2.0376 | 2.0744 | 2.0848 | 2.0809 |
+| 64K | qwen selected | 0.9900 | 0.9833 | 1.0050 | 1.0439 | 1.0274 |
+| 64K | mochi selected | 1.1731 | 1.1871 | 1.2213 | 1.2526 | 1.2480 |
+| 64K | union | 1.2104 | 1.2006 | 1.2220 | 1.2552 | 1.2405 |
+| 64K | aligned | 1.2764 | 1.2794 | 1.2798 | 1.2826 | 1.2811 |
+
+SHA256 of the complete pre-verification analyses including the gain forecasts and document intervals
+
+- 4K `d0d75f670f8fe642bcdf9a12490c329c560215eef30332361e281cb04a725313`
+- 64K `1fe36a1abac5f369be0cd46c5c9c5e7030327ad975b768be8f3225bdbfe21140`
