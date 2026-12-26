@@ -2156,3 +2156,18 @@ uv run --no-sync python -m "$mod.booking_eval" "${args[@]}" --split dev &
 uv run --no-sync python -m "$mod.constraint_distance" "${args[@]}" &
 wait
 ```
+
+## 2026-12-26 Both SFT arms completed 16 updates
+
+The Reminder coordinator `/dlwh/ih172-cards-reminder-20261226-2` and its child `run_levanter_train_lm-891c1a12` succeeded. Finelog reported 16 distinct steps with finite losses. The repeated step 15 had the same value. All four workers finished saving at 16:19:30 UTC before the shutdown warnings.
+
+| Training condition | First loss | Last loss | Shards verified |
+| --- | ---: | ---: | ---: |
+| History | 0.10522 | 0.00001404 | 79/79 |
+| Reminder | 0.09383 | 0.00001680 | 79/79 |
+
+Both policies fit the supervised targets. To test whether earlier permissions guide decisions, compare paired passes when the final user request stays fixed and the earlier rule changes. Check direct calculation, whole bookings and near versus far retrieval separately. These training losses alone cannot establish transfer.
+
+The seven-day Reminder export is `s3://marin-us-east-02a/tmp/ttl=7d/ih172-cards/checkpoints/ih172/cards-reminder/2026.12.26.2/hf/step-15` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Ftmp%2Fttl%3D7d%2Fih172-cards%2Fcheckpoints%2Fih172%2Fcards-reminder%2F2026.12.26.2%2Fhf%2Fstep-15)). Its 502 weight entries map to 79 nonempty files totaling 268,315,593,568 bytes. The index and config match History’s layout. This check covers metadata and sizes only.
+
+[Evaluation source](https://github.com/marin-community/marin-logbooks/tree/cd35df179c926ae26d7e791ca5fa956d0c2a1d71/experiments/post_training/capabilities172) pins the Reminder manifest SHA-256 `3b174153fb38eded164667bfac228d74b7bde06d6cdbcd27e493d85aaa210c9b`. Repeat the History evaluation commands above with `history` replaced by `reminder` in the file paths, server tag and endpoint. Client previews matched at 1,728 permission requests, 432 booking requests and 1,056 distance requests. Iris accepted `/dlwh/ih172-reminder-span26` at 16:22 UTC for the same four-H100 batch configuration in East.
