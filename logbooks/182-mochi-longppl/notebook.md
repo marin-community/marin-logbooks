@@ -45,3 +45,22 @@ The smaller-width runs use [the initial archive](https://github.com/marin-commun
 The [32-device scorer](https://github.com/marin-community/marin-logbooks/commit/8ac7e1ad226c3b117d3ac141eb240dd927693d72) restored the checkpoint. The one-document check produced 0.7203, 0.7011 and 0.6888 bits per byte. Both corpora are still in progress. All 36 smaller evaluations queued behind full H100 occupancy. Try GB200 with the same code and one GPU per job. Check identity and loss agreement with previous runs.
 
 Use `uv run --no-sync python -m logbooks.182-mochi-longppl.forecast --archive ARCHIVE --scores SCORES --books BOOKS.gz --code CODE.gz --attempt 1 --condition 4k` and repeat for 64k. ARCHIVE contains the original #169 Qwen and D2048 score objects. SCORES holds the smaller models and Mochi. The first pass omits D2048 update 1833. Save point forecasts, then add `--verify` to open the last checkpoint. Repeat with `--exclude-overlap` to drop the audited project. The log-line control fits a least-squares line to the last three pilot points. All reported intervals resample documents only.
+
+### 14:52 UTC — Two models on the same continuations
+
+The [Mochi pass and paired analysis](https://github.com/marin-community/marin-logbooks/commit/8ac7e1ad226c3b117d3ac141eb240dd927693d72) finished for all 96 books and 63 projects. Run the paired command above with Qwen score filenames `cg169-{crossbooks,project}262-q35-tok.jsonl`, Mochi `lp182-mochi-1-{b,c}.jsonl`, and D2048 parent, update 1024 and Qwen3.5-2B-Base as candidates. The corresponding #169 suffixes are `d2048-65dir-a`, `d2048-262x16dirmean-u1024-a` and `q2b-tok`. Both models see the same text. Their token counts and effective local lengths may differ. We aligned 35,204 tokens covering 145,776 of 154,015 target bytes (94.6%). Each loss below pools tokens within source, then averages the two sources equally. Counts sum across sources.
+
+| 4K selection | Tokens | Books / projects with picks | Qwen 4K → full (nats) | Mochi 4K → full (nats) |
+| --- | ---: | ---: | ---: | ---: |
+| Both | 247 | 26 / 8 | 5.53 → 0.27 | 4.44 → 0.22 |
+| Qwen only | 422 | 61 / 22 | 4.38 → 0.42 | 0.95 → 0.37 |
+| Mochi only | 102 | 31 / 6 | 3.66 → 1.97 | 3.94 → 0.53 |
+| Neither | 34,433 | 96 / 63 | 1.25 → 1.20 | 0.77 → 0.74 |
+
+At 4K, 131 of 800 Qwen and 104 of 453 Mochi picks lacked a matching token. Among matches the two selectors agree on 247 of 771 union tokens (32.0% pooled, 29.1% equally weighted by source, 95% document interval 18.4–36.9%). At 64K the counts are 112 both, 160 Qwen only and 67 Mochi only. Unmatched picks account for 61 of 333 and 53 of 232 respectively.
+
+On Qwen-only picks, Mochi cleared the full-loss cutoff but fell short of the gain threshold on 389/422 tokens (258/287 books, 131/135 code). The same explanation applies to Qwen on just 42/102 Mochi-only picks. The difference is strongest in books. Qwen ends at 3.40 nats on those 89 book tokens versus Mochi's 0.76. Code has only 13 such tokens on six projects and ends at 0.55 versus 0.31. At 64K the analogous counts for missing just the gain threshold are 139/160 and 28/67.
+
+Across all target bytes the 4K-to-full gain is 0.0507 BPB for Qwen and 0.0273 for Mochi. Full loss is 0.4308 versus 0.2730 BPB. The smaller Qwen 2B has the largest gain (0.0693) and highest full loss (0.5439) of the three. The matched Qwen-only part contributes 0.0127 BPB of the 0.0234 gain difference but only 0.00016 of the 0.15779 full-loss difference. Tokens selected by neither contribute 0.14955 BPB of that full-loss difference. These are descriptive differences on selected subsets, confounded by model size, data and local prediction. The next analysis adds paired intervals for these gaps.
+
+The D768 parent GB200 pilot reproduced the original code inputs and checkpoint. Mean document BPB differed by at most 0.000131 across the three settings, with individual differences up to 0.00173. Moved the other still-queued jobs to GB200 batch priority. Cross-hardware rescoring adds numerical uncertainty.

@@ -178,7 +178,15 @@ def summarize(draws: Draws, models: list[str]) -> dict:
                 }
                 if name in GROUPS:
                     deltas[model].update(_metrics(draws.nats[:, i, j] - draws.nats[:, i, len(SELECTORS)]))
-        groups[name] = {"levels": levels, "minus_reference": deltas}
+        recent_gap, full_gap = (draws.contributions[:, i, 0] - draws.contributions[:, i, 1]).T
+        gap = {
+            "recent_contrib_bpb": _estimate(recent_gap),
+            "full_contrib_bpb": _estimate(full_gap),
+            "gain_contrib_bpb": _estimate(recent_gap - full_gap),
+        }
+        if name in GROUPS:
+            gap.update(_metrics(draws.nats[:, i, 0] - draws.nats[:, i, 1]))
+        groups[name] = {"levels": levels, "minus_reference": deltas, "qwen_minus_mochi": gap}
     diff = draws.nats[:, GROUPS.index("qwen_only")] - draws.nats[:, GROUPS.index("mochi_only")]
     contrasts = {models[j]: _metrics(diff[:, j] - diff[:, 2]) for j in range(3, len(models))}
     return {

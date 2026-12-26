@@ -77,6 +77,10 @@ def test_disagreement_keeps_exact_merged_unicode_and_rejects_boundary_thresholds
     assert levels["qwen_only"]["longppl"]["value"] == pytest.approx(4)
     assert levels["mochi_only"]["longppl"]["value"] == pytest.approx(1)
     assert sum(levels[k]["gain_contrib_bpb"]["value"] for k in (*CELLS, "unaligned")) == pytest.approx(16 / 7)
+    gaps = {k: g["qwen_minus_mochi"] for k, g in out["groups"].items()}
+    assert gaps["qwen_only"]["full_nats"]["value"] == pytest.approx(math.log(2) - 2)
+    total = sum(gaps[k]["gain_contrib_bpb"]["value"] for k in (*CELLS, "unaligned"))
+    assert total == pytest.approx(gaps["all"]["gain_contrib_bpb"]["value"])
     change = out["qwen_only_minus_mochi_only_change"]["later"]
     assert change["full_nats"]["value"] == pytest.approx(2 * math.log(2))
     assert change["gain_nats"]["value"] == pytest.approx(-2 * math.log(2))
