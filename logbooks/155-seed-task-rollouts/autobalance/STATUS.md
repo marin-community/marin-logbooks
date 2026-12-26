@@ -288,6 +288,28 @@ controller restart that retires the auto roots (deepseek -1902, ergo -1642, hy4 
 -2114/-2145, kimi -2234). Alias windows: deepseek 14.7/9.2/16.0/10.0; mistral 15.5/13.5/12.0; ergo
 19.0/18.7/18.0/25.3; inkling 11.4/11.2/20.7/18.2; muse 26.5/25.7/25.7/28.0; kimi 3.2/6.2/2.2/4.8/0.7/2.8.
 
+### Shard sizing standardized, 03:10 UTC 12/26
+
+Per the user directive, every #155 builder now calls one function in one module:
+`marin.rollouts.shard_sizing` with `TARGET_TASKS_PER_SHARD = 32`, `chunk_task_pairs` (builders that cut a pool
+row), `split_shard_rows` (builders that refine published rows; never touches claimed shards) and the
+`check_split_coverage` / `check_shard_sizes` guards (exactly-once coverage, and no unclaimed shard over the
+target). Landed as `f70d81057a3` on fork penfever/marin branch `benfeuer/driver-widen`, the same path the
+driver code uses, and ported to PR #13867 as `64ea65f391f`.
+
+Call sites: `env_blueprints/release.py` lost `FIRST_SHARD_SIZE=1` / `SHARD_SIZE=256` and now calls
+`chunk_task_pairs` with the per-teacher rotation kept; my `autobalance/queue_build.py` lost its local split
+code and the `--split-target-tasks` / `--split-min-tasks` flags and calls the shared function, recording
+`target_tasks_per_shard: 32` in every receipt. Stream-partition builders (queue_plan_build, resplit_streams,
+redeal_streams, tail_split, priority_shift, manifest) make no size decision and were left alone; mochi_mix's
+rows_per_shard is a dataset knob, not a #155 shard. The five legacy static processes were not touched.
+
+Tests: `test_shard_sizing.py` 3 passed (keys exactly once, no output shard over target except claimed, guard
+rejections), release tests 3 passed, pre-commit clean. Live republish (cyc14) confirms it: deepseek 755
+shards, mistral 5,975, amazon 894, glm 11,909, hy4 12,314, inkling 11,577, muse 11,468, kimi 12,111; owner
+check pass, sums exact, mean 31.4-35.1, p50 32, only claimed shards above the target. driver-widen and the
+lead were told the module and function (rhizome ee3fd507 / 4fc310d4).
+
 ## Queue ownership of the untouched pool (2026-12-25 08:20 EST priority)
 
 The approved pool manifest `manifest.v75.parquet` holds every approved shard per teacher, but live static
