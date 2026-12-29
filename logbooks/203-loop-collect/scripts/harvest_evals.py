@@ -16,6 +16,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import multiprocessing
 import sys
 import time
 from collections import Counter
@@ -409,6 +410,7 @@ def main() -> int:
         gzip.open(tmp_ctrl, "wt", encoding="utf-8", compresslevel=5) as gz_ctrls,
         ProcessPoolExecutor(
             max_workers=max(1, min(args.workers, max(1, len(my_srcs)))),
+            mp_context=multiprocessing.get_context("spawn"),
             initializer=_init_worker,
             initargs=(str(tok_dir),),
         ) as pool,
@@ -433,7 +435,7 @@ def main() -> int:
                 n_ctrl_written += 1
             tot_stats.update(st)
             done += 1
-            if done % 15 == 0 or done == len(my_srcs):
+            if done % 5 == 0 or done == len(my_srcs):
                 print(
                     f"[harvest_evals:{args.shard_name}] {done}/{len(my_srcs)} dirs: "
                     f"turns={tot_stats['n_turns']} real={tot_stats['n_real']} benign={tot_stats['n_benign']} "
