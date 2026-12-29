@@ -8,6 +8,7 @@ from random import Random
 
 from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader
 from taskforge.model.quality import QualityFinding, QualityProfile
+from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visible_text
 from taskforge.stages.quality import words as normalized_words
 from verifyit.modes.grade_mcq import extract_final_choice
@@ -69,9 +70,9 @@ def verifier_instructions(family: str) -> str:
             " Use workspace_state for new offline tasks. Provide workspace-state.json as a private JSON array of "
             "assertions with path and kind (file, directory or absent). File assertions may use reference and format "
             "(bytes or json). Directory assertions may use entries. File and directory assertions may use integer mode. "
-            "Use a fresh grader_machine with the approved Python grader image, an absolute workspace such as "
-            "/workspace/results, and a VerifierArtifact that copies the relevant output directory there. The solver "
-            "stays on the original image. Do not add collect commands to workspace_state."
+            f"Use a fresh grader_machine with image {GRADER_BASE_IMAGE}, an absolute workspace such as "
+            "/workspace/results, and a VerifierArtifact that copies the relevant output directory there. Keep the "
+            "original solver image. Use an offline task and grader. Do not add collect commands to workspace_state."
         )
     if "script" in allowed:
         instructions += (
@@ -113,6 +114,12 @@ def verifier_instructions(family: str) -> str:
             "submission_path /app/solution.py and command python3 solution.py on the approved fresh Python "
             "grader_machine. Provide a separate cases/input_N.txt and cases/output_N.txt resource for each "
             "private test case. Keep the canonical solution and derivation in the private oracle resources."
+        )
+    if "ifeval" in allowed:
+        instructions += (
+            " Give constraints as an array of objects. Each object has a registered constraint name in the name "
+            "field and an optional params object. For example, punctuation:no_comma takes empty params. "
+            "Use all-or-nothing grading and verify each requirement with a passing reply and a targeted failure."
         )
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
