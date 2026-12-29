@@ -282,9 +282,16 @@ comparison uses the exact [M1-d run manifest](december-m1d-runs.json) and
 ## December 29 ProofNet screening and throughput pilot
 
 The ProofNet screen keeps arms whose paired 95% interval is strictly above zero
-on one-reply or compiler miniF2F. TIES failed both screens. The standalone
-ProofNet retry was cancelled after confirming the provisional compiler
-comparison against the control's 1,686 available grades.
+on one-reply or compiler miniF2F. TIES and Serial ISO showed no significant gain
+on either protocol. The standalone retries were cancelled using the control's
+1,686 available compiler grades. After the control sealed all 1,952 grades,
+`seal_proofnet_screen.py` recorded the full paired intervals and preserved the
+provisional comparison. Run it in a Reno CPU job from the archived checkout.
+
+```bash
+uv run python logbooks/191-snowball-v02-weight-merging/seal_proofnet_screen.py
+```
+
 [Screening results](results.md#proofnet-screening-on-december-29)
 
 The Lean 1.00 throughput pilot uses the same compiler protocol checkout and
