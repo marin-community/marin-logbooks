@@ -20,12 +20,12 @@ from typing import Any
 import numpy as np
 import rigging.filesystem.factory as fs_factory
 from evalrecords.records import read_record
-from evalrecords.rollout_results import SCORED_OUTCOMES, terminal_attempts
+from evalrecords.rollout_results import SCORED_OUTCOMES, logical_samples, terminal_attempts
 from finestore.reader import ReadView
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "203-mochi-loop-v2" / "scripts"))
-from score_loops import paired_comparison, score_one_run
-from tok_helpers import MOCHI_SFT2_HF_S3, download_tokenizer
+from score_loops import extract_finish_reason, paired_comparison, score_one_run
+from tok_helpers import MOCHI_SFT2_HF_S3, download_tokenizer, reconstruct_tokens
 
 
 def _parse_iso(ts: str | None) -> float | None:
@@ -37,48 +37,83 @@ def _parse_iso(ts: str | None) -> float | None:
         return None
 
 
-def _extra_run_stats(run_dir: str) -> dict[str, Any]:
+def _extra_run_stats(run_dir: str, benchmark: str, tokenizer: Any) -> dict[str, Any]:
     run_dir = run_dir.rstrip("/")
     wall_s = None
     inf_tps = None
     inf_wall_s = None
     inf_gen_tok = None
+    inf_prompt_tok = None
     results_dir = f"{run_dir}/results"
     try:
-        fs, rpath = fs_factory.url_to_fs(f"{run_dir}/record.json")
-        if fs.exists(rpath):
-            raw = json.loads(fs.cat_file(rpath).decode("utf-8"))
-            timing = raw.get("timing") or {}
-            t0 = _parse_iso(timing.get("started_at"))
-            t1 = _parse_iso(timing.get("finished_at"))
+        rec = read_record(f"{run_dir}/record.json")
+        if rec.results_path:
+            results_dir = str(rec.results_path)
+        if rec.timing is not None:
+            t0 = _parse_iso(rec.timing.started_at)
+            t1 = _parse_iso(rec.timing.finished_at)
             if t0 is not None and t1 is not None and t1 > t0:
                 wall_s = round(t1 - t0, 1)
-            im = raw.get("inference_metrics") or {}
-            if im.get("generation_tokens_per_second") is not None:
-                inf_tps = round(float(im["generation_tokens_per_second"]), 1)
-            if im.get("wall_time_seconds") is not None:
-                inf_wall_s = round(float(im["wall_time_seconds"]), 1)
-            if im.get("generation_tokens") is not None:
-                inf_gen_tok = int(im["generation_tokens"])
-            if raw.get("results_path"):
-                results_dir = str(raw["results_path"])
+        if rec.inference_metrics is not None:
+            im = rec.inference_metrics
+            inf_tps = round(float(im.generation_tokens_per_second), 1)
+            inf_wall_s = round(float(im.wall_time_seconds), 1)
+            inf_gen_tok = int(im.generation_tokens)
+            inf_prompt_tok = int(im.prompt_tokens)
     except Exception:
         pass
 
+    cap = 65536 if benchmark == "genomeqa" else 131072
     reader = ReadView(results_dir)
     attempts = terminal_attempts(reader)
-    scored = [a for a in attempts.values() if a.get("outcome") in SCORED_OUTCOMES]
-    tot_comp_tok = sum(int(a.get("completion_tokens") or 0) for a in scored)
-    empty_final_after_think = 0
-    for a in scored:
-        fr = str(a.get("finish_reason") or "").lower()
-        if fr == "length":
+    scored_keys = [k for k, a in sorted(attempts.items()) if a.get("outcome") in SCORED_OUTCOMES]
+    samples_by_key = {(row["trial_id"], row["doc_id"]): row for row in logical_samples(reader)}
+    blob_names = [attempts[k]["result_blob"] for k in scored_keys if attempts[k].get("result_blob")]
+    blobs: dict[str, bytes] = {}
+    for i in range(0, len(blob_names), 256):
+        try:
+            blobs.update(reader.read_blobs(blob_names[i : i + 256]))
+        except Exception:
+            pass
+
+    tot_comp_tok = 0
+    premature_eot_no_end_think = 0
+    empty_after_end_think = 0
+    for k in scored_keys:
+        a = attempts[k]
+        dataset, _, trial_num = k
+        trial_id_str = f"{dataset}/{trial_num}/{a['retry']}"
+        sample = samples_by_key.get((trial_id_str, a["task_id"]))
+        raw_obj = None
+        bname = a.get("result_blob")
+        if bname and bname in blobs:
+            try:
+                raw_obj = json.loads(blobs[bname])
+            except Exception:
+                raw_obj = None
+        resp_ids: list[int] = []
+        resp_text = ""
+        if sample is not None:
+            _, resp_ids, _, resp_text = reconstruct_tokens(tokenizer, sample, raw_obj)
+            if not resp_text and resp_ids:
+                resp_text = tokenizer.decode(resp_ids, skip_special_tokens=False)
+        comp_tok = a.get("completion_tokens")
+        n_tok = int(comp_tok) if comp_tok is not None else len(resp_ids)
+        tot_comp_tok += n_tok
+        fr = str(a.get("stop_reason") or (extract_finish_reason(sample, raw_obj) if sample else "unknown")).lower()
+        if fr == "length" or n_tok >= cap - 64:
             continue
-        resp = a.get("response") or ""
-        if isinstance(resp, str):
-            tail = resp.split("</think>", 1)[1] if "</think>" in resp else resp
+        if "<|end_think|>" in resp_text:
+            tail = resp_text.split("<|end_think|>", 1)[1]
+            if not tail.replace("<|eot_id|>", "").replace("<|end_of_text|>", "").strip():
+                empty_after_end_think += 1
+        elif "</think>" in resp_text:
+            tail = resp_text.split("</think>", 1)[1]
             if not tail.strip():
-                empty_final_after_think += 1
+                empty_after_end_think += 1
+        else:
+            premature_eot_no_end_think += 1
+
     return {
         "wall_sec": wall_s,
         "total_completion_tokens": tot_comp_tok,
@@ -86,7 +121,10 @@ def _extra_run_stats(run_dir: str) -> dict[str, Any]:
         "vllm_gen_tok_per_sec": inf_tps,
         "vllm_wall_sec": inf_wall_s,
         "vllm_gen_tokens": inf_gen_tok,
-        "empty_final_after_think_non_len": empty_final_after_think,
+        "vllm_prompt_tokens": inf_prompt_tok,
+        "premature_eot_no_end_think_non_len": premature_eot_no_end_think,
+        "empty_after_end_think_non_len": empty_after_end_think,
+        "empty_final_non_len_total": premature_eot_no_end_think + empty_after_end_think,
     }
 
 
@@ -122,9 +160,9 @@ def main() -> int:
             res["p_eq_1_count"] = p1_cnt
             res["empty_non_len_count"] = empty_non_len
             try:
-                res["perf"] = _extra_run_stats(rdir)
-            except Exception:
-                res["perf"] = {}
+                res["perf"] = _extra_run_stats(rdir, bench, tok)
+            except Exception as exc:
+                res["perf"] = {"error": str(exc)[:160]}
             per_b[bench] = res
         results[arm] = per_b
 

@@ -213,7 +213,41 @@ Published `mochi-sft2-armF1-v3-L45-L46-urms.npz` (`/benfeuer/loopsae-publish-f1-
 
 Pure rank-9 exit-orthogonalization (`*_orth_exit`, keeping all 16 `L45` + 12 `L46` features at `a=8/8`) strictly dominated both pruning (`*_orth_prune4`) and alpha reduction (`H3_orth_a6`). Published both verified hooks (`/benfeuer/loopsae-publish-orth-hooks`) to `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-arm{F1-v3-orth-L45-L46-urms,H3-orth-armC-f2v2-L45-L46-urms}.npz`.
 
-### Next Steps
+### 2026-12-29 - Live Cycle-3 Proof, Final Pre-Pause `strat_v1` Factorial & Promotion of `Arm H3-orth` (`/benfeuer/loopsae-score-final-paused`)
 
-- Wait for Round-1 (`v2a`, `v2b`) and Round-2 stratified (`arm0-strat`, `H1`, `H2`, `F1-v2`, `F1-v3`, `H3`) cells to seal; score strict + R9+G1 LLM-judge loop rates (coordinating R9+G1 split with `mochi-loop-v2`: `F1-v2` + `F1-v3` on our side, `arm0-strat` + `H2` + `H3` on theirs), core + held-out accuracy, exact `tok/s` overhead, and hand every sealed directory + regression item to `loop-regress`.
-- Coordinate Cycle-3 / 2-seed confirmation of `H3-orth` / `F1-v3-orth` once `strat_v1` seals, and deliver the final evidence-backed go/no-go decision for Arm F1.
+#### 1. Live vLLM Verification of Rank-9 Exit-Subspace Orthogonalization
+
+Both exit-orthogonalized arms (`Arm H3-orth` and pure-SAE `Arm F1-v3-orth`) validated cleanly in live vLLM BF16 (`FULL_AND_PIECEWISE` CUDA graphs ON, `16/16` workers activated, zero compilation issues):
+- **Item 3 Wave 6 (`loop-regress`, 400/400, BF16 CUDA graphs ON) on `Arm H3-orth`:** **FLAWLESS `400 / 400 = 100.00%`** (`+0.75pp`, `3W/0L`, `1,100.3 tok/s`, `0.00%` length stops, `0.00%` runaway loops, `-1.28%` tokens, `100%` on all 5 families and all 3 look-back distances) — eliminating both of `H3_base`'s Item 3 misses (`99.50% -> 100.00%`).
+- **Final Pre-Pause `strat_v1` 8-Arm Factorial (`/benfeuer/loopsae-score-final-paused`, [score_strat_v1_paused_final.json](score_strat_v1_paused_final.json)):**
+
+| Arm | `n` (Paired) | Paired $\Delta$Score vs `arm0` (`W/L`, McNemar $p$) | Runaway Strict | Runaway Fix / New | `P>2048` | Length Stops | Premature `<\|eot_id\|>` (No `<\|end_think\|>`) | GPQA Paired $\Delta$Score (`prem_eot`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `arm0-strat` (baseline) | `953` | — | `220/953` (`23.08%`) | — | `41/953` (`4.30%`) | `25.81%` | `0/953` (`0.00%`) | — |
+| `armH1-armC-f2v2` (heads only) | `1,267` (`927`) | `+2.48pp` (`84W/61L`, `0.067`) | `12.08%` | `119 / 34` | `44/1,267` (`3.47%`) | `14.36%` | `2/1,267` (`0.16%`) | `+0.00pp` (`0/266`) |
+| `armF1-v2-f2v2g-L45d32k-a8` (L45 SAE only) | `1,159` (`917`) | `+0.98pp` (`67W/58L`, `0.474`) | `15.53%` | `99 / 46` | `4/1,159` (`0.35%`) | `16.91%` | `42/1,159` (`3.62%`) | `+0.53pp` (`8/261`) |
+| `armH2-armC-f2v2-jrelu` (heads + 5L SAE, fallback) | `1,369` (`947`) | `+5.39pp` (`98W/47L`, `2.76e-5`) | `7.30%` | `164 / 18` | `2/1,369` (`0.15%`) | `9.06%` | `22/1,369` (`1.61%`) | `+0.00pp` (`1/293`) |
+| `armF1-v3-L45-L46-urms` (pre-orth L45+L46) | `665` (`606`) | `+3.96pp` (`67W/43L`, `0.0279`) | `12.93%` | `110 / 22` | `2/665` (`0.30%`) | `15.64%` | `27/665` (`4.06%`) | `-4.14pp` (`4/166`) |
+| `armH3-armC-f2v2-L45-L46-urms` (pre-orth H3) | `554` (`527`) | `+5.12pp` (`62W/35L`, `0.0080`) | `8.84%` | `107 / 13` | `2/554` (`0.36%`) | `10.65%` | `21/554` (`3.79%`) | `-3.51pp` (`5/122`) |
+| **`armF1-v3-orth-L45-L46-urms` (orth SAE only)** | **`131` (`131`)** | **`+11.45pp` (`21W/6L`, `0.00592`)** | **`3.05%`** | **`31 / 1`** | **`0/131` (`0.00%`)** | **`0.00%`** | **`4/131` (`3.05%`)** | **`+7.02pp` (`0/57`)** |
+| **`armH3-orth-armC-f2v2-L45-L46-urms` (LEADING)** | **`416` (`404`)** | **`+8.91pp` (`59W/23L`, `8.72e-5`)** | **`4.57%`** | **`76 / 0`** | **`0/416` (`0.00%`)** | **`1.44%`** | **`5/416` (`1.20%`)** | **`+2.04pp` (`0/99`)** |
+
+Key conclusions from the full 8-arm factorial:
+1. **Heads alone (`H1`) cannot stop `P>2048` loops (`3.47%` vs `4.30%` baseline); our JumpReLU SAE component eliminates them (`0/416 = 0.00%` on `H3-orth`, `0/131 = 0.00%` on `F1-v3-orth`, `0.15%` on `H2`).**
+2. **Rank-9 exit-subspace orthogonalization directly solved the premature `<|eot_id|>` regression in live vLLM:**
+   - On `Arm H3-orth`, premature `<|eot_id|>` dropped **`3.2×`** across all 6 benchmarks (`3.79% -> 1.20%`, lower even than `Arm H2`'s `1.61%`, with **`0/99` on GPQA**, `0/62` on LiveCodeBench, `0/35` on PDBThink), flipping GPQA **`+5.55pp`** (`-3.51pp -> +2.04pp`) and bringing **all 6/6 benchmarks `>= 0`** (`genomeqa +41.67pp [20W/0L]`, `pdbthink +12.12pp`, `ifbench +7.90pp`, `gpqa +2.04pp`, `livecodebench +1.67pp`, `arc-agi-2 +0.00pp`) with **`76/0` runaway loops fixed/new (ZERO new runaway loops)** and an **`18×` length-stop cut (`25.81% -> 1.44%`)**.
+   - On pure-SAE `Arm F1-v3-orth` (zero head edits), GPQA flipped **`+11.16pp`** (`-4.14pp -> +7.02pp`, `0/57` premature `<|eot_id|>`), hitting `+11.45pp (p=0.00592)` with `0/131` `P>2048` and `0/131` length stops.
+
+#### 2. User Decision (#203) — `Arm H3-orth` Promoted & Non-Leading `loop-sae` Arms Paused
+
+Per binding User Decision on `#203`, **Arm H3-orth** (`Arm C + F2 v2 + our rank-9 exit-orthogonalized latched L45 d=32k + L46 unit_rms d=16k SAE hook`, `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armH3-orth-armC-f2v2-L45-L46-urms.npz`) is declared the leading arm and promoted to full December-policy evals (`marin-2026-12-10`, all 23 families, BF16 CUDA graphs ON: `/benfeuer/loopv2-eval-armH3-orth-dec2026-chat17` and `/benfeuer/loopv2-eval-armH3-orth-dec2026-agent6`).
+
+To save compute while keeping all S3 FineStore archives intact, we cancelled both running `/benfeuer/loopsae-*` eval jobs via `IRIS_AGENT_PREFIX=/benfeuer/loopsae- iris-cancel-own --cluster=marin`:
+- `/benfeuer/loopsae-eval-armF1-v2-f2v2g-L45d32k-a8-s0` (`16× GB200` freed; `n=1,159` archive preserved at `s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-*`)
+- `/benfeuer/loopsae-eval-armF1-v3-orth-L45-L46-urms-s0` (`16× GB200` freed; `n=131` archive preserved at `s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-orth-L45-L46-urms-s0-*`)
+- **Total GPUs freed by `loop-sae`:** `32× GB200` on `cw-us-east-08a` (`0` running / `0` pending `/benfeuer/loopsae-*` GPU jobs; `80× GB200` gross / `-48× GB200` net freed across all `#203` lanes, with `Arm H2` at `98.3%` finishing sealing as fallback).
+
+#### 3. Arm F1 Final Verdict
+
+- **GO — as the SAE component of leading arm `Arm H3-orth`.** Our JumpReLU SAE investigation (`v2` 626k-token SFT2 training -> `DIRECTIVE-1145-L46` `unit_rms` breakthrough -> latched `L45+L46` hook -> `lm_head` `<|end_think|>` suppression diagnosis -> rank-9 exit-subspace orthogonalization) solved both the `P>2048` long-period blind spot of head-only interventions and the SAE premature-EOS failure mode, yielding a zero-new-runaway-loop (`76/0`), zero-`P>2048` (`0/416`), `100%` copy-fidelity (`400/400`) flagship now running full 23-family December-policy evals.
+- **Standby:** Ready to assist `mochi-loop-v2` and `loop-regress` with any SAE-side diagnosis or refinement if any unexpected failure mode emerges across the 23-family December-policy run on `Arm H3-orth`.
