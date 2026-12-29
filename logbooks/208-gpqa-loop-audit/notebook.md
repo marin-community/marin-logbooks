@@ -212,3 +212,108 @@ uv run --no-sync iris --cluster=marin job run --target-cluster=cw-us-east-08a \
   python "$src/blind_judge.py" \
   "$REGIONAL_PREFIX/experiments/mochi-loop-interp/evals/v1/loopinterp-{arm}-gpqa-diamond/results"
 ```
+
+## Judge checks and decision
+
+### 2026-12-29 15:10 UTC · Would D clear its own proposed cutoff?
+
+The [current #203 screen](https://github.com/marin-community/marin-logbooks/issues/203#issuecomment-8189904295) proposes 60 judgments per benchmark for finalists and a combined loop rate below D's 43.9%. I replayed the [published sampler](https://github.com/marin-community/marin-logbooks/blob/b93950691c7ab565b737cfb620ca0d39225e5cda/logbooks/203-mochi-loop-v2/scripts/r9_judge.py#L225-L245) on the original four benchmarks. For each model, family and outcome group, take the prefix of the saved 70-budget labels up to its smaller quota. Keep failed calls in their original positions and omit them from the within-group rate. Every smaller quota fits inside the saved sample. No label, generation or model changed.
+
+| Judgments requested per family | D, combined across four families | D, weighted by attempt | C, GPQA only | D, GPQA only |
+|---|---:|---:|---:|---:|
+| 30 | 44.09% | 46.19% | 30.50% | 46.78% |
+| 60 | 43.40% | 39.85% | 21.82% | 21.64% |
+| 70 | 43.93% | 39.23% | 18.37% | 18.64% |
+
+The 30-row replay reruns the selection against later labels. The historical pilot used a separate judging run. At 60 the GPQA pass quotas are 10/174 for 0, 11/191 for C and 19/199 for D. At 70 they are 12, 21 and 29. The C/D ordering on GPQA flips between 60 and 70, even though the same flags remain among their sampled passes.
+
+**D itself clears the 43.9% loop threshold at 60.** This checks one component of the proposed screen, with no claim about the other release conditions. Compare finalists with a concurrent D control using the same families, question IDs, attempts, model, prompt and sampling budget. Keep a separate line for the two new benchmarks. Report rambling and strict changes individually. A decrease in the sum can conceal an increase in rambling.
+
+Replay with [allocation.py](https://github.com/marin-community/marin-logbooks/blob/3887982204875d88b35f49278055b8ad5db1f0d0/logbooks/208-gpqa-loop-audit/allocation.py) from `388798220487` using the paths in Reproduction.
+
+```bash
+uv run --no-sync python "$src/allocation.py" "$v" ../published.json ../run/trials.jsonl
+```
+
+### 2026-12-29 15:22 UTC · Reject the first independent judge
+
+The initial one-label protocol completed all 720 GPQA decisions on one GB200 with 12,541,043 input tokens. Three contexts needed the shorter fallback window. The output contained 686 unflagged labels, 30 rambling, four strict and zero productive checks. **Discard these estimates.** The model flagged only 33 of 97 exact hits at the length cap. It flagged zero finished answers.
+
+| Saved GLM label | Qwen unflagged | Qwen rambling | Qwen strict |
+|---|---:|---:|---:|
+| Unflagged | 94 | 0 | 0 |
+| Rambling | 33 | 1 | 0 |
+| Strict | 51 | 26 | 4 |
+
+Agreement on the three classes was 99/209. Treating every answer as clear would have agreed on 94/209. Low apparent loop rates from this protocol would give false reassurance. Its output also makes the sampling variance look artificially small. The SHA-256 for the first private `blind.jsonl` was `92dce70a4d215bf18d565a8c40bf0aa063bea15104b3e0f82be5131d95727ca7`. The short-lived job archive contains labels and input lengths, without prompts, model identifiers, grades or generated text.
+
+### 2026-12-29 15:24 UTC · Ask for an observation before the verdict
+
+[The second protocol](https://github.com/marin-community/marin-logbooks/blob/450921bd7087ceae5a1536d87317594629be6bf4/logbooks/208-gpqa-loop-audit/evidence.py) changes the prompt and length window. It requests a short behavioral observation before a final label, discards the observation, and preserves the same masking. It shows the first and last 32,000 characters for records longer than 64,000 characters, including the task and stop reason. It uses the same model revision and a Triton MoE backend to avoid a long cold compilation of the first backend. This comparison cannot separate the effect of prompting from the other changes.
+
+Before running it, I required 720 valid labels, flags on at least 85% of exact hits at the cap, at least 80% of GLM-unflagged cases left unflagged and flags on at least half of GLM rambling cases. A flag can be either strict or rambling for these screens. The thresholds were chosen after seeing the first method fail. They check basic behavior on this archive and do not constitute independent human validation.
+
+Iris job `iris-run-evidence-20261229-152346` used the clean `450921bd7087` checkout and the command above with `evidence.py`, `--timeout 960` and the description `Score-blind GPQA calibration with evidence before labels, one device, no training`. The two scoring jobs ran sequentially. No score, expected answer, model ID or GLM decision was supplied to either Qwen pass.
+
+### 2026-12-29 15:33 UTC · The second judge caught repetition but failed the agreement check
+
+The second job returned one valid label for each of 720 unique blinded IDs with no retries. It used 5,762,686 input tokens and shortened 153 records. SHA-256 of its private label file is `bbe427191fce7bf5c13228e3d19ebd77502d7450fd68ca716c8b385fad0bf130`. Both jobs ended successfully, each with a semaphore cleanup warning on shutdown. I verified the complete label files against the input IDs. Together they took about 31 minutes from submission through completion, sequentially on one device at a time.
+
+| Check on the second protocol | Required | Observed |
+|---|---:|---:|
+| Exact repeats at the cap flagged as either kind of loop | ≥85% | 97/97 |
+| GLM unflagged left unflagged | ≥80% | **74/94 (78.7%), missed by two** |
+| GLM rambling flagged as either kind of loop | ≥50% | 31/34 |
+
+**The protocol missed the predeclared requirement.** Do not substitute its labels for missing GLM judgments, use them as a release metric or infer rates of productive checking. Only six answers received the productive-check label. The two Qwen passes and GLM differ in ways that confound a direct test of which model judges better.
+
+| GLM on the same response | Second Qwen unflagged | Qwen rambling | Qwen strict |
+|---|---:|---:|---:|
+| Unflagged | 74 | 20 | 0 |
+| Rambling | 3 | 28 | 3 |
+| Strict | 0 | 35 | 46 |
+
+Binary agreement was 186/209. Subtype agreement including unflagged was 148/209. The 35 GLM strict hits labeled rambling by Qwen matter because a model can describe a sustained exact repeat as a restart of the reasoning. The two labels make different claims about the failure.
+
+The following is a **diagnostic of the rejected labels**, included so a reviewer can see which transitions would be misleading. Each entry counts pairs with the number correct on D in parentheses. These are the same 240 trials as in the score comparison.
+
+| Original Qwen label | D strict | D rambling | D unflagged |
+|---|---:|---:|---:|
+| Strict | 6 (0) | 16 (5) | 15 (14) |
+| Rambling | 2 (0) | 29 (20) | 17 (14) |
+| Unflagged | 4 (4) | 13 (9) | 138 (133) |
+
+The second protocol flagged 23 original and 22 D answers among the 168 common passes. It labeled 16 of D's 31 new passes rambling and cleared 15. Only four of those 16 contain three identical 64-word passages by the independent screen. The large difference in what these tests call repetition merits inspection, especially when using a behavior label as a reward.
+
+### 2026-12-29 15:34 UTC · Review disagreements and choose a sampling plan
+
+[Disagreement review](https://github.com/marin-community/marin-logbooks/blob/7235deccf9a6378fd1587972a41391284454ad39/logbooks/208-gpqa-loop-audit/disagreements.py) used all 23 binary disagreements and six randomly selected agreements of each kind. I examined short excerpts in shuffled order with arm, grade and both decisions hidden. The earlier 59-case review can overlap this panel. This is qualitative analysis by the same reviewer, with no independent human gold labels.
+
+All 23 binary disagreements were on completed answers. Seven passed, 16 failed. None met the repeated 64-word passage screen. Some excerpts tested a different physical assumption, checked a second constraint or resolved a subtle wording difference. Others reopened an already decided choice. A short window after the first apparent answer sometimes showed only the closing sentence. It cannot establish that the earlier reasoning was healthy. For adjudication, show reviewers the earlier derivation and the later revisit together and allow them to ask for the complete record.
+
+**How to spend 60 judgments per arm.** A common sample of 60 questions with one random attempt per question gives 60 directly comparable pairs. Pick the attempt once per question for all arms. For contrast, independently sampled outcome strata yielded only 40 overlapping pairs even at 70 judgments per arm. Keep separate targeted checks for rare regressions and do not include them in the prevalence estimate without design weights.
+
+I tested the designs on fixed label vectors to check how the allocation interacts with label distribution. The following values are sampling standard deviations in percentage points for the difference in the fraction flagged at a budget of 60 per arm. These results describe the sampling method on two sets of rejected labels. A validated judge could give a different ranking.
+
+| Fixed GPQA label vector | Independent #203 quotas | 60 shared questions × 1 attempt | 20 shared questions × 3 attempts |
+|---|---:|---:|---:|
+| First Qwen pass, D minus 0 | 1.00 | 3.07 | 3.10 |
+| Second Qwen pass, D minus 0 | 10.59 | 4.86 | 5.44 |
+| Second Qwen pass, D minus C | 11.43 | 5.04 | 5.33 |
+
+The first protocol put every flag on capped answers, where the original allocation concentrates the sample. The second flagged many completed answers. The advantage of a common sample is direct transitions and less dependence on guessing where the flags will be. There is no universally lowest-variance allocation. [allocation.py](allocation.py) computes finite-population variance within each independent stratum or across paired question means. For one random attempt it adds mean within-question variance divided by 60.
+
+After retrieving each temporary Iris output, keep the first `blind.jsonl` and name the second `evidence.jsonl` in private scratch. Use the variables defined in Reproduction.
+
+```bash
+for labels in ../run/blind.jsonl ../run/evidence.jsonl; do
+  uv run --no-sync python "$src/transitions.py" ../run/features.jsonl "$v" ../published.json --blind "$labels"
+  uv run --no-sync python "$src/allocation.py" "$v" ../published.json ../run/trials.jsonl --blind "$labels"
+done
+uv run --no-sync python "$src/disagreements.py" ../run "$v" --cases {1..18}
+uv run --no-sync python "$src/disagreements.py" ../run "$v" --cases {19..35}
+```
+
+## Decision
+
+Retain C and D. Test both beside unedited SFT2 with the same total decoding budget and a reserved final-answer allowance, on new questions and seeds. The paired score and cap changes support that test. The larger GLM sample removes the weighting reversal in the point estimates. Neither new judge met a sufficient standard to replace GLM. A complete original-protocol GPQA comparison is still short 340 valid verdicts for 0 and D, including 332 passes, and 171 for C. A genuinely blind rerun of GLM would require scoring all 720 with the verifier removed. Keep that series separate from the original labels. The other families received full mechanical checks and a reanalysis of the saved GLM sample. Further full semantic judging should use a protocol that first passes a blinded calibration on finished answers.
