@@ -51,6 +51,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
     spec, arrays = _load_hook_spec(hook_path)
     f2_layers = set(int(x) for x in spec.get("f2_layers", []))
     f1_layers = set(int(x) for x in spec.get("f1_layers", []))
+    static_layers = set(int(x) for x in spec.get("static_layers", []))
     hook_name = str(spec.get("name", Path(hook_path).stem))
 
     GrugMoeAttention = mod.GrugMoeAttention
@@ -69,8 +70,9 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         hidden_states: torch.Tensor,
         loop_gate_p: torch.Tensor | None = None,
         loop_delta_scale: torch.Tensor | None = None,
+        static_head_scale: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        if loop_gate_p is None or loop_delta_scale is None:
+        if (loop_gate_p is None or loop_delta_scale is None) and static_head_scale is None:
             return orig_attn_forward(self, positions, hidden_states)
 
         q, _ = self.q_proj(hidden_states)
@@ -102,8 +104,12 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
 
         attn_output = self.attn(q, k, v)
         attn_output = self.apply_xsa(hidden_states, attn_output, v)
-        # Branchless per-token conditional head scaling right before o_proj (100% CUDA-graph-safe)
-        eff_scale = 1.0 + loop_gate_p.unsqueeze(-1) * loop_delta_scale  # [T, num_heads, 1]
+        # Branchless per-head scaling right before o_proj (100% CUDA-graph-safe)
+        if static_head_scale is not None:
+            eff_scale = static_head_scale  # [1, num_heads, 1]
+        else:
+            assert loop_gate_p is not None and loop_delta_scale is not None
+            eff_scale = 1.0 + loop_gate_p.unsqueeze(-1) * loop_delta_scale  # [T, num_heads, 1]
         attn_output = (
             attn_output.view(num_tokens, self.cfg.num_heads, self.head_dim)
             * eff_scale.to(attn_output.dtype)
@@ -126,9 +132,10 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
 
         self._mlh_has_f2 = layer_idx in f2_layers
         self._mlh_has_f1 = layer_idx in f1_layers
+        self._mlh_has_static = layer_idx in static_layers
         self._mlh_has_f1_gate = False
 
-        if not self._mlh_has_f2 and not self._mlh_has_f1:
+        if not self._mlh_has_f2 and not self._mlh_has_f1 and not self._mlh_has_static:
             return
 
         # vLLM instantiates GrugMoeDecoderLayer directly on the worker's CUDA device and never
@@ -138,6 +145,9 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
 
         def _reg(name: str, arr: Any) -> None:
             self.register_buffer(name, torch.as_tensor(arr, dtype=torch.float32, device=dev), persistent=False)
+
+        if self._mlh_has_static:
+            _reg("_mlh_static_scale", arrays[f"static_L{layer_idx}_scale"])
 
         if self._mlh_has_f2:
             pfx = f"f2_L{layer_idx}_"
@@ -165,15 +175,18 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         positions: torch.Tensor,
         hidden_states: torch.Tensor,
     ) -> torch.Tensor:
-        if not self._mlh_has_f2 and not self._mlh_has_f1:
+        if not self._mlh_has_f2 and not self._mlh_has_f1 and not self._mlh_has_static:
             return orig_layer_forward(self, positions, hidden_states)
 
-        if self._mlh_has_f2:
-            # Evaluate linear onset probe on incoming residual stream (layer L-1 output)
-            logit = F.linear(hidden_states.float(), self._mlh_f2_w, self._mlh_f2_b)  # [T, 1]
-            gate_p = torch.sigmoid(logit * self._mlh_f2_sharp)  # [T, 1] float32 in [0, 1]
+        if self._mlh_has_f2 or self._mlh_has_static:
             attn_in = self.attn_gated_norm(self.input_layernorm(hidden_states))
-            attn_out = self.self_attn(positions, attn_in, loop_gate_p=gate_p, loop_delta_scale=self._mlh_f2_delta)
+            if self._mlh_has_static:
+                attn_out = self.self_attn(positions, attn_in, static_head_scale=self._mlh_static_scale)
+            else:
+                # Evaluate linear onset probe on incoming residual stream (layer L-1 output)
+                logit = F.linear(hidden_states.float(), self._mlh_f2_w, self._mlh_f2_b)  # [T, 1]
+                gate_p = torch.sigmoid(logit * self._mlh_f2_sharp)  # [T, 1] float32 in [0, 1]
+                attn_out = self.self_attn(positions, attn_in, loop_gate_p=gate_p, loop_delta_scale=self._mlh_f2_delta)
             if self.sconv_attn is not None:
                 attn_out = self.sconv_attn(attn_out)
             hidden_states = hidden_states + attn_out
@@ -208,7 +221,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
     GrugMoeDecoderLayer.forward = patched_layer_forward
     print(
         f"[mochi_loop_hook] Activated {hook_name!r} on GrugMoeDecoderLayer "
-        f"(f2_layers={sorted(f2_layers)}, f1_layers={sorted(f1_layers)}, pid={os.getpid()})",
+        f"(static_layers={sorted(static_layers)}, f2_layers={sorted(f2_layers)}, f1_layers={sorted(f1_layers)}, pid={os.getpid()})",
         flush=True,
     )
 

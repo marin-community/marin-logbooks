@@ -1,0 +1,10 @@
+{
+  "arm0-heldout": {
+    "livecodebench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-arm0-heldout-s0-r2-livecodebench",
+    "pdbthink": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-arm0-heldout-s0-r2-pdbthink"
+  },
+  "armD-heldout": {
+    "livecodebench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-armD-heldout-s0-r2-livecodebench",
+    "pdbthink": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-armD-heldout-s0-r2-pdbthink"
+  }
+}
