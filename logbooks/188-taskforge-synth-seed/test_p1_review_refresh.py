@@ -5,6 +5,7 @@ from hashlib import sha256
 
 import pytest
 from p1_grader_probes import judge_review_probes
+from p1_quality import choice_verifier
 from p1_review_bundle_v2 import resource_text
 from p1_review_refresh import bound_controls, checked_judge_probes, reproducible_verifier, verify_presentation
 from p1_seed_tiers import source_tier
@@ -21,6 +22,7 @@ from taskcompendium.models import (
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.quality import QualityProfile
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
+from verifyit.modes.grade_mcq import grade_mcq_candidate
 from verifyit.spec import JudgeSpec, MathSpec, spec_from_table
 
 
@@ -89,6 +91,25 @@ def test_reviewer_rebuilds_exact_verifyit_spec_from_packet_settings(spec) -> Non
     grader = verifyit_package(spec).grader
     reproducible_verifier(summary, grader)
     assert spec_from_table({"mode": summary["checker"], **summary["settings"]}) == spec
+
+
+def test_legacy_choice_migration_preserves_the_reference_and_rejects_ambiguity() -> None:
+    prompt = "Which base occurs in RNA but not DNA?\nA. Thymine\nB. Cytosine\nC. Uracil\nD. Guanine"
+    task = TaskSpec(
+        id="rna-base",
+        source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content=prompt),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(JudgeSpec(references=("Uracil",), question=prompt)).grader,
+    )
+    spec = choice_verifier(task, "RNA uses uracil in place of thymine.\nAnswer: C")
+    assert spec is not None
+    assert grade_mcq_candidate(spec, "Uracil").reward == 1.0
+    assert grade_mcq_candidate(spec, "Answer: A").reward == 0.0
+    assert grade_mcq_candidate(spec, r"Either \boxed{A} or \boxed{C}").reward == 0.0
+    assert choice_verifier(task, r"Either \boxed{A} or \boxed{C}") is None
 
 
 def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> None:

@@ -7,7 +7,7 @@ import argparse
 
 from p1_quality import normalized_words
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
-from p1_specialized import admit
+from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 
 REQUESTS = {
@@ -42,8 +42,10 @@ def main():
     parser.add_argument("family", choices=tuple(REQUESTS))
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
+    parser.add_argument("--render-only", action="store_true")
     args = parser.parse_args()
-    admit(
+    writer = render_proposals if args.render_only else admit
+    writer(
         args.family,
         records(qualified_seed_rows(args.seed_manifest, args.family), args.family),
         REQUESTS[args.family],

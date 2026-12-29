@@ -8,7 +8,7 @@ import json
 
 from p1_seed_tiers import source_tier
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
-from p1_specialized import admit
+from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
 from taskforge.stages.quality_contract import canonical_proof_spec
@@ -66,8 +66,10 @@ def main():
     parser.add_argument("family", choices=tuple(AUTHOR_REQUESTS))
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
+    parser.add_argument("--render-only", action="store_true")
     args = parser.parse_args()
-    admit(
+    writer = render_proposals if args.render_only else admit
+    writer(
         args.family,
         records(qualified_seed_rows(args.seed_manifest, args.family), args.family),
         AUTHOR_REQUESTS[args.family],

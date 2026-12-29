@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 from families import ADVERSARY_BYPASS_FAMILIES
 from p0_driver import drive, setup_pi
 from p1_decon import read, write
-from p1_quality import VERIFYIT_MODES, quality_profile, require_judge_commitment
+from p1_quality import VERIFYIT_MODES, choice_verifier, quality_profile, require_judge_commitment
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
 from taskcompendium.models import (
@@ -123,6 +123,10 @@ def migrate(submission: Submission, family: str) -> tuple[TaskSpec, str]:
             return TaskSpec.model_validate_json(strict.model_dump_json()), "migrated"
     elif not grader_contract_findings(task, profile, verifyit_modes=VERIFYIT_MODES[family]):
         return task, "retained"
+    elif family == "simpleqa-verified" and reference and uses_script(task):
+        grader = verifyit_package(JudgeSpec(question=question, references=(reference,))).grader
+    elif family == "genomeqa" and uses_script(task) and (choice := choice_verifier(task, reference)) is not None:
+        grader = verifyit_package(choice).grader
     elif family == "imo-answerbench" and reference:
         scalar = scalar_reply(reference)
         spec = (
@@ -173,9 +177,7 @@ def probe_math(key: StoragePath, output: StoragePath) -> None:
         cases += 1
         correct = rf"\boxed{{{spec.expected}}}"
         wrong_value = next(
-            value
-            for value in ("0", "1", "-1")
-            if grade_candidate(spec, rf"\boxed{{{value}}}", {}).reward == 0.0
+            value for value in ("0", "1", "-1") if grade_candidate(spec, rf"\boxed{{{value}}}", {}).reward == 0.0
         )
         wrong = rf"\boxed{{{wrong_value}}}"
         group = "original" if isinstance(old_spec, MathSpec) else "migrated"
@@ -203,7 +205,13 @@ def probe_math(key: StoragePath, output: StoragePath) -> None:
 
 
 def prepare(
-    key: StoragePath, output: StoragePath, families: frozenset[str], phase: str, *, commitment_only: bool = False
+    key: StoragePath,
+    output: StoragePath,
+    families: frozenset[str],
+    phase: str,
+    *,
+    commitment_only: bool = False,
+    script_only: bool = False,
 ) -> dict:
     cohorts = defaultdict(list)
     counts = Counter()
@@ -223,7 +231,8 @@ def prepare(
         if submission is None or submission.digest != row["final_digest"]:
             raise ValueError("The V3 validation index changed")
         task = submission.task
-        if commitment_only and (not isinstance(task.grader, VerifyitGrader) or task.grader.mode != Mode.JUDGE):
+        is_judge = isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE
+        if (commitment_only and not is_judge) or (script_only and not uses_script(task)):
             unchanged.append(row)
             counts[family, "unmodified"] += 1
             continue
@@ -259,7 +268,7 @@ def prepare(
         "graders_by_family": {f"{family}/{state}": n for (family, state), n in counts.items()},
     }
     write(output / "reexport-receipt.json", {**receipt, "sources": sources})
-    if commitment_only:
+    if commitment_only or script_only:
         write(output / "unmodified-index.json", unchanged)
     print("P1_R1_VERIFYIT_MIGRATION", receipt, flush=True)
     return cohorts
@@ -275,7 +284,9 @@ def main() -> None:
     parser.add_argument("--probe-math", action="store_true")
     parser.add_argument("--phase", choices=("chat", "agentic"), default="chat")
     parser.add_argument("--families", choices=sorted(VERIFYIT_MODES), nargs="+")
-    parser.add_argument("--commitment-only", action="store_true", help="Replay only JudgeSpecs in an accepted index")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--commitment-only", action="store_true", help="Replay only JudgeSpecs in an accepted index")
+    scope.add_argument("--script-only", action="store_true", help="Migrate only script graders in an accepted index")
     parser.add_argument("--wave", default="r1-verifyit-replay-v1")
     args = parser.parse_args()
     if args.probe_math:
@@ -285,14 +296,21 @@ def main() -> None:
         inventory(args.key, args.output)
         return
     allowed = AGENTIC if args.phase == "agentic" else REPLAY_FAMILIES - AGENTIC
-    if args.commitment_only and args.phase == "chat":
+    if (args.commitment_only or args.script_only) and args.phase == "chat":
         allowed = frozenset(VERIFYIT_MODES) - AGENTIC
         if not args.families:
-            parser.error("Select the families in the JudgeSpec replay index")
+            parser.error("Select the families in the accepted replay index")
     families = frozenset(args.families) if args.families else allowed
     if not families <= allowed:
         parser.error("Selected families must be in the requested phase")
-    cohorts = prepare(args.key, args.output, families, args.phase, commitment_only=args.commitment_only)
+    cohorts = prepare(
+        args.key,
+        args.output,
+        families,
+        args.phase,
+        commitment_only=args.commitment_only,
+        script_only=args.script_only,
+    )
     if args.prepare_only:
         return
     os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"

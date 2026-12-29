@@ -8,7 +8,7 @@ import json
 from collections.abc import Iterator
 
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
-from p1_specialized import admit
+from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 
 FAMILY = "arc-agi-2"
@@ -68,9 +68,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
+    parser.add_argument("--render-only", action="store_true")
     args = parser.parse_args()
     rows = qualified_seed_rows(args.seed_manifest, FAMILY)
-    admit(FAMILY, records(rows), INSTRUCTIONS, output=args.output)
+    writer = render_proposals if args.render_only else admit
+    writer(FAMILY, records(rows), INSTRUCTIONS, output=args.output)
 
 
 if __name__ == "__main__":

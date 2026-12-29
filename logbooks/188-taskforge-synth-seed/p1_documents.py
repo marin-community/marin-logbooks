@@ -8,7 +8,7 @@ import json
 from hashlib import sha256
 
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
-from p1_specialized import admit
+from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 
 DOCUMENT_INSTRUCTIONS = {
@@ -90,6 +90,7 @@ def main():
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--sealed-source-screen", type=StoragePath)
+    parser.add_argument("--render-only", action="store_true")
     args = parser.parse_args()
     rows = qualified_seed_rows(args.seed_manifest, args.family)
     if args.family == "longbench-v2" and any(row["token_count"] < 32_768 for row in rows):
@@ -109,6 +110,11 @@ def main():
             )
         )
         print("P1_SPECIALIZED_REUSED_SOURCE_SCREEN", args.family, len(rows), len(screened), checksum, flush=True)
+    if args.render_only:
+        render_proposals(
+            args.family, document_records(rows, args.family), DOCUMENT_INSTRUCTIONS[args.family], output=args.output
+        )
+        return
     admit(
         args.family,
         document_records(rows, args.family),

@@ -6,11 +6,12 @@
 from collections.abc import Sequence
 from random import Random
 
-from taskcompendium.models import TaskSpec, VerifyitGrader
+from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader
 from taskforge.model.quality import QualityFinding, QualityProfile
-from taskforge.stages.quality import read_choices, visible_checks, visible_text
+from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visible_text
 from taskforge.stages.quality import words as normalized_words
-from verifyit.spec import Mode
+from verifyit.modes.grade_mcq import extract_final_choice
+from verifyit.spec import McqExtraction, McqSpec, Mode
 
 DOCUMENT_ONLY = frozenset({"facts-grounding-v2", "longbench-v2"})
 MIN_RESTATEMENT_WORDS = 7
@@ -115,6 +116,29 @@ def verifier_instructions(family: str) -> str:
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
     return instructions
+
+
+def choice_verifier(task: TaskSpec, reference: str) -> McqSpec | None:
+    """Recover a legacy four-option grader from its visible options and accepted reference."""
+    question = next(
+        (
+            event.content
+            for event in reversed(task.context.events)
+            if isinstance(event, TextMessage) and event.role == "user"
+        ),
+        "",
+    )
+    options = tuple((first or second, text.strip()) for first, second, text in CHOICES.findall(question))
+    labels = tuple(letter for letter, _ in options)
+    if labels != tuple("ABCD"):
+        return None
+    texts = tuple(text for _, text in options)
+    key = extract_final_choice(reference, labels, texts)
+    return (
+        McqSpec(expected=key, options=len(labels), option_texts=texts, extraction=McqExtraction.FINAL_CHOICE)
+        if key is not None
+        else None
+    )
 
 
 def require_judge_commitment(task: TaskSpec, family: str) -> TaskSpec:
