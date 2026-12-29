@@ -1044,3 +1044,11 @@ Test whether native reasoning and answer boundaries improve completion while ret
 Use one pass, nine updates, batch size 32 and peak learning rate 2e-6. Use the existing unpacked assistant-only recipe on four preemptible Reno nodes at batch priority. The input SHA-256 is `c4e50163212bd5732f046d1b74657f69361b05ce6271f2a6d15c2e18c22b353f`. The dry run, lint, type checks and 42 tests passed. All 288 distinct training conversations contained one user turn and one assistant turn. The longest rendered example had 1,124 tokens. The supervised spans contained exactly 42,569 tokens in total.
 
 Require coordinator and all four trainers to succeed, nine finite steps and a verified step-8 export. Compare against the release on the unchanged practice panel. Require at least 244 correct of 256, at most 40,700 generated and 30,704 reasoning tokens and complete accounting before advancing. The release decision still requires the full matched 23-task comparison.
+
+### 2026-12-29 The fit on short release replies passed export checks
+
+Reno preempted the first attempt during the native checkpoint save and the next during setup. Iris rescheduled the same job. The coordinator and all four workers succeeded. The final execution recorded nine finite training losses from 0.647385 to 0.481858. Its metrics were separated by execution ID from the first attempt. All four workers finished saving before the shutdown connection warnings.
+
+The step-8 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `76ab182e7f5ddda5211a027b2a948903ff4ffb55c78fda1f64f35927f06da929`.
+
+Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Use job name `ih172-release28-practice-examplefit-e433717881`. The preview verified 256 distinct requests, the pinned evaluation source, the release tokenizer revision and generation settings. The 256 saved release replies and 256 math-only replies matched their receipts. Use the release for the accuracy and token thresholds above. Compare malformed replies and the cost of algebra replies over 512 tokens with the math-only fit as secondary diagnostics. The practice panel contains no demonstrations.
