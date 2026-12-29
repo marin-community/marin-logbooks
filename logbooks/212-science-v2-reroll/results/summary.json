@@ -1,0 +1,132 @@
+{
+  "automatic_checks": {
+    "looping": {
+      "original": {
+        "rows": 92,
+        "median_tokens": 36736,
+        "longest_tokens": 108586,
+        "recheck_screen": 92,
+        "loopdetect": 0,
+        "hit_token_cap": 0,
+        "empty_final": 0,
+        "mentions_oververbosity": 0
+      },
+      "deepseek": {
+        "rows": 92,
+        "median_tokens": 25964,
+        "longest_tokens": 67124,
+        "recheck_screen": 91,
+        "loopdetect": 1,
+        "hit_token_cap": 1,
+        "empty_final": 0,
+        "mentions_oververbosity": 85
+      },
+      "kimi": {
+        "rows": 12,
+        "median_tokens": 12114,
+        "longest_tokens": 65893,
+        "recheck_screen": 4,
+        "loopdetect": 6,
+        "hit_token_cap": 3,
+        "empty_final": 3,
+        "mentions_oververbosity": 0
+      },
+      "muse": {
+        "rows": 92,
+        "median_tokens": 15692,
+        "longest_tokens": 66521,
+        "recheck_screen": 77,
+        "loopdetect": 2,
+        "hit_token_cap": 2,
+        "empty_final": 2,
+        "mentions_oververbosity": 0
+      }
+    },
+    "control": {
+      "original": {
+        "rows": 20,
+        "median_tokens": 912,
+        "longest_tokens": 2512,
+        "recheck_screen": 0,
+        "loopdetect": 0,
+        "hit_token_cap": 0,
+        "empty_final": 0,
+        "mentions_oververbosity": 0
+      },
+      "deepseek": {
+        "rows": 20,
+        "median_tokens": 3025,
+        "longest_tokens": 18627,
+        "recheck_screen": 10,
+        "loopdetect": 0,
+        "hit_token_cap": 0,
+        "empty_final": 0,
+        "mentions_oververbosity": 14
+      },
+      "muse": {
+        "rows": 20,
+        "median_tokens": 2584,
+        "longest_tokens": 6513,
+        "recheck_screen": 1,
+        "loopdetect": 0,
+        "hit_token_cap": 0,
+        "empty_final": 0,
+        "mentions_oververbosity": 0
+      }
+    }
+  },
+  "hand_read": {
+    "deepseek": {
+      "pairs_read": 32,
+      "original_loops_heavily": 32,
+      "new_loops_heavily": 27,
+      "reader_would_train_on_new": 6,
+      "reader_would_train_on_new_without_oververbosity": 2,
+      "new_wrong_or_likely_wrong": 2,
+      "original_wrong_or_likely_wrong": 6,
+      "new_wrong_where_original_was_not": 2,
+      "new_is_shorter": 26,
+      "new_is_shorter_but_loops_heavily": 21,
+      "passed_recheck_screen_but_loops_heavily": 0
+    },
+    "kimi": {
+      "pairs_read": 12,
+      "original_loops_heavily": 12,
+      "new_loops_heavily": 12,
+      "reader_would_train_on_new": 0,
+      "reader_would_train_on_new_without_oververbosity": 0,
+      "new_wrong_or_likely_wrong": 6,
+      "original_wrong_or_likely_wrong": 2,
+      "new_wrong_where_original_was_not": 5,
+      "new_is_shorter": 9,
+      "new_is_shorter_but_loops_heavily": 9,
+      "passed_recheck_screen_but_loops_heavily": 8
+    },
+    "muse": {
+      "pairs_read": 30,
+      "original_loops_heavily": 30,
+      "new_loops_heavily": 27,
+      "reader_would_train_on_new": 1,
+      "reader_would_train_on_new_without_oververbosity": 1,
+      "new_wrong_or_likely_wrong": 11,
+      "original_wrong_or_likely_wrong": 3,
+      "new_wrong_where_original_was_not": 11,
+      "new_is_shorter": 26,
+      "new_is_shorter_but_loops_heavily": 23,
+      "passed_recheck_screen_but_loops_heavily": 5
+    },
+    "total": {
+      "pairs_read": 74,
+      "original_loops_heavily": 74,
+      "new_loops_heavily": 66,
+      "reader_would_train_on_new": 7,
+      "reader_would_train_on_new_without_oververbosity": 3,
+      "new_wrong_or_likely_wrong": 19,
+      "original_wrong_or_likely_wrong": 11,
+      "new_wrong_where_original_was_not": 18,
+      "new_is_shorter": 61,
+      "new_is_shorter_but_loops_heavily": 53,
+      "passed_recheck_screen_but_loops_heavily": 13
+    }
+  }
+}
