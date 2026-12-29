@@ -317,3 +317,138 @@ uv run --no-sync python "$src/disagreements.py" ../run "$v" --cases {19..35}
 ## Decision
 
 Retain C and D. Test both beside unedited SFT2 with the same total decoding budget and a reserved final-answer allowance, on new questions and seeds. The paired score and cap changes support that test. The larger GLM sample removes the weighting reversal in the point estimates. Neither new judge met a sufficient standard to replace GLM. A complete original-protocol GPQA comparison is still short 340 valid verdicts for 0 and D, including 332 passes, and 171 for C. A genuinely blind rerun of GLM would require scoring all 720 with the verifier removed. Keep that series separate from the original labels. The other families received full mechanical checks and a reanalysis of the saved GLM sample. Further full semantic judging should use a protocol that first passes a blinded calibration on finished answers.
+
+## Follow-up on measurement and length
+
+### 2026-12-29 15:49 UTC · What the two judges disputed
+
+I reopened the three BF16 archives and matched the saved GLM verdicts and the second Qwen protocol by response. Checksums matched the [previous audit](https://github.com/marin-community/marin-logbooks/issues/208#issuecomment-8190718325). GLM returned 209 valid GPQA labels. One length-limited C attempt was invalid. A positive call here means either strict repetition or rambling. Qwen’s productive checks count as clear.
+
+| Same responses | Both flag | GLM only | Qwen only | Both clear | Disagree |
+|---|---:|---:|---:|---:|---:|
+| Length stop | 95 | 0 | 0 | 0 | 0/95 |
+| Finished, wrong | 13 | 3 | 13 | 23 | 16/52 |
+| Finished, right | 4 | 0 | 7 | 51 | 7/62 |
+| Total | 112 | 3 | 20 | 74 | 23/209 |
+
+All 23 binary disputes were rambling versus clear. Separately, 38 of the 95 length stops changed subtype. GLM called 35 strict that Qwen called rambling and three went the other way. These 38 were all among the 88 exact-repeat hits in the shared sample. Both judges flagged all 88. Qwen called 48 of the 88 strict. Use the [period detector](https://github.com/marin-community/marin-logbooks/blob/168835b56f29fa4a8f1e51f12d88d8c8399a5d79/logbooks/198-mochi-loop-interp/scripts/loop_onset.py#L92-L179) and stop reason to check collapse independently. Some other tasks require legitimate repetition.
+
+The 114 finished responses span 51 questions. Twelve account for all 23 disputes, with counts 4, 3, 3, 3, 2, 2 and six singletons. Disagreement grew from 2/29 below 2,048 tokens to 6/46 at 2,048–8,191 and 15/39 at 8,192 or above. Qwen dropped the middle on 13 finished responses, nine disputed. Fourteen more disputes occurred in the 101 it kept whole. Length, difficulty and truncation vary together. The sample includes every finished failure but a small fraction of passes, so 23/209 is specific to this sample.
+
+[GLM](https://github.com/marin-community/marin-logbooks/blob/b93950691c7ab565b737cfb620ca0d39225e5cda/logbooks/203-mochi-loop-v2/scripts/r9_judge.py#L134-L149) could see grading metadata, including the score and key. The [second stage](https://github.com/marin-community/marin-logbooks/blob/b93950691c7ab565b737cfb620ca0d39225e5cda/logbooks/203-mochi-loop-v2/scripts/r9_judge.py#L275-L325) could assign a subtype but could not clear a first-stage flag. On these 209 rows, the first-stage binary calls equal the final ones. [Qwen](evidence.py) saw no grading metadata, used a shorter window and answered a different prompt. Its short observation was discarded. A disagreement cannot tell us which difference caused it. [R9+G1’s examples](https://github.com/marin-community/marin/blob/a9b155a824d9ca51c035233256e2f77fb5c3c422/vendor/skyrl/skyrl-train/skyrl_train/rollouts/loop_judge_rubric.md#L99-L122) distinguish useful verification from repeated re-derivation. [Prior validation](https://github.com/marin-community/marin-logbooks/issues/103#issuecomment-7342581001) covers a different sample of tasks.
+
+### 2026-12-29 15:50 UTC · Where the extra tokens went
+
+I joined the [newer MXFP8 + DSpark comparison](https://github.com/marin-community/marin-logbooks/issues/203#issuecomment-8190680428) and reproduced all five published token totals. Within each pair, prompts match at every question and trial ID. All 240 prompts on the overlapping questions match across stacks. The BF16 experiment used the first 80 questions. The newer run used all 198. Keep the two stacks separate. These are reanalyses of archived generations at Mochi SFT2 step 404731.
+
+For each pair of arms, count tokens only on attempts both answered correctly. Compute 100 × (edited total / original total − 1). Resample whole questions 20,000 times with NumPy seed 20261229. Keep all three attempts, both models and each trial’s inclusion together. Report percentile intervals. These describe variation over the empirical question mix. They omit training and additional sampling-seed variation. The overlapping rows below reuse observations. The split is exploratory and the first 80 questions were not a random sample.
+
+| D against original | Shared successes | Original tokens | D tokens | Change [95% interval] | Median paired change (tokens) |
+|---|---:|---:|---:|---:|---:|
+| BF16, first 80 | 168 | 627,808 | 709,814 | +13.1% [−6.1, +36.4] | −20.5 |
+| MXFP8, first 80 | 173 | 699,351 | 910,868 | +30.2% [+12.8, +48.0] | +118 |
+| MXFP8, other 118 | 244 | 1,033,904 | 1,001,258 | −3.2% [−19.2, +14.7] | −11.5 |
+| MXFP8, all 198 | 417 | 1,733,255 | 1,912,126 | +10.3% [−2.7, +23.8] | +37 |
+
+**The increase is in reasoning.** Retokenizing the separate fields gives 840 final-answer tokens for each model and 626,463 → 708,469 reasoning tokens on the BF16 shared successes. The reasoning difference equals the 82,006 extra logged tokens. Formatting and boundaries account for up to four residual tokens per response. On MXFP8 the final fields total 2,085 tokens each and reasoning accounts for 178,868 of the 178,871 extra tokens. The archives lack native response ID sequences in the turn field. These are field estimates using the pinned tokenizer.
+
+**The mean and typical attempt tell different stories.** Of 168 BF16 pairs, D ran longer on 78, shorter on 88 and tied on two. The mean difference was +488 tokens [−239, +1,296]. The three largest increases were +26,958, +22,899 and +21,740. Large reductions offset part of that, including −17,461 and −17,112. Dropping any one question leaves +7.1% to +16.9%. Counting only the first 4,096 tokens per answer leaves 8,000 of 82,006 extra tokens. Above that boundary the net is 74,006. A real cap could remove correct answers. Of all 240 attempts, 129 original and 125 D successes finished by 4,096 tokens, 152 and 151 by 8,192, 164 and 177 by 16,384, and 174 and 199 overall.
+
+Where both answers had a broad early choice marker (162 pairs), 24,110 of 94,743 extra tokens came after it. Where both had a boxed choice in reasoning (144 pairs), 1,782 of 58,959 came after it. A choice marker can mention a hypothetical answer. To test an early stop, close reasoning at the marker and have the model generate a final answer. Grade it against the uninterrupted answer.
+
+**Which heads?** On the same 164 trials all three arms passed, total tokens were 554,463 for 0, 680,949 for C and 619,508 for D. The three strengthened heads shared by C and D warrant the first ablation. The selected set does not identify an individual head’s effect. On 49 questions both 0 and D answered correctly on all three attempts, BF16 length rose 26.9% [3.0, 53.5]. Applying this filter separately to all 198 MXFP8 questions selected 119. Length there rose 5.5% [−10.9, 22.8].
+
+The net BF16 cost increase over shared successes stays positive (+13,487 to +201,468 tokens) across all ways of pairing attempts within each question, with 165–170 shared successes. On MXFP8 it ranges from −66,191 to +406,584. These are extrema, not confidence intervals. The total bill includes failures. On BF16 the cost per correct answer including failures fell from 42,537 to 24,585 tokens. On MXFP8 it fell from 38,542 to 27,001.
+
+### 2026-12-29 15:52 UTC · Read earlier and later passages together
+
+I reviewed all 23 binary disputes in a shuffled panel with six finished agreements of each kind. Each control was the nearest remaining log-length match in its group to a randomly selected dispute. The display hid the model arm, expected answer, grade and both decisions. I had already seen aggregate results and some prior excerpts. This is one analyst’s reading of selected passages, without independent human labels. A local restart and a useful solution can coexist.
+
+[verdicts.py](verdicts.py) shows the opening, interior, end and two similar distant passages. [revisits.py](revisits.py) searches for three nonoverlapping 40-word windows, starting every 10 words, maximizing their count of shared distinct lowercased three-word phrases after discarding any phrase in the prompt. I added this second view after the first left the distinction between one check and repeated restarts unclear. No dispute had three exact 64-word copies. With a threshold of 12 shared phrases, the softer screen retrieved 21/23 disputes, 17/17 jointly flagged completions and **20/74 jointly clear completions**. At 16 the numbers are 17, 17 and 14. It can retrieve repeated setup, paraphrased prompts and useful checks. Use it to find comparable passages.
+
+I marked evidence of a local cycle (L) if the same settled subresult or rejected idea resurfaced repeatedly without a visible change. Progress (P) required a changed premise, operation or constraint. Uncertain (U) covered missing context or a mixture of work and repetition.
+
+| Finished responses | Cycle in view | Progress in view | Uncertain |
+|---|---:|---:|---:|
+| Qwen only | 14 | 2 | 4 |
+| GLM only | 0 | 0 | 3 |
+| Both flag, controls | 6 | 0 | 0 |
+| Both clear, controls | 4 | 1 | 1 |
+
+On one disputed pass, the model tested whether a shift could explain the discrepancy between its calculation and the observation, checked that explanation against distance and then returned to the original comparison. On another, it repeatedly proposed the same symmetry plane and reopened the same alternative. Both were Qwen-only flags. **Even the clear controls contain repeated steps.** A reviewer seeing three passages chosen to maximize overlap can overcall a local cycle. These judgments cannot establish either judge’s error rate.
+
+### 2026-12-29 15:53 UTC · Can better detection change the conclusion?
+
+I applied each flagging rule to the same 209 valid rows. In each arm, weight each stratum’s flag rate by its full share of the 240 trials. “Review” starts at GLM and changes only disputed calls with a definite L or P. The census row uses the second Qwen run on all 720 responses, including the one without a valid GLM verdict. This is sensitivity analysis. The Qwen protocol still fails the original calibration check.
+
+| GPQA estimated any loop | Original | C | D | D minus original |
+|---|---:|---:|---:|---:|
+| GLM | 28.54% | 18.37% | 18.64% | −9.91 pp |
+| Qwen, same rows and weights | 31.04% | 23.41% | 36.21% | +5.17 pp |
+| Review of disputes, uncertain keeps GLM | 30.21% | 24.25% | 25.19% | −5.02 pp |
+| Require both flags | 28.54% | 17.54% | 18.22% | −10.32 pp |
+| Accept either flag | 31.04% | 24.25% | 36.62% | +5.58 pp |
+| Qwen census | 35.42% | 30.00% | 29.17% | −6.25 pp |
+
+Six Qwen-only flags among 29 D passes account for 17.16 points of the change on D. Each represents 199/29 passes, worth 2.86 points of the overall GPQA rate. Four such changes alone reverse the 9.91-point advantage, holding everything else fixed. An original pass would carry 6.04 points. There was no disagreement on the 12 sampled original passes. Of the six disputed D passes, four were common successes and two recoveries. The masked review found two cycles and one productive check on the common successes. Both recoveries and one common success were uncertain.
+
+The estimated number of **correct, unflagged answers per 100 attempts** (0 → D) goes 66.46 → 77.20 under GLM, 66.46 → 60.04 with Qwen on the same sample and 62.08 → 67.08 on all Qwen calls. For the latter, Qwen flagged 25/174 and 38/199 passes. The full Qwen counts are 85 → 70 flags overall, with 50 → 26 at the limit and 35 → 44 on completions. D finishes 24 extra attempts. Comparing the completed counts alone changes who is included.
+
+**Sampling alone can reverse the comparison.** Under the fixed Qwen calls, every cap is flagged and every finished wrong answer was sampled on 0 and D. Only the pass counts vary. I enumerated independent hypergeometric draws of 12 from 174 and 29 from 199. Weighting as above, D looks worse in 21.82% of draws and at least as unfavorable as the observed +5.17 points in 12.39%. This assumes independent uniform sampling within each group. They say nothing about which calls are true.
+
+**Worst case for this set of disagreements.** Allow each of the 23 calls either label. The GPQA D minus original estimate spans −12.82 to +8.08 points. Even comparing D’s upper endpoint with the original’s lower endpoint leaves D 6.05 points lower across the four equally weighted benchmarks and 3.48 lower with equal attempt weights, holding other benchmarks and agreed calls fixed. This sensitivity range excludes shared mistakes, sampling uncertainty and judge changes elsewhere. The [earlier simultaneous bounds](https://github.com/marin-community/marin-logbooks/blob/02011389aca53842400693bc8e3679722a935b8e/logbooks/208-gpqa-loop-audit/notebook.md#L121) address a different source of uncertainty.
+
+**How this connects to length.** GLM judged the D response in 23 of the 168 common successes. Four disputed D responses in that sample account for 9,985 net extra tokens out of 82,006. The other 145 D responses lack GLM labels. The 12-phrase screen covered all 168 pairs. The 43 pairs with a match on either side account for 71,609 extra tokens. Longer responses have more chances to match. Among these 168 pairs, 34 original and 36 D responses met the screen. Truncating both reasoning fields to the shorter word count in each pair for this measurement gives 29 and 23. Textual overlap alone cannot identify why D ran longer.
+
+### 2026-12-29 15:54 UTC · Change the selection rule and test the boundary
+
+**Select on separate attempts.** For each trial index in turn, keep a question if the original passed the other two attempts. Measure both models on the remaining attempt regardless of the outcome. Keep the three folds together by question for bootstrap resampling. This defines a set of historically easier problems without conditioning on the evaluated pair’s success. It reuses the archive, with no claim of independent seeds or a fresh test set.
+
+| Serving stack | Attempts (questions) | Correct 0 → D | Length stops 0 → D | Tokens 0 → D | Change [95% interval] |
+|---|---:|---:|---:|---:|---:|
+| BF16 | 161 (57) | 156 → 157 | 4 → 3 | 949,514 → 929,184 | −2.1% [−50.2, +87.3] |
+| MXFP8 + DSpark | 399 (149) | 375 → 387 | 17 → 6 | 3,619,814 → 2,310,675 | −36.2% [−55.7, −8.7] |
+
+A few runs to the limit can dominate total cost even on historically easy questions. The 13.1% figure describes one selected population. For a serving decision, measure all attempts on a frozen prompt set and charge the whole budget including failed continuations.
+
+**Check the actual token used to finish reasoning.** The [Grug parser](https://github.com/marin-community/vllm/blob/47a8e415bff17b9376f02d9b92edcc67e962eaee/vllm/reasoning/grug_reasoning_parser.py#L28-L51) uses `<|end_think|>`. The SFT2 tokenizer encodes it as 128003. The [reserve helper](https://github.com/marin-community/marin-logbooks/blob/3b912e7acb34ab62d92aaa41d2cc00ed93e40063/logbooks/203-mochi-loop-v2/scripts/run_custom_suite.py#L56) [inserts a literal closing tag](https://github.com/marin-community/marin-logbooks/blob/3b912e7acb34ab62d92aaa41d2cc00ed93e40063/logbooks/203-mochi-loop-v2/scripts/run_custom_suite.py#L210-L228). A local template check using a synthetic assistant turn found one native close for structured reasoning and one for a native-token prefix. The reserve-style literal prefix contained zero. Standalone `</think>` encodes as 524, 27963, 29.
+
+The [old probe check](https://github.com/marin-community/marin-logbooks/blob/168835b56f29fa4a8f1e51f12d88d8c8399a5d79/logbooks/198-mochi-loop-interp/scripts/step3_probe_think_check.py#L54-L87) searches for any of those three component IDs. In a stress test using the [fallback reconstruction](https://github.com/marin-community/marin-logbooks/blob/168835b56f29fa4a8f1e51f12d88d8c8399a5d79/logbooks/198-mochi-loop-interp/scripts/step1_build_trace_set.py#L165-L183) on the 616 completed BF16 GPQA responses, the first hit preceded the inserted boundary on 12/190 original, 18/212 C and 19/214 D responses. With a trailing newline even the exact three-ID sequence at the inserted marker matched 0/616 because tokenization depends on context. This checks a measurement method on this archive. It does not measure the error on #198’s original probe dataset or a running server. The original grade, length and paired results do not depend on that search.
+
+Before interpreting any closure experiment, require a server round trip that captures native IDs, checks the parser’s reasoning and final fields, and verifies the grade independently. Use [#203’s loop collection](https://github.com/marin-community/marin-logbooks/issues/203#issuecomment-8191220421) to find examples with native IDs. Keep the synthetic delimiter check separate from a model result.
+
+### Reproduce the follow-up
+
+Use the [earlier setup](https://github.com/marin-community/marin-logbooks/blob/02011389aca53842400693bc8e3679722a935b8e/logbooks/208-gpqa-loop-audit/notebook.md#L169-L189) and the five sealed snapshots. For the first three use the original BF16 GPQA IDs. Place the [full-suite GPQA stores](https://github.com/marin-community/marin-logbooks/blob/5170577ad9ff9b989533c1be50f87f944db9e608/logbooks/203-loop-regress/evidence/mxfp8_23fam_pass2.json#L195-L234) under `../checks/mx0/results` (commit `1a557e93fca34f96bd385ed4f8e939b6`) and `../checks/mxD/results` (`1ac270ca09084a109686e549180da626`). Place the BF16 arm directories alongside them under `../checks`. The local copies preserved commit IDs. I checked sizes and available shard SHA-256 values against each manifest. Python 3.12.3, Transformers 5.12.1, SciPy 1.17.0 and NumPy 2.3.5 on CPU. The template SHA-256 was `6f55d2ce5974bbcc5d1636c564cddddc945465edecc56e3a391486268af4d930`.
+
+The scripts require the original private data and the earlier Qwen labels. Regenerating labels after the temporary job archive expires may yield different results. The recorded review string belongs only to the original panel in its original order. Verify the Qwen and GLM checksums above first. Keep the rendered excerpts and intermediate files private.
+
+- [Length analysis](https://github.com/marin-community/marin-logbooks/blob/c4b2cc901807eaf4db2bc9db6017b1ae59ba52f6/logbooks/208-gpqa-loop-audit/lengths.py) and [judge comparison](https://github.com/marin-community/marin-logbooks/blob/c4b2cc901807eaf4db2bc9db6017b1ae59ba52f6/logbooks/208-gpqa-loop-audit/verdicts.py) at `c4b2cc901807`.
+- [Repeated passages](https://github.com/marin-community/marin-logbooks/blob/e2ba8f543b31551bbdf0e3444259277589ad065c/logbooks/208-gpqa-loop-audit/revisits.py) at `e2ba8f543b31`.
+- [Sampling, equal lengths and template](https://github.com/marin-community/marin-logbooks/blob/0471a5c70c70fe847a562042af0f90293f56465a/logbooks/208-gpqa-loop-audit/sensitivity.py) at `0471a5c70c70`.
+- [Other-attempt selection and boundary check](https://github.com/marin-community/marin-logbooks/blob/6918d87928be13c207e7482490eb416fa1072531/logbooks/208-gpqa-loop-audit/held_out.py) at `6918d87928be`.
+
+```bash
+umask 077
+uv run --no-sync python "$src/lengths.py" ../checks ../tokenizer ../run
+uv run --no-sync python "$src/verdicts.py" ../run "$v" ../published.json
+for range in '1 8 220' '9 17 188' '18 26 196' '27 35 190' '10 10 520' '15 15 520' '27 27 520'
+do
+  read -r lo hi width <<< "$range"
+  uv run --no-sync python "$src/verdicts.py" ../run "$v" ../published.json --width "$width" --show $(seq "$lo" "$hi")
+done
+uv run --no-sync python "$src/revisits.py" ../run ../checks "$v" --show
+uv run --no-sync python "$src/revisits.py" ../run ../checks "$v"
+uv run --no-sync python "$src/verdicts.py" ../run "$v" ../published.json --review LLULLLLLUPUULLPLLUPLLLLLULLLLLULULL
+uv run --no-sync python "$src/sensitivity.py" ../run ../checks ../tokenizer "$v"
+uv run --no-sync python "$src/held_out.py" ../run ../tokenizer
+```
+
+### Experimental decision
+
+Keep both edits in the test. Treat each GPQA set above as development data. On the current SFT2 checkpoint, measure how the head scales change the chance of ending reasoning at the same prefix. Then generate a final answer from that point to learn whether stopping preserves useful corrections. All steps below are proposals.
+
+1. Extend [the paired logits sweep](https://github.com/marin-community/marin-logbooks/blob/e15ba6386b3cf8683e6b19d8196ff8d5254874a6/logbooks/203-loop-sae/scripts/causal_sweep_f1.py#L286-L333) with the change in log probability of the native reasoning close and the probability of the next token predicted by a known repetition period. For the latter, select positions from loop prefixes and distinguish escape from a switch to a new period or a single-token collapse. Capture untouched, C, D and suppression-only settings, the same-layer random control, and six versions of D with one scale reset to 1.0. Use native prefixes sampled from both 0 and D and compare all settings on each prefix, with source arm reported separately. Include a new independent calculation and a settled derivation returning to the same point. Select states without looking at the continuation’s score.
+2. Allocate 16 distinct development questions each to unfinished work, a supported candidate answer and a restart. Use the same prefix across 0 and D. Rebuild each model’s cache. Give each two seeds and three allowances for additional reasoning (0, 512 and 2,048 tokens), closing natively if needed. Accept earlier natural stops. Allow the same 64 final tokens per branch. The 576 continuations use at most 528,384 new tokens excluding any inserted boundaries and prefix replay. Compare correct-at-once, wrong-to-right, right-to-wrong, unparseable, repeat and length outcomes within each state. This screens mechanisms. It cannot certify a one-point regression limit.
+3. Test a fixed six-head edit. Search small steps between the [original and D scales](https://github.com/marin-community/marin-logbooks/blob/3b912e7acb34ab62d92aaa41d2cc00ed93e40063/logbooks/203-mochi-loop-v2/scripts/build_static_hooks.py#L28-L50), for example 0%, 50% or 100% of each change, first varying one head at a time. Retain candidates that reduce the repeated token’s probability at onset with the smallest possible change in the closing probability and next-token distribution on productive work. Test the best combinations with actual generation. Compare to [the conditional hook](https://github.com/marin-community/marin-logbooks/blob/3b912e7acb34ab62d92aaa41d2cc00ed93e40063/lib/marin/src/marin/inference/mochi_loop_hook.py#L105-L117) and [the sustained trigger measured offline](https://github.com/marin-community/marin-logbooks/blob/3b912e7acb34ab62d92aaa41d2cc00ed93e40063/logbooks/203-mochi-loop-v2/notebook.md#L181-L187). Include a time-matched sham. If delay has little value in a separable group, try a small close-logit increase only for that group, with a gate learned from non-evaluation examples of a second revisit without progress. Exclude genuine corrections and required copying. Compare against a fixed answer reserve at equal total budget.
+4. Freeze the intervention and evaluate every attempt on new scientific questions and seeds. Report quality at several fixed budgets, total tokens and latency per correct answer, exact runaways, adjudicated restarts, and lost corrections. Require fewer runaways than 0 and lower cost than D at matched quality, with [the existing copy, scientific accuracy and overhead limits](https://github.com/marin-community/marin-logbooks/blob/3b912e7acb34ab62d92aaa41d2cc00ed93e40063/logbooks/203-mochi-loop-v2/notebook.md#L145-L150). Check novel single-token collapses early, given [the stronger edits’ failures](https://github.com/marin-community/marin-logbooks/issues/203#issuecomment-8190680428). A lower mean length alone cannot pass the screen.
