@@ -1,0 +1,67 @@
+{
+  "name": "deep_0CD_heldout",
+  "out_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/deep_0CD_heldout.json",
+  "tokenizer_s3": "s3://marin-us-east-08a/marin/models/mochi-sft2/ricardo-lean-repair-books/step-404731/hf",
+  "comparisons": [
+    {
+      "group": "core4_198",
+      "baseline_arm": "arm0-baseline",
+      "edited_arms": ["armC-brake-boost", "armD-pushpull-L46"],
+      "benchmarks": {
+        "genomeqa": {
+          "cap": 65536,
+          "runs": {
+            "arm0-baseline": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-genomeqa",
+            "armC-brake-boost": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-genomeqa",
+            "armD-pushpull-L46": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-genomeqa"
+          }
+        },
+        "arc-agi-2": {
+          "cap": 131072,
+          "runs": {
+            "arm0-baseline": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-arc-agi-2",
+            "armC-brake-boost": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-arc-agi-2",
+            "armD-pushpull-L46": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-arc-agi-2"
+          }
+        },
+        "ifbench": {
+          "cap": 131072,
+          "runs": {
+            "arm0-baseline": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-ifbench",
+            "armC-brake-boost": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-ifbench",
+            "armD-pushpull-L46": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-ifbench"
+          }
+        },
+        "gpqa-diamond": {
+          "cap": 131072,
+          "runs": {
+            "arm0-baseline": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-gpqa-diamond",
+            "armC-brake-boost": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-gpqa-diamond",
+            "armD-pushpull-L46": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-gpqa-diamond"
+          }
+        }
+      }
+    },
+    {
+      "group": "heldout_203",
+      "baseline_arm": "arm0-heldout",
+      "edited_arms": ["armD-heldout"],
+      "benchmarks": {
+        "livecodebench": {
+          "cap": 131072,
+          "runs": {
+            "arm0-heldout": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-arm0-heldout-s0-r2-livecodebench",
+            "armD-heldout": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-armD-heldout-s0-r2-livecodebench"
+          }
+        },
+        "pdbthink": {
+          "cap": 131072,
+          "runs": {
+            "arm0-heldout": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-arm0-heldout-s0-r2-pdbthink",
+            "armD-heldout": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-armD-heldout-s0-r2-pdbthink"
+          }
+        }
+      }
+    }
+  ]
+}
