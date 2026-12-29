@@ -1,0 +1,510 @@
+{
+  "elapsed_sec": 56.9,
+  "n_eval_items": 48,
+  "configs": {
+    "arm0_baseline": {
+      "clean_and_benign": {
+        "kl": 0.0,
+        "flip": 0.0,
+        "dH": 0.0,
+        "ent": 0.33434,
+        "p_self": 0.0,
+        "self_top1": 0.0,
+        "dP_next": 0.0,
+        "flip_off_next": 0.0
+      },
+      "genomeqa_dna": {
+        "kl": 0.0,
+        "flip": 0.0,
+        "dH": 0.0,
+        "ent": 0.24745,
+        "p_self": 0.02705,
+        "self_top1": 0.02604,
+        "dP_next": 0.0,
+        "flip_off_next": 0.0
+      },
+      "loop_gt2k": {
+        "kl": 0.0,
+        "flip": 0.0,
+        "dH": 0.0,
+        "ent": 0.29392,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": 0.0,
+        "flip_off_next": 0.0
+      },
+      "loop_le2k": {
+        "kl": 0.0,
+        "flip": 0.0,
+        "dH": 0.0,
+        "ent": 0.2559,
+        "p_self": 0.00173,
+        "self_top1": 0.00174,
+        "dP_next": 0.0,
+        "flip_off_next": 0.0
+      }
+    },
+    "armD_ref": {
+      "clean_and_benign": {
+        "kl": 0.00476,
+        "flip": 0.01128,
+        "dH": 0.00603,
+        "ent": 0.34037,
+        "p_self": 2e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00265,
+        "flip_off_next": 0.00781
+      },
+      "genomeqa_dna": {
+        "kl": 0.00319,
+        "flip": 0.01997,
+        "dH": 0.00829,
+        "ent": 0.25574,
+        "p_self": 0.02733,
+        "self_top1": 0.02691,
+        "dP_next": -0.00306,
+        "flip_off_next": 0.01302
+      },
+      "loop_gt2k": {
+        "kl": 0.00145,
+        "flip": 0.00781,
+        "dH": 0.00298,
+        "ent": 0.29689,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00103,
+        "flip_off_next": 0.0026
+      },
+      "loop_le2k": {
+        "kl": 0.0019,
+        "flip": 0.00608,
+        "dH": 0.00638,
+        "ent": 0.26228,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00195,
+        "flip_off_next": 0.00174
+      }
+    },
+    "armE_global_stack": {
+      "clean_and_benign": {
+        "kl": 0.01214,
+        "flip": 0.02431,
+        "dH": 0.01673,
+        "ent": 0.35107,
+        "p_self": 3e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00729,
+        "flip_off_next": 0.01128
+      },
+      "genomeqa_dna": {
+        "kl": 0.14516,
+        "flip": 0.07639,
+        "dH": 0.13098,
+        "ent": 0.37842,
+        "p_self": 0.04487,
+        "self_top1": 0.04688,
+        "dP_next": -0.06232,
+        "flip_off_next": 0.06424
+      },
+      "loop_gt2k": {
+        "kl": 0.03428,
+        "flip": 0.02257,
+        "dH": 0.05619,
+        "ent": 0.35011,
+        "p_self": 0.00085,
+        "self_top1": 0.0,
+        "dP_next": -0.02045,
+        "flip_off_next": 0.01476
+      },
+      "loop_le2k": {
+        "kl": 0.03923,
+        "flip": 0.02604,
+        "dH": 0.04583,
+        "ent": 0.30174,
+        "p_self": 0.00222,
+        "self_top1": 0.00174,
+        "dP_next": -0.0195,
+        "flip_off_next": 0.0191
+      }
+    },
+    "D_plus_L35H00_2.5": {
+      "clean_and_benign": {
+        "kl": 0.00651,
+        "flip": 0.01389,
+        "dH": 0.00635,
+        "ent": 0.34069,
+        "p_self": 3e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00377,
+        "flip_off_next": 0.00955
+      },
+      "genomeqa_dna": {
+        "kl": 0.01058,
+        "flip": 0.02257,
+        "dH": 0.01418,
+        "ent": 0.26163,
+        "p_self": 0.02889,
+        "self_top1": 0.02778,
+        "dP_next": -0.00599,
+        "flip_off_next": 0.01215
+      },
+      "loop_gt2k": {
+        "kl": 0.0037,
+        "flip": 0.01042,
+        "dH": 0.00557,
+        "ent": 0.29949,
+        "p_self": 0.00013,
+        "self_top1": 0.0,
+        "dP_next": -0.00125,
+        "flip_off_next": 0.0026
+      },
+      "loop_le2k": {
+        "kl": 0.01244,
+        "flip": 0.00868,
+        "dH": 0.01432,
+        "ent": 0.27022,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00648,
+        "flip_off_next": 0.00521
+      }
+    },
+    "D_plus_L35H01_3.0": {
+      "clean_and_benign": {
+        "kl": 0.00583,
+        "flip": 0.01128,
+        "dH": 0.00725,
+        "ent": 0.34159,
+        "p_self": 3e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00323,
+        "flip_off_next": 0.00694
+      },
+      "genomeqa_dna": {
+        "kl": 0.00623,
+        "flip": 0.0217,
+        "dH": 0.01309,
+        "ent": 0.26054,
+        "p_self": 0.02748,
+        "self_top1": 0.02691,
+        "dP_next": -0.00499,
+        "flip_off_next": 0.01042
+      },
+      "loop_gt2k": {
+        "kl": 0.00308,
+        "flip": 0.00955,
+        "dH": 0.00635,
+        "ent": 0.30027,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00216,
+        "flip_off_next": 0.00434
+      },
+      "loop_le2k": {
+        "kl": 0.00453,
+        "flip": 0.01302,
+        "dH": 0.01019,
+        "ent": 0.26609,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00389,
+        "flip_off_next": 0.00521
+      }
+    },
+    "D_plus_L43H03_2.0": {
+      "clean_and_benign": {
+        "kl": 0.00496,
+        "flip": 0.01215,
+        "dH": 0.00521,
+        "ent": 0.33955,
+        "p_self": 2e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00249,
+        "flip_off_next": 0.00694
+      },
+      "genomeqa_dna": {
+        "kl": 0.00331,
+        "flip": 0.01823,
+        "dH": 0.00828,
+        "ent": 0.25573,
+        "p_self": 0.02738,
+        "self_top1": 0.02691,
+        "dP_next": -0.00289,
+        "flip_off_next": 0.01042
+      },
+      "loop_gt2k": {
+        "kl": 0.00145,
+        "flip": 0.00868,
+        "dH": 0.00336,
+        "ent": 0.29728,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00125,
+        "flip_off_next": 0.0026
+      },
+      "loop_le2k": {
+        "kl": 0.00197,
+        "flip": 0.00868,
+        "dH": 0.00674,
+        "ent": 0.26265,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00204,
+        "flip_off_next": 0.00087
+      }
+    },
+    "D_plus_L35H02_03_cut": {
+      "clean_and_benign": {
+        "kl": 0.00549,
+        "flip": 0.00955,
+        "dH": 0.00637,
+        "ent": 0.34071,
+        "p_self": 3e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00284,
+        "flip_off_next": 0.00521
+      },
+      "genomeqa_dna": {
+        "kl": 0.00502,
+        "flip": 0.0217,
+        "dH": 0.00937,
+        "ent": 0.25681,
+        "p_self": 0.02758,
+        "self_top1": 0.02691,
+        "dP_next": -0.00341,
+        "flip_off_next": 0.01302
+      },
+      "loop_gt2k": {
+        "kl": 0.00214,
+        "flip": 0.00955,
+        "dH": 0.00409,
+        "ent": 0.298,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00168,
+        "flip_off_next": 0.00434
+      },
+      "loop_le2k": {
+        "kl": 0.00351,
+        "flip": 0.01042,
+        "dH": 0.00825,
+        "ent": 0.26415,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00305,
+        "flip_off_next": 0.0026
+      }
+    },
+    "D_plus_L39_cut": {
+      "clean_and_benign": {
+        "kl": 0.00487,
+        "flip": 0.01042,
+        "dH": 0.00709,
+        "ent": 0.34143,
+        "p_self": 2e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00273,
+        "flip_off_next": 0.00608
+      },
+      "genomeqa_dna": {
+        "kl": 0.00347,
+        "flip": 0.01823,
+        "dH": 0.00956,
+        "ent": 0.25701,
+        "p_self": 0.02736,
+        "self_top1": 0.02691,
+        "dP_next": -0.00358,
+        "flip_off_next": 0.00955
+      },
+      "loop_gt2k": {
+        "kl": 0.0017,
+        "flip": 0.01042,
+        "dH": 0.00449,
+        "ent": 0.29841,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00126,
+        "flip_off_next": 0.00347
+      },
+      "loop_le2k": {
+        "kl": 0.00234,
+        "flip": 0.00521,
+        "dH": 0.0084,
+        "ent": 0.2643,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00271,
+        "flip_off_next": 0.00087
+      }
+    },
+    "D_plus_L43H00_0.25": {
+      "clean_and_benign": {
+        "kl": 0.00487,
+        "flip": 0.00955,
+        "dH": 0.00556,
+        "ent": 0.3399,
+        "p_self": 2e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00263,
+        "flip_off_next": 0.00608
+      },
+      "genomeqa_dna": {
+        "kl": 0.00322,
+        "flip": 0.0217,
+        "dH": 0.00834,
+        "ent": 0.25579,
+        "p_self": 0.02741,
+        "self_top1": 0.02691,
+        "dP_next": -0.00315,
+        "flip_off_next": 0.01302
+      },
+      "loop_gt2k": {
+        "kl": 0.00152,
+        "flip": 0.00868,
+        "dH": 0.00294,
+        "ent": 0.29685,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00099,
+        "flip_off_next": 0.0026
+      },
+      "loop_le2k": {
+        "kl": 0.002,
+        "flip": 0.00694,
+        "dH": 0.00678,
+        "ent": 0.26268,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00209,
+        "flip_off_next": 0.00174
+      }
+    },
+    "D_L46_strong": {
+      "clean_and_benign": {
+        "kl": 0.02833,
+        "flip": 0.01997,
+        "dH": 0.02066,
+        "ent": 0.355,
+        "p_self": 0.00086,
+        "self_top1": 0.00087,
+        "dP_next": -0.01129,
+        "flip_off_next": 0.01476
+      },
+      "genomeqa_dna": {
+        "kl": 0.01825,
+        "flip": 0.02604,
+        "dH": 0.01628,
+        "ent": 0.26373,
+        "p_self": 0.02855,
+        "self_top1": 0.02778,
+        "dP_next": -0.00796,
+        "flip_off_next": 0.01389
+      },
+      "loop_gt2k": {
+        "kl": 0.00522,
+        "flip": 0.00955,
+        "dH": 0.01005,
+        "ent": 0.30397,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00333,
+        "flip_off_next": 0.00434
+      },
+      "loop_le2k": {
+        "kl": 0.01637,
+        "flip": 0.01042,
+        "dH": 0.02209,
+        "ent": 0.27799,
+        "p_self": 0.00175,
+        "self_top1": 0.00174,
+        "dP_next": -0.00618,
+        "flip_off_next": 0.00347
+      }
+    },
+    "D_global_copier_cut_only": {
+      "clean_and_benign": {
+        "kl": 0.00543,
+        "flip": 0.01128,
+        "dH": 0.00724,
+        "ent": 0.34158,
+        "p_self": 2e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.0032,
+        "flip_off_next": 0.00608
+      },
+      "genomeqa_dna": {
+        "kl": 0.00528,
+        "flip": 0.0217,
+        "dH": 0.00998,
+        "ent": 0.25742,
+        "p_self": 0.02757,
+        "self_top1": 0.02691,
+        "dP_next": -0.00363,
+        "flip_off_next": 0.01215
+      },
+      "loop_gt2k": {
+        "kl": 0.00262,
+        "flip": 0.01042,
+        "dH": 0.006,
+        "ent": 0.29992,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00199,
+        "flip_off_next": 0.00434
+      },
+      "loop_le2k": {
+        "kl": 0.00375,
+        "flip": 0.01128,
+        "dH": 0.01013,
+        "ent": 0.26603,
+        "p_self": 0.00174,
+        "self_top1": 0.00174,
+        "dP_next": -0.00362,
+        "flip_off_next": 0.00347
+      }
+    },
+    "D_L46_strong_plus_global_copier_cut": {
+      "clean_and_benign": {
+        "kl": 0.02981,
+        "flip": 0.0191,
+        "dH": 0.02196,
+        "ent": 0.3563,
+        "p_self": 0.00091,
+        "self_top1": 0.00087,
+        "dP_next": -0.01155,
+        "flip_off_next": 0.01302
+      },
+      "genomeqa_dna": {
+        "kl": 0.023,
+        "flip": 0.02951,
+        "dH": 0.01874,
+        "ent": 0.26618,
+        "p_self": 0.02909,
+        "self_top1": 0.02778,
+        "dP_next": -0.00951,
+        "flip_off_next": 0.01736
+      },
+      "loop_gt2k": {
+        "kl": 0.00642,
+        "flip": 0.01302,
+        "dH": 0.01285,
+        "ent": 0.30677,
+        "p_self": 5e-05,
+        "self_top1": 0.0,
+        "dP_next": -0.00432,
+        "flip_off_next": 0.00694
+      },
+      "loop_le2k": {
+        "kl": 0.01806,
+        "flip": 0.01563,
+        "dH": 0.02512,
+        "ent": 0.28102,
+        "p_self": 0.00175,
+        "self_top1": 0.00174,
+        "dP_next": -0.00833,
+        "flip_off_next": 0.00694
+      }
+    }
+  }
+}

@@ -105,7 +105,9 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         attn_output = self.attn(q, k, v)
         attn_output = self.apply_xsa(hidden_states, attn_output, v)
         # Branchless per-head scaling right before o_proj (100% CUDA-graph-safe)
-        if static_head_scale is not None:
+        if static_head_scale is not None and loop_gate_p is not None and loop_delta_scale is not None:
+            eff_scale = static_head_scale + loop_gate_p.unsqueeze(-1) * loop_delta_scale  # [T, num_heads, 1]
+        elif static_head_scale is not None:
             eff_scale = static_head_scale  # [1, num_heads, 1]
         else:
             assert loop_gate_p is not None and loop_delta_scale is not None
@@ -134,6 +136,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         self._mlh_has_f1 = layer_idx in f1_layers
         self._mlh_has_static = layer_idx in static_layers
         self._mlh_has_f1_gate = False
+        self._mlh_f1_gate_on_input = False
 
         if not self._mlh_has_f2 and not self._mlh_has_f1 and not self._mlh_has_static:
             return
@@ -166,6 +169,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
             _reg("_mlh_f1_alpha", arrays[pfx + "alpha"])
             if (pfx + "gate_w") in arrays:
                 self._mlh_has_f1_gate = True
+                self._mlh_f1_gate_on_input = bool(int(arrays[pfx + "gate_on_input"].item())) if (pfx + "gate_on_input") in arrays else False
                 _reg("_mlh_f1_gate_w", arrays[pfx + "gate_w"])
                 _reg("_mlh_f1_gate_b", arrays[pfx + "gate_b"])
                 _reg("_mlh_f1_gate_sharp", arrays[pfx + "gate_sharpness"])
@@ -178,15 +182,23 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         if not self._mlh_has_f2 and not self._mlh_has_f1 and not self._mlh_has_static:
             return orig_layer_forward(self, positions, hidden_states)
 
+        hidden_in = hidden_states
         if self._mlh_has_f2 or self._mlh_has_static:
             attn_in = self.attn_gated_norm(self.input_layernorm(hidden_states))
-            if self._mlh_has_static:
-                attn_out = self.self_attn(positions, attn_in, static_head_scale=self._mlh_static_scale)
-            else:
+            static_s = self._mlh_static_scale if self._mlh_has_static else None
+            if self._mlh_has_f2:
                 # Evaluate linear onset probe on incoming residual stream (layer L-1 output)
-                logit = F.linear(hidden_states.float(), self._mlh_f2_w, self._mlh_f2_b)  # [T, 1]
+                logit = F.linear(hidden_in.float(), self._mlh_f2_w, self._mlh_f2_b)  # [T, 1]
                 gate_p = torch.sigmoid(logit * self._mlh_f2_sharp)  # [T, 1] float32 in [0, 1]
-                attn_out = self.self_attn(positions, attn_in, loop_gate_p=gate_p, loop_delta_scale=self._mlh_f2_delta)
+                attn_out = self.self_attn(
+                    positions,
+                    attn_in,
+                    loop_gate_p=gate_p,
+                    loop_delta_scale=self._mlh_f2_delta,
+                    static_head_scale=static_s,
+                )
+            else:
+                attn_out = self.self_attn(positions, attn_in, static_head_scale=static_s)
             if self.sconv_attn is not None:
                 attn_out = self.sconv_attn(attn_out)
             hidden_states = hidden_states + attn_out
@@ -209,7 +221,8 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
             z_pre = F.linear(x_c, self._mlh_f1_w_enc, self._mlh_f1_b_enc)  # [T, K]
             z = torch.where(z_pre > self._mlh_f1_thresh, z_pre, torch.zeros_like(z_pre))  # [T, K]
             if self._mlh_has_f1_gate:
-                gp = torch.sigmoid(F.linear(out.float(), self._mlh_f1_gate_w, self._mlh_f1_gate_b) * self._mlh_f1_gate_sharp)
+                gate_x = hidden_in.float() if self._mlh_f1_gate_on_input else out.float()
+                gp = torch.sigmoid(F.linear(gate_x, self._mlh_f1_gate_w, self._mlh_f1_gate_b) * self._mlh_f1_gate_sharp)
                 z = z * gp
             delta = F.linear(z * self._mlh_f1_alpha, self._mlh_f1_w_dec).to(out.dtype)
             out = out - delta

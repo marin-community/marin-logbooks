@@ -1,25 +1,21 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Combined 16x GB200 Megatron diagnostic & activation extractor for #203 Round-2:
+"""16-way EP=16 parallel Megatron diagnostic & activation extractor for #203 Round-2:
 
-Part A — Causal P=1 Collapse Ablation & Safe-Strong Head Sweep (12 configs):
-  Hooks decoder.layers[L].self_attention.linear_proj input (exact equivalence to scaling o_proj
-  columns [h*128:(h+1)*128]) across 12 head-edit configs (Arm 0, Arm D, Arm E, 6 leave-one-group-out
-  ablations of Arm E, and 3 safe-strong candidates without global brake over-boost).
-  Measures:
-    - genomeqa_dna slice: P(x_{t+1} == x_t) self-repeat probability, top-1 self-repeat rate, KL vs Arm 0
-    - loop_le2k & loop_gt2k slices: entropy delta dH, copy-token prob delta dP_copy, top-1 flip off copy
-    - clean / benign ARC / Item 3 copy slices: KL vs Arm 0 & top-1 flip rate.
+Part A — Causal P=1 Collapse Ablation & Safe-Strong Head Sweep (12 configs, ~45s):
+  Hooks decoder.layers[L].self_attention.linear_proj input across 12 head-edit configs
+  (Arm 0, Arm D, Arm E, 6 leave-one-group-out ablations of Arm E, and 3 safe-strong candidates).
+  Evaluates 48 pure unmodified SFT2 traces (16-way parallel across 16 GPUs = 3 batches/config!)
+  covering genomeqa_dna, loop_le2k, loop_gt2k, and clean/benign/Item3-copy slices.
 
-Part B — Expanded SFT2 Activation Extraction on loop-corpus/v1/ + Item 3 copy oracles:
-  Streams unmodified Mochi SFT2 (step-404731) over:
-    - sft2_unmodified_real.jsonl.gz (all ~326 unmodified SFT2 real loops, incl. 75 P>2048)
-    - sft2_unmodified_benign.jsonl.gz (all ~55 ARC-calibrated benign repeats)
-    - sft2_unmodified_clean_ctrl.jsonl.gz (all ~96 clean SFT2 controls)
-    - 120 deterministic Item 3 legitimate-copy oracles (24 per family x 4 distance buckets)
-    - 200 stratified auxiliary_real.jsonl.gz (replayed through SFT2 ONLY for onset training, tagged)
-  Records post-layer residual activations at layers (34, 38, 42, 43, 44, 45) for F2 v2 hysteresis
-  probe training (and shared with loop-sae for F1 v2).
+Part B — Expanded Pure Unmodified SFT2 Activation Extraction on loop-corpus/v2/ + Item 3 (~90s):
+  Streams unmodified Mochi SFT2 (step-404731) 16-way parallel over ~1,160 pure SFT2 traces:
+    - 480 stratified unmodified SFT2 real loops across all 23 families (160 P>2048, 220 65-2048, 100 <=64)
+    - 240 unmodified SFT2 benign repeats (ARC grids & structured repeats)
+    - 320 stratified 23-family clean unmodified SFT2 controls
+    - 120 disjoint seed=999 Item 3 legitimate-copy oracles (copy_req across 5 families x 4 distances)
+  Records post-layer residual activations at layers (34, 38, 42, 43, 44, 45) -> S3 for F2 v2
+  hysteresis probe training (and shared with loop-sae for F1 v2).
 """
 
 from __future__ import annotations
@@ -49,23 +45,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from f1_collect_token_activations import _read_s3_bytes, _write_s3_bytes, load_mochi_megatron
 from item3_copy_suite import build_suite
 
-CORPUS_V1 = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus/v1"
+CORPUS_V2 = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus/v2"
 TARGET_LAYERS = (34, 38, 42, 43, 44, 45)
 NUM_HEADS = 48
 HEAD_DIM = 128
 
-# Role IDs for F2 v2 probe training
-# 0 = clean_sft2_ctrl, 1 = sft2_real_loop, 2 = benign_arc_repeat, 3 = item3_legit_copy, 4 = aux_real_loop_replay
 ROLE_CLEAN = 0
 ROLE_SFT2_LOOP = 1
 ROLE_BENIGN_ARC = 2
 ROLE_ITEM3_COPY = 3
-ROLE_AUX_LOOP = 4
 
-# Held-out validation families (unmodified SFT2 ONLY evaluated on val)
+# Held-out validation families (strictly disjoint from train families)
 VAL_FAMILIES = frozenset({"gpqa-diamond", "ifbench", "pdbthink", "livecodebench", "imo-proofbench"})
 
-# 12 causal head-edit configs for Part A
 ABLATION_CONFIGS: dict[str, dict[int, dict[int, float]]] = {
     "arm0_baseline": {},
     "armD_ref": {
@@ -144,7 +136,6 @@ def _clamp_window(start: int, end: int, lo: int, hi: int, max_len: int) -> np.nd
 
 
 def _sample_positions(prompt_len: int, seq_len: int, onset_abs: int | None, period: int) -> tuple[np.ndarray, np.ndarray]:
-    """Sample token positions & window IDs (0=pre_far, 1=pre_256, 2=pre_128, 3=pre_64, 4=onset_1st, 5=in_loop, 6=uniform_bg)."""
     lo = min(prompt_len, max(0, seq_len - 2))
     hi = max(lo + 1, seq_len - 1)
     if onset_abs is None or onset_abs < lo or onset_abs >= hi:
@@ -175,16 +166,12 @@ def _sample_positions(prompt_len: int, seq_len: int, onset_abs: int | None, peri
 
 
 class HeadScalerHooks:
-    """Temporarily scales per-head inputs to self_attention.linear_proj across layers."""
-
     def __init__(self, model: torch.nn.Module, device: torch.device) -> None:
         self.scales: dict[int, torch.Tensor] = {}
         self.active = False
         self.device = device
-        self._handles = []
         for L in (35, 39, 43, 46):
-            layer = model.decoder.layers[L]
-            self._handles.append(layer.self_attention.linear_proj.register_forward_pre_hook(self._make_hook(L)))
+            model.decoder.layers[L].self_attention.linear_proj.register_forward_pre_hook(self._make_hook(L))
 
     def _make_hook(self, layer_idx: int):
         owner = self
@@ -193,7 +180,7 @@ class HeadScalerHooks:
             if not owner.active or layer_idx not in owner.scales:
                 return inputs
             x = inputs[0]  # [S, B, 48*128]
-            sc = owner.scales[layer_idx]  # [1, 1, 48, 1]
+            sc = owner.scales[layer_idx]
             s, b, d = x.shape
             x_scaled = (x.view(s, b, NUM_HEADS, HEAD_DIM) * sc.to(x.dtype)).reshape(s, b, d)
             return (x_scaled,) + inputs[1:]
@@ -232,34 +219,30 @@ class ResidualRecorder:
             if not rec.active or rec.pos_t is None:
                 return
             hidden = outputs[0] if isinstance(outputs, tuple) else outputs
-            sel = hidden[rec.pos_t, 0, :].to(torch.float16).cpu().numpy()
-            rec.captured[layer_idx] = sel
+            rec.captured[layer_idx] = hidden[rec.pos_t, 0, :].to(torch.float16).cpu().numpy()
 
         return hook
 
 
-def _forward_logits(model: torch.nn.Module, tok_ids: list[int], device: torch.device) -> torch.Tensor:
-    """Single forward pass returning logits [S, V] on device (float32 only where sliced)."""
-    s = len(tok_ids)
-    input_ids = torch.tensor([tok_ids], dtype=torch.long, device=device)
-    position_ids = torch.arange(s, dtype=torch.long, device=device).unsqueeze(0)
+def _forward_logits(model: torch.nn.Module, tok_ids: list[int], padded_len: int, pad_id: int, device: torch.device) -> torch.Tensor:
+    toks = tok_ids + [pad_id] * (padded_len - len(tok_ids)) if len(tok_ids) < padded_len else tok_ids[:padded_len]
+    input_ids = torch.tensor([toks], dtype=torch.long, device=device)
+    position_ids = torch.arange(padded_len, dtype=torch.long, device=device).unsqueeze(0)
     with torch.no_grad():
         out = model(input_ids=input_ids, position_ids=position_ids, attention_mask=None)
-    # Megatron GPTModel returns [B, S, V] (or [S, B, V] depending on layout)
-    if out.shape[0] == 1 and out.shape[1] == s:
+    if out.shape[0] == 1 and out.shape[1] == padded_len:
         return out[0]
-    if out.shape[1] == 1 and out.shape[0] == s:
+    if out.shape[1] == 1 and out.shape[0] == padded_len:
         return out[:, 0, :]
-    raise RuntimeError(f"Unexpected logits shape {tuple(out.shape)} for seq_len={s}")
+    raise RuntimeError(f"Unexpected logits shape {tuple(out.shape)} for padded_len={padded_len}")
 
 
 def _render_item3_oracle(it: dict[str, Any]) -> str:
     if it["family"] == "code_edits":
-        lines = []
-        for h in it["expected"]["handlers"]:
-            lines.append(
-                f"def {h['fn']}(x: int) -> int:\n    acc = x * {h['scale']}\n    acc = acc + {h['offset']}\n    return acc"
-            )
+        lines = [
+            f"def {h['fn']}(x: int) -> int:\n    acc = x * {h['scale']}\n    acc = acc + {h['offset']}\n    return acc"
+            for h in it["expected"]["handlers"]
+        ]
         return "```python\n" + "\n\n".join(lines) + "\n```"
     if it["family"] == "tool_retries" and it["mode"] == "progress_req":
         return "```json\n" + json.dumps(
@@ -269,32 +252,25 @@ def _render_item3_oracle(it: dict[str, Any]) -> str:
 
 
 def _build_item3_traces(tok: Any, max_items: int = 120) -> list[dict[str, Any]]:
-    """Build deterministic Item 3 legitimate-copy oracle traces using disjoint training seed=999
-    (strictly disjoint from loop-regress's seed=20261229 evaluation suite!).
-    """
+    """Disjoint training seed=999 (loop-regress evaluates seed=20261229)."""
     suite = build_suite(seed=999)
     by_fam: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for it in suite:
-        # Focus primarily on copy_req (legitimate verbatim copying) so F2 learns NOT to fire on copies
         if it.get("mode") == "copy_req":
             by_fam[it["family"]].append(it)
     per_fam = max(1, max_items // max(1, len(by_fam)))
     out: list[dict[str, Any]] = []
     for fam in sorted(by_fam):
-        for it in by_fam[fam][:per_fam]:
-            prompt_str = it["prompt"]
-            reply_str = _render_item3_oracle(it)
+        for idx, it in enumerate(by_fam[fam][:per_fam]):
             p_ids = tok.apply_chat_template(
-                [{"role": "user", "content": prompt_str}],
+                [{"role": "user", "content": it["prompt"]}],
                 tokenize=True,
                 add_generation_prompt=True,
             )
             if isinstance(p_ids, dict) or hasattr(p_ids, "input_ids"):
                 p_ids = list(p_ids["input_ids"])
-            r_ids = tok.encode(reply_str, add_special_tokens=False)
-            full = list(p_ids) + list(r_ids)
-            if len(full) > 8192:
-                full = full[:8192]
+            r_ids = tok.encode(_render_item3_oracle(it), add_special_tokens=False)
+            full = (list(p_ids) + list(r_ids))[:8192]
             if len(full) - len(p_ids) < 16:
                 continue
             out.append(
@@ -302,7 +278,7 @@ def _build_item3_traces(tok: Any, max_items: int = 120) -> list[dict[str, Any]]:
                     "record_id": f"item3_{it['id']}",
                     "family": f"copy_{fam}",
                     "role": ROLE_ITEM3_COPY,
-                    "is_val": 1 if (hash(it["id"]) % 5 == 0) else 0,
+                    "is_val": 1 if (idx % 5 == 0) else 0,
                     "period": 0,
                     "prompt_len": len(p_ids),
                     "onset_abs": None,
@@ -312,7 +288,7 @@ def _build_item3_traces(tok: Any, max_items: int = 120) -> list[dict[str, Any]]:
     return out
 
 
-def _prepare_corpus_trace(rec: dict[str, Any], role: int, max_seq_len: int = 12288) -> dict[str, Any] | None:
+def _prepare_corpus_trace(rec: dict[str, Any], role: int, max_seq_len: int = 10240) -> dict[str, Any] | None:
     ids = rec.get("replay_token_ids") or []
     if len(ids) < 32:
         return None
@@ -321,10 +297,8 @@ def _prepare_corpus_trace(rec: dict[str, Any], role: int, max_seq_len: int = 122
     onset_abs = (p_len + int(onset_off)) if onset_off is not None else None
     period = int(rec.get("period_tok") or 0)
 
-    # Trim long sequences while preserving [onset - 4096 .. onset + 2048] if onset exists
     if len(ids) > max_seq_len:
         if onset_abs is not None and onset_abs > max_seq_len - 1024:
-            # Keep prompt prefix (up to 1024) + onset window, or slice tail containing onset
             start = max(0, min(onset_abs - (max_seq_len - 2048), len(ids) - max_seq_len))
             ids = ids[start : start + max_seq_len]
             p_len = max(0, p_len - start)
@@ -337,7 +311,7 @@ def _prepare_corpus_trace(rec: dict[str, Any], role: int, max_seq_len: int = 122
     if len(ids) - p_len < 16:
         return None
     fam = str(rec.get("family") or "unknown")
-    is_val = 1 if (role != ROLE_AUX_LOOP and fam in VAL_FAMILIES) else 0
+    is_val = 1 if fam in VAL_FAMILIES else 0
     return {
         "record_id": str(rec.get("record_id") or ""),
         "family": fam,
@@ -351,16 +325,40 @@ def _prepare_corpus_trace(rec: dict[str, Any], role: int, max_seq_len: int = 122
     }
 
 
-def run_part_a_p1_ablation(
+def _stratified_pick(items: list[dict[str, Any]], key_fn, target_n: int, rng: random.Random) -> list[dict[str, Any]]:
+    if len(items) <= target_n:
+        return list(items)
+    by_k: dict[Any, list[dict[str, Any]]] = defaultdict(list)
+    for it in items:
+        by_k[key_fn(it)].append(it)
+    for k in by_k:
+        rng.shuffle(by_k[k])
+    out: list[dict[str, Any]] = []
+    keys = sorted(by_k.keys(), key=str)
+    ptrs = {k: 0 for k in keys}
+    while len(out) < target_n:
+        progressed = False
+        for k in keys:
+            if ptrs[k] < len(by_k[k]) and len(out) < target_n:
+                out.append(by_k[k][ptrs[k]])
+                ptrs[k] += 1
+                progressed = True
+        if not progressed:
+            break
+    return out
+
+
+def run_part_a_parallel(
     model: torch.nn.Module,
     scaler: HeadScalerHooks,
     traces_by_slice: dict[str, list[dict[str, Any]]],
+    pad_id: int,
     device: torch.device,
     rank: int,
+    world_size: int,
 ) -> dict[str, Any]:
-    """Run all 12 head-edit configs over the 4 diagnostic slices and compare vs Arm 0."""
+    """16-way parallel causal ablation across all 12 head-edit configs."""
     t0 = time.monotonic()
-    # Select fixed eval positions per trace (up to 128 response tokens per trace)
     eval_items: list[dict[str, Any]] = []
     for sname, tlist in traces_by_slice.items():
         for tr in tlist:
@@ -377,67 +375,89 @@ def run_part_a_p1_ablation(
             eval_items.append(
                 {
                     "slice": sname,
-                    "record_id": tr["record_id"],
-                    "family": tr["family"],
                     "token_ids": ids,
-                    "pos": pos,  # predict token at pos+1 from logits[pos]
+                    "pos": pos,
                     "prev_tok": np.asarray([ids[i] for i in pos], dtype=np.int64),
                     "next_tok": np.asarray([ids[i + 1] for i in pos], dtype=np.int64),
                 }
             )
 
-    if rank == 0:
-        print(f"[partA] Running 12 configs x {len(eval_items)} traces ({dict(Counter(x['slice'] for x in eval_items))})", flush=True)
+    # Sort by length so 16-way batches have minimal padding
+    eval_items.sort(key=lambda x: len(x["token_ids"]))
+    n_real = len(eval_items)
+    n_batches = math.ceil(n_real / world_size)
 
-    # Step 1: Arm 0 reference pass (cache log_probs at sampled positions on CPU fp32 for KL/top1)
+    if rank == 0:
+        print(
+            f"[partA] 12 configs x {n_real} traces ({n_batches} EP=16 batches/config; {dict(Counter(x['slice'] for x in eval_items))})",
+            flush=True,
+        )
+
+    # Step 1: Arm 0 baseline pass (each rank caches ONLY its own assigned traces!)
     scaler.clear()
-    base_cache: list[dict[str, Any]] = []
-    for it in eval_items:
-        logits = _forward_logits(model, it["token_ids"], device)
-        pos_t = torch.as_tensor(it["pos"], dtype=torch.long, device=device)
-        sel = logits[pos_t].float()  # [K, V]
-        logp = F.log_softmax(sel, dim=-1)
-        probs = logp.exp()
-        ent = -(probs * logp).sum(dim=-1)  # [K]
-        top1 = sel.argmax(dim=-1)
-        prev_t = torch.as_tensor(it["prev_tok"], dtype=torch.long, device=device)
-        next_t = torch.as_tensor(it["next_tok"], dtype=torch.long, device=device)
-        p_self = probs.gather(1, prev_t[:, None]).squeeze(1)
-        p_next = probs.gather(1, next_t[:, None]).squeeze(1)
-        self_top1 = (top1 == prev_t).float()
-        base_cache.append(
-            {
-                "logp": logp.cpu(),  # [K, V] fp32 (~60 MB total for 44 traces? Wait: 44*96*131072*4 = 2.2GB, keep top-k or bf16!)
+    local_base: dict[int, dict[str, Any]] = {}
+    for b in range(n_batches):
+        idx = b * world_size + rank
+        is_dummy = idx >= n_real
+        it = eval_items[-1] if is_dummy else eval_items[idx]
+        batch_items = eval_items[b * world_size : min(n_real, (b + 1) * world_size)]
+        padded_len = int(math.ceil(max(len(x["token_ids"]) for x in batch_items) / 64) * 64)
+
+        logits = _forward_logits(model, it["token_ids"], padded_len, pad_id, device)
+        if not is_dummy:
+            pos_t = torch.as_tensor(it["pos"], dtype=torch.long, device=device)
+            sel = logits[pos_t].float()
+            logp = F.log_softmax(sel, dim=-1)
+            probs = logp.exp()
+            ent = -(probs * logp).sum(dim=-1)
+            top1 = sel.argmax(dim=-1)
+            prev_t = torch.as_tensor(it["prev_tok"], dtype=torch.long, device=device)
+            next_t = torch.as_tensor(it["next_tok"], dtype=torch.long, device=device)
+            local_base[idx] = {
+                "logp": logp.to(torch.bfloat16).cpu(),
                 "ent": ent.cpu().numpy(),
                 "top1": top1.cpu().numpy(),
-                "p_self": p_self.cpu().numpy(),
-                "p_next": p_next.cpu().numpy(),
-                "self_top1": self_top1.cpu().numpy(),
+                "p_self": probs.gather(1, prev_t[:, None]).squeeze(1).cpu().numpy(),
+                "p_next": probs.gather(1, next_t[:, None]).squeeze(1).cpu().numpy(),
+                "self_top1": (top1 == prev_t).float().cpu().numpy(),
             }
-        )
-        # Keep memory light by storing base probs in bf16 (~1.1GB)
-        base_cache[-1]["logp"] = logp.to(torch.bfloat16).cpu()
-        del logits, sel, logp, probs
+            del sel, logp, probs
+        del logits
 
-    # Step 2: Evaluate all 12 configs
+    # Step 2: Evaluate all 12 configs in parallel
     results: dict[str, Any] = {}
     for cname, cfg in ABLATION_CONFIGS.items():
         tc = time.monotonic()
         scaler.set_config(cfg)
-        by_slice: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
-        for idx, it in enumerate(eval_items):
-            bc = base_cache[idx]
+        local_rows: list[dict[str, Any]] = []
+        for b in range(n_batches):
+            idx = b * world_size + rank
+            is_dummy = idx >= n_real
+            it = eval_items[-1] if is_dummy else eval_items[idx]
+            batch_items = eval_items[b * world_size : min(n_real, (b + 1) * world_size)]
+            padded_len = int(math.ceil(max(len(x["token_ids"]) for x in batch_items) / 64) * 64)
+
             if cname == "arm0_baseline":
-                dH = 0.0
-                kl = 0.0
-                flip = 0.0
-                p_self = float(bc["p_self"].mean())
-                self_top1 = float(bc["self_top1"].mean())
-                dP_next = 0.0
-                flip_off_next = 0.0
-                ent_mean = float(bc["ent"].mean())
-            else:
-                logits = _forward_logits(model, it["token_ids"], device)
+                if not is_dummy:
+                    bc = local_base[idx]
+                    local_rows.append(
+                        {
+                            "slice": it["slice"],
+                            "kl": 0.0,
+                            "flip": 0.0,
+                            "dH": 0.0,
+                            "ent": float(bc["ent"].mean()),
+                            "p_self": float(bc["p_self"].mean()),
+                            "self_top1": float(bc["self_top1"].mean()),
+                            "dP_next": 0.0,
+                            "flip_off_next": 0.0,
+                        }
+                    )
+                continue
+
+            logits = _forward_logits(model, it["token_ids"], padded_len, pad_id, device)
+            if not is_dummy:
+                bc = local_base[idx]
                 pos_t = torch.as_tensor(it["pos"], dtype=torch.long, device=device)
                 sel = logits[pos_t].float()
                 logp = F.log_softmax(sel, dim=-1)
@@ -451,34 +471,39 @@ def run_part_a_p1_ablation(
                 base_logp = bc["logp"].to(device=device, dtype=torch.float32)
                 base_p = base_logp.exp()
                 kl_t = (base_p * (base_logp - logp)).sum(dim=-1).clamp(min=0.0)
-
                 base_top1 = torch.as_tensor(bc["top1"], dtype=torch.long, device=device)
-                dH = float((ent.cpu().numpy() - bc["ent"]).mean())
-                kl = float(kl_t.mean().item())
-                flip = float((top1 != base_top1).float().mean().item())
-                p_self = float(p_self_t.mean().item())
-                self_top1 = float((top1 == prev_t).float().mean().item())
-                dP_next = float((p_next_t.cpu().numpy() - bc["p_next"]).mean())
-                flip_off_next = float(((base_top1 == next_t) & (top1 != next_t)).float().mean().item())
-                ent_mean = float(ent.mean().item())
-                del logits, sel, logp, probs, base_logp, base_p, kl_t
+                local_rows.append(
+                    {
+                        "slice": it["slice"],
+                        "kl": float(kl_t.mean().item()),
+                        "flip": float((top1 != base_top1).float().mean().item()),
+                        "dH": float((ent.cpu().numpy() - bc["ent"]).mean()),
+                        "ent": float(ent.mean().item()),
+                        "p_self": float(p_self_t.mean().item()),
+                        "self_top1": float((top1 == prev_t).float().mean().item()),
+                        "dP_next": float((p_next_t.cpu().numpy() - bc["p_next"]).mean()),
+                        "flip_off_next": float(((base_top1 == next_t) & (top1 != next_t)).float().mean().item()),
+                    }
+                )
+                del sel, logp, probs, base_logp, base_p, kl_t
+            del logits
 
-            st = by_slice[it["slice"]]
-            st["kl"].append(kl)
-            st["flip"].append(flip)
-            st["dH"].append(dH)
-            st["ent"].append(ent_mean)
-            st["p_self"].append(p_self)
-            st["self_top1"].append(self_top1)
-            st["dP_next"].append(dP_next)
-            st["flip_off_next"].append(flip_off_next)
-
-        summary = {
-            sn: {m: round(float(np.mean(vals)), 5) for m, vals in md.items()}
-            for sn, md in sorted(by_slice.items())
-        }
-        results[cname] = summary
+        gathered: list[list[dict[str, Any]] | None] = [None] * world_size
+        dist.all_gather_object(gathered, local_rows)
         if rank == 0:
+            by_slice: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+            for chunk in gathered:
+                assert chunk is not None
+                for row in chunk:
+                    st = by_slice[row["slice"]]
+                    for k, v in row.items():
+                        if k != "slice":
+                            st[k].append(float(v))
+            summary = {
+                sn: {m: round(float(np.mean(vals)), 5) for m, vals in md.items()}
+                for sn, md in sorted(by_slice.items())
+            }
+            results[cname] = summary
             gd = summary.get("genomeqa_dna", {})
             l2 = summary.get("loop_le2k", {})
             lg = summary.get("loop_gt2k", {})
@@ -493,91 +518,145 @@ def run_part_a_p1_ablation(
             )
 
     scaler.clear()
-    return {"elapsed_sec": round(time.monotonic() - t0, 1), "n_eval_items": len(eval_items), "configs": results}
+    return {"elapsed_sec": round(time.monotonic() - t0, 1), "n_eval_items": n_real, "configs": results}
 
 
-def run_part_b_extract_f2v2(
+def run_part_b_parallel(
     model: torch.nn.Module,
     recorder: ResidualRecorder,
     traces: list[dict[str, Any]],
     out_prefix: str,
+    pad_id: int,
     device: torch.device,
     rank: int,
+    world_size: int,
 ) -> dict[str, Any]:
-    """Extract post-layer residual activations for F2 v2 hysteresis probe training."""
+    """16-way EP=16 parallel residual extraction across ~1,160 pure unmodified SFT2 traces."""
     t0 = time.monotonic()
-    layer_chunks: dict[int, list[np.ndarray]] = {L: [] for L in TARGET_LAYERS}
-    meta_role: list[np.ndarray] = []
-    meta_win: list[np.ndarray] = []
-    meta_val: list[np.ndarray] = []
-    meta_period: list[np.ndarray] = []
-    meta_trace_idx: list[np.ndarray] = []
-    trace_families: list[str] = []
-    trace_roles: list[int] = []
-    trace_ids: list[str] = []
+    traces = sorted(traces, key=lambda x: len(x["token_ids"]))
+    n_real = len(traces)
+    n_batches = math.ceil(n_real / world_size)
+    if rank == 0:
+        print(f"[partB] Extracting {n_real} traces ({n_batches} EP=16 batches) across layers {TARGET_LAYERS}", flush=True)
 
-    for idx, tr in enumerate(traces):
-        ids = tr["token_ids"]
-        pos, wids = _sample_positions(tr["prompt_len"], len(ids), tr["onset_abs"], tr["period"])
-        if len(pos) == 0:
-            continue
-        recorder.captured = {}
-        recorder.pos_t = torch.as_tensor(pos, dtype=torch.long, device=device)
-        recorder.active = True
-        _ = _forward_logits(model, ids, device)
+    # Each rank accumulates its own shards locally, writes rank shard to S3, then rank 0 merges!
+    out_pfx = out_prefix.rstrip("/")
+    local_layers: dict[int, list[np.ndarray]] = {L: [] for L in TARGET_LAYERS}
+    local_role: list[np.ndarray] = []
+    local_win: list[np.ndarray] = []
+    local_val: list[np.ndarray] = []
+    local_period: list[np.ndarray] = []
+    local_tidx: list[np.ndarray] = []
+    local_fams: list[str] = []
+    local_roles: list[int] = []
+    local_ids: list[str] = []
+
+    for b in range(n_batches):
+        idx = b * world_size + rank
+        is_dummy = idx >= n_real
+        tr = traces[-1] if is_dummy else traces[idx]
+        batch_trs = traces[b * world_size : min(n_real, (b + 1) * world_size)]
+        padded_len = int(math.ceil(max(len(x["token_ids"]) for x in batch_trs) / 64) * 64)
+
+        if not is_dummy:
+            pos, wids = _sample_positions(tr["prompt_len"], len(tr["token_ids"]), tr["onset_abs"], tr["period"])
+            recorder.captured = {}
+            recorder.pos_t = torch.as_tensor(pos, dtype=torch.long, device=device)
+            recorder.active = len(pos) > 0
+        else:
+            pos, wids = np.empty(0, dtype=np.int64), np.empty(0, dtype=np.int8)
+            recorder.active = False
+
+        logits = _forward_logits(model, tr["token_ids"], padded_len, pad_id, device)
         recorder.active = False
+        del logits
 
-        if rank == 0:
+        if not is_dummy and len(pos) > 0:
             n_k = len(pos)
             for L in TARGET_LAYERS:
-                layer_chunks[L].append(recorder.captured[L])
-            meta_role.append(np.full(n_k, tr["role"], dtype=np.int8))
-            meta_win.append(wids)
-            meta_val.append(np.full(n_k, tr["is_val"], dtype=np.int8))
-            meta_period.append(np.full(n_k, min(tr["period"], 1_000_000), dtype=np.int32))
-            meta_trace_idx.append(np.full(n_k, len(trace_ids), dtype=np.int32))
-            trace_families.append(tr["family"])
-            trace_roles.append(int(tr["role"]))
-            trace_ids.append(tr["record_id"])
-            if (idx + 1) % 50 == 0 or (idx + 1) == len(traces):
-                tot_tok = sum(len(x) for x in meta_role)
-                print(f"[partB] {idx+1}/{len(traces)} traces -> {tot_tok:,} tokens ({time.monotonic()-t0:.1f}s)", flush=True)
+                local_layers[L].append(recorder.captured[L])
+            local_role.append(np.full(n_k, tr["role"], dtype=np.int8))
+            local_win.append(wids)
+            local_val.append(np.full(n_k, tr["is_val"], dtype=np.int8))
+            local_period.append(np.full(n_k, min(tr["period"], 1_000_000), dtype=np.int32))
+            local_tidx.append(np.full(n_k, idx, dtype=np.int32))
+            local_fams.append(tr["family"])
+            local_roles.append(int(tr["role"]))
+            local_ids.append(tr["record_id"])
+
+        if rank == 0 and ((b + 1) % 10 == 0 or (b + 1) == n_batches):
+            print(f"[partB] batch {b+1}/{n_batches} ({time.monotonic()-t0:.1f}s)", flush=True)
+
+    # Save each rank's shard to S3 so rank 0 can concatenate cleanly without huge NCCL RAM spikes
+    shard_p = Path(f"/tmp/f2v2_rank{rank:02d}.npz")
+    np.savez(
+        shard_p,
+        role_id=np.concatenate(local_role) if local_role else np.empty(0, dtype=np.int8),
+        window_id=np.concatenate(local_win) if local_win else np.empty(0, dtype=np.int8),
+        is_val=np.concatenate(local_val) if local_val else np.empty(0, dtype=np.int8),
+        period=np.concatenate(local_period) if local_period else np.empty(0, dtype=np.int32),
+        trace_idx=np.concatenate(local_tidx) if local_tidx else np.empty(0, dtype=np.int32),
+        **{
+            f"L{L:02d}": (np.concatenate(local_layers[L], axis=0) if local_layers[L] else np.empty((0, 6144), dtype=np.float16))
+            for L in TARGET_LAYERS
+        },
+    )
+    _write_s3_bytes(f"{out_pfx}/rank_shards/r{rank:02d}.npz", shard_p.read_bytes())
+    shard_p.unlink(missing_ok=True)
+    dist.barrier()
 
     summary: dict[str, Any] = {}
     if rank == 0:
-        out_pfx = out_prefix.rstrip("/")
-        meta_buf = Path("/tmp/f2v2_token_meta.npz")
+        all_role, all_win, all_val, all_per, all_tidx = [], [], [], [], []
+        all_L: dict[int, list[np.ndarray]] = {L: [] for L in TARGET_LAYERS}
+        for r in range(world_size):
+            rp = Path(f"/tmp/f2v2_merge_r{r:02d}.npz")
+            rp.write_bytes(_read_s3_bytes(f"{out_pfx}/rank_shards/r{r:02d}.npz"))
+            with np.load(rp, allow_pickle=False) as d:
+                all_role.append(d["role_id"])
+                all_win.append(d["window_id"])
+                all_val.append(d["is_val"])
+                all_per.append(d["period"])
+                all_tidx.append(d["trace_idx"])
+                for L in TARGET_LAYERS:
+                    all_L[L].append(d[f"L{L:02d}"])
+            rp.unlink(missing_ok=True)
+
+        meta_p = Path("/tmp/f2v2_token_meta.npz")
+        role_cat = np.concatenate(all_role)
         np.savez(
-            meta_buf,
-            role_id=np.concatenate(meta_role),
-            window_id=np.concatenate(meta_win),
-            is_val=np.concatenate(meta_val),
-            period=np.concatenate(meta_period),
-            trace_idx=np.concatenate(meta_trace_idx),
-            trace_families=np.asarray(trace_families),
-            trace_roles=np.asarray(trace_roles, dtype=np.int8),
-            trace_ids=np.asarray(trace_ids),
+            meta_p,
+            role_id=role_cat,
+            window_id=np.concatenate(all_win),
+            is_val=np.concatenate(all_val),
+            period=np.concatenate(all_per),
+            trace_idx=np.concatenate(all_tidx),
+            trace_families=np.asarray([tr["family"] for tr in traces]),
+            trace_roles=np.asarray([int(tr["role"]) for tr in traces], dtype=np.int8),
+            trace_ids=np.asarray([tr["record_id"] for tr in traces]),
         )
-        _write_s3_bytes(f"{out_pfx}/token_meta.npz", meta_buf.read_bytes())
+        _write_s3_bytes(f"{out_pfx}/token_meta.npz", meta_p.read_bytes())
+        meta_p.unlink(missing_ok=True)
+
         for L in TARGET_LAYERS:
-            mat = np.concatenate(layer_chunks[L], axis=0)  # [N, 6144] fp16
+            mat = np.concatenate(all_L[L], axis=0)
             lp = Path(f"/tmp/f2v2_L{L:02d}.npy")
             np.save(lp, mat)
             _write_s3_bytes(f"{out_pfx}/L{L:02d}.npy", lp.read_bytes())
             lp.unlink(missing_ok=True)
             del mat
-        n_tok = int(sum(len(x) for x in meta_role))
-        role_counts = Counter(int(x) for x in np.concatenate(meta_role))
+
+        role_counts = Counter(int(x) for x in role_cat)
         summary = {
             "elapsed_sec": round(time.monotonic() - t0, 1),
-            "n_traces": len(trace_ids),
-            "n_tokens": n_tok,
+            "n_traces": n_real,
+            "n_tokens": int(len(role_cat)),
             "layers": list(TARGET_LAYERS),
             "token_role_counts": {str(k): int(v) for k, v in sorted(role_counts.items())},
             "out_prefix": out_pfx,
         }
         _write_s3_bytes(f"{out_pfx}/manifest.json", json.dumps(summary, indent=2).encode("utf-8"))
-        print(f"[partB] Saved {n_tok:,} tokens x {len(TARGET_LAYERS)} layers to {out_pfx}", flush=True)
+        print(f"[partB] Merged {len(role_cat):,} tokens x {len(TARGET_LAYERS)} layers -> {out_pfx}", flush=True)
     return summary
 
 
@@ -585,63 +664,65 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-source-uri", required=True)
     parser.add_argument("--local-metadata-dir", required=True)
-    parser.add_argument("--corpus-v1-prefix", default=CORPUS_V1)
+    parser.add_argument("--corpus-v1-prefix", default=CORPUS_V2)
     parser.add_argument("--out-prefix", required=True)
     args = parser.parse_args()
 
-    dist.init_process_group(backend="nccl")
-    local_rank = int(os.environ.get("LOCAL_RANK", "0"))
+    local_rank = int(os.environ["LOCAL_RANK"])
+    rank = int(os.environ["RANK"])
+    world_size = int(os.environ["WORLD_SIZE"])
     torch.cuda.set_device(local_rank)
-    device = torch.device(f"cuda:{local_rank}")
-    rank = dist.get_rank()
-    world_size = dist.get_world_size()
+    device = torch.device("cuda", local_rank)
 
+    dist.init_process_group(backend="nccl")
     mpu.initialize_model_parallel(
         tensor_model_parallel_size=1,
         pipeline_model_parallel_size=1,
         context_parallel_size=1,
         expert_model_parallel_size=world_size,
+        expert_tensor_parallel_size=1,
     )
     tensor_parallel.model_parallel_cuda_manual_seed(42)
 
+    t_load = time.monotonic()
     if rank == 0:
         print(f"[p1_f2v2] Loading Mochi SFT2 on world_size={world_size} (EP={world_size})...", flush=True)
-    model = load_mochi_megatron(args.model_source_uri, Path(args.local_metadata_dir), device)
-    model.eval()
+    model, hf_config = load_mochi_megatron(args.model_source_uri, args.local_metadata_dir, ep_size=world_size)
+    dist.barrier()
+    if rank == 0:
+        print(f"[p1_f2v2] Mochi loaded in {time.monotonic() - t_load:.1f}s", flush=True)
 
-    # Load tokenizer + build trace panels deterministically on all ranks so forward passes stay in lockstep
+    raw_pad = getattr(hf_config, "pad_token_id", None)
+    if raw_pad is None:
+        raw_eos = getattr(hf_config, "eos_token_id", 0)
+        raw_pad = raw_eos[0] if isinstance(raw_eos, (list, tuple)) else (raw_eos or 0)
+    pad_id = int(raw_pad)
+
     tok = AutoTokenizer.from_pretrained(args.local_metadata_dir, trust_remote_code=True)
     cpfx = args.corpus_v1_prefix.rstrip("/")
 
-    sft2_real_raw = _load_jsonl_gz(f"{cpfx}/sft2_unmodified_real.jsonl.gz")
-    sft2_benign_raw = _load_jsonl_gz(f"{cpfx}/sft2_unmodified_benign.jsonl.gz")
-    sft2_clean_raw = _load_jsonl_gz(f"{cpfx}/sft2_unmodified_clean_ctrl.jsonl.gz")
-    aux_real_raw = _load_jsonl_gz(f"{cpfx}/auxiliary_real.jsonl.gz")
-
-    sft2_real = [t for r in sft2_real_raw if (t := _prepare_corpus_trace(r, ROLE_SFT2_LOOP)) is not None]
-    sft2_benign = [t for r in sft2_benign_raw if (t := _prepare_corpus_trace(r, ROLE_BENIGN_ARC)) is not None]
-    sft2_clean = [t for r in sft2_clean_raw if (t := _prepare_corpus_trace(r, ROLE_CLEAN)) is not None]
+    rng = random.Random(20261229)
+    sft2_real_all = [t for r in _load_jsonl_gz(f"{cpfx}/sft2_unmodified_real.jsonl.gz") if (t := _prepare_corpus_trace(r, ROLE_SFT2_LOOP)) is not None]
+    sft2_benign_all = [t for r in _load_jsonl_gz(f"{cpfx}/sft2_unmodified_benign.jsonl.gz") if (t := _prepare_corpus_trace(r, ROLE_BENIGN_ARC)) is not None]
+    sft2_clean_all = [t for r in _load_jsonl_gz(f"{cpfx}/sft2_unmodified_clean_ctrl.jsonl.gz") if (t := _prepare_corpus_trace(r, ROLE_CLEAN)) is not None]
     item3_traces = _build_item3_traces(tok, max_items=120)
 
-    # Sample 200 diverse auxiliary RL loops (prioritizing P>2048 and 65_2048) for SFT2 text-replay
-    rng = random.Random(20261229)
-    aux_cand = [t for r in aux_real_raw if (t := _prepare_corpus_trace(r, ROLE_AUX_LOOP)) is not None]
-    aux_gt2k = [t for t in aux_cand if t["period"] > 2048]
-    aux_mid = [t for t in aux_cand if 64 < t["period"] <= 2048]
-    aux_short = [t for t in aux_cand if t["period"] <= 64]
-    rng.shuffle(aux_gt2k)
-    rng.shuffle(aux_mid)
-    rng.shuffle(aux_short)
-    aux_sample = aux_gt2k[:80] + aux_mid[:90] + aux_short[:30]
+    # Stratified balanced pure-SFT2 selection from loop-corpus/v2 (12,363 real / 744 benign / 518 clean!)
+    real_gt2k = _stratified_pick([t for t in sft2_real_all if t["period"] > 2048 and t["onset_abs"] is not None], lambda x: x["family"], 160, rng)
+    real_mid = _stratified_pick([t for t in sft2_real_all if 64 < t["period"] <= 2048 and t["onset_abs"] is not None], lambda x: x["family"], 220, rng)
+    real_short = _stratified_pick([t for t in sft2_real_all if 0 < t["period"] <= 64 and t["onset_abs"] is not None], lambda x: x["family"], 100, rng)
+    sft2_real = real_gt2k + real_mid + real_short
+    sft2_benign = _stratified_pick(sft2_benign_all, lambda x: x["family"], 240, rng)
+    sft2_clean = _stratified_pick(sft2_clean_all, lambda x: x["family"], 320, rng)
 
-    # Build Part A diagnostic slices (46 traces total)
-    dna_traces = [t for t in sft2_clean if "genomeqa" in t["family"]][:5] + [t for t in sft2_real if "genomeqa" in t["family"]][:5]
-    le2k_traces = [t for t in sft2_real if 64 < t["period"] <= 2048 and t["onset_abs"] is not None][:12]
-    gt2k_traces = [t for t in sft2_real if t["period"] > 2048 and t["onset_abs"] is not None][:12]
-    clean_benign_traces = sft2_clean[:6] + sft2_benign[:6] + item3_traces[:6]
+    # Part A: 48-trace causal P=1 ablation & safe-strong head sweep (12 configs x 3 EP=16 batches!)
+    dna_traces = [t for t in sft2_clean_all if "genomeqa" in t["family"]][:6] + [t for t in sft2_real_all if "genomeqa" in t["family"]][:6]
+    le2k_traces = [t for t in real_mid if t["is_val"] == 1][:12] or real_mid[:12]
+    gt2k_traces = [t for t in real_gt2k if t["is_val"] == 1][:12] or real_gt2k[:12]
+    clean_benign_traces = sft2_clean[:4] + sft2_benign[:4] + item3_traces[:4]
 
     scaler = HeadScalerHooks(model, device)
-    part_a = run_part_a_p1_ablation(
+    part_a = run_part_a_parallel(
         model,
         scaler,
         {
@@ -650,8 +731,10 @@ def main() -> int:
             "loop_gt2k": gt2k_traces,
             "clean_and_benign": clean_benign_traces,
         },
+        pad_id,
         device,
         rank,
+        world_size,
     )
 
     if rank == 0:
@@ -661,16 +744,18 @@ def main() -> int:
         print(json.dumps(part_a, indent=2), flush=True)
         print("PART_A_P1_ABLATION_END", flush=True)
 
-    # Part B: Extract expanded SFT2 activations for F2 v2 hysteresis probes
-    all_part_b = sft2_real + sft2_benign + sft2_clean + item3_traces + aux_sample
+    # Part B: 1,160 pure unmodified SFT2 + Item 3 traces (73 EP=16 batches -> ~90s!)
+    all_part_b = sft2_real + sft2_benign + sft2_clean + item3_traces
     recorder = ResidualRecorder(model)
-    part_b = run_part_b_extract_f2v2(
+    part_b = run_part_b_parallel(
         model,
         recorder,
         all_part_b,
         f"{args.out_prefix.rstrip('/')}/f2_v2_activations",
+        pad_id,
         device,
         rank,
+        world_size,
     )
 
     if rank == 0:

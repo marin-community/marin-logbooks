@@ -1,0 +1,20 @@
+{
+  "elapsed_sec": 255.5,
+  "n_traces": 1160,
+  "n_tokens": 387467,
+  "layers": [
+    34,
+    38,
+    42,
+    43,
+    44,
+    45
+  ],
+  "token_role_counts": {
+    "0": 66638,
+    "1": 239162,
+    "2": 62593,
+    "3": 19074
+  },
+  "out_prefix": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/round2_prep_v2/f2_v2_activations"
+}

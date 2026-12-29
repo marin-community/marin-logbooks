@@ -1,0 +1,380 @@
+{
+  "layers": {
+    "L34": {
+      "best_lam": 0.05,
+      "thresholds": {
+        "p980": 0.9453,
+        "p990": 2.0647,
+        "p995": 2.9481,
+        "p999": 4.6056
+      },
+      "aucs_vs_all_val_neg": {
+        "pre_128": 0.9525,
+        "pre_64": 0.9643,
+        "onset_1st": 0.9899,
+        "in_loop": 0.9953,
+        "gt2k_onset_inloop": 0.9961
+      },
+      "operating_points": {
+        "p980": {
+          "va_clean_fpr": 0.0164,
+          "va_benign_arc_fpr": 0.0051,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.6632,
+          "va_pre64_tpr": 0.6876,
+          "va_onset_tpr": 0.8678,
+          "va_inloop_tpr": 0.9253,
+          "va_gt2k_onset_tpr": 0.9418
+        },
+        "p990": {
+          "va_clean_fpr": 0.0107,
+          "va_benign_arc_fpr": 0.0006,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.5298,
+          "va_pre64_tpr": 0.5438,
+          "va_onset_tpr": 0.7374,
+          "va_inloop_tpr": 0.7919,
+          "va_gt2k_onset_tpr": 0.8273
+        },
+        "p995": {
+          "va_clean_fpr": 0.0084,
+          "va_benign_arc_fpr": 0.0002,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.3878,
+          "va_pre64_tpr": 0.4047,
+          "va_onset_tpr": 0.5652,
+          "va_inloop_tpr": 0.5952,
+          "va_gt2k_onset_tpr": 0.6581
+        },
+        "p999": {
+          "va_clean_fpr": 0.0015,
+          "va_benign_arc_fpr": 0.0,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.133,
+          "va_pre64_tpr": 0.1278,
+          "va_onset_tpr": 0.1978,
+          "va_inloop_tpr": 0.1855,
+          "va_gt2k_onset_tpr": 0.2442
+        }
+      }
+    },
+    "L38": {
+      "best_lam": 0.05,
+      "thresholds": {
+        "p980": 0.9702,
+        "p990": 2.1166,
+        "p995": 3.0203,
+        "p999": 4.6152
+      },
+      "aucs_vs_all_val_neg": {
+        "pre_128": 0.9451,
+        "pre_64": 0.9624,
+        "onset_1st": 0.987,
+        "in_loop": 0.9937,
+        "gt2k_onset_inloop": 0.995
+      },
+      "operating_points": {
+        "p980": {
+          "va_clean_fpr": 0.0176,
+          "va_benign_arc_fpr": 0.0056,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.6504,
+          "va_pre64_tpr": 0.6768,
+          "va_onset_tpr": 0.8455,
+          "va_inloop_tpr": 0.8944,
+          "va_gt2k_onset_tpr": 0.9207
+        },
+        "p990": {
+          "va_clean_fpr": 0.0105,
+          "va_benign_arc_fpr": 0.0012,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.4865,
+          "va_pre64_tpr": 0.5175,
+          "va_onset_tpr": 0.6904,
+          "va_inloop_tpr": 0.7319,
+          "va_gt2k_onset_tpr": 0.7885
+        },
+        "p995": {
+          "va_clean_fpr": 0.0077,
+          "va_benign_arc_fpr": 0.0003,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.3519,
+          "va_pre64_tpr": 0.3698,
+          "va_onset_tpr": 0.5147,
+          "va_inloop_tpr": 0.527,
+          "va_gt2k_onset_tpr": 0.6029
+        },
+        "p999": {
+          "va_clean_fpr": 0.0016,
+          "va_benign_arc_fpr": 0.0,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.1169,
+          "va_pre64_tpr": 0.1285,
+          "va_onset_tpr": 0.1827,
+          "va_inloop_tpr": 0.1775,
+          "va_gt2k_onset_tpr": 0.2506
+        }
+      }
+    },
+    "L42": {
+      "best_lam": 0.05,
+      "thresholds": {
+        "p980": 0.9671,
+        "p990": 2.0691,
+        "p995": 3.04,
+        "p999": 4.771
+      },
+      "aucs_vs_all_val_neg": {
+        "pre_128": 0.9475,
+        "pre_64": 0.9645,
+        "onset_1st": 0.9912,
+        "in_loop": 0.9949,
+        "gt2k_onset_inloop": 0.9961
+      },
+      "operating_points": {
+        "p980": {
+          "va_clean_fpr": 0.0141,
+          "va_benign_arc_fpr": 0.0051,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.6522,
+          "va_pre64_tpr": 0.6764,
+          "va_onset_tpr": 0.8628,
+          "va_inloop_tpr": 0.9013,
+          "va_gt2k_onset_tpr": 0.9363
+        },
+        "p990": {
+          "va_clean_fpr": 0.01,
+          "va_benign_arc_fpr": 0.0009,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.5032,
+          "va_pre64_tpr": 0.5229,
+          "va_onset_tpr": 0.7236,
+          "va_inloop_tpr": 0.7513,
+          "va_gt2k_onset_tpr": 0.8254
+        },
+        "p995": {
+          "va_clean_fpr": 0.0069,
+          "va_benign_arc_fpr": 0.0004,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.3427,
+          "va_pre64_tpr": 0.3699,
+          "va_onset_tpr": 0.5416,
+          "va_inloop_tpr": 0.5526,
+          "va_gt2k_onset_tpr": 0.6346
+        },
+        "p999": {
+          "va_clean_fpr": 0.0017,
+          "va_benign_arc_fpr": 0.0001,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.1042,
+          "va_pre64_tpr": 0.1217,
+          "va_onset_tpr": 0.202,
+          "va_inloop_tpr": 0.2075,
+          "va_gt2k_onset_tpr": 0.2645
+        }
+      }
+    },
+    "L43": {
+      "best_lam": 0.05,
+      "thresholds": {
+        "p980": 0.9531,
+        "p990": 2.1191,
+        "p995": 3.0276,
+        "p999": 4.9018
+      },
+      "aucs_vs_all_val_neg": {
+        "pre_128": 0.9439,
+        "pre_64": 0.9611,
+        "onset_1st": 0.9906,
+        "in_loop": 0.9945,
+        "gt2k_onset_inloop": 0.9959
+      },
+      "operating_points": {
+        "p980": {
+          "va_clean_fpr": 0.0149,
+          "va_benign_arc_fpr": 0.0044,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.644,
+          "va_pre64_tpr": 0.6673,
+          "va_onset_tpr": 0.8567,
+          "va_inloop_tpr": 0.8928,
+          "va_gt2k_onset_tpr": 0.9335
+        },
+        "p990": {
+          "va_clean_fpr": 0.0095,
+          "va_benign_arc_fpr": 0.0006,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.4808,
+          "va_pre64_tpr": 0.5005,
+          "va_onset_tpr": 0.6994,
+          "va_inloop_tpr": 0.7181,
+          "va_gt2k_onset_tpr": 0.7946
+        },
+        "p995": {
+          "va_clean_fpr": 0.0075,
+          "va_benign_arc_fpr": 0.0001,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.3321,
+          "va_pre64_tpr": 0.358,
+          "va_onset_tpr": 0.5303,
+          "va_inloop_tpr": 0.5391,
+          "va_gt2k_onset_tpr": 0.6126
+        },
+        "p999": {
+          "va_clean_fpr": 0.002,
+          "va_benign_arc_fpr": 0.0,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.0919,
+          "va_pre64_tpr": 0.1069,
+          "va_onset_tpr": 0.1803,
+          "va_inloop_tpr": 0.1857,
+          "va_gt2k_onset_tpr": 0.2261
+        }
+      }
+    },
+    "L44": {
+      "best_lam": 0.05,
+      "thresholds": {
+        "p980": 0.9356,
+        "p990": 2.0995,
+        "p995": 2.9814,
+        "p999": 4.9406
+      },
+      "aucs_vs_all_val_neg": {
+        "pre_128": 0.9405,
+        "pre_64": 0.9595,
+        "onset_1st": 0.9902,
+        "in_loop": 0.995,
+        "gt2k_onset_inloop": 0.9959
+      },
+      "operating_points": {
+        "p980": {
+          "va_clean_fpr": 0.0148,
+          "va_benign_arc_fpr": 0.0049,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.6357,
+          "va_pre64_tpr": 0.651,
+          "va_onset_tpr": 0.853,
+          "va_inloop_tpr": 0.8986,
+          "va_gt2k_onset_tpr": 0.9297
+        },
+        "p990": {
+          "va_clean_fpr": 0.0098,
+          "va_benign_arc_fpr": 0.0008,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.4638,
+          "va_pre64_tpr": 0.4852,
+          "va_onset_tpr": 0.6927,
+          "va_inloop_tpr": 0.721,
+          "va_gt2k_onset_tpr": 0.7845
+        },
+        "p995": {
+          "va_clean_fpr": 0.0067,
+          "va_benign_arc_fpr": 0.0002,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.3245,
+          "va_pre64_tpr": 0.3491,
+          "va_onset_tpr": 0.5261,
+          "va_inloop_tpr": 0.5493,
+          "va_gt2k_onset_tpr": 0.6115
+        },
+        "p999": {
+          "va_clean_fpr": 0.0012,
+          "va_benign_arc_fpr": 0.0,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.0872,
+          "va_pre64_tpr": 0.0991,
+          "va_onset_tpr": 0.167,
+          "va_inloop_tpr": 0.1903,
+          "va_gt2k_onset_tpr": 0.2282
+        }
+      }
+    },
+    "L45": {
+      "best_lam": 0.05,
+      "thresholds": {
+        "p980": 0.8783,
+        "p990": 1.9058,
+        "p995": 2.827,
+        "p999": 4.4402
+      },
+      "aucs_vs_all_val_neg": {
+        "pre_128": 0.9436,
+        "pre_64": 0.9622,
+        "onset_1st": 0.9908,
+        "in_loop": 0.9962,
+        "gt2k_onset_inloop": 0.9968
+      },
+      "operating_points": {
+        "p980": {
+          "va_clean_fpr": 0.0146,
+          "va_benign_arc_fpr": 0.0039,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.6496,
+          "va_pre64_tpr": 0.6661,
+          "va_onset_tpr": 0.8666,
+          "va_inloop_tpr": 0.9316,
+          "va_gt2k_onset_tpr": 0.9542
+        },
+        "p990": {
+          "va_clean_fpr": 0.01,
+          "va_benign_arc_fpr": 0.0007,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.51,
+          "va_pre64_tpr": 0.525,
+          "va_onset_tpr": 0.7409,
+          "va_inloop_tpr": 0.8076,
+          "va_gt2k_onset_tpr": 0.8509
+        },
+        "p995": {
+          "va_clean_fpr": 0.0063,
+          "va_benign_arc_fpr": 0.0001,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.3678,
+          "va_pre64_tpr": 0.384,
+          "va_onset_tpr": 0.5763,
+          "va_inloop_tpr": 0.6283,
+          "va_gt2k_onset_tpr": 0.6845
+        },
+        "p999": {
+          "va_clean_fpr": 0.0018,
+          "va_benign_arc_fpr": 0.0,
+          "va_copy_fpr": 0.0,
+          "va_pre128_tpr": 0.1596,
+          "va_pre64_tpr": 0.17,
+          "va_onset_tpr": 0.2765,
+          "va_inloop_tpr": 0.3208,
+          "va_gt2k_onset_tpr": 0.369
+        }
+      }
+    }
+  },
+  "hard_neg_weight": 3.0,
+  "consensus_gates": {
+    "AND_L34_L42_L45_p980": {
+      "va_clean_fpr": 0.01117,
+      "va_benign_arc_fpr": 0.00134,
+      "va_copy_fpr": 0.0,
+      "va_onset_tpr": 0.801,
+      "va_inloop_tpr": 0.8624,
+      "va_gt2k_tpr": 0.8971
+    },
+    "AND_L34_L42_L45_p990": {
+      "va_clean_fpr": 0.00827,
+      "va_benign_arc_fpr": 7e-05,
+      "va_copy_fpr": 0.0,
+      "va_onset_tpr": 0.6185,
+      "va_inloop_tpr": 0.6672,
+      "va_gt2k_tpr": 0.7279
+    },
+    "AND_L34_L42_L45_p995": {
+      "va_clean_fpr": 0.00524,
+      "va_benign_arc_fpr": 7e-05,
+      "va_copy_fpr": 0.0,
+      "va_onset_tpr": 0.4159,
+      "va_inloop_tpr": 0.4384,
+      "va_gt2k_tpr": 0.5082
+    }
+  },
+  "elapsed_sec": 233.0
+}
