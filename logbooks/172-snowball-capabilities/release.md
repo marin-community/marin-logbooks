@@ -1052,3 +1052,33 @@ Reno preempted the first attempt during the native checkpoint save and the next 
 The step-8 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `76ab182e7f5ddda5211a027b2a948903ff4ffb55c78fda1f64f35927f06da929`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Use job name `ih172-release28-practice-examplefit-e433717881`. The preview verified 256 distinct requests, the pinned evaluation source, the release tokenizer revision and generation settings. The 256 saved release replies and 256 math-only replies matched their receipts. Use the release for the accuracy and token thresholds above. Compare malformed replies and the cost of algebra replies over 512 tokens with the math-only fit as secondary diagnostics. The practice panel contains no demonstrations.
+
+### 2026-12-29 Short release replies lost accuracy on both practice groups
+
+The coordinator succeeded. All 256 saved first replies matched their request and model identities and both usage windows reconciled after warmup. There were no cutoffs, empty answers or unclosed reasoning spans. Five direct replies contained unmatched closing markers, including four that both models answered correctly. This leaves the overall reasoning count unknown.
+
+| Group | Correct, release → fit | Gained / lost | Generated, release → fit | Reasoning, release → fit |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 125 | 0 / 3 | 95,366 → 53,182 | 92,114 → 51,934 |
+| GSM8K | 116 → 105 | 2 / 13 | 26,736 → 15,690 | 0 → unknown |
+| Total | 244 → 230 | 2 / 16 | 122,102 → 68,872 | 92,114 → unknown |
+
+The fit used 1.77× fewer generated tokens. On the 228 shared successes, generated tokens fell from 107,599 to 61,883. On the 125 shared algebra successes, reasoning tokens fell from 84,385 to 48,176. Algebra alone exceeded the entire reasoning budget of 30,704. Reject this fit for the full suite.
+
+Against the math-only fit, malformed replies fell from three to zero on algebra and from twelve to five on GSM8K. Algebra accuracy rose from 124 to 125 while GSM8K fell from 111 to 105. Algebra replies above 512 tokens increased from 11 to 23 and their cost rose from 9,976 to 29,460 tokens. Selecting short native examples did not prevent long held-out solutions.
+
+### 2026-12-29 Give direct solutions a distinct opening
+
+The earlier final cue removed the stray closing markers on GSM8K but left 40 algebra reasoning spans open. Test whether a cue at the beginning of direct replies separates the two modes without changing the reasoning targets. Start from the original release. Use the same 384 paired questions as the math-only fit. Prefix only the direct replies with `Solution:\n`. This comparison tests the effect of that heading, including its token cost. Use no demonstrations or extra prompt instructions at evaluation.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=08551638171837f03f3cf193df30c881955c134869f0df114ed1a4b3c9669eec
+uv run --no-sync python -m "$module" prepare "$modes" "$directstart" --arm directstart
+echo "$sha  $directstart/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm directstart
+```
+
+Verified the same order, byte-identical thinking rows and exactly the prefix change in every direct row. The 768 rows contain 91,100 supervised tokens. The longest rendered example has 946 tokens. The dry run, lint, type checks and 43 tests passed.
+
+Verify uploaded bytes under `directstart/$sha/`. Use the Reno batch command with name `ih172-release28-directstart-085516381718` and arguments `train "$sha" --arm directstart --run`. Keep 24 updates at peak 2e-6, batch size 32 and unpacked length 2,048. Require coordinator and four worker successes, 24 finite losses from one execution and a verified step-23 export. Under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades), compare heading adoption in each mode, malformed counts and algebra replies above 512 tokens with the math-only fit. Require complete accounting, at least 244 of 256 correct, at most 40,700 generated and 30,704 reasoning tokens before the full matched comparison.

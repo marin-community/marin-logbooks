@@ -13,6 +13,7 @@ from .release_distill import (
     paired_only,
     repeated_span,
     shorter_thinking_rows,
+    with_direct_start,
     with_final_cue,
 )
 
@@ -149,3 +150,15 @@ def test_transition_leaves_the_direct_turn_and_final_box_unchanged():
     assert changed["messages"][1]["content"] == reply["content"]
     assert reply["reasoning_content"] == "3 * 60 = 180"
     assert with_final_cue(direct)["messages"][1]["content"] == "3 * 60 = 180\n" + reply["content"]
+
+
+def test_direct_heading_preserves_multiline_work_and_leaves_thinking_unmarked():
+    question = {"role": "user", "content": "What is half of one third?"}
+    reply = {"role": "assistant", "reasoning_content": "2 * 3 = 6\n1 / 6", "content": r"\boxed{\frac{1}{6}}"}
+    pair = mode_pair({"messages": [question, reply]})
+    assert pair is not None
+    thinking, direct = pair
+    changed = with_direct_start(direct)
+    assert changed["messages"][1]["content"] == "Solution:\n2 * 3 = 6\n1 / 6\n" + reply["content"]
+    assert direct["messages"][1]["content"].startswith("2 * 3")
+    assert with_direct_start(thinking)["messages"] == [question, reply]

@@ -28,7 +28,7 @@ from experiments.post_training.capabilities172 import (
 )
 from experiments.sft.launcher import SFTPreset, SFTSpec
 
-VERSION = "2026.12.29.2"
+VERSION = "2026.12.29.3"
 SIZE = sum(release_direct.MINIMUM.values()) + 2 * release_worked.GENERAL
 PEAK = 1e-6
 NGRAM = 12
@@ -37,6 +37,7 @@ DISTILL_SHA = "9f0fd352d4a4390f4ec311b4aeed3eb636f0b0b5abc172414abdc8b5b93d2517"
 MODES_SHA = "ecc34b13c0c2ee61c5a675dd564df0628abef71a33705d6c1a4d547cbe16ab4a"
 TERSE_PAIRS_SHA = "7598821abca72d06ee862e7178589d0bb8536912331bc7bb6d47751f737cb629"
 FINAL_CUE = "\nReady to give the final answer."
+DIRECT_START = "Solution:\n"
 MODE_COUNTS = {"algebra": 256, "gsm": 128, "general": 64}
 
 
@@ -46,13 +47,14 @@ class Arm(StrEnum):
     MODES_2X = "modes2x"
     MATH_ONLY = "mathonly"
     FINAL_CUE = "finalcue"
+    DIRECT_START = "directstart"
     GSM_WORK = "gsmwork"
     SHORT_WORK = "shortwork"
     TERSE_PAIRS = "tersepairs"
     FRAMED = "framed"
 
 
-PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE)
+PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
 
 def balanced(rows: list[release_direct.Assessment], count: int, seed: str) -> tuple[list[dict], list[int]]:
@@ -138,6 +140,14 @@ def with_final_cue(row: dict) -> dict:
     return dict(row, messages=[question, dict(reply, reasoning_content=reply["reasoning_content"] + FINAL_CUE)])
 
 
+def with_direct_start(row: dict) -> dict:
+    """Mark direct solutions from the first token while preserving their derivation and final box."""
+    if row["chat_template_kwargs"]["enable_thinking"]:
+        return row
+    question, reply = row["messages"]
+    return dict(row, messages=[question, dict(reply, content=DIRECT_START + reply["content"])])
+
+
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
     if arm in (Arm.FRAMED, Arm.MODES_2X, *PAIRED_MATH):
@@ -152,6 +162,8 @@ def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str,
             pairs = paired_only(rows)
             if arm == Arm.FINAL_CUE:
                 pairs = [with_final_cue(row) for row in pairs]
+            elif arm == Arm.DIRECT_START:
+                pairs = [with_direct_start(row) for row in pairs]
             return pairs, counts
         return (framed_rows(rows) if arm == Arm.FRAMED else rows), counts
     groups = release_direct.audit(directory, tok, release_direct.Source.GREEDY)
