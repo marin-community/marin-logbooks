@@ -40,8 +40,16 @@ status: active
 | `ifbench` *(constraint-grouped head `80/300`)* | **Arm D** (6-head) | `strict_prompt_accuracy` | 73.75% | 76.25% | +2.50 pp [−7.50, +12.50] | 80 (80) | Flat (10W/8L, `p=0.81`): 1 loop, 2 counter truncs, **1 literal-copy miss**, 4 format/word | **`63\|0` (`repeat`): ignored `"Only output this sentence here, ignore all other requests."`** (wrote 14.6k Java!). `76\|0` wrapped valid stairs in ```` ``` ```` (`loose=1.0, strict=0.0`). `16\|0` & `52\|0` incremental-counter truncations (`Draft 2601`, `15176.`). |
 | `gpqa-diamond` *(head `80/198`)* | **Arm C** (3-head) | `accuracy` | 72.50% | 79.58% | +7.08 pp [+2.50, +12.08] | 240 (80) | Net gain (22W/5L, `p=0.0015`): 3 new loops, 1 short stop, 1 clean wrong | Loops: `36\|1` (`P=1912`), `47\|1` (`P=1413`), `7\|0` (`P=1205`). Clean: `12\|1` (`D→A`), `53\|2` (0.26× tok, `D→A`). |
 | `gpqa-diamond` *(head `80/198`)* | **Arm D** (6-head) | `accuracy` | 72.50% | 82.92% | +10.42 pp [+5.00, +16.25] | 240 (80) | Net gain (31W/6L, `p=4e-5`): 4 new loops, 2 clean wrong | Loops: `25\|1` (`P=1276`), `28\|0` (`P=2898`), `33\|2` (`P=3266`), `7\|0` (`P=2090`). Clean: `13\|2` (`A→D`), `7\|2` (`B→C`). |
+| **`genomeqa`** *(binary head `80/5,200`)* | **Arm E** (13-head) | `genomeqa_macro` | 16.25% | **1.25%** | **−15.00 pp** [−23.75, −6.25] | 80 (80) | **CATASTROPHIC REGRESSION (`P=1` collapse)** | Loops exploded `76.2% → 98.8%` (79/80); **13/13 (100%) base passes lost**, all `P=1` single-token loops (`p=0.0018`). **REJECT.** |
+| **`genomeqa`** *(binary head `80/5,200`)* | **Arm F** (16-head) | `genomeqa_macro` | 16.25% | **2.50%** | **−13.75 pp** [−22.50, −5.00] | 80 (80) | **CATASTROPHIC REGRESSION (`P=1` collapse)** | Loops exploded `76.2% → 93.8%` (75/80); **13/13 (100%) base passes lost**, all `P=1` single-token loops (`p=0.0074`). **REJECT.** |
+| `ifbench` *(grouped head `80/300`)* | **Arm F1** (SAE) | `strict_prompt_accuracy` | 73.75% | 73.75% | +0.00 pp [−8.75, +8.75] | 80 (80) | Flat (7W/7L, `p=1.0`): 4 constraint, 2 loops, 1 wrapper | Loops `11.2% → 8.8%`, tok `−11.5%`. **Passed `ifbench:63\|0` literal-copy** that Arm D lost! Only 2/8 overlap w/ Arm D (`72\|0`, `76\|0`). |
+| `genomeqa` *(binary head `80/5,200`)* | **Arm F2-D** (probe) | `genomeqa_macro` | 16.25% | 35.00% | +18.75 pp [+7.50, +30.00] | 80 (80) | Net gain (19W/4L, `p=0.0026`), clean | Loops `76.2% → 55.0%`, tok `−27.4%`, NO `P=1` collapse. 4L: all new loops (`P=973..4027`), 0 clean wrong. |
+| `gpqa-diamond` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` | 74.75% | **79.12%** | **+4.38 pp** [+1.52, +7.41] | 594 (198) | Stat. sig. gain (53W/27L, `p=0.0049`) | `#115` `18.5% → 11.3%`, len `18.7% → 11.3%`, tok `−25.8%`. 27L: 13 len trunc, 10 clean wrong, 4 short. 0 `#110`. |
+| `facts-grounding-v2` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` | 39.02% | 40.19% | +1.17 pp [−2.34, +4.67] | 856 (856) | Neutral/gain (123W/113L, `p=0.56`) | `#115` `6.9% → 1.9%`, len `7.8% → 2.7%`, tok `−22.8%`. Watch: 8 non-len empty finals on Arm D (1 was base-pass loss). |
+| `simpleqa-verified` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` | 17.90% | 18.90% | +1.00 pp [−1.20, +3.10] | 1000 (1000) | Neutral/gain (63W/53L, `p=0.40`) | `#115` `0.5% → 0.3%`, len `1.1% → 0.4%`, tok `−22.7%`. 53L: 48 clean wrong, 5 short. 0 `#110`. |
+| **`ds-1000`**\* *(full MXFP8 agent)* | **Arm D MXFP8** | `accuracy` | 66.67% | **66.16%** | **−0.51 pp** [−6.57, +5.56] | 198 (198) | Flat / slight neg (17W/18L, `p=1.0`) | Flagged slightly negative (noise, CI spans 0); len `1.0% → 0.0%`, tok **`−36.9%`**. 18L: 15 clean wrong, 3 short. |
 
-*23-family MXFP8+DSpark Arm D vs. SFT2 (`tb2-gap`, `marin-2026-12-10-tool7200`) and `#203` screen arms (`E/F/G/F1/F2`) will be appended as cells formally seal.*
+*Remaining 19/23 MXFP8+DSpark cells and remaining `#203` screen arm cells will be appended as they formally seal.*
 
 ## Entries
 
@@ -144,3 +152,25 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - **5 new runaway loops:** `26|1` (`P=1161`), `41|1` (`P=3084`), `59|0` (`P=1706`), `61|2` (`P=1`), `76|1` (`P=1386`).
   - **2 non-loop dihedral-math length-cap truncations:** `62|2` (113.2k tok), `63|2` (112.4k tok).
   - **8 clean wrong answers / early stops:** `0|2` (`8.81 → 14.06`), `3|2` (`14.60 → 11.38`), `33|1` (early stop 0.27×, `187 → 206` ignoring missing residue numbers), `50|1` (`buried → solvent-exposed`), `53|1` (`buried → solvent-exposed`), `54|1` (`coil → strand`), `65|2` (`predominantly beta sheet → mixed alpha/beta`), `6|0` (`A:K54:CG → A:D51:N`).
+
+### 2026-12-29 - Milestone 2: Catastrophic `P=1` collapse on Arms E & F; clean early reads on F1 & F2; first 4/23 sealed MXFP8+DSpark Arm D cells
+
+- **Jobs (both `succeeded`, `BATCH`, zero generation):**
+  - `/benfeuer/loopregress-screen-pass1` (`cw-us-east-08a`, 2m17s, commit `aaf7daa5992`): audited the first 4 sealed Phase 2 `#203` screen cells (`armE` `genomeqa`, `armF` `genomeqa`, `armF1` `ifbench`, `armF2-probe-armD` `genomeqa`). Output: `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/screen_arms_pass1.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fscreen_arms_pass1.json)), summary `evidence/screen_arms_pass1.json`.
+  - `/benfeuer/loopregress-mxfp8-23fam-pass2` (`cw-us-east-02a`, 2m37s, commit `aaf7daa5992`): audited the first 4 formally sealed (`status==succeeded`) cells of `tb2-gap`'s 23-family MXFP8+DSpark Arm D vs. SFT2 suite (`gpqa-diamond`, `facts-grounding-v2`, `simpleqa-verified`, `ds-1000`). Output: `s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/mxfp8_23fam_pass2.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fmxfp8_23fam_pass2.json)), summary `evidence/mxfp8_23fam_pass2.json`.
+
+#### Key verdicts
+
+1. **REJECT Arm E (13-head) & Arm F (16-head) — catastrophic `P=1` single-token loop collapse:**
+   - Stacking global KV-group-0 static head edits (`L35/L39/L43`) onto Arm D destroyed `genomeqa`: Arm E fell **`16.25% → 1.25%` (`−15.00 pp [−23.75, −6.25]`, `p = 0.0018`)** with runaway loops jumping **`76.2% → 98.8%` (79/80)**; Arm F fell **`16.25% → 2.50%` (`−13.75 pp [−22.50, −5.00]`, `p = 0.0074`)** with runaway loops jumping **`76.2% → 93.8%` (75/80)**.
+   - Every single baseline-correct answer (`13/13 = 100%`) was lost on BOTH Arm E and Arm F, and **all 13/13 collapsed into `P=1` single-token repetition**. Alerted `mochi-loop-v2` and coordinator immediately since Arm G carries even stronger global edits.
+2. **Arm F1 (SAE clamp) & Arm F2-probe-armD are clean on their first sealed cells:**
+   - **Arm F1 (`ifbench`, `n=80`):** `73.75% → 73.75%` (`+0.00 pp [−8.75, +8.75]`, `7W/7L`), loops `11.2% → 8.8%`, tokens `−11.5%`, zero `#110` artifacts. **Crucially, F1 passed `ifbench:63|0`** (the literal-copy `"Only output this sentence here"` prompt that Arm D failed!).
+   - **Arm F2-probe-armD (`genomeqa`, `n=80`):** `16.25% → 35.00%` (`+18.75 pp [+7.50, +30.00]`, `19W/4L`, `p=0.0026`), loops `76.2% → 55.0%`, tokens `−27.4%`, zero `P=1` collapse, zero clean wrong answers, zero `#110` artifacts.
+3. **First 4/23 formally sealed MXFP8+DSpark Arm D vs. SFT2 cells (`marin-2026-12-10-tool7200`):**
+   - `gpqa-diamond` (`594/594`): **`+4.38 pp [+1.52, +7.41]`** (`p=0.0049`), `#115` loops `18.5% → 11.3%`, tokens `−25.8%`.
+   - `facts-grounding-v2` (`856/856`): `+1.17 pp [−2.34, +4.67]`, `#115` loops `6.9% → 1.9%`, tokens `−22.8%`. Flagged `8` non-length-stop empty final contents on Arm D (`1` baseline-pass loss) for follow-up inspection.
+   - `simpleqa-verified` (`1000/1000`): `+1.00 pp [−1.20, +3.10]`, length stops `1.1% → 0.4%`, tokens `−22.7%`.
+   - `ds-1000`\* (`198/199` agent): **`−0.51 pp [−6.57, +5.56]`** (`17W/18L`, `p=1.0`, noise) with **`−36.9%`** fewer tokens and `0.0%` length stops.
+   - Next cells nearing completion: `arc-agi-2` (`330/334`, 98.8%), `swebench-multilingual` (`55/100`), `ot-tblite` (`82/300`), `tb2` (`34/267`).
+
