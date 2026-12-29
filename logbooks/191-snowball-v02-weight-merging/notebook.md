@@ -294,6 +294,22 @@ uv run python logbooks/191-snowball-v02-weight-merging/seal_proofnet_screen.py
 
 [Screening results](results.md#proofnet-screening-on-december-29)
 
+### Replay the stopped ProofNet analysis
+
+The user stopped the ProofNet graders on December 29 to free the GPUs. The
+primary Lean results are the sealed compiler and one-reply miniF2F evaluations.
+The partial ProofNet report compares the available terminal grades and keeps the
+matching item and repeat IDs together in the paired bootstrap. The first run
+pins the FineStore commit for each archive. Subsequent runs use those commits.
+Run the analysis in a Reno CPU job from the archived checkout.
+
+```bash
+uv run python logbooks/191-snowball-v02-weight-merging/partial_proofnet.py
+```
+
+[Partial ProofNet table](results.md#partial-proofnet-screen) and
+[final issue update](https://github.com/marin-community/marin-logbooks/issues/191#issuecomment-8198642663).
+
 The Lean 1.00 throughput pilot uses the same compiler protocol checkout and
 ordinary resume command, with `--resume-families proofnet-verified-compiler-avg8
 --proofnet-concurrency 48 --inference-instances 2`. The launcher checks that

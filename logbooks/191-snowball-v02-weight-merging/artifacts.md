@@ -224,6 +224,7 @@ On 2026-12-28, the eight negative knowledge checkpoints and the M1 serial first-
 ## ProofNet screening decisions
 
 - Screen and paired miniF2F intervals `s3://marin-rno2a/marin/experiments/snowball-v02-merge-20261226/lean-evals/proofnet-screen-20261229.json` [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsnowball-v02-merge-20261226%2Flean-evals%2Fproofnet-screen-20261229.json)
+- Partial ProofNet scores and pinned FineStore commits `s3://marin-rno2a/marin/experiments/snowball-v02-merge-20261226/lean-evals/proofnet-partial-20261229.json` [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fexperiments%2Fsnowball-v02-merge-20261226%2Flean-evals%2Fproofnet-partial-20261229.json)
 
 ## Lean 0.25 regional serving pilot
 
