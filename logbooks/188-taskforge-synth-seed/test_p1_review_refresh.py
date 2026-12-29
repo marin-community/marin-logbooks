@@ -619,7 +619,13 @@ def test_workspace_packet_checks_fresh_oracle_and_noop_on_the_same_digest() -> N
         ],
     }
     probes = checked_workspace_probes(receipt, "current", "deepseek")
-    assert bound_controls("current", [], workspace_probes=probes)["workspace_probes"] == probes
+    row = packet_row("current")
+    row["control_receipt"] = bound_controls("current", [], workspace_probes=probes)
+    verify_presentation([row])
+    changed_probes = [{**probes[0], "reward": 0.0}, probes[1]]
+    row["control_receipt"]["workspace_probes"] = changed_probes
+    with pytest.raises(ValueError, match="not bound"):
+        verify_presentation([row])
     with pytest.raises(ValueError, match="exact submitted task"):
         checked_workspace_probes(receipt, "superseded", "deepseek")
     receipt["probes"][1]["reward"] = 1.0

@@ -139,7 +139,9 @@ def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False)
             measured = {probe["probe"] for probe in probes or () if probe["status"] == Outcome.GRADED}
             if not {"blind_template", "judge_hedge", "judge_negation", JUDGE_RETRACTION} <= measured:
                 raise ValueError("A judge item lacks measured blind, hedge, negation or retraction controls")
-        expected = bound_controls(digest, receipt["controls"], probes, receipt.get("closed_form_probes"))
+        expected = bound_controls(
+            digest, receipt["controls"], probes, receipt.get("closed_form_probes"), receipt.get("workspace_probes")
+        )
         if receipt != expected or control_digests.setdefault(receipt["sha256"], digest) != digest:
             raise ValueError("A control receipt is not bound to its task version")
         for field in ("solver_files", "verifier_files", "oracle_files", "reference_files"):
