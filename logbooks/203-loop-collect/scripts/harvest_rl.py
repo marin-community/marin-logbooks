@@ -247,6 +247,7 @@ def main() -> int:
     parser.add_argument("--inventory-s3", default=INVENTORY_S3)
     parser.add_argument("--region-filter", default="all", choices=("all", "cw-us-east-08a", "cw-us-east-02a"))
     parser.add_argument("--tier-filter", default="all", choices=("all", "sft2_all", "auxiliary"))
+    parser.add_argument("--name-filter", default="", help="Optional substring filter on store name")
     parser.add_argument("--shard-idx", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--workers", type=int, default=8)
@@ -270,6 +271,8 @@ def main() -> int:
         if args.tier_filter == "sft2_all" and tier not in ("sft2_unmodified", "sft2_edited"):
             continue
         if args.tier_filter == "auxiliary" and tier != "auxiliary":
+            continue
+        if args.name_filter and args.name_filter.lower() not in s["name"].lower():
             continue
         for rr in s.get("run_record_uris", []):
             targets.append((rr, s["name"], s["checkpoint"], tier))
