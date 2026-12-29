@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from levanter.compat.hf_generation_config import export_generation_config
 from marin.inference.generation_config import MARIN_GENERATION_CONFIG_DEFAULTS
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
+from rigging.secrets import get_secret
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 from transformers import AutoTokenizer
 
@@ -235,7 +237,7 @@ def _audit_hf_orgs(api: HfApi, explicit_repos: list[str] | None = None) -> list[
                 if fname not in files:
                     row["sha256"][fname] = None
                     continue
-                local = hf_hub_download(repo_id=repo_id, filename=fname, revision=commit_sha)
+                local = hf_hub_download(repo_id=repo_id, filename=fname, revision=commit_sha, token=api.token)
                 raw = Path(local).read_bytes()
                 row["sha256"][fname] = _sha256_bytes(raw)
                 if fname == "config.json":
@@ -343,7 +345,9 @@ def _apply_hf_fixes(api: HfApi, targets: list[dict[str, Any]], *, create_pr_on_4
 
         existing_gen = None
         if "generation_config.json" in files:
-            local = hf_hub_download(repo_id=repo_id, filename="generation_config.json", revision=before_commit)
+            local = hf_hub_download(
+                repo_id=repo_id, filename="generation_config.json", revision=before_commit, token=api.token
+            )
             existing_gen = Path(local).read_bytes()
         new_gen_bytes = _merge_generation_config(existing_gen, default_gen_bytes)
 
@@ -370,6 +374,7 @@ def _apply_hf_fixes(api: HfApi, targets: list[dict[str, Any]], *, create_pr_on_4
                 commit_message=commit_msg,
             )
             after_commit = commit_info.oid
+            time.sleep(0.5)
         except Exception as exc:
             if create_pr_on_403 and "403" in str(exc):
                 try:
@@ -458,7 +463,8 @@ def main() -> None:
             report["s3_applied"] = _apply_s3_fixes(to_fix)
 
     if args.audit_hf or args.apply_hf:
-        api = HfApi()
+        hf_token = get_secret("HF_RESTRICTED_WRITE_TOKEN") or get_secret("HF_TOKEN")
+        api = HfApi(token=hf_token)
         hf_rows = _audit_hf_orgs(api, explicit_repos=args.hf_repo or None)
         broken_hf = [r for r in hf_rows if r.get("needs_fix")]
         report["hf_scanned_count"] = len(hf_rows)

@@ -164,8 +164,50 @@ def main() -> None:
         "extension_path": str(resolved_extension_path),
     }
     print(f"{_VERIFIED_SENTINEL}{json.dumps(provenance, sort_keys=True)}", flush=True)
+    _maybe_enable_mochi_loop_hook()
     vllm_cli = importlib.import_module("vllm.entrypoints.cli.main")
     vllm_cli.main()
+
+
+def _maybe_enable_mochi_loop_hook() -> None:
+    """Opt-in CUDA-graph-safe hook activation for logbooks#203 Arms F1/F2 (no-op unless a matching hook .npz exists)."""
+    import shutil
+
+    hook_file = os.environ.get("MOCHI_LOOP_HOOK_FILE", "").strip()
+    if not hook_file:
+        served_name = None
+        for idx, arg in enumerate(sys.argv):
+            if arg == "--served-model-name" and idx + 1 < len(sys.argv):
+                served_name = sys.argv[idx + 1]
+                break
+            if arg.startswith("--served-model-name="):
+                served_name = arg.split("=", 1)[1]
+                break
+        if served_name:
+            for root in (Path(__file__).resolve().parents[5], Path("/app")):
+                cand = root / "logbooks" / "203-mochi-loop-v2" / "hooks" / f"{served_name}.npz"
+                if cand.is_file():
+                    hook_file = str(cand)
+                    break
+    if not hook_file or not os.path.isfile(hook_file):
+        return
+
+    src_hook_py = Path(__file__).with_name("mochi_loop_hook.py")
+    if not src_hook_py.is_file():
+        return
+    shim_dir = Path(tempfile.mkdtemp(prefix="marin-mlh-shim-"))
+    shutil.copy2(src_hook_py, shim_dir / "mochi_loop_hook.py")
+    (shim_dir / "sitecustomize.py").write_text(
+        "import mochi_loop_hook\nmochi_loop_hook.install_from_env()\n",
+        encoding="utf-8",
+    )
+    os.environ["MOCHI_LOOP_HOOK_FILE"] = hook_file
+    existing = os.environ.get("PYTHONPATH", "")
+    os.environ["PYTHONPATH"] = f"{shim_dir}{os.pathsep}{existing}" if existing else str(shim_dir)
+    if str(shim_dir) not in sys.path:
+        sys.path.insert(0, str(shim_dir))
+    importlib.import_module("mochi_loop_hook").install_from_env()
+    print(f"[vllm_wheel_entrypoint] Enabled mochi_loop_hook from {hook_file}", flush=True)
 
 
 if __name__ == "__main__":

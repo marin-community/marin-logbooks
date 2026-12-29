@@ -57,6 +57,20 @@ CHECKPOINTS: dict[str, dict[str, str | None]] = {
         "identity": "hero-lce-log65536sq-step390k:step-393491:468c3103dd-cpu-20261110-schema3-a1:gen-eos-128009",
         "hf_overrides": None,
     },
+    "pre_lce_h3orth": {
+        # Exact name matches s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-hook-202-pre390k-h3orth.npz
+        "name": "mochi-hook-202-pre390k-h3orth",
+        "location": "s3://marin-us-east-02a/marin/exports/mochi/merged/139b752890-cpu-20261118-a1",
+        "identity": "hero-ctx65k-merge-hb-avg11:step-390251:139b752890-cpu-20261118-a1:gen-eos-128009:h3orth-2643a22e",
+        "hf_overrides": '{"max_position_embeddings": 262144, "max_seq_len": 262144}',
+    },
+    "post_lce_h3orth": {
+        # Exact name matches s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-hook-202-post393k-h3orth.npz
+        "name": "mochi-hook-202-post393k-h3orth",
+        "location": "s3://marin-us-east-08a/marin/users/benfeuer/mochi-bringup/models/mochi-base-step393491/2026.11.17.1/hf",
+        "identity": "hero-lce-log65536sq-step390k:step-393491:468c3103dd-cpu-20261110-schema3-a1:gen-eos-128009:h3orth-2643a22e",
+        "hf_overrides": None,
+    },
 }
 
 
