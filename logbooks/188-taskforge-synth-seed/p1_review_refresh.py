@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 
 from p1_closed_form import packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, exact_review_dispositions, read, task_text, write
+from p1_difficulty import reconcile_replays
 from p1_grader_probes import checked_controls, checked_judge_probes, checked_workspace_probes, judge_review_probes
 from p1_quality import (
     LEGACY_WITHIN_FAMILY,
@@ -294,6 +295,36 @@ def selections(
     return selected
 
 
+def difficulty_replay_selections(selected, run: StoragePath):
+    """Apply optional revisions after their own independent holdout screen completes."""
+    prefix = run / "pre-release"
+    sources = read(run / "reexport-receipt.json")["sources"]
+    controls = {row["workpiece"]: row for row in read(prefix / "judge-screened-index.json")}
+    originals = [row for _, rows, _, _ in selected for row in rows]
+    original_paths = {row["workpiece"] for row in originals}
+    _, _, verdicts, _, _ = checked_cohort(prefix)
+    replays = [
+        row
+        for _, rows, _, _ in additional_cohorts([prefix], {}, round_two=True)
+        for row in rows
+        if sources[row["proposal"]]["workpiece"] in original_paths
+        and controls.get(row["workpiece"]) == row
+        and verdicts[row["workpiece"]]["verdict"] == "INDEPENDENT"
+    ]
+    reconciled = reconcile_replays(originals, replays, sources)
+    replacements = {
+        original["workpiece"]: row
+        for original, row in zip(originals, reconciled, strict=True)
+        if row["workpiece"] != original["workpiece"]
+    }
+    for source, rows, label, _ in selected:
+        retained = [row for row in rows if row["workpiece"] not in replacements]
+        if retained:
+            yield source, retained, label, len(retained)
+    if replacements:
+        yield prefix, list(replacements.values()), "difficulty_replay", len(replacements)
+
+
 def checked_checklist_alignment(piece: Workpiece, final_digest: str) -> dict:
     """Require an exact-version authoring review of every criterion in the visible task."""
     submission = piece.submission
@@ -387,7 +418,7 @@ def difficulty_yield(rows: list[dict], qualified: set[str], key: dict) -> dict:
     return results
 
 
-def render(args):
+def render(args, difficulty_replay: StoragePath | None = None):
     rows = []
     key = {}
     dispositions = Counter()
@@ -400,9 +431,12 @@ def render(args):
     qualified_workpieces = set()
     full_evidence = args.version >= 4
     file_limit = None if full_evidence else FILE_LIMIT
-    for prefix, entries, cohort, count in selections(
+    selected = selections(
         args.p1, args.additional, args.replacement_families, args.family_cohorts, round_two=args.version >= 5
-    ):
+    )
+    if difficulty_replay is not None:
+        selected = list(difficulty_replay_selections(selected, difficulty_replay))
+    for prefix, entries, cohort, count in selected:
         if len(entries) != count:
             raise ValueError(f"Unexpected selected count for {cohort}")
         seeds, flags, verdicts, l2, hashes = checked_cohort(prefix)
@@ -613,6 +647,7 @@ def main():
     parser.add_argument("--judge-receipts", type=StoragePath)
     parser.add_argument("--workspace-receipts", type=StoragePath)
     parser.add_argument("--review-dispositions", type=StoragePath)
+    parser.add_argument("--difficulty-replay", type=StoragePath, help="Apply the independently screened TARGET replay")
     parser.add_argument(
         "--family-cohort",
         action="append",
@@ -633,7 +668,7 @@ def main():
     bundle = target / f"review-bundle-v{args.version}.json"
     index = target / f"review-unblinding-key-v{args.version}.json"
     summary = target / f"review-bundle-v{args.version}-receipt.json"
-    payload, key, receipt = render(args)
+    payload, key, receipt = render(args, args.difficulty_replay)
     if args.action == "build":
         if bundle.exists() and bundle.read_bytes() != payload:
             raise ValueError("An existing packet version differs from the new payload")

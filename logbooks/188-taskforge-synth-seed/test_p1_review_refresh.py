@@ -20,6 +20,7 @@ from p1_review_refresh import (
     checked_checklist_alignment,
     checked_cohort,
     checked_template_coverage,
+    difficulty_replay_selections,
     difficulty_yield,
     reproducible_verifier,
     verify_presentation,
@@ -85,6 +86,61 @@ def test_difficulty_yield_includes_every_passing_band() -> None:
     without_hard = {identity: entry for identity, entry in key.items() if identity != "too_hard"}
     with pytest.raises(ValueError, match="regardless of band"):
         difficulty_yield(rows[:2], qualified, without_hard)
+
+
+def test_difficulty_replay_keeps_the_baseline_when_its_revision_fails_holdout(tmp_path) -> None:
+    original = StoragePath(str(tmp_path / "original"))
+    run = StoragePath(str(tmp_path / "replay"))
+    prefix = run / "pre-release"
+    base = [
+        {
+            "workpiece": f"before-{index}.json",
+            "final_digest": f"before-{index}",
+            "proposal": f"seed-{index}.proposal.json",
+            "family": "genomeqa",
+            "author_role": "deepseek",
+        }
+        for index in range(4)
+    ]
+    revisions = [
+        {**base[index], "workpiece": f"after-{index}.json", "final_digest": f"after-{index}", "proposal": f"r{index}"}
+        for index in range(3)
+    ]
+    write(run / "reexport-receipt.json", {"sources": {f"r{index}": row for index, row in enumerate(base)}})
+    write(prefix / "accepted-index.json", revisions)
+    write(prefix / "judge-screened-index.json", revisions[:2])
+    decon = prefix / "decon"
+    write(decon / "seed-screen-input.json", [{"id": row["workpiece"]} for row in revisions])
+    write(decon / L1_RECEIPT, {"flagged_seed_ids": [], "families": {"genomeqa": {"submitted": 3}}})
+    write(
+        decon / "l2-receipt.json",
+        dict.fromkeys(("known_positives", "screen_positive_hits", "verified_positive_hits"), CONTROL_COUNT),
+    )
+    write(
+        decon / "l2-verdicts.json",
+        {
+            "after-0.json": {"verdict": "INDEPENDENT"},
+            "after-1.json": {"verdict": "DERIVATIVE"},
+            "after-2.json": {"verdict": "INDEPENDENT"},
+        },
+    )
+
+    assert list(difficulty_replay_selections([(original, base, "additional", len(base))], run)) == [
+        (original, base[1:], "additional", 3),
+        (
+            prefix,
+            [
+                {
+                    **base[0],
+                    "workpiece": "after-0.json",
+                    "final_digest": "after-0",
+                    "original_workpiece": "before-0.json",
+                }
+            ],
+            "difficulty_replay",
+            1,
+        ),
+    ]
 
 
 @pytest.mark.parametrize("budget", [64, 16384])
