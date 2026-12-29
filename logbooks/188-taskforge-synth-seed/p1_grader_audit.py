@@ -1,0 +1,119 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Measure private JudgeSpec controls for the exact accepted submissions in a review packet."""
+
+import argparse
+import asyncio
+from collections import Counter
+from hashlib import sha256
+from math import isfinite
+from pathlib import Path
+
+from iris.cluster.client.job_info import get_job_info
+from p1_decon import ROUTES, read, write
+from p1_grader_probes import checked_controls, judge_review_probes
+from p1_quality import quality_profile
+from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import get_secret
+from taskcompendium.grading_result import Outcome
+from taskcompendium.models import VerifyitGrader
+from taskforge.driver import source_settings
+from taskforge.effects.context import Context
+from taskforge.effects.log import EventLog
+from taskforge.lowering import lower, lowering_settings
+from taskforge.model.controls import Candidate
+from taskforge.model.workpiece import WORKPIECE
+from taskforge.policy import GRADER_BASE_IMAGE, load_policy, parse_overlay
+from taskforge.resources.grading import GradeCandidate
+from taskforge.stages.validate import graded
+from taskforge.wiring import endpoint_source, install, runtime
+from verifyit.spec import Mode
+
+DEFAULTS = Path("lib/taskforge/src/taskforge/policy/defaults")
+OVERLAYS = Path(__file__).with_name("overlays")
+CONCURRENCY = 3
+
+
+async def measure(entry, piece, probe_specs, config, resources, path):
+    context = Context(log=EventLog())
+    async with context.scope("packet-judge-controls"):
+        install(context, resources)
+        task = piece.submission.task
+        settings = lowering_settings(config.policy.overlaid(source_settings(piece)))
+        spec = lower(task, settings, resources.machines, engine=resources.verifiers.engine)
+        records = []
+        for probe in probe_specs:
+            result = await graded(context, GradeCandidate(spec, Candidate(probe.reply), fresh_verifier=True))
+            if result.status is not Outcome.GRADED or result.reward is None or not isfinite(result.reward):
+                raise ValueError(f"Judge did not score {entry['family']} {probe.name}: {result.status}")
+            records.append(
+                {
+                    "probe": probe.name,
+                    "expected": probe.expectation.value,
+                    "status": result.status.value,
+                    "reward": result.reward,
+                    "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+                }
+            )
+    await context.drain()
+    write(
+        path,
+        {"submission_sha256": entry["final_digest"], "author_role": entry["author_role"], "probes": records},
+    )
+    print("P1_JUDGE_CONTROL_MEASURED", entry["family"], len(records), flush=True)
+
+
+async def audit(args):
+    job = get_job_info()
+    if job is None:
+        raise RuntimeError("Packet JudgeSpec controls require in-region Iris")
+    entries = [entry for index in args.index for entry in read(index)]
+    if len(entries) != len({entry["workpiece"] for entry in entries}):
+        raise ValueError("The judge audit requires a distinct accepted workpiece list")
+    selected = {"deepseek": [], "mistral": []}
+    for entry in entries:
+        piece = WORKPIECE.validate_json(StoragePath(entry["workpiece"]).read_bytes())
+        if piece.submission is None or piece.submission.digest != entry["final_digest"]:
+            raise ValueError("The judge audit received a different task version")
+        grader = piece.submission.task.grader
+        if not isinstance(grader, VerifyitGrader) or grader.mode != Mode.JUDGE:
+            continue
+        _, reference = checked_controls(piece, entry)
+        probes = judge_review_probes(piece.submission.task, reference.reply, quality_profile(entry["family"]))
+        selected[entry["author_role"]].append((entry, piece, probes))
+    if args.limit is not None:
+        selected = {role: rows[: args.limit] for role, rows in selected.items()}
+    counts = Counter()
+    defaults = load_policy(DEFAULTS)
+    for role, rows in selected.items():
+        shard = rows[job.task_index :: job.num_tasks]
+        if not shard:
+            continue
+        overlay = parse_overlay((args.overlays / f"{role}-author.json").read_text())
+        policy = defaults.overlaid({**overlay, "adversary.roster": [], "sandbox.task_images": (GRADER_BASE_IMAGE,)})
+        route, model, _ = ROUTES[role]
+        endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
+        async with runtime(policy, "S", endpoint, "") as (config, resources):
+            for start in range(0, len(shard), CONCURRENCY):
+                jobs = []
+                for entry, piece, probes in shard[start : start + CONCURRENCY]:
+                    path = args.output / role / f"{entry['final_digest']}.json"
+                    if not path.exists():
+                        jobs.append(measure(entry, piece, probes, config, resources, path))
+                    counts[entry["family"]] += 1
+                await asyncio.gather(*jobs)
+    print("P1_JUDGE_CONTROL_COUNTS", dict(counts), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--index", type=StoragePath, action="append", required=True)
+    parser.add_argument("--output", type=StoragePath, required=True)
+    parser.add_argument("--overlays", type=Path, default=OVERLAYS)
+    parser.add_argument("--limit", type=int, help="Judge tasks per author role for a canary")
+    asyncio.run(audit(parser.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

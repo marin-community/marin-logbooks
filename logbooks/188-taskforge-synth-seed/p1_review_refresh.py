@@ -6,20 +6,22 @@
 import argparse
 import json
 from collections import Counter
-from dataclasses import asdict
 from hashlib import sha256
+from math import isfinite
 
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, task_text, write
+from p1_grader_probes import checked_controls, judge_review_probes
 from p1_quality import VERIFYIT_MODES, WITHIN_FAMILY_FAMILIES, quality_profile
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_maps, resource_text
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from rigging.filesystem.storage_path import StoragePath
-from taskcompendium.models import VerifyitGrader, verifyit_spec
+from taskcompendium.grading_result import Outcome
+from taskcompendium.models import TaskSpec, VerifyitGrader, verifyit_spec
 from taskforge.lowering import SCRIPT_JUSTIFICATION
-from taskforge.model.controls import ControlKind
 from taskforge.model.workpiece import WORKPIECE
 from taskforge.stages.quality_contract import grader_contract_findings
+from taskforge.stages.quality_replay import GraderProbe
 from verifyit.spec import MODE_DESCRIPTORS, Mode, spec_from_table
 
 RUBRIC_FIELDS = (
@@ -73,16 +75,36 @@ def checked_cohort(prefix: StoragePath):
     return seeds, flags, verdicts, l2, hashes
 
 
-def bound_controls(final_digest: str, controls: list[dict]) -> dict:
-    return {
-        "sha256": sha256(encoded([final_digest, controls])).hexdigest(),
-        "submission_sha256": final_digest,
-        "digest_verified": True,
-        "controls": controls,
-    }
+def checked_judge_probes(
+    receipt: dict, final_digest: str, author_role: str, expected: tuple[GraderProbe, ...]
+) -> list[dict]:
+    """Require scored, exact-reply evidence for each offline judge control."""
+    rows = receipt["probes"]
+    if (receipt["submission_sha256"], receipt["author_role"], len(rows)) != (final_digest, author_role, len(expected)):
+        raise ValueError("Judge control evidence is for a different submission or probe set")
+    for row, probe in zip(rows, expected, strict=True):
+        if (
+            row["probe"] != probe.name
+            or row["expected"] != probe.expectation.value
+            or row["reply_sha256"] != sha256(probe.reply.encode()).hexdigest()
+            or row["status"] != Outcome.GRADED
+            or not isinstance(row["reward"], (int, float))
+            or not isfinite(row["reward"])
+        ):
+            raise ValueError(f"Missing matching measured judge control: {probe.name}")
+    return rows
 
 
-def verify_presentation(rows: list[dict]) -> None:
+def bound_controls(final_digest: str, controls: list[dict], judge_probes: list[dict] | None = None) -> dict:
+    payload = [final_digest, controls]
+    result = {"submission_sha256": final_digest, "digest_verified": True, "controls": controls}
+    if judge_probes is not None:
+        payload.append(judge_probes)
+        result["judge_probes"] = judge_probes
+    return {"sha256": sha256(encoded(payload)).hexdigest(), **result}
+
+
+def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False) -> None:
     control_digests = {}
     for row in rows:
         if set(row["solver_visible_resources"]) != row["solver_files"].keys():
@@ -92,7 +114,12 @@ def verify_presentation(rows: list[dict]) -> None:
             raise ValueError("An entry lacks its measured difficulty")
         receipt = row["control_receipt"]
         digest = receipt["submission_sha256"]
-        expected = bound_controls(digest, receipt["controls"])
+        probes = receipt.get("judge_probes")
+        if require_judge_probes and row["grader_summary"]["checker"] == Mode.JUDGE:
+            measured = {probe["probe"] for probe in probes or () if probe["status"] == Outcome.GRADED}
+            if not {"blind_template", "judge_hedge", "judge_negation"} <= measured:
+                raise ValueError("A judge item lacks measured blind, hedge or negation controls")
+        expected = bound_controls(digest, receipt["controls"], probes)
         if receipt != expected or control_digests.setdefault(receipt["sha256"], digest) != digest:
             raise ValueError("A control receipt is not bound to its task version")
         for path, contents in row["verifier_files"].items():
@@ -160,36 +187,6 @@ def selections(p1: StoragePath, additional: list[StoragePath], replacement_famil
     return selected
 
 
-def checked_controls(piece, entry):
-    submission = piece.submission
-    if submission is None or submission.digest != entry["final_digest"]:
-        raise ValueError("A submission changed after final screening")
-    matching = [item for item in piece.evidence if item.task_digest == submission.digest]
-    if not matching:
-        raise ValueError("No validation receipt matches the screened submission")
-    evidence = matching[-1]
-    controls = []
-    passing = []
-    for measured in evidence.controls:
-        control = submission.controls[measured.index]
-        grade = measured.grade
-        controls.append(
-            {
-                "index": measured.index,
-                "kind": control.kind,
-                "expected": asdict(control.expected),
-                "outcome": grade.status if grade is not None else None,
-                "reward": grade.reward if grade is not None else None,
-                "met": measured.met,
-            }
-        )
-        if grade is not None and measured.met and control.kind is ControlKind.POSITIVE:
-            passing.append(control.candidate)
-    if not passing or len(controls) != len(submission.controls) or any(not row["met"] for row in controls):
-        raise ValueError("The screened digest is missing a passing final control set")
-    return controls, passing[0]
-
-
 def render(args):
     rows = []
     key = {}
@@ -248,7 +245,18 @@ def render(args):
                     row["reference_files"][scrub(resource.path)] = value
                     cut |= file_cut
             row["evidence_truncated"] = cut
-            row["control_receipt"] = bound_controls(entry["final_digest"], controls)
+            judge_probes = None
+            task: TaskSpec = piece.submission.task
+            if args.version >= 4 and isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE:
+                if args.judge_receipts is None:
+                    raise ValueError("The packet requires measured JudgeSpec receipts")
+                digest = entry["final_digest"]
+                expected_probes = judge_review_probes(task, reference.reply, quality_profile(family))
+                role = entry["author_role"]
+                judge_probes = checked_judge_probes(
+                    read(args.judge_receipts / role / f"{digest}.json"), digest, role, expected_probes
+                )
+            row["control_receipt"] = bound_controls(entry["final_digest"], controls, judge_probes)
             difficulty = piece.difficulty or piece.evidence[-1].difficulty
             row["difficulty"] = (
                 {"missing": True}
@@ -284,7 +292,7 @@ def render(args):
             rows.append(row)
             dispositions[cohort] += 1
     rows.sort(key=lambda row: (row["family"], row["blinded_id"]))
-    verify_presentation(rows)
+    verify_presentation(rows, require_judge_probes=args.version >= 4)
     payload = encoded(rows)
     counts = Counter(row["family"] for row in rows)
     if any(counts[family] < count for family, count in EXPECTED.items() if family not in args.replacement_families) or (
@@ -331,6 +339,7 @@ def main():
     parser.add_argument("version", type=int)
     parser.add_argument("--additional", nargs="*", type=StoragePath, default=[])
     parser.add_argument("--replace-family", action="append", default=[])
+    parser.add_argument("--judge-receipts", type=StoragePath)
     args = parser.parse_args()
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)

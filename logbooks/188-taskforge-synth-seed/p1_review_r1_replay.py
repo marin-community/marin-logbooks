@@ -19,8 +19,9 @@ from p1_decon import read, write
 from p1_quality import VERIFYIT_MODES, quality_profile
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
-from taskcompendium.models import NoGrader, TaskSpec, TextMessage, VerifyitGrader, judge_spec, verifyit_spec
+from taskcompendium.models import NoGrader, PlainText, TaskSpec, TextMessage, VerifyitGrader, judge_spec, verifyit_spec
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
+from taskcompendium.submission import visible_format
 from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
 from taskforge.model.controls import CONTROLS, ControlKind
 from taskforge.model.workpiece import WORKPIECE, Submission
@@ -161,20 +162,26 @@ def probe_math(key: StoragePath, output: StoragePath) -> None:
             continue
         cases += 1
         correct = rf"\boxed{{{spec.expected}}}"
-        wrong = next(
-            rf"\boxed{{{value}}}"
+        wrong_value = next(
+            value
             for value in ("0", "1", "-1")
             if grade_candidate(spec, rf"\boxed{{{value}}}", {}).reward == 0.0
         )
+        wrong = rf"\boxed{{{wrong_value}}}"
         group = "original" if isinstance(old_spec, MathSpec) else "migrated"
         probes = {
             "correct": correct,
             "wrong_first": f"Either {wrong} or {correct}.",
             "wrong_last": f"Either {correct} or {wrong}.",
+            "hedge_plain": f"The answer is {spec.expected} or {wrong_value}.",
         }
+        expected_rewards = {"correct": 1.0}
+        if isinstance(visible_format(task.answer_format), PlainText):
+            probes["unboxed_correct"] = spec.expected
+            expected_rewards["unboxed_correct"] = 1.0
         for name, reply in probes.items():
             fresh = grade_candidate(spec, reply, {})
-            if fresh.status != "scored" or fresh.reward != float(name == "correct"):
+            if fresh.status != "scored" or fresh.reward != expected_rewards.get(name, 0.0):
                 raise ValueError(f"Strict VerifyIt math disagrees with the expected {name} probe")
             outcomes[f'{row["family"]}/{group}/strict'][name] += int(fresh.reward != 0)
             if isinstance(old_spec, MathSpec):

@@ -1,12 +1,25 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+from hashlib import sha256
+
 import pytest
+from p1_grader_probes import judge_review_probes
 from p1_review_bundle_v2 import resource_text
-from p1_review_refresh import bound_controls, reproducible_verifier, verify_presentation
+from p1_review_refresh import bound_controls, checked_judge_probes, reproducible_verifier, verify_presentation
 from p1_seed_tiers import source_tier
 from taskcompendium.grader import verifyit_package
+from taskcompendium.models import (
+    AnswerType,
+    ConversationInput,
+    EnvironmentRequirements,
+    PlainText,
+    Source,
+    TaskSpec,
+    TextMessage,
+)
 from taskcompendium.runtime.resources import inline_resource
+from taskforge.model.quality import QualityProfile
 from verifyit.spec import JudgeSpec, MathSpec, spec_from_table
 
 
@@ -75,3 +88,49 @@ def test_reviewer_rebuilds_exact_verifyit_spec_from_packet_settings(spec) -> Non
     grader = verifyit_package(spec).grader
     reproducible_verifier(summary, grader)
     assert spec_from_table({"mode": summary["checker"], **summary["settings"]}) == spec
+
+
+def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> None:
+    reference = "The net force on the cart is zero."
+    task = TaskSpec(
+        id="cart-proof",
+        source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="What is the net force on the cart?"),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(JudgeSpec(references=(reference,), question="What is the net force?")).grader,
+    )
+    probes = judge_review_probes(task, reference, QualityProfile.DEFAULT)
+    replies = {probe.name: probe.reply for probe in probes}
+    assert reference in replies["judge_negation"] and "opposite" in replies["judge_negation"]
+    assert reference in replies["judge_hedge"] and "Either" in replies["judge_hedge"]
+    assert reference not in replies["blind_template"]
+    measured = [
+        {
+            "probe": probe.name,
+            "expected": probe.expectation.value,
+            "status": "graded",
+            "reward": 0.0,
+            "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+        }
+        for probe in probes
+    ]
+    receipt = {"submission_sha256": "first", "author_role": "deepseek", "probes": measured}
+    assert checked_judge_probes(receipt, "first", "deepseek", probes) == measured
+    with pytest.raises(ValueError, match="different submission"):
+        checked_judge_probes(receipt, "second", "deepseek", probes)
+    with pytest.raises(ValueError, match="different submission"):
+        checked_judge_probes(receipt, "first", "mistral", probes)
+    with pytest.raises(ValueError, match="matching measured judge control"):
+        checked_judge_probes({**receipt, "probes": measured[::-1]}, "first", "deepseek", probes)
+
+    row = packet_row("first")
+    row["grader_summary"] = {"checker": "judge"}
+    with pytest.raises(ValueError, match="lacks measured"):
+        verify_presentation([row], require_judge_probes=True)
+    row["control_receipt"] = bound_controls("first", row["control_receipt"]["controls"], measured)
+    verify_presentation([row], require_judge_probes=True)
+    measured[0]["reward"] = 0.5
+    with pytest.raises(ValueError, match="control receipt"):
+        verify_presentation([row], require_judge_probes=True)

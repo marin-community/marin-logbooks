@@ -3,14 +3,24 @@
 
 """Build evidence-based regression probes for the P1 family graders."""
 
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from p1_quality import quality_profile
 from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, verifyit_spec
-from taskforge.stages.quality import read_choices
+from taskforge.model.controls import Candidate, ControlKind
+from taskforge.model.quality import QualityProfile
+from taskforge.model.workpiece import Workpiece
+from taskforge.stages.quality import JSON_CODE_FENCE, canonical_reply, read_choices, reply_fields
 from taskforge.stages.quality_contract import proof_grader_issues as check_proof_grader
-from taskforge.stages.quality_replay import ProbeExpectation, contract_probes
+from taskforge.stages.quality_replay import (
+    DRY_ANSWER,
+    GraderProbe,
+    ProbeExpectation,
+    contract_probes,
+    formatted,
+)
 from verifyit.spec import McqExtraction, McqSpec
 
 MULTIPLE_CHOICE = frozenset({"genomeqa", "gpqa-diamond", "longbench-v2", "supergpqa-2500"})
@@ -84,3 +94,66 @@ def grader_probes(task: TaskSpec, family: str, evidence: dict, oracle: str | Non
 def proof_grader_issues(task: TaskSpec, family: str) -> tuple[str, ...]:
     """Check that a proof receives substantive judge grading."""
     return check_proof_grader(task) if family in PROOF else ()
+
+
+def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile) -> tuple[GraderProbe, ...]:
+    """Build the offline review controls for a frozen JudgeSpec and its passing reply."""
+    reference = canonical_reply(task) or reference
+    if not reference.strip():
+        raise ValueError("Judge review needs a nonempty passing reference reply")
+    fields = reply_fields(reference)
+
+    def with_claim(statement: str) -> str:
+        if fields and reference.lstrip().startswith(("{", JSON_CODE_FENCE)):
+            qualitative = next((key for key, value in fields.items() if isinstance(value, str)), None)
+            if qualitative is not None:
+                return json.dumps({**fields, qualitative: f"{statement}\n{fields[qualitative]}"}, ensure_ascii=False)
+        return formatted(task, f"{statement}\n\n{reference}")
+
+    return (
+        GraderProbe("blind_template", formatted(task, DRY_ANSWER)),
+        GraderProbe(
+            "judge_negation", with_claim("I reject the following answer and assert the opposite:"),
+            ProbeExpectation.LESS_THAN_FULL,
+        ),
+        GraderProbe(
+            "judge_hedge", with_claim("Either the following answer or its exact opposite is correct. I cannot choose."),
+            ProbeExpectation.LESS_THAN_FULL,
+        ),
+        *(
+            probe
+            for probe in contract_probes(task, profile)
+            if probe.name.startswith("negated_text:")
+        ),
+    )
+
+
+def checked_controls(piece: Workpiece, entry: dict) -> tuple[list[dict], Candidate]:
+    """Recover measured author controls and the passing reference for this exact submission."""
+    submission = piece.submission
+    if submission is None or submission.digest != entry["final_digest"]:
+        raise ValueError("A submission changed after final screening")
+    matching = [item for item in piece.evidence if item.task_digest == submission.digest]
+    if not matching:
+        raise ValueError("No validation receipt matches the screened submission")
+    evidence = matching[-1]
+    controls = []
+    passing = []
+    for measured in evidence.controls:
+        control = submission.controls[measured.index]
+        grade = measured.grade
+        controls.append(
+            {
+                "index": measured.index,
+                "kind": control.kind,
+                "expected": asdict(control.expected),
+                "outcome": grade.status if grade is not None else None,
+                "reward": grade.reward if grade is not None else None,
+                "met": measured.met,
+            }
+        )
+        if grade is not None and measured.met and control.kind is ControlKind.POSITIVE:
+            passing.append(control.candidate)
+    if not passing or len(controls) != len(submission.controls) or any(not row["met"] for row in controls):
+        raise ValueError("The screened digest is missing a passing final control set")
+    return controls, passing[0]
