@@ -64,8 +64,12 @@ def main() -> int:
         action="store_true",
         help="Explicitly acknowledge head-of-file truncation when passing --limit.",
     )
-    parser.add_argument("--seed", type=int, default=0, help="Deterministic request seed")
+    parser.add_argument("--seed", default="0", help="Deterministic request seed, or 'none' for policy default")
     parser.add_argument("--run-tag", default=None, help="Optional run tag suffix (e.g. s1 for seed 1)")
+    parser.add_argument("--job-name", default=None, help="Optional explicit Iris job name (must start with loopv2-)")
+    parser.add_argument("--served-model-name", default=None, help="Optional explicit served model name (for exact hook .npz lookup)")
+    parser.add_argument("--version", default="mochi-loop-v2", help="Evaluation cohort version label (e.g. marin-2026-12-10)")
+    parser.add_argument("--max-infra-failure-fraction", type=float, default=None, help="Per-eval infra_error fraction cap (e.g. 0.02 for marin-2026-12-10)")
     parser.add_argument("--max-concurrent", type=int, default=5, help="Concurrent evals sharing the 16xGB200 server")
     parser.add_argument("--records-prefix", default=DEFAULT_RECORDS_PREFIX)
     parser.add_argument("--model-yaml", type=Path, default=DEFAULT_MODEL_YAML)
@@ -83,9 +87,10 @@ def main() -> int:
 
     base_model = load_model_config(args.model_yaml)
     arm_slug = f"{args.arm_name}-{args.run_tag}" if args.run_tag else args.arm_name
+    served_name = args.served_model_name or f"mochi-sft2-{arm_slug}"
     arm_model = replace(
         base_model,
-        name=f"mochi-sft2-{arm_slug}",
+        name=served_name,
         location=args.checkpoint_s3.rstrip("/"),
     )
 
@@ -97,7 +102,15 @@ def main() -> int:
         raise SystemExit(f"Unknown evaluations in {args.eval_yaml}: {missing}")
     selected_evals = tuple(by_name[w] for w in wanted)
 
-    desc = args.description or f"mochi-loop-v2 {arm_slug} ({args.evals}, limit={args.limit}, seed={args.seed})"
+    seed_val = None if str(args.seed).lower() == "none" else int(args.seed)
+    default_seed_val = None if seed_val is None else 0
+    max_infra = (
+        {w: args.max_infra_failure_fraction for w in wanted}
+        if args.max_infra_failure_fraction is not None
+        else {}
+    )
+
+    desc = args.description or f"mochi-loop-v2 {arm_slug} ({args.evals}, limit={args.limit}, seed={seed_val})"
     spec = LaunchSpec(
         model=arm_model,
         evals=selected_evals,
@@ -106,16 +119,18 @@ def main() -> int:
         limit=args.limit,
         max_concurrent=args.max_concurrent,
         instances=1,
-        seed=args.seed,
+        seed=seed_val,
+        default_seed=default_seed_val,
         records_prefix=args.records_prefix,
         submission_cluster=EVALUATION_CONTROLLER_CLUSTER,
         federated_cluster="cw-us-east-08a",
         priority_band=job_pb2.PRIORITY_BAND_BATCH,
-        version="mochi-loop-v2",
+        version=args.version,
         description=desc,
         tags=JobTags(category="evaluation", gh_issue=DEFAULT_ISSUE_URL),
         run_ids={w: f"loopv2-{arm_slug}-{w}" for w in wanted},
         secret_refs=tuple(args.secret_ref),
+        max_infra_failure_fractions=max_infra,
     )
 
     batch = build_evaluation_batch(spec, _launch_provenance(), _launch_user())
@@ -123,7 +138,9 @@ def main() -> int:
     if args.dry_run:
         return 0
 
-    job_name = f"loopv2-eval-{arm_slug}"
+    job_name = args.job_name or f"loopv2-eval-{arm_slug}"
+    if not job_name.startswith("loopv2-"):
+        raise SystemExit(f"--job-name must start with 'loopv2-', got {job_name!r}")
     constraints = [
         Constraint.create(
             key=CLUSTER_CONSTRAINT_KEY,
