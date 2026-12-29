@@ -438,11 +438,13 @@ def main() -> int:
             e_jais += int(re_row["detectors"]["jais_4copy_char"]["hit"])
             b_len += int(r0["is_length_stop"])
             e_len += int(re_row["is_length_stop"])
-            b_tt += int(r0["stop_reason"] == "total_tool_time")
-            e_tt += int(re_row["stop_reason"] == "total_tool_time")
+            b_sr_low = str(r0["stop_reason"] or "").lower()
+            e_sr_low = str(re_row["stop_reason"] or "").lower()
+            b_tt += int(b_sr_low == "total_tool_time")
+            e_tt += int(e_sr_low == "total_tool_time")
             b_110 += int(r0["merged_boundary_110"])
             e_110 += int(re_row["merged_boundary_110"])
-            if re_row["empty_final_content"] and not re_row["is_length_stop"] and re_row["stop_reason"] != "total_tool_time":
+            if re_row["empty_final_content"] and not re_row["is_length_stop"] and e_sr_low != "total_tool_time" and "timeout" not in e_sr_low:
                 e_empty_nonlen += 1
 
             if r0["passed"] and re_row["passed"]:

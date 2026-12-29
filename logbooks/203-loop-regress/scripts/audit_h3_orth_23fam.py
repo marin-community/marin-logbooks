@@ -112,8 +112,10 @@ def _pair_vs_baseline(
     clusters_p: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
     wins = losses = both_pass = both_fail = 0
     tok_b = tok_e = 0
-    b_runaway = e_runaway = b_cheap = e_cheap = b_jais = e_jais = b_len = e_len = b_tt = e_tt = 0
+    b_runaway = e_runaway = b_cheap = e_cheap = b_jais = e_jais = b_len = e_len = b_tt = e_tt = b_turn_to = e_turn_to = 0
     b_110 = e_110 = e_empty_nonlen = b_empty_nonlen = 0
+    b_stops = Counter()
+    e_stops = Counter()
     loss_cats = Counter()
     near_misses = Counter()
     loss_examples: list[dict[str, Any]] = []
@@ -137,13 +139,25 @@ def _pair_vs_baseline(
         e_jais += int(re_row["detectors"]["jais_4copy_char"]["hit"])
         b_len += int(r0["is_length_stop"])
         e_len += int(re_row["is_length_stop"])
-        b_tt += int(r0["stop_reason"] == "total_tool_time")
-        e_tt += int(re_row["stop_reason"] == "total_tool_time")
+        b_sr = str(r0["stop_reason"] or "")
+        e_sr = str(re_row["stop_reason"] or "")
+        b_stops[b_sr] += 1
+        e_stops[e_sr] += 1
+        b_sr_low = b_sr.lower()
+        e_sr_low = e_sr.lower()
+        b_is_tt = b_sr_low == "total_tool_time"
+        e_is_tt = e_sr_low == "total_tool_time"
+        b_is_turn_to = "timeout" in b_sr_low
+        e_is_turn_to = "timeout" in e_sr_low
+        b_tt += int(b_is_tt)
+        e_tt += int(e_is_tt)
+        b_turn_to += int(b_is_turn_to)
+        e_turn_to += int(e_is_turn_to)
         b_110 += int(r0["merged_boundary_110"])
         e_110 += int(re_row["merged_boundary_110"])
-        if r0["empty_final_content"] and not r0["is_length_stop"] and r0["stop_reason"] != "total_tool_time":
+        if r0["empty_final_content"] and not r0["is_length_stop"] and not b_is_tt and not b_is_turn_to:
             b_empty_nonlen += 1
-        if re_row["empty_final_content"] and not re_row["is_length_stop"] and re_row["stop_reason"] != "total_tool_time":
+        if re_row["empty_final_content"] and not re_row["is_length_stop"] and not e_is_tt and not e_is_turn_to:
             e_empty_nonlen += 1
 
         if r0["passed"] and re_row["passed"]:
@@ -203,6 +217,10 @@ def _pair_vs_baseline(
             "edit_length_stop": round(e_len / n_p, 5),
             "base_tool_timeout": round(b_tt / n_p, 5),
             "edit_tool_timeout": round(e_tt / n_p, 5),
+            "base_turn_timeout": round(b_turn_to / n_p, 5),
+            "edit_turn_timeout": round(e_turn_to / n_p, 5),
+            "base_stop_reasons": dict(b_stops),
+            "edit_stop_reasons": dict(e_stops),
         },
         "tokens": {
             "base_total": tok_b,

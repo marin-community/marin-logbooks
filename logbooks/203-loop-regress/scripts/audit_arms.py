@@ -520,8 +520,11 @@ def _classify_loss(bench: str, r0: dict[str, Any], re_row: dict[str, Any]) -> tu
 
     if re_row["merged_boundary_110"] or re_row["gpqa_extraction_mismatch"]:
         return "extraction_or_delimiter_artifact", flags, near_miss
-    if re_row["stop_reason"] == "total_tool_time":
+    sr_low = str(re_row.get("stop_reason") or "").lower()
+    if sr_low == "total_tool_time":
         return "edited_tool_timeout", flags, near_miss
+    if "timeout" in sr_low:
+        return "edited_turn_timeout", flags, near_miss
     if re_row["runaway_strict"]:
         return "edited_new_runaway_loop", flags, near_miss
     if re_row["is_length_stop"]:

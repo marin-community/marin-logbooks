@@ -1,0 +1,399 @@
+{
+  "elapsed_sec": 2798.48,
+  "gz_bytes": 364219,
+  "bf16_count": 23,
+  "mxfp8_count": 23,
+  "summary": {
+    "tb2": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-tb2-8376adeaf3f56be9e25406238052883b-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "reward",
+        "score": 0.27652,
+        "n_scored": 264,
+        "n_total": 267
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-tb2-82f6f8f8e3481c4f851e313955d81214-0b1608ff3a59-a1",
+        "metric": "reward",
+        "score": 0.40496,
+        "n_scored": 242,
+        "n_total": 267
+      }
+    },
+    "ds-1000": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-ds-1000-633276a406f3ec57d4c176538d10380d-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "reward",
+        "score": 0.59,
+        "n_scored": 200,
+        "n_total": 200
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ds-1000-5d3000623850db643449a83b95a3424c-0b1608ff3a59-a1",
+        "metric": "reward",
+        "score": 0.66,
+        "n_scored": 200,
+        "n_total": 200
+      }
+    },
+    "ot-tblite": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-ot-tblite-142f19e11198a52b74499969bb3989e7-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "reward",
+        "score": 0.46871,
+        "n_scored": 300,
+        "n_total": 300
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ot-tblite-1feaca274d265b61b543ef6b5b16aae0-0b1608ff3a59-a1",
+        "metric": "reward",
+        "score": 0.6622,
+        "n_scored": 287,
+        "n_total": 300
+      }
+    },
+    "swebench-multilingual": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-swebench-multilingual-8f883e7477bb6bcff69febd94ae53e8c-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "reward",
+        "score": 0.43,
+        "n_scored": 100,
+        "n_total": 100
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-swebench-multilingual-d1ed80ac460fc6231620948f98853a9c-0b1608ff3a59-a1",
+        "metric": "reward",
+        "score": 0.44,
+        "n_scored": 100,
+        "n_total": 100
+      }
+    },
+    "swebench-pro-hard": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-swebench-pro-hard-aade90c754f376d2f6e624ced976e512-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "reward",
+        "score": 0.33333,
+        "n_scored": 51,
+        "n_total": 51
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-swebench-pro-hard-8ec7692ad29260d3da4f653d9a4765cb-0b1608ff3a59-a1",
+        "metric": "reward",
+        "score": 0.31373,
+        "n_scored": 51,
+        "n_total": 51
+      }
+    },
+    "swebench-science": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-swebench-science-a4368cccd18c0a3bbe75e345e8024913-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "reward",
+        "score": 0.17797,
+        "n_scored": 118,
+        "n_total": 118
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-swebench-science-1b94c6ef5ed1d2542a16fabef586f614-0b1608ff3a59-a1",
+        "metric": "reward",
+        "score": 0.21186,
+        "n_scored": 118,
+        "n_total": 118
+      }
+    },
+    "gpqa-diamond": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-gpqa-diamond-ad982772e82d9b3e1e6ee0ba9f741397-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.72727,
+        "n_scored": 594,
+        "n_total": 594
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-gpqa-diamond-872499e7f1c74598771473f46be9ae31-0b1608ff3a59-a1",
+        "metric": "accuracy",
+        "score": 0.74747,
+        "n_scored": 594,
+        "n_total": 594
+      }
+    },
+    "arc-agi-2": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-arc-agi-2-81f9c59155f3688051933d2b5a00b4bd-fb309f94f982-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.04722,
+        "n_scored": 334,
+        "n_total": 334
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-arc-agi-2-dc67f0bb54a1d2cd5db90dac75d4e0e9-0b1608ff3a59-a1",
+        "metric": "accuracy",
+        "score": 0.03889,
+        "n_scored": 334,
+        "n_total": 334
+      }
+    },
+    "simpleqa-verified": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-simpleqa-verified-44872a5d952ac8d10aa7885513429fa2-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.166,
+        "n_scored": 1000,
+        "n_total": 1000
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-simpleqa-verified-b72fa12f61d7e00b466e242d4ab09abb-0b1608ff3a59-a1",
+        "metric": "accuracy",
+        "score": 0.179,
+        "n_scored": 1000,
+        "n_total": 1000
+      }
+    },
+    "facts-grounding-v2": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-facts-grounding-v2-25e601333220f2661a61c0d9ecdb4e5b-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "factuality",
+        "score": 0.39136,
+        "n_scored": 856,
+        "n_total": 856
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-facts-grounding-v2-0f6dc6d756d3aa4e21a430b28c16e648-0b1608ff3a59-a1",
+        "metric": "factuality",
+        "score": 0.39019,
+        "n_scored": 856,
+        "n_total": 856
+      }
+    },
+    "imo-answerbench": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-imo-answerbench-f297dffe05c56700c2df24f4d77bbaa0-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.68296,
+        "n_scored": 1596,
+        "n_total": 1596
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-imo-answerbench-304b163ce101b3f854edc358b56ecfd6-0b1608ff3a59-a1",
+        "metric": "accuracy",
+        "score": 0.66416,
+        "n_scored": 1596,
+        "n_total": 1596
+      }
+    },
+    "imo-proofbench": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-imo-proofbench-e29d77f8165d61040b4aadfdfc965f77-fb309f94f982-a1",
+        "status": "succeeded",
+        "metric": "score",
+        "score": 0.48155,
+        "n_scored": 240,
+        "n_total": 240
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-imo-proofbench-7232ba9737ee32fcbd5ac7198ac346a1-0b1608ff3a59-a1",
+        "metric": "score",
+        "score": 0.47917,
+        "n_scored": 240,
+        "n_total": 240
+      }
+    },
+    "genomeqa": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-genomeqa-da8094a993afcc7322460481feae692a-fb309f94f982-a1",
+        "status": "succeeded",
+        "metric": "genomeqa_macro",
+        "score": 0.16002,
+        "n_scored": 4693,
+        "n_total": 4693
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-genomeqa-d51364e89d6a39556f5bf167979fcd03-0b1608ff3a59-a1",
+        "metric": "genomeqa_macro",
+        "score": 0.196,
+        "n_scored": 5200,
+        "n_total": 5200
+      }
+    },
+    "physics-verified": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-physics-verified-55c61d5f8d75f8b2b589665f7cdbd3ad-fb309f94f982-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.6711,
+        "n_scored": 602,
+        "n_total": 602
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-physics-verified-99a0edf16e74aaa8b240684049605a23-0b1608ff3a59-a1",
+        "metric": "accuracy",
+        "score": 0.69767,
+        "n_scored": 602,
+        "n_total": 602
+      }
+    },
+    "pdbthink": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-pdbthink-be7f3ee9f9f0d2dabe04a8f11d6ecfbe-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "macro_accuracy",
+        "score": 0.46784,
+        "n_scored": 264,
+        "n_total": 264
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-pdbthink-3dd5ba7bc3a85d331c9f659a688e8466-0b1608ff3a59-a2",
+        "metric": "macro_accuracy",
+        "score": 0.46199,
+        "n_scored": 264,
+        "n_total": 264
+      }
+    },
+    "frontierscience-olympiad": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-frontierscience-olympiad-fc2574d7cf378d81debb735a148cb0ac-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.53,
+        "n_scored": 100,
+        "n_total": 100
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-frontierscience-olympiad-2e46d0bff21f0b53cdf267c41b7a9c8b-0b1608ff3a59-a1",
+        "metric": "accuracy",
+        "score": 0.48,
+        "n_scored": 100,
+        "n_total": 100
+      }
+    },
+    "frontierscience-research": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-frontierscience-research-b797d5e39d22db274e4b3d2f3b6b5dc1-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "pass_rate",
+        "score": 0.06667,
+        "n_scored": 60,
+        "n_total": 60
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-frontierscience-research-279614668dceca9ed0314f68c73f2fdb-0b1608ff3a59-a2",
+        "metric": "pass_rate",
+        "score": 0.1,
+        "n_scored": 60,
+        "n_total": 60
+      }
+    },
+    "ifbench": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-ifbench-b1a7de4540be9aa2598a903bc7eb1cab-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "strict_prompt_accuracy",
+        "score": 0.51333,
+        "n_scored": 300,
+        "n_total": 300
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ifbench-f0f9781a7467e5579f103e49dfb16963-0b1608ff3a59-a1",
+        "metric": "strict_prompt_accuracy",
+        "score": 0.48,
+        "n_scored": 300,
+        "n_total": 300
+      }
+    },
+    "livecodebench": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-livecodebench-bf8c09013c94cbe5d86d2a5009099603-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.82654,
+        "n_scored": 1055,
+        "n_total": 1055
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-livecodebench-60d797e4f53addfaff50c627b352b54f-0b1608ff3a59-a2",
+        "metric": "accuracy",
+        "score": 0.8237,
+        "n_scored": 1055,
+        "n_total": 1055
+      }
+    },
+    "mrcr": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-mrcr-ef4e6d27a5bd911363c6bc9c5551f0b4-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.385,
+        "n_scored": 1196,
+        "n_total": 1196
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-mrcr-08d02dd8e7e3981c83e6ef47ae5412a5-0b1608ff3a59-a2",
+        "metric": "accuracy",
+        "score": 0.3966,
+        "n_scored": 1196,
+        "n_total": 1196
+      }
+    },
+    "longbench-v2": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-longbench-v2-c25c48a592679cd9dc152a23ec4064e3-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.47316,
+        "n_scored": 503,
+        "n_total": 503
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-longbench-v2-f68de3e8f69e797eb8af777b708dbea2-0b1608ff3a59-a2",
+        "metric": "accuracy",
+        "score": 0.48708,
+        "n_scored": 503,
+        "n_total": 503
+      }
+    },
+    "multichallenge": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-multichallenge-5e7f6721093624cf5f7d84e8eb3eea4a-261fe732011b-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.35338,
+        "n_scored": 266,
+        "n_total": 266
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-multichallenge-99dc20d018261862763a53e04712d1b7-0b1608ff3a59-a2",
+        "metric": "accuracy",
+        "score": 0.36466,
+        "n_scored": 266,
+        "n_total": 266
+      }
+    },
+    "supergpqa-2500": {
+      "bf16": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-supergpqa-2500-8cc0e4c62257aa49bdb405950f7d225f-fb309f94f982-a1",
+        "status": "succeeded",
+        "metric": "accuracy",
+        "score": 0.5416,
+        "n_scored": 2500,
+        "n_total": 2500
+      },
+      "mxfp8": {
+        "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-supergpqa-2500-36ca593ab3b66f991c0d68195b5868f1-0b1608ff3a59-a2",
+        "metric": "accuracy",
+        "score": 0.5456,
+        "n_scored": 2500,
+        "n_total": 2500
+      }
+    }
+  }
+}
