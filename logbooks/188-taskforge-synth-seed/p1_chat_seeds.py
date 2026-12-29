@@ -10,6 +10,7 @@ from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.stages.quality_contract import IFBENCH_NAMESPACES
+from verifyit.modes.ifeval import CONSTRAINTS
 
 AUTHOR_REQUESTS = {
     "imo-answerbench": (
@@ -36,7 +37,9 @@ AUTHOR_REQUESTS = {
     "ifbench": (
         "Use the attached source procedure for a realistic deliverable combining several interacting "
         "constraints. Include a registered VerifyIt constraint in the assigned IFBench namespace recorded in "
-        "the private seed. Ordinary length, punctuation and keyword checks may supplement it. Require the "
+        "the private seed. Choose an exact name from the seed's registered_constraints list and set the "
+        "task label capability_category to the assigned namespace. Ordinary length, punctuation and keyword "
+        "checks may supplement it. Require the "
         "specified outcome independently and test a failure that changes only the assigned constraint."
     ),
     "livecodebench": (
@@ -57,7 +60,14 @@ def records(rows, family):
             record["source_tier"] = tier
         if family == "ifbench":
             capability = IFBENCH_NAMESPACES[index % len(IFBENCH_NAMESPACES)]
-            record.update(capability_category=capability, constraint_namespace=capability)
+            registered = sorted(name for name in CONSTRAINTS if name.partition(":")[0] == capability)
+            if not registered:
+                raise ValueError(f"IFBench capability has no registered constraint: {capability}")
+            record.update(
+                capability_category=capability,
+                constraint_namespace=capability,
+                registered_constraints=registered,
+            )
         yield record
 
 
