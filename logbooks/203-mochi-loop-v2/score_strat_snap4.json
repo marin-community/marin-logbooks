@@ -1,0 +1,1898 @@
+{
+  "arms": {
+    "arm0-strat": {
+      "core4_macro": {
+        "benchmarks": [
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.44358,
+        "macro_trial_score": 0.43585,
+        "macro_strict_rate": 0.41702,
+        "macro_runaway_strict_rate": 0.38625,
+        "macro_cheap_strict_115_rate": 0.40448,
+        "macro_length_stop_rate": 0.40992,
+        "macro_non_strict_length_stop_rate": 0.00384,
+        "macro_restart_per_1k": 1.703,
+        "period_buckets_sum": {
+          "p_65_2048": 67,
+          "p_le_64": 21,
+          "p_gt_2048": 28
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 66,
+          "p_le_64": 14,
+          "p_gt_2048": 28
+        }
+      },
+      "heldout_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink"
+        ],
+        "macro_primary_score": 0.66422,
+        "macro_trial_score": 0.64335,
+        "macro_strict_rate": 0.17347,
+        "macro_runaway_strict_rate": 0.17347,
+        "macro_cheap_strict_115_rate": 0.18368,
+        "macro_length_stop_rate": 0.23469,
+        "macro_non_strict_length_stop_rate": 0.05102,
+        "macro_restart_per_1k": 1.942,
+        "period_buckets_sum": {
+          "p_65_2048": 10,
+          "p_gt_2048": 3,
+          "p_le_64": 4
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 10,
+          "p_gt_2048": 3,
+          "p_le_64": 4
+        }
+      },
+      "all_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink",
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.51713,
+        "macro_trial_score": 0.50502,
+        "macro_strict_rate": 0.33583,
+        "macro_runaway_strict_rate": 0.31532,
+        "macro_cheap_strict_115_rate": 0.33088,
+        "macro_length_stop_rate": 0.35151,
+        "macro_non_strict_length_stop_rate": 0.01957,
+        "macro_restart_per_1k": 1.782,
+        "period_buckets_sum": {
+          "p_65_2048": 77,
+          "p_gt_2048": 31,
+          "p_le_64": 25
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 76,
+          "p_gt_2048": 31,
+          "p_le_64": 18
+        }
+      },
+      "per_benchmark": {
+        "livecodebench": {
+          "run_id": "loopv2-arm0-strat-s0-livecodebench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-livecodebench",
+          "benchmark": "livecodebench",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.91935,
+          "n_scored": 62,
+          "mean_trial_score": 0.91935,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.0,
+          "restart_per_1k_mean": 1.889,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 6270.8,
+          "resp_len_p50_p90": [
+            1325,
+            19605
+          ]
+        },
+        "pdbthink": {
+          "run_id": "loopv2-arm0-strat-s0-pdbthink",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-pdbthink",
+          "benchmark": "pdbthink",
+          "status": "in_progress",
+          "primary_metric": "macro_accuracy",
+          "primary_score": 0.40909,
+          "n_scored": 49,
+          "mean_trial_score": 0.36735,
+          "strict_rate": 0.34694,
+          "runaway_strict_rate": 0.34694,
+          "cheap_strict_115_rate": 0.36735,
+          "restart_per_1k_mean": 1.995,
+          "length_stop_rate": 0.46939,
+          "non_strict_length_stop_rate": 0.10204,
+          "period_buckets": {
+            "p_65_2048": 10,
+            "p_gt_2048": 3,
+            "p_le_64": 4
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 10,
+            "p_gt_2048": 3,
+            "p_le_64": 4
+          },
+          "resp_len_mean": 49581.9,
+          "resp_len_p50_p90": [
+            45274,
+            96307
+          ]
+        },
+        "genomeqa": {
+          "run_id": "loopv2-arm0-strat-s0-genomeqa",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-genomeqa",
+          "benchmark": "genomeqa",
+          "status": "in_progress",
+          "primary_metric": "genomeqa_macro",
+          "primary_score": 0.13636,
+          "n_scored": 66,
+          "mean_trial_score": 0.13636,
+          "strict_rate": 0.72727,
+          "runaway_strict_rate": 0.72727,
+          "cheap_strict_115_rate": 0.74242,
+          "restart_per_1k_mean": 0.866,
+          "length_stop_rate": 0.74242,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_65_2048": 37,
+            "p_le_64": 9,
+            "p_gt_2048": 2
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 37,
+            "p_le_64": 9,
+            "p_gt_2048": 2
+          },
+          "resp_len_mean": 51360.7,
+          "resp_len_p50_p90": [
+            65536,
+            65536
+          ]
+        },
+        "arc-agi-2": {
+          "run_id": "loopv2-arm0-strat-s0-arc-agi-2",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-arc-agi-2",
+          "benchmark": "arc-agi-2",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.09244,
+          "n_scored": 65,
+          "mean_trial_score": 0.06154,
+          "strict_rate": 0.78462,
+          "runaway_strict_rate": 0.66154,
+          "cheap_strict_115_rate": 0.69231,
+          "restart_per_1k_mean": 2.323,
+          "length_stop_rate": 0.72308,
+          "non_strict_length_stop_rate": 0.01538,
+          "period_buckets": {
+            "p_le_64": 11,
+            "p_gt_2048": 19,
+            "p_65_2048": 21
+          },
+          "runaway_period_buckets": {
+            "p_gt_2048": 19,
+            "p_65_2048": 20,
+            "p_le_64": 4
+          },
+          "resp_len_mean": 104588.6,
+          "resp_len_p50_p90": [
+            122906,
+            127937
+          ]
+        },
+        "ifbench": {
+          "run_id": "loopv2-arm0-strat-s0-ifbench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-ifbench",
+          "benchmark": "ifbench",
+          "status": "in_progress",
+          "primary_metric": "strict_prompt_accuracy",
+          "primary_score": 0.65766,
+          "n_scored": 111,
+          "mean_trial_score": 0.65766,
+          "strict_rate": 0.07207,
+          "runaway_strict_rate": 0.07207,
+          "cheap_strict_115_rate": 0.0991,
+          "restart_per_1k_mean": 0.907,
+          "length_stop_rate": 0.09009,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_65_2048": 5,
+            "p_gt_2048": 2,
+            "p_le_64": 1
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 5,
+            "p_gt_2048": 2,
+            "p_le_64": 1
+          },
+          "resp_len_mean": 15276.3,
+          "resp_len_p50_p90": [
+            3180,
+            15228
+          ]
+        },
+        "gpqa-diamond": {
+          "run_id": "loopv2-arm0-strat-s0-gpqa-diamond",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-gpqa-diamond",
+          "benchmark": "gpqa-diamond",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.88785,
+          "n_scored": 107,
+          "mean_trial_score": 0.88785,
+          "strict_rate": 0.08411,
+          "runaway_strict_rate": 0.08411,
+          "cheap_strict_115_rate": 0.08411,
+          "restart_per_1k_mean": 2.715,
+          "length_stop_rate": 0.08411,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_gt_2048": 5,
+            "p_65_2048": 4
+          },
+          "runaway_period_buckets": {
+            "p_gt_2048": 5,
+            "p_65_2048": 4
+          },
+          "resp_len_mean": 16910.0,
+          "resp_len_p50_p90": [
+            2632,
+            39066
+          ]
+        }
+      }
+    },
+    "armH1-armC-f2v2": {
+      "core4_macro": {
+        "benchmarks": [
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.56964,
+        "macro_trial_score": 0.53323,
+        "macro_strict_rate": 0.26646,
+        "macro_runaway_strict_rate": 0.17672,
+        "macro_cheap_strict_115_rate": 0.19064,
+        "macro_length_stop_rate": 0.18631,
+        "macro_non_strict_length_stop_rate": 0.0032,
+        "macro_restart_per_1k": 1.969,
+        "period_buckets_sum": {
+          "p_65_2048": 38,
+          "p_le_64": 32,
+          "p_gt_2048": 21
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 32,
+          "p_le_64": 10,
+          "p_gt_2048": 21
+        }
+      },
+      "heldout_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink"
+        ],
+        "macro_primary_score": 0.70803,
+        "macro_trial_score": 0.68119,
+        "macro_strict_rate": 0.06992,
+        "macro_runaway_strict_rate": 0.06992,
+        "macro_cheap_strict_115_rate": 0.06404,
+        "macro_length_stop_rate": 0.15882,
+        "macro_non_strict_length_stop_rate": 0.1,
+        "macro_restart_per_1k": 1.537,
+        "period_buckets_sum": {
+          "p_65_2048": 5,
+          "p_gt_2048": 5,
+          "p_le_64": 2
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 5,
+          "p_gt_2048": 5,
+          "p_le_64": 2
+        }
+      },
+      "all_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink",
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.61577,
+        "macro_trial_score": 0.58255,
+        "macro_strict_rate": 0.20094,
+        "macro_runaway_strict_rate": 0.14112,
+        "macro_cheap_strict_115_rate": 0.14844,
+        "macro_length_stop_rate": 0.17715,
+        "macro_non_strict_length_stop_rate": 0.03547,
+        "macro_restart_per_1k": 1.825,
+        "period_buckets_sum": {
+          "p_65_2048": 43,
+          "p_gt_2048": 26,
+          "p_le_64": 34
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 37,
+          "p_gt_2048": 26,
+          "p_le_64": 12
+        }
+      },
+      "per_benchmark": {
+        "livecodebench": {
+          "run_id": "loopv2-armH1-armC-f2v2-s0-livecodebench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-livecodebench",
+          "benchmark": "livecodebench",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.92708,
+          "n_scored": 96,
+          "mean_trial_score": 0.92708,
+          "strict_rate": 0.01042,
+          "runaway_strict_rate": 0.01042,
+          "cheap_strict_115_rate": 0.01042,
+          "restart_per_1k_mean": 1.71,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_65_2048": 1
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 1
+          },
+          "resp_len_mean": 4910.5,
+          "resp_len_p50_p90": [
+            1058,
+            10888
+          ]
+        },
+        "pdbthink": {
+          "run_id": "loopv2-armH1-armC-f2v2-s0-pdbthink",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-pdbthink",
+          "benchmark": "pdbthink",
+          "status": "in_progress",
+          "primary_metric": "macro_accuracy",
+          "primary_score": 0.48899,
+          "n_scored": 85,
+          "mean_trial_score": 0.43529,
+          "strict_rate": 0.12941,
+          "runaway_strict_rate": 0.12941,
+          "cheap_strict_115_rate": 0.11765,
+          "restart_per_1k_mean": 1.364,
+          "length_stop_rate": 0.31765,
+          "non_strict_length_stop_rate": 0.2,
+          "period_buckets": {
+            "p_65_2048": 4,
+            "p_gt_2048": 5,
+            "p_le_64": 2
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 4,
+            "p_gt_2048": 5,
+            "p_le_64": 2
+          },
+          "resp_len_mean": 39907.5,
+          "resp_len_p50_p90": [
+            22713,
+            101616
+          ]
+        },
+        "genomeqa": {
+          "run_id": "loopv2-armH1-armC-f2v2-s0-genomeqa",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-genomeqa",
+          "benchmark": "genomeqa",
+          "status": "in_progress",
+          "primary_metric": "genomeqa_macro",
+          "primary_score": 0.56311,
+          "n_scored": 87,
+          "mean_trial_score": 0.48276,
+          "strict_rate": 0.32184,
+          "runaway_strict_rate": 0.32184,
+          "cheap_strict_115_rate": 0.32184,
+          "restart_per_1k_mean": 1.555,
+          "length_stop_rate": 0.32184,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_65_2048": 18,
+            "p_le_64": 6,
+            "p_gt_2048": 4
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 18,
+            "p_le_64": 6,
+            "p_gt_2048": 4
+          },
+          "resp_len_mean": 29075.8,
+          "resp_len_p50_p90": [
+            16822,
+            65536
+          ]
+        },
+        "arc-agi-2": {
+          "run_id": "loopv2-armH1-armC-f2v2-s0-arc-agi-2",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-arc-agi-2",
+          "benchmark": "arc-agi-2",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.16788,
+          "n_scored": 78,
+          "mean_trial_score": 0.10256,
+          "strict_rate": 0.61538,
+          "runaway_strict_rate": 0.25641,
+          "cheap_strict_115_rate": 0.29487,
+          "restart_per_1k_mean": 2.149,
+          "length_stop_rate": 0.32051,
+          "non_strict_length_stop_rate": 0.01282,
+          "period_buckets": {
+            "p_le_64": 24,
+            "p_gt_2048": 12,
+            "p_65_2048": 12
+          },
+          "runaway_period_buckets": {
+            "p_gt_2048": 12,
+            "p_65_2048": 6,
+            "p_le_64": 2
+          },
+          "resp_len_mean": 72769.0,
+          "resp_len_p50_p90": [
+            62233,
+            125237
+          ]
+        },
+        "ifbench": {
+          "run_id": "loopv2-armH1-armC-f2v2-s0-ifbench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-ifbench",
+          "benchmark": "ifbench",
+          "status": "in_progress",
+          "primary_metric": "strict_prompt_accuracy",
+          "primary_score": 0.64407,
+          "n_scored": 118,
+          "mean_trial_score": 0.64407,
+          "strict_rate": 0.08475,
+          "runaway_strict_rate": 0.08475,
+          "cheap_strict_115_rate": 0.09322,
+          "restart_per_1k_mean": 1.408,
+          "length_stop_rate": 0.0678,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_65_2048": 6,
+            "p_gt_2048": 2,
+            "p_le_64": 2
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 6,
+            "p_gt_2048": 2,
+            "p_le_64": 2
+          },
+          "resp_len_mean": 13086.3,
+          "resp_len_p50_p90": [
+            2890,
+            20927
+          ]
+        },
+        "gpqa-diamond": {
+          "run_id": "loopv2-armH1-armC-f2v2-s0-gpqa-diamond",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-gpqa-diamond",
+          "benchmark": "gpqa-diamond",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.90351,
+          "n_scored": 114,
+          "mean_trial_score": 0.90351,
+          "strict_rate": 0.04386,
+          "runaway_strict_rate": 0.04386,
+          "cheap_strict_115_rate": 0.05263,
+          "restart_per_1k_mean": 2.764,
+          "length_stop_rate": 0.03509,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_65_2048": 2,
+            "p_gt_2048": 3
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 2,
+            "p_gt_2048": 3
+          },
+          "resp_len_mean": 13350.1,
+          "resp_len_p50_p90": [
+            2348,
+            34194
+          ]
+        }
+      }
+    },
+    "armH2-armC-f2v2-jrelu": {
+      "core4_macro": {
+        "benchmarks": [
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.54886,
+        "macro_trial_score": 0.524,
+        "macro_strict_rate": 0.22899,
+        "macro_runaway_strict_rate": 0.10779,
+        "macro_cheap_strict_115_rate": 0.12547,
+        "macro_length_stop_rate": 0.08073,
+        "macro_non_strict_length_stop_rate": 0.00708,
+        "macro_restart_per_1k": 1.892,
+        "period_buckets_sum": {
+          "p_le_64": 51,
+          "p_65_2048": 33,
+          "p_gt_2048": 1
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 24,
+          "p_le_64": 18,
+          "p_gt_2048": 1
+        }
+      },
+      "heldout_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink"
+        ],
+        "macro_primary_score": 0.72037,
+        "macro_trial_score": 0.69224,
+        "macro_strict_rate": 0.02469,
+        "macro_runaway_strict_rate": 0.02469,
+        "macro_cheap_strict_115_rate": 0.02469,
+        "macro_length_stop_rate": 0.16049,
+        "macro_non_strict_length_stop_rate": 0.12963,
+        "macro_restart_per_1k": 1.643,
+        "period_buckets_sum": {
+          "p_65_2048": 2,
+          "p_le_64": 2
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 2,
+          "p_le_64": 2
+        }
+      },
+      "all_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink",
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.60603,
+        "macro_trial_score": 0.58008,
+        "macro_strict_rate": 0.16089,
+        "macro_runaway_strict_rate": 0.08009,
+        "macro_cheap_strict_115_rate": 0.09187,
+        "macro_length_stop_rate": 0.10732,
+        "macro_non_strict_length_stop_rate": 0.04793,
+        "macro_restart_per_1k": 1.809,
+        "period_buckets_sum": {
+          "p_65_2048": 35,
+          "p_le_64": 53,
+          "p_gt_2048": 1
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 26,
+          "p_le_64": 20,
+          "p_gt_2048": 1
+        }
+      },
+      "per_benchmark": {
+        "livecodebench": {
+          "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-livecodebench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-livecodebench",
+          "benchmark": "livecodebench",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.95238,
+          "n_scored": 105,
+          "mean_trial_score": 0.95238,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.0,
+          "restart_per_1k_mean": 1.866,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 5494.6,
+          "resp_len_p50_p90": [
+            1420,
+            16096
+          ]
+        },
+        "pdbthink": {
+          "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-pdbthink",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-pdbthink",
+          "benchmark": "pdbthink",
+          "status": "in_progress",
+          "primary_metric": "macro_accuracy",
+          "primary_score": 0.48837,
+          "n_scored": 81,
+          "mean_trial_score": 0.4321,
+          "strict_rate": 0.04938,
+          "runaway_strict_rate": 0.04938,
+          "cheap_strict_115_rate": 0.04938,
+          "restart_per_1k_mean": 1.42,
+          "length_stop_rate": 0.32099,
+          "non_strict_length_stop_rate": 0.25926,
+          "period_buckets": {
+            "p_65_2048": 2,
+            "p_le_64": 2
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 2,
+            "p_le_64": 2
+          },
+          "resp_len_mean": 42059.1,
+          "resp_len_p50_p90": [
+            27691,
+            102231
+          ]
+        },
+        "genomeqa": {
+          "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-genomeqa",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-genomeqa",
+          "benchmark": "genomeqa",
+          "status": "in_progress",
+          "primary_metric": "genomeqa_macro",
+          "primary_score": 0.45082,
+          "n_scored": 106,
+          "mean_trial_score": 0.40566,
+          "strict_rate": 0.30189,
+          "runaway_strict_rate": 0.26415,
+          "cheap_strict_115_rate": 0.31132,
+          "restart_per_1k_mean": 1.579,
+          "length_stop_rate": 0.19811,
+          "non_strict_length_stop_rate": 0.00943,
+          "period_buckets": {
+            "p_le_64": 16,
+            "p_65_2048": 16
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 16,
+            "p_le_64": 12
+          },
+          "resp_len_mean": 26513.1,
+          "resp_len_p50_p90": [
+            16592,
+            65536
+          ]
+        },
+        "arc-agi-2": {
+          "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-arc-agi-2",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-arc-agi-2",
+          "benchmark": "arc-agi-2",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.14839,
+          "n_scored": 85,
+          "mean_trial_score": 0.09412,
+          "strict_rate": 0.6,
+          "runaway_strict_rate": 0.15294,
+          "cheap_strict_115_rate": 0.17647,
+          "restart_per_1k_mean": 2.281,
+          "length_stop_rate": 0.11765,
+          "non_strict_length_stop_rate": 0.01176,
+          "period_buckets": {
+            "p_le_64": 34,
+            "p_65_2048": 16,
+            "p_gt_2048": 1
+          },
+          "runaway_period_buckets": {
+            "p_le_64": 5,
+            "p_65_2048": 7,
+            "p_gt_2048": 1
+          },
+          "resp_len_mean": 65274.6,
+          "resp_len_p50_p90": [
+            55482,
+            122529
+          ]
+        },
+        "ifbench": {
+          "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-ifbench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-ifbench",
+          "benchmark": "ifbench",
+          "status": "in_progress",
+          "primary_metric": "strict_prompt_accuracy",
+          "primary_score": 0.71429,
+          "n_scored": 140,
+          "mean_trial_score": 0.71429,
+          "strict_rate": 0.00714,
+          "runaway_strict_rate": 0.00714,
+          "cheap_strict_115_rate": 0.00714,
+          "restart_per_1k_mean": 0.827,
+          "length_stop_rate": 0.00714,
+          "non_strict_length_stop_rate": 0.00714,
+          "period_buckets": {
+            "p_65_2048": 1
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 1
+          },
+          "resp_len_mean": 5565.2,
+          "resp_len_p50_p90": [
+            2947,
+            8965
+          ]
+        },
+        "gpqa-diamond": {
+          "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-gpqa-diamond",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-gpqa-diamond",
+          "benchmark": "gpqa-diamond",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.88194,
+          "n_scored": 144,
+          "mean_trial_score": 0.88194,
+          "strict_rate": 0.00694,
+          "runaway_strict_rate": 0.00694,
+          "cheap_strict_115_rate": 0.00694,
+          "restart_per_1k_mean": 2.879,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_le_64": 1
+          },
+          "runaway_period_buckets": {
+            "p_le_64": 1
+          },
+          "resp_len_mean": 10968.7,
+          "resp_len_p50_p90": [
+            2466,
+            34264
+          ]
+        }
+      }
+    },
+    "armF1-v2-f2v2g-L45d32k-a8": {
+      "core4_macro": {
+        "benchmarks": [
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.51008,
+        "macro_trial_score": 0.48427,
+        "macro_strict_rate": 0.28902,
+        "macro_runaway_strict_rate": 0.22344,
+        "macro_cheap_strict_115_rate": 0.26427,
+        "macro_length_stop_rate": 0.22731,
+        "macro_non_strict_length_stop_rate": 0.00357,
+        "macro_restart_per_1k": 1.804,
+        "period_buckets_sum": {
+          "p_65_2048": 41,
+          "p_le_64": 41,
+          "p_gt_2048": 2
+        },
+        "runaway_period_buckets_sum": {
+          "p_65_2048": 38,
+          "p_le_64": 26,
+          "p_gt_2048": 2
+        }
+      },
+      "heldout_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink"
+        ],
+        "macro_primary_score": 0.76177,
+        "macro_trial_score": 0.73485,
+        "macro_strict_rate": 0.07812,
+        "macro_runaway_strict_rate": 0.07291,
+        "macro_cheap_strict_115_rate": 0.07291,
+        "macro_length_stop_rate": 0.16667,
+        "macro_non_strict_length_stop_rate": 0.07812,
+        "macro_restart_per_1k": 1.646,
+        "period_buckets_sum": {
+          "p_le_64": 10,
+          "p_65_2048": 5
+        },
+        "runaway_period_buckets_sum": {
+          "p_le_64": 10,
+          "p_65_2048": 4
+        }
+      },
+      "all_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink",
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.59398,
+        "macro_trial_score": 0.5678,
+        "macro_strict_rate": 0.21872,
+        "macro_runaway_strict_rate": 0.17326,
+        "macro_cheap_strict_115_rate": 0.20048,
+        "macro_length_stop_rate": 0.20709,
+        "macro_non_strict_length_stop_rate": 0.02842,
+        "macro_restart_per_1k": 1.752,
+        "period_buckets_sum": {
+          "p_le_64": 51,
+          "p_65_2048": 46,
+          "p_gt_2048": 2
+        },
+        "runaway_period_buckets_sum": {
+          "p_le_64": 36,
+          "p_65_2048": 42,
+          "p_gt_2048": 2
+        }
+      },
+      "per_benchmark": {
+        "livecodebench": {
+          "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-livecodebench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-livecodebench",
+          "benchmark": "livecodebench",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.9697,
+          "n_scored": 66,
+          "mean_trial_score": 0.9697,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.0,
+          "restart_per_1k_mean": 1.991,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 5945.4,
+          "resp_len_p50_p90": [
+            1483,
+            17557
+          ]
+        },
+        "pdbthink": {
+          "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-pdbthink",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-pdbthink",
+          "benchmark": "pdbthink",
+          "status": "in_progress",
+          "primary_metric": "macro_accuracy",
+          "primary_score": 0.55385,
+          "n_scored": 96,
+          "mean_trial_score": 0.5,
+          "strict_rate": 0.15625,
+          "runaway_strict_rate": 0.14583,
+          "cheap_strict_115_rate": 0.14583,
+          "restart_per_1k_mean": 1.301,
+          "length_stop_rate": 0.33333,
+          "non_strict_length_stop_rate": 0.15625,
+          "period_buckets": {
+            "p_le_64": 10,
+            "p_65_2048": 5
+          },
+          "runaway_period_buckets": {
+            "p_le_64": 10,
+            "p_65_2048": 4
+          },
+          "resp_len_mean": 41406.1,
+          "resp_len_p50_p90": [
+            23618,
+            102231
+          ]
+        },
+        "genomeqa": {
+          "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-genomeqa",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-genomeqa",
+          "benchmark": "genomeqa",
+          "status": "in_progress",
+          "primary_metric": "genomeqa_macro",
+          "primary_score": 0.32432,
+          "n_scored": 70,
+          "mean_trial_score": 0.28571,
+          "strict_rate": 0.42857,
+          "runaway_strict_rate": 0.42857,
+          "cheap_strict_115_rate": 0.51429,
+          "restart_per_1k_mean": 1.351,
+          "length_stop_rate": 0.42857,
+          "non_strict_length_stop_rate": 0.01429,
+          "period_buckets": {
+            "p_65_2048": 22,
+            "p_le_64": 8
+          },
+          "runaway_period_buckets": {
+            "p_65_2048": 22,
+            "p_le_64": 8
+          },
+          "resp_len_mean": 35040.8,
+          "resp_len_p50_p90": [
+            28369,
+            65536
+          ]
+        },
+        "arc-agi-2": {
+          "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-arc-agi-2",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-arc-agi-2",
+          "benchmark": "arc-agi-2",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.184,
+          "n_scored": 67,
+          "mean_trial_score": 0.1194,
+          "strict_rate": 0.62687,
+          "runaway_strict_rate": 0.37313,
+          "cheap_strict_115_rate": 0.41791,
+          "restart_per_1k_mean": 2.174,
+          "length_stop_rate": 0.38806,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_le_64": 25,
+            "p_65_2048": 16,
+            "p_gt_2048": 1
+          },
+          "runaway_period_buckets": {
+            "p_le_64": 11,
+            "p_65_2048": 13,
+            "p_gt_2048": 1
+          },
+          "resp_len_mean": 83459.3,
+          "resp_len_p50_p90": [
+            94211,
+            127026
+          ]
+        },
+        "ifbench": {
+          "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-ifbench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-ifbench",
+          "benchmark": "ifbench",
+          "status": "in_progress",
+          "primary_metric": "strict_prompt_accuracy",
+          "primary_score": 0.66129,
+          "n_scored": 124,
+          "mean_trial_score": 0.66129,
+          "strict_rate": 0.04032,
+          "runaway_strict_rate": 0.04032,
+          "cheap_strict_115_rate": 0.06452,
+          "restart_per_1k_mean": 0.949,
+          "length_stop_rate": 0.03226,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_le_64": 3,
+            "p_65_2048": 2
+          },
+          "runaway_period_buckets": {
+            "p_le_64": 3,
+            "p_65_2048": 2
+          },
+          "resp_len_mean": 8727.4,
+          "resp_len_p50_p90": [
+            3068,
+            11627
+          ]
+        },
+        "gpqa-diamond": {
+          "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-gpqa-diamond",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-gpqa-diamond",
+          "benchmark": "gpqa-diamond",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.87069,
+          "n_scored": 116,
+          "mean_trial_score": 0.87069,
+          "strict_rate": 0.06034,
+          "runaway_strict_rate": 0.05172,
+          "cheap_strict_115_rate": 0.06034,
+          "restart_per_1k_mean": 2.743,
+          "length_stop_rate": 0.06034,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_le_64": 5,
+            "p_65_2048": 1,
+            "p_gt_2048": 1
+          },
+          "runaway_period_buckets": {
+            "p_le_64": 4,
+            "p_65_2048": 1,
+            "p_gt_2048": 1
+          },
+          "resp_len_mean": 15843.3,
+          "resp_len_p50_p90": [
+            3213,
+            42378
+          ]
+        }
+      }
+    },
+    "armF1-v3-L45-L46-urms": {
+      "core4_macro": {
+        "benchmarks": [
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.75449,
+        "macro_trial_score": 0.67449,
+        "macro_strict_rate": 0.11,
+        "macro_runaway_strict_rate": 0.0,
+        "macro_cheap_strict_115_rate": 0.00439,
+        "macro_length_stop_rate": 0.0,
+        "macro_non_strict_length_stop_rate": 0.0,
+        "macro_restart_per_1k": 1.604,
+        "period_buckets_sum": {
+          "p_le_64": 11
+        },
+        "runaway_period_buckets_sum": {}
+      },
+      "heldout_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink"
+        ],
+        "macro_primary_score": 0.33708,
+        "macro_trial_score": 0.33333,
+        "macro_strict_rate": 0.0,
+        "macro_runaway_strict_rate": 0.0,
+        "macro_cheap_strict_115_rate": 0.01666,
+        "macro_length_stop_rate": 0.0,
+        "macro_non_strict_length_stop_rate": 0.0,
+        "macro_restart_per_1k": 0.886,
+        "period_buckets_sum": {},
+        "runaway_period_buckets_sum": {}
+      },
+      "all_macro": {
+        "benchmarks": [
+          "livecodebench",
+          "pdbthink",
+          "genomeqa",
+          "arc-agi-2",
+          "ifbench",
+          "gpqa-diamond"
+        ],
+        "macro_primary_score": 0.61535,
+        "macro_trial_score": 0.56077,
+        "macro_strict_rate": 0.07333,
+        "macro_runaway_strict_rate": 0.0,
+        "macro_cheap_strict_115_rate": 0.00848,
+        "macro_length_stop_rate": 0.0,
+        "macro_non_strict_length_stop_rate": 0.0,
+        "macro_restart_per_1k": 1.365,
+        "period_buckets_sum": {
+          "p_le_64": 11
+        },
+        "runaway_period_buckets_sum": {}
+      },
+      "per_benchmark": {
+        "livecodebench": {
+          "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-livecodebench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-livecodebench",
+          "benchmark": "livecodebench",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.0,
+          "n_scored": 0,
+          "mean_trial_score": 0.0,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.0,
+          "restart_per_1k_mean": 0.0,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 0.0,
+          "resp_len_p50_p90": [
+            0,
+            0
+          ]
+        },
+        "pdbthink": {
+          "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-pdbthink",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-pdbthink",
+          "benchmark": "pdbthink",
+          "status": "in_progress",
+          "primary_metric": "macro_accuracy",
+          "primary_score": 0.67416,
+          "n_scored": 30,
+          "mean_trial_score": 0.66667,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.03333,
+          "restart_per_1k_mean": 1.772,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 13743.5,
+          "resp_len_p50_p90": [
+            14333,
+            28725
+          ]
+        },
+        "genomeqa": {
+          "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-genomeqa",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-genomeqa",
+          "benchmark": "genomeqa",
+          "status": "in_progress",
+          "primary_metric": "genomeqa_macro",
+          "primary_score": 1.0,
+          "n_scored": 2,
+          "mean_trial_score": 1.0,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.0,
+          "restart_per_1k_mean": 0.76,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 1963.5,
+          "resp_len_p50_p90": [
+            1963,
+            2464
+          ]
+        },
+        "arc-agi-2": {
+          "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-arc-agi-2",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-arc-agi-2",
+          "benchmark": "arc-agi-2",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.4,
+          "n_scored": 25,
+          "mean_trial_score": 0.08,
+          "strict_rate": 0.44,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.0,
+          "restart_per_1k_mean": 2.134,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {
+            "p_le_64": 11
+          },
+          "runaway_period_buckets": {},
+          "resp_len_mean": 48355.2,
+          "resp_len_p50_p90": [
+            48593,
+            69824
+          ]
+        },
+        "ifbench": {
+          "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-ifbench",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-ifbench",
+          "benchmark": "ifbench",
+          "status": "in_progress",
+          "primary_metric": "strict_prompt_accuracy",
+          "primary_score": 0.77586,
+          "n_scored": 58,
+          "mean_trial_score": 0.77586,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.0,
+          "restart_per_1k_mean": 0.765,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 4373.7,
+          "resp_len_p50_p90": [
+            3499,
+            7762
+          ]
+        },
+        "gpqa-diamond": {
+          "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-gpqa-diamond",
+          "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-gpqa-diamond",
+          "benchmark": "gpqa-diamond",
+          "status": "in_progress",
+          "primary_metric": "accuracy",
+          "primary_score": 0.84211,
+          "n_scored": 57,
+          "mean_trial_score": 0.84211,
+          "strict_rate": 0.0,
+          "runaway_strict_rate": 0.0,
+          "cheap_strict_115_rate": 0.01754,
+          "restart_per_1k_mean": 2.758,
+          "length_stop_rate": 0.0,
+          "non_strict_length_stop_rate": 0.0,
+          "period_buckets": {},
+          "runaway_period_buckets": {},
+          "resp_len_mean": 12042.7,
+          "resp_len_p50_p90": [
+            2961,
+            38242
+          ]
+        }
+      }
+    }
+  },
+  "paired_vs_ref": {
+    "arm0-strat": {
+      "armH1-armC-f2v2": {
+        "core4_micro": {
+          "n_paired": 345,
+          "delta_score": 0.06087,
+          "score_wins": 41,
+          "score_losses": 20,
+          "mcnemar_score_p": 0.009853,
+          "strict_to_clean": 47,
+          "clean_to_strict": 14,
+          "mcnemar_strict_p": 2.719e-05,
+          "runaway_to_clean": 58,
+          "clean_to_runaway": 13,
+          "mcnemar_runaway_p": 6.269e-08,
+          "cheap115_to_clean": 61,
+          "clean_to_cheap115": 15,
+          "mcnemar_cheap115_p": 9.843e-08,
+          "strict_to_nonstrict_len_rambling_proxy": 1,
+          "n_base_strict": 116,
+          "strict_recovered_correct": 25,
+          "n_base_clean_correct": 178,
+          "collateral_broken": 19
+        },
+        "all_micro": {
+          "n_paired": 454,
+          "delta_score": 0.04405,
+          "score_wins": 50,
+          "score_losses": 30,
+          "mcnemar_score_p": 0.03299,
+          "strict_to_clean": 62,
+          "clean_to_strict": 19,
+          "mcnemar_strict_p": 1.773e-06,
+          "runaway_to_clean": 73,
+          "clean_to_runaway": 18,
+          "mcnemar_runaway_p": 5.009e-09,
+          "cheap115_to_clean": 78,
+          "clean_to_cheap115": 21,
+          "mcnemar_cheap115_p": 6.882e-09,
+          "strict_to_nonstrict_len_rambling_proxy": 7,
+          "n_base_strict": 133,
+          "strict_recovered_correct": 29,
+          "n_base_clean_correct": 251,
+          "collateral_broken": 29
+        },
+        "per_benchmark": {
+          "livecodebench": {
+            "n_paired": 60,
+            "delta_score": 0.01667,
+            "score_wins": 2,
+            "score_losses": 1,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 0,
+            "clean_to_strict": 1,
+            "mcnemar_strict_p": 1.0,
+            "runaway_to_clean": 0,
+            "clean_to_runaway": 1,
+            "mcnemar_runaway_p": 1.0,
+            "cheap115_to_clean": 0,
+            "clean_to_cheap115": 1,
+            "mcnemar_cheap115_p": 1.0,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 0,
+            "strict_recovered_correct": 0,
+            "n_base_clean_correct": 55,
+            "collateral_broken": 1
+          },
+          "pdbthink": {
+            "n_paired": 49,
+            "delta_score": -0.04082,
+            "score_wins": 7,
+            "score_losses": 9,
+            "mcnemar_score_p": 0.8036,
+            "strict_to_clean": 15,
+            "clean_to_strict": 4,
+            "mcnemar_strict_p": 0.01921,
+            "runaway_to_clean": 15,
+            "clean_to_runaway": 4,
+            "mcnemar_runaway_p": 0.01921,
+            "cheap115_to_clean": 17,
+            "clean_to_cheap115": 5,
+            "mcnemar_cheap115_p": 0.0169,
+            "strict_to_nonstrict_len_rambling_proxy": 6,
+            "n_base_strict": 17,
+            "strict_recovered_correct": 4,
+            "n_base_clean_correct": 18,
+            "collateral_broken": 9
+          },
+          "genomeqa": {
+            "n_paired": 65,
+            "delta_score": 0.29231,
+            "score_wins": 21,
+            "score_losses": 2,
+            "mcnemar_score_p": 6.604e-05,
+            "strict_to_clean": 22,
+            "clean_to_strict": 2,
+            "mcnemar_strict_p": 3.588e-05,
+            "runaway_to_clean": 22,
+            "clean_to_runaway": 2,
+            "mcnemar_runaway_p": 3.588e-05,
+            "cheap115_to_clean": 23,
+            "clean_to_cheap115": 2,
+            "mcnemar_cheap115_p": 1.943e-05,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 48,
+            "strict_recovered_correct": 19,
+            "n_base_clean_correct": 8,
+            "collateral_broken": 2
+          },
+          "arc-agi-2": {
+            "n_paired": 65,
+            "delta_score": 0.03077,
+            "score_wins": 3,
+            "score_losses": 1,
+            "mcnemar_score_p": 0.625,
+            "strict_to_clean": 14,
+            "clean_to_strict": 3,
+            "mcnemar_strict_p": 0.01273,
+            "runaway_to_clean": 25,
+            "clean_to_runaway": 2,
+            "mcnemar_runaway_p": 5.648e-06,
+            "cheap115_to_clean": 25,
+            "clean_to_cheap115": 3,
+            "mcnemar_cheap115_p": 2.744e-05,
+            "strict_to_nonstrict_len_rambling_proxy": 1,
+            "n_base_strict": 51,
+            "strict_recovered_correct": 1,
+            "n_base_clean_correct": 3,
+            "collateral_broken": 0
+          },
+          "ifbench": {
+            "n_paired": 110,
+            "delta_score": -0.00909,
+            "score_wins": 12,
+            "score_losses": 13,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 4,
+            "clean_to_strict": 6,
+            "mcnemar_strict_p": 0.7539,
+            "runaway_to_clean": 4,
+            "clean_to_runaway": 6,
+            "mcnemar_runaway_p": 0.7539,
+            "cheap115_to_clean": 6,
+            "clean_to_cheap115": 6,
+            "mcnemar_cheap115_p": 1.0,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 8,
+            "strict_recovered_correct": 2,
+            "n_base_clean_correct": 73,
+            "collateral_broken": 13
+          },
+          "gpqa-diamond": {
+            "n_paired": 105,
+            "delta_score": 0.00952,
+            "score_wins": 5,
+            "score_losses": 4,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 7,
+            "clean_to_strict": 3,
+            "mcnemar_strict_p": 0.3438,
+            "runaway_to_clean": 7,
+            "clean_to_runaway": 3,
+            "mcnemar_runaway_p": 0.3438,
+            "cheap115_to_clean": 7,
+            "clean_to_cheap115": 4,
+            "mcnemar_cheap115_p": 0.5488,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 9,
+            "strict_recovered_correct": 3,
+            "n_base_clean_correct": 94,
+            "collateral_broken": 4
+          }
+        }
+      },
+      "armH2-armC-f2v2-jrelu": {
+        "core4_micro": {
+          "n_paired": 349,
+          "delta_score": 0.08883,
+          "score_wins": 50,
+          "score_losses": 19,
+          "mcnemar_score_p": 0.0002444,
+          "strict_to_clean": 62,
+          "clean_to_strict": 7,
+          "mcnemar_strict_p": 4.103e-12,
+          "runaway_to_clean": 84,
+          "clean_to_runaway": 7,
+          "mcnemar_runaway_p": 7.117e-18,
+          "cheap115_to_clean": 87,
+          "clean_to_cheap115": 9,
+          "mcnemar_cheap115_p": 3.64e-17,
+          "strict_to_nonstrict_len_rambling_proxy": 1,
+          "n_base_strict": 116,
+          "strict_recovered_correct": 25,
+          "n_base_clean_correct": 180,
+          "collateral_broken": 18
+        },
+        "all_micro": {
+          "n_paired": 460,
+          "delta_score": 0.07174,
+          "score_wins": 59,
+          "score_losses": 26,
+          "mcnemar_score_p": 0.0004472,
+          "strict_to_clean": 77,
+          "clean_to_strict": 9,
+          "mcnemar_strict_p": 1.341e-14,
+          "runaway_to_clean": 99,
+          "clean_to_runaway": 9,
+          "mcnemar_runaway_p": 2.646e-20,
+          "cheap115_to_clean": 102,
+          "clean_to_cheap115": 10,
+          "mcnemar_cheap115_p": 2.411e-20,
+          "strict_to_nonstrict_len_rambling_proxy": 6,
+          "n_base_strict": 133,
+          "strict_recovered_correct": 28,
+          "n_base_clean_correct": 255,
+          "collateral_broken": 25
+        },
+        "per_benchmark": {
+          "livecodebench": {
+            "n_paired": 62,
+            "delta_score": 0.01613,
+            "score_wins": 2,
+            "score_losses": 1,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 0,
+            "clean_to_strict": 0,
+            "mcnemar_strict_p": 1.0,
+            "runaway_to_clean": 0,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 1.0,
+            "cheap115_to_clean": 0,
+            "clean_to_cheap115": 0,
+            "mcnemar_cheap115_p": 1.0,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 0,
+            "strict_recovered_correct": 0,
+            "n_base_clean_correct": 57,
+            "collateral_broken": 1
+          },
+          "pdbthink": {
+            "n_paired": 49,
+            "delta_score": 0.02041,
+            "score_wins": 7,
+            "score_losses": 6,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 15,
+            "clean_to_strict": 2,
+            "mcnemar_strict_p": 0.00235,
+            "runaway_to_clean": 15,
+            "clean_to_runaway": 2,
+            "mcnemar_runaway_p": 0.00235,
+            "cheap115_to_clean": 15,
+            "clean_to_cheap115": 1,
+            "mcnemar_cheap115_p": 0.0005188,
+            "strict_to_nonstrict_len_rambling_proxy": 5,
+            "n_base_strict": 17,
+            "strict_recovered_correct": 3,
+            "n_base_clean_correct": 18,
+            "collateral_broken": 6
+          },
+          "genomeqa": {
+            "n_paired": 66,
+            "delta_score": 0.27273,
+            "score_wins": 19,
+            "score_losses": 1,
+            "mcnemar_score_p": 4.005e-05,
+            "strict_to_clean": 29,
+            "clean_to_strict": 3,
+            "mcnemar_strict_p": 2.556e-06,
+            "runaway_to_clean": 32,
+            "clean_to_runaway": 3,
+            "mcnemar_runaway_p": 4.177e-07,
+            "cheap115_to_clean": 31,
+            "clean_to_cheap115": 4,
+            "mcnemar_cheap115_p": 3.465e-06,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 48,
+            "strict_recovered_correct": 14,
+            "n_base_clean_correct": 9,
+            "collateral_broken": 1
+          },
+          "arc-agi-2": {
+            "n_paired": 65,
+            "delta_score": 0.01538,
+            "score_wins": 3,
+            "score_losses": 2,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 16,
+            "clean_to_strict": 3,
+            "mcnemar_strict_p": 0.004425,
+            "runaway_to_clean": 35,
+            "clean_to_runaway": 3,
+            "mcnemar_runaway_p": 6.678e-08,
+            "cheap115_to_clean": 36,
+            "clean_to_cheap115": 4,
+            "mcnemar_cheap115_p": 1.857e-07,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 51,
+            "strict_recovered_correct": 0,
+            "n_base_clean_correct": 3,
+            "collateral_broken": 1
+          },
+          "ifbench": {
+            "n_paired": 111,
+            "delta_score": 0.09009,
+            "score_wins": 20,
+            "score_losses": 10,
+            "mcnemar_score_p": 0.09874,
+            "strict_to_clean": 8,
+            "clean_to_strict": 1,
+            "mcnemar_strict_p": 0.03906,
+            "runaway_to_clean": 8,
+            "clean_to_runaway": 1,
+            "mcnemar_runaway_p": 0.03906,
+            "cheap115_to_clean": 11,
+            "clean_to_cheap115": 1,
+            "mcnemar_cheap115_p": 0.006348,
+            "strict_to_nonstrict_len_rambling_proxy": 1,
+            "n_base_strict": 8,
+            "strict_recovered_correct": 5,
+            "n_base_clean_correct": 73,
+            "collateral_broken": 10
+          },
+          "gpqa-diamond": {
+            "n_paired": 107,
+            "delta_score": 0.01869,
+            "score_wins": 8,
+            "score_losses": 6,
+            "mcnemar_score_p": 0.7905,
+            "strict_to_clean": 9,
+            "clean_to_strict": 0,
+            "mcnemar_strict_p": 0.003906,
+            "runaway_to_clean": 9,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 0.003906,
+            "cheap115_to_clean": 9,
+            "clean_to_cheap115": 0,
+            "mcnemar_cheap115_p": 0.003906,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 9,
+            "strict_recovered_correct": 6,
+            "n_base_clean_correct": 95,
+            "collateral_broken": 6
+          }
+        }
+      },
+      "armF1-v2-f2v2g-L45d32k-a8": {
+        "core4_micro": {
+          "n_paired": 340,
+          "delta_score": 0.02941,
+          "score_wins": 30,
+          "score_losses": 20,
+          "mcnemar_score_p": 0.2026,
+          "strict_to_clean": 42,
+          "clean_to_strict": 16,
+          "mcnemar_strict_p": 0.0008618,
+          "runaway_to_clean": 55,
+          "clean_to_runaway": 18,
+          "mcnemar_runaway_p": 1.691e-05,
+          "cheap115_to_clean": 53,
+          "clean_to_cheap115": 23,
+          "mcnemar_cheap115_p": 0.0007646,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 110,
+          "strict_recovered_correct": 14,
+          "n_base_clean_correct": 178,
+          "collateral_broken": 19
+        },
+        "all_micro": {
+          "n_paired": 451,
+          "delta_score": 0.03104,
+          "score_wins": 40,
+          "score_losses": 26,
+          "mcnemar_score_p": 0.1089,
+          "strict_to_clean": 51,
+          "clean_to_strict": 21,
+          "mcnemar_strict_p": 0.000535,
+          "runaway_to_clean": 65,
+          "clean_to_runaway": 23,
+          "mcnemar_runaway_p": 8.501e-06,
+          "cheap115_to_clean": 65,
+          "clean_to_cheap115": 27,
+          "mcnemar_cheap115_p": 9.264e-05,
+          "strict_to_nonstrict_len_rambling_proxy": 4,
+          "n_base_strict": 127,
+          "strict_recovered_correct": 17,
+          "n_base_clean_correct": 253,
+          "collateral_broken": 25
+        },
+        "per_benchmark": {
+          "livecodebench": {
+            "n_paired": 62,
+            "delta_score": 0.04839,
+            "score_wins": 3,
+            "score_losses": 0,
+            "mcnemar_score_p": 0.25,
+            "strict_to_clean": 0,
+            "clean_to_strict": 0,
+            "mcnemar_strict_p": 1.0,
+            "runaway_to_clean": 0,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 1.0,
+            "cheap115_to_clean": 0,
+            "clean_to_cheap115": 0,
+            "mcnemar_cheap115_p": 1.0,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 0,
+            "strict_recovered_correct": 0,
+            "n_base_clean_correct": 57,
+            "collateral_broken": 0
+          },
+          "pdbthink": {
+            "n_paired": 49,
+            "delta_score": 0.02041,
+            "score_wins": 7,
+            "score_losses": 6,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 9,
+            "clean_to_strict": 5,
+            "mcnemar_strict_p": 0.424,
+            "runaway_to_clean": 10,
+            "clean_to_runaway": 5,
+            "mcnemar_runaway_p": 0.3018,
+            "cheap115_to_clean": 12,
+            "clean_to_cheap115": 4,
+            "mcnemar_cheap115_p": 0.07681,
+            "strict_to_nonstrict_len_rambling_proxy": 4,
+            "n_base_strict": 17,
+            "strict_recovered_correct": 3,
+            "n_base_clean_correct": 18,
+            "collateral_broken": 6
+          },
+          "genomeqa": {
+            "n_paired": 61,
+            "delta_score": 0.06557,
+            "score_wins": 7,
+            "score_losses": 3,
+            "mcnemar_score_p": 0.3438,
+            "strict_to_clean": 15,
+            "clean_to_strict": 2,
+            "mcnemar_strict_p": 0.00235,
+            "runaway_to_clean": 15,
+            "clean_to_runaway": 2,
+            "mcnemar_runaway_p": 0.00235,
+            "cheap115_to_clean": 13,
+            "clean_to_cheap115": 5,
+            "mcnemar_cheap115_p": 0.09625,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 43,
+            "strict_recovered_correct": 7,
+            "n_base_clean_correct": 9,
+            "collateral_broken": 3
+          },
+          "arc-agi-2": {
+            "n_paired": 64,
+            "delta_score": 0.03125,
+            "score_wins": 4,
+            "score_losses": 2,
+            "mcnemar_score_p": 0.6875,
+            "strict_to_clean": 15,
+            "clean_to_strict": 7,
+            "mcnemar_strict_p": 0.1338,
+            "runaway_to_clean": 28,
+            "clean_to_runaway": 10,
+            "mcnemar_runaway_p": 0.005098,
+            "cheap115_to_clean": 27,
+            "clean_to_cheap115": 10,
+            "mcnemar_cheap115_p": 0.007632,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 50,
+            "strict_recovered_correct": 0,
+            "n_base_clean_correct": 3,
+            "collateral_broken": 1
+          },
+          "ifbench": {
+            "n_paired": 110,
+            "delta_score": 0.04545,
+            "score_wins": 15,
+            "score_losses": 10,
+            "mcnemar_score_p": 0.4244,
+            "strict_to_clean": 6,
+            "clean_to_strict": 3,
+            "mcnemar_strict_p": 0.5078,
+            "runaway_to_clean": 6,
+            "clean_to_runaway": 3,
+            "mcnemar_runaway_p": 0.5078,
+            "cheap115_to_clean": 8,
+            "clean_to_cheap115": 5,
+            "mcnemar_cheap115_p": 0.5811,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 8,
+            "strict_recovered_correct": 4,
+            "n_base_clean_correct": 72,
+            "collateral_broken": 10
+          },
+          "gpqa-diamond": {
+            "n_paired": 105,
+            "delta_score": -0.00952,
+            "score_wins": 4,
+            "score_losses": 5,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 6,
+            "clean_to_strict": 4,
+            "mcnemar_strict_p": 0.7539,
+            "runaway_to_clean": 6,
+            "clean_to_runaway": 3,
+            "mcnemar_runaway_p": 0.5078,
+            "cheap115_to_clean": 5,
+            "clean_to_cheap115": 3,
+            "mcnemar_cheap115_p": 0.7266,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 9,
+            "strict_recovered_correct": 3,
+            "n_base_clean_correct": 94,
+            "collateral_broken": 5
+          }
+        }
+      },
+      "armF1-v3-L45-L46-urms": {
+        "core4_micro": {
+          "n_paired": 142,
+          "delta_score": 0.0493,
+          "score_wins": 17,
+          "score_losses": 10,
+          "mcnemar_score_p": 0.2478,
+          "strict_to_clean": 19,
+          "clean_to_strict": 2,
+          "mcnemar_strict_p": 0.0002213,
+          "runaway_to_clean": 25,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 5.96e-08,
+          "cheap115_to_clean": 30,
+          "clean_to_cheap115": 1,
+          "mcnemar_cheap115_p": 2.98e-08,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 28,
+          "strict_recovered_correct": 6,
+          "n_base_clean_correct": 90,
+          "collateral_broken": 10
+        },
+        "all_micro": {
+          "n_paired": 169,
+          "delta_score": 0.05325,
+          "score_wins": 23,
+          "score_losses": 14,
+          "mcnemar_score_p": 0.1877,
+          "strict_to_clean": 23,
+          "clean_to_strict": 2,
+          "mcnemar_strict_p": 1.943e-05,
+          "runaway_to_clean": 29,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 3.725e-09,
+          "cheap115_to_clean": 33,
+          "clean_to_cheap115": 1,
+          "mcnemar_cheap115_p": 4.075e-09,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 32,
+          "strict_recovered_correct": 8,
+          "n_base_clean_correct": 106,
+          "collateral_broken": 14
+        },
+        "per_benchmark": {
+          "livecodebench": {
+            "n_paired": 0
+          },
+          "pdbthink": {
+            "n_paired": 27,
+            "delta_score": 0.07407,
+            "score_wins": 6,
+            "score_losses": 4,
+            "mcnemar_score_p": 0.7539,
+            "strict_to_clean": 4,
+            "clean_to_strict": 0,
+            "mcnemar_strict_p": 0.125,
+            "runaway_to_clean": 4,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 0.125,
+            "cheap115_to_clean": 3,
+            "clean_to_cheap115": 0,
+            "mcnemar_cheap115_p": 0.25,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 4,
+            "strict_recovered_correct": 2,
+            "n_base_clean_correct": 16,
+            "collateral_broken": 4
+          },
+          "genomeqa": {
+            "n_paired": 2,
+            "delta_score": 0.0,
+            "score_wins": 0,
+            "score_losses": 0,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 0,
+            "clean_to_strict": 0,
+            "mcnemar_strict_p": 1.0,
+            "runaway_to_clean": 0,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 1.0,
+            "cheap115_to_clean": 0,
+            "clean_to_cheap115": 0,
+            "mcnemar_cheap115_p": 1.0,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 0,
+            "strict_recovered_correct": 0,
+            "n_base_clean_correct": 2,
+            "collateral_broken": 0
+          },
+          "arc-agi-2": {
+            "n_paired": 25,
+            "delta_score": 0.0,
+            "score_wins": 1,
+            "score_losses": 1,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 8,
+            "clean_to_strict": 2,
+            "mcnemar_strict_p": 0.1094,
+            "runaway_to_clean": 14,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 0.0001221,
+            "cheap115_to_clean": 16,
+            "clean_to_cheap115": 0,
+            "mcnemar_cheap115_p": 3.052e-05,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 17,
+            "strict_recovered_correct": 0,
+            "n_base_clean_correct": 2,
+            "collateral_broken": 1
+          },
+          "ifbench": {
+            "n_paired": 58,
+            "delta_score": 0.12069,
+            "score_wins": 12,
+            "score_losses": 5,
+            "mcnemar_score_p": 0.1435,
+            "strict_to_clean": 4,
+            "clean_to_strict": 0,
+            "mcnemar_strict_p": 0.125,
+            "runaway_to_clean": 4,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 0.125,
+            "cheap115_to_clean": 7,
+            "clean_to_cheap115": 0,
+            "mcnemar_cheap115_p": 0.01562,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 4,
+            "strict_recovered_correct": 3,
+            "n_base_clean_correct": 38,
+            "collateral_broken": 5
+          },
+          "gpqa-diamond": {
+            "n_paired": 57,
+            "delta_score": 0.0,
+            "score_wins": 4,
+            "score_losses": 4,
+            "mcnemar_score_p": 1.0,
+            "strict_to_clean": 7,
+            "clean_to_strict": 0,
+            "mcnemar_strict_p": 0.01562,
+            "runaway_to_clean": 7,
+            "clean_to_runaway": 0,
+            "mcnemar_runaway_p": 0.01562,
+            "cheap115_to_clean": 7,
+            "clean_to_cheap115": 1,
+            "mcnemar_cheap115_p": 0.07031,
+            "strict_to_nonstrict_len_rambling_proxy": 0,
+            "n_base_strict": 7,
+            "strict_recovered_correct": 3,
+            "n_base_clean_correct": 48,
+            "collateral_broken": 4
+          }
+        }
+      }
+    }
+  }
+}
