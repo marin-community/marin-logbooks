@@ -47,3 +47,27 @@ status: active
   3. `tok_helpers.py` only inspected `conv["steps"][0]` (missing multi-turn agentic loops in `tb2`, `swebench-*`, `ds-1000`, etc.) and truncated `pre_onset_window` at 1,200 chars (`<256` tokens). Updated to scan every assistant turn, emit `>=256`-token pre-onset windows + token IDs, retain `replay_token_ids` on benign records, and collect a stratified `sft2_unmodified_clean_ctrl` slice.
   4. `collect_inventory.py` mixed unmodified `SFT2 step-404731` with edited arms (`Arm C/D/E/F/G/F1/F2`) under `sft2_primary`, missed `open-athena/mochi-rl-*` HF datasets, and ran `02a` reads from `08a` single-threaded. Split inventory by region (`cw-us-east-08a` vs `cw-us-east-02a` vs `hf_public`) and parallelized harvesting with in-region `ProcessPoolExecutor` workers.
   5. `collect_loops_worker.py` checked `skyrl_suffix_8` before finished grid detection, risking misclassification of finished ARC-AGI-2 grids that terminate on `>=8` identical rows with `stop_reason == "stop"`. Calibrated and unit-tested in `classifier.py`.
+
+### 2026-12-29 - Inventory v2, `loop-corpus/v1` publication, and private HF backup (`tag: v1`)
+
+- **Inventory (`/benfeuer/loopcollect-inventory`, `cw-us-east-08a`, `BATCH`, succeeded in 58.0s, commit `be563776715`):**
+  - Cataloged `3,385` existing Mochi trace sources (`99` SFT2 eval dirs on `08a`, `151` SFT2 eval dirs on `02a`, `10` SFT2 RL run-record stores incl. `r12`/`r13`/`r9`, `3,113` auxiliary S3 eval/RL archives across `02a`/`08a`, and `12` public `open-athena/mochi-*` HF trace datasets) at `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus/inventory_v2.json`.
+- **Early SFT2 slice `loop-corpus/v1` (`/benfeuer/loopcollect-v1-sft2-08a`, `/benfeuer/loopcollect-v1-sft2-rl`, `/benfeuer/loopcollect-merge-v1`, all `succeeded` with 0 errors):**
+  - **S3 root:** `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus/v1/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Floop-corpus%2Fv1))
+  - **Scanned:** `136,820` assistant turns (`441,115,168` tokens, `0` read errors) covering `#198`/`#203` SFT2 evals (`08a`) and all `10` SFT2 RL stores (`r12`, `r9`, `sft2-rl`, `r13` had `0` sealed attempts at scan time).
+  - **Unique loop instances:** `6,097` (`4,206` real runaways + `1,891` benign legitimate repeats; `0` dedup drops), `100.0%` (`6,097/6,097`) with `>= 256` pre-onset tokens, `3,728` with exact native token IDs & onset logprobs, plus `96` clean non-loop SFT2 controls (`sft2_unmodified_clean_ctrl.jsonl.gz`).
+  - **Splits:**
+    - `sft2_unmodified_real.jsonl.gz`: `326` (`<=64`: `45`, `65-2048`: `194`, `>2048`: `75`, `char_only`: `12`)
+    - `sft2_unmodified_benign.jsonl.gz`: `55`
+    - `sft2_unmodified_clean_ctrl.jsonl.gz`: `96`
+    - `sft2_edited_real.jsonl.gz`: `1,623` (`<=64`: `764`, `65-2048`: `568`, `>2048`: `281`, `char_only`: `10`)
+    - `sft2_edited_benign.jsonl.gz`: `365`
+    - `auxiliary_real.jsonl.gz`: `2,257` (`r12`/`r9`/`sft2-rl` `step >= 1`, 100% native token IDs + onset logprobs)
+    - `auxiliary_benign.jsonl.gz`: `1,471` (100% native token IDs + onset logprobs)
+  - **Detector hits / Mtok (real / total):** `skyrl_suffix_8` `4.02 / 4.02` (`0` benign FP), `skyrl_suffix_4` `4.10 / 4.10`, `exact_198` `8.65 / 9.23`, `jais_4copy_char` `5.62 / 9.83`.
+  - **Detector agreement on real runaways (`n=4,206`):** `skyrl+exact+jais` `1,442` (`34.3%`), `exact` only `1,396` (`33.2%`), `exact+jais` `650` (`15.5%`), `jais` only `388` (`9.2%`), `skyrl+exact` `329` (`7.8%`), `skyrl+jais` `1`.
+- **Private Hugging Face backup (`/benfeuer/loopcollect-hf-backup-v1`, `cw-us-east-08a`, `BATCH`, `--secret-ref secret/tasks/users/me/hf-write`, commit `63921cd213e`, succeeded in 3.5s):**
+  - **Repo:** `https://huggingface.co/datasets/open-athena/mochi-loop-corpus-v1` (`private=True`, tag `v1`, commit `aa8f55b6c49da2f09ee84d7c7a241ba5ac699e00`).
+  - **Verification:** `private=True`, `9/9` corpus files + `README.md` dataset card uploaded, total bytes exact match (`82,373,640 / 82,373,640`), `manifest.json` SHA-256 exact match (`dff454202e27f423b2ee2e761f1ff8a465b51eb73be4ad101a626897f58d6f44`).
+- **Operational notes for `v2`:** Three initial `32GB` auxiliary RL shards (`s1/s2/s3`) and two `32GB` auxiliary `02a` eval shards (`s4/s0`) hit OOM (`exit=137`). Switched `harvest_evals.py` and `merge_corpus.py` to streaming gzip writes (`d1d0f7784ad`); all 4 auxiliary RL shards (`s0`, `s1-r2`, `s2-r3`, `s3-r2`), `v2-aux-08a`, `v2-aux-hf`, and `v1-sft2-02a-s0` have now succeeded.
+
