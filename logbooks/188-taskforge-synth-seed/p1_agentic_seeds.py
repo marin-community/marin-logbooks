@@ -102,14 +102,20 @@ def available_seeds():
     return seeds
 
 
-def qualified_proposals(name: str, manifest: StoragePath, output: StoragePath) -> None:
+def qualified_proposals(
+    name: str, manifest: StoragePath, output: StoragePath, *, images: frozenset[str] = frozenset()
+) -> None:
     """Pair prequalified task inspiration with existing Available execution environments."""
     family = next(item for item in FAMILIES if item.name == name)
     root = output / name
     if (root / "sample.json").exists():
         raise ValueError("Qualified agentic proposals already exist at this prefix")
     rows = qualified_seed_rows(manifest, name)
-    environments = [environment for environment, _ in available_seeds()[name].values()]
+    environments = [
+        environment
+        for environment, _ in available_seeds()[name].values()
+        if not images or environment["docker_image"] in images
+    ]
     if len(rows) < TARGET or not environments:
         raise ValueError("The wave requires 50 qualified seeds and an Available execution environment")
     selected = []
@@ -157,11 +163,12 @@ def main():
     parser.add_argument("--qualified-family", choices=READY)
     parser.add_argument("--seed-manifest", type=StoragePath)
     parser.add_argument("--output", type=StoragePath)
+    parser.add_argument("--image", action="append", default=[], help="Use this checked Available image digest")
     args = parser.parse_args()
-    if any(value is not None for value in (args.qualified_family, args.seed_manifest, args.output)):
+    if args.image or any(value is not None for value in (args.qualified_family, args.seed_manifest, args.output)):
         if args.resume_encoder or not all((args.qualified_family, args.seed_manifest, args.output)):
             parser.error("Qualified agentic generation requires the family, seed manifest and output")
-        qualified_proposals(args.qualified_family, args.seed_manifest, args.output)
+        qualified_proposals(args.qualified_family, args.seed_manifest, args.output, images=frozenset(args.image))
         return
     families = {family.name: family for family in FAMILIES}
     leaves = json.loads((Path(__file__).parent / "taxonomies/agentic.json").read_text())
