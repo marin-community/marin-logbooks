@@ -17,6 +17,7 @@ import yaml
 from iris.client.client import iris_ctx
 from iris.cluster.types import JobName, ResourceSpec
 from iris.rpc.proto_display import priority_band_value
+from marin.evaluation.hardware import serving_geometry
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.provenance import Provenance
@@ -202,11 +203,23 @@ def run(
     if regional_candidates:
         if not batch.api_model:
             raise ValueError("The regional candidate requires the frozen served model name")
+        accelerator = regional_accelerator(regional_cluster)
+        assert accelerator.gpu_type is not None
+        instances = len(regional_candidates)
+        serve = replace(batch.model.serve, instances=instances)
+        hint = replace(batch.model.resource_hint, gpu={accelerator.gpu_type: accelerator.gpu_count})
+        geometry = serving_geometry(serve, accelerator, hint)
         with relay_candidate(
             regional_candidates, batch.api_model, proofnet_concurrency, model["evaluation_request_timeout"]
         ) as candidate:
             launcher.run_evaluation_group(
-                replace(batch, external_candidate=candidate, accelerator=regional_accelerator(regional_cluster))
+                replace(
+                    batch,
+                    external_candidate=candidate,
+                    accelerator=replace(accelerator, geometry=geometry),
+                    instances=instances,
+                    model=replace(batch.model, serve=serve, resource_hint=hint),
+                )
             )
         return
     launcher.run_evaluation_group(batch)
