@@ -76,3 +76,13 @@ The [full-task pilot](https://github.com/marin-community/marin-logbooks/blob/21a
 To test whether simpler tasks can provide a learning signal, take the original DeepSeek scope and attendance clauses for 432 training fixtures and mix in 144 complete training tasks. These nine repeated attendance exercises add no new workflows to the benchmark. The private selection is `festival-practice@2026.12.29.15508730`. All 3,168 control episodes passed their expected checks. Keep the full-state grade and all 212 evaluation cases unchanged.
 
 Start again from the original policy. Use four updates with a checkpoint every two updates, one 40-H100 batch job and a final export. Use `--tasks festival-practice` with the previous command. This measures transfer from a different mix and does not recover the lost policy.
+
+### 2026-12-29 18:18 UTC — Check what crosses the solver interface
+
+The four-update coordinator submitted attempt `a30b752584af` with [the practice recipe](https://github.com/marin-community/marin-logbooks/blob/60d6349b70fb17e06e4e5d9d0738d0efc8fa80fe/experiments/post_training/snowball_rl.py). At 18:09 UTC the five Reno workers were still waiting for batch admission. The local observer lost access at 18:13 UTC. Check the existing attempt before considering a retry.
+
+[Replay](replay.py) preserves the HTTP check from the initial validation and adds tool call ID matching. It decodes only the model-facing request using the DeepSeek clause glossary and application rules. The model endpoint receives neither the task spec nor the grading target. The client checks each grade and the complete list of tool definitions. The check covers this transport and these rollouts. It assumes the inference endpoint is isolated from the trusted worker's filesystem.
+
+```bash
+PYTHONPATH=. uv run python logbooks/206-festival/replay.py "$ARCHIVE" --workers 5
+```
