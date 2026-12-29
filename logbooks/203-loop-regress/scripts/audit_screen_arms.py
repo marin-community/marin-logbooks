@@ -1,0 +1,198 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+"""Auto-discover and audit sealed Phase 2 #203 screen arms (E/F/G/F1/F2) vs Arm 0 & Arm D.
+
+Runs in-region on `cw-us-east-08a` (`BATCH`). Checks each arm's 6 benchmarks
+(`genomeqa`, `arc-agi-2`, `ifbench`, `gpqa-diamond`, `livecodebench`, `pdbthink`)
+under `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-<arm_tag>-<bench>`.
+For every benchmark whose `record.json` has `status == "succeeded"`, runs full paired
+forensics against Arm 0 baseline (#198 core-4 + #203 held-out), computes question-clustered
+95% bootstrap CIs, `#110` extraction re-checks, overlap with Arm D's losses, and flags any
+family regression or copying/formatting loss.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import rigging.filesystem.factory as fs_factory
+from evalrecords.records import read_record
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from audit_arms import _compare_group
+from tok_helpers import MOCHI_SFT2_HF_S3, download_tokenizer
+
+V2_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1"
+V1_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1"
+DEFAULT_OUT_S3 = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/screen_arms_audit.json"
+
+BASELINES: dict[str, dict[str, Any]] = {
+    "genomeqa": {
+        "cap": 65536,
+        "arm0": f"{V1_EVALS_PREFIX}/loopinterp-arm0-baseline-genomeqa",
+        "armD": f"{V1_EVALS_PREFIX}/loopinterp-armD-pushpull-L46-genomeqa",
+    },
+    "arc-agi-2": {
+        "cap": 131072,
+        "arm0": f"{V1_EVALS_PREFIX}/loopinterp-arm0-baseline-arc-agi-2",
+        "armD": f"{V1_EVALS_PREFIX}/loopinterp-armD-pushpull-L46-arc-agi-2",
+    },
+    "ifbench": {
+        "cap": 131072,
+        "arm0": f"{V1_EVALS_PREFIX}/loopinterp-arm0-baseline-ifbench",
+        "armD": f"{V1_EVALS_PREFIX}/loopinterp-armD-pushpull-L46-ifbench",
+    },
+    "gpqa-diamond": {
+        "cap": 131072,
+        "arm0": f"{V1_EVALS_PREFIX}/loopinterp-arm0-baseline-gpqa-diamond",
+        "armD": f"{V1_EVALS_PREFIX}/loopinterp-armD-pushpull-L46-gpqa-diamond",
+    },
+    "livecodebench": {
+        "cap": 131072,
+        "arm0": f"{V2_EVALS_PREFIX}/loopv2-arm0-heldout-s0-r2-livecodebench",
+        "armD": f"{V2_EVALS_PREFIX}/loopv2-armD-heldout-s0-r2-livecodebench",
+    },
+    "pdbthink": {
+        "cap": 131072,
+        "arm0": f"{V2_EVALS_PREFIX}/loopv2-arm0-heldout-s0-r2-pdbthink",
+        "armD": f"{V2_EVALS_PREFIX}/loopv2-armD-heldout-s0-r2-pdbthink",
+    },
+}
+
+DEFAULT_ARMS = [
+    "armE-global-stack-s0",
+    "armF-L46-strong-global-s0",
+    "armG-aggressive-pushpull-s0",
+    "armF1-sae-clamp-s0-r3",
+    "armF2-probe-armD-s0-r3",
+    "armF2-probe-armF-s0-r3",
+]
+
+
+def _check_run_status(run_dir: str) -> str:
+    rec_url = f"{run_dir.rstrip('/')}/record.json"
+    fs, p = fs_factory.url_to_fs(rec_url)
+    if not fs.exists(p):
+        return "pending"
+    try:
+        rec = read_record(rec_url)
+        return str(getattr(rec, "status", "unknown"))
+    except Exception:
+        return "unreadable"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Audit sealed #203 Phase 2 screen arms vs Arm 0 & Arm D.")
+    parser.add_argument("--arms", default=",".join(DEFAULT_ARMS), help="Comma-separated arm tags (without loopv2- prefix)")
+    parser.add_argument("--out-s3", default=DEFAULT_OUT_S3)
+    args = parser.parse_args()
+
+    t0 = time.monotonic()
+    arm_tags = [a.strip() for a in args.arms.split(",") if a.strip()]
+    tok = download_tokenizer(MOCHI_SFT2_HF_S3, Path("/tmp/loopregress_screen_tok"))
+
+    arm_status: dict[str, dict[str, str]] = {}
+    ready_arms: dict[str, dict[str, str]] = {}
+
+    for tag in arm_tags:
+        st_map: dict[str, str] = {}
+        ok_benches: dict[str, str] = {}
+        for bench in BASELINES:
+            url = f"{V2_EVALS_PREFIX}/loopv2-{tag}-{bench}"
+            st = _check_run_status(url)
+            st_map[bench] = st
+            if st == "succeeded":
+                ok_benches[bench] = url
+        arm_status[tag] = st_map
+        if ok_benches:
+            ready_arms[tag] = ok_benches
+
+    comparisons_out: list[dict[str, Any]] = []
+    for tag, ok_benches in ready_arms.items():
+        benches_cfg = {}
+        for bench, url in ok_benches.items():
+            binfo = BASELINES[bench]
+            benches_cfg[bench] = {
+                "cap": binfo["cap"],
+                "runs": {
+                    "arm0": binfo["arm0"],
+                    "armD": binfo["armD"],
+                    tag: url,
+                },
+            }
+        g_cfg = {
+            "group": f"screen_{tag}",
+            "baseline_arm": "arm0",
+            "edited_arms": ["armD", tag],
+            "benchmarks": benches_cfg,
+        }
+        comparisons_out.append(_compare_group(tok, g_cfg))
+
+    report = {
+        "elapsed_sec": round(time.monotonic() - t0, 2),
+        "arm_status": arm_status,
+        "groups": comparisons_out,
+    }
+    raw = json.dumps(report, indent=2).encode("utf-8")
+    ofs, op = fs_factory.url_to_fs(args.out_s3)
+    with ofs.open(op, "wb") as f:
+        f.write(raw)
+    print(f"Wrote {args.out_s3} ({len(raw)} bytes)", flush=True)
+
+    iris_out = os.environ.get("IRIS_OUTPUT_DIR")
+    if iris_out:
+        out_p = Path(iris_out) / "screen_arms_audit.json"
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_bytes(raw)
+
+    # Compact summary (strip bulky text previews from stdout)
+    compact = {
+        "elapsed_sec": report["elapsed_sec"],
+        "arm_status": arm_status,
+        "groups": [
+            {
+                "group": g["group"],
+                "overlap": g["overlap"],
+                "results": {
+                    arm: {
+                        "per_benchmark": r["per_benchmark"],
+                        "extraction_110_totals": r["extraction_110_totals"],
+                        "losses_summary_all": r["losses_summary_all"],
+                        "losses_compact": [
+                            {
+                                "bench": x["bench"],
+                                "short_key": x["short_key"],
+                                "cat": x["loss_category"],
+                                "near_miss": x.get("format_near_miss"),
+                                "a0_tok": x["arm0_tokens"],
+                                "ed_tok": x["edited_tokens"],
+                                "stop": x["edited_stop_reason"],
+                                "P": x["edited_period"],
+                                "if_fail": x["ifbench_failed_strict_types"],
+                                "if_loose": x["ifbench_loose_prompt_acc"],
+                                "a0_ext": x["arm0_stored_extracted"],
+                                "ed_ext": x["edited_stored_extracted"],
+                            }
+                            for x in r["losses_items"]
+                        ],
+                    }
+                    for arm, r in g["results"].items()
+                },
+            }
+            for g in comparisons_out
+        ],
+    }
+    print("SCREEN_AUDIT_BEGIN", flush=True)
+    print(json.dumps(compact, indent=2), flush=True)
+    print("SCREEN_AUDIT_END", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
