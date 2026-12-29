@@ -5,13 +5,19 @@ from base64 import b64decode
 from hashlib import sha256
 
 import pytest
-from p1_decon import write
+from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened, read, write
 from p1_driver import groups
 from p1_grader_probes import judge_review_probes
 from p1_quality import choice_verifier
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
 from p1_review_bundle_v2 import resource_contents, resource_maps
-from p1_review_refresh import bound_controls, checked_judge_probes, reproducible_verifier, verify_presentation
+from p1_review_refresh import (
+    bound_controls,
+    checked_cohort,
+    checked_judge_probes,
+    reproducible_verifier,
+    verify_presentation,
+)
 from p1_seed_l1 import screened_hashes
 from p1_seed_tiers import source_tier
 from rigging.filesystem.storage_path import StoragePath
@@ -77,6 +83,50 @@ def test_binary_review_files_with_credentials_are_redacted() -> None:
     resource = inline_resource("fixture.bin", b'\x00api_key = "fixture-only-credential"')
     assert resource_contents(resource, include_binary=True) == "[credential file omitted]"
     assert resource_contents(inline_resource(".env", b"fixture"), include_binary=True) == "[credential file omitted]"
+
+
+@pytest.mark.parametrize("flag", ["c", "b"])
+def test_projected_holdout_requires_the_exact_completed_l1_partition(tmp_path, flag: str) -> None:
+    source = StoragePath(str(tmp_path / "source"))
+    target = StoragePath(str(tmp_path / "target"))
+    references = StoragePath(str(tmp_path / "references"))
+    family = "imo-answerbench"
+    ids = ("a", "b", "c", "d")
+    write(references / "_manifest.json", {"benchmarks": [{"name": "reference", "expected_records": 4}]})
+    write(source / "accepted-index.json", [{"workpiece": key, "family": family} for key in ids])
+    decon = source / "decon"
+    write(decon / "seed-screen-input.json", [{"id": key, "family": family, "text": key} for key in ids])
+    write(
+        decon / "pairs.json",
+        [{"known_positive": True, "seed": None}] * CONTROL_COUNT + [{"seed": key} for key in ids],
+    )
+    calibration = dict.fromkeys(("known_positives", "screen_positive_hits", "verified_positive_hits"), CONTROL_COUNT)
+    write(decon / "l2-receipt.json", {**calibration, "pairs": CONTROL_COUNT + 4})
+    verdicts = {key: {"verdict": "VARIANT" if key == "c" else "INDEPENDENT"} for key in ids}
+    write(decon / "l2-verdicts.json", verdicts)
+    write(
+        decon / l1_shard_name(0, 2),
+        {
+            "references": {"reference": 4},
+            "scope": "full",
+            "families": {family: {"submitted": 2}},
+            "flagged_seed_ids": [flag],
+        },
+    )
+
+    if flag == "b":
+        with pytest.raises(ValueError, match="L1 receipt does not match"):
+            project_screened(source, target, references, 2)
+        assert not (target / "accepted-index.json").exists()
+        return
+
+    project_screened(source, target, references, 2)
+    seeds, flags, selected_verdicts, l2, hashes = checked_cohort(target)
+    assert [row["workpiece"] for row in read(target / "accepted-index.json")] == ["a", "c"]
+    assert set(seeds) == {"a", "c"} and flags == {"c"}
+    assert selected_verdicts == {key: verdicts[key] for key in ("a", "c")}
+    assert l2["pairs"] == CONTROL_COUNT + 2 and "projection" in hashes
+    assert not (decon / L1_RECEIPT).exists()
 
 
 @pytest.mark.parametrize("field", ["solver_files", "difficulty", "control_receipt", "verifier_files"])

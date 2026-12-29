@@ -55,6 +55,8 @@ def checked_cohort(prefix: StoragePath):
         "l2": decon / "l2-receipt.json",
         "l2_verdicts": decon / "l2-verdicts.json",
     }
+    if (decon / "projection.json").exists():
+        files["projection"] = decon / "projection.json"
     raw = {label: path.read_bytes() for label, path in files.items()}
     from_json = {label: json.loads(blob) for label, blob in raw.items()}
     seeds = {row["id"]: row for row in from_json["seed_input"]}

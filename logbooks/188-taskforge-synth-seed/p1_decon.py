@@ -314,18 +314,11 @@ def score_l1(output, references, reuse_from):
     print("P1_L1_COMPLETE", job.task_index, submitted, len(receipt["flagged_seed_ids"]), flush=True)
 
 
-def merge_l1(output, references, count, reuse_from):
-    seeds, reused, cached = l1_inputs(output, reuse_from)
-    manifest = read(StoragePath(references) / "_manifest.json")
-    reference_counts = {entry["name"]: entry["expected_records"] for entry in manifest["benchmarks"]}
+def assemble_l1(partitions, reference_counts):
+    """Verify and combine the exact input partitions covered by L1 receipts."""
     flagged = set()
     families = {}
     scope = None
-    partitions = [
-        (l1_partition(seeds, index, count), read(output / l1_shard_name(index, count))) for index in range(count)
-    ]
-    if cached is not None:
-        partitions.append((reused, cached))
     for partition, receipt in partitions:
         if receipt["references"] != reference_counts or (scope is not None and scope != receipt["scope"]):
             raise ValueError("L1 receipts must use the same screening scope and evaluation corpus")
@@ -337,29 +330,128 @@ def merge_l1(output, references, count, reuse_from):
         scope = receipt["scope"]
         for family, measures in receipt["families"].items():
             families.setdefault(family, Counter()).update(measures)
+    return {
+        "references": reference_counts,
+        "families": families,
+        "scope": scope,
+        "flagged_seed_ids": sorted(flagged),
+    }
+
+
+def l1_reference_counts(references: StoragePath) -> dict[str, int]:
+    manifest = read(references / "_manifest.json")
+    return {entry["name"]: entry["expected_records"] for entry in manifest["benchmarks"]}
+
+
+def merge_l1(output, references, count, reuse_from):
+    seeds, reused, cached = l1_inputs(output, reuse_from)
+    partitions = [
+        (l1_partition(seeds, index, count), read(output / l1_shard_name(index, count))) for index in range(count)
+    ]
+    if cached is not None:
+        partitions.append((reused, cached))
+    l1 = assemble_l1(partitions, l1_reference_counts(StoragePath(references)))
     write(
         output / L1_RECEIPT,
         {
-            "references": reference_counts,
-            "families": families,
-            "scope": scope,
-            "flagged_seed_ids": sorted(flagged),
+            **l1,
             "reused_seeds": len(reused),
             "reused_from": str(reuse_from) if reuse_from is not None else None,
         },
     )
-    print("P1_L1_MERGED", len(seeds) + len(reused), len(flagged), count, len(reused), flush=True)
+    print("P1_L1_MERGED", len(seeds) + len(reused), len(l1["flagged_seed_ids"]), count, len(reused), flush=True)
+
+
+def project_screened(source: StoragePath, destination: StoragePath, references: StoragePath, count: int) -> None:
+    """Materialize an immutable cohort covered by completed L1 shards and the final L2 audit."""
+    decon = source / "decon"
+    accepted = read(source / "accepted-index.json")
+    seeds = read(decon / "seed-screen-input.json")
+    seed_families = {row["id"]: row["family"] for row in seeds}
+    if seed_families != {row["workpiece"]: row["family"] for row in accepted} or len(accepted) != len(seeds):
+        raise ValueError("The accepted cohort differs from its holdout inputs")
+    parent_l2 = read(decon / "l2-receipt.json")
+    parent_verdicts = read(decon / "l2-verdicts.json")
+    pairs = read(decon / "pairs.json")
+    calibration = ("known_positives", "screen_positive_hits", "verified_positive_hits")
+    if (
+        seed_families.keys() != parent_verdicts.keys()
+        or any(parent_l2[name] != CONTROL_COUNT for name in calibration)
+        or parent_l2["pairs"] != len(pairs)
+        or sum(bool(pair.get("known_positive")) for pair in pairs) != CONTROL_COUNT
+    ):
+        raise ValueError("The parent L2 audit must cover all source tasks and calibration controls")
+
+    completed = []
+    shard_hashes = {}
+    for index in range(count):
+        name = l1_shard_name(index, count)
+        path = decon / name
+        if path.exists():
+            raw = path.read_bytes()
+            completed.append((l1_partition(seeds, index, count), json.loads(raw)))
+            shard_hashes[name] = sha256(raw).hexdigest()
+    if not completed:
+        raise ValueError("No L1 shard receipts are ready")
+    retained = set().union(*(partition for partition, _ in completed))
+    l1 = assemble_l1(completed, l1_reference_counts(references))
+    retained_families = Counter(seed_families[identity] for identity in retained)
+    if retained_families != {family: values["submitted"] for family, values in l1["families"].items()}:
+        raise ValueError("L1 shard family counts differ from the selected tasks")
+    verdicts = {identity: parent_verdicts[identity] for identity in sorted(retained)}
+    l2 = {
+        **{name: parent_l2[name] for name in calibration},
+        "pairs": sum(pair.get("known_positive") or pair["seed"] in retained for pair in pairs),
+        **Counter(row["verdict"] for row in verdicts.values()),
+    }
+    files = {
+        "accepted-index.json": [row for row in accepted if row["workpiece"] in retained],
+        "decon/seed-screen-input.json": [row for row in seeds if row["id"] in retained],
+        f"decon/{L1_RECEIPT}": l1,
+        "decon/l2-verdicts.json": verdicts,
+        "decon/l2-receipt.json": l2,
+        "decon/projection.json": {
+            "source": str(source),
+            "source_sha256": {
+                name: sha256((source / name).read_bytes()).hexdigest()
+                for name in (
+                    "accepted-index.json",
+                    "decon/seed-screen-input.json",
+                    "decon/pairs.json",
+                    "decon/l2-receipt.json",
+                    "decon/l2-verdicts.json",
+                )
+            },
+            "l1_shard_sha256": shard_hashes,
+        },
+    }
+    within_family = source / "within-family-receipt.json"
+    if within_family.exists():
+        files[within_family.name] = read(within_family)
+    for name, record in files.items():
+        target = destination / name
+        if target.exists() and read(target) != record:
+            raise ValueError("A screened cohort projection cannot replace an existing version")
+    for name, record in files.items():
+        write(destination / name, record)
+    print(
+        "P1_SCREENED_PROJECTION",
+        str(destination),
+        json.dumps(retained_families, sort_keys=True),
+        flush=True,
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("prepare", "l1", "merge-l1", "judge"))
+    parser.add_argument("stage", choices=("prepare", "l1", "merge-l1", "judge", "project"))
     parser.add_argument("--runs", required=True)
     parser.add_argument("--references")
     parser.add_argument("--accepted-index", type=StoragePath, action="append", default=[])
     parser.add_argument("--ready", action="store_true", help="Screen an early snapshot of completed families")
     parser.add_argument("--ready-batch", type=int, default=1, help="Output batch number for an early snapshot")
     parser.add_argument("--shards", type=int, help="Replica count of the L1 job when merging shard receipts")
+    parser.add_argument("--destination", type=StoragePath, help="New pre-release directory for a screened projection")
     parser.add_argument("--reuse-l1-from", type=StoragePath, help="Earlier L1 output for identical accepted inputs")
     parser.add_argument(
         "--reuse-pair-receipts", type=StoragePath, help="Reuse L2 results for matching comparison identities"
@@ -373,6 +465,13 @@ def main():
         parser.error("External indices are available only for final screen preparation")
     runs = StoragePath(args.runs)
     pre_release = runs / "pre-release"
+    if args.stage == "project":
+        if not args.references or args.destination is None or args.shards is None or args.shards < 1 or args.ready:
+            parser.error("A screened projection needs the references, shard count and destination")
+        project_screened(pre_release, args.destination, StoragePath(args.references), args.shards)
+        return
+    if args.destination is not None:
+        parser.error("--destination is only for a screened projection")
     output = pre_release / ("decon-ready" if args.ready else "decon")
     if args.ready_batch > 1:
         output = pre_release / f"decon-ready-{args.ready_batch:02d}"
