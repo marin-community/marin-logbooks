@@ -10,6 +10,7 @@ import json
 import os
 from collections import Counter, defaultdict
 from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -224,6 +225,7 @@ def prepare(
         task = submission.task
         if commitment_only and (not isinstance(task.grader, VerifyitGrader) or task.grader.mode != Mode.JUDGE):
             unchanged.append(row)
+            counts[family, "unmodified"] += 1
             continue
         profile = quality_profile(family)
         baseline[family].update(
