@@ -42,19 +42,19 @@ LCE_SEQ_LEN = 262_144
 
 CHECKPOINTS: dict[str, dict[str, str | None]] = {
     "pre_lce": {
-        "name": "mochi-base-step390251-merged",
+        "name": "mochi-base-step390251-merged-eotfix",
         "location": "s3://marin-us-east-02a/marin/exports/mochi/merged/139b752890-cpu-20261118-a1",
-        "identity": "hero-ctx65k-merge-hb-avg11:step-390251:139b752890-cpu-20261118-a1",
+        "identity": "hero-ctx65k-merge-hb-avg11:step-390251:139b752890-cpu-20261118-a1:gen-eos-128009",
         # Pre-LCE merged checkpoint config.json has max_position_embeddings=65536;
         # override both max_position_embeddings and max_seq_len so RoPE and vLLM
         # serve 262144 positions identically to post_lce.
         "hf_overrides": '{"max_position_embeddings": 262144, "max_seq_len": 262144}',
     },
     "post_lce": {
-        "name": "mochi-base-step393491",
+        "name": "mochi-base-step393491-eotfix",
         # Byte-identical 08a mirror of s3://marin-us-east-02a/marin/exports/mochi/step-393491/468c3103dd-cpu-20261110-schema3-a1
         "location": "s3://marin-us-east-08a/marin/users/benfeuer/mochi-bringup/models/mochi-base-step393491/2026.11.17.1/hf",
-        "identity": "hero-lce-log65536sq-step390k:step-393491:468c3103dd-cpu-20261110-schema3-a1",
+        "identity": "hero-lce-log65536sq-step390k:step-393491:468c3103dd-cpu-20261110-schema3-a1:gen-eos-128009",
         "hf_overrides": None,
     },
 }
@@ -163,7 +163,7 @@ def evaluation_spec(
         federated_cluster=CLUSTER,
         priority_band=priority_band_value(priority),
         max_concurrent=2,
-        version="mochi-lce-redo-2026.12.29",
+        version="mochi-lce-redo-2026.12.29-eotfix",
         run_id=run_id,
         description=f"#202 Mochi 262K LCE redo 10-benchmark evaluation: {model.name}",
         tags=JobTags(category="evaluation", gh_issue=ISSUE),
