@@ -71,3 +71,26 @@ status: active
   - **Verification:** `private=True`, `9/9` corpus files + `README.md` dataset card uploaded, total bytes exact match (`82,373,640 / 82,373,640`), `manifest.json` SHA-256 exact match (`dff454202e27f423b2ee2e761f1ff8a465b51eb73be4ad101a626897f58d6f44`).
 - **Operational notes for `v2`:** Three initial `32GB` auxiliary RL shards (`s1/s2/s3`) and two `32GB` auxiliary `02a` eval shards (`s4/s0`) hit OOM (`exit=137`). Switched `harvest_evals.py` and `merge_corpus.py` to streaming gzip writes (`d1d0f7784ad`); all 4 auxiliary RL shards (`s0`, `s1-r2`, `s2-r3`, `s3-r2`), `v2-aux-08a`, `v2-aux-hf`, and `v1-sft2-02a-s0` have now succeeded.
 
+### 2026-12-29 - Complete SFT2 + RL + HF `loop-corpus/v2` publication and private HF backup (`tag: v2`)
+
+- **Merge (`/benfeuer/loopcollect-merge-v2`, `cw-us-east-08a`, `BATCH`, succeeded in 1m33s, 10 shards merged):**
+  - Shards merged: `v1_sft2_08a`, `v1_sft2_02a_s0`, `v1_sft2_02a_s1`, `v1_sft2_rl`, `v2_aux_08a`, `v2_aux_hf`, `v2_aux_rl_s{0,1,2,3}` (100% of SFT2 `#198`/`#203`/23-family `02a` BF16+MXFP8+ArmD evals, 100% of all 132 RL run-record stores across `r12`/`r9`/`sft2-rl`/Big Mochi/`#105`/`#115`, all `08a` auxiliary evals, and all 12 public `open-athena/mochi-*` HF trace datasets).
+  - **S3 root:** `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus/v2/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Floop-corpus%2Fv2))
+  - **Scanned:** `835,665` assistant turns (`2,620,884,939` tokens, `3` errors across 10 shards).
+  - **Unique loop instances:** `28,807` (`20,362` real runaways + `8,445` benign repeats; `1,045` exact duplicates dropped), plus **`518` clean non-loop SFT2 controls** stratified across all 23 December-policy benchmarks (`sft2_unmodified_clean_ctrl.jsonl.gz`).
+  - **Splits:**
+    - `sft2_unmodified_real.jsonl.gz`: **`12,363`** (`<=64`: `2,272`, `65-2048`: `8,230`, `>2048`: `1,801`, `char_only`: `60`; `12,359/12,363` = `99.97%` with `>=256` pre-onset tokens)
+    - `sft2_unmodified_benign.jsonl.gz`: **`744`** (`100%` with `>=256` pre-onset tokens)
+    - `sft2_unmodified_clean_ctrl.jsonl.gz`: **`518`** across all 23 December-policy families (`ds-1000`, `facts-grounding`, `frontierscience-olympiad/research`, `genomeqa`, `gpqa-diamond`, `ifbench`, `imo-answerbench/proofbench`, `livecodebench`, `longbench-v2`, `mrcr`, `multichallenge`, `pdbthink`, `simpleqa`, `supergpqa-2500`, `swebench-multilingual/science`, `tb2`, `arc-agi-2`)
+    - `sft2_edited_real.jsonl.gz`: **`1,820`** (`<=64`: `779`, `65-2048`: `628`, `>2048`: `401`, `char_only`: `12`)
+    - `sft2_edited_benign.jsonl.gz`: **`559`**
+    - `auxiliary_real.jsonl.gz`: **`6,179`** (`<=64`: `1,671`, `65-2048`: `3,331`, `>2048`: `162`, `char_only`: `1,015`; `5,147` with native onset logprobs)
+    - `auxiliary_benign.jsonl.gz`: **`7,142`** (`6,055` with native onset logprobs)
+  - **Detector hits / Mtok (real / total):** `skyrl_suffix_8` `2.81 / 2.81` (`0` benign FP), `skyrl_suffix_4` `2.85 / 2.85` (`1` benign), `exact_198` `7.35 / 7.93`, `jais_4copy_char` `3.95 / 7.10`.
+  - **Real-runaway 3-detector agreement (`n=20,362`):** `exact` only `9,091` (`44.6%`), `skyrl+exact+jais` `6,437` (`31.6%`), `exact+jais` `2,806` (`13.8%`), `jais` only `1,092` (`5.4%`), `skyrl+exact` `920` (`4.5%`), `skyrl+jais` `13`, `skyrl` only `3`.
+- **Private Hugging Face backup (`/benfeuer/loopcollect-hf-backup-v2`, `cw-us-east-08a`, `BATCH`, `--secret-ref secret/tasks/users/me/hf-write`, succeeded in 6.3s):**
+  - **Repo:** `https://huggingface.co/datasets/open-athena/mochi-loop-corpus-v1` (`private=True`, tag **`v2`**, commit `d6a57d9374b3e0bd6074f8ed46ae23e68a13c901`; `v1` preserved at tag `v1`).
+  - **Verification:** `private=True`, `9/9` corpus files + updated `README.md` dataset card uploaded, total bytes exact match (`369,354,280 / 369,354,280`), `manifest.json` SHA-256 exact match (`939e8cb4d455798f13f5f4868eae22c07db01a42cb8afbe046b55cb45def0e67`).
+- **Next (`v3`):** Six `02a` auxiliary eval shards (`v2_aux_02a_s0..s5`: Big Mochi RL-200/150/105, `launch27`/`launch28`, `#105`/`#115` 23-family audit, `Micro210`, `SFT1`) are running cleanly in-region on `cw-us-east-02a` and will fold into `loop-corpus/v3/` (plus a fresh `r13` check) once finished.
+
+
