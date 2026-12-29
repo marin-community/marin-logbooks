@@ -4,7 +4,8 @@
 from collections import Counter
 from pathlib import Path
 
-from p1_difficulty import DifficultyFeedback, target_rows
+import pytest
+from p1_difficulty import DifficultyFeedback, reconcile_replays, target_rows
 from rigging.filesystem.storage_path import StoragePath
 
 
@@ -30,3 +31,22 @@ def test_feedback_prioritizes_productive_cells_without_excluding_qualified_seeds
     assert len({row["proposal"] for row in selected}) == len(primary)
     productive = sum("seen-in-band" in row["seed_id"] for row in selected)
     assert len(selected) / 2 < productive < len(selected)
+
+
+def test_target_replay_keeps_originals_without_a_passing_revision() -> None:
+    original = {
+        "workpiece": "before.json",
+        "final_digest": "before",
+        "proposal": "seed.proposal.json",
+        "family": "genomeqa",
+        "author_role": "deepseek",
+    }
+    other = {**original, "workpiece": "held.json", "proposal": "other.proposal.json"}
+    replay = {**original, "workpiece": "after.json", "final_digest": "after", "proposal": "replay.task.json"}
+    sources = {replay["proposal"]: original, "held.task.json": other}
+    assert reconcile_replays([original, other], [replay], sources) == [
+        {**original, "workpiece": "after.json", "final_digest": "after", "original_workpiece": "before.json"},
+        other,
+    ]
+    with pytest.raises(ValueError, match="original accepted slot"):
+        reconcile_replays([original, other], [replay], {replay["proposal"]: {**original, "final_digest": "stale"}})

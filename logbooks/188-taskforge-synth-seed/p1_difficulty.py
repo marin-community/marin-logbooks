@@ -3,6 +3,7 @@
 
 """Soft seed steering for Taskforge proposals with measured counterpart feedback."""
 
+import argparse
 import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -132,3 +133,48 @@ def author_difficulty_brief(family: str, feedback: DifficultyFeedback | None = N
         total = feedback.bands.total()
         brief += f" In the last measured cohort, {easy} of {total} accepted tasks were solved too reliably."
     return " ".join(item for item in (brief, HARDER_BRIEFS.get(family, "")) if item)
+
+
+def reconcile_replays(originals: list[dict], replays: list[dict], sources: dict) -> list[dict]:
+    """Use accepted revisions from the replay while keeping every original without one."""
+    original_by_path = {row["workpiece"]: row for row in originals}
+    if len(original_by_path) != len(originals):
+        raise ValueError("The original difficulty cohort has duplicate workpieces")
+    replacements = {}
+    for replay in replays:
+        source = sources[replay["proposal"]]
+        path = source["workpiece"]
+        original = original_by_path[path]
+        if (
+            path in replacements
+            or source["final_digest"] != original["final_digest"]
+            or (replay["family"], replay["author_role"]) != (original["family"], original["author_role"])
+        ):
+            raise ValueError("A difficulty replay does not match its original accepted slot")
+        replacements[path] = {
+            **original,
+            "workpiece": replay["workpiece"],
+            "final_digest": replay["final_digest"],
+            "original_workpiece": original.get("original_workpiece") or path,
+        }
+    return [replacements.get(row["workpiece"], row) for row in originals]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Reconcile difficulty replays with an exact accepted index.")
+    parser.add_argument("original", type=StoragePath)
+    parser.add_argument("run", type=StoragePath)
+    parser.add_argument("destination", type=StoragePath)
+    args = parser.parse_args()
+    originals = json.loads(args.original.read_bytes())
+    replays = json.loads((args.run / "pre-release/accepted-index.json").read_bytes())
+    sources = json.loads((args.run / "reexport-receipt.json").read_bytes())["sources"]
+    merged = reconcile_replays(originals, replays, sources)
+    if args.destination.exists() and json.loads(args.destination.read_bytes()) != merged:
+        raise ValueError("The reconciled difficulty index is immutable")
+    args.destination.write_text(json.dumps(merged, sort_keys=True))
+    print("P1_TARGET_RECONCILED", len(originals), len(sources), len(replays), flush=True)
+
+
+if __name__ == "__main__":
+    main()

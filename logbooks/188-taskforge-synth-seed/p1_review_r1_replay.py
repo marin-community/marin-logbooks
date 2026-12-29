@@ -319,6 +319,9 @@ def prepare(
     write(output / "reexport-receipt.json", {**receipt, "sources": sources})
     if commitment_only or script_only or closed_form_only or difficulty_target_only:
         write(output / "unmodified-index.json", unchanged)
+    if difficulty_target_only:
+        targeted = Counter({family: count for (family, state), count in counts.items() if state == "targeted"})
+        print("P1_TARGET_REPLAY_INPUTS", json.dumps(targeted, sort_keys=True), flush=True)
     print("P1_R1_VERIFYIT_MIGRATION", receipt, flush=True)
     return cohorts
 
