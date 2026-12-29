@@ -1,0 +1,257 @@
+prompt,category,full,total-288,total-192
+0,swe_agentic,usable,usable,usable
+1,tool_use,usable,usable,usable
+2,swe_agentic,usable,usable,usable
+3,tool_use,usable,usable,usable
+4,swe_agentic,usable,usable,usable
+5,swe_agentic,usable,usable,usable
+6,swe_agentic,usable,usable,usable
+7,swe_agentic,usable,usable,usable
+8,swe_agentic,usable,usable,usable
+9,swe_agentic,usable,usable,usable
+10,science_multilingual,no call,no call,usable
+11,tool_use,no call,usable,usable
+12,tool_use,usable,usable,usable
+13,math,usable,usable,call not closed
+14,tool_use,usable,usable,usable
+15,tool_use,usable,usable,usable
+16,swe_agentic,usable,usable,usable
+17,swe_agentic,usable,usable,usable
+18,swe_agentic,usable,usable,usable
+19,swe_agentic,usable,usable,usable
+20,swe_agentic,usable,usable,usable
+21,tool_use,usable,usable,usable
+22,swe_agentic,usable,usable,usable
+23,swe_agentic,usable,usable,usable
+24,science_multilingual,usable,usable,usable
+25,tool_use,usable,usable,usable
+26,swe_agentic,usable,usable,usable
+27,math,usable,usable,usable
+28,swe_agentic,usable,usable,usable
+29,tool_use,no call,no call,no call
+30,math,no call,usable,usable
+31,tool_use,usable,usable,usable
+32,tool_use,no call,no call,no call
+33,tool_use,no call,usable,no call
+34,tool_use,no call,usable,no call
+35,swe_agentic,usable,usable,usable
+36,tool_use,usable,usable,usable
+37,tool_use,no call,usable,usable
+38,swe_agentic,usable,usable,usable
+39,tool_use,no call,usable,usable
+40,swe_agentic,usable,usable,usable
+41,tool_use,usable,usable,usable
+42,tool_use,usable,usable,usable
+43,math,no call,no call,no call
+44,swe_agentic,usable,usable,usable
+45,tool_use,usable,usable,no call
+46,swe_agentic,usable,usable,usable
+47,swe_agentic,usable,usable,usable
+48,swe_agentic,usable,usable,usable
+49,swe_agentic,usable,usable,usable
+50,swe_agentic,usable,usable,usable
+51,swe_agentic,usable,usable,usable
+52,math,no call,no call,no call
+53,tool_use,no call,no call,no call
+54,tool_use,usable,usable,usable
+55,swe_agentic,usable,usable,usable
+56,tool_use,usable,usable,usable
+57,tool_use,usable,usable,usable
+58,tool_use,usable,usable,usable
+59,tool_use,usable,usable,usable
+60,swe_agentic,usable,usable,usable
+61,swe_agentic,usable,usable,usable
+62,tool_use,usable,usable,usable
+63,tool_use,usable,usable,usable
+64,math,usable,usable,call not closed
+65,tool_use,no call,no call,no call
+66,swe_agentic,usable,usable,usable
+67,swe_agentic,usable,usable,usable
+68,swe_agentic,usable,usable,usable
+69,math,no call,no call,no call
+70,tool_use,unknown tool,usable,unknown tool
+71,swe_agentic,usable,usable,usable
+72,tool_use,usable,usable,usable
+73,tool_use,usable,usable,usable
+74,swe_agentic,usable,usable,usable
+75,swe_agentic,usable,usable,usable
+76,tool_use,usable,usable,usable
+77,swe_agentic,usable,usable,usable
+78,swe_agentic,usable,usable,usable
+79,swe_agentic,usable,usable,usable
+80,tool_use,usable,usable,usable
+81,swe_agentic,usable,usable,usable
+82,tool_use,usable,usable,usable
+83,swe_agentic,usable,usable,usable
+84,tool_use,usable,usable,usable
+85,swe_agentic,usable,usable,usable
+86,swe_agentic,usable,usable,usable
+87,swe_agentic,usable,usable,usable
+88,swe_agentic,usable,usable,usable
+89,swe_agentic,not JSON,usable,usable
+90,swe_agentic,usable,usable,usable
+91,science_multilingual,usable,usable,usable
+92,tool_use,usable,usable,usable
+93,math,no call,no call,no call
+94,tool_use,usable,usable,usable
+95,swe_agentic,usable,usable,usable
+96,swe_agentic,usable,usable,usable
+97,swe_agentic,usable,usable,usable
+98,swe_agentic,usable,usable,usable
+99,swe_agentic,usable,usable,usable
+100,tool_use,usable,usable,usable
+101,swe_agentic,usable,usable,usable
+102,swe_agentic,usable,usable,usable
+103,tool_use,usable,usable,usable
+104,swe_agentic,usable,usable,usable
+105,math,no call,no call,no call
+106,swe_agentic,usable,usable,usable
+107,math,no call,no call,no call
+108,tool_use,usable,usable,usable
+109,tool_use,no call,no call,no call
+110,swe_agentic,usable,usable,usable
+111,tool_use,usable,usable,usable
+112,tool_use,no call,no call,no call
+113,swe_agentic,usable,usable,usable
+114,tool_use,usable,usable,usable
+115,swe_agentic,usable,usable,usable
+116,tool_use,no call,no call,no call
+117,tool_use,usable,usable,usable
+118,math,usable,usable,usable
+119,swe_agentic,usable,usable,usable
+120,swe_agentic,usable,usable,usable
+121,swe_agentic,usable,usable,usable
+122,swe_agentic,usable,usable,usable
+123,swe_agentic,usable,usable,usable
+124,swe_agentic,usable,usable,usable
+125,swe_agentic,usable,usable,usable
+126,math,usable,usable,usable
+127,tool_use,usable,usable,usable
+128,tool_use,usable,usable,usable
+129,swe_agentic,usable,usable,usable
+130,tool_use,usable,usable,usable
+131,tool_use,usable,usable,usable
+132,tool_use,no call,no call,no call
+133,tool_use,usable,usable,usable
+134,swe_agentic,usable,usable,usable
+135,swe_agentic,usable,usable,usable
+136,tool_use,usable,usable,usable
+137,math,usable,usable,usable
+138,swe_agentic,usable,usable,usable
+139,swe_agentic,usable,usable,usable
+140,swe_agentic,usable,usable,usable
+141,math,no call,no call,usable
+142,tool_use,usable,usable,usable
+143,swe_agentic,usable,usable,usable
+144,tool_use,usable,usable,usable
+145,tool_use,usable,usable,usable
+146,swe_agentic,usable,usable,usable
+147,swe_agentic,usable,usable,usable
+148,swe_agentic,usable,usable,usable
+149,swe_agentic,usable,usable,usable
+150,swe_agentic,usable,usable,usable
+151,swe_agentic,usable,usable,usable
+152,tool_use,usable,usable,usable
+153,swe_agentic,usable,usable,usable
+154,tool_use,usable,usable,usable
+155,swe_agentic,usable,usable,usable
+156,swe_agentic,usable,usable,usable
+157,swe_agentic,usable,usable,usable
+158,swe_agentic,usable,usable,usable
+159,swe_agentic,usable,usable,usable
+160,swe_agentic,usable,usable,usable
+161,math,usable,usable,usable
+162,tool_use,usable,usable,usable
+163,swe_agentic,usable,usable,usable
+164,swe_agentic,usable,usable,usable
+165,swe_agentic,usable,usable,usable
+166,swe_agentic,usable,usable,usable
+167,swe_agentic,usable,usable,usable
+168,tool_use,usable,usable,usable
+169,swe_agentic,usable,usable,usable
+170,swe_agentic,usable,usable,usable
+171,tool_use,usable,usable,usable
+172,swe_agentic,usable,usable,usable
+173,math,no call,no call,no call
+174,swe_agentic,usable,usable,usable
+175,math,usable,usable,call not closed
+176,tool_use,usable,usable,usable
+177,tool_use,no call,no call,no call
+178,swe_agentic,usable,usable,usable
+179,swe_agentic,usable,usable,usable
+180,swe_agentic,usable,usable,usable
+181,tool_use,usable,no call,usable
+182,tool_use,usable,usable,usable
+183,swe_agentic,usable,usable,usable
+184,swe_agentic,usable,usable,usable
+185,swe_agentic,usable,usable,usable
+186,swe_agentic,usable,usable,usable
+187,swe_agentic,usable,usable,usable
+188,swe_agentic,usable,usable,usable
+189,swe_agentic,usable,usable,usable
+190,tool_use,no call,no call,usable
+191,swe_agentic,usable,usable,usable
+192,tool_use,usable,usable,usable
+193,tool_use,usable,usable,usable
+194,tool_use,usable,usable,usable
+195,tool_use,usable,usable,usable
+196,swe_agentic,usable,usable,usable
+197,swe_agentic,usable,usable,usable
+198,math,usable,usable,usable
+199,swe_agentic,usable,usable,usable
+200,swe_agentic,usable,usable,usable
+201,swe_agentic,usable,usable,usable
+202,math,usable,no call,usable
+203,tool_use,usable,usable,usable
+204,swe_agentic,usable,usable,usable
+205,tool_use,usable,usable,usable
+206,tool_use,usable,usable,no call
+207,swe_agentic,usable,usable,usable
+208,swe_agentic,usable,usable,usable
+209,swe_agentic,usable,usable,usable
+210,swe_agentic,usable,usable,usable
+211,swe_agentic,usable,usable,usable
+212,swe_agentic,usable,usable,usable
+213,tool_use,usable,usable,usable
+214,swe_agentic,usable,usable,usable
+215,tool_use,usable,usable,usable
+216,swe_agentic,usable,usable,usable
+217,swe_agentic,usable,usable,usable
+218,swe_agentic,usable,usable,usable
+219,swe_agentic,usable,usable,usable
+220,swe_agentic,usable,usable,usable
+221,swe_agentic,usable,usable,usable
+222,math,usable,usable,call not closed
+223,tool_use,usable,usable,usable
+224,swe_agentic,usable,usable,usable
+225,swe_agentic,usable,usable,usable
+226,swe_agentic,usable,usable,usable
+227,swe_agentic,usable,usable,usable
+228,swe_agentic,usable,usable,usable
+229,tool_use,usable,usable,usable
+230,swe_agentic,usable,usable,usable
+231,swe_agentic,usable,usable,usable
+232,tool_use,usable,usable,usable
+233,swe_agentic,usable,usable,usable
+234,swe_agentic,usable,usable,usable
+235,math,usable,usable,usable
+236,tool_use,usable,usable,usable
+237,swe_agentic,usable,usable,usable
+238,swe_agentic,usable,usable,usable
+239,swe_agentic,usable,usable,usable
+240,tool_use,usable,usable,usable
+241,swe_agentic,usable,usable,usable
+242,swe_agentic,usable,usable,usable
+243,swe_agentic,usable,usable,usable
+244,swe_agentic,usable,usable,usable
+245,swe_agentic,usable,usable,usable
+246,swe_agentic,usable,usable,usable
+247,swe_agentic,usable,usable,usable
+248,swe_agentic,usable,usable,usable
+249,tool_use,usable,usable,usable
+250,tool_use,no call,usable,usable
+251,swe_agentic,usable,usable,usable
+252,swe_agentic,usable,usable,usable
+253,math,usable,usable,call not closed
+254,swe_agentic,usable,usable,usable
+255,swe_agentic,usable,usable,usable
