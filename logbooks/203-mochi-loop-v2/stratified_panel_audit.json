@@ -1,0 +1,324 @@
+{
+  "seed": 20261229,
+  "elapsed_sec": 62.47,
+  "out_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/analysis/stratified_panel_v2.json",
+  "benchmarks": {
+    "livecodebench": {
+      "total_rows": 1055,
+      "datasets": [
+        "s3://marin-us-east-02a/marin/data/eval/livecodebench-release-v6-fbeac76d2e45bc36/2026.11.28"
+      ],
+      "sample_row_example": {
+        "source_row": "test.jsonl:0",
+        "tags": [
+          "eval",
+          "source:livecodebench",
+          "benchmark:livecodebench",
+          "code"
+        ],
+        "labels": {},
+        "case_meta_keys": [
+          "difficulty",
+          "platform"
+        ]
+      },
+      "full_stratum_counts": {
+        "difficulty:easy": 322,
+        "difficulty:hard": 350,
+        "difficulty:medium": 383
+      },
+      "head80_stratum_counts": {
+        "difficulty:easy": 27,
+        "difficulty:hard": 13,
+        "difficulty:medium": 40
+      },
+      "screen_target": 180,
+      "screen_stratum_counts": {
+        "difficulty:easy": 55,
+        "difficulty:hard": 60,
+        "difficulty:medium": 65
+      },
+      "confirm_target": "FULL",
+      "confirm_stratum_counts": {
+        "difficulty:easy": 322,
+        "difficulty:hard": 350,
+        "difficulty:medium": 383
+      },
+      "strat300_counts": {
+        "difficulty:easy": 92,
+        "difficulty:hard": 99,
+        "difficulty:medium": 109
+      }
+    },
+    "pdbthink": {
+      "total_rows": 88,
+      "datasets": [
+        "s3://marin-us-east-02a/marin/data/eval/eval-pdbthink-113b00b27026b111/2026.11.28"
+      ],
+      "sample_row_example": {
+        "source_row": "evaluation.json.gz:0",
+        "tags": [
+          "eval",
+          "benchmark:pdbthink",
+          "development"
+        ],
+        "labels": {},
+        "case_meta_keys": [
+          "family",
+          "representation"
+        ]
+      },
+      "full_stratum_counts": {
+        "family:G01": 4,
+        "family:G02": 4,
+        "family:G03": 4,
+        "family:G04": 6,
+        "family:I01": 6,
+        "family:N01": 4,
+        "family:P01": 4,
+        "family:P02": 4,
+        "family:P03": 4,
+        "family:S01": 4,
+        "family:S02": 4,
+        "family:S03": 6,
+        "family:S04": 6,
+        "family:S05": 6,
+        "family:S06": 6,
+        "family:S07": 4,
+        "family:S08": 4,
+        "family:S09": 4,
+        "family:T01": 4
+      },
+      "head80_stratum_counts": {
+        "family:G01": 4,
+        "family:G02": 4,
+        "family:G03": 4,
+        "family:G04": 6,
+        "family:I01": 6,
+        "family:N01": 4,
+        "family:P01": 4,
+        "family:P02": 4,
+        "family:P03": 4,
+        "family:S01": 4,
+        "family:S02": 4,
+        "family:S03": 6,
+        "family:S04": 6,
+        "family:S05": 6,
+        "family:S06": 6,
+        "family:S07": 4,
+        "family:S08": 4
+      },
+      "screen_target": "FULL",
+      "screen_stratum_counts": {
+        "family:G01": 4,
+        "family:G02": 4,
+        "family:G03": 4,
+        "family:G04": 6,
+        "family:I01": 6,
+        "family:N01": 4,
+        "family:P01": 4,
+        "family:P02": 4,
+        "family:P03": 4,
+        "family:S01": 4,
+        "family:S02": 4,
+        "family:S03": 6,
+        "family:S04": 6,
+        "family:S05": 6,
+        "family:S06": 6,
+        "family:S07": 4,
+        "family:S08": 4,
+        "family:S09": 4,
+        "family:T01": 4
+      },
+      "confirm_target": "FULL",
+      "confirm_stratum_counts": {
+        "family:G01": 4,
+        "family:G02": 4,
+        "family:G03": 4,
+        "family:G04": 6,
+        "family:I01": 6,
+        "family:N01": 4,
+        "family:P01": 4,
+        "family:P02": 4,
+        "family:P03": 4,
+        "family:S01": 4,
+        "family:S02": 4,
+        "family:S03": 6,
+        "family:S04": 6,
+        "family:S05": 6,
+        "family:S06": 6,
+        "family:S07": 4,
+        "family:S08": 4,
+        "family:S09": 4,
+        "family:T01": 4
+      }
+    },
+    "genomeqa": {
+      "total_rows": 5200,
+      "datasets": [
+        "s3://marin-us-east-02a/marin/data/eval/eval-genomeqa-e5de688689c318d8/2026.11.28"
+      ],
+      "sample_row_example": {
+        "source_row": "binary/train-00000-of-00001.parquet:0",
+        "tags": [
+          "eval",
+          "benchmark:GenomeQA"
+        ],
+        "labels": {},
+        "case_meta_keys": [
+          "cell",
+          "format",
+          "subtask"
+        ]
+      },
+      "full_stratum_counts": {
+        "binary:1_enhancer_vs_promoter": 500,
+        "binary:2_splice_sites": 500,
+        "binary:3_species_cls": 500,
+        "binary:4_histone_marks": 500,
+        "binary:5_tfbs": 500,
+        "binary:6_motif": 100,
+        "mcq:1_enhancer_vs_promoter": 500,
+        "mcq:2_splice_sites": 500,
+        "mcq:3_species_cls": 500,
+        "mcq:4_histone_marks": 500,
+        "mcq:5_tfbs": 500,
+        "mcq:6_motif": 100
+      },
+      "head80_stratum_counts": {
+        "binary:1_enhancer_vs_promoter": 80
+      },
+      "screen_target": 180,
+      "screen_stratum_counts": {
+        "binary:1_enhancer_vs_promoter": 18,
+        "binary:2_splice_sites": 18,
+        "binary:3_species_cls": 17,
+        "binary:4_histone_marks": 17,
+        "binary:5_tfbs": 17,
+        "binary:6_motif": 4,
+        "mcq:1_enhancer_vs_promoter": 17,
+        "mcq:2_splice_sites": 17,
+        "mcq:3_species_cls": 17,
+        "mcq:4_histone_marks": 17,
+        "mcq:5_tfbs": 17,
+        "mcq:6_motif": 4
+      },
+      "confirm_target": 300,
+      "confirm_stratum_counts": {
+        "binary:1_enhancer_vs_promoter": 29,
+        "binary:2_splice_sites": 29,
+        "binary:3_species_cls": 29,
+        "binary:4_histone_marks": 29,
+        "binary:5_tfbs": 29,
+        "binary:6_motif": 5,
+        "mcq:1_enhancer_vs_promoter": 29,
+        "mcq:2_splice_sites": 29,
+        "mcq:3_species_cls": 29,
+        "mcq:4_histone_marks": 29,
+        "mcq:5_tfbs": 29,
+        "mcq:6_motif": 5
+      }
+    },
+    "arc-agi-2": {
+      "total_rows": 167,
+      "datasets": [
+        "s3://marin-us-east-02a/marin/data/eval/eval-arc-agi-2-4c17dc43c905dc56/2026.11.28"
+      ],
+      "sample_row_example": {
+        "source_row": "arc-agi-2.tar.gz:0",
+        "tags": [
+          "eval",
+          "source:arcprize",
+          "benchmark:ARC-AGI-2"
+        ],
+        "labels": {},
+        "case_meta_keys": []
+      },
+      "full_stratum_counts": {
+        "all": 167
+      },
+      "head80_stratum_counts": {
+        "all": 80
+      },
+      "screen_target": 84,
+      "screen_stratum_counts": {
+        "all": 84
+      },
+      "confirm_target": "FULL",
+      "confirm_stratum_counts": {
+        "all": 167
+      }
+    },
+    "ifbench": {
+      "total_rows": 300,
+      "datasets": [
+        "s3://marin-us-east-02a/marin/data/eval/evalchemy-ifbench-87f21ba78ae8df88/2026.11.28"
+      ],
+      "sample_row_example": {
+        "source_row": "data/train-00000-of-00001.parquet:0",
+        "tags": [
+          "eval",
+          "source:evalchemy",
+          "benchmark:IFBench"
+        ],
+        "labels": {},
+        "case_meta_keys": []
+      },
+      "full_stratum_counts": {
+        "all": 300
+      },
+      "head80_stratum_counts": {
+        "all": 80
+      },
+      "screen_target": "FULL",
+      "screen_stratum_counts": {
+        "all": 300
+      },
+      "confirm_target": "FULL",
+      "confirm_stratum_counts": {
+        "all": 300
+      }
+    },
+    "gpqa-diamond": {
+      "total_rows": 198,
+      "datasets": [
+        "s3://marin-us-east-02a/marin/data/eval/evalchemy-gpqa-diamond-69d55158606f88ac/2026.11.28"
+      ],
+      "sample_row_example": {
+        "source_row": "gpqa_diamond.csv:0",
+        "tags": [
+          "eval",
+          "source:evalchemy",
+          "benchmark:GPQADiamond"
+        ],
+        "labels": {},
+        "case_meta_keys": [
+          "High-level domain",
+          "Subdomain"
+        ]
+      },
+      "full_stratum_counts": {
+        "High-level domain:Biology": 19,
+        "High-level domain:Chemistry": 93,
+        "High-level domain:Physics": 86
+      },
+      "head80_stratum_counts": {
+        "High-level domain:Biology": 9,
+        "High-level domain:Chemistry": 37,
+        "High-level domain:Physics": 34
+      },
+      "screen_target": 99,
+      "screen_stratum_counts": {
+        "High-level domain:Biology": 10,
+        "High-level domain:Chemistry": 46,
+        "High-level domain:Physics": 43
+      },
+      "confirm_target": "FULL",
+      "confirm_stratum_counts": {
+        "High-level domain:Biology": 19,
+        "High-level domain:Chemistry": 93,
+        "High-level domain:Physics": 86
+      }
+    }
+  }
+}

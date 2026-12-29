@@ -53,7 +53,17 @@ def main() -> int:
         default="genomeqa,arc-agi-2,ifbench,gpqa-diamond,livecodebench",
         help="Comma-separated benchmark names",
     )
-    parser.add_argument("--limit", type=int, default=80, help="Max items per benchmark")
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional cap on items per benchmark (default None: uses full set or stratified source_rows in eval-yaml; avoid head-of-file limit on CohortOrder.SOURCE benchmarks!)",
+    )
+    parser.add_argument(
+        "--allow-head-limit",
+        action="store_true",
+        help="Explicitly acknowledge head-of-file truncation when passing --limit.",
+    )
     parser.add_argument("--seed", type=int, default=0, help="Deterministic request seed")
     parser.add_argument("--run-tag", default=None, help="Optional run tag suffix (e.g. s1 for seed 1)")
     parser.add_argument("--max-concurrent", type=int, default=5, help="Concurrent evals sharing the 16xGB200 server")
@@ -64,6 +74,12 @@ def main() -> int:
     parser.add_argument("--description", default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if args.limit is not None and not args.allow_head_limit:
+        raise SystemExit(
+            "Refusing silent head-of-file --limit truncation (CohortOrder.SOURCE bias). "
+            "Use a stratified/full --eval-yaml (with run.source_rows and --limit omitted), "
+            "or pass --allow-head-limit explicitly."
+        )
 
     base_model = load_model_config(args.model_yaml)
     arm_slug = f"{args.arm_name}-{args.run_tag}" if args.run_tag else args.arm_name
