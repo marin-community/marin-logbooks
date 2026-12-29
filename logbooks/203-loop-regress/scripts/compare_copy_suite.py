@@ -208,7 +208,9 @@ def main() -> int:
         out_p.write_bytes(raw)
 
     print("COPY_PAIRED_BEGIN", flush=True)
-    print(raw.decode("utf-8"), flush=True)
+    print(json.dumps({"elapsed_sec": report["elapsed_sec"], "baseline_arm": report["baseline_arm"], "arms_found": report["arms_found"]}, separators=(",", ":")), flush=True)
+    for arm_k, arm_v in report["comparisons"].items():
+        print(f"COPY_PAIRED_ARM {arm_k} {json.dumps(arm_v, separators=(',', ':'))}", flush=True)
     print("COPY_PAIRED_END", flush=True)
     return 0
 
