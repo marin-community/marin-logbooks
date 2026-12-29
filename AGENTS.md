@@ -17,7 +17,7 @@ rewrite its history. Existing `marin/*.md` records remain at their current paths
 
 ## Research branches
 
-Start from an exact Marin commit and use `codex/<issue-number>-<topic>`. Store the
+Start from an exact Marin commit and use `research/<issue-number>-<topic>`. Store the
 notebook and supporting analysis in `logbooks/<issue-number>-<topic>/`. Copy
 [templates/research-AGENTS.md](templates/research-AGENTS.md) into that directory
 as `AGENTS.md` before publishing. This root file is absent on Marin-derived
