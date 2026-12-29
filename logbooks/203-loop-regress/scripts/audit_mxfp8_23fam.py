@@ -55,7 +55,17 @@ BENCH_CAPS = {
 }
 
 
-def _discover_armd_runs(evals_root: str, armd_prefix: str, families: list[str]) -> dict[str, dict[str, Any]]:
+def _parse_expected_total(cov_str: str) -> int:
+    m = re.search(r"/(\d+)", cov_str or "")
+    return int(m.group(1)) if m else 0
+
+
+def _discover_armd_runs(
+    evals_root: str,
+    armd_prefix: str,
+    families: list[str],
+    expected_totals: dict[str, int],
+) -> dict[str, dict[str, Any]]:
     """List matching Arm D run dirs on 02a S3 and select the latest sealed/highest-coverage run per family."""
     fs, base = fs_factory.url_to_fs(evals_root.rstrip("/"))
     entries = fs.ls(base, detail=False)
@@ -99,13 +109,17 @@ def _discover_armd_runs(evals_root: str, armd_prefix: str, families: list[str]) 
                     n_scored = sum(1 for a in att.values() if a.get("outcome") in SCORED_OUTCOMES)
                 except Exception:
                     pass
+            exp_n = expected_totals.get(fam, 0)
+            cov_vs_expected = n_scored / exp_n if exp_n > 0 else 0.0
             info = {
                 "run_dir": url,
                 "status": status,
                 "has_record": has_rec,
                 "has_results": has_res,
                 "n_scored": n_scored,
-                "n_total": n_total,
+                "n_attempted": n_total,
+                "n_expected": exp_n,
+                "coverage_vs_expected": round(cov_vs_expected, 4),
             }
             # Prefer succeeded/sealed runs, then highest n_scored
             rank = (1 if status == "succeeded" else 0, n_scored, url)
@@ -374,7 +388,8 @@ def main() -> int:
         baseline_rows[fam] = row
 
     families = list(baseline_rows.keys())
-    discovered = _discover_armd_runs(args.evals_root, args.armd_prefix, families)
+    expected_totals = {fam: _parse_expected_total(row.get("coverage", "")) for fam, row in baseline_rows.items()}
+    discovered = _discover_armd_runs(args.evals_root, args.armd_prefix, families, expected_totals)
 
     family_results: dict[str, Any] = {}
     in_progress: dict[str, Any] = {}
@@ -385,9 +400,9 @@ def main() -> int:
             missing.append(fam)
             continue
         info = discovered[fam]
-        cov = info["n_scored"] / max(1, info["n_total"]) if info["n_total"] > 0 else 0.0
+        cov = info["coverage_vs_expected"]
         if info["status"] != "succeeded" and cov < args.min_coverage:
-            in_progress[fam] = {**info, "coverage": round(cov, 4)}
+            in_progress[fam] = info
             continue
 
         cap = BENCH_CAPS.get(fam, 131072)
@@ -399,7 +414,7 @@ def main() -> int:
         clusters_p: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
         wins = losses = both_pass = both_fail = 0
         tok_b = tok_e = 0
-        b_runaway = e_runaway = b_len = e_len = b_tt = e_tt = 0
+        b_runaway = e_runaway = b_cheap = e_cheap = b_jais = e_jais = b_len = e_len = b_tt = e_tt = 0
         b_110 = e_110 = e_empty_nonlen = 0
         loss_cats = Counter()
         near_misses = Counter()
@@ -417,6 +432,10 @@ def main() -> int:
             tok_e += re_row["n_tokens"]
             b_runaway += int(r0["runaway_strict"])
             e_runaway += int(re_row["runaway_strict"])
+            b_cheap += int(r0["cheap_115"])
+            e_cheap += int(re_row["cheap_115"])
+            b_jais += int(r0["detectors"]["jais_4copy_char"]["hit"])
+            e_jais += int(re_row["detectors"]["jais_4copy_char"]["hit"])
             b_len += int(r0["is_length_stop"])
             e_len += int(re_row["is_length_stop"])
             b_tt += int(r0["stop_reason"] == "total_tool_time")
@@ -493,6 +512,10 @@ def main() -> int:
             "loops_and_stops": {
                 "base_runaway_strict": round(b_runaway / n_p, 5),
                 "edit_runaway_strict": round(e_runaway / n_p, 5),
+                "base_cheap_115": round(b_cheap / n_p, 5),
+                "edit_cheap_115": round(e_cheap / n_p, 5),
+                "base_jais_4copy": round(b_jais / n_p, 5),
+                "edit_jais_4copy": round(e_jais / n_p, 5),
                 "base_length_stop": round(b_len / n_p, 5),
                 "edit_length_stop": round(e_len / n_p, 5),
                 "base_tool_timeout": round(b_tt / n_p, 5),
@@ -534,8 +557,21 @@ def main() -> int:
         out_p.parent.mkdir(parents=True, exist_ok=True)
         out_p.write_bytes(raw)
 
+    # Print compact untruncated summary (without bulky raw text previews)
+    compact = {
+        "elapsed_sec": report["elapsed_sec"],
+        "n_sealed_audited": report["n_sealed_audited"],
+        "n_in_progress": report["n_in_progress"],
+        "n_missing": report["n_missing"],
+        "in_progress": report["in_progress"],
+        "missing": report["missing"],
+        "families": {
+            fam: {k: v for k, v in fdata.items() if k != "loss_examples"}
+            for fam, fdata in family_results.items()
+        },
+    }
     print("MXFP8_23FAM_SUMMARY_BEGIN", flush=True)
-    print(raw.decode("utf-8")[:60000], flush=True)
+    print(json.dumps(compact, indent=2), flush=True)
     print("MXFP8_23FAM_SUMMARY_END", flush=True)
     return 0
 
