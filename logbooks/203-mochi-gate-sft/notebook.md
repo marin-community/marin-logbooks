@@ -15,7 +15,7 @@ related_issues:
 research_branch: "codex/203-mochi-gate-sft"
 marin_base_revision: "a9b155a824d9ca51c035233256e2f77fb5c3c422"
 archive_template_revision: "23ecd7f3cd45df92a30a56446cfbdc0d654d3467"
-status: active
+status: completed
 ---
 
 # Mochi SFT attention-gate imbalance investigation
@@ -175,7 +175,16 @@ All three tests run as short 2-rack (128× GB200) continuations from pre-SFT `st
 3. **Test 3 (Gate regularization / freezing during SFT): Re-enable `gate_router_weight_decay = 0.02` (or freeze `attn_gate` / `0.1×` LR on `attn_gate`) vs `WD = 0.0` from `step-393491` (500 updates, ~3.5h on 2 racks).**
    - *What it decides:* Tests whether constraining `attn_gate` directly during SFT prevents gate-asymmetry growth — or whether (as `rl_200`'s `0.44%` weight shift with `-0.224` operating-gap improvement implies) upstream residual-stream changes dominate even when `attn_gate` is frozen.
 
+### 2026-12-29 15:05 UTC - Close-out: User decision deferring SFT training-cause follow-ups to Future work
+
+- **Decision:** Because most of the measured copier-vs-brake `attn_gate` pattern is already present in pre-LCE base `step-390251` (`+0.583` swing contrast vs `+0.680` in SFT2; `0.815` vs `0.844` in-loop gap), SFT training-cause follow-ups are lower priority. Closing out the `mochi-gate-sft` lane with zero training launched and zero `/benfeuer/gatesft-*` Iris jobs running.
+- **Evidence synthesis:** Consolidated in the [#198 evidence comment](https://github.com/marin-community/marin-logbooks/issues/198#issuecomment-8189508777), which details limits of the replay measurement and introduces the zero-training `attn_gate` weight-swap forward pass.
+- **Future work (deferred Tests A / B / C — corresponding to Tests 1 / 2 / 3 above):**
+  - **Test A (SFT1 recipe isolation — split into one run per setting):** First run a CPU exact-period scan on a pretraining/LCE mix sample to baseline SFT1's `7.45%` full-doc repeat rate; if training follow-ups are later approved, split Test 1 into two separate 500-step runs from `step-393491` changing one setting at a time (**loss mask only** vs **Adam LR + warmup only**).
+  - **Test B (SFT2 epoch sharpening — zero-cost mid-SFT2 probe first):** Run the forward-only probe on already-saved intermediate SFT2 checkpoints (`step-401000` ~0.7 epochs and `step-402569` = 2.59 epochs) first, and replay SFT1/RL-200 loop traces across checkpoints to remove SFT2 self-generation confounding, before any 1-epoch vs 5-epoch continuation run.
+  - **Test C (Gate weights vs upstream inputs — gate-swap test first):** Run the zero-training `attn_gate` weight-swap forward pass described in the [#198 evidence comment](https://github.com/marin-community/marin-logbooks/issues/198#issuecomment-8189508777) (SFT2 with base/SFT1 `attn_gate` tensors and vice versa) before any `gate_router_weight_decay = 0.02` or frozen-gate continuation run.
+
 ## Final decision
 
-- **Summary answer:** Pretraining (`step-390251`) already accounts for ~86% of Mochi's copier-vs-brake `attn_gate` loop swing (`+0.583` of SFT2's `+0.680`). SFT1 amplified it most strongly (`+0.609 -> +0.654`, `19.5%` L46 weight rotation, `+0.058` global `P > 2k`) due to a `4.33×` Adam LR jump (`warmup=0`, `WD=0`) plus all-position loss across `7.45%` verbatim-repeating user/tool traces (`69.8%` in `finance_v1`, `10%–42%` in SWE logs). SFT2 fixed Adam LR and assistant masking, but `5.17` epochs on ultra-long (`51.2% >= 32k`) synthetic reasoning traces halved `in_loop` entropy (`0.0086 -> 0.0045`), pushed `L46H02 − L46H00` to its worst operating point (`+0.844`), and added `+0.046` on global `P > 2k` layers. Big Mochi RL-200 reversed the operating point (`+0.488`, `2.16×` higher entropy, `3×` fewer strict loops) with only `0.44%` L46 gate-weight change by shifting the upstream residual stream.
-- **Next step awaiting approval:** Zero-training check of SFT2 midpoint checkpoint `step-402569` (2.59 epochs) + Tests 1–3 above (no training launched without coordinator/user approval).
+- **Summary answer:** Pretraining (`step-390251`) already accounts for ~86% of Mochi's copier-vs-brake `attn_gate` swing contrast (`+0.583` of SFT2's `+0.680`) and 97% of the in-loop `L46H02 − L46H00` gap (`0.815` vs `0.844`). SFT1 produced the largest Layer 46 gate-weight rotation (`19.5%`) and local/global swing-contrast jump (`+0.045` / `+0.058`) under a `4.33×` Adam LR jump (`warmup=0`, `WD=0`) and all-position loss over `7.45%` verbatim-repeating user/tool traces, while lowering the absolute in-loop gap (`0.712`). SFT2 fixed Adam LR and assistant masking, but `5.17` epochs on ultra-long (`51.2% >= 32k`) synthetic reasoning traces returned the in-loop gap to `0.844` and halved `in_loop` entropy (`0.0086 -> 0.0045`, confounded by SFT2 self-generation). Big Mochi RL-200 cut strict loops ~3× (`8.2%`) and narrowed the in-loop gap to `0.488` with only `0.44%` L46 gate-weight change by shifting the upstream residual stream.
+- **Status (closed):** Per user decision, SFT training-cause work is deprioritized and this lane is closed. Tests A/B/C and the zero-training gate-swap / mid-SFT2 probes are recorded as **Future work** on `#203` and cross-linked with the [#198 evidence comment](https://github.com/marin-community/marin-logbooks/issues/198#issuecomment-8189508777).
