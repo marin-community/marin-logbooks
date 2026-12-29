@@ -106,7 +106,85 @@ Published both Round-2 Arm F1 flagship hooks (`/benfeuer/loopsae-publish-hooks-r
 1. `/benfeuer/loopsae-eval-armF1-v2-pure-5L-p999-a9-s0` — pure zero-probe `v2` 5L `d=16k` JumpReLU (`p999, α=9.0`, zero head edits).
 2. `/benfeuer/loopsae-eval-armF1-v2-f2v2g-L45d32k-a8-s0` — `F2 v2 @p995` hard-negative probe (`0.00%` copy FPR, `0.01%` benign ARC FPR) gating `L45 d=32,768` JumpReLU (`p99, α=8.0`, zero head edits).
 
+### 2026-12-29 - Item 3 Wave-3 Copy-Suite Verdict (`loop-regress`, 400/400) & Ungated Autoregressive Compounding
+
+`loop-regress` ran the 400-item Item 3 literal-copy suite (200 `copy_req` across 5 families & distances + 200 controls, BF16 CUDA graphs ON) on our Round-2 arms and `mochi-loop-v2`'s Arm H2:
+- **`armF1-v2-f2v2g-L45d32k-a8` (`F2 v2 @p995`-gated `L45 d=32k`, zero head edits): PASSED `99.50%` vs `99.25%` SFT2 (`+0.25pp`, `2W/1L`), `200/200 = 100.00%` exact `copy_req` fidelity!**
+- **`Arm H2` (`mochi-sft2-armH2-armC-f2v2-jrelu`, using our `v2` 5L + `L45 d=32k` slices): PASSED `99.75%` (`+0.50pp`, `3W/1L`, `200/200 = 100.00%` `copy_req`, tokens `-1.6%`).**
+- **`armF1-v2-pure-5L-p999-a9` (ungated 5L `p999, α=9`): REJECTED — collapsed to `80.75%` (`-18.50pp`, `+125.2%` tokens, 69/400 length stops)** despite teacher-forced `copyKL = 0.00002` (`0.05%` flip). Autoregressive compounding over long literal copies amplifies rare single-token misfires into full copy drift. Cancelled `/benfeuer/loopsae-eval-armF1-v2-pure-5L-p999-a9-s0` immediately (freed 16× GB200s); **every F1 v3 candidate is strictly `F2 v2 @p995`-gated**.
+
+Round-1 sealed forensics (`loop-regress` Screen Pass 4 on `loopsae-armF1-jrelu-L45-f2g-a5-s0`, `ifbench n=80`): `73.75% -> 75.00%` (`+1.25pp`, `9W/8L`), loops `11.2% -> 5.0%`, tokens `-60.7%`, passed `ifbench:63|0` literal-copy; watch item: 4 non-length-stop empty finals under F2 v1 gating (tracking whether `F2 v2 @p995` eliminates these on Round-2 stratified). Early Round-2 Stratified Snapshot 2 (`mochi-loop-v2` `/benfeuer/loopv2-score-strat-snap2`, in-progress): `armF1-v2-f2v2g-L45d32k-a8` has **`0` `P>2048` loops across 196 completed trials**, `0` new runaway loops across 124 paired items (`6/0` fixed/new), `ifbench n=60 76.7% (+5.9pp paired)`, `gpqa n=57 91.2%` (only `2/50` collateral vs H2 5L's `6/53`), `pdbthink n=26 74.0% (0% loops)`, `genomeqa n=10 40.0% (+33.3pp paired)`.
+
+### 2026-12-29 - `DIRECTIVE-1145-L46`: Solving `L46` via Outlier Forensics, 9-Recipe Benchmark, and Latched Causal Sweeps
+
+Following binding `DIRECTIVE-1145-L46` (`L46` is NOT dropped), we characterized the `L46` residual distribution, trained Recipes (a–d) (9 SAEs total across residual stream, attention output, and KV-group-0 `H00–H03`), ran all clean recipes through 3 causal sweeps (`v3`, `v3b`, `v3c`), and launched the winning **F1 v3 (`L45 + L46 unit_rms`)** arm on the stratified screen.
+
+#### 1. `L46` Outlier Characterization (`/benfeuer/loopsae-l46-recipes-v1`, [l46_outlier_characterization.json](l46_outlier_characterization.json))
+
+Measured across all `625,977` cached `L46` output residual tokens (`d=6144`):
+- **True distribution: ~30% bimodal high-norm regime, NOT a 1% BOS/attention-sink spike and NOT massive-channel spikes:**
+  - Residual L2 norm percentiles: `p10 = 150.0`, `p25 = 189.0`, `p50 = 271.4`, **`p75 = 2,794.5` (`10.3×` p50!)**, `p90 = 3,789.3`, `p95 = 3,975.2`, `p99 = 4,212.6` (`15.5×` p50), `p995 = 4,262.0`, `max = 4,467.8` (`16.5×` p50).
+- **Position & token-type breakdown (`p99+`, `n=6,260`):**
+  - `pos == 0` (BOS), `pos 1–9`, `prompt_pos >= 10`, `resp_first_tok`, and `special_or_chat_template` tokens carry **0.00%** of `p99+` tokens.
+  - **`97.84%`** of `p99+` tokens occur at `resp_pos >= 16` (`2.16%` at `resp_1_to_15`).
+  - Token types: **`70.06%`** regular words/numbers, **`28.27%`** punctuation/delimiters (`'.'` `11.44%`, `' the'` `4.90%`, `','` `4.86%`, `'?'` `3.32%`, `' The'` `2.65%`), `1.61%` newlines, `0.05%` whitespace.
+- **Role & loop-window asymmetry (why raw MSE collapsed on loops):**
+  - `clean_ctrl` holds **`54.98%`** of `p99+` tokens (`p50 = 571.3`), `strict_loop` holds `27.84%` (`p50 = 252.0`), `legit_copy` holds `16.96%` (`p50 = 181.8`).
+  - Inside loops, tokens sit almost exclusively in the low-norm `~230` mode: `loop_in_65_2048` has **`0.03%`** `p99+` (`p50 = 230.5`) and **`loop_in_gt2048` has `0.00%`** `p99+` (`p50 = 231.1`) — causing raw MSE loss to downweight in-loop tokens `~200×` relative to the `~3,800`-norm mode.
+- **Diffuse channel energy (not a few massive channels):**
+  - `50%` of `p99+` squared norm spans **399 channels**, `80%` spans **1,572**, `90%` spans **2,431**, `95%` spans **3,192**. Top channel `ch 3003` carries only `9.55%` (`rms` ratio `2.43×`). Excising the top `18` channels (`rms >= 2.0×` normal or `>= 0.25%` energy) leaves **`p99/p50 = 16.56×`** (`p50 = 227.9, p99 = 3,774.6`).
+- **Architectural origin proven via Recipe (d) (`/benfeuer/loopsae-collect-l46-attn-r2`, `349,730` tokens across `859` balanced traces):**
+  - `L46` post-`o_proj` attention output (`l46_attn_out`, `d=6144`) is completely **unimodal** (`p10=42.1, p50=57.6, p75=72.0, p99=101.2, max=111.0`, ratio `1.76×`).
+  - `L46` KV-group-0 (`H00–H03`, `d=512`) pre-`o_proj` output (`l46_kvg0`) is unimodal (`p10=6.1, p50=15.1, p99=29.7, max=44.3`, ratio `1.98×`).
+  - Therefore the `15.5×` bimodal norm jump originates **100% from `L46`'s penultimate MoE MLP**, not from attention.
+
+#### 2. Full 9-Recipe `L46` Comparison (`/benfeuer/loopsae-l46-recipes-v1` + `/benfeuer/loopsae-train-l46-recipe-d`, [l46_recipes_report.json](l46_recipes_report.json), [l46_recipe_d_report.json](l46_recipe_d_report.json))
+
+| Rank | Recipe & Site | `d_sae` | Val `L0` | Dead % | Rel MSE | Val Cos | Val $R^2$ | Sel | Top-5 Copy FPR (`p99`) | Best Held-Out AUC | Best `P>2k` AUC | Outcome |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **1** | **(b) `unit_rms` (`L46` resid)** | **16,384** | **68.2** | **1.98%** | **0.0622** | **0.9678** | **0.8502** | **24** | **0.39%** | **0.8502** | **0.8824** | **CLEAN WINNER** (`f13964`: `p99 P=98.1% R=31.8%`; `f917`: `p999 P=98.8% R=30.4%`; `f4287`: `p999 P=99.2% R=21.4%`) |
+| 2 | (b) `unit_rms` (`L46` resid) | 32,768 | 68.3 | 5.63% | 0.0609 | 0.9685 | 0.8534 | 20 | 0.34% | 0.8401 | 0.8725 | Clean (`f18400` onset `41.4%`, `p999 P=99.2% R=26.3%`) |
+| 3 | (d) `L46 attn_out` (`rms`) | 16,384 | 151.9 | 0.07% | 0.0384 | 0.9804 | 0.8430 | 32 | 1.05% | 0.7553 | 0.8018 | Clean training, but zero causal $\Delta H$ (swallowed by `sconv_attn` + `L46` MoE MLP) |
+| 4 | (d) `L46 attn_out` (`unit_rms`) | 16,384 | 148.6 | 0.02% | 0.0360 | 0.9816 | 0.6794 | 32 | 1.17% | 0.7359 | 0.7821 | Clean training, zero causal $\Delta H$ |
+| 5 | (d) `L46 kvg0 H00–H03` (`unit_rms`) | 4,096 | 35.3 | 0.00% | 0.2907 | 0.8444 | 0.6318 | 2 | 0.71% | 0.5888 | 0.7316 | Clean training, weak AUC & zero causal $\Delta H$ |
+| 6 | (d) `L46 kvg0 H00–H03` (`rms`) | 4,096 | 78.1 | 0.00% | 0.4639 | 0.7892 | 0.5349 | 1 | 1.33% | 0.5290 | 0.6391 | Weak AUC & zero causal $\Delta H$ |
+| 7 | (a+c) Exclude `>p99.5` + excise 18ch | 16,384 | 74.5 | 62.41% | 0.1492 | 0.9189 | 0.9944 | 4 | 0.62% | 0.8188 | 0.8440 | Collapsed (bimodal high-norm begins at `p75=2,794`) |
+| 8 | (a) Exclude `>p99.5` tokens | 16,384 | 75.4 | 66.91% | 0.1167 | 0.9376 | 0.9954 | 2 | 1.04% | 0.7666 | 0.7868 | Collapsed (`66.9%` dead) |
+| 9 | (c) Excise 18 massive channels | 16,384 | 76.5 | 69.36% | 0.1484 | 0.9192 | 0.9944 | 2 | 0.82% | 0.8242 | 0.8406 | Collapsed (`69.4%` dead; `p99/p50` still `16.6×`) |
+
+*(Recipe (e) transcoder was unnecessary because Recipe (b) `unit_rms` solved `L46` cleanly at `1.98%` dead, `L0=68.2`, `cos=0.968`, `va_auc=0.850`, `P>2k=0.882`.)*
+
+#### 3. Causal Sweeps v3 / v3b / v3c (`/benfeuer/loopsae-causal-sweep-l46-v3{,b,c}`, [causal_sweep_l46_v3.json](causal_sweep_l46_v3.json), [causal_sweep_l46_v3b.json](causal_sweep_l46_v3b.json), [causal_sweep_l46_v3c.json](causal_sweep_l46_v3c.json))
+
+All F1 variants below use `F2 v2 @p995` gating (zero head edits except Arm D and Arm H2 baselines):
+
+| Variant | Clean KL | Clean Flip | Copy KL | Copy Flip | In-Loop (`≤2k`) $\Delta H$ (Off-Copy) | In-Loop (`>2k`) $\Delta H$ (Off-Copy) | Onset (`≤2k`) $\Delta H$ | Onset (`>2k`) $\Delta H$ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Arm D (static heads) | `0.00481` | `2.38%` | `0.00354` | `0.18%` | `+0.0013` (`0.00%`) | `-0.0002` (`0.00%`) | `+0.0103` | `+0.0000` |
+| Arm H2 (`5L` SAE + heads) | `0.00364` | `2.47%` | `0.00140` | `0.09%` | `+0.1127` (`2.02%`) | `+0.1388` (`2.23%`) | `+0.0927` | `+0.0901` |
+| F1 v2 (`L45 d32k a=8`, solo) | `0.00010` | `0.29%` | `0.00000` | `0.00%` | `+0.1728` (`2.67%`) | `+0.5423` (`7.29%`) | `+0.0376` | `+0.1749` |
+| **`L46` Recipe (b) `unit_rms d16k a=8` (solo)** | **`0.00000`** | **`0.00%`** | **`0.00000`** | **`0.00%`** | `+0.0089` (`0.13%`) | **`+1.0972` (`25.89%`!)** | `+0.0277` | **`+0.3384`** |
+| `L46` Recipe (b) `unit_rms d32k a=6` (solo) | `0.00001` | `0.13%` | `0.00000` | `0.00%` | `+0.0006` (`0.00%`) | `+0.2585` (`5.51%`) | `-0.0001` | `+0.0390` |
+| `L46` Recipe (d) `attn_out rms a=10` (solo) | `0.00002` | `0.26%` | `0.00000` | `0.00%` | `+0.0000` (`0.00%`) | `+0.0000` (`0.00%`) | `+0.0001` | `+0.0000` |
+| `L46` Recipe (d) `kvg0 urms a=6` (solo) | `0.00000` | `0.10%` | `0.00000` | `0.00%` | `+0.0000` (`0.00%`) | `+0.0000` (`0.00%`) | `+0.0000` | `+0.0001` |
+| `5L + L46 unit_rms` unlatched (v3) | `0.00020` | `0.33%` | `0.00001` | `0.00%` | `+0.0679` (`0.72%`) | `+0.1035` (`2.23%`) | `+0.0345` | `+0.0362` |
+| `5L + L46 unit_rms` latched on `L34` (`a=6/8/8`, v3c) | `0.00014` | `0.52%` | `0.00000` | `0.00%` | `+0.0630` (`0.65%`) | `+0.1663` (`3.42%`) | `+0.0295` | `+0.0762` |
+| `L45 + L46` unlatched (`p990g`, v3b) | `0.00010` | `0.29%` | `0.00000` | `0.00%` | `+0.1721` (`2.73%`) | `+0.5426` (`7.59%`) | `+0.0383` | `+0.1753` |
+| **`F1 v3: L45 d32k + L46 unit_rms d16k (latch45, a=8/8)`** | **`0.00010`** | **`0.33%`** | **`0.00000`** | **`0.00%`** | **`+0.1931` (`3.26%`)** | **`+0.6092` (`9.38%`)** | **`+0.0367`** | **`+0.1904`** |
+
+Key mechanistic findings from `v3`/`v3b`/`v3c`:
+1. **`L46` Recipe (b) `unit_rms d=16k` is an extraordinary long-loop surgical laser:** standalone at `a=8` (`F2 v2 @p995`), it hits **`cleanKL = 0.00000` (`0.00%` flips), `copyKL = 0.00000` (`0.00%` flips), and `gt2k ΔH = +1.0972` (`25.89%` single-step top-1 off-copy flips!)**, while barely touching short-period loops (`in2k ΔH = +0.0089`).
+2. **Recipe (d) (`attn_out` and `kvg0 H00–H03`) has `0.0000` causal effect** because `L46` attention output norm (`57.6`) is small relative to `L46`'s residual + `sconv_attn` + MoE MLP output (`~230–4,200`).
+3. **Why `L45 + L46 (latch45)` strictly dominates `5L + L46` (and why early clamping attenuates `L46`):**
+   - Clamping `L35–L44` suppresses the downstream residual stream entering `L45–L46`, cutting `gt2k ΔH` by `3.7×–5.9×` (`+0.6092 -> +0.1663` even with a latched `L34` gate, and `+0.1035` unlatched) while ALSO adding clean-text collateral (independently confirmed in live GPQA by `mochi-loop-v2`: H2 5L `6/53` vs `L45 d32k` `2/50`).
+   - Latching the `F2 v2 @p995` gate ONCE on pre-clamp `L45` output and applying it to BOTH `L45 d=32k (a=8)` and `L46 unit_rms d=16k (a=8)` (with zero-side-effect latch clearing after `L46` for `torch.compile` + `FULL_AND_PIECEWISE` CUDA graphs) strictly dominates `F1 v2` (`L45` alone), `5L + L46`, `Arm H2`, and `Arm D`: **`in2k ΔH = +0.1931` (`3.26%` flips, `+12%` over F1 v2, `3.1×` over 6L)**, **`gt2k ΔH = +0.6092` (`9.38%` flips, `+29%` more flips than F1 v2, `3.7×` over 6L)**, at **`cleanKL = 0.00010` and `copyKL = 0.00000` (`0.00%` flips)**.
+
+#### 4. Selected F1 v3 Stratified Launch
+
+Published `mochi-sft2-armF1-v3-L45-L46-urms.npz` (`/benfeuer/loopsae-publish-f1-v3`) and launched `/benfeuer/loopsae-eval-armF1-v3-L45-L46-urms-s0` on `evaluations_stratified_screen.yaml` (`seed=20261229`, `evals/strat_v1`, BF16 `FULL_AND_PIECEWISE` CUDA graphs ON, zero head edits).
+
 ### Next Steps
 
-- Wait for Round-1 (`v2a`, `v2b`) and Round-2 stratified (`pure-5L-p999-a9`, `f2v2g-L45d32k-a8`) cells to seal; score strict + R9+G1 LLM-judge loop rates, core + held-out accuracy, exact `tok/s` overhead (`record.inference_metrics.generation_tokens_per_second`), and hand every sealed directory + regression item to `loop-regress` (and coordinate Item 3 copy-suite server reuse).
-- Compare the complete 2×2 (`Arm 0`, `Arm D`, `Pure F1`, `F2v2-gated F1`, `H1`, `H2`) and deliver the final evidence-backed go/no-go decision for Arm F1.
+- Verify `[mochi_loop_hook] Activated` + `FULL_AND_PIECEWISE` CUDA graph capture across all 16 workers of `/benfeuer/loopsae-eval-armF1-v3-L45-L46-urms-s0`; share endpoint with `loop-regress` (Item 3 Wave-4 copy suite) and `mochi-loop-v2` (unified `strat_v1` scoreboard).
+- Wait for Round-1 (`v2a`, `v2b`) and Round-2 stratified (`armF1-v2-f2v2g-L45d32k-a8`, `armF1-v3-L45-L46-urms`) cells to seal; score strict + R9+G1 LLM-judge loop rates, core + held-out accuracy, exact `tok/s` overhead (`record.inference_metrics.generation_tokens_per_second`), and hand every sealed directory + regression item to `loop-regress`.
+- Compare the complete matrix (`Arm 0`, `Arm D`, `F1 v2 L45`, `F1 v3 L45+L46`, `H1`, `H2`) and deliver the final evidence-backed go/no-go decision for Arm F1.

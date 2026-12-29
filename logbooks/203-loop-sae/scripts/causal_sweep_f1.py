@@ -56,8 +56,12 @@ class HookController:
         self.device = device
         self.mode: str = "none"  # "none" | "f1" | "armD"
         self.f1_cfg: dict[int, dict[str, Any]] = {}
+        self.f1_attn_cfg: dict[int, dict[str, Any]] = {}
+        self.f1_kvg0_cfg: dict[int, dict[str, Any]] = {}
         self.f2_cfg: dict[int, dict[str, Any]] = {}
         self.static_cfg: dict[int, torch.Tensor] = {}
+        self.latch_cfg: dict[str, Any] | None = None
+        self._latched_gp: torch.Tensor | None = None
         self._last_layer_in: dict[int, torch.Tensor] = {}
         self.clamp_mode: str = "hard"
         self.armd_scales: dict[int, torch.Tensor] = {}
@@ -70,20 +74,67 @@ class HookController:
                 vec[0, 0, h_idx, 0] = sc
             self.armd_scales[L] = vec
 
-        # Register hooks on layers 34..46 for static head scaling, F2 probe gating, and F1 SAE clamping
+        # Register hooks on layers 34..46 for static head scaling, F2 probe gating, and F1 SAE clamping (resid + attn + kvg0)
         for L in range(34, 47):
             self._reg_layer_pre_hook(L, layers[L])
             self._reg_attn_pre_hook(L, layers[L], n_heads)
+            self._reg_attn_post_hook(L, layers[L])
             self._reg_f1_hook(L, layers[L])
+
+    def _apply_sae(self, x_t: torch.Tensor, cfg: dict[str, Any], gate_x: torch.Tensor | None = None) -> torch.Tensor:
+        x_f = x_t.float()
+        if cfg.get("unit_rms", False):
+            rms = (x_f.pow(2).mean(dim=-1, keepdim=True) + 1e-6).sqrt()
+            x_in = x_f / rms
+        else:
+            rms = None
+            x_in = x_f
+        z_pre = F.linear(x_in - cfg["b_dec"], cfg["w_enc"], cfg["b_enc"])
+        if self.clamp_mode == "excess":
+            z = F.relu(z_pre - cfg["thresh"])
+        else:
+            z = torch.where(z_pre > cfg["thresh"], z_pre, torch.zeros_like(z_pre))
+        if cfg.get("use_latched_gate", False) and self._latched_gp is not None:
+            z = z * self._latched_gp
+        elif "gate_w" in cfg:
+            gx = gate_x if gate_x is not None else x_f
+            gp = torch.sigmoid(F.linear(gx.float(), cfg["gate_w"], cfg["gate_b"]) * cfg["gate_sharp"])
+            z = z * gp
+        delta = F.linear(z * cfg["alpha"], cfg["w_dec"])
+        if rms is not None:
+            delta = delta * rms
+        norm_cap = float(cfg.get("norm_cap", 0.0))
+        if norm_cap > 0.0:
+            ok = x_f.norm(dim=-1, keepdim=True) <= norm_cap
+            delta = torch.where(ok, delta, torch.zeros_like(delta))
+        return x_t - delta.to(x_t.dtype)
 
     def _reg_layer_pre_hook(self, layer_idx: int, layer: torch.nn.Module) -> None:
         ctrl = self
 
         def pre_hook(_module, args, kwargs):
-            if ctrl.mode != "f1" or layer_idx not in ctrl.f2_cfg:
+            if ctrl.mode != "f1":
+                return None
+            is_latch_in = (
+                ctrl.latch_cfg is not None
+                and ctrl.latch_cfg["layer"] == layer_idx
+                and ctrl.latch_cfg["on_input"]
+            )
+            need = (
+                is_latch_in
+                or (layer_idx in ctrl.f2_cfg)
+                or ((layer_idx in ctrl.f1_cfg) and bool(ctrl.f1_cfg[layer_idx].get("gate_on_input", False)))
+                or ((layer_idx in ctrl.f1_attn_cfg) and ("gate_w" in ctrl.f1_attn_cfg[layer_idx]))
+                or ((layer_idx in ctrl.f1_kvg0_cfg) and ("gate_w" in ctrl.f1_kvg0_cfg[layer_idx]))
+            )
+            if not need:
                 return None
             h = args[0] if len(args) > 0 else kwargs.get("hidden_states")
             if h is not None:
+                if is_latch_in:
+                    lc = ctrl.latch_cfg
+                    assert lc is not None
+                    ctrl._latched_gp = torch.sigmoid(F.linear(h.float(), lc["w"], lc["b"]) * lc["sharp"])
                 ctrl._last_layer_in[layer_idx] = h
             return None
 
@@ -106,47 +157,67 @@ class HookController:
                 return inputs
             has_st = layer_idx in ctrl.static_cfg
             has_f2 = layer_idx in ctrl.f2_cfg
-            if not has_st and not has_f2:
+            has_kv = layer_idx in ctrl.f1_kvg0_cfg
+            if not has_st and not has_f2 and not has_kv:
                 return inputs
 
             x = inputs[0]  # [S, B, H * Dh]
-            s_len, b_sz, hdim = x.shape
-            dh = hdim // n_heads
-            eff_scale: torch.Tensor = ctrl.static_cfg[layer_idx] if has_st else torch.ones(
-                (1, 1, n_heads, 1), dtype=torch.float32, device=x.device
-            )
-            if has_f2:
-                f2 = ctrl.f2_cfg[layer_idx]
-                h_in = ctrl._last_layer_in.pop(layer_idx)
-                logit = F.linear(h_in.float(), f2["w"], f2["b"])  # [S, B, 1]
-                gp = torch.sigmoid(logit * f2["sharp"]).unsqueeze(-1)  # [S, B, 1, 1]
-                eff_scale = eff_scale + gp * f2["delta"]  # [S, B, H, 1]
-            x_scaled = (x.view(s_len, b_sz, n_heads, dh) * eff_scale.to(x.dtype)).reshape(s_len, b_sz, hdim)
-            return (x_scaled, *inputs[1:])
+            if has_st or has_f2:
+                s_len, b_sz, hdim = x.shape
+                dh = hdim // n_heads
+                eff_scale: torch.Tensor = ctrl.static_cfg[layer_idx] if has_st else torch.ones(
+                    (1, 1, n_heads, 1), dtype=torch.float32, device=x.device
+                )
+                if has_f2:
+                    f2 = ctrl.f2_cfg[layer_idx]
+                    h_in = ctrl._last_layer_in[layer_idx]
+                    logit = F.linear(h_in.float(), f2["w"], f2["b"])  # [S, B, 1]
+                    gp = torch.sigmoid(logit * f2["sharp"]).unsqueeze(-1)  # [S, B, 1, 1]
+                    eff_scale = eff_scale + gp * f2["delta"]  # [S, B, H, 1]
+                x = (x.view(s_len, b_sz, n_heads, dh) * eff_scale.to(x.dtype)).reshape(s_len, b_sz, hdim)
+            if has_kv:
+                kv_cfg = ctrl.f1_kvg0_cfg[layer_idx]
+                kv_dim = kv_cfg["b_dec"].shape[0]
+                gx = ctrl._last_layer_in.get(layer_idx) if "gate_w" in kv_cfg else None
+                kv_new = ctrl._apply_sae(x[..., :kv_dim], kv_cfg, gate_x=gx)
+                x = torch.cat([kv_new, x[..., kv_dim:]], dim=-1)
+            return (x, *inputs[1:])
 
         layer.self_attention.linear_proj.register_forward_pre_hook(pre_hook)
+
+    def _reg_attn_post_hook(self, layer_idx: int, layer: torch.nn.Module) -> None:
+        ctrl = self
+
+        def post_hook(_module, _inputs, outputs):
+            if ctrl.mode != "f1" or layer_idx not in ctrl.f1_attn_cfg:
+                return outputs
+            cfg = ctrl.f1_attn_cfg[layer_idx]
+            is_tup = isinstance(outputs, tuple)
+            y = outputs[0] if is_tup else outputs
+            gx = ctrl._last_layer_in.get(layer_idx) if "gate_w" in cfg else None
+            y_new = ctrl._apply_sae(y, cfg, gate_x=gx)
+            return (y_new, *outputs[1:]) if is_tup else y_new
+
+        layer.self_attention.linear_proj.register_forward_hook(post_hook)
 
     def _reg_f1_hook(self, layer_idx: int, layer: torch.nn.Module) -> None:
         ctrl = self
 
         def hook(_module, _inputs, outputs):
-            if ctrl.mode != "f1" or layer_idx not in ctrl.f1_cfg:
+            if ctrl.mode != "f1":
                 return outputs
-            cfg = ctrl.f1_cfg[layer_idx]
             is_tup = isinstance(outputs, tuple)
             hidden = outputs[0] if is_tup else outputs  # [S, B, D]
-            x_f = hidden.float()
-            x_c = x_f - cfg["b_dec"]
-            z_pre = F.linear(x_c, cfg["w_enc"], cfg["b_enc"])
-            if ctrl.clamp_mode == "excess":
-                z = F.relu(z_pre - cfg["thresh"])
-            else:
-                z = torch.where(z_pre > cfg["thresh"], z_pre, torch.zeros_like(z_pre))
-            if "gate_w" in cfg:
-                gp = torch.sigmoid(F.linear(x_f, cfg["gate_w"], cfg["gate_b"]) * cfg["gate_sharp"])
-                z = z * gp
-            delta = F.linear(z * cfg["alpha"], cfg["w_dec"]).to(hidden.dtype)
-            new_h = hidden - delta
+            if ctrl.latch_cfg is not None and ctrl.latch_cfg["layer"] == layer_idx and (not ctrl.latch_cfg["on_input"]):
+                lc = ctrl.latch_cfg
+                ctrl._latched_gp = torch.sigmoid(F.linear(hidden.float(), lc["w"], lc["b"]) * lc["sharp"])
+            if layer_idx not in ctrl.f1_cfg:
+                ctrl._last_layer_in.pop(layer_idx, None)
+                return outputs
+            cfg = ctrl.f1_cfg[layer_idx]
+            gx = ctrl._last_layer_in.get(layer_idx) if cfg.get("gate_on_input", False) else None
+            new_h = ctrl._apply_sae(hidden, cfg, gate_x=gx)
+            ctrl._last_layer_in.pop(layer_idx, None)
             return (new_h, *outputs[1:]) if is_tup else new_h
 
         layer.register_forward_hook(hook)
@@ -154,25 +225,45 @@ class HookController:
     def set_none(self) -> None:
         self.mode = "none"
         self.f1_cfg = {}
+        self.f1_attn_cfg = {}
+        self.f1_kvg0_cfg = {}
         self.f2_cfg = {}
         self.static_cfg = {}
+        self.latch_cfg = None
+        self._latched_gp = None
         self._last_layer_in.clear()
 
     def set_armd(self) -> None:
         self.mode = "armD"
         self.f1_cfg = {}
+        self.f1_attn_cfg = {}
+        self.f1_kvg0_cfg = {}
         self.f2_cfg = {}
         self.static_cfg = {}
+        self.latch_cfg = None
+        self._latched_gp = None
         self._last_layer_in.clear()
 
     def load_f1_npz(self, npz_path: Path, alpha_mult: float = 1.0, clamp_mode_override: str | None = None) -> None:
         self.f1_cfg = {}
+        self.f1_attn_cfg = {}
+        self.f1_kvg0_cfg = {}
         self.f2_cfg = {}
         self.static_cfg = {}
+        self.latch_cfg = None
+        self._latched_gp = None
         self._last_layer_in.clear()
         with np.load(npz_path, allow_pickle=False) as d:
             spec = json.loads(str(d["spec_json"].item()))
             self.clamp_mode = clamp_mode_override or str(spec.get("f1_clamp_mode", "hard"))
+            if spec.get("f1_latch_layer") is not None:
+                self.latch_cfg = {
+                    "layer": int(spec["f1_latch_layer"]),
+                    "on_input": bool(spec.get("f1_latch_on_input", True)),
+                    "w": torch.as_tensor(d["f1_latch_w"], dtype=torch.float32, device=self.device),
+                    "b": torch.as_tensor(d["f1_latch_b"], dtype=torch.float32, device=self.device),
+                    "sharp": torch.as_tensor(d["f1_latch_sharpness"], dtype=torch.float32, device=self.device),
+                }
             for L in spec.get("static_layers", []):
                 L = int(L)
                 sc = torch.as_tensor(d[f"static_L{L}_scale"], dtype=torch.float32, device=self.device)
@@ -186,9 +277,9 @@ class HookController:
                     "sharp": torch.as_tensor(d[pfx + "sharpness"], dtype=torch.float32, device=self.device),
                     "delta": torch.as_tensor(d[pfx + "delta_scale"], dtype=torch.float32, device=self.device).view(1, 1, -1, 1),
                 }
-            for L in spec.get("f1_layers", []):
-                L = int(L)
-                pfx = f"f1_L{L}_"
+
+            def _load_sae_dict(tag: str, L: int) -> dict[str, Any]:
+                pfx = f"{tag}_L{L}_"
                 cfg: dict[str, Any] = {
                     "w_enc": torch.as_tensor(d[pfx + "w_enc"], dtype=torch.float32, device=self.device),
                     "b_enc": torch.as_tensor(d[pfx + "b_enc"], dtype=torch.float32, device=self.device),
@@ -196,12 +287,25 @@ class HookController:
                     "b_dec": torch.as_tensor(d[pfx + "b_dec"], dtype=torch.float32, device=self.device),
                     "thresh": torch.as_tensor(d[pfx + "thresh"], dtype=torch.float32, device=self.device),
                     "alpha": torch.as_tensor(d[pfx + "alpha"] * alpha_mult, dtype=torch.float32, device=self.device),
+                    "unit_rms": bool(int(d[pfx + "unit_rms"].item())) if (pfx + "unit_rms") in d else False,
+                    "norm_cap": float(d[pfx + "norm_cap"].item()) if (pfx + "norm_cap") in d else 0.0,
+                    "use_latched_gate": bool(int(d[pfx + "use_latched_gate"].item())) if (pfx + "use_latched_gate") in d else False,
                 }
                 if (pfx + "gate_w") in d:
                     cfg["gate_w"] = torch.as_tensor(d[pfx + "gate_w"], dtype=torch.float32, device=self.device)
                     cfg["gate_b"] = torch.as_tensor(d[pfx + "gate_b"], dtype=torch.float32, device=self.device)
                     cfg["gate_sharp"] = torch.as_tensor(d[pfx + "gate_sharpness"], dtype=torch.float32, device=self.device)
-                self.f1_cfg[L] = cfg
+                    cfg["gate_on_input"] = (
+                        bool(int(d[pfx + "gate_on_input"].item())) if (pfx + "gate_on_input") in d else False
+                    )
+                return cfg
+
+            for L in spec.get("f1_layers", []):
+                self.f1_cfg[int(L)] = _load_sae_dict("f1", int(L))
+            for L in spec.get("f1_attn_layers", []):
+                self.f1_attn_cfg[int(L)] = _load_sae_dict("f1_attn", int(L))
+            for L in spec.get("f1_kvg0_layers", []):
+                self.f1_kvg0_cfg[int(L)] = _load_sae_dict("f1_kvg0", int(L))
         self.mode = "f1"
 
 

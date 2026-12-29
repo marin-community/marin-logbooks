@@ -1,0 +1,34 @@
+{
+  "arm0": {
+    "genomeqa": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-genomeqa",
+    "arc-agi-2": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-arc-agi-2",
+    "ifbench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-ifbench",
+    "gpqa-diamond": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-gpqa-diamond",
+    "livecodebench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-arm0-heldout-s0-r2-livecodebench",
+    "pdbthink": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-arm0-heldout-s0-r2-pdbthink"
+  },
+  "armD": {
+    "genomeqa": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-genomeqa",
+    "arc-agi-2": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-arc-agi-2",
+    "ifbench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-ifbench",
+    "gpqa-diamond": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-gpqa-diamond",
+    "livecodebench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-armD-heldout-s0-r2-livecodebench",
+    "pdbthink": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1/loopv2-armD-heldout-s0-r2-pdbthink"
+  },
+  "armF1-v2a-5L-p999-a6": {
+    "genomeqa": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-5L-p999-a6-s0-genomeqa",
+    "arc-agi-2": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-5L-p999-a6-s0-arc-agi-2",
+    "ifbench": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-5L-p999-a6-s0-ifbench",
+    "gpqa-diamond": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-5L-p999-a6-s0-gpqa-diamond",
+    "livecodebench": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-5L-p999-a6-s0-livecodebench",
+    "pdbthink": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-5L-p999-a6-s0-pdbthink"
+  },
+  "armF1-v2b-L45-f2g-a5": {
+    "genomeqa": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-L45-f2g-a5-s0-genomeqa",
+    "arc-agi-2": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-L45-f2g-a5-s0-arc-agi-2",
+    "ifbench": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-L45-f2g-a5-s0-ifbench",
+    "gpqa-diamond": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-L45-f2g-a5-s0-gpqa-diamond",
+    "livecodebench": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-L45-f2g-a5-s0-livecodebench",
+    "pdbthink": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1/loopsae-armF1-jrelu-L45-f2g-a5-s0-pdbthink"
+  }
+}

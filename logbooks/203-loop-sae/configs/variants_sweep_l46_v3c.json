@@ -1,0 +1,30 @@
+[
+  {
+    "name": "F1v3_L45_L46_latch45_a88",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3c/f1v3-L45-L46-latch45-a88.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "F1v3_6L_latch34_a688",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3c/f1v3-6L-latch34-a688.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "F1v3_6L_latch34_a388",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3c/f1v3-6L-latch34-a388.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "F1v3_6L_latch34_a366",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3c/f1v3-6L-latch34-a366.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  }
+]

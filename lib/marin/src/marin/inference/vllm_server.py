@@ -1417,7 +1417,7 @@ def _maybe_stage_mochi_loop_hook(extra_cli_args: list[str], dest_dir: str) -> st
         if arg.startswith("--served-model-name="):
             served_name = arg.split("=", 1)[1]
             break
-    hook_prefixes = ("mochi-sft2-armF1", "mochi-sft2-armF2", "mochi-hook-", "mochi-rl200-hook-")
+    hook_prefixes = ("mochi-sft2-armF1", "mochi-sft2-armF2", "mochi-sft2-armH", "mochi-hook-", "mochi-rl200-hook-")
     if not served_name or not any(served_name.startswith(p) for p in hook_prefixes):
         return None
     import rigging.filesystem.factory as fs_factory

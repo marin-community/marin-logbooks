@@ -1,0 +1,97 @@
+[
+  {
+    "name": "ArmD_static",
+    "type": "armD"
+  },
+  {
+    "name": "F1_v2_L45d32k_f2v2g_a8",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armF1-v2-f2v2g-L45d32k-a8.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "ArmH2_5L_plus_heads",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armH2-armC-f2v2-jrelu.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "L46_b_unitrms_d16k_a4",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/l46-b16k-f2g.npz",
+    "alpha_mult": 4.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "L46_b_unitrms_d16k_a8",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/l46-b16k-f2g.npz",
+    "alpha_mult": 8.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "L46_b_unitrms_d32k_a6",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/l46-b32k-f2g.npz",
+    "alpha_mult": 6.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "L46_d_attn_rms_a6",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/l46-d_attn_rms-f2g.npz",
+    "alpha_mult": 6.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "L46_d_attn_rms_a10",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/l46-d_attn_rms-f2g.npz",
+    "alpha_mult": 10.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "L46_d_attn_urms_a6",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/l46-d_attn_urms-f2g.npz",
+    "alpha_mult": 6.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "L46_d_kvg0_urms_a6",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/l46-d_kvg0_urms-f2g.npz",
+    "alpha_mult": 6.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "F1v3_5L_plus_L46_b16k",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/f1v3-5L-plus-l46-b16k.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "F1v3_5L_plus_L46_b32k",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/f1v3-5L-plus-l46-b32k.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "F1v3_5L_plus_L46_d_attn",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/f1v3-5L-plus-l46-d-attn.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  },
+  {
+    "name": "F1v3_5L_plus_L46_b_and_d",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_l46_v3/f1v3-5L-plus-l46-b-and-d.npz",
+    "alpha_mult": 1.0,
+    "clamp_mode": "hard"
+  }
+]

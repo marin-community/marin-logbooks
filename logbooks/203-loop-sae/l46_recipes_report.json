@@ -1,0 +1,1334 @@
+{
+  "total_elapsed_sec": 1264.9,
+  "outlier_summary": {
+    "norm_percentiles": {
+      "p10": 149.99,
+      "p25": 188.95,
+      "p50": 271.43,
+      "p75": 2794.49,
+      "p90": 3789.31,
+      "p95": 3975.24,
+      "p98": 4138.19,
+      "p99": 4212.64,
+      "p995": 4262.01,
+      "p999": 4338.56,
+      "max": 4467.83
+    },
+    "auto_massive_channels_count": 18,
+    "auto_massive_channels": [
+      3003,
+      4284,
+      275,
+      1788,
+      4901,
+      3122,
+      4233,
+      1320,
+      5251,
+      1460,
+      5692,
+      1450,
+      159,
+      3223,
+      5545,
+      3993,
+      5562,
+      2223
+    ],
+    "norm_percentiles_after_excise": {
+      "p50": 227.94,
+      "p95": 3494.68,
+      "p99": 3774.55,
+      "p995": 3850.6,
+      "max": 4099.35
+    }
+  },
+  "recipes": [
+    {
+      "recipe": "recipe_a_exclude_outliers_d16k",
+      "mode": "exclude_outliers",
+      "d_sae": 16384,
+      "input_mode": "raw",
+      "norm_cap": 4238.45,
+      "n_excised_channels": 0,
+      "n_train_tokens": 388575,
+      "val_mean_l0": 75.37,
+      "val_dead_feature_frac": 0.6691,
+      "val_rel_mse": 0.11669,
+      "val_r2": 0.9954,
+      "val_cos": 0.9376,
+      "n_selected": 2,
+      "best_va_auc": 0.7666,
+      "best_gt2k_auc": 0.7868,
+      "top5_mean_copy_fpr_p99": 0.0104,
+      "slice_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/sae_l46_recipes/L46_recipe_a_exclude_outliers_d16k_top2_slice.npz",
+      "elapsed_sec": 211.8,
+      "selected_top10": [
+        {
+          "feature": 11782,
+          "cohen_d_tr": 0.611,
+          "tr_rec_p99": 0.0905,
+          "tr_rec_2k_p99": 0.0707,
+          "va_auc": 0.6839,
+          "va_pre_auc": 0.6001,
+          "va_gt2k_auc": 0.7186,
+          "at_p99": {
+            "prec": 0.5019,
+            "rec": 0.097,
+            "f1": 0.1626,
+            "fpr": 0.0181
+          },
+          "at_p995": {
+            "prec": 0.4921,
+            "rec": 0.0515,
+            "f1": 0.0933,
+            "fpr": 0.01
+          },
+          "at_p999": {
+            "prec": 0.239,
+            "rec": 0.0043,
+            "f1": 0.0084,
+            "fpr": 0.0026
+          },
+          "va_clean_fpr_p99": 0.0188,
+          "va_copy_fpr_p99": 0.0139,
+          "tr_copy_fpr_p99": 0.0031,
+          "lead_curve_p99": {
+            "pre_far": 0.0254,
+            "pre_256": 0.0532,
+            "pre_128": 0.0481,
+            "pre_64": 0.0517,
+            "onset_1st": 0.1154,
+            "in_loop": 0.0901
+          },
+          "thresh_learned_raw": 3.31324,
+          "thresh_p99_raw": 12.77798,
+          "thresh_p995_raw": 14.92672,
+          "thresh_p999_raw": 20.18404
+        },
+        {
+          "feature": 1904,
+          "cohen_d_tr": 0.34,
+          "tr_rec_p99": 0.0583,
+          "tr_rec_2k_p99": 0.0829,
+          "va_auc": 0.7666,
+          "va_pre_auc": 0.6791,
+          "va_gt2k_auc": 0.7868,
+          "at_p99": {
+            "prec": 0.5979,
+            "rec": 0.0778,
+            "f1": 0.1376,
+            "fpr": 0.0099
+          },
+          "at_p995": {
+            "prec": 0.6399,
+            "rec": 0.0464,
+            "f1": 0.0866,
+            "fpr": 0.0049
+          },
+          "at_p999": {
+            "prec": 0.7526,
+            "rec": 0.0156,
+            "f1": 0.0305,
+            "fpr": 0.001
+          },
+          "va_clean_fpr_p99": 0.0103,
+          "va_copy_fpr_p99": 0.007,
+          "tr_copy_fpr_p99": 0.0059,
+          "lead_curve_p99": {
+            "pre_far": 0.0209,
+            "pre_256": 0.0511,
+            "pre_128": 0.0443,
+            "pre_64": 0.053,
+            "onset_1st": 0.1036,
+            "in_loop": 0.068
+          },
+          "thresh_learned_raw": 3.29914,
+          "thresh_p99_raw": 3.96117,
+          "thresh_p995_raw": 4.61321,
+          "thresh_p999_raw": 6.03604
+        }
+      ]
+    },
+    {
+      "recipe": "recipe_b_unit_rms_d16k",
+      "mode": "unit_rms",
+      "d_sae": 16384,
+      "input_mode": "unit_rms",
+      "norm_cap": null,
+      "n_excised_channels": 0,
+      "n_train_tokens": 390731,
+      "val_mean_l0": 68.22,
+      "val_dead_feature_frac": 0.0198,
+      "val_rel_mse": 0.06222,
+      "val_r2": 0.8502,
+      "val_cos": 0.9678,
+      "n_selected": 24,
+      "best_va_auc": 0.8502,
+      "best_gt2k_auc": 0.8824,
+      "top5_mean_copy_fpr_p99": 0.0039,
+      "slice_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/sae_l46_recipes/L46_recipe_b_unit_rms_d16k_top24_slice.npz",
+      "elapsed_sec": 206.2,
+      "selected_top10": [
+        {
+          "feature": 13964,
+          "cohen_d_tr": 0.857,
+          "tr_rec_p99": 0.1909,
+          "tr_rec_2k_p99": 0.3176,
+          "va_auc": 0.8502,
+          "va_pre_auc": 0.7346,
+          "va_gt2k_auc": 0.8824,
+          "at_p99": {
+            "prec": 0.9807,
+            "rec": 0.3184,
+            "f1": 0.4808,
+            "fpr": 0.0012
+          },
+          "at_p995": {
+            "prec": 0.9891,
+            "rec": 0.2234,
+            "f1": 0.3645,
+            "fpr": 0.0005
+          },
+          "at_p999": {
+            "prec": 0.9928,
+            "rec": 0.0944,
+            "f1": 0.1725,
+            "fpr": 0.0001
+          },
+          "va_clean_fpr_p99": 0.0003,
+          "va_copy_fpr_p99": 0.0065,
+          "tr_copy_fpr_p99": 0.01,
+          "lead_curve_p99": {
+            "pre_far": 0.0588,
+            "pre_256": 0.155,
+            "pre_128": 0.158,
+            "pre_64": 0.1677,
+            "onset_1st": 0.3305,
+            "in_loop": 0.3139
+          },
+          "thresh_learned_raw": 0.76329,
+          "thresh_p99_raw": 3.80984,
+          "thresh_p995_raw": 5.0592,
+          "thresh_p999_raw": 7.31098
+        },
+        {
+          "feature": 5887,
+          "cohen_d_tr": 0.542,
+          "tr_rec_p99": 0.1833,
+          "tr_rec_2k_p99": 0.2649,
+          "va_auc": 0.696,
+          "va_pre_auc": 0.5811,
+          "va_gt2k_auc": 0.7316,
+          "at_p99": {
+            "prec": 0.951,
+            "rec": 0.3028,
+            "f1": 0.4593,
+            "fpr": 0.0029
+          },
+          "at_p995": {
+            "prec": 0.9876,
+            "rec": 0.2334,
+            "f1": 0.3775,
+            "fpr": 0.0006
+          },
+          "at_p999": {
+            "prec": 0.9978,
+            "rec": 0.0969,
+            "f1": 0.1767,
+            "fpr": 0.0
+          },
+          "va_clean_fpr_p99": 0.0023,
+          "va_copy_fpr_p99": 0.0068,
+          "tr_copy_fpr_p99": 0.01,
+          "lead_curve_p99": {
+            "pre_far": 0.0494,
+            "pre_256": 0.1348,
+            "pre_128": 0.14,
+            "pre_64": 0.1376,
+            "onset_1st": 0.3125,
+            "in_loop": 0.2991
+          },
+          "thresh_learned_raw": 0.68746,
+          "thresh_p99_raw": 0.85279,
+          "thresh_p995_raw": 1.71744,
+          "thresh_p999_raw": 4.03198
+        },
+        {
+          "feature": 917,
+          "cohen_d_tr": 0.418,
+          "tr_rec_p99": 0.1334,
+          "tr_rec_2k_p99": 0.2655,
+          "va_auc": 0.6432,
+          "va_pre_auc": 0.5308,
+          "va_gt2k_auc": 0.7776,
+          "at_p99": {
+            "prec": 0.9542,
+            "rec": 0.3438,
+            "f1": 0.5055,
+            "fpr": 0.0031
+          },
+          "at_p995": {
+            "prec": 0.9542,
+            "rec": 0.3438,
+            "f1": 0.5055,
+            "fpr": 0.0031
+          },
+          "at_p999": {
+            "prec": 0.9877,
+            "rec": 0.3039,
+            "f1": 0.4648,
+            "fpr": 0.0007
+          },
+          "va_clean_fpr_p99": 0.0034,
+          "va_copy_fpr_p99": 0.0012,
+          "tr_copy_fpr_p99": 0.001,
+          "lead_curve_p99": {
+            "pre_far": 0.0663,
+            "pre_256": 0.1452,
+            "pre_128": 0.146,
+            "pre_64": 0.1525,
+            "onset_1st": 0.3056,
+            "in_loop": 0.3582
+          },
+          "thresh_learned_raw": 0.67927,
+          "thresh_p99_raw": 0.67927,
+          "thresh_p995_raw": 0.67927,
+          "thresh_p999_raw": 1.01482
+        },
+        {
+          "feature": 1297,
+          "cohen_d_tr": 0.409,
+          "tr_rec_p99": 0.1142,
+          "tr_rec_2k_p99": 0.1611,
+          "va_auc": 0.295,
+          "va_pre_auc": 0.3785,
+          "va_gt2k_auc": 0.3085,
+          "at_p99": {
+            "prec": 0.4253,
+            "rec": 0.0093,
+            "f1": 0.0181,
+            "fpr": 0.0024
+          },
+          "at_p995": {
+            "prec": 0.4489,
+            "rec": 0.0088,
+            "f1": 0.0173,
+            "fpr": 0.002
+          },
+          "at_p999": {
+            "prec": 0.8728,
+            "rec": 0.0054,
+            "f1": 0.0107,
+            "fpr": 0.0001
+          },
+          "va_clean_fpr_p99": 0.0021,
+          "va_copy_fpr_p99": 0.0037,
+          "tr_copy_fpr_p99": 0.0054,
+          "lead_curve_p99": {
+            "pre_far": 0.0092,
+            "pre_256": 0.0101,
+            "pre_128": 0.0144,
+            "pre_64": 0.0124,
+            "onset_1st": 0.0046,
+            "in_loop": 0.011
+          },
+          "thresh_learned_raw": 0.70338,
+          "thresh_p99_raw": 0.70338,
+          "thresh_p995_raw": 0.73016,
+          "thresh_p999_raw": 1.29839
+        },
+        {
+          "feature": 4287,
+          "cohen_d_tr": 0.368,
+          "tr_rec_p99": 0.0999,
+          "tr_rec_2k_p99": 0.2007,
+          "va_auc": 0.8103,
+          "va_pre_auc": 0.7286,
+          "va_gt2k_auc": 0.8463,
+          "at_p99": {
+            "prec": 0.9749,
+            "rec": 0.2643,
+            "f1": 0.4158,
+            "fpr": 0.0013
+          },
+          "at_p995": {
+            "prec": 0.9749,
+            "rec": 0.2643,
+            "f1": 0.4158,
+            "fpr": 0.0013
+          },
+          "at_p999": {
+            "prec": 0.9924,
+            "rec": 0.2144,
+            "f1": 0.3527,
+            "fpr": 0.0003
+          },
+          "va_clean_fpr_p99": 0.0013,
+          "va_copy_fpr_p99": 0.0012,
+          "tr_copy_fpr_p99": 0.0026,
+          "lead_curve_p99": {
+            "pre_far": 0.0327,
+            "pre_256": 0.1146,
+            "pre_128": 0.1144,
+            "pre_64": 0.1298,
+            "onset_1st": 0.3171,
+            "in_loop": 0.2444
+          },
+          "thresh_learned_raw": 0.69509,
+          "thresh_p99_raw": 0.69509,
+          "thresh_p995_raw": 0.69509,
+          "thresh_p999_raw": 1.13179
+        },
+        {
+          "feature": 2307,
+          "cohen_d_tr": 0.372,
+          "tr_rec_p99": 0.0961,
+          "tr_rec_2k_p99": 0.2131,
+          "va_auc": 0.6486,
+          "va_pre_auc": 0.5887,
+          "va_gt2k_auc": 0.7502,
+          "at_p99": {
+            "prec": 0.7916,
+            "rec": 0.17,
+            "f1": 0.2799,
+            "fpr": 0.0084
+          },
+          "at_p995": {
+            "prec": 0.8273,
+            "rec": 0.1502,
+            "f1": 0.2543,
+            "fpr": 0.0059
+          },
+          "at_p999": {
+            "prec": 0.9275,
+            "rec": 0.0673,
+            "f1": 0.1256,
+            "fpr": 0.001
+          },
+          "va_clean_fpr_p99": 0.009,
+          "va_copy_fpr_p99": 0.0046,
+          "tr_copy_fpr_p99": 0.0041,
+          "lead_curve_p99": {
+            "pre_far": 0.03,
+            "pre_256": 0.1378,
+            "pre_128": 0.1329,
+            "pre_64": 0.1434,
+            "onset_1st": 0.2649,
+            "in_loop": 0.1344
+          },
+          "thresh_learned_raw": 0.70378,
+          "thresh_p99_raw": 0.70378,
+          "thresh_p995_raw": 0.82349,
+          "thresh_p999_raw": 1.50337
+        },
+        {
+          "feature": 7597,
+          "cohen_d_tr": 0.365,
+          "tr_rec_p99": 0.0839,
+          "tr_rec_2k_p99": 0.1755,
+          "va_auc": 0.8196,
+          "va_pre_auc": 0.7369,
+          "va_gt2k_auc": 0.865,
+          "at_p99": {
+            "prec": 0.966,
+            "rec": 0.1323,
+            "f1": 0.2327,
+            "fpr": 0.0009
+          },
+          "at_p995": {
+            "prec": 0.966,
+            "rec": 0.1323,
+            "f1": 0.2327,
+            "fpr": 0.0009
+          },
+          "at_p999": {
+            "prec": 0.9739,
+            "rec": 0.1176,
+            "f1": 0.2099,
+            "fpr": 0.0006
+          },
+          "va_clean_fpr_p99": 0.0009,
+          "va_copy_fpr_p99": 0.0006,
+          "tr_copy_fpr_p99": 0.0008,
+          "lead_curve_p99": {
+            "pre_far": 0.0278,
+            "pre_256": 0.0612,
+            "pre_128": 0.0549,
+            "pre_64": 0.0653,
+            "onset_1st": 0.0972,
+            "in_loop": 0.1455
+          },
+          "thresh_learned_raw": 0.71179,
+          "thresh_p99_raw": 0.71179,
+          "thresh_p995_raw": 0.71179,
+          "thresh_p999_raw": 0.82958
+        },
+        {
+          "feature": 3975,
+          "cohen_d_tr": 0.289,
+          "tr_rec_p99": 0.0656,
+          "tr_rec_2k_p99": 0.1649,
+          "va_auc": 0.5353,
+          "va_pre_auc": 0.4657,
+          "va_gt2k_auc": 0.6131,
+          "at_p99": {
+            "prec": 0.9421,
+            "rec": 0.1661,
+            "f1": 0.2824,
+            "fpr": 0.0019
+          },
+          "at_p995": {
+            "prec": 0.9421,
+            "rec": 0.1661,
+            "f1": 0.2824,
+            "fpr": 0.0019
+          },
+          "at_p999": {
+            "prec": 0.9563,
+            "rec": 0.1583,
+            "f1": 0.2716,
+            "fpr": 0.0014
+          },
+          "va_clean_fpr_p99": 0.0021,
+          "va_copy_fpr_p99": 0.0008,
+          "tr_copy_fpr_p99": 0.0008,
+          "lead_curve_p99": {
+            "pre_far": 0.0278,
+            "pre_256": 0.0641,
+            "pre_128": 0.0591,
+            "pre_64": 0.0687,
+            "onset_1st": 0.1512,
+            "in_loop": 0.1716
+          },
+          "thresh_learned_raw": 0.66785,
+          "thresh_p99_raw": 0.66785,
+          "thresh_p995_raw": 0.66785,
+          "thresh_p999_raw": 0.73272
+        },
+        {
+          "feature": 13092,
+          "cohen_d_tr": 0.511,
+          "tr_rec_p99": 0.0919,
+          "tr_rec_2k_p99": 0.0605,
+          "va_auc": 0.6609,
+          "va_pre_auc": 0.6424,
+          "va_gt2k_auc": 0.6653,
+          "at_p99": {
+            "prec": 0.6991,
+            "rec": 0.1151,
+            "f1": 0.1976,
+            "fpr": 0.0093
+          },
+          "at_p995": {
+            "prec": 0.7745,
+            "rec": 0.0791,
+            "f1": 0.1435,
+            "fpr": 0.0043
+          },
+          "at_p999": {
+            "prec": 0.8801,
+            "rec": 0.0286,
+            "f1": 0.0555,
+            "fpr": 0.0007
+          },
+          "va_clean_fpr_p99": 0.0104,
+          "va_copy_fpr_p99": 0.0023,
+          "tr_copy_fpr_p99": 0.0043,
+          "lead_curve_p99": {
+            "pre_far": 0.0546,
+            "pre_256": 0.1177,
+            "pre_128": 0.1166,
+            "pre_64": 0.1346,
+            "onset_1st": 0.2207,
+            "in_loop": 0.0754
+          },
+          "thresh_learned_raw": 0.77748,
+          "thresh_p99_raw": 2.08544,
+          "thresh_p995_raw": 2.56148,
+          "thresh_p999_raw": 3.69698
+        },
+        {
+          "feature": 9893,
+          "cohen_d_tr": 0.383,
+          "tr_rec_p99": 0.0972,
+          "tr_rec_2k_p99": 0.0198,
+          "va_auc": 0.626,
+          "va_pre_auc": 0.5199,
+          "va_gt2k_auc": 0.5626,
+          "at_p99": {
+            "prec": 0.9401,
+            "rec": 0.1467,
+            "f1": 0.2538,
+            "fpr": 0.0018
+          },
+          "at_p995": {
+            "prec": 0.9401,
+            "rec": 0.1467,
+            "f1": 0.2538,
+            "fpr": 0.0018
+          },
+          "at_p999": {
+            "prec": 0.9459,
+            "rec": 0.1366,
+            "f1": 0.2387,
+            "fpr": 0.0015
+          },
+          "va_clean_fpr_p99": 0.002,
+          "va_copy_fpr_p99": 0.0005,
+          "tr_copy_fpr_p99": 0.0004,
+          "lead_curve_p99": {
+            "pre_far": 0.0279,
+            "pre_256": 0.0377,
+            "pre_128": 0.0394,
+            "pre_64": 0.0409,
+            "onset_1st": 0.0968,
+            "in_loop": 0.1654
+          },
+          "thresh_learned_raw": 0.71092,
+          "thresh_p99_raw": 0.71092,
+          "thresh_p995_raw": 0.71092,
+          "thresh_p999_raw": 0.78939
+        }
+      ]
+    },
+    {
+      "recipe": "recipe_b_unit_rms_d32k",
+      "mode": "unit_rms",
+      "d_sae": 32768,
+      "input_mode": "unit_rms",
+      "norm_cap": null,
+      "n_excised_channels": 0,
+      "n_train_tokens": 390731,
+      "val_mean_l0": 68.34,
+      "val_dead_feature_frac": 0.0563,
+      "val_rel_mse": 0.06089,
+      "val_r2": 0.8534,
+      "val_cos": 0.9685,
+      "n_selected": 20,
+      "best_va_auc": 0.8401,
+      "best_gt2k_auc": 0.8725,
+      "top5_mean_copy_fpr_p99": 0.0034,
+      "slice_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/sae_l46_recipes/L46_recipe_b_unit_rms_d32k_top20_slice.npz",
+      "elapsed_sec": 402.6,
+      "selected_top10": [
+        {
+          "feature": 22045,
+          "cohen_d_tr": 0.547,
+          "tr_rec_p99": 0.1844,
+          "tr_rec_2k_p99": 0.2699,
+          "va_auc": 0.6493,
+          "va_pre_auc": 0.5458,
+          "va_gt2k_auc": 0.7018,
+          "at_p99": {
+            "prec": 0.9532,
+            "rec": 0.2969,
+            "f1": 0.4528,
+            "fpr": 0.0027
+          },
+          "at_p995": {
+            "prec": 0.9881,
+            "rec": 0.2058,
+            "f1": 0.3407,
+            "fpr": 0.0005
+          },
+          "at_p999": {
+            "prec": 0.9972,
+            "rec": 0.0643,
+            "f1": 0.1208,
+            "fpr": 0.0
+          },
+          "va_clean_fpr_p99": 0.0022,
+          "va_copy_fpr_p99": 0.0064,
+          "tr_copy_fpr_p99": 0.01,
+          "lead_curve_p99": {
+            "pre_far": 0.0508,
+            "pre_256": 0.1318,
+            "pre_128": 0.1356,
+            "pre_64": 0.1335,
+            "onset_1st": 0.296,
+            "in_loop": 0.2973
+          },
+          "thresh_learned_raw": 0.66884,
+          "thresh_p99_raw": 0.78811,
+          "thresh_p995_raw": 1.88504,
+          "thresh_p999_raw": 4.08354
+        },
+        {
+          "feature": 1868,
+          "cohen_d_tr": 0.481,
+          "tr_rec_p99": 0.1656,
+          "tr_rec_2k_p99": 0.2851,
+          "va_auc": 0.6788,
+          "va_pre_auc": 0.5736,
+          "va_gt2k_auc": 0.792,
+          "at_p99": {
+            "prec": 0.9633,
+            "rec": 0.34,
+            "f1": 0.5026,
+            "fpr": 0.0024
+          },
+          "at_p995": {
+            "prec": 0.9633,
+            "rec": 0.34,
+            "f1": 0.5026,
+            "fpr": 0.0024
+          },
+          "at_p999": {
+            "prec": 0.9924,
+            "rec": 0.2764,
+            "f1": 0.4323,
+            "fpr": 0.0004
+          },
+          "va_clean_fpr_p99": 0.0027,
+          "va_copy_fpr_p99": 0.0011,
+          "tr_copy_fpr_p99": 0.0011,
+          "lead_curve_p99": {
+            "pre_far": 0.0719,
+            "pre_256": 0.1528,
+            "pre_128": 0.1532,
+            "pre_64": 0.1625,
+            "onset_1st": 0.2877,
+            "in_loop": 0.3596
+          },
+          "thresh_learned_raw": 0.68314,
+          "thresh_p99_raw": 0.68314,
+          "thresh_p995_raw": 0.68314,
+          "thresh_p999_raw": 1.24217
+        },
+        {
+          "feature": 29569,
+          "cohen_d_tr": 0.863,
+          "tr_rec_p99": 0.1702,
+          "tr_rec_2k_p99": 0.2346,
+          "va_auc": 0.8401,
+          "va_pre_auc": 0.7207,
+          "va_gt2k_auc": 0.8531,
+          "at_p99": {
+            "prec": 0.9776,
+            "rec": 0.2298,
+            "f1": 0.3722,
+            "fpr": 0.001
+          },
+          "at_p995": {
+            "prec": 0.9876,
+            "rec": 0.1515,
+            "f1": 0.2626,
+            "fpr": 0.0004
+          },
+          "at_p999": {
+            "prec": 0.9901,
+            "rec": 0.0574,
+            "f1": 0.1085,
+            "fpr": 0.0001
+          },
+          "va_clean_fpr_p99": 0.0003,
+          "va_copy_fpr_p99": 0.0054,
+          "tr_copy_fpr_p99": 0.01,
+          "lead_curve_p99": {
+            "pre_far": 0.0624,
+            "pre_256": 0.1091,
+            "pre_128": 0.1168,
+            "pre_64": 0.1107,
+            "onset_1st": 0.198,
+            "in_loop": 0.2418
+          },
+          "thresh_learned_raw": 0.74015,
+          "thresh_p99_raw": 3.81333,
+          "thresh_p995_raw": 4.91346,
+          "thresh_p999_raw": 7.01084
+        },
+        {
+          "feature": 18400,
+          "cohen_d_tr": 0.459,
+          "tr_rec_p99": 0.1463,
+          "tr_rec_2k_p99": 0.2807,
+          "va_auc": 0.6606,
+          "va_pre_auc": 0.5652,
+          "va_gt2k_auc": 0.7582,
+          "at_p99": {
+            "prec": 0.9511,
+            "rec": 0.3601,
+            "f1": 0.5224,
+            "fpr": 0.0035
+          },
+          "at_p995": {
+            "prec": 0.9566,
+            "rec": 0.3548,
+            "f1": 0.5176,
+            "fpr": 0.003
+          },
+          "at_p999": {
+            "prec": 0.9924,
+            "rec": 0.2633,
+            "f1": 0.4162,
+            "fpr": 0.0004
+          },
+          "va_clean_fpr_p99": 0.0035,
+          "va_copy_fpr_p99": 0.0035,
+          "tr_copy_fpr_p99": 0.005,
+          "lead_curve_p99": {
+            "pre_far": 0.054,
+            "pre_256": 0.1699,
+            "pre_128": 0.1771,
+            "pre_64": 0.1854,
+            "onset_1st": 0.4139,
+            "in_loop": 0.3399
+          },
+          "thresh_learned_raw": 0.66386,
+          "thresh_p99_raw": 0.66386,
+          "thresh_p995_raw": 0.69716,
+          "thresh_p999_raw": 1.42488
+        },
+        {
+          "feature": 13450,
+          "cohen_d_tr": 0.403,
+          "tr_rec_p99": 0.1066,
+          "tr_rec_2k_p99": 0.143,
+          "va_auc": 0.4442,
+          "va_pre_auc": 0.4884,
+          "va_gt2k_auc": 0.4368,
+          "at_p99": {
+            "prec": 0.7467,
+            "rec": 0.0184,
+            "f1": 0.0358,
+            "fpr": 0.0012
+          },
+          "at_p995": {
+            "prec": 0.7467,
+            "rec": 0.0184,
+            "f1": 0.0358,
+            "fpr": 0.0012
+          },
+          "at_p999": {
+            "prec": 0.7572,
+            "rec": 0.015,
+            "f1": 0.0293,
+            "fpr": 0.0009
+          },
+          "va_clean_fpr_p99": 0.0012,
+          "va_copy_fpr_p99": 0.0008,
+          "tr_copy_fpr_p99": 0.0013,
+          "lead_curve_p99": {
+            "pre_far": 0.0068,
+            "pre_256": 0.0133,
+            "pre_128": 0.0174,
+            "pre_64": 0.017,
+            "onset_1st": 0.0212,
+            "in_loop": 0.0173
+          },
+          "thresh_learned_raw": 0.67118,
+          "thresh_p99_raw": 0.67118,
+          "thresh_p995_raw": 0.67118,
+          "thresh_p999_raw": 0.743
+        },
+        {
+          "feature": 23273,
+          "cohen_d_tr": 0.383,
+          "tr_rec_p99": 0.0894,
+          "tr_rec_2k_p99": 0.1967,
+          "va_auc": 0.821,
+          "va_pre_auc": 0.7452,
+          "va_gt2k_auc": 0.8725,
+          "at_p99": {
+            "prec": 0.9717,
+            "rec": 0.2371,
+            "f1": 0.3811,
+            "fpr": 0.0013
+          },
+          "at_p995": {
+            "prec": 0.9717,
+            "rec": 0.2371,
+            "f1": 0.3811,
+            "fpr": 0.0013
+          },
+          "at_p999": {
+            "prec": 0.9756,
+            "rec": 0.2257,
+            "f1": 0.3666,
+            "fpr": 0.0011
+          },
+          "va_clean_fpr_p99": 0.0015,
+          "va_copy_fpr_p99": 0.0003,
+          "tr_copy_fpr_p99": 0.0004,
+          "lead_curve_p99": {
+            "pre_far": 0.0361,
+            "pre_256": 0.1346,
+            "pre_128": 0.1391,
+            "pre_64": 0.1459,
+            "onset_1st": 0.3061,
+            "in_loop": 0.2111
+          },
+          "thresh_learned_raw": 0.68138,
+          "thresh_p99_raw": 0.68138,
+          "thresh_p995_raw": 0.68138,
+          "thresh_p999_raw": 0.75411
+        },
+        {
+          "feature": 5179,
+          "cohen_d_tr": 0.435,
+          "tr_rec_p99": 0.1019,
+          "tr_rec_2k_p99": 0.1421,
+          "va_auc": 0.5499,
+          "va_pre_auc": 0.5138,
+          "va_gt2k_auc": 0.5789,
+          "at_p99": {
+            "prec": 0.6013,
+            "rec": 0.1296,
+            "f1": 0.2132,
+            "fpr": 0.0162
+          },
+          "at_p995": {
+            "prec": 0.6034,
+            "rec": 0.0686,
+            "f1": 0.1232,
+            "fpr": 0.0085
+          },
+          "at_p999": {
+            "prec": 0.5481,
+            "rec": 0.0106,
+            "f1": 0.0208,
+            "fpr": 0.0016
+          },
+          "va_clean_fpr_p99": 0.0178,
+          "va_copy_fpr_p99": 0.006,
+          "tr_copy_fpr_p99": 0.0033,
+          "lead_curve_p99": {
+            "pre_far": 0.032,
+            "pre_256": 0.0733,
+            "pre_128": 0.0703,
+            "pre_64": 0.0755,
+            "onset_1st": 0.1502,
+            "in_loop": 0.1218
+          },
+          "thresh_learned_raw": 0.67755,
+          "thresh_p99_raw": 1.03888,
+          "thresh_p995_raw": 1.56753,
+          "thresh_p999_raw": 2.68326
+        },
+        {
+          "feature": 26523,
+          "cohen_d_tr": 0.42,
+          "tr_rec_p99": 0.1292,
+          "tr_rec_2k_p99": 0.0459,
+          "va_auc": 0.5922,
+          "va_pre_auc": 0.5085,
+          "va_gt2k_auc": 0.5173,
+          "at_p99": {
+            "prec": 0.8483,
+            "rec": 0.2115,
+            "f1": 0.3385,
+            "fpr": 0.0071
+          },
+          "at_p995": {
+            "prec": 0.8558,
+            "rec": 0.2067,
+            "f1": 0.3329,
+            "fpr": 0.0066
+          },
+          "at_p999": {
+            "prec": 0.9653,
+            "rec": 0.1134,
+            "f1": 0.2029,
+            "fpr": 0.0008
+          },
+          "va_clean_fpr_p99": 0.0077,
+          "va_copy_fpr_p99": 0.0034,
+          "tr_copy_fpr_p99": 0.0048,
+          "lead_curve_p99": {
+            "pre_far": 0.0524,
+            "pre_256": 0.0766,
+            "pre_128": 0.0773,
+            "pre_64": 0.0815,
+            "onset_1st": 0.1604,
+            "in_loop": 0.2306
+          },
+          "thresh_learned_raw": 0.68452,
+          "thresh_p99_raw": 0.68452,
+          "thresh_p995_raw": 0.71191,
+          "thresh_p999_raw": 1.41059
+        },
+        {
+          "feature": 9904,
+          "cohen_d_tr": 0.297,
+          "tr_rec_p99": 0.0733,
+          "tr_rec_2k_p99": 0.1171,
+          "va_auc": 0.5418,
+          "va_pre_auc": 0.5045,
+          "va_gt2k_auc": 0.6118,
+          "at_p99": {
+            "prec": 0.6098,
+            "rec": 0.1239,
+            "f1": 0.206,
+            "fpr": 0.0149
+          },
+          "at_p995": {
+            "prec": 0.6672,
+            "rec": 0.0856,
+            "f1": 0.1517,
+            "fpr": 0.008
+          },
+          "at_p999": {
+            "prec": 0.8339,
+            "rec": 0.0358,
+            "f1": 0.0686,
+            "fpr": 0.0013
+          },
+          "va_clean_fpr_p99": 0.0163,
+          "va_copy_fpr_p99": 0.0064,
+          "tr_copy_fpr_p99": 0.0046,
+          "lead_curve_p99": {
+            "pre_far": 0.0275,
+            "pre_256": 0.0739,
+            "pre_128": 0.0703,
+            "pre_64": 0.0841,
+            "onset_1st": 0.1496,
+            "in_loop": 0.1143
+          },
+          "thresh_learned_raw": 0.65155,
+          "thresh_p99_raw": 0.65155,
+          "thresh_p995_raw": 1.03737,
+          "thresh_p999_raw": 2.0663
+        },
+        {
+          "feature": 30258,
+          "cohen_d_tr": 0.503,
+          "tr_rec_p99": 0.0759,
+          "tr_rec_2k_p99": 0.089,
+          "va_auc": 0.5596,
+          "va_pre_auc": 0.5056,
+          "va_gt2k_auc": 0.5832,
+          "at_p99": {
+            "prec": 0.5451,
+            "rec": 0.0874,
+            "f1": 0.1506,
+            "fpr": 0.0137
+          },
+          "at_p995": {
+            "prec": 0.6139,
+            "rec": 0.0483,
+            "f1": 0.0896,
+            "fpr": 0.0057
+          },
+          "at_p999": {
+            "prec": 0.7327,
+            "rec": 0.0087,
+            "f1": 0.0173,
+            "fpr": 0.0006
+          },
+          "va_clean_fpr_p99": 0.0143,
+          "va_copy_fpr_p99": 0.0101,
+          "tr_copy_fpr_p99": 0.01,
+          "lead_curve_p99": {
+            "pre_far": 0.0201,
+            "pre_256": 0.0709,
+            "pre_128": 0.0597,
+            "pre_64": 0.0708,
+            "onset_1st": 0.1315,
+            "in_loop": 0.0708
+          },
+          "thresh_learned_raw": 0.72317,
+          "thresh_p99_raw": 3.60588,
+          "thresh_p995_raw": 4.50785,
+          "thresh_p999_raw": 6.50139
+        }
+      ]
+    },
+    {
+      "recipe": "recipe_c_excise_massive_ch_d16k",
+      "mode": "excise_ch",
+      "d_sae": 16384,
+      "input_mode": "raw",
+      "norm_cap": null,
+      "n_excised_channels": 18,
+      "n_train_tokens": 390731,
+      "val_mean_l0": 76.49,
+      "val_dead_feature_frac": 0.6936,
+      "val_rel_mse": 0.14842,
+      "val_r2": 0.9944,
+      "val_cos": 0.9192,
+      "n_selected": 2,
+      "best_va_auc": 0.8242,
+      "best_gt2k_auc": 0.8406,
+      "top5_mean_copy_fpr_p99": 0.0082,
+      "slice_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/sae_l46_recipes/L46_recipe_c_excise_massive_ch_d16k_top2_slice.npz",
+      "elapsed_sec": 214.4,
+      "selected_top10": [
+        {
+          "feature": 14465,
+          "cohen_d_tr": 0.901,
+          "tr_rec_p99": 0.1767,
+          "tr_rec_2k_p99": 0.2693,
+          "va_auc": 0.8242,
+          "va_pre_auc": 0.71,
+          "va_gt2k_auc": 0.8406,
+          "at_p99": {
+            "prec": 0.9231,
+            "rec": 0.2861,
+            "f1": 0.4368,
+            "fpr": 0.0045
+          },
+          "at_p995": {
+            "prec": 0.9585,
+            "rec": 0.2332,
+            "f1": 0.3752,
+            "fpr": 0.0019
+          },
+          "at_p999": {
+            "prec": 0.9897,
+            "rec": 0.1312,
+            "f1": 0.2317,
+            "fpr": 0.0003
+          },
+          "va_clean_fpr_p99": 0.0034,
+          "va_copy_fpr_p99": 0.0112,
+          "tr_copy_fpr_p99": 0.01,
+          "lead_curve_p99": {
+            "pre_far": 0.0476,
+            "pre_256": 0.1253,
+            "pre_128": 0.1214,
+            "pre_64": 0.1318,
+            "onset_1st": 0.2842,
+            "in_loop": 0.2868
+          },
+          "thresh_learned_raw": 3.17481,
+          "thresh_p99_raw": 24.20403,
+          "thresh_p995_raw": 26.85187,
+          "thresh_p999_raw": 32.28702
+        },
+        {
+          "feature": 14261,
+          "cohen_d_tr": 0.269,
+          "tr_rec_p99": 0.0529,
+          "tr_rec_2k_p99": 0.024,
+          "va_auc": 0.6932,
+          "va_pre_auc": 0.6552,
+          "va_gt2k_auc": 0.7161,
+          "at_p99": {
+            "prec": 0.2446,
+            "rec": 0.0216,
+            "f1": 0.0396,
+            "fpr": 0.0125
+          },
+          "at_p995": {
+            "prec": 0.2682,
+            "rec": 0.0107,
+            "f1": 0.0205,
+            "fpr": 0.0055
+          },
+          "at_p999": {
+            "prec": 0.3918,
+            "rec": 0.0024,
+            "f1": 0.0048,
+            "fpr": 0.0007
+          },
+          "va_clean_fpr_p99": 0.0137,
+          "va_copy_fpr_p99": 0.0051,
+          "tr_copy_fpr_p99": 0.002,
+          "lead_curve_p99": {
+            "pre_far": 0.0163,
+            "pre_256": 0.0199,
+            "pre_128": 0.0205,
+            "pre_64": 0.0236,
+            "onset_1st": 0.031,
+            "in_loop": 0.018
+          },
+          "thresh_learned_raw": 3.43327,
+          "thresh_p99_raw": 3.92107,
+          "thresh_p995_raw": 4.61392,
+          "thresh_p999_raw": 6.24241
+        }
+      ]
+    },
+    {
+      "recipe": "recipe_ac_exclude_and_excise_d16k",
+      "mode": "exclude_and_excise",
+      "d_sae": 16384,
+      "input_mode": "raw",
+      "norm_cap": 4238.45,
+      "n_excised_channels": 18,
+      "n_train_tokens": 388575,
+      "val_mean_l0": 74.53,
+      "val_dead_feature_frac": 0.6241,
+      "val_rel_mse": 0.14917,
+      "val_r2": 0.9944,
+      "val_cos": 0.9189,
+      "n_selected": 4,
+      "best_va_auc": 0.8188,
+      "best_gt2k_auc": 0.844,
+      "top5_mean_copy_fpr_p99": 0.0062,
+      "slice_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/sae_l46_recipes/L46_recipe_ac_exclude_and_excise_d16k_top4_slice.npz",
+      "elapsed_sec": 212.9,
+      "selected_top10": [
+        {
+          "feature": 870,
+          "cohen_d_tr": 0.758,
+          "tr_rec_p99": 0.1604,
+          "tr_rec_2k_p99": 0.2315,
+          "va_auc": 0.8188,
+          "va_pre_auc": 0.7154,
+          "va_gt2k_auc": 0.844,
+          "at_p99": {
+            "prec": 0.9052,
+            "rec": 0.2568,
+            "f1": 0.4001,
+            "fpr": 0.0051
+          },
+          "at_p995": {
+            "prec": 0.9433,
+            "rec": 0.1966,
+            "f1": 0.3254,
+            "fpr": 0.0022
+          },
+          "at_p999": {
+            "prec": 0.9804,
+            "rec": 0.1129,
+            "f1": 0.2026,
+            "fpr": 0.0004
+          },
+          "va_clean_fpr_p99": 0.0049,
+          "va_copy_fpr_p99": 0.0061,
+          "tr_copy_fpr_p99": 0.0096,
+          "lead_curve_p99": {
+            "pre_far": 0.0471,
+            "pre_256": 0.1245,
+            "pre_128": 0.1225,
+            "pre_64": 0.1289,
+            "onset_1st": 0.2694,
+            "in_loop": 0.2521
+          },
+          "thresh_learned_raw": 4.25118,
+          "thresh_p99_raw": 25.227,
+          "thresh_p995_raw": 27.61712,
+          "thresh_p999_raw": 31.62811
+        },
+        {
+          "feature": 12909,
+          "cohen_d_tr": 0.355,
+          "tr_rec_p99": 0.0631,
+          "tr_rec_2k_p99": 0.0834,
+          "va_auc": 0.7303,
+          "va_pre_auc": 0.6708,
+          "va_gt2k_auc": 0.7627,
+          "at_p99": {
+            "prec": 0.3933,
+            "rec": 0.0313,
+            "f1": 0.058,
+            "fpr": 0.0091
+          },
+          "at_p995": {
+            "prec": 0.4186,
+            "rec": 0.0161,
+            "f1": 0.031,
+            "fpr": 0.0042
+          },
+          "at_p999": {
+            "prec": 0.5182,
+            "rec": 0.0025,
+            "f1": 0.0051,
+            "fpr": 0.0004
+          },
+          "va_clean_fpr_p99": 0.0094,
+          "va_copy_fpr_p99": 0.0068,
+          "tr_copy_fpr_p99": 0.0089,
+          "lead_curve_p99": {
+            "pre_far": 0.0164,
+            "pre_256": 0.0328,
+            "pre_128": 0.0301,
+            "pre_64": 0.0339,
+            "onset_1st": 0.0517,
+            "in_loop": 0.0236
+          },
+          "thresh_learned_raw": 3.18819,
+          "thresh_p99_raw": 4.9133,
+          "thresh_p995_raw": 6.00982,
+          "thresh_p999_raw": 8.8189
+        },
+        {
+          "feature": 14820,
+          "cohen_d_tr": 0.539,
+          "tr_rec_p99": 0.0551,
+          "tr_rec_2k_p99": 0.1043,
+          "va_auc": 0.7631,
+          "va_pre_auc": 0.6811,
+          "va_gt2k_auc": 0.8184,
+          "at_p99": {
+            "prec": 0.7094,
+            "rec": 0.0898,
+            "f1": 0.1594,
+            "fpr": 0.0069
+          },
+          "at_p995": {
+            "prec": 0.7699,
+            "rec": 0.0575,
+            "f1": 0.107,
+            "fpr": 0.0032
+          },
+          "at_p999": {
+            "prec": 0.8633,
+            "rec": 0.0215,
+            "f1": 0.0419,
+            "fpr": 0.0006
+          },
+          "va_clean_fpr_p99": 0.0073,
+          "va_copy_fpr_p99": 0.0049,
+          "tr_copy_fpr_p99": 0.0068,
+          "lead_curve_p99": {
+            "pre_far": 0.0201,
+            "pre_256": 0.0486,
+            "pre_128": 0.0482,
+            "pre_64": 0.05,
+            "onset_1st": 0.0871,
+            "in_loop": 0.0908
+          },
+          "thresh_learned_raw": 3.07056,
+          "thresh_p99_raw": 9.55294,
+          "thresh_p995_raw": 10.43452,
+          "thresh_p999_raw": 12.20744
+        },
+        {
+          "feature": 15151,
+          "cohen_d_tr": 0.3,
+          "tr_rec_p99": 0.0598,
+          "tr_rec_2k_p99": 0.0243,
+          "va_auc": 0.6775,
+          "va_pre_auc": 0.6396,
+          "va_gt2k_auc": 0.686,
+          "at_p99": {
+            "prec": 0.1429,
+            "rec": 0.0111,
+            "f1": 0.0206,
+            "fpr": 0.0125
+          },
+          "at_p995": {
+            "prec": 0.1434,
+            "rec": 0.0051,
+            "f1": 0.0099,
+            "fpr": 0.0058
+          },
+          "at_p999": {
+            "prec": 0.1053,
+            "rec": 0.0005,
+            "f1": 0.001,
+            "fpr": 0.0008
+          },
+          "va_clean_fpr_p99": 0.0134,
+          "va_copy_fpr_p99": 0.007,
+          "tr_copy_fpr_p99": 0.0027,
+          "lead_curve_p99": {
+            "pre_far": 0.0177,
+            "pre_256": 0.0184,
+            "pre_128": 0.0164,
+            "pre_64": 0.0202,
+            "onset_1st": 0.0188,
+            "in_loop": 0.0082
+          },
+          "thresh_learned_raw": 4.18703,
+          "thresh_p99_raw": 7.25807,
+          "thresh_p995_raw": 8.91022,
+          "thresh_p999_raw": 13.11353
+        }
+      ]
+    }
+  ]
+}

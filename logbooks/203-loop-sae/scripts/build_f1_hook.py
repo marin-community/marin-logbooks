@@ -104,15 +104,24 @@ def main() -> int:
                 raise KeyError(f"{tkey} not in {uri}; available={d.files}")
             payload[pfx + "thresh"] = d[tkey][:k_use].astype(np.float32)
             payload[pfx + "alpha"] = np.full(k_use, alpha, dtype=np.float32)
+            if "input_mode" in d and str(d["input_mode"].item()) == "unit_rms":
+                payload[pfx + "unit_rms"] = np.int32(1)
+            if "norm_cap" in d and float(d["norm_cap"].item()) > 0.0:
+                payload[pfx + "norm_cap"] = np.float32(d["norm_cap"].item())
 
             if args.gate_f1_with_f2:
-                # Match output layer L's probe (f2_L{L+1}_w operates on layer L output residual!)
-                # Fallback to nearest available probe if L+1 is not in f2_arrays
-                g_tgt = L + 1 if f"f2_L{L + 1}_w" in f2_arrays else None
-                if g_tgt is not None:
-                    payload[pfx + "gate_w"] = f2_arrays[f"f2_L{g_tgt}_w"].astype(np.float32)
-                    payload[pfx + "gate_b"] = (f2_arrays[f"f2_L{g_tgt}_b"] - args.f2_logit_shift).astype(np.float32)
-                    payload[pfx + "gate_sharpness"] = f2_arrays[f"f2_L{g_tgt}_sharpness"].astype(np.float32)
+                # Match output layer L's probe (f2_L{L+1}_w operates on layer L output residual!),
+                # or fall back to incoming layer L's probe (f2_L{L}_w with gate_on_input=1, e.g. L46!).
+                if f"f2_L{L + 1}_w" in f2_arrays:
+                    payload[pfx + "gate_w"] = f2_arrays[f"f2_L{L + 1}_w"].astype(np.float32)
+                    payload[pfx + "gate_b"] = (f2_arrays[f"f2_L{L + 1}_b"] - args.f2_logit_shift).astype(np.float32)
+                    payload[pfx + "gate_sharpness"] = f2_arrays[f"f2_L{L + 1}_sharpness"].astype(np.float32)
+                    payload[pfx + "gate_on_input"] = np.int32(0)
+                elif f"f2_L{L}_w" in f2_arrays:
+                    payload[pfx + "gate_w"] = f2_arrays[f"f2_L{L}_w"].astype(np.float32)
+                    payload[pfx + "gate_b"] = (f2_arrays[f"f2_L{L}_b"] - args.f2_logit_shift).astype(np.float32)
+                    payload[pfx + "gate_sharpness"] = f2_arrays[f"f2_L{L}_sharpness"].astype(np.float32)
+                    payload[pfx + "gate_on_input"] = np.int32(1)
 
             f1_layers.append(L)
             summary.append(
