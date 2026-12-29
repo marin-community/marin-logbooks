@@ -132,6 +132,22 @@ def test_projected_holdout_requires_the_exact_completed_l1_partition(tmp_path, f
     assert l2["pairs"] == CONTROL_COUNT + 2 and "projection" in hashes
     assert not (decon / L1_RECEIPT).exists()
 
+    selected = source / "measured-index.json"
+    write(selected, [{"workpiece": "a", "family": family}])
+    final = target / "measured"
+    project_screened(source, final, references, 2, selected)
+    seeds, flags, selected_verdicts, l2, _ = checked_cohort(final)
+    assert set(seeds) == {"a"} and not flags
+    assert selected_verdicts == {"a": verdicts["a"]}
+    assert l2["pairs"] == CONTROL_COUNT + 1
+    assert read(final / "decon/projection.json")["selected_index_sha256"] == sha256(selected.read_bytes()).hexdigest()
+
+    write(selected, [{"workpiece": "b", "family": family}])
+    unfinished = target / "unfinished"
+    with pytest.raises(ValueError, match="must match completed holdout"):
+        project_screened(source, unfinished, references, 2, selected)
+    assert not (unfinished / "accepted-index.json").exists()
+
 
 @pytest.mark.parametrize("field", ["solver_files", "difficulty", "control_receipt", "verifier_files"])
 def test_packet_rejects_incomplete_evidence(field: str) -> None:

@@ -362,7 +362,13 @@ def merge_l1(output, references, count, reuse_from):
     print("P1_L1_MERGED", len(seeds) + len(reused), len(l1["flagged_seed_ids"]), count, len(reused), flush=True)
 
 
-def project_screened(source: StoragePath, destination: StoragePath, references: StoragePath, count: int) -> None:
+def project_screened(
+    source: StoragePath,
+    destination: StoragePath,
+    references: StoragePath,
+    count: int,
+    selected_index: StoragePath | None = None,
+) -> None:
     """Materialize an immutable cohort covered by completed L1 shards and the final L2 audit."""
     decon = source / "decon"
     accepted = read(source / "accepted-index.json")
@@ -398,6 +404,26 @@ def project_screened(source: StoragePath, destination: StoragePath, references: 
     retained_families = Counter(seed_families[identity] for identity in retained)
     if retained_families != {family: values["submitted"] for family, values in l1["families"].items()}:
         raise ValueError("L1 shard family counts differ from the selected tasks")
+    selection_lineage = {}
+    if selected_index is not None:
+        raw_index = selected_index.read_bytes()
+        selected = json.loads(raw_index)
+        retained_rows = {row["workpiece"]: row for row in accepted if row["workpiece"] in retained}
+        identities = {row["workpiece"] for row in selected}
+        if not selected or len(identities) != len(selected) or any(
+            retained_rows.get(row["workpiece"]) != row for row in selected
+        ):
+            raise ValueError("The selected digests must match completed holdout partitions")
+        retained = identities
+        retained_families = Counter(seed_families[identity] for identity in retained)
+        flagged = retained.intersection(l1["flagged_seed_ids"])
+        flagged_counts = Counter(seed_families[identity] for identity in flagged)
+        l1["families"] = {
+            family: {"submitted": count, "encoder_flagged_seeds": flagged_counts[family]}
+            for family, count in retained_families.items()
+        }
+        l1["flagged_seed_ids"] = sorted(flagged)
+        selection_lineage = {"selected_index_sha256": sha256(raw_index).hexdigest()}
     verdicts = {identity: parent_verdicts[identity] for identity in sorted(retained)}
     l2 = {
         **{name: parent_l2[name] for name in calibration},
@@ -423,6 +449,7 @@ def project_screened(source: StoragePath, destination: StoragePath, references: 
                 )
             },
             "l1_shard_sha256": shard_hashes,
+            **selection_lineage,
         },
     }
     within_family = source / "within-family-receipt.json"
@@ -456,6 +483,7 @@ def main():
     parser.add_argument(
         "--reuse-pair-receipts", type=StoragePath, help="Reuse L2 results for matching comparison identities"
     )
+    parser.add_argument("--project-index", type=StoragePath, help="Exact accepted subset for a screened projection")
     args = parser.parse_args()
     if args.ready_batch < 1 or (args.ready_batch != 1 and not args.ready):
         parser.error("A numbered early batch requires --ready and a positive batch number")
@@ -468,10 +496,10 @@ def main():
     if args.stage == "project":
         if not args.references or args.destination is None or args.shards is None or args.shards < 1 or args.ready:
             parser.error("A screened projection needs the references, shard count and destination")
-        project_screened(pre_release, args.destination, StoragePath(args.references), args.shards)
+        project_screened(pre_release, args.destination, StoragePath(args.references), args.shards, args.project_index)
         return
-    if args.destination is not None:
-        parser.error("--destination is only for a screened projection")
+    if args.destination is not None or args.project_index is not None:
+        parser.error("Destination and selection are only for a screened projection")
     output = pre_release / ("decon-ready" if args.ready else "decon")
     if args.ready_batch > 1:
         output = pre_release / f"decon-ready-{args.ready_batch:02d}"
