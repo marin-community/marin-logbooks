@@ -100,6 +100,8 @@ def private_reference(submission: Submission) -> str:
 
 def migrate(submission: Submission, family: str) -> tuple[TaskSpec, str]:
     task = submission.task
+    if family == "physics-verified":
+        task = require_judge_commitment(task, family)
     reference = private_reference(submission)
     question = solver_question(task)
     grader = task.grader
@@ -121,7 +123,7 @@ def migrate(submission: Submission, family: str) -> tuple[TaskSpec, str]:
                     strict = strict.model_copy(update={"answer_format": PlainText()})
             return TaskSpec.model_validate_json(strict.model_dump_json()), "migrated"
     elif not grader_contract_findings(task, profile, verifyit_modes=VERIFYIT_MODES[family]):
-        return task, "retained"
+        return task, "retained" if task == submission.task else "migrated"
     elif family == "simpleqa-verified" and reference and uses_script(task):
         grader = verifyit_package(JudgeSpec(question=question, references=(reference,))).grader
     elif family == "genomeqa" and uses_script(task) and (choice := choice_verifier(task, reference)) is not None:

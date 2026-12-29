@@ -31,8 +31,10 @@ REQUESTS = {
         "Write each checklist criterion for a requested element or a claim that every complete correct reply entails. "
         "If the solver may choose evidence, accept any valid evidence and do not require a particular source example. "
         "Do not score unasked caveats, tangential implications or claims present only in the worked reference. "
-        "Place a complete reply containing only the requested claims in the private oracle resource "
-        "solution/prompt-only.txt. Supply the full worked reference separately. "
+        "In task.json resources.oracle, embed a second inline base64 file at solution/prompt-only.txt. "
+        "Its UTF-8 text must answer every explicit request using only the solver-visible task and standard "
+        "background knowledge. Keep the full worked reference in solution/answer.txt and in the positive "
+        "control. Verify both oracle entries are embedded in task.json before submission. "
         "Keep rubric details private and allow the solver to use relevant scientific knowledge."
     ),
 }

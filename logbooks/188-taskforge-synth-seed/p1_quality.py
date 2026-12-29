@@ -6,11 +6,12 @@
 from collections.abc import Sequence
 from random import Random
 
-from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader
+from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, judge_spec
 from taskforge.model.quality import QualityFinding, QualityProfile
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visible_text
 from taskforge.stages.quality import words as normalized_words
+from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS
 from verifyit.modes.grade_mcq import extract_final_choice
 from verifyit.spec import McqExtraction, McqSpec, Mode
 
@@ -73,8 +74,12 @@ def verifier_instructions(family: str) -> str:
             f"Use a fresh grader_machine with image {GRADER_BASE_IMAGE}. Set the worker working_directory "
             "explicitly to /workspace or /app. Use that same root in the prompt and copy the whole worker root "
             "to the VerifyIt workspace with one directory VerifierArtifact and no excludes or collect commands. "
-            "Mount the actual solver input files in that root and declare their paths as a JSON array in the "
-            "workspace_inputs task label. Package a private POSIX shell reference at solution/oracle.sh. "
+            "Embed every input as an inline base64 file in task.json resources.worker. Resource paths start "
+            "at the filesystem root and omit the leading slash. For a /workspace worker, an input described "
+            "as /workspace/data/input.json uses the resource path workspace/data/input.json. Set the "
+            'workspace_inputs label to the string encoding ["/workspace/data/input.json"], with an absolute '
+            "path for each staged input. Use the same layout under /app when that is the worker root. "
+            "Package a private POSIX shell reference at solution/oracle.sh. "
             "It must derive the correct state starting with exactly those staged inputs and normal setup. "
             "Keep the original solver image and use an offline worker and grader."
         )
@@ -89,7 +94,8 @@ def verifier_instructions(family: str) -> str:
         instructions += (
             " Set require_committed_answer to true on every JudgeSpec. Grade only the claims the "
             "solver endorses. Explicitly rejected claims and unresolved incompatible alternatives "
-            "do not count as answers."
+            "do not count as answers. "
+            f"Allow at least {MIN_REASONING_JUDGE_COMPLETION_TOKENS} completion tokens for the reasoning judge."
         )
     if family in {"imo-answerbench", "frontierscience-olympiad"}:
         instructions += (
@@ -163,11 +169,12 @@ def choice_verifier(task: TaskSpec, reference: str) -> McqSpec | None:
 
 
 def require_judge_commitment(task: TaskSpec, family: str) -> TaskSpec:
-    """Apply the VerifyIt commitment gate to a previously authored JudgeSpec."""
+    """Apply the current commitment and reasoning-budget contract to a JudgeSpec."""
     grader = task.grader
-    if not isinstance(grader, VerifyitGrader) or grader.mode != Mode.JUDGE:
+    if not isinstance(grader, VerifyitGrader) or (spec := judge_spec(grader)) is None:
         return task
     parameters = {**grader.parameters, "require_committed_answer": True}
+    parameters["max_completion_tokens"] = max(spec.max_completion_tokens, MIN_REASONING_JUDGE_COMPLETION_TOKENS)
     if family in {"imo-answerbench", "frontierscience-olympiad"}:
         parameters["require_single_answer"] = True
     return task.model_copy(update={"grader": grader.model_copy(update={"parameters": parameters})})

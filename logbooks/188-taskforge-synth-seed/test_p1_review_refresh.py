@@ -11,7 +11,7 @@ from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened,
 from p1_driver import groups
 from p1_grader_audit import seal
 from p1_grader_probes import checked_judge_probes, checked_workspace_probes, judge_review_probes
-from p1_quality import choice_verifier
+from p1_quality import choice_verifier, require_judge_commitment
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
 from p1_review_bundle_v2 import resource_contents, resource_maps
 from p1_review_refresh import (
@@ -43,6 +43,7 @@ from taskcompendium.models import (
     TaskSpec,
     TextMessage,
     VerifierArtifact,
+    judge_spec,
 )
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
@@ -50,6 +51,7 @@ from taskforge.model.quality import QualityCheck, QualityProfile, QualityResult,
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Workpiece
 from taskforge.policy import GRADER_BASE_IMAGE
+from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
 from verifyit.modes.grade_mcq import grade_mcq_candidate
 from verifyit.spec import (
@@ -62,6 +64,29 @@ from verifyit.spec import (
     WorkspaceStateSpec,
     spec_from_table,
 )
+
+
+@pytest.mark.parametrize("budget", [64, 16384])
+def test_judge_migration_applies_the_floor_without_changing_the_rubric(budget: int) -> None:
+    original = JudgeSpec(references=("The phase changes.",), max_completion_tokens=budget)
+    task = TaskSpec(
+        id="phase-change",
+        source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="What changes at this point?"),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(original).grader,
+    )
+
+    updated = require_judge_commitment(task, "multichallenge")
+
+    assert judge_spec(updated.grader) == replace(
+        original,
+        max_completion_tokens=max(budget, MIN_REASONING_JUDGE_COMPLETION_TOKENS),
+        require_committed_answer=True,
+    )
+    assert updated.model_dump(exclude={"grader"}) == task.model_dump(exclude={"grader"})
 
 
 def test_research_packet_requires_current_complete_checklist_review() -> None:
