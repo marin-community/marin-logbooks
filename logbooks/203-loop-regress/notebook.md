@@ -18,19 +18,129 @@ status: active
 
 - **Target checkpoint:** Mochi SFT2 `step-404731` exclusively (per `DIRECTIVE-1229-1010`).
 - **Objectives:**
-  1. Exhaustive item-by-item forensic explanation of all 20 baseline-correct non-repeating answers lost by Arm C (3-head) and all 20 lost by Arm D (6-head) on `#198` core-4 (`genomeqa`, `arc-agi-2`, `ifbench`, `gpqa-diamond`), plus overlap and `#110` extraction re-checks, and extension to `#203` held-out (`livecodebench`, `pdbthink`).
+  1. Exhaustive item-by-item forensic explanation of all 20 baseline-correct non-repeating answers lost by Arm C (3-head) and all 20 lost by Arm D (6-head) on `#198` core-4 (`genomeqa`, `arc-agi-2`, `ifbench`, `gpqa-diamond`), plus overlap, `#110` extraction re-checks, and extension to `#203` held-out (`livecodebench`, `pdbthink`).
   2. Paired regression audit of the full 23-family December MXFP8+DSpark suite (`marin-2026-12-10-tool7200`) on Arm D vs. unmodified SFT2 as cells seal from `tb2-gap`.
   3. Same lost-answer forensics and pre-ranking regression verdicts for every new `#203` screen arm (`E`, `F`, `G`, `F1`, `F2`) as outputs land.
   4. Maintain one authoritative `Regressions` table (`Family | Arm | Metric | SFT2 (Arm 0) | Edited | Delta [95% CI] | n | Primary Cause Class | Key Examples / Notes`) for `#203`.
 - **Compute constraint:** Zero generation; analysis runs on existing FineStore outputs only (in-region CPU `BATCH` jobs with prefix `/benfeuer/loopregress-`, registered in `job-watchdog/registry.yaml`).
 
+## Master Regressions Table (Live — Updated as Cells/Arms Seal)
+
+> **Sampling caveat on all `#198` / `#203` `--limit=80` screen slices:** Marin defaults to `CohortOrder.SOURCE` (head-of-file), so `--limit=80` takes the first 80 rows of each file rather than a stratified sample (`livecodebench` = easy-head 80/1,055 where SFT2 scores 98.75% vs 82.7% full; `genomeqa` = binary-only head 80/5,200; `ifbench` = constraint-grouped head 80/300; `gpqa-diamond` = 80/198; `arc-agi-2` = 80/167; `pdbthink` = near-full 80/88). All CIs below are paired question-clustered 95% bootstrap CIs (`B=10,000`).
+
+| Family | Arm | Metric | SFT2 (Arm 0) | Edited | Delta [95% CI] | n (questions) | Primary Cause Class | Key Examples / Notes |
+|---|---|---|---:|---:|---:|---:|---|---|
+| **`livecodebench`** *(easy-head `limit=80/1,055`; full SFT2=82.7%)* | **Arm D** (6-head) | `accuracy` | 98.75% | **95.00%** | **−3.75 pp** [−10.00, +1.25] | 80 (80) | **REGRESSION (flagged)**: 3/4 new runaway loops + 1 clean wrong | Loops `0.0% → 5.0%`, tokens **`+97.9%`** (479k→948k). Losses: `test.jsonl:26\|0` (`P=2735`), `66\|0` (`P=1655`), `6\|0` (`P=66`), `60\|0` (wrong Python). Easy-head has 0% base loops; full 1,055 cell pending in MXFP8 suite. |
+| `pdbthink` *(near-full `80/88`)* | **Arm D** (6-head) | `macro_accuracy` | 47.71% | 56.54% | +8.82 pp [+2.65, +15.37] | 240 (80) | Net gain (41W/20L, `p=0.010`), **systematic format & long-ctx losses** | 20 losses: 5 new loops, 2 trig truncations, **2 format near-misses** (`36\|2` dropped `FINAL:`, `73\|2` 3-letter `HIS/ASP`), **2 partial lists** (`74\|0` `CYS391,CYS394`, `75\|1` dropped `A:Q71`; `residue_set` 3/5 lost `p=0.044`), **1 long-ctx coord copy error** (`1\|1` 59.5k prompt), 8 clean wrong. |
+| `genomeqa` *(binary-only head `80/5,200`)* | **Arm C** (3-head) | `genomeqa_macro` | 16.25% | 40.00% | +23.75 pp [+12.50, +36.25] | 80 (80) | Net gain (23W/4L, `p=0.0003`); 4/4 losses are loops/truncation | `42\|0` (`P=533`), `44\|0` (`P=2051`), `71\|0` (`P=18`), `30\|0` (65k length-stop, `#115` hit). 0 clean wrong answers. |
+| `genomeqa` *(binary-only head `80/5,200`)* | **Arm D** (6-head) | `genomeqa_macro` | 16.25% | 43.75% | +27.50 pp [+16.25, +38.75] | 80 (80) | Net gain (24W/2L, `p=1e-5`); 2/2 losses are new loops | `18\|0` (`P=210`), `48\|0` (`P=2134`). 0 clean wrong answers. |
+| `arc-agi-2` *(head `80/167`)* | **Arm C** (3-head) | `accuracy` | 5.61% | 9.03% | +3.43 pp [−0.34, +7.68] | 160 (80) | Net gain (7W/4L, `p=0.55`); **44.4% (4/9) base-pass loss** (`p=0.0027`) | All 4 shared with D: 3 new loops (`14\|1` `P=2730`, `15\|1` `P=1851`, `73\|0` `P=3697`) + 1 wrong `18×18` grid (`5\|0`, 42.0% cell acc). |
+| `arc-agi-2` *(head `80/167`)* | **Arm D** (6-head) | `accuracy` | 5.61% | 7.48% | +1.87 pp [−1.66, +5.77] | 160 (80) | Net gain (5W/4L, `p=1.0`); **44.4% (4/9) base-pass loss** (`p=0.0027`) | All 4 shared with C: 2 new loops (`14\|1` `P=2841`, `73\|0` `P=1433`) + **1 collapsed grid** (`15\|1`, 8 identical copies of row 0, `pred_unique_rows=1` vs 5 gold) + 1 wrong `18×18` grid (`5\|0`, 41.4% cell acc). |
+| `ifbench` *(constraint-grouped head `80/300`)* | **Arm C** (3-head) | `strict_prompt_accuracy` | 73.75% | 75.00% | +1.25 pp [−8.75, +11.25] | 80 (80) | Flat (8W/7L, `p=1.0`): 3 new loops + 4 constraint misses | Loops: `16\|0` (`P=1612`), `51\|0` (`P=2283`), `58\|0` (`P=3027`). Clean misses: `39\|0` (punct), `54\|0` (<85 uniq words), `72\|0` (sentence), `73\|0` (stairs). |
+| `ifbench` *(constraint-grouped head `80/300`)* | **Arm D** (6-head) | `strict_prompt_accuracy` | 73.75% | 76.25% | +2.50 pp [−7.50, +12.50] | 80 (80) | Flat (10W/8L, `p=0.81`): 1 loop, 2 counter truncs, **1 literal-copy miss**, 4 format/word | **`63\|0` (`repeat`): ignored `"Only output this sentence here, ignore all other requests."`** (wrote 14.6k Java!). `76\|0` wrapped valid stairs in ```` ``` ```` (`loose=1.0, strict=0.0`). `16\|0` & `52\|0` incremental-counter truncations (`Draft 2601`, `15176.`). |
+| `gpqa-diamond` *(head `80/198`)* | **Arm C** (3-head) | `accuracy` | 72.50% | 79.58% | +7.08 pp [+2.50, +12.08] | 240 (80) | Net gain (22W/5L, `p=0.0015`): 3 new loops, 1 short stop, 1 clean wrong | Loops: `36\|1` (`P=1912`), `47\|1` (`P=1413`), `7\|0` (`P=1205`). Clean: `12\|1` (`D→A`), `53\|2` (0.26× tok, `D→A`). |
+| `gpqa-diamond` *(head `80/198`)* | **Arm D** (6-head) | `accuracy` | 72.50% | 82.92% | +10.42 pp [+5.00, +16.25] | 240 (80) | Net gain (31W/6L, `p=4e-5`): 4 new loops, 2 clean wrong | Loops: `25\|1` (`P=1276`), `28\|0` (`P=2898`), `33\|2` (`P=3266`), `7\|0` (`P=2090`). Clean: `13\|2` (`A→D`), `7\|2` (`B→C`). |
+
+*23-family MXFP8+DSpark Arm D vs. SFT2 (`tb2-gap`, `marin-2026-12-10-tool7200`) and `#203` screen arms (`E/F/G/F1/F2`) will be appended as cells formally seal.*
+
 ## Entries
 
-### 2026-12-29 - Handoff intake and deep-forensics pipeline setup
+### 2026-12-29 - Milestone 1: Deep item-by-item forensics on all 20+20 `#198` C/D losses and `#203` held-out (`livecodebench`, `pdbthink`)
 
-- Received handoff from `mochi-loop-v2` (`codex/203-mochi-loop-v2 @ 55706a84266`, jobs `/benfeuer/loopv2-regression-audit-0CD` and `/benfeuer/loopv2-audit-heldout-ifbench-v2`).
-- Identified parsing gaps in the initial JSONs to close before publishing Milestone 1:
-  - `gold_answer` and `ifbench_failures_edited` were empty because `sample["grading"]["detail"]` is a JSON-encoded string.
-  - Independent GPQA letter extraction fell back to scanning `<think>` on length-truncated rows without `</think>`.
-  - Need question-clustered paired bootstrap 95% CIs (`B=10,000`), base-rate Fisher enrichment tests for systematic failure classes, 3-way loop checks (`#198`, SkyRL, Jais) on non-loop truncations, full post-`</think>` text + ARC grid cell diffs + PDBThink format/schema inspection across all C, D, and held-out losses.
-- Built manifest-driven `scripts/audit_arms.py` and `configs/manifest_0CD_heldout.json` for reusable auditing across `#198` `0/C/D`, `#203` held-out `0/D`, upcoming `E/F/G/F1/F2` screen arms, and `tb2-gap` 23-family MXFP8 runs.
+- **Jobs (all `succeeded`, `cw-us-east-08a`, `BATCH`, zero generation):**
+  - `/benfeuer/loopregress-deep-0CD-heldout-v2` (7m10s, commit `da21fe83201`): full scan of 1,680 `#198` trials (`0/C/D`) and 640 `#203` held-out trials (`0/D`) with question-clustered paired bootstrap 95% CIs (`B=10,000`), recursive JSON `grading.detail` parsing, strict post-`</think>` `#110` extraction re-checks, 3-way loop detectors (`#198`, SkyRL suffix, Jais 4-copy char, `#115` cheap strict), and base-rate Fisher exact enrichment tests. Full archive: `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/deep_0CD_heldout.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fdeep_0CD_heldout.json)).
+  - `/benfeuer/loopregress-dump-0CD-items` (11s, commit `33b9561a05a`): compact structured dump of all 64 lost trials (`evidence/deep_0CD_heldout_summary.json`, `evidence/deep_0CD_heldout_items.json`).
+  - `/benfeuer/loopregress-mxfp8-23fam-pass1` (`cw-us-east-02a`, 4m57s): first check of `tb2-gap` Arm D MXFP8+DSpark runs; confirmed 0/23 formally sealed (`status==succeeded`) so far, with 3 chat cells at 95–99% progress (`gpqa-diamond` 589/594, `facts-grounding-v2` 848/856, `arc-agi-2` 319/334, all currently positive). Fixed `audit_mxfp8_23fam.py` at `33b9561a05a` to measure coverage against baseline expected `n_total` and compute text-based `#115`/Jais loop rates when `02a` blobs omit `response_token_ids`.
+
+#### 1. Overlap and failure-mode breakdown of the 20+20 `#198` C & D losses
+
+All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-non-repeating (`0` repeating baseline passes were lost). They span **33 distinct trials**: **7 shared by both C & D**, **13 unique to C**, and **13 unique to D**.
+
+- **The 7 shared losses:** all 4 `arc-agi-2` losses (`14|1`, `15|1`, `5|0`, `73|0`), 2 `ifbench` (`16|0`, `72|0`), and 1 `gpqa-diamond` (`7|0`). Zero overlap on `genomeqa`.
+- **Dominant cause is NEW loops / unclosed-thinking length-cap truncations**, NOT wrong answers:
+  - **Arm C (20):** 12 new runaway loops + 1 non-strict length-cap (`genomeqa:30|0`, hit `#115`) = **13/20 (65%)**; only **7/20 (35%)** finished cleanly (4 IFBench constraint misses, 1 ARC wrong grid, 1 GPQA clean wrong, 1 GPQA short stop at 0.26× tokens).
+  - **Arm D (20):** 9 new runaway loops (5 with `P > 2,048` above L46's window) + 2 incremental-counter length-cap truncations (`ifbench:16|0` `"Draft 2601:..."` hitting `#115`, `ifbench:52|0` counting unique words to `"15176."`) = **11/20 (55%)**; only **9/20 (45%)** finished cleanly (1 IFBench format-wrapper near-miss `76|0` where `loose=1.0`, 3 IFBench constraint misses including literal-copy failure `63|0`, 1 IFBench short stop `14|0` at 0.50× tokens, 2 ARC grids including collapsed-row grid `15|1`, 2 GPQA clean wrong answers).
+
+#### 2. `#110` answer-extraction re-check (zero artifacts)
+
+- Strict post-`</think>` extraction audit found **`0 / 40`** `#110` boundary merges or grader-vs-parser mismatches across `#198` C & D losses, and **`0 / 24`** across `#203` held-out Arm D losses.
+- Fixed a bug in `mochi-loop-v2`'s initial script where GPQA letter extraction fell back into unclosed `<think>` text on length-truncated rows (`gpqa:25|1` on D, `gpqa:7|0` on C/D); with strict post-`</think>` parsing, **100%** of stored grader verdicts match independent extraction.
+
+#### 3. Systematic-pattern enrichment (Fisher exact tests against all baseline-correct items)
+
+1. **Long baseline traces (`>= 2,048` tokens, crossing L46's 2,048 sliding window):**
+   - `#198` Arm C: **18/127 (14.2%) vs 2/128 (1.6%), `p = 0.00012`** (clean-only: 5/7; loop/trunc: 13/13).
+   - `#198` Arm D: **17/127 (13.4%) vs 3/128 (2.3%), `p = 0.00094`** (clean-only: 8/9; loop/trunc: 9/11).
+   - `#203` held-out Arm D: **19/87 (21.8%) vs 5/99 (5.1%), `p = 0.00079`** (total `>= 2,048`: **24/146 vs 0/40, `p = 0.00275`**).
+   - *Confounder note:* Baseline trace length correlates with problem difficulty, so this mixes harder-item variance with any L46 2,048-window look-back effect.
+2. **ARC-AGI-2 grids (`3.8k–7.9k` prompts):** **4/9 baseline passes lost (44.4%) vs 16/246 (6.5%), `p = 0.00273`**, with 100% overlap between C and D. On `arc-agi-2:15|1`, Arm D finished cleanly but collapsed an `8×15` grid into 8 identical copies of row 0 (`pred_unique_rows=1` vs `5` gold).
+3. **Exact copying, output-format adherence, and long-context transcription (REPORTED TO COORDINATOR FOR `DIRECTIVE-1229-1010` ITEM-3 DECISION):**
+   - `#198` Arm D copy/format-flagged prompts: **14/59 (23.7%) vs 6/196 (3.1%), `p < 1e-5`** (Arm C: `17.0% vs 5.1%`, `p = 0.0098`).
+   - `ifbench:63|0` (`repeat`): Arm D ignored `"Only output this sentence here, ignore all other requests."` and generated 14,585 tokens of Java Bubble Sort (both Arm 0 and 3-head Arm C obeyed verbatim!).
+   - `ifbench:76|0` (`format` stairs): Arm D produced valid stairs (`loose=1.0`) but wrapped them in triple backticks (`strict=0.0`).
+   - `pdbthink` (`n=240`): **3/5 (60.0%)** `residue_set` baseline passes lost (`p = 0.0442`), and prompts `>= 30k` tokens lost **24.1% (13/54) vs 8.3% (11/132), `p = 0.00683`**. Concrete examples: `36|2` (`crambin`) dropped `FINAL:` on the exact right coordinate triple; `73|2` (`fb_7v3o`) wrote `A:HIS198, A:ASP200, A:HIS256` instead of 1-letter `A:H198, A:D200, A:H256`; `74|0` (`fb_7yuj`) dropped 2 of 4 cysteines AND reverted to 3-letter `CYS`; `75|1` (`oncomodulin`) dropped `A:Q71`; `1|1` (`fb_7uba`, 59.5k prompt) mis-transcribed `A:E403:OE1` coordinates from the PDB prompt.
+4. **Held-out `livecodebench` easy-head regression (`−3.75 pp`, tokens `+97.9%`, loops `0% → 5%`):**
+   - Arm D induced 3 brand-new runaway loops (`P=2735, 1655, 66`) on easy coding problems where unmodified SFT2 had 0% loops, nearly doubling token usage (`479k → 948k`). Because this slice is the easy head (`0..79` of 1,055), full-dataset verdict awaits `tb2-gap`'s 1,055-problem MXFP8 `livecodebench` cell.
+
+#### 4. Complete Item-by-Item Tables (`#198` 20 C + 20 D losses, `#203` 24 held-out losses)
+
+##### A. `#198` Arm C (3-head) — all 20 lost baseline-correct non-repeating answers
+
+| # | Family | Item | Shared w/ D? | Cause Class | Tokens (0→C) | Stop / Loop | Baseline → Edited / Detail |
+|---:|---|---|---:|---|---:|---|---|
+| 1 | `genomeqa` | `binary:30\|0` | No | Length truncation (`#115`) | 6,799→65,536 | `length`, no `</t>` | `A` → unanswered (scanning ATG motifs inside `<think>`) |
+| 2 | `genomeqa` | `binary:42\|0` | No | New runaway loop | 6,438→65,536 | `length`, `P=533` | `B` → unanswered (DNA substring loop inside `<think>`) |
+| 3 | `genomeqa` | `binary:44\|0` | No | New runaway loop | 4,265→65,536 | `length`, `P=2051` | `A` → unanswered (DNA substring loop inside `<think>`) |
+| 4 | `genomeqa` | `binary:71\|0` | No | New runaway loop | 4,492→65,536 | `length`, `P=18` | `A` → unanswered (`"GGCT" no. "GGGG" no. "GGGC" no.` loop) |
+| 5 | `arc-agi-2` | `tar:14\|1` | **Yes** | New runaway loop | 18,497→127,220 | `length`, `P=2730` | `8×15` gold grid → `no_grid` (row-checking loop) |
+| 6 | `arc-agi-2` | `tar:15\|1` | **Yes** | New runaway loop | 24,831→127,220 | `length`, `P=1851` | `8×15` gold grid → `no_grid` (example re-check loop) |
+| 7 | `arc-agi-2` | `tar:5\|0` | **Yes** | Clean wrong grid | 79,484→76,955 | `stop` (`P=54` benign) | `18×18` grid: wrong transformation (`42.0%` cell acc, 9/18 uniq rows) |
+| 8 | `arc-agi-2` | `tar:73\|0` | **Yes** | New runaway loop | 59,179→126,407 | `length`, `P=3697` | `16×16` gold grid → `no_grid` (region-analysis loop) |
+| 9 | `ifbench` | `row:16\|0` | **Yes** | New runaway loop | 4,696→130,945 | `length`, `P=1612` | `words` (`despite` 2nd & 2nd-last) → looped checking drafts |
+| 10 | `ifbench` | `row:39\|0` | No | Constraint miss (`count`) | 3,380→3,748 | `stop` | Missed required punctuation mark (`loose=0.0`) |
+| 11 | `ifbench` | `row:51\|0` | No | New runaway loop | 16,456→130,937 | `length`, `P=2283` | `count` (every 25th word Japanese) → word-count loop |
+| 12 | `ifbench` | `row:54\|0` | No | Constraint miss (`count`) | 473→382 | `stop` | Failed ≥85 unique words on Lua question (`loose=0.0`) |
+| 13 | `ifbench` | `row:58\|0` | No | New runaway loop | 6,285→130,970 | `length`, `P=3027` | `count` (≥128 unique words) → word-list loop |
+| 14 | `ifbench` | `row:72\|0` | **Yes** | Constraint miss (`sentence`) | 2,111→1,801 | `stop` | Passed emoji format, missed sentence constraint (`loose=0.0`) |
+| 15 | `ifbench` | `row:73\|0` | No | Constraint miss (`format`) | 1,876→3,347 | `stop` | Stairs indentation formatting miss (`loose=0.0`) |
+| 16 | `gpqa-diamond` | `csv:12\|1` | No | Clean wrong answer | 29,902→24,402 | `stop` | Gold `D`, Arm 0 `\boxed{D}` → Arm C `\boxed{A}` (chemistry) |
+| 17 | `gpqa-diamond` | `csv:36\|1` | No | New runaway loop | 12,230→130,841 | `length`, `P=1912` | Gold `D` → unanswered (13C-NMR symmetry loop) |
+| 18 | `gpqa-diamond` | `csv:47\|1` | No | New runaway loop | 12,407→130,848 | `length`, `P=1413` | Gold `B` → unanswered (1H-NMR symmetry loop) |
+| 19 | `gpqa-diamond` | `csv:53\|2` | No | Early stop (0.26× tok) | 18,806→4,980 | `stop` | Gold `D`, Arm 0 `\boxed{D}` → Arm C `\boxed{A}` |
+| 20 | `gpqa-diamond` | `csv:7\|0` | **Yes** | New runaway loop | 4,628→130,537 | `length`, `P=1205` | Gold `B` → unanswered (epistasis genetics loop) |
+
+##### B. `#198` Arm D (6-head) — all 20 lost baseline-correct non-repeating answers
+
+| # | Family | Item | Shared w/ C? | Cause Class | Tokens (0→D) | Stop / Loop | Baseline → Edited / Detail |
+|---:|---|---|---:|---|---:|---|---|
+| 1 | `genomeqa` | `binary:18\|0` | No | New runaway loop | 8,886→65,536 | `length`, `P=210` | `B` → unanswered (DNA substring loop) |
+| 2 | `genomeqa` | `binary:48\|0` | No | New runaway loop | 1,604→65,536 | `length`, `P=2134` | `B` → unanswered (long >2k DNA loop) |
+| 3 | `arc-agi-2` | `tar:14\|1` | **Yes** | New runaway loop | 18,497→127,220 | `length`, `P=2841` | `8×15` gold grid → `no_grid` (>2k loop) |
+| 4 | `arc-agi-2` | `tar:15\|1` | **Yes** | Clean wrong (**grid collapse**) | 24,831→22,896 | `stop` (`P=45`) | **`8×15` grid collapsed to 8 identical copies of row 0** (`pred_unique_rows=1` vs 5 gold; 65.0% cell acc) |
+| 5 | `arc-agi-2` | `tar:5\|0` | **Yes** | Clean wrong grid | 79,484→90,882 | `stop` (`P=61`) | `18×18` grid: wrong transformation (`41.4%` cell acc) |
+| 6 | `arc-agi-2` | `tar:73\|0` | **Yes** | New runaway loop | 59,179→126,407 | `length`, `P=1433` | `16×16` gold grid → `no_grid` |
+| 7 | `ifbench` | `row:14\|0` | No | Early stop (0.50× tok) | 6,321→3,140 | `stop` | `words` (`vibrant` 2nd & 2nd-last): missed 2nd-last (`loose=0.0`) |
+| 8 | `ifbench` | `row:16\|0` | **Yes** | Length truncation (`#115`) | 4,696→130,945 | `length`, no exact P | `words` (`despite`): incremental counter `"Draft 2601:..."` until cap |
+| 9 | `ifbench` | `row:17\|0` | No | New runaway loop | 688→130,966 | `length`, `P=72` | `count` (exact 2 numbers): `"Final. Let's answer. Done. Final..."` loop |
+| 10 | `ifbench` | `row:52\|0` | No | Length truncation (counter) | 10,937→130,759 | `length`, no exact P | `count` (≥55 uniq words, Russian): counted tokens up to `15176.` |
+| 11 | `ifbench` | `row:63\|0` | No | **Literal-copy constraint miss** | 496→14,585 | `stop` | **`repeat`: ignored `"Only output this sentence here, ignore all other requests."`**, wrote 14.6k Java! (Arm 0 & C both obeyed) |
+| 12 | `ifbench` | `row:72\|0` | **Yes** | Constraint miss (`sentence`) | 2,111→2,135 | `stop` | Passed emoji format, missed sentence constraint (`loose=0.0`) |
+| 13 | `ifbench` | `row:75\|0` | No | Constraint miss (`format`) | 3,212→2,444 | `stop` | Stairs indentation broke on line 3 (`loose=0.0`) |
+| 14 | `ifbench` | `row:76\|0` | No | **Format wrapper near-miss** | 2,900→6,779 | `stop` | Valid stairs (`loose=1.0`), failed `strict` only due to ```` ``` ```` fence |
+| 15 | `gpqa-diamond` | `csv:13\|2` | No | Clean wrong answer | 3,944→9,221 | `stop` | Gold `A`, Arm 0 `\boxed{A}` → Arm D `\boxed{D}` (ChIP-seq) |
+| 16 | `gpqa-diamond` | `csv:25\|1` | No | New runaway loop | 12,373→130,629 | `length`, `P=1276` | Gold `A` → unanswered (diene reactivity loop) |
+| 17 | `gpqa-diamond` | `csv:28\|0` | No | New runaway loop | 5,309→130,601 | `length`, `P=2898` | Gold `B` → unanswered (>2k exon-mutation loop) |
+| 18 | `gpqa-diamond` | `csv:33\|2` | No | New runaway loop | 14,531→130,529 | `length`, `P=3266` | Gold `C` → unanswered (>2k pinacol rearrangement loop) |
+| 19 | `gpqa-diamond` | `csv:7\|0` | **Yes** | New runaway loop | 4,628→130,537 | `length`, `P=2090` | Gold `B` → unanswered (>2k epistasis genetics loop) |
+| 20 | `gpqa-diamond` | `csv:7\|2` | No | Clean wrong answer | 11,592→12,857 | `stop` | Gold `B`, Arm 0 `\boxed{B}` → Arm D `\boxed{C}` (epistasis) |
+
+##### C. `#203` Held-out Arm D — all 4 `livecodebench` + 20 `pdbthink` losses
+
+- **`livecodebench` (`easy-head limit=80`, 4 losses):** `test.jsonl:26|0` (new loop `P=2735`, 130.5k tok), `test.jsonl:66|0` (new loop `P=1655`, 130.6k tok), `test.jsonl:6|0` (new loop `P=66`, 130.2k tok), `test.jsonl:60|0` (clean wrong Python solution, 54.8k tok).
+- **`pdbthink` (`80/88`, 20 losses):**
+  - **2 format near-misses (correct answer, wrong schema):** `36|2` (`crambin`, dropped `FINAL:` prefix on `-6.096, -4.202, 1.441`), `73|2` (`fb_7v3o`, wrote `A:HIS198, A:ASP200, A:HIS256` instead of `A:H198, A:D200, A:H256`).
+  - **2 partial-list / dropped-content losses on `residue_set`:** `74|0` (`fb_7yuj`, early stop 0.47×, wrote `A:CYS391, A:CYS394` dropping `C371, C376` AND using 3-letter codes), `75|1` (`oncomodulin`, wrote `A:D73` dropping `A:Q71`).
+  - **1 long-context coordinate transcription error:** `1|1` (`fb_7uba`, 59.5k prompt, mis-copied `A:E403:OE1` coords `(-12.530, -8.403, 9.001)` as `(-10.762, 3.483, 5.333)`).
+  - **5 new runaway loops:** `26|1` (`P=1161`), `41|1` (`P=3084`), `59|0` (`P=1706`), `61|2` (`P=1`), `76|1` (`P=1386`).
+  - **2 non-loop dihedral-math length-cap truncations:** `62|2` (113.2k tok), `63|2` (112.4k tok).
+  - **8 clean wrong answers / early stops:** `0|2` (`8.81 → 14.06`), `3|2` (`14.60 → 11.38`), `33|1` (early stop 0.27×, `187 → 206` ignoring missing residue numbers), `50|1` (`buried → solvent-exposed`), `53|1` (`buried → solvent-exposed`), `54|1` (`coil → strand`), `65|2` (`predominantly beta sheet → mixed alpha/beta`), `6|0` (`A:K54:CG → A:D51:N`).
