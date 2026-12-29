@@ -41,8 +41,8 @@ AUTHOR_REQUESTS = {
     ),
     "livecodebench": (
         "Use the attached real algorithmic task or upstream problem as seed evidence. Change the specification "
-        "and relevant edge cases without copying the original prompt. Grade the submitted answer at the declared "
-        "path using a reference implementation and a diverse set of cases."
+        "and relevant edge cases without copying the original prompt. Design stdin/stdout semantics and use a "
+        "worked reference reply with varied cases that exercise the edge cases."
     ),
 }
 

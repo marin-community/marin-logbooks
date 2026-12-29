@@ -24,6 +24,7 @@ from taskcompendium.runtime.resources import inline_resource, resource_bytes
 from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
 from taskforge.model.controls import CONTROLS, ControlKind
 from taskforge.model.workpiece import WORKPIECE, Submission
+from taskforge.report import quality_report
 from taskforge.stages.quality import canonical_reply, reply_fields, visible_checks, visible_text
 from taskforge.stages.quality_contract import canonical_proof_spec, grader_contract_findings, uses_script
 from taskforge.stages.quality_replay import scalar_reply
@@ -281,6 +282,8 @@ def main() -> None:
                 quality_checks=True,
             )
         )
+
+    (args.output / "quality-report.json").write_bytes(asyncio.run(quality_report(str(args.output), None)))
 
 
 if __name__ == "__main__":

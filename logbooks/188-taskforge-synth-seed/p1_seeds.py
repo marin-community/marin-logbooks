@@ -92,6 +92,7 @@ def family_quality_inputs(family: str, sample: list[dict]) -> FamilyPolicy:
         seed = seeds[row["seed_id"]]
         assignments.append(SeedAssignment(proposal.header.id, seed["seed_id"], seed["category"], seed.get("rule", "")))
     categories = Counter(assignment.category for assignment in assignments)
+    declared_categories = receipt["category_quotas"].keys() | receipt["eligible_by_category"].keys()
     near = receipt["near_duplicate"]
     pool = SeedPoolEvidence(
         receipt["distinct_eligible_seeds"],
@@ -104,7 +105,7 @@ def family_quality_inputs(family: str, sample: list[dict]) -> FamilyPolicy:
     return FamilyPolicy(
         family,
         tuple(assignments),
-        {category: categories[category] for category in receipt["category_quotas"]},
+        {category: categories[category] for category in sorted(declared_categories)},
         pool,
         {Axis.RULE: 0.25} if family == "arc-agi-2" else {},
         minimum_seed_capacity=minimum_capacity(family),

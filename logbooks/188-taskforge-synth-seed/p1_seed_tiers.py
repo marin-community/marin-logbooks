@@ -15,7 +15,7 @@ def source_tier(source: str) -> str | None:
     tier = source.replace("_", " ").replace("-", " ")
     if INELIGIBLE.search(tier):
         return None
-    if SHORTLIST.search(tier):
+    if tier.casefold() == "olympiads ref" or SHORTLIST.search(tier):
         return "shortlist"
     if NATIONAL.search(tier):
         return "national"

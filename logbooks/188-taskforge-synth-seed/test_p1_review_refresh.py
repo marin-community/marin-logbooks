@@ -50,6 +50,7 @@ def test_packet_rejects_incomplete_evidence(field: str) -> None:
     ("source", "expected"),
     [
         ("imo_shortlist", "shortlist"),
+        ("olympiads_ref", "shortlist"),
         ("national_olympiad", "national"),
         ("olympiads", "olympiad"),
         ("amc12", None),

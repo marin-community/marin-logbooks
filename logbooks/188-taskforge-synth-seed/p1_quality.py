@@ -78,6 +78,13 @@ def verifier_instructions(family: str) -> str:
             "Its standard_modes object must explain why each listed non-script mode fails, and its declarative_mode "
             "string must explain why a declarative mode is unsuitable. Scripts cannot request an external judge."
         )
+    if "stdio" in allowed:
+        instructions += (
+            " Request a complete Python program in the final chat reply. Use VerifyIt stdio with "
+            "submission_path /app/solution.py and command python3 solution.py on the approved fresh Python "
+            "grader_machine. Provide a separate cases/input_N.txt and cases/output_N.txt resource for each "
+            "private test case. Keep the canonical solution and derivation in the private oracle resources."
+        )
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
     return instructions

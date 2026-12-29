@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
+from hashlib import sha256
+from pathlib import Path
 
 import numpy as np
 import pytest
 from p1_audit import too_easy_signal
 from p1_quality import verify_export_entries
-from p1_specialized import seal_proposals
+from p1_seeds import authoring_record, family_quality_inputs, qualified_seed_rows
+from p1_specialized import render_proposals, seal_proposals
 from p1_within_family import answer_key, comparable_pairs, select
 from rigging.filesystem.storage_path import StoragePath
 
@@ -59,7 +62,7 @@ def test_family_difficulty_alarm_excludes_unmeasured_trials() -> None:
 
 
 def test_refill_uses_screened_reserve_under_the_same_template_cap(tmp_path) -> None:
-    root = StoragePath(tmp_path)
+    root = StoragePath(str(tmp_path))
     ranks = range(60)
     samples = [
         {"rank": rank, "template_key": "repeat" if rank in {0, 51, 52} else str(rank), "source_tier": "national"}
@@ -73,3 +76,43 @@ def test_refill_uses_screened_reserve_under_the_same_template_cap(tmp_path) -> N
     assert [row["rank"] for row in selection["reserve"]] == [50, 51, 54, 55, 56, 57, 58, 59]
     assert selection["template_counts"]["repeat"] == 2
     assert selection["reserve_source_tier_counts"] == {"national": 8}
+
+
+def test_family_census_preserves_eligible_strata_without_selected_rows(tmp_path: Path) -> None:
+    root = StoragePath(str(tmp_path))
+    text = "The input contains the intervals [1, 3] and [2, 5]."
+    manifest = root / "seeds.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "rows": [
+                    {
+                        "seed_id": "example-1",
+                        "source_url": "https://example.org/example-1",
+                        "source_revision": "a1",
+                        "license": "CC0-1.0",
+                        "license_receipt": "licensed release",
+                        "title": "Intervals",
+                        "text": text,
+                        "text_sha256": sha256(text.encode()).hexdigest(),
+                        "category": "selected",
+                    }
+                ],
+                "qualification": {
+                    "family": "livecodebench",
+                    "distinct_eligible_seeds": 60_000,
+                    "near_duplicate": {"measured": 1000, "flags": 0, "ngrams": 13, "similarity_threshold": 0.8},
+                    "eval_decontamination_receipt": "fixture decontamination",
+                    "category_quotas": {"selected": 1},
+                    "eligible_by_category": {"selected": 50_000, "unselected": 10_000},
+                },
+            }
+        )
+    )
+    records = [authoring_record(row) for row in qualified_seed_rows(manifest, "livecodebench")]
+    samples, _ = render_proposals("livecodebench", records, "Design an interval task.", output=root)
+
+    policy = family_quality_inputs("livecodebench", samples)
+
+    assert policy.category_quota == {"selected": 1, "unselected": 0}
+    assert policy.seed_pool.eligible_by_category == {"selected": 50_000, "unselected": 10_000}
