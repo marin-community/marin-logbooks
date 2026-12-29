@@ -103,7 +103,7 @@ def main():
     parser.add_argument("--difficulty-history", type=StoragePath, action="append", default=[])
     parser.add_argument("--skip-accepted-index", type=StoragePath, help="Keep accepted tasks from a completed wave")
     parser.add_argument("--count", type=int, default=COUNT)
-    parser.add_argument("--offset", type=int, default=0, help="Start at this position in the qualified reserve")
+    parser.add_argument("--offset", type=int, default=0, help="Start at this position in the qualified proposal list")
     parser.add_argument("--wave", help="Unique label for a subset of the phase families")
     args = parser.parse_args()
     if args.chat_concurrency < 1:
@@ -121,8 +121,8 @@ def main():
         parser.error("A repair wave needs a distinct --wave name")
     if args.skip_accepted_index and (args.qualified_proposals is None or args.count != COUNT or args.offset):
         parser.error("Retrying a completed wave requires its original qualified proposals")
-    if args.offset and (args.qualified_proposals is None or args.offset < COUNT):
-        parser.error("Refill may only start in a qualified reserve, after the initial 50 tasks")
+    if args.offset < 0 or (args.offset and args.qualified_proposals is None):
+        parser.error("A nonzero proposal offset requires a qualified proposal manifest")
     if args.difficulty_history and (args.qualified_proposals is None or args.offset or args.skip_accepted_index):
         parser.error("Difficulty steering requires a new wave over qualified proposals")
     feedback = difficulty_feedback(args.difficulty_history)
