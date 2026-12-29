@@ -105,16 +105,24 @@ class CopySuiteSpec:
 
 
 async def _detect_model_id(http: aiohttp.ClientSession, base_url: str, fallback: str) -> str:
-    for attempt in range(5):
+    for attempt in range(4):
         try:
-            async with http.get(f"{base_url}/models", timeout=aiohttp.ClientTimeout(total=15)) as resp:
+            async with http.get(f"{base_url}/models", timeout=aiohttp.ClientTimeout(total=60)) as resp:
                 if resp.status == 200:
                     data = await resp.json()
                     models = data.get("data") or []
                     if models and isinstance(models[0], dict) and models[0].get("id"):
-                        return str(models[0]["id"])
-        except Exception:
-            await asyncio.sleep(2.0 * (attempt + 1))
+                        found = str(models[0]["id"])
+                        print(f"[loopregress-copy] /models detected id={found!r}", flush=True)
+                        return found
+                    print(f"[loopregress-copy] /models returned 200 with unexpected body: {str(data)[:200]}", flush=True)
+                else:
+                    body = await resp.text()
+                    print(f"[loopregress-copy] /models attempt {attempt+1} HTTP {resp.status}: {body[:200]}", flush=True)
+        except Exception as exc:
+            print(f"[loopregress-copy] /models attempt {attempt+1} failed: {type(exc).__name__}: {exc}", flush=True)
+        await asyncio.sleep(3.0 * (attempt + 1))
+    print(f"[loopregress-copy] /models exhausted; using fallback model={fallback!r}", flush=True)
     return fallback
 
 
@@ -190,9 +198,10 @@ async def _execute_copy_suite(spec: CopySuiteSpec, base_url: str) -> dict[str, A
         print(f"[loopregress-copy] arm={spec.arm_name} model={eff_model} url={base_url} n={len(items)} conc={spec.concurrency}", flush=True)
 
         done = 0
+        err_logged = 0
 
         async def _do_one(it: dict[str, Any]) -> dict[str, Any]:
-            nonlocal done
+            nonlocal done, err_logged
             async with sem:
                 res = await _chat_one(
                     http,
@@ -205,8 +214,11 @@ async def _execute_copy_suite(spec: CopySuiteSpec, base_url: str) -> dict[str, A
                     seed=spec.seed,
                 )
             done += 1
-            if done % 40 == 0 or done == len(items):
-                print(f"[loopregress-copy] {spec.arm_name}: {done}/{len(items)} ({time.monotonic() - t0:.1f}s)", flush=True)
+            if not res.get("ok") and err_logged < 5:
+                err_logged += 1
+                print(f"[loopregress-copy] {spec.arm_name} API_ERR ({err_logged}): {res.get('error')}", flush=True)
+            if done == 1 or done % 40 == 0 or done == len(items):
+                print(f"[loopregress-copy] {spec.arm_name}: {done}/{len(items)} ({time.monotonic() - t0:.1f}s) ok={res.get('ok')} fin={res.get('finish_reason')}", flush=True)
 
             ok = bool(res.get("ok"))
             full_t = res.get("full_text", "") if ok else ""
