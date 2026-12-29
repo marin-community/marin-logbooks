@@ -29,6 +29,7 @@ from audit_arms import _compare_group
 from tok_helpers import MOCHI_SFT2_HF_S3, download_tokenizer
 
 V2_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1"
+LOOPSAE_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1"
 V1_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1"
 DEFAULT_OUT_S3 = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/screen_arms_audit.json"
 
@@ -72,7 +73,17 @@ DEFAULT_ARMS = [
     "armF1-sae-clamp-s0-r3",
     "armF2-probe-armD-s0-r3",
     "armF2-probe-armF-s0-r3",
+    "loopsae:armF1-jrelu-5L-p999-a6-s0",
+    "loopsae:armF1-jrelu-L45-f2g-a5-s0",
 ]
+
+
+def _resolve_arm_url(arm_spec: str, bench: str) -> tuple[str, str]:
+    """Resolve an arm spec into (display_tag, s3_run_dir). Supports 'loopsae:<tag>' and default 'loopv2-<tag>'."""
+    if arm_spec.startswith("loopsae:"):
+        tag = arm_spec[len("loopsae:") :]
+        return f"loopsae-{tag}", f"{LOOPSAE_EVALS_PREFIX}/loopsae-{tag}-{bench}"
+    return arm_spec, f"{V2_EVALS_PREFIX}/loopv2-{arm_spec}-{bench}"
 
 
 def _check_run_status(run_dir: str) -> str:
@@ -100,18 +111,19 @@ def main() -> int:
     arm_status: dict[str, dict[str, str]] = {}
     ready_arms: dict[str, dict[str, str]] = {}
 
-    for tag in arm_tags:
+    for raw_spec in arm_tags:
         st_map: dict[str, str] = {}
         ok_benches: dict[str, str] = {}
+        disp_tag = raw_spec
         for bench in BASELINES:
-            url = f"{V2_EVALS_PREFIX}/loopv2-{tag}-{bench}"
+            disp_tag, url = _resolve_arm_url(raw_spec, bench)
             st = _check_run_status(url)
             st_map[bench] = st
             if st == "succeeded":
                 ok_benches[bench] = url
-        arm_status[tag] = st_map
+        arm_status[disp_tag] = st_map
         if ok_benches:
-            ready_arms[tag] = ok_benches
+            ready_arms[disp_tag] = ok_benches
 
     comparisons_out: list[dict[str, Any]] = []
     for tag, ok_benches in ready_arms.items():

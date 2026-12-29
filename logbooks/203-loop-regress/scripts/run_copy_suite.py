@@ -368,6 +368,7 @@ def main() -> int:
     parser.add_argument("--pairs-per-family", type=int, default=40)
     parser.add_argument("--max-tokens", type=int, default=8192)
     parser.add_argument("--description", default=None)
+    parser.add_argument("--worker", action="store_true", help="Run directly inside Iris worker task")
     args = parser.parse_args()
 
     if not args.job_name.startswith("loopregress-copy-"):
@@ -387,15 +388,49 @@ def main() -> int:
         pairs_per_family=args.pairs_per_family,
         max_tokens=args.max_tokens,
     )
+    if args.worker:
+        _remote_entry(spec)
+        return 0
+
     launch_env = env_vars_from_keys(EVAL_ENV_KEYS)
     launch_env.pop("MARIN_PREFIX", None)
     constraints = [Constraint.create(key=CLUSTER_CONSTRAINT_KEY, op=ConstraintOp.EQ, value="cw-us-east-08a")]
     reuse_tag = "reuse-server" if (args.reuse_endpoint_name or args.reuse_base_url) else "dedicated-16xGB200"
     desc = args.description or f"#203 Item 3 400-prompt legitimate-copy suite ({args.arm_name}, {reuse_tag})"
 
+    cmd = [
+        "python",
+        "logbooks/203-loop-regress/scripts/run_copy_suite.py",
+        "--worker",
+        "--job-name",
+        args.job_name,
+        "--arm-name",
+        args.arm_name,
+        "--served-model-name",
+        args.served_model_name,
+        "--checkpoint-s3",
+        args.checkpoint_s3,
+        "--out-s3",
+        out_s3,
+        "--model-yaml",
+        args.model_yaml,
+        "--concurrency",
+        str(args.concurrency),
+        "--seed",
+        str(args.seed),
+        "--pairs-per-family",
+        str(args.pairs_per_family),
+        "--max-tokens",
+        str(args.max_tokens),
+    ]
+    if args.reuse_endpoint_name:
+        cmd.extend(["--reuse-endpoint-name", args.reuse_endpoint_name])
+    if args.reuse_base_url:
+        cmd.extend(["--reuse-base-url", args.reuse_base_url])
+
     with open_iris_client(cluster_name="marin", workspace=find_project_root()) as client:
         job = client.submit(
-            entrypoint=Entrypoint.from_callable(_remote_entry, spec),
+            entrypoint=Entrypoint.from_command(*cmd),
             name=args.job_name,
             resources=ResourceSpec(cpu=4.0, memory="16g", disk="32g"),
             environment=EnvironmentSpec(
