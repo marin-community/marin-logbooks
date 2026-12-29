@@ -40,10 +40,10 @@ from iris.cluster.types import Entrypoint, EnvironmentSpec, JobCategory, Resourc
 from iris.rpc import job_pb2
 from marin.evaluation.eval_env import EVAL_ENV_KEYS, EVAL_RUNTIME_ENV_KEYS, env_vars_from_keys
 from marin.evaluation.model_config import load_model_config
-from marin.evaluation.runner import inference_config_for_model
-from marin.inference.client import prepare_inference, serve_inference
+from marin.evaluation.serving_config import inference_config_for_model
+from marin.inference.iris import prepare_inference, serve_inference
 from rigging.config_discovery import find_project_root
-from rigging.filesystem.coreweave import configure_coreweave_s3
+from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.secrets import SecretBehavior
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
