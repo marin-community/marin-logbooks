@@ -106,3 +106,20 @@ The script knows the correspondence between the teacher clauses and the desired 
 Iris access was restored. Attempt `a30b752584af` waited about 4 hours 44 minutes for admission. The scheduler preempted one worker within 24 seconds of startup and stopped the other four. The coordinator exited, with no policy export to evaluate.
 
 Repeated the same [four-update practice run](https://github.com/marin-community/marin-logbooks/blob/60d6349b70fb17e06e4e5d9d0738d0efc8fa80fe/experiments/post_training/snowball_rl.py) once under attempt `ad74e0a81f78` with the same training selection, output location and 40 batch H100s. The workers are waiting for admission. The comparison still uses the original 212 cases and matched decoding settings.
+
+### 2026-12-29 23:21 UTC — Separate attendance practice from full workflows
+
+Attempt `ad74e0a81f78` completed all four updates with the [practice recipe](https://github.com/marin-community/marin-logbooks/blob/60d6349b70fb17e06e4e5d9d0738d0efc8fa80fe/experiments/post_training/snowball_rl.py). The trainer consumed 128 groups of four episodes per update. All 2,048 episodes had verifier scores. The four batches contained 56, 29, 47 and 100 exact successes. Within 129 of 512 groups the grades varied, allowing the trainer to distinguish better and worse responses to the same request.
+
+The asynchronous workers generated extra episodes. Across all 3,072 recorded attempts, 505 of 2,276 attendance exercises passed and none of 796 full workflows passed. To reproduce this breakdown, filter the native rollout attempts table to the attempt above and the training phase. Count graded rows with reward 1 separately for task IDs starting with `attendance.` and the remaining IDs. Group by policy step at lease time for the table below. These are different samples of training tasks, so changes between rows cannot measure transfer.
+
+| Policy step at lease | Attendance successes | Full workflow successes |
+| --- | ---: | ---: |
+| 1 | 132/1,140 | 0/396 |
+| 2 | 100/392 | 0/120 |
+| 3 | 114/360 | 0/152 |
+| 4 | 159/384 | 0/128 |
+
+The five training workers and four export workers ran in sequence. Multiplying Iris worker durations by eight H100s per worker gives an estimated 20.37 H100-hours for training and 10.55 for export. These figures exclude earlier attempts, queue time and evaluation. The two native checkpoints use about 1.61 TB of temporary storage.
+
+The step 4 export receipt marked completion. All 39 weight shards referenced by the index were present. The tokenizer and effective chat template matched the baseline exactly. The [evaluation runner](https://github.com/marin-community/marin-logbooks/blob/60d6349b70fb17e06e4e5d9d0738d0efc8fa80fe/experiments/post_training/festival/measure.py) uses the original archive and matched baseline file. Iris requeued the eight-H100 batch job after preemption during model loading. The held-out result is pending.
