@@ -49,13 +49,16 @@ SAFE_F2_DELTAS: dict[int, dict[int, float]] = {
 }
 
 # Exact layer-matched v2 JumpReLU 5L slices from loop-sae (L45 upgraded to d=32,768!)
-SAE_V2_SLICES: dict[int, tuple[str, int, bool]] = {
-    # layer: (filename, probe_layer, gate_on_input)
-    35: ("L35_jrelu_d16384_l064_rms_mse_top26_slice.npz", 34, True),
-    39: ("L39_jrelu_d16384_l064_rms_mse_top25_slice.npz", 38, True),
-    43: ("L43_jrelu_d16384_l064_rms_mse_top25_slice.npz", 43, False),
-    44: ("L44_jrelu_d16384_l064_rms_mse_top24_slice.npz", 44, False),
-    45: ("L45_jrelu_d32768_l064_rms_mse_top32_slice.npz", 45, False),
+# Causal Sweep v2 optimal per-layer operating points (all F2 v2 @p995 gated):
+#   - L35/39/43/44 d=16k: p999, alpha=6.0 (copyKL=0.00001, 0.00% flips, strong early suppression)
+#   - L45 d=32,768: p99, alpha=8.0 (cleanKL=0.00062, copyKL=0.00001 [0.00% flips!], in2k dH=+0.436, gt2k dH=+0.591!)
+SAE_V2_SLICES: dict[int, tuple[str, int, bool, str, float]] = {
+    # layer: (filename, probe_layer, gate_on_input, sae_thresh_mode, alpha)
+    35: ("L35_jrelu_d16384_l064_rms_mse_top26_slice.npz", 34, True, "p999", 6.0),
+    39: ("L39_jrelu_d16384_l064_rms_mse_top25_slice.npz", 38, True, "p999", 6.0),
+    43: ("L43_jrelu_d16384_l064_rms_mse_top25_slice.npz", 43, False, "p999", 6.0),
+    44: ("L44_jrelu_d16384_l064_rms_mse_top24_slice.npz", 44, False, "p999", 6.0),
+    45: ("L45_jrelu_d32768_l064_rms_mse_top32_slice.npz", 45, False, "p99", 8.0),
 }
 
 
@@ -100,13 +103,12 @@ def _add_f1_jrelu_v2(
     sae_files: dict[int, dict[str, np.ndarray]],
     thresh_key: str,
     sharpness: float,
-    alpha: float,
-    sae_thresh_mode: str = "p99",
+    alpha_scale: float = 1.0,
     max_k: int = 32,
 ) -> list[int]:
     layers = sorted(SAE_V2_SLICES.keys())
     for L in layers:
-        _, pL, gate_on_input = SAE_V2_SLICES[L]
+        _, pL, gate_on_input, sae_thresh_mode, base_alpha = SAE_V2_SLICES[L]
         d = sae_files[L]
         k_use = min(max_k, int(d["w_enc"].shape[0]))
         pfx = f"f1_L{L}_"
@@ -122,7 +124,7 @@ def _add_f1_jrelu_v2(
         else:
             raise KeyError(f"Layer {L} slice missing {tkey!r} and 'thresh': keys={list(d.keys())}")
         payload[pfx + "thresh"] = thresh
-        payload[pfx + "alpha"] = np.full(k_use, alpha, dtype=np.float32)
+        payload[pfx + "alpha"] = np.full(k_use, base_alpha * alpha_scale, dtype=np.float32)
         # Gate F1 JumpReLU clamp by exact layer-matched F2 v2 hard-negative probe
         gw = probes[f"L{pL:02d}_w"].astype(np.float32).reshape(1, -1)
         gb_raw = float(probes[f"L{pL:02d}_b_raw"].item())
@@ -171,12 +173,12 @@ def main() -> int:
 
     sfs, spfx = fs_factory.url_to_fs(args.sae_prefix.rstrip("/"))
     sae_files: dict[int, dict[str, np.ndarray]] = {}
-    for L, (fname, _, _) in SAE_V2_SLICES.items():
+    for L, (fname, _, _, tmode, alpha_v) in SAE_V2_SLICES.items():
         lp = tmp / fname
         sfs.get_file(f"{spfx}/{fname}", str(lp))
         with np.load(lp, allow_pickle=False) as d:
             sae_files[L] = {k: d[k].copy() for k in d.files}
-            print(f"Loaded SAE v2 L{L}: {fname} keys={list(sae_files[L].keys())} K={sae_files[L]['w_enc'].shape[0]}", flush=True)
+            print(f"Loaded SAE v2 L{L}: {fname} K={sae_files[L]['w_enc'].shape[0]} ({tmode}, a={alpha_v})", flush=True)
 
     hfs, hpfx = fs_factory.url_to_fs(args.hooks_prefix.rstrip("/"))
 
@@ -203,12 +205,13 @@ def main() -> int:
     )
 
     # 3. Arm H2 (FLAGSHIP ZERO-LOOP HYBRID): Arm C static + F2 v2 @p995 safe copier cuts + F2 v2-gated 5L JumpReLU v2 SAE
+    #    Causal Sweep v2 calibrated: L35/39/43/44 d=16k @p999 a=6.0 + L45 d=32k @p99 a=8.0
     p2: dict[str, Any] = {}
     s2 = _add_static(p2, ARM_C_STATIC)
     f2_2 = _add_f2(p2, probes, SAFE_F2_DELTAS, thresh_key="p995", sharpness=args.sharpness)
     f1_2 = _add_f1_jrelu_v2(
         p2, probes, sae_files, thresh_key="p995", sharpness=args.sharpness,
-        alpha=args.jrelu_alpha, sae_thresh_mode=args.jrelu_thresh,
+        alpha_scale=1.0,
     )
     _publish(
         "mochi-sft2-armH2-armC-f2v2-jrelu",
@@ -220,8 +223,7 @@ def main() -> int:
             "f1_layers": f1_2,
             "thresh": "p995",
             "sharpness": args.sharpness,
-            "jrelu_alpha": args.jrelu_alpha,
-            "jrelu_thresh": args.jrelu_thresh,
+            "jrelu_schedule": {str(L): {"thresh": tm, "alpha": av} for L, (_, _, _, tm, av) in SAE_V2_SLICES.items()},
             "sae_prefix": args.sae_prefix,
         },
         tmp, hfs, hpfx, args.hooks_prefix,
