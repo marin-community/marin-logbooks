@@ -1,0 +1,823 @@
+{
+ "contrasts": [
+  {
+   "name": "all3 - p1-p2 | nothink | pooled",
+   "a": "all3",
+   "b": "p1-p2",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "primary",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": -0.009841564144257896,
+   "low": -0.02656130700949923,
+   "high": 0.006610116619910155,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p3 | nothink | pooled",
+   "a": "all3",
+   "b": "p1-p3",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "primary",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.010949584772088869,
+   "low": -0.007208186394271794,
+   "high": 0.02921597628500198,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p2-p3 | nothink | pooled",
+   "a": "all3",
+   "b": "p2-p3",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "primary",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": -0.0029366970153413686,
+   "low": -0.019233294766818614,
+   "high": 0.013406457070557667,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p2 | nothink | mrcr-32k",
+   "a": "all3",
+   "b": "p1-p2",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": -0.031102554995416785,
+   "low": -0.05422390876802175,
+   "high": -0.008488055033334314,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p2 | nothink | mrcr-65k",
+   "a": "all3",
+   "b": "p1-p2",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": -0.006163165116099733,
+   "low": -0.02428124724729239,
+   "high": 0.011580870343112351,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p2 - control | nothink | pooled",
+   "a": "p1-p2",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.039601789492394616,
+   "low": 0.020016791721699716,
+   "high": 0.05952367196830933,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p2 - control | nothink | mrcr-32k",
+   "a": "p1-p2",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.05583651858210403,
+   "low": 0.03081763139154339,
+   "high": 0.08149353452743328,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p2 - control | nothink | mrcr-65k",
+   "a": "p1-p2",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.036148678553489945,
+   "low": 0.015216452754855218,
+   "high": 0.05730678176452339,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p3 | nothink | mrcr-32k",
+   "a": "all3",
+   "b": "p1-p3",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.004995463737408814,
+   "low": -0.01856008504664813,
+   "high": 0.028647661232388783,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p3 | nothink | mrcr-65k",
+   "a": "all3",
+   "b": "p1-p3",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.010589810080489991,
+   "low": -0.008373163200560073,
+   "high": 0.029548780117060802,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p3 - control | nothink | pooled",
+   "a": "p1-p3",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.01881064057604785,
+   "low": 0.0014206113990867016,
+   "high": 0.036224879433444365,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p3 - control | nothink | mrcr-32k",
+   "a": "p1-p3",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.019738499849278442,
+   "low": -0.00251223989023304,
+   "high": 0.041992884605957195,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p3 - control | nothink | mrcr-65k",
+   "a": "p1-p3",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.019395703356900225,
+   "low": 0.001206535012312716,
+   "high": 0.03753529717340104,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p2-p3 | nothink | mrcr-32k",
+   "a": "all3",
+   "b": "p2-p3",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": -0.017646121511938038,
+   "low": -0.03926767990286991,
+   "high": 0.0037674638063857463,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p2-p3 | nothink | mrcr-65k",
+   "a": "all3",
+   "b": "p2-p3",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": -0.001333873142546533,
+   "low": -0.018867724981175185,
+   "high": 0.0162232146046255,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p2-p3 - control | nothink | pooled",
+   "a": "p2-p3",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.03269692236347809,
+   "low": 0.009930374081242437,
+   "high": 0.05533971536453527,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p2-p3 - control | nothink | mrcr-32k",
+   "a": "p2-p3",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.042380085098625286,
+   "low": 0.012842864979203656,
+   "high": 0.07195276967160243,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p2-p3 - control | nothink | mrcr-65k",
+   "a": "p2-p3",
+   "b": "control",
+   "mode": "nothink",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.03131938657993675,
+   "low": 0.007854904606819011,
+   "high": 0.05473056573606576,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p2 | think | pooled",
+   "a": "all3",
+   "b": "p1-p2",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.09562983241456215,
+   "low": 0.0657147745470348,
+   "high": 0.12548204937989202,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p2 | think | mrcr-32k",
+   "a": "all3",
+   "b": "p1-p2",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.09623876035692244,
+   "low": 0.05647678756824121,
+   "high": 0.13600772574542405,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p2 | think | mrcr-65k",
+   "a": "all3",
+   "b": "p1-p2",
+   "mode": "think",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.09545755426351875,
+   "low": 0.06065595874095357,
+   "high": 0.13046243032570637,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p2 - control | think | pooled",
+   "a": "p1-p2",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.2559126658066945,
+   "low": 0.21909226136303817,
+   "high": 0.2929343515180542,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p2 - control | think | mrcr-32k",
+   "a": "p1-p2",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.28551643626056705,
+   "low": 0.23757215292577166,
+   "high": 0.33344177666778063,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p2 - control | think | mrcr-65k",
+   "a": "p1-p2",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.26031407854673194,
+   "low": 0.22010844943815083,
+   "high": 0.30045298347660365,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p3 | think | pooled",
+   "a": "all3",
+   "b": "p1-p3",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.4165944087820991,
+   "low": 0.3823281315981717,
+   "high": 0.4504710834282335,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p3 | think | mrcr-32k",
+   "a": "all3",
+   "b": "p1-p3",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.44225960917025875,
+   "low": 0.3980178753845983,
+   "high": 0.4862002956423647,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p1-p3 | think | mrcr-65k",
+   "a": "all3",
+   "b": "p1-p3",
+   "mode": "think",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.4133533793363063,
+   "low": 0.37500905603373547,
+   "high": 0.4509707549542253,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p3 - control | think | pooled",
+   "a": "p1-p3",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": -0.0650519105608424,
+   "low": -0.09671635787975347,
+   "high": -0.03312561351045381,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p3 - control | think | mrcr-32k",
+   "a": "p1-p3",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": -0.06050441255276931,
+   "low": -0.10614199548853134,
+   "high": -0.01502514191914778,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p1-p3 - control | think | mrcr-65k",
+   "a": "p1-p3",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": -0.05758174652605568,
+   "low": -0.09137194448526686,
+   "high": -0.02368660521726317,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p2-p3 | think | pooled",
+   "a": "all3",
+   "b": "p2-p3",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.05818408091806628,
+   "low": 0.0286981368732855,
+   "high": 0.08707790806245846,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p2-p3 | think | mrcr-32k",
+   "a": "all3",
+   "b": "p2-p3",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.051958761716530875,
+   "low": 0.012477337412047743,
+   "high": 0.09153817612807101,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "all3 - p2-p3 | think | mrcr-65k",
+   "a": "all3",
+   "b": "p2-p3",
+   "mode": "think",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.07452235498684825,
+   "low": 0.04088611176665937,
+   "high": 0.10774236231698371,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p2-p3 - control | think | pooled",
+   "a": "p2-p3",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k",
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.2933584173031904,
+   "low": 0.25864042594730857,
+   "high": 0.32824540665151214,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p2-p3 - control | think | mrcr-32k",
+   "a": "p2-p3",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-32k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 602,
+   "difference": 0.3297964349009586,
+   "low": 0.28322493371001467,
+   "high": 0.3758093072733517,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  },
+  {
+   "name": "p2-p3 - control | think | mrcr-65k",
+   "a": "p2-p3",
+   "b": "control",
+   "mode": "think",
+   "lengths": [
+    "mrcr-65k"
+   ],
+   "role": "contextual",
+   "status": "OK",
+   "n_sources": 901,
+   "difference": 0.2812492778234024,
+   "low": 0.2437498514924948,
+   "high": 0.31888625805156917,
+   "interval": "nominal 95%, joint source bootstrap, not adjusted for multiple contrasts"
+  }
+ ],
+ "runs": {
+  "control-nothink-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.38376175634601956,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "control-nothink-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.3694420131268726,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "control-think-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.37561505788774546,
+   "failed_submissions": 0.0,
+   "length_stops": 0.013289036544850499,
+   "blank_finals": 0.17109634551495018,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "control-think-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.35327739485373333,
+   "failed_submissions": 0.0,
+   "length_stops": 0.01220865704772475,
+   "blank_finals": 0.12319644839067703,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "all3-nothink-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.4084957199327068,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "all3-nothink-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.3994275265642627,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "all3-think-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.7573702545052349,
+   "failed_submissions": 0.0,
+   "length_stops": 0.06312292358803986,
+   "blank_finals": 0.059800664451827246,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "all3-think-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.709049027663984,
+   "failed_submissions": 0.0,
+   "length_stops": 0.08990011098779134,
+   "blank_finals": 0.08324084350721421,
+   "empty_reasoning": null,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p2-nothink-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.4395982749281236,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": 1.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p2-nothink-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.40559069168036255,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": 1.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p3-nothink-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.40350025619529806,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": 1.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p3-nothink-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.3888377164837728,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": 1.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p2-think-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.6611314941483124,
+   "failed_submissions": 0.0,
+   "length_stops": 0.18604651162790697,
+   "blank_finals": 0.1744186046511628,
+   "empty_reasoning": 0.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p2-think-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.6135914734004652,
+   "failed_submissions": 0.0,
+   "length_stops": 0.21309655937846836,
+   "blank_finals": 0.19755826859045506,
+   "empty_reasoning": 0.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p3-think-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.3151106453349761,
+   "failed_submissions": 0.0,
+   "length_stops": 0.05813953488372093,
+   "blank_finals": 0.5016611295681063,
+   "empty_reasoning": 0.10465116279069768,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p1-p3-think-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.2956956483276777,
+   "failed_submissions": 0.0,
+   "length_stops": 0.04439511653718091,
+   "blank_finals": 0.4306326304106548,
+   "empty_reasoning": 0.30077691453940064,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p2-p3-nothink-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.4261418414446448,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": 1.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p2-p3-nothink-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.4007613997068093,
+   "failed_submissions": 0.0,
+   "length_stops": 0.0,
+   "blank_finals": 0.0,
+   "empty_reasoning": 1.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p2-p3-think-mrcr-32k": {
+   "n": 602,
+   "accuracy": 0.7054114927887042,
+   "failed_submissions": 0.0,
+   "length_stops": 0.11627906976744186,
+   "blank_finals": 0.11794019933554817,
+   "empty_reasoning": 0.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  },
+  "p2-p3-think-mrcr-65k": {
+   "n": 901,
+   "accuracy": 0.6345266726771357,
+   "failed_submissions": 0.0,
+   "length_stops": 0.1365149833518313,
+   "blank_finals": 0.14206437291897892,
+   "empty_reasoning": 0.0,
+   "header_leaks": 0.0,
+   "retried": 0.0,
+   "reasons": []
+  }
+ },
+ "labels": [
+  "Sequence-matched recipe comparisons with unequal supervised-token exposure.",
+  "Intervals are nominal; no pillar is declared a winner from these contrasts.",
+  "No causal pillar claim: leaving a pillar out also shifts dose and repetition of the others.",
+  "LOO runs are separate launches from control and all3 (Dec 26); thinking-on control (v4) and all3 (v5) are separate launches too. Batching and launch time can shift results.",
+  "p1-p3 thinking on is a separate rerun (eval v3), launched after the other LOO scores were known; the first try was preempted and is not used.",
+  "p2-p3 runs (eval v4) are separate launches, sent after all p1-p2 and p1-p3 scores were known; their contrasts were fixed before any LOO score."
+ ],
+ "unchanged_from_eval_v3": 24
+}
