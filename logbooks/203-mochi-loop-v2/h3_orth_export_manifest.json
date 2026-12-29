@@ -1,0 +1,145 @@
+{
+  "name": "mochi-sft2-step404731-armH3-orth",
+  "src_ckpt_s3": "s3://marin-us-east-08a/marin/models/mochi-sft2/ricardo-lean-repair-books/step-404731/hf",
+  "src_hook_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armH3-orth-armC-f2v2-L45-L46-urms.npz",
+  "src_hook_sha256": "2643a22edb2312b18c0a1f922d7f22a2b0085491fb637429070969b85cfaf88c",
+  "dst_export_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/exports/mochi-sft2-step404731-armH3-orth/hf",
+  "verify_hook_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armH3-orth-baked-verify.npz",
+  "baked_static_edits": [
+    {
+      "layer": 35,
+      "head": 1,
+      "scale": 2.0
+    },
+    {
+      "layer": 46,
+      "head": 0,
+      "scale": 2.0
+    },
+    {
+      "layer": 46,
+      "head": 1,
+      "scale": 1.5
+    }
+  ],
+  "baked_audits": [
+    {
+      "kind": "head_o_proj_scale",
+      "key": "model.layers.35.self_attn.o_proj.weight",
+      "dtype": "BF16",
+      "head": 1,
+      "scale": 2.0,
+      "norm_before": 5.6909,
+      "norm_after": 11.3818
+    },
+    {
+      "kind": "head_o_proj_scale",
+      "key": "model.layers.46.self_attn.o_proj.weight",
+      "dtype": "BF16",
+      "head": 0,
+      "scale": 2.0,
+      "norm_before": 6.2993,
+      "norm_after": 12.5986
+    },
+    {
+      "kind": "head_o_proj_scale",
+      "key": "model.layers.46.self_attn.o_proj.weight",
+      "dtype": "BF16",
+      "head": 1,
+      "scale": 1.5,
+      "norm_before": 6.2538,
+      "norm_after": 9.3805
+    }
+  ],
+  "n_copied_files": 199,
+  "n_patched_shards": 2,
+  "touched_shards": [
+    "model-00141-of-00193.safetensors",
+    "model-00185-of-00193.safetensors"
+  ],
+  "companion_runtime_hook": {
+    "filename": "h3_orth_runtime_hook.npz",
+    "loader_filename": "mochi_loop_hook.py",
+    "loader_repo_path": "lib/marin/src/marin/inference/mochi_loop_hook.py",
+    "sha256": "3039e9e7f8877f5fac3bcb3ae162af88b818b1036452fc1e3f0e350206eea01d",
+    "bytes": 1563246,
+    "static_layers": [],
+    "f2_layers": [
+      35,
+      39,
+      43,
+      46
+    ],
+    "f1_layers": [
+      45,
+      46
+    ],
+    "f1_latch_layer": 45,
+    "f1_latch_on_input": false,
+    "rescaled_f2": {
+      "L35": [
+        {
+          "head": 2,
+          "s_static": 1.0,
+          "orig_delta": -0.75,
+          "baked_runtime_delta": -0.75
+        },
+        {
+          "head": 3,
+          "s_static": 1.0,
+          "orig_delta": -0.6499999761581421,
+          "baked_runtime_delta": -0.6499999761581421
+        }
+      ],
+      "L39": [
+        {
+          "head": 1,
+          "s_static": 1.0,
+          "orig_delta": -0.5,
+          "baked_runtime_delta": -0.5
+        },
+        {
+          "head": 2,
+          "s_static": 1.0,
+          "orig_delta": -0.5,
+          "baked_runtime_delta": -0.5
+        },
+        {
+          "head": 3,
+          "s_static": 1.0,
+          "orig_delta": -0.5,
+          "baked_runtime_delta": -0.5
+        }
+      ],
+      "L43": [
+        {
+          "head": 0,
+          "s_static": 1.0,
+          "orig_delta": -0.75,
+          "baked_runtime_delta": -0.75
+        }
+      ],
+      "L46": [
+        {
+          "head": 0,
+          "s_static": 2.0,
+          "orig_delta": 0.5,
+          "baked_runtime_delta": 0.25
+        },
+        {
+          "head": 2,
+          "s_static": 1.0,
+          "orig_delta": -0.800000011920929,
+          "baked_runtime_delta": -0.800000011920929
+        },
+        {
+          "head": 3,
+          "s_static": 1.0,
+          "orig_delta": -0.800000011920929,
+          "baked_runtime_delta": -0.800000011920929
+        }
+      ]
+    }
+  },
+  "elapsed_sec": 257.1
+}
