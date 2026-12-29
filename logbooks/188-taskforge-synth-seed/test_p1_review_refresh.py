@@ -6,6 +6,7 @@ from hashlib import sha256
 import pytest
 from p1_grader_probes import judge_review_probes
 from p1_quality import choice_verifier
+from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
 from p1_review_bundle_v2 import resource_text
 from p1_review_refresh import bound_controls, checked_judge_probes, reproducible_verifier, verify_presentation
 from p1_seed_tiers import source_tier
@@ -15,12 +16,14 @@ from taskcompendium.models import (
     ConversationInput,
     EnvironmentRequirements,
     PlainText,
+    ResourceGroups,
     Source,
     TaskSpec,
     TextMessage,
 )
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.quality import QualityProfile
+from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Workpiece
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
 from verifyit.modes.grade_mcq import grade_mcq_candidate
 from verifyit.spec import JudgeSpec, MathSpec, spec_from_table
@@ -110,6 +113,31 @@ def test_legacy_choice_migration_preserves_the_reference_and_rejects_ambiguity()
     assert grade_mcq_candidate(spec, "Answer: A").reward == 0.0
     assert grade_mcq_candidate(spec, r"Either \boxed{A} or \boxed{C}").reward == 0.0
     assert choice_verifier(task, r"Either \boxed{A} or \boxed{C}") is None
+
+
+def test_regional_packet_retains_the_end_of_a_long_solver_prompt(tmp_path) -> None:
+    prompt = "Use this record.\n" + "A new observation follows.\n" * 1500 + "What changed in the final entry?"
+    task = TaskSpec(
+        id="long-record",
+        source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content=prompt),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(JudgeSpec(references=("The sign changed.",), question="What changed?")).grader,
+        resources=ResourceGroups(oracle=(inline_resource("solution/answer.txt", b"The sign changed."),)),
+    )
+    submission = Submission(task, (), "")
+    workpiece = Workpiece("long-record", Repaired(submission), submission=submission)
+    path = tmp_path / "workpiece.json"
+    path.write_bytes(WORKPIECE.dump_json(workpiece))
+    entry = {"workpiece": str(path), "final_digest": submission.digest, "family": "longbench-v2"}
+    old, truncated = review_entry("blind", entry, {}, max_bytes=MAX_ENTRY_BYTES)
+    assert truncated and "final entry?" not in old["solver_prompt"][0]["content"]
+    full, truncated = review_entry("blind", entry, {}, max_bytes=None)
+    assert not truncated
+    assert full["solver_prompt"][0]["content"] == prompt
+    assert full["reference_answer"] == "The sign changed."
 
 
 def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> None:

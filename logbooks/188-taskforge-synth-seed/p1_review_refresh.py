@@ -12,7 +12,7 @@ from math import isfinite
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, task_text, write
 from p1_grader_probes import checked_controls, judge_review_probes
 from p1_quality import VERIFYIT_MODES, WITHIN_FAMILY_FAMILIES, quality_profile
-from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, SECRET, clip, encoded, review_entry, scrub
+from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_maps, resource_text
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from rigging.filesystem.storage_path import StoragePath
@@ -193,7 +193,10 @@ def render(args):
     rows = []
     key = {}
     dispositions = Counter()
+    holdout_exclusions = Counter()
     used_workpieces = set()
+    full_evidence = args.version >= 4
+    file_limit = None if full_evidence else FILE_LIMIT
     for prefix, entries, cohort, count in selections(args.p1, args.additional, args.replacement_families):
         if len(entries) != count:
             raise ValueError(f"Unexpected selected count for {cohort}")
@@ -203,9 +206,13 @@ def render(args):
             if path in used_workpieces:
                 raise ValueError("Duplicate workpiece in selected versions")
             used_workpieces.add(path)
+            family = entry["family"]
+            holdout_verdict = verdicts[path]["verdict"]
+            if full_evidence and holdout_verdict != "INDEPENDENT":
+                holdout_exclusions[family] += 1
+                continue
             piece = WORKPIECE.validate_json(StoragePath(path).read_bytes())
             controls, reference = checked_controls(piece, entry)
-            family = entry["family"]
             if args.version >= 4 and (
                 findings := grader_contract_findings(
                     piece.submission.task,
@@ -218,7 +225,7 @@ def render(args):
             if seeds[path]["family"] != entry["family"] or seeds[path]["text"] != task_text(piece.submission.task):
                 raise ValueError("Holdout evidence is for a different task version")
             blinded_id = sha256(encoded(["p1-repair-review", path, entry["final_digest"]])).hexdigest()[:16]
-            row, cut = review_entry(blinded_id, entry, args.pins)
+            row, cut = review_entry(blinded_id, entry, args.pins, max_bytes=None if full_evidence else MAX_ENTRY_BYTES)
             if args.version >= 4:
                 grader = piece.submission.task.grader
                 if not isinstance(grader, VerifyitGrader) or grader.mode not in MODE_DESCRIPTORS:
@@ -230,23 +237,23 @@ def render(args):
                     )
             files = resource_maps(piece, row, entry, args.pins)
             for field, values in files.items():
-                row[field] = {
-                    name: text if field == "verifier_files" and name.endswith(".py") else clip(text, FILE_LIMIT)[0]
-                    for name, text in values.items()
-                }
-                cut |= any(len(text.encode()) > FILE_LIMIT for text in values.values())
+                row[field] = {}
+                for name, text in values.items():
+                    limit = None if field == "verifier_files" and name.endswith(".py") else file_limit
+                    value, file_cut = clip(text, limit)
+                    row[field][name] = value
+                    cut |= file_cut
             row["reference_basis"] = "recorded_oracle_or_grader_reference"
             if row["reference_answer"] is None:
-                row["reference_answer"], reference_cut = clip(scrub(reference.reply), FILE_LIMIT)
+                row["reference_answer"], reference_cut = clip(scrub(reference.reply), file_limit)
                 cut |= reference_cut
                 row["reference_basis"] = "passing_positive_control"
             if reference.files:
                 row["reference_files"] = {}
                 for resource in reference.files:
-                    value, file_cut = clip(resource_text(resource), FILE_LIMIT)
+                    value, file_cut = clip(resource_text(resource), file_limit)
                     row["reference_files"][scrub(resource.path)] = value
                     cut |= file_cut
-            row["evidence_truncated"] = cut
             judge_probes = None
             task: TaskSpec = piece.submission.task
             if args.version >= 4 and isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE:
@@ -259,7 +266,9 @@ def render(args):
                     read(args.judge_receipts / role / f"{digest}.json"), digest, role, expected_probes
                 )
             row["control_receipt"] = bound_controls(entry["final_digest"], controls, judge_probes)
-            difficulty = piece.difficulty or piece.evidence[-1].difficulty
+            difficulty = piece.difficulty
+            if not full_evidence and difficulty is None:
+                difficulty = piece.evidence[-1].difficulty
             row["difficulty"] = (
                 {"missing": True}
                 if difficulty is None
@@ -272,13 +281,13 @@ def render(args):
             row["solver_files"] = {}
             resources = piece.submission.task.resources
             for resource in (*resources.all, *resources.worker):
-                value, file_cut = clip(resource_text(resource), FILE_LIMIT)
+                value, file_cut = clip(resource_text(resource), file_limit)
                 row["solver_files"][scrub(resource.path)] = value
                 cut |= file_cut
             row["evidence_truncated"] = cut
             row["holdout_receipt"] = {
                 "l1_flag": path in flags,
-                "l2_verdict": verdicts[path]["verdict"],
+                "l2_verdict": holdout_verdict,
                 "l2_calibration": {
                     field: l2[field]
                     for field in (
@@ -301,7 +310,9 @@ def render(args):
         not args.additional and counts != EXPECTED
     ):
         raise ValueError(f"Refreshed packet family coverage changed: {dict(counts)}")
-    if len(rows) != len(key) or len(payload) > MAX_BUNDLE_BYTES:
+    if args.replacement_families - counts.keys():
+        raise ValueError("No holdout-qualified items for a requested replacement family")
+    if len(rows) != len(key) or (not full_evidence and len(payload) > MAX_BUNDLE_BYTES):
         raise ValueError("Duplicate blinded IDs or packet too large")
     text = payload.decode()
     if (
@@ -325,6 +336,7 @@ def render(args):
             "truncated": sum(row["evidence_truncated"] for row in rows),
             "l1_flags": sum(row["holdout_receipt"]["l1_flag"] for row in rows),
             "l2": Counter(row["holdout_receipt"]["l2_verdict"] for row in rows),
+            **({"holdout_exclusions_by_family": holdout_exclusions} if full_evidence else {}),
             "difficulty_by_family": {
                 family: Counter(row["difficulty"].get("band", "UNMEASURED") for row in rows if row["family"] == family)
                 for family in counts

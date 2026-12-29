@@ -61,7 +61,9 @@ def scrub(value):
     return value
 
 
-def clip(value, limit):
+def clip(value, limit: int | None):
+    if limit is None:
+        return value, False
     if isinstance(value, str):
         payload = value.encode()
         if len(payload) > limit:
@@ -76,7 +78,7 @@ def clip(value, limit):
     return value, False
 
 
-def review_entry(blinded_id, entry, pins):
+def review_entry(blinded_id, entry, pins, *, max_bytes: int | None = MAX_ENTRY_BYTES):
     workpiece = WORKPIECE.validate_json(StoragePath(entry["workpiece"]).read_bytes())
     submission = workpiece.submission
     if submission is None or submission.digest != entry["final_digest"]:
@@ -147,9 +149,11 @@ def review_entry(blinded_id, entry, pins):
             "verifier_resources": [resource.path for resource in task.resources.verifier],
         }
     )
+    if max_bytes is None:
+        return row, False
     for limit in (32_000, 24_000, 16_000, 10_000, 6_000, 4_000, 2_000, 1_000, 500, 250):
         bounded, cut = clip(row, limit)
-        if len(encoded(bounded)) <= MAX_ENTRY_BYTES:
+        if len(encoded(bounded)) <= max_bytes:
             return bounded, cut
     raise ValueError(f"Cannot fit review packet {blinded_id} within its budget")
 
