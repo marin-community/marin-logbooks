@@ -40,22 +40,27 @@ def screened_hashes(lexical: StoragePath, comparison: StoragePath, reference_cou
     }
 
 
+def source_screen_hashes(references: StoragePath, screens: list[tuple[StoragePath, StoragePath]]) -> set[str]:
+    """Return the independent content hashes covered by the pinned reference catalog."""
+    manifest = references / "_manifest.json"
+    reference_counts = {entry["name"]: entry["expected_records"] for entry in read(manifest)["benchmarks"]}
+    return set().union(*(screened_hashes(lexical, comparison, reference_counts) for lexical, comparison in screens))
+
+
 def seal_from_source_screens(
     family: str, output: StoragePath, references: StoragePath, screens: list[tuple[StoragePath, StoragePath]]
 ) -> None:
     """Seal rendered proposals only when their exact inputs were screened and independent."""
-    manifest = references / "_manifest.json"
-    reference_counts = {entry["name"]: entry["expected_records"] for entry in read(manifest)["benchmarks"]}
     samples = read(output / "rendered-sample.json")
     seeds = read(output / "seed-screen-input.json")
-    eligible = set().union(*(screened_hashes(lexical, comparison, reference_counts) for lexical, comparison in screens))
+    eligible = source_screen_hashes(references, screens)
     expected = {sha256(seed["text"].encode()).hexdigest() for seed in seeds}
     if len(expected) != len(seeds) or not expected <= eligible:
         raise ValueError("The rendered writer inputs are not covered by the exact qualified source screens")
     write(
         output / "screening-reuse.json",
         {
-            "reference_catalog_sha256": sha256(manifest.read_bytes()).hexdigest(),
+            "reference_catalog_sha256": sha256((references / "_manifest.json").read_bytes()).hexdigest(),
             "screens": [{"l1": str(lexical), "l2": str(comparison)} for lexical, comparison in screens],
             "matched": len(expected),
             "text_sha256": sorted(expected),

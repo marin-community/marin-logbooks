@@ -5,10 +5,11 @@
 
 import argparse
 import math
-from itertools import combinations
+from itertools import combinations, zip_longest
 
+from p1_seed_l1 import seal_from_source_screens, source_screen_hashes
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
-from p1_specialized import admit
+from p1_specialized import REFERENCES, admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 
 CAPABILITIES = ("contact-graph", "chain-interface", "conformation-change")
@@ -100,15 +101,33 @@ def records(rows):
         }
 
 
+def screened_windows(rows: list[dict], eligible: set[str]) -> list[dict]:
+    """Interleave capabilities so the primary wave covers every screened stratum."""
+    by_capability = {category: [] for category in CAPABILITIES}
+    for row in rows:
+        if row["text_sha256"] in eligible:
+            by_capability[row["category"]].append(row)
+    if any(not group for group in by_capability.values()):
+        raise ValueError("The qualified PDBThink screen must cover every structural capability")
+    return [row for group in zip_longest(*by_capability.values()) for row in group if row is not None]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--reuse-writer-screen", type=StoragePath)
+    parser.add_argument("--reuse-screen", nargs=2, type=StoragePath, metavar=("L1", "L2"))
+    parser.add_argument("--seed-manifest-sha256")
     args = parser.parse_args()
-    admit(
-        "pdbthink",
-        records(qualified_seed_rows(args.seed_manifest, "pdbthink")),
+    if args.reuse_screen and args.reuse_writer_screen:
+        parser.error("Choose one existing seed screen")
+    rows = qualified_seed_rows(args.seed_manifest, "pdbthink")
+    if args.seed_manifest_sha256 and (
+        not rows or rows[0]["seed_qualification"]["sha256"] != args.seed_manifest_sha256
+    ):
+        raise ValueError("The PDBThink seed manifest differs from its pinned digest")
+    instruction = (
         "Create a structural reasoning problem from the attached residue windows and annotated capability. "
         "Build around a meaningful feature of the assigned capability. For contact graphs, consider paths, "
         "bridges, components or contact neighborhoods. For interfaces, compare cross-chain neighborhoods "
@@ -118,7 +137,19 @@ def main():
         "Show the necessary numbered residue coordinates, chain identifiers and contact rule in the prompt or "
         "solver-visible files. Keep computed contacts, paths and the reference count private. "
         "Set the capability_category task label to the assigned capability and grade the one integer result "
-        "with VerifyIt numeric in strict single-answer mode.",
+        "with VerifyIt numeric in strict single-answer mode."
+    )
+    if args.reuse_screen:
+        lexical, comparison = args.reuse_screen
+        screens = [(lexical, comparison)]
+        eligible = source_screen_hashes(REFERENCES, screens)
+        render_proposals("pdbthink", records(screened_windows(rows, eligible)), instruction, output=args.output)
+        seal_from_source_screens("pdbthink", args.output / "pdbthink", REFERENCES, screens)
+        return
+    admit(
+        "pdbthink",
+        records(rows),
+        instruction,
         output=args.output,
         screened_writer=args.reuse_writer_screen,
     )
