@@ -1,0 +1,42 @@
+[
+  {
+    "name": "F1v3_base",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armF1-v3-L45-L46-urms.npz"
+  },
+  {
+    "name": "F1v3_orth_exit",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_exit_orth/f1v3-orth-exit.npz"
+  },
+  {
+    "name": "F1v3_orth_prune45s4",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_exit_orth/f1v3-orth-prune45s4.npz"
+  },
+  {
+    "name": "F1v3_orth_prune4",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_exit_orth/f1v3-orth-prune4.npz"
+  },
+  {
+    "name": "H3_base",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armH3-armC-f2v2-L45-L46-urms.npz"
+  },
+  {
+    "name": "H3_orth_exit",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_exit_orth/h3-orth-exit.npz"
+  },
+  {
+    "name": "H3_orth_prune4",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_exit_orth/h3-orth-prune4.npz"
+  },
+  {
+    "name": "H3_orth_a6",
+    "type": "f1",
+    "hook_s3": "s3://marin-us-east-08a/marin/experiments/loop-sae/hooks_sweep_exit_orth/h3-orth-a6.npz"
+  }
+]

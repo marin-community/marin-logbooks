@@ -458,6 +458,10 @@ def main() -> int:
                 top1_b = lb.argmax(dim=-1)  # [K]
                 tgt_logp_b = logp_b.gather(-1, next_toks.unsqueeze(-1)).squeeze(-1)
                 tgt_p_b = tgt_logp_b.exp()
+                end_think_b = logp_b[:, 128003]
+                eot_b = logp_b[:, 128009]
+                eos_b = logp_b[:, 128001]
+                ans_b = logp_b[:, 22559]
                 del lb
             del logits_base
         dist.barrier()
@@ -494,6 +498,12 @@ def main() -> int:
                     d_logp = tgt_logp_v - tgt_logp_b
                     d_p = tgt_p_v - tgt_p_b
                     d_H = H_v - H_b
+                    d_end_think = logp_v[:, 128003] - end_think_b
+                    d_eot = logp_v[:, 128009] - eot_b
+                    d_eos = logp_v[:, 128001] - eos_b
+                    d_ans = logp_v[:, 22559] - ans_b
+                    eos_top1 = ((top1_v == 128009) | (top1_v == 128001)).float()
+                    p_eot_v = logp_v[:, 128009].exp()
 
                     # Move small [K] vectors to CPU and accumulate by bucket
                     arrs = {
@@ -506,6 +516,12 @@ def main() -> int:
                         "H_b": H_b.cpu().numpy(),
                         "H_v": H_v.cpu().numpy(),
                         "d_H": d_H.cpu().numpy(),
+                        "d_end_think": d_end_think.cpu().numpy(),
+                        "d_eot": d_eot.cpu().numpy(),
+                        "d_eos": d_eos.cpu().numpy(),
+                        "d_ans": d_ans.cpu().numpy(),
+                        "eos_top1": eos_top1.cpu().numpy(),
+                        "p_eot_v": p_eot_v.cpu().numpy(),
                     }
                     for i_p, bl in enumerate(b_labels):
                         d_b = acc[vname][bl]
@@ -517,7 +533,7 @@ def main() -> int:
             dist.barrier()
 
         if not is_dummy:
-            del logp_b, p_b, H_b, top1_b, tgt_logp_b, tgt_p_b
+            del logp_b, p_b, H_b, top1_b, tgt_logp_b, tgt_p_b, end_think_b, eot_b, eos_b, ans_b
         if rank == 0:
             print(f"[causal_sweep] batch {b + 1}/{n_batches} done (padded={padded_len}, {time.monotonic() - t0:.1f}s)", flush=True)
 
@@ -552,6 +568,12 @@ def main() -> int:
                     "H_base": round(mv["H_b"] / n, 4),
                     "H_hook": round(mv["H_v"] / n, 4),
                     "delta_H": round(mv["d_H"] / n, 4),
+                    "delta_logp_end_think": round(mv["d_end_think"] / n, 4),
+                    "delta_logp_eot": round(mv["d_eot"] / n, 4),
+                    "delta_logp_eos": round(mv["d_eos"] / n, 4),
+                    "delta_logp_answer": round(mv["d_ans"] / n, 4),
+                    "eos_top1_rate": round(mv["eos_top1"] / n, 5),
+                    "p_eot_mean": round(mv["p_eot_v"] / n, 5),
                 }
 
         report = {

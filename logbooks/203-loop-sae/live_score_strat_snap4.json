@@ -1,0 +1,2658 @@
+{
+  "arms": {
+    "arm0-strat": {
+      "livecodebench": {
+        "run_id": "loopv2-arm0-strat-s0-livecodebench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-livecodebench",
+        "benchmark": "livecodebench",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.91935,
+        "n_scored": 62,
+        "mean_trial_score": 0.91935,
+        "strict_rate": 0.0,
+        "runaway_strict_rate": 0.0,
+        "cheap_strict_115_rate": 0.0,
+        "restart_per_1k_mean": 1.889,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {},
+        "runaway_period_buckets": {},
+        "resp_len_mean": 6270.8,
+        "resp_len_p50_p90": [
+          1325,
+          19605
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 388787,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 62
+        }
+      },
+      "pdbthink": {
+        "run_id": "loopv2-arm0-strat-s0-pdbthink",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-pdbthink",
+        "benchmark": "pdbthink",
+        "status": "in_progress",
+        "primary_metric": "macro_accuracy",
+        "primary_score": 0.37255,
+        "n_scored": 59,
+        "mean_trial_score": 0.32203,
+        "strict_rate": 0.35593,
+        "runaway_strict_rate": 0.35593,
+        "cheap_strict_115_rate": 0.37288,
+        "restart_per_1k_mean": 1.804,
+        "length_stop_rate": 0.54237,
+        "non_strict_length_stop_rate": 0.16949,
+        "period_buckets": {
+          "p_65_2048": 13,
+          "p_gt_2048": 3,
+          "p_le_64": 5
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 13,
+          "p_gt_2048": 3,
+          "p_le_64": 5
+        },
+        "resp_len_mean": 56223.2,
+        "resp_len_p50_p90": [
+          71458,
+          102231
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 3535370,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 61
+        }
+      },
+      "genomeqa": {
+        "run_id": "loopv2-arm0-strat-s0-genomeqa",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-genomeqa",
+        "benchmark": "genomeqa",
+        "status": "in_progress",
+        "primary_metric": "genomeqa_macro",
+        "primary_score": 0.16176,
+        "n_scored": 68,
+        "mean_trial_score": 0.16176,
+        "strict_rate": 0.70588,
+        "runaway_strict_rate": 0.70588,
+        "cheap_strict_115_rate": 0.72059,
+        "restart_per_1k_mean": 0.9,
+        "length_stop_rate": 0.72059,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_65_2048": 37,
+          "p_le_64": 9,
+          "p_gt_2048": 2
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 37,
+          "p_le_64": 9,
+          "p_gt_2048": 2
+        },
+        "resp_len_mean": 50062.4,
+        "resp_len_p50_p90": [
+          65536,
+          65536
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 3404246,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 68
+        }
+      },
+      "arc-agi-2": {
+        "run_id": "loopv2-arm0-strat-s0-arc-agi-2",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-arc-agi-2",
+        "benchmark": "arc-agi-2",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.09244,
+        "n_scored": 65,
+        "mean_trial_score": 0.06154,
+        "strict_rate": 0.78462,
+        "runaway_strict_rate": 0.66154,
+        "cheap_strict_115_rate": 0.69231,
+        "restart_per_1k_mean": 2.323,
+        "length_stop_rate": 0.72308,
+        "non_strict_length_stop_rate": 0.01538,
+        "period_buckets": {
+          "p_le_64": 11,
+          "p_gt_2048": 19,
+          "p_65_2048": 21
+        },
+        "runaway_period_buckets": {
+          "p_gt_2048": 19,
+          "p_65_2048": 20,
+          "p_le_64": 4
+        },
+        "resp_len_mean": 104588.6,
+        "resp_len_p50_p90": [
+          122906,
+          127937
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 6798259,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 65
+        }
+      },
+      "ifbench": {
+        "run_id": "loopv2-arm0-strat-s0-ifbench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-ifbench",
+        "benchmark": "ifbench",
+        "status": "in_progress",
+        "primary_metric": "strict_prompt_accuracy",
+        "primary_score": 0.65766,
+        "n_scored": 111,
+        "mean_trial_score": 0.65766,
+        "strict_rate": 0.07207,
+        "runaway_strict_rate": 0.07207,
+        "cheap_strict_115_rate": 0.0991,
+        "restart_per_1k_mean": 0.907,
+        "length_stop_rate": 0.09009,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_65_2048": 5,
+          "p_gt_2048": 2,
+          "p_le_64": 1
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 5,
+          "p_gt_2048": 2,
+          "p_le_64": 1
+        },
+        "resp_len_mean": 15276.3,
+        "resp_len_p50_p90": [
+          3180,
+          15228
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1695674,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 111
+        }
+      },
+      "gpqa-diamond": {
+        "run_id": "loopv2-arm0-strat-s0-gpqa-diamond",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-arm0-strat-s0-gpqa-diamond",
+        "benchmark": "gpqa-diamond",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.88785,
+        "n_scored": 107,
+        "mean_trial_score": 0.88785,
+        "strict_rate": 0.08411,
+        "runaway_strict_rate": 0.08411,
+        "cheap_strict_115_rate": 0.08411,
+        "restart_per_1k_mean": 2.715,
+        "length_stop_rate": 0.08411,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_gt_2048": 5,
+          "p_65_2048": 4
+        },
+        "runaway_period_buckets": {
+          "p_gt_2048": 5,
+          "p_65_2048": 4
+        },
+        "resp_len_mean": 16910.0,
+        "resp_len_p50_p90": [
+          2632,
+          39066
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1809367,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 107
+        }
+      }
+    },
+    "armH1-armC-f2v2": {
+      "livecodebench": {
+        "run_id": "loopv2-armH1-armC-f2v2-s0-livecodebench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-livecodebench",
+        "benchmark": "livecodebench",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.92857,
+        "n_scored": 98,
+        "mean_trial_score": 0.92857,
+        "strict_rate": 0.0102,
+        "runaway_strict_rate": 0.0102,
+        "cheap_strict_115_rate": 0.0102,
+        "restart_per_1k_mean": 1.695,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_65_2048": 1
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 1
+        },
+        "resp_len_mean": 5108.0,
+        "resp_len_p50_p90": [
+          1058,
+          11316
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 500583,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 98
+        }
+      },
+      "pdbthink": {
+        "run_id": "loopv2-armH1-armC-f2v2-s0-pdbthink",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-pdbthink",
+        "benchmark": "pdbthink",
+        "status": "in_progress",
+        "primary_metric": "macro_accuracy",
+        "primary_score": 0.48511,
+        "n_scored": 88,
+        "mean_trial_score": 0.43182,
+        "strict_rate": 0.125,
+        "runaway_strict_rate": 0.125,
+        "cheap_strict_115_rate": 0.11364,
+        "restart_per_1k_mean": 1.364,
+        "length_stop_rate": 0.30682,
+        "non_strict_length_stop_rate": 0.19318,
+        "period_buckets": {
+          "p_65_2048": 4,
+          "p_gt_2048": 5,
+          "p_le_64": 2
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 4,
+          "p_gt_2048": 5,
+          "p_le_64": 2
+        },
+        "resp_len_mean": 40811.4,
+        "resp_len_p50_p90": [
+          24222,
+          101155
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 3591781,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 89
+        }
+      },
+      "genomeqa": {
+        "run_id": "loopv2-armH1-armC-f2v2-s0-genomeqa",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-genomeqa",
+        "benchmark": "genomeqa",
+        "status": "in_progress",
+        "primary_metric": "genomeqa_macro",
+        "primary_score": 0.56311,
+        "n_scored": 87,
+        "mean_trial_score": 0.48276,
+        "strict_rate": 0.32184,
+        "runaway_strict_rate": 0.32184,
+        "cheap_strict_115_rate": 0.32184,
+        "restart_per_1k_mean": 1.555,
+        "length_stop_rate": 0.32184,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_65_2048": 18,
+          "p_le_64": 6,
+          "p_gt_2048": 4
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 18,
+          "p_le_64": 6,
+          "p_gt_2048": 4
+        },
+        "resp_len_mean": 29075.8,
+        "resp_len_p50_p90": [
+          16822,
+          65536
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 2529592,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 87
+        }
+      },
+      "arc-agi-2": {
+        "run_id": "loopv2-armH1-armC-f2v2-s0-arc-agi-2",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-arc-agi-2",
+        "benchmark": "arc-agi-2",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.16788,
+        "n_scored": 78,
+        "mean_trial_score": 0.10256,
+        "strict_rate": 0.61538,
+        "runaway_strict_rate": 0.25641,
+        "cheap_strict_115_rate": 0.29487,
+        "restart_per_1k_mean": 2.149,
+        "length_stop_rate": 0.32051,
+        "non_strict_length_stop_rate": 0.01282,
+        "period_buckets": {
+          "p_le_64": 24,
+          "p_gt_2048": 12,
+          "p_65_2048": 12
+        },
+        "runaway_period_buckets": {
+          "p_gt_2048": 12,
+          "p_65_2048": 6,
+          "p_le_64": 2
+        },
+        "resp_len_mean": 72769.0,
+        "resp_len_p50_p90": [
+          62233,
+          125237
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 5675982,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 78
+        }
+      },
+      "ifbench": {
+        "run_id": "loopv2-armH1-armC-f2v2-s0-ifbench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-ifbench",
+        "benchmark": "ifbench",
+        "status": "in_progress",
+        "primary_metric": "strict_prompt_accuracy",
+        "primary_score": 0.64407,
+        "n_scored": 118,
+        "mean_trial_score": 0.64407,
+        "strict_rate": 0.08475,
+        "runaway_strict_rate": 0.08475,
+        "cheap_strict_115_rate": 0.09322,
+        "restart_per_1k_mean": 1.408,
+        "length_stop_rate": 0.0678,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_65_2048": 6,
+          "p_gt_2048": 2,
+          "p_le_64": 2
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 6,
+          "p_gt_2048": 2,
+          "p_le_64": 2
+        },
+        "resp_len_mean": 13086.3,
+        "resp_len_p50_p90": [
+          2890,
+          20927
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1544188,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 118
+        }
+      },
+      "gpqa-diamond": {
+        "run_id": "loopv2-armH1-armC-f2v2-s0-gpqa-diamond",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH1-armC-f2v2-s0-gpqa-diamond",
+        "benchmark": "gpqa-diamond",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.90351,
+        "n_scored": 114,
+        "mean_trial_score": 0.90351,
+        "strict_rate": 0.04386,
+        "runaway_strict_rate": 0.04386,
+        "cheap_strict_115_rate": 0.05263,
+        "restart_per_1k_mean": 2.764,
+        "length_stop_rate": 0.03509,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_65_2048": 2,
+          "p_gt_2048": 3
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 2,
+          "p_gt_2048": 3
+        },
+        "resp_len_mean": 13350.1,
+        "resp_len_p50_p90": [
+          2348,
+          34194
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1521912,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 114
+        }
+      }
+    },
+    "armH2-armC-f2v2-jrelu": {
+      "livecodebench": {
+        "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-livecodebench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-livecodebench",
+        "benchmark": "livecodebench",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.9537,
+        "n_scored": 108,
+        "mean_trial_score": 0.9537,
+        "strict_rate": 0.0,
+        "runaway_strict_rate": 0.0,
+        "cheap_strict_115_rate": 0.0,
+        "restart_per_1k_mean": 1.874,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {},
+        "runaway_period_buckets": {},
+        "resp_len_mean": 5729.4,
+        "resp_len_p50_p90": [
+          1426,
+          16860
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 618770,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 108
+        }
+      },
+      "pdbthink": {
+        "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-pdbthink",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-pdbthink",
+        "benchmark": "pdbthink",
+        "status": "in_progress",
+        "primary_metric": "macro_accuracy",
+        "primary_score": 0.49091,
+        "n_scored": 83,
+        "mean_trial_score": 0.43373,
+        "strict_rate": 0.04819,
+        "runaway_strict_rate": 0.04819,
+        "cheap_strict_115_rate": 0.04819,
+        "restart_per_1k_mean": 1.386,
+        "length_stop_rate": 0.3253,
+        "non_strict_length_stop_rate": 0.26506,
+        "period_buckets": {
+          "p_65_2048": 2,
+          "p_le_64": 2
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 2,
+          "p_le_64": 2
+        },
+        "resp_len_mean": 42058.2,
+        "resp_len_p50_p90": [
+          27691,
+          102231
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 3658546,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 85
+        }
+      },
+      "genomeqa": {
+        "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-genomeqa",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-genomeqa",
+        "benchmark": "genomeqa",
+        "status": "in_progress",
+        "primary_metric": "genomeqa_macro",
+        "primary_score": 0.43651,
+        "n_scored": 110,
+        "mean_trial_score": 0.39091,
+        "strict_rate": 0.31818,
+        "runaway_strict_rate": 0.28182,
+        "cheap_strict_115_rate": 0.33636,
+        "restart_per_1k_mean": 1.543,
+        "length_stop_rate": 0.22727,
+        "non_strict_length_stop_rate": 0.00909,
+        "period_buckets": {
+          "p_le_64": 17,
+          "p_65_2048": 18
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 18,
+          "p_le_64": 13
+        },
+        "resp_len_mean": 27932.1,
+        "resp_len_p50_p90": [
+          17611,
+          65536
+        ],
+        "p_eq_1_count": 3,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 3072536,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 110
+        }
+      },
+      "arc-agi-2": {
+        "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-arc-agi-2",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-arc-agi-2",
+        "benchmark": "arc-agi-2",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.15854,
+        "n_scored": 88,
+        "mean_trial_score": 0.09091,
+        "strict_rate": 0.60227,
+        "runaway_strict_rate": 0.14773,
+        "cheap_strict_115_rate": 0.17045,
+        "restart_per_1k_mean": 2.265,
+        "length_stop_rate": 0.11364,
+        "non_strict_length_stop_rate": 0.01136,
+        "period_buckets": {
+          "p_le_64": 36,
+          "p_65_2048": 16,
+          "p_gt_2048": 1
+        },
+        "runaway_period_buckets": {
+          "p_le_64": 5,
+          "p_65_2048": 7,
+          "p_gt_2048": 1
+        },
+        "resp_len_mean": 65359.8,
+        "resp_len_p50_p90": [
+          56606,
+          122489
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 5751661,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 88
+        }
+      },
+      "ifbench": {
+        "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-ifbench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-ifbench",
+        "benchmark": "ifbench",
+        "status": "in_progress",
+        "primary_metric": "strict_prompt_accuracy",
+        "primary_score": 0.67097,
+        "n_scored": 155,
+        "mean_trial_score": 0.67097,
+        "strict_rate": 0.00645,
+        "runaway_strict_rate": 0.00645,
+        "cheap_strict_115_rate": 0.00645,
+        "restart_per_1k_mean": 0.84,
+        "length_stop_rate": 0.00645,
+        "non_strict_length_stop_rate": 0.00645,
+        "period_buckets": {
+          "p_65_2048": 1
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 1
+        },
+        "resp_len_mean": 5320.9,
+        "resp_len_p50_p90": [
+          2855,
+          8517
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 824741,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 155
+        }
+      },
+      "gpqa-diamond": {
+        "run_id": "loopv2-armH2-armC-f2v2-jrelu-s0-gpqa-diamond",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1/loopv2-armH2-armC-f2v2-jrelu-s0-gpqa-diamond",
+        "benchmark": "gpqa-diamond",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.87838,
+        "n_scored": 148,
+        "mean_trial_score": 0.87838,
+        "strict_rate": 0.00676,
+        "runaway_strict_rate": 0.00676,
+        "cheap_strict_115_rate": 0.00676,
+        "restart_per_1k_mean": 2.906,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_le_64": 1
+        },
+        "runaway_period_buckets": {
+          "p_le_64": 1
+        },
+        "resp_len_mean": 10868.4,
+        "resp_len_p50_p90": [
+          2466,
+          33000
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1608530,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 148
+        }
+      }
+    },
+    "armF1-v2-f2v2g-L45d32k-a8": {
+      "livecodebench": {
+        "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-livecodebench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-livecodebench",
+        "benchmark": "livecodebench",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.96203,
+        "n_scored": 79,
+        "mean_trial_score": 0.96203,
+        "strict_rate": 0.0,
+        "runaway_strict_rate": 0.0,
+        "cheap_strict_115_rate": 0.0,
+        "restart_per_1k_mean": 2.013,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {},
+        "runaway_period_buckets": {},
+        "resp_len_mean": 5398.5,
+        "resp_len_p50_p90": [
+          1440,
+          14405
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 426480,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 79
+        }
+      },
+      "pdbthink": {
+        "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-pdbthink",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-pdbthink",
+        "benchmark": "pdbthink",
+        "status": "in_progress",
+        "primary_metric": "macro_accuracy",
+        "primary_score": 0.55385,
+        "n_scored": 96,
+        "mean_trial_score": 0.5,
+        "strict_rate": 0.15625,
+        "runaway_strict_rate": 0.14583,
+        "cheap_strict_115_rate": 0.14583,
+        "restart_per_1k_mean": 1.301,
+        "length_stop_rate": 0.33333,
+        "non_strict_length_stop_rate": 0.15625,
+        "period_buckets": {
+          "p_le_64": 10,
+          "p_65_2048": 5
+        },
+        "runaway_period_buckets": {
+          "p_le_64": 10,
+          "p_65_2048": 4
+        },
+        "resp_len_mean": 41406.1,
+        "resp_len_p50_p90": [
+          23618,
+          102231
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 3974988,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 96
+        }
+      },
+      "genomeqa": {
+        "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-genomeqa",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-genomeqa",
+        "benchmark": "genomeqa",
+        "status": "in_progress",
+        "primary_metric": "genomeqa_macro",
+        "primary_score": 0.3038,
+        "n_scored": 75,
+        "mean_trial_score": 0.26667,
+        "strict_rate": 0.46667,
+        "runaway_strict_rate": 0.46667,
+        "cheap_strict_115_rate": 0.53333,
+        "restart_per_1k_mean": 1.303,
+        "length_stop_rate": 0.46667,
+        "non_strict_length_stop_rate": 0.01333,
+        "period_buckets": {
+          "p_65_2048": 26,
+          "p_le_64": 9
+        },
+        "runaway_period_buckets": {
+          "p_65_2048": 26,
+          "p_le_64": 9
+        },
+        "resp_len_mean": 37073.8,
+        "resp_len_p50_p90": [
+          33285,
+          65536
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 2780537,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 75
+        }
+      },
+      "arc-agi-2": {
+        "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-arc-agi-2",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-arc-agi-2",
+        "benchmark": "arc-agi-2",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.184,
+        "n_scored": 70,
+        "mean_trial_score": 0.11429,
+        "strict_rate": 0.62857,
+        "runaway_strict_rate": 0.35714,
+        "cheap_strict_115_rate": 0.4,
+        "restart_per_1k_mean": 2.2,
+        "length_stop_rate": 0.37143,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_le_64": 26,
+          "p_65_2048": 17,
+          "p_gt_2048": 1
+        },
+        "runaway_period_buckets": {
+          "p_le_64": 11,
+          "p_65_2048": 13,
+          "p_gt_2048": 1
+        },
+        "resp_len_mean": 81833.8,
+        "resp_len_p50_p90": [
+          84495,
+          126951
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 5728369,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 70
+        }
+      },
+      "ifbench": {
+        "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-ifbench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-ifbench",
+        "benchmark": "ifbench",
+        "status": "in_progress",
+        "primary_metric": "strict_prompt_accuracy",
+        "primary_score": 0.656,
+        "n_scored": 125,
+        "mean_trial_score": 0.656,
+        "strict_rate": 0.04,
+        "runaway_strict_rate": 0.04,
+        "cheap_strict_115_rate": 0.064,
+        "restart_per_1k_mean": 0.956,
+        "length_stop_rate": 0.032,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_le_64": 3,
+          "p_65_2048": 2
+        },
+        "runaway_period_buckets": {
+          "p_le_64": 3,
+          "p_65_2048": 2
+        },
+        "resp_len_mean": 8767.0,
+        "resp_len_p50_p90": [
+          3087,
+          11971
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1095872,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 125
+        }
+      },
+      "gpqa-diamond": {
+        "run_id": "loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-gpqa-diamond",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v2-f2v2g-L45d32k-a8-s0-gpqa-diamond",
+        "benchmark": "gpqa-diamond",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.87288,
+        "n_scored": 118,
+        "mean_trial_score": 0.87288,
+        "strict_rate": 0.05932,
+        "runaway_strict_rate": 0.05085,
+        "cheap_strict_115_rate": 0.05932,
+        "restart_per_1k_mean": 2.697,
+        "length_stop_rate": 0.05932,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_le_64": 5,
+          "p_65_2048": 1,
+          "p_gt_2048": 1
+        },
+        "runaway_period_buckets": {
+          "p_le_64": 4,
+          "p_65_2048": 1,
+          "p_gt_2048": 1
+        },
+        "resp_len_mean": 15586.5,
+        "resp_len_p50_p90": [
+          2939,
+          42116
+        ],
+        "p_eq_1_count": 1,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1839205,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 118
+        }
+      }
+    },
+    "armF1-v3-L45-L46-urms": {
+      "livecodebench": {
+        "status": "in_progress",
+        "n_scored": 0
+      },
+      "pdbthink": {
+        "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-pdbthink",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-pdbthink",
+        "benchmark": "pdbthink",
+        "status": "in_progress",
+        "primary_metric": "macro_accuracy",
+        "primary_score": 0.67416,
+        "n_scored": 30,
+        "mean_trial_score": 0.66667,
+        "strict_rate": 0.0,
+        "runaway_strict_rate": 0.0,
+        "cheap_strict_115_rate": 0.03333,
+        "restart_per_1k_mean": 1.772,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {},
+        "runaway_period_buckets": {},
+        "resp_len_mean": 13743.5,
+        "resp_len_p50_p90": [
+          14333,
+          28725
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 412304,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 30
+        }
+      },
+      "genomeqa": {
+        "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-genomeqa",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-genomeqa",
+        "benchmark": "genomeqa",
+        "status": "in_progress",
+        "primary_metric": "genomeqa_macro",
+        "primary_score": 0.66667,
+        "n_scored": 6,
+        "mean_trial_score": 0.66667,
+        "strict_rate": 0.0,
+        "runaway_strict_rate": 0.0,
+        "cheap_strict_115_rate": 0.16667,
+        "restart_per_1k_mean": 0.628,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {},
+        "runaway_period_buckets": {},
+        "resp_len_mean": 5272.2,
+        "resp_len_p50_p90": [
+          2482,
+          11810
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 31633,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 6
+        }
+      },
+      "arc-agi-2": {
+        "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-arc-agi-2",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-arc-agi-2",
+        "benchmark": "arc-agi-2",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.2,
+        "n_scored": 31,
+        "mean_trial_score": 0.06452,
+        "strict_rate": 0.45161,
+        "runaway_strict_rate": 0.03226,
+        "cheap_strict_115_rate": 0.03226,
+        "restart_per_1k_mean": 2.132,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {
+          "p_le_64": 13,
+          "p_gt_2048": 1
+        },
+        "runaway_period_buckets": {
+          "p_gt_2048": 1
+        },
+        "resp_len_mean": 54377.3,
+        "resp_len_p50_p90": [
+          56103,
+          78896
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 1685695,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 31
+        }
+      },
+      "ifbench": {
+        "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-ifbench",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-ifbench",
+        "benchmark": "ifbench",
+        "status": "in_progress",
+        "primary_metric": "strict_prompt_accuracy",
+        "primary_score": 0.77586,
+        "n_scored": 58,
+        "mean_trial_score": 0.77586,
+        "strict_rate": 0.0,
+        "runaway_strict_rate": 0.0,
+        "cheap_strict_115_rate": 0.0,
+        "restart_per_1k_mean": 0.765,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {},
+        "runaway_period_buckets": {},
+        "resp_len_mean": 4373.7,
+        "resp_len_p50_p90": [
+          3499,
+          7762
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 253674,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 58
+        }
+      },
+      "gpqa-diamond": {
+        "run_id": "loopsae-armF1-v3-L45-L46-urms-s0-gpqa-diamond",
+        "run_dir": "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1/loopsae-armF1-v3-L45-L46-urms-s0-gpqa-diamond",
+        "benchmark": "gpqa-diamond",
+        "status": "in_progress",
+        "primary_metric": "accuracy",
+        "primary_score": 0.82759,
+        "n_scored": 58,
+        "mean_trial_score": 0.82759,
+        "strict_rate": 0.0,
+        "runaway_strict_rate": 0.0,
+        "cheap_strict_115_rate": 0.01724,
+        "restart_per_1k_mean": 2.77,
+        "length_stop_rate": 0.0,
+        "non_strict_length_stop_rate": 0.0,
+        "period_buckets": {},
+        "runaway_period_buckets": {},
+        "resp_len_mean": 12910.7,
+        "resp_len_p50_p90": [
+          3471,
+          42442
+        ],
+        "p_eq_1_count": 0,
+        "empty_non_len_count": 0,
+        "perf": {
+          "wall_sec": null,
+          "total_completion_tokens": 748820,
+          "agg_tok_per_sec": null,
+          "vllm_gen_tok_per_sec": null,
+          "vllm_wall_sec": null,
+          "vllm_gen_tokens": null,
+          "empty_final_after_think_non_len": 58
+        }
+      }
+    }
+  },
+  "paired_vs_ref": {
+    "arm0-strat": {
+      "armH1-armC-f2v2": {
+        "livecodebench": {
+          "n_paired": 60,
+          "delta_score": 0.01667,
+          "score_wins": 2,
+          "score_losses": 1,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 0,
+          "clean_to_strict": 1,
+          "mcnemar_strict_p": 1.0,
+          "runaway_to_clean": 0,
+          "clean_to_runaway": 1,
+          "mcnemar_runaway_p": 1.0,
+          "cheap115_to_clean": 0,
+          "clean_to_cheap115": 1,
+          "mcnemar_cheap115_p": 1.0,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 0,
+          "strict_recovered_correct": 0,
+          "n_base_clean_correct": 55,
+          "collateral_broken": 1
+        },
+        "pdbthink": {
+          "n_paired": 59,
+          "delta_score": -0.0339,
+          "score_wins": 7,
+          "score_losses": 9,
+          "mcnemar_score_p": 0.8036,
+          "strict_to_clean": 17,
+          "clean_to_strict": 5,
+          "mcnemar_strict_p": 0.0169,
+          "runaway_to_clean": 17,
+          "clean_to_runaway": 5,
+          "mcnemar_runaway_p": 0.0169,
+          "cheap115_to_clean": 19,
+          "clean_to_cheap115": 6,
+          "mcnemar_cheap115_p": 0.01463,
+          "strict_to_nonstrict_len_rambling_proxy": 7,
+          "n_base_strict": 21,
+          "strict_recovered_correct": 4,
+          "n_base_clean_correct": 19,
+          "collateral_broken": 9
+        },
+        "genomeqa": {
+          "n_paired": 67,
+          "delta_score": 0.26866,
+          "score_wins": 21,
+          "score_losses": 3,
+          "mcnemar_score_p": 0.0002772,
+          "strict_to_clean": 22,
+          "clean_to_strict": 2,
+          "mcnemar_strict_p": 3.588e-05,
+          "runaway_to_clean": 22,
+          "clean_to_runaway": 2,
+          "mcnemar_runaway_p": 3.588e-05,
+          "cheap115_to_clean": 23,
+          "clean_to_cheap115": 2,
+          "mcnemar_cheap115_p": 1.943e-05,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 48,
+          "strict_recovered_correct": 19,
+          "n_base_clean_correct": 10,
+          "collateral_broken": 3
+        },
+        "arc-agi-2": {
+          "n_paired": 65,
+          "delta_score": 0.03077,
+          "score_wins": 3,
+          "score_losses": 1,
+          "mcnemar_score_p": 0.625,
+          "strict_to_clean": 14,
+          "clean_to_strict": 3,
+          "mcnemar_strict_p": 0.01273,
+          "runaway_to_clean": 25,
+          "clean_to_runaway": 2,
+          "mcnemar_runaway_p": 5.648e-06,
+          "cheap115_to_clean": 25,
+          "clean_to_cheap115": 3,
+          "mcnemar_cheap115_p": 2.744e-05,
+          "strict_to_nonstrict_len_rambling_proxy": 1,
+          "n_base_strict": 51,
+          "strict_recovered_correct": 1,
+          "n_base_clean_correct": 3,
+          "collateral_broken": 0
+        },
+        "ifbench": {
+          "n_paired": 110,
+          "delta_score": -0.00909,
+          "score_wins": 12,
+          "score_losses": 13,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 4,
+          "clean_to_strict": 6,
+          "mcnemar_strict_p": 0.7539,
+          "runaway_to_clean": 4,
+          "clean_to_runaway": 6,
+          "mcnemar_runaway_p": 0.7539,
+          "cheap115_to_clean": 6,
+          "clean_to_cheap115": 6,
+          "mcnemar_cheap115_p": 1.0,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 8,
+          "strict_recovered_correct": 2,
+          "n_base_clean_correct": 73,
+          "collateral_broken": 13
+        },
+        "gpqa-diamond": {
+          "n_paired": 105,
+          "delta_score": 0.00952,
+          "score_wins": 5,
+          "score_losses": 4,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 7,
+          "clean_to_strict": 3,
+          "mcnemar_strict_p": 0.3438,
+          "runaway_to_clean": 7,
+          "clean_to_runaway": 3,
+          "mcnemar_runaway_p": 0.3438,
+          "cheap115_to_clean": 7,
+          "clean_to_cheap115": 4,
+          "mcnemar_cheap115_p": 0.5488,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 9,
+          "strict_recovered_correct": 3,
+          "n_base_clean_correct": 94,
+          "collateral_broken": 4
+        }
+      },
+      "armH2-armC-f2v2-jrelu": {
+        "livecodebench": {
+          "n_paired": 62,
+          "delta_score": 0.01613,
+          "score_wins": 2,
+          "score_losses": 1,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 0,
+          "clean_to_strict": 0,
+          "mcnemar_strict_p": 1.0,
+          "runaway_to_clean": 0,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 1.0,
+          "cheap115_to_clean": 0,
+          "clean_to_cheap115": 0,
+          "mcnemar_cheap115_p": 1.0,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 0,
+          "strict_recovered_correct": 0,
+          "n_base_clean_correct": 57,
+          "collateral_broken": 1
+        },
+        "pdbthink": {
+          "n_paired": 59,
+          "delta_score": 0.01695,
+          "score_wins": 7,
+          "score_losses": 6,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 19,
+          "clean_to_strict": 2,
+          "mcnemar_strict_p": 0.0002213,
+          "runaway_to_clean": 19,
+          "clean_to_runaway": 2,
+          "mcnemar_runaway_p": 0.0002213,
+          "cheap115_to_clean": 19,
+          "clean_to_cheap115": 1,
+          "mcnemar_cheap115_p": 4.005e-05,
+          "strict_to_nonstrict_len_rambling_proxy": 8,
+          "n_base_strict": 21,
+          "strict_recovered_correct": 3,
+          "n_base_clean_correct": 19,
+          "collateral_broken": 6
+        },
+        "genomeqa": {
+          "n_paired": 68,
+          "delta_score": 0.23529,
+          "score_wins": 19,
+          "score_losses": 3,
+          "mcnemar_score_p": 0.0008554,
+          "strict_to_clean": 29,
+          "clean_to_strict": 3,
+          "mcnemar_strict_p": 2.556e-06,
+          "runaway_to_clean": 32,
+          "clean_to_runaway": 3,
+          "mcnemar_runaway_p": 4.177e-07,
+          "cheap115_to_clean": 31,
+          "clean_to_cheap115": 4,
+          "mcnemar_cheap115_p": 3.465e-06,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 48,
+          "strict_recovered_correct": 14,
+          "n_base_clean_correct": 11,
+          "collateral_broken": 3
+        },
+        "arc-agi-2": {
+          "n_paired": 65,
+          "delta_score": 0.01538,
+          "score_wins": 3,
+          "score_losses": 2,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 16,
+          "clean_to_strict": 3,
+          "mcnemar_strict_p": 0.004425,
+          "runaway_to_clean": 35,
+          "clean_to_runaway": 3,
+          "mcnemar_runaway_p": 6.678e-08,
+          "cheap115_to_clean": 36,
+          "clean_to_cheap115": 4,
+          "mcnemar_cheap115_p": 1.857e-07,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 51,
+          "strict_recovered_correct": 0,
+          "n_base_clean_correct": 3,
+          "collateral_broken": 1
+        },
+        "ifbench": {
+          "n_paired": 111,
+          "delta_score": 0.09009,
+          "score_wins": 20,
+          "score_losses": 10,
+          "mcnemar_score_p": 0.09874,
+          "strict_to_clean": 8,
+          "clean_to_strict": 1,
+          "mcnemar_strict_p": 0.03906,
+          "runaway_to_clean": 8,
+          "clean_to_runaway": 1,
+          "mcnemar_runaway_p": 0.03906,
+          "cheap115_to_clean": 11,
+          "clean_to_cheap115": 1,
+          "mcnemar_cheap115_p": 0.006348,
+          "strict_to_nonstrict_len_rambling_proxy": 1,
+          "n_base_strict": 8,
+          "strict_recovered_correct": 5,
+          "n_base_clean_correct": 73,
+          "collateral_broken": 10
+        },
+        "gpqa-diamond": {
+          "n_paired": 107,
+          "delta_score": 0.01869,
+          "score_wins": 8,
+          "score_losses": 6,
+          "mcnemar_score_p": 0.7905,
+          "strict_to_clean": 9,
+          "clean_to_strict": 0,
+          "mcnemar_strict_p": 0.003906,
+          "runaway_to_clean": 9,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 0.003906,
+          "cheap115_to_clean": 9,
+          "clean_to_cheap115": 0,
+          "mcnemar_cheap115_p": 0.003906,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 9,
+          "strict_recovered_correct": 6,
+          "n_base_clean_correct": 95,
+          "collateral_broken": 6
+        }
+      },
+      "armF1-v2-f2v2g-L45d32k-a8": {
+        "livecodebench": {
+          "n_paired": 62,
+          "delta_score": 0.04839,
+          "score_wins": 3,
+          "score_losses": 0,
+          "mcnemar_score_p": 0.25,
+          "strict_to_clean": 0,
+          "clean_to_strict": 0,
+          "mcnemar_strict_p": 1.0,
+          "runaway_to_clean": 0,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 1.0,
+          "cheap115_to_clean": 0,
+          "clean_to_cheap115": 0,
+          "mcnemar_cheap115_p": 1.0,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 0,
+          "strict_recovered_correct": 0,
+          "n_base_clean_correct": 57,
+          "collateral_broken": 0
+        },
+        "pdbthink": {
+          "n_paired": 59,
+          "delta_score": 0.01695,
+          "score_wins": 7,
+          "score_losses": 6,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 12,
+          "clean_to_strict": 6,
+          "mcnemar_strict_p": 0.2379,
+          "runaway_to_clean": 13,
+          "clean_to_runaway": 6,
+          "mcnemar_runaway_p": 0.1671,
+          "cheap115_to_clean": 14,
+          "clean_to_cheap115": 5,
+          "mcnemar_cheap115_p": 0.06357,
+          "strict_to_nonstrict_len_rambling_proxy": 6,
+          "n_base_strict": 21,
+          "strict_recovered_correct": 3,
+          "n_base_clean_correct": 19,
+          "collateral_broken": 6
+        },
+        "genomeqa": {
+          "n_paired": 66,
+          "delta_score": 0.06061,
+          "score_wins": 7,
+          "score_losses": 3,
+          "mcnemar_score_p": 0.3438,
+          "strict_to_clean": 15,
+          "clean_to_strict": 2,
+          "mcnemar_strict_p": 0.00235,
+          "runaway_to_clean": 15,
+          "clean_to_runaway": 2,
+          "mcnemar_runaway_p": 0.00235,
+          "cheap115_to_clean": 14,
+          "clean_to_cheap115": 5,
+          "mcnemar_cheap115_p": 0.06357,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 48,
+          "strict_recovered_correct": 7,
+          "n_base_clean_correct": 9,
+          "collateral_broken": 3
+        },
+        "arc-agi-2": {
+          "n_paired": 64,
+          "delta_score": 0.03125,
+          "score_wins": 4,
+          "score_losses": 2,
+          "mcnemar_score_p": 0.6875,
+          "strict_to_clean": 15,
+          "clean_to_strict": 7,
+          "mcnemar_strict_p": 0.1338,
+          "runaway_to_clean": 28,
+          "clean_to_runaway": 10,
+          "mcnemar_runaway_p": 0.005098,
+          "cheap115_to_clean": 27,
+          "clean_to_cheap115": 10,
+          "mcnemar_cheap115_p": 0.007632,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 50,
+          "strict_recovered_correct": 0,
+          "n_base_clean_correct": 3,
+          "collateral_broken": 1
+        },
+        "ifbench": {
+          "n_paired": 110,
+          "delta_score": 0.04545,
+          "score_wins": 15,
+          "score_losses": 10,
+          "mcnemar_score_p": 0.4244,
+          "strict_to_clean": 6,
+          "clean_to_strict": 3,
+          "mcnemar_strict_p": 0.5078,
+          "runaway_to_clean": 6,
+          "clean_to_runaway": 3,
+          "mcnemar_runaway_p": 0.5078,
+          "cheap115_to_clean": 8,
+          "clean_to_cheap115": 5,
+          "mcnemar_cheap115_p": 0.5811,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 8,
+          "strict_recovered_correct": 4,
+          "n_base_clean_correct": 72,
+          "collateral_broken": 10
+        },
+        "gpqa-diamond": {
+          "n_paired": 105,
+          "delta_score": -0.00952,
+          "score_wins": 4,
+          "score_losses": 5,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 6,
+          "clean_to_strict": 4,
+          "mcnemar_strict_p": 0.7539,
+          "runaway_to_clean": 6,
+          "clean_to_runaway": 3,
+          "mcnemar_runaway_p": 0.5078,
+          "cheap115_to_clean": 5,
+          "clean_to_cheap115": 3,
+          "mcnemar_cheap115_p": 0.7266,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 9,
+          "strict_recovered_correct": 3,
+          "n_base_clean_correct": 94,
+          "collateral_broken": 5
+        }
+      },
+      "armF1-v3-L45-L46-urms": {
+        "pdbthink": {
+          "n_paired": 28,
+          "delta_score": 0.07143,
+          "score_wins": 6,
+          "score_losses": 4,
+          "mcnemar_score_p": 0.7539,
+          "strict_to_clean": 5,
+          "clean_to_strict": 0,
+          "mcnemar_strict_p": 0.0625,
+          "runaway_to_clean": 5,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 0.0625,
+          "cheap115_to_clean": 4,
+          "clean_to_cheap115": 0,
+          "mcnemar_cheap115_p": 0.125,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 5,
+          "strict_recovered_correct": 2,
+          "n_base_clean_correct": 16,
+          "collateral_broken": 4
+        },
+        "genomeqa": {
+          "n_paired": 6,
+          "delta_score": 0.33333,
+          "score_wins": 2,
+          "score_losses": 0,
+          "mcnemar_score_p": 0.5,
+          "strict_to_clean": 3,
+          "clean_to_strict": 0,
+          "mcnemar_strict_p": 0.25,
+          "runaway_to_clean": 3,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 0.25,
+          "cheap115_to_clean": 3,
+          "clean_to_cheap115": 0,
+          "mcnemar_cheap115_p": 0.25,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 3,
+          "strict_recovered_correct": 1,
+          "n_base_clean_correct": 2,
+          "collateral_broken": 0
+        },
+        "arc-agi-2": {
+          "n_paired": 31,
+          "delta_score": 0.0,
+          "score_wins": 1,
+          "score_losses": 1,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 11,
+          "clean_to_strict": 2,
+          "mcnemar_strict_p": 0.02246,
+          "runaway_to_clean": 19,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 3.815e-06,
+          "cheap115_to_clean": 21,
+          "clean_to_cheap115": 1,
+          "mcnemar_cheap115_p": 1.097e-05,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 23,
+          "strict_recovered_correct": 0,
+          "n_base_clean_correct": 2,
+          "collateral_broken": 1
+        },
+        "ifbench": {
+          "n_paired": 58,
+          "delta_score": 0.12069,
+          "score_wins": 12,
+          "score_losses": 5,
+          "mcnemar_score_p": 0.1435,
+          "strict_to_clean": 4,
+          "clean_to_strict": 0,
+          "mcnemar_strict_p": 0.125,
+          "runaway_to_clean": 4,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 0.125,
+          "cheap115_to_clean": 7,
+          "clean_to_cheap115": 0,
+          "mcnemar_cheap115_p": 0.01562,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 4,
+          "strict_recovered_correct": 3,
+          "n_base_clean_correct": 38,
+          "collateral_broken": 5
+        },
+        "gpqa-diamond": {
+          "n_paired": 58,
+          "delta_score": -0.01724,
+          "score_wins": 4,
+          "score_losses": 5,
+          "mcnemar_score_p": 1.0,
+          "strict_to_clean": 7,
+          "clean_to_strict": 0,
+          "mcnemar_strict_p": 0.01562,
+          "runaway_to_clean": 7,
+          "clean_to_runaway": 0,
+          "mcnemar_runaway_p": 0.01562,
+          "cheap115_to_clean": 7,
+          "clean_to_cheap115": 1,
+          "mcnemar_cheap115_p": 0.07031,
+          "strict_to_nonstrict_len_rambling_proxy": 0,
+          "n_base_strict": 7,
+          "strict_recovered_correct": 3,
+          "n_base_clean_correct": 49,
+          "collateral_broken": 5
+        }
+      }
+    }
+  },
+  "arm0_regressions": {
+    "arm0-strat": {
+      "armH1-armC-f2v2": [
+        {
+          "bench": "livecodebench",
+          "key": "test.jsonl:221::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 19638,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:0::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1074,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:0::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1473,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:11::t1",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 1061,
+          "treat_len_stop": true,
+          "treat_len": 70535,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:11::t2",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 2254,
+          "treat_len_stop": true,
+          "treat_len": 70535,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:2::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1986,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:2::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1309,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:4::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 12887,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:6::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 20624,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:7::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 41665,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:2204::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 17645,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:36::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 6,
+          "treat_len_stop": true,
+          "treat_len": 65536,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:755::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 15911,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "arc-agi-2",
+          "key": "arc-agi-2.tar.gz:41::t1",
+          "base_strict": true,
+          "treat_strict": true,
+          "treat_period": 21,
+          "treat_len_stop": false,
+          "treat_len": 17536,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:1::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 330,
+          "treat_len_stop": true,
+          "treat_len": 130935,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:10::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 2392,
+          "treat_len_stop": true,
+          "treat_len": 130939,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:102::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1166,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:112::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 7035,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:13::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 1,
+          "treat_len_stop": true,
+          "treat_len": 130886,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:18::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 7047,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:4::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 3498,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:60::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 323,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:73::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 2856,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:75::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 2697,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:77::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1019,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:89::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 2859,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:94::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 406,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:12::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 18566,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:15::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 1580,
+          "treat_len_stop": true,
+          "treat_len": 130780,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:53::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 4404,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:8::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": true,
+          "treat_len": 130745,
+          "treat_fr": "length"
+        }
+      ],
+      "armH2-armC-f2v2-jrelu": [
+        {
+          "bench": "livecodebench",
+          "key": "test.jsonl:325::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 16140,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:10::t2",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 593,
+          "treat_len_stop": true,
+          "treat_len": 68132,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:11::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 36858,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:2::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1456,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:2::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 17723,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:6::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 41910,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:6::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 68485,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:2204::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 25292,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:2211::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 55535,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:377::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 62186,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "arc-agi-2",
+          "key": "arc-agi-2.tar.gz:10::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 32739,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "arc-agi-2",
+          "key": "arc-agi-2.tar.gz:41::t1",
+          "base_strict": true,
+          "treat_strict": true,
+          "treat_period": 3,
+          "treat_len_stop": false,
+          "treat_len": 52719,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:102::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 2052,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:107::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 5223,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:38::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 2677,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:42::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 2952,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:47::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 11622,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:63::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 13667,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:75::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1985,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:77::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 4919,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:89::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 7578,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:94::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 358,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:12::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 41497,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:13::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 4299,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:15::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 16299,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:32::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 39028,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:32::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 68337,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:8::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 43268,
+          "treat_fr": "stop"
+        }
+      ],
+      "armF1-v2-f2v2g-L45d32k-a8": [
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:4::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 66138,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:4::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 25706,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:5::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 3,
+          "treat_len_stop": true,
+          "treat_len": 108538,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:5::t2",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 330,
+          "treat_len_stop": true,
+          "treat_len": 108538,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:6::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 63,
+          "treat_len_stop": true,
+          "treat_len": 100811,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:8::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 33162,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:1348::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": true,
+          "treat_len": 65536,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:1495::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 569,
+          "treat_len_stop": true,
+          "treat_len": 65536,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "genomeqa",
+          "key": "binary/train-00000-of-00001.parquet:377::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 26811,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "arc-agi-2",
+          "key": "arc-agi-2.tar.gz:14::t1",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 958,
+          "treat_len_stop": true,
+          "treat_len": 127220,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "arc-agi-2",
+          "key": "arc-agi-2.tar.gz:41::t1",
+          "base_strict": true,
+          "treat_strict": true,
+          "treat_period": 622,
+          "treat_len_stop": true,
+          "treat_len": 125045,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:1::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 2541,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:10::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 5,
+          "treat_len_stop": true,
+          "treat_len": 130939,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:13::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 6203,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:60::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 318,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:63::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 2,
+          "treat_len_stop": true,
+          "treat_len": 130834,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:64::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1266,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:7::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 1038,
+          "treat_len_stop": true,
+          "treat_len": 130914,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:89::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 4216,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:94::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 336,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:95::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 10874,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:1::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1209,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:31::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 10232,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:32::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 21,
+          "treat_len_stop": true,
+          "treat_len": 130679,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:35::t0",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 17,
+          "treat_len_stop": true,
+          "treat_len": 130848,
+          "treat_fr": "length"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:8::t1",
+          "base_strict": false,
+          "treat_strict": true,
+          "treat_period": 3656,
+          "treat_len_stop": true,
+          "treat_len": 130745,
+          "treat_fr": "length"
+        }
+      ],
+      "armF1-v3-L45-L46-urms": [
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:2::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 987,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:2::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1383,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:4::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 23864,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "pdbthink",
+          "key": "evaluation.json.gz:6::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 26066,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "arc-agi-2",
+          "key": "arc-agi-2.tar.gz:14::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 28473,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:1::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 1795,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:10::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 5403,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:42::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 5140,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:60::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 332,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "ifbench",
+          "key": "data/train-00000-of-00001.parquet:63::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 9760,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:12::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 18662,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:13::t2",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 41423,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:32::t0",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 62385,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:32::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 61046,
+          "treat_fr": "stop"
+        },
+        {
+          "bench": "gpqa-diamond",
+          "key": "gpqa_diamond.csv:8::t1",
+          "base_strict": false,
+          "treat_strict": false,
+          "treat_period": 0,
+          "treat_len_stop": false,
+          "treat_len": 25975,
+          "treat_fr": "stop"
+        }
+      ]
+    }
+  }
+}

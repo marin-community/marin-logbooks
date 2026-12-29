@@ -179,12 +179,41 @@ Key mechanistic findings from `v3`/`v3b`/`v3c`:
    - Clamping `L35–L44` suppresses the downstream residual stream entering `L45–L46`, cutting `gt2k ΔH` by `3.7×–5.9×` (`+0.6092 -> +0.1663` even with a latched `L34` gate, and `+0.1035` unlatched) while ALSO adding clean-text collateral (independently confirmed in live GPQA by `mochi-loop-v2`: H2 5L `6/53` vs `L45 d32k` `2/50`).
    - Latching the `F2 v2 @p995` gate ONCE on pre-clamp `L45` output and applying it to BOTH `L45 d=32k (a=8)` and `L46 unit_rms d=16k (a=8)` (with zero-side-effect latch clearing after `L46` for `torch.compile` + `FULL_AND_PIECEWISE` CUDA graphs) strictly dominates `F1 v2` (`L45` alone), `5L + L46`, `Arm H2`, and `Arm D`: **`in2k ΔH = +0.1931` (`3.26%` flips, `+12%` over F1 v2, `3.1×` over 6L)**, **`gt2k ΔH = +0.6092` (`9.38%` flips, `+29%` more flips than F1 v2, `3.7×` over 6L)**, at **`cleanKL = 0.00010` and `copyKL = 0.00000` (`0.00%` flips)**.
 
-#### 4. Selected F1 v3 Stratified Launch
+#### 4. Selected F1 v3 Stratified Launch & Item 3 Wave 4/5 Pass
 
-Published `mochi-sft2-armF1-v3-L45-L46-urms.npz` (`/benfeuer/loopsae-publish-f1-v3`) and launched `/benfeuer/loopsae-eval-armF1-v3-L45-L46-urms-s0` on `evaluations_stratified_screen.yaml` (`seed=20261229`, `evals/strat_v1`, BF16 `FULL_AND_PIECEWISE` CUDA graphs ON, zero head edits).
+Published `mochi-sft2-armF1-v3-L45-L46-urms.npz` (`/benfeuer/loopsae-publish-f1-v3`) and launched `/benfeuer/loopsae-eval-armF1-v3-L45-L46-urms-s0` on `evaluations_stratified_screen.yaml` (`seed=20261229`, `evals/strat_v1`, BF16 `FULL_AND_PIECEWISE` CUDA graphs ON, zero head edits; `16/16` workers verified `[mochi_loop_hook] Activated`, `65s` CUDA graph capture).
+- **Item 3 Wave 4 (`loop-regress`, 400/400, BF16 CUDA graphs ON): PASSED `99.50%` vs `99.25%` SFT2 (`+0.25pp`, `3W/2L`, `copy_req 99.50%`, `>4,096 copy_req 100.0%`, `tok +0.2%`, `966 tok/s`)** — a **`+28.25pp` recovery** over raw `L46` F1 v1 (`71.25%`).
+- `mochi-loop-v2` synced our `8865eeaf667` `mochi_loop_hook.py` and launched **Cycle-2 Flagship Arm H3** (`Arm C + F2 v2 + latched L45 d=32k + L46 unit_rms d=16k`), which **PASSED Item 3 Wave 5 at `99.50%` (`+0.25pp`, `0.00%` length stops, `0.00%` runaway loops, `-3.07%` tokens — lowest of all 11 arms, `100.0%` on `>4,096`)**.
+- **In-progress Stratified Snapshot 6 (`mochi-loop-v2`, paired vs `arm0-strat`):**
+  - **`Arm H2` (`n=709` paired, `1,089` trials):** **`+6.77pp` (`81W/33L, p=8.00e-6`)**, `6/6` benchmarks positive, `138/11` loops fixed/new, `1/1,089 = 0.09% P>2048` (`56×` cut).
+  - **`Arm H3` (`n=427` paired):** **`+6.56pp` (`58W/30L, p=0.0037`)**, **`78/3` loops fixed/new (`26:1`)** — `livecodebench 0.00% (+4.84pp)`, `gpqa 0.00% (8/0)`, `pdbthink 0.00% (+12.5pp)`, `ifbench 0.85% (+6.31pp)`, `arc-agi-2 2.08% (29/0, 27× cut)`.
+  - **`Arm F1 v3` (zero head edits, `n=388` paired):** **`+6.44pp` (`53W/28L, p=0.0073`)**, **`82/6` loops fixed/new** (`arc 37/0`, `genomeqa +29.0pp 21W/1L`).
+
+### 2026-12-29 - Smoking-Gun `<|end_think|>` Suppression Mechanism & Rank-9 Exit-Orthogonalization Proof (`/benfeuer/loopsae-diag-eos-proj-r2`, `/benfeuer/loopsae-causal-sweep-orth`)
+
+`loop-regress` identified a monotonic premature `<|eot_id|>`-before-`<|end_think|>` (empty final answer) failure mode scaling with SAE clamping depth (`H1 0.17% -> H2 1.98% -> F1-v2 3.39% -> H3 5.56% -> F1-v3 5.88%`, causing `3/8` of H3's GPQA losses and `12/51` F1-v3 ARC items) plus `dropped_FINAL_prefix` on `pdbthink`.
+
+1. **Direct `lm_head * model.norm.weight` projection of `-W_dec` (`/benfeuer/loopsae-diag-eos-proj-r2`, 54s on 1 CPU, [diag_eos_projection.json](diag_eos_projection.json)):**
+   - **At `L46` (`K=12`):** Out of all `128,256` Mochi vocabulary tokens, **`<|end_think|>` (id `128003`) is literally rank `#128,256 / 128,256` — the single most strongly suppressed token in the entire vocabulary (`dot = -2.172`)**, followed immediately at `#2–#8` by `' answer'`, `'answer'`, `'_answer'`, `'.answer'`, `' ANSW'`, `'-answer'`, `' 답'` (`Answer z = -4.24`, `Final z = -1.91`; driven by `L46` slots `0, 2, 6`).
+   - **At `L45` (`K=16`):** `slot=4` suppresses `' Answer'` by **`-10.70σ`**, `' Final'` by **`-4.97σ`**, and `<|end_think|>` (`#3` most suppressed), while aggregate `L45 -W_dec` **boosts** `<|end_of_text|>` (`+1.98σ`, rank `3,203`) and `<|eot_id|>` (`+1.02σ`; `slot=0` `+2.01σ`).
+   - Clamping loop-associated "conclude-thinking / answer-transition" features slams `<|end_think|>`, `Answer`, and `Final` shut while leaving `<|eot_id|>` boosted/open, forcing premature `<|eot_id|>` inside `<think>`.
+
+2. **Zero-retrain surgical fix — Rank-9 Exit-Token Orthogonalization (`/benfeuer/loopsae-build-hooks-orth` + `/benfeuer/loopsae-causal-sweep-orth`, 4m18s, [causal_sweep_exit_orth.json](causal_sweep_exit_orth.json)):**
+   Projecting `W_dec` at `L45` and `L46` orthogonal to the 9D orthonormal exit-token unembedding subspace $Q_{\text{exit}} = \text{QR}(\gamma \odot \text{lm\_head}[\{\texttt{<|end\_think|>},\texttt{<|eot\_id|>},\texttt{<|end\_of\_text|>},\texttt{' Answer'},\texttt{' answer'},\texttt{'answer'},\texttt{' ANSW'},\texttt{'Final'},\texttt{'Answer'}\}])$ retains **`99.43%`** (`L45`) and **`99.27%`** (`L46`) mean `||W_dec||` while reversing end-to-end post-`L47` premature-EOS bias by **`172,000×` (`-12.06 nats`)** on F1 v3 and **`7,600×` (`-8.93 nats`)** on Arm H3:
+
+| Variant | Clean KL | Copy KL (Flips) | `in2k ΔH` (Flips) | `gt2k ΔH` (Flips) | `in2k Δlogp(<|end_think|>)` | `in2k (eot - end_th)` | `gt2k Δlogp(<|end_think|>)` | `gt2k (eot - end_th)` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `F1v3_base` | `0.00008` | `0.00004` (`0.00%`) | `+0.1888` (`3.6%`) | `+0.4371` (`6.2%`) | `-3.0460` | `+1.2905` | `-14.6160` | `+7.0309` |
+| **`F1v3_orth_exit`** | **`0.00007`** | **`0.00003` (`0.00%`)** | **`+0.1692` (`3.6%`)** | **`+0.3632` (`5.3%`)** | **`+0.8922`** | **`-2.4395`** | **`-1.9807`** | **`-5.0274`** |
+| `F1v3_orth_prune4` | `0.00006` | `0.00004` (`0.04%`) | `+0.1650` (`3.3%`) | `+0.3184` (`4.3%`) | `+1.4212` | `-2.0404` | `-1.6081` | `-5.1330` |
+| `H3_base` | `0.00314` | `0.00194` (`0.26%`) | `+0.2676` (`5.6%`) | `+0.2212` (`3.6%`) | `-2.4473` | `+1.1421` | `-12.5137` | `+5.7894` |
+| **`H3_orth_exit`** | **`0.00318`** | **`0.00190` (`0.26%`)** | **`+0.2529` (`5.3%`)** | **`+0.1935` (`3.1%`)** | **`+1.3155`** | **`-2.3973`** | **`-2.8088`** | **`-3.1447`** |
+| `H3_orth_prune4` | `0.00320` | `0.00189` (`0.26%`) | `+0.2505` (`5.2%`) | `+0.1746` (`2.8%`) | `+1.8363` | `-1.9467` | `-2.4379` | `-3.1928` |
+| `H3_orth_a6` | `0.00314` | `0.00187` (`0.26%`) | `+0.1364` (`3.9%`) | `+0.0393` (`0.7%`) | `+0.6359` | `-1.6555` | `-3.9370` | `-1.5393` |
+
+Pure rank-9 exit-orthogonalization (`*_orth_exit`, keeping all 16 `L45` + 12 `L46` features at `a=8/8`) strictly dominated both pruning (`*_orth_prune4`) and alpha reduction (`H3_orth_a6`). Published both verified hooks (`/benfeuer/loopsae-publish-orth-hooks`) to `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-arm{F1-v3-orth-L45-L46-urms,H3-orth-armC-f2v2-L45-L46-urms}.npz`.
 
 ### Next Steps
 
-- Verify `[mochi_loop_hook] Activated` + `FULL_AND_PIECEWISE` CUDA graph capture across all 16 workers of `/benfeuer/loopsae-eval-armF1-v3-L45-L46-urms-s0`; share endpoint with `loop-regress` (Item 3 Wave-4 copy suite) and `mochi-loop-v2` (unified `strat_v1` scoreboard).
-- Wait for Round-1 (`v2a`, `v2b`) and Round-2 stratified (`armF1-v2-f2v2g-L45d32k-a8`, `armF1-v3-L45-L46-urms`) cells to seal; score strict + R9+G1 LLM-judge loop rates, core + held-out accuracy, exact `tok/s` overhead (`record.inference_metrics.generation_tokens_per_second`), and hand every sealed directory + regression item to `loop-regress`.
-- Compare the complete matrix (`Arm 0`, `Arm D`, `F1 v2 L45`, `F1 v3 L45+L46`, `H1`, `H2`) and deliver the final evidence-backed go/no-go decision for Arm F1.
+- Wait for Round-1 (`v2a`, `v2b`) and Round-2 stratified (`arm0-strat`, `H1`, `H2`, `F1-v2`, `F1-v3`, `H3`) cells to seal; score strict + R9+G1 LLM-judge loop rates (coordinating R9+G1 split with `mochi-loop-v2`: `F1-v2` + `F1-v3` on our side, `arm0-strat` + `H2` + `H3` on theirs), core + held-out accuracy, exact `tok/s` overhead, and hand every sealed directory + regression item to `loop-regress`.
+- Coordinate Cycle-3 / 2-seed confirmation of `H3-orth` / `F1-v3-orth` once `strat_v1` seals, and deliver the final evidence-backed go/no-go decision for Arm F1.

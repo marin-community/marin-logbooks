@@ -43,27 +43,42 @@ def _extra_run_stats(run_dir: str) -> dict[str, Any]:
     inf_tps = None
     inf_wall_s = None
     inf_gen_tok = None
+    results_dir = f"{run_dir}/results"
     try:
-        rec = read_record(f"{run_dir}/record.json")
-        timing = getattr(rec, "timing", None)
-        if timing is not None:
-            t0 = _parse_iso(getattr(timing, "started_at", None))
-            t1 = _parse_iso(getattr(timing, "finished_at", None))
+        fs, rpath = fs_factory.url_to_fs(f"{run_dir}/record.json")
+        if fs.exists(rpath):
+            raw = json.loads(fs.cat_file(rpath).decode("utf-8"))
+            timing = raw.get("timing") or {}
+            t0 = _parse_iso(timing.get("started_at"))
+            t1 = _parse_iso(timing.get("finished_at"))
             if t0 is not None and t1 is not None and t1 > t0:
                 wall_s = round(t1 - t0, 1)
-        im = getattr(rec, "inference_metrics", None)
-        if im is not None:
-            inf_tps = round(float(im.generation_tokens_per_second), 1)
-            inf_wall_s = round(float(im.wall_time_seconds), 1)
-            inf_gen_tok = int(im.generation_tokens)
-        results_dir = rec.results_path or f"{run_dir}/results"
+            im = raw.get("inference_metrics") or {}
+            if im.get("generation_tokens_per_second") is not None:
+                inf_tps = round(float(im["generation_tokens_per_second"]), 1)
+            if im.get("wall_time_seconds") is not None:
+                inf_wall_s = round(float(im["wall_time_seconds"]), 1)
+            if im.get("generation_tokens") is not None:
+                inf_gen_tok = int(im["generation_tokens"])
+            if raw.get("results_path"):
+                results_dir = str(raw["results_path"])
     except Exception:
-        results_dir = f"{run_dir}/results"
+        pass
 
     reader = ReadView(results_dir)
     attempts = terminal_attempts(reader)
     scored = [a for a in attempts.values() if a.get("outcome") in SCORED_OUTCOMES]
     tot_comp_tok = sum(int(a.get("completion_tokens") or 0) for a in scored)
+    empty_final_after_think = 0
+    for a in scored:
+        fr = str(a.get("finish_reason") or "").lower()
+        if fr == "length":
+            continue
+        resp = a.get("response") or ""
+        if isinstance(resp, str):
+            tail = resp.split("</think>", 1)[1] if "</think>" in resp else resp
+            if not tail.strip():
+                empty_final_after_think += 1
     return {
         "wall_sec": wall_s,
         "total_completion_tokens": tot_comp_tok,
@@ -71,6 +86,7 @@ def _extra_run_stats(run_dir: str) -> dict[str, Any]:
         "vllm_gen_tok_per_sec": inf_tps,
         "vllm_wall_sec": inf_wall_s,
         "vllm_gen_tokens": inf_gen_tok,
+        "empty_final_after_think_non_len": empty_final_after_think,
     }
 
 
@@ -118,7 +134,7 @@ def main() -> int:
         if ref not in results:
             continue
         paired[ref] = {}
-        if ref == "arm0":
+        if ref in ("arm0", "arm0-strat"):
             regressions[ref] = {}
         for arm in manifest:
             if arm == ref:
@@ -131,7 +147,7 @@ def main() -> int:
                 bt = trials_map[(ref, bench)]
                 tt = trials_map[(arm, bench)]
                 per_b[bench] = paired_comparison(bt, tt)
-                if ref == "arm0":
+                if ref in ("arm0", "arm0-strat"):
                     bm = {t["key"]: t for t in bt}
                     for t in tt:
                         b = bm.get(t["key"])
@@ -149,10 +165,10 @@ def main() -> int:
                                 }
                             )
             paired[ref][arm] = per_b
-            if ref == "arm0":
+            if ref in ("arm0", "arm0-strat"):
                 regressions[ref][arm] = arm_regs
 
-    out = {"arms": results, "paired_vs_ref": paired, "arm0_regressions": regressions.get("arm0", {})}
+    out = {"arms": results, "paired_vs_ref": paired, "arm0_regressions": regressions}
     payload = json.dumps(out, indent=2)
     if args.out_s3:
         fs, path = fs_factory.url_to_fs(args.out_s3)
