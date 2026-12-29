@@ -1,0 +1,3 @@
+[vllm.general_plugins]
+reap_capture = reap_capture:register
+reap_silence = reap_silence:register
