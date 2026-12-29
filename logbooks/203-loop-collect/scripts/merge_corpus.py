@@ -24,12 +24,28 @@ import json
 import random
 import time
 from collections import Counter, defaultdict
+from pathlib import Path
 from typing import Any
 
 import rigging.filesystem.factory as fs_factory
 
 SHARDS_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus/shards_v2"
 OUT_ROOT = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus"
+
+
+def _upload_gz_file(fs: Any, remote_path: str, local_path: Path, n_records: int) -> dict[str, Any]:
+    h = hashlib.sha256()
+    n_bytes = 0
+    with open(local_path, "rb") as src, fs.open(remote_path, "wb") as dst:
+        while chunk := src.read(4 * 1024 * 1024):
+            dst.write(chunk)
+            h.update(chunk)
+            n_bytes += len(chunk)
+    return {
+        "n_records": n_records,
+        "bytes_gz": n_bytes,
+        "sha256_gz": h.hexdigest(),
+    }
 
 
 def _write_gz_jsonl(fs: Any, path: str, recs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -142,14 +158,18 @@ def main() -> int:
             if isinstance(v, (int, float)):
                 scanned_totals[k] += int(v)
 
-    buckets: dict[str, list[dict[str, Any]]] = {
-        "sft2_unmodified_real": [],
-        "sft2_unmodified_benign": [],
-        "sft2_edited_real": [],
-        "sft2_edited_benign": [],
-        "auxiliary_real": [],
-        "auxiliary_benign": [],
-    }
+    split_names = (
+        "sft2_unmodified_real",
+        "sft2_unmodified_benign",
+        "sft2_edited_real",
+        "sft2_edited_benign",
+        "auxiliary_real",
+        "auxiliary_benign",
+    )
+    tmp_dir = Path(f"/tmp/merge_{args.version}")
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    split_paths = {k: tmp_dir / f"{k}.jsonl.gz" for k in split_names}
+    split_counts: Counter[str] = Counter()
     seen: set[tuple[Any, ...]] = set()
     dup_count = 0
 
@@ -164,85 +184,91 @@ def main() -> int:
     native_tok_counts = Counter()
     pre_onset_ge_256 = Counter()
 
-    for jf in jsonl_files:
-        with sfs.open(jf, "rb") as f:
-            raw = gzip.decompress(f.read()).decode("utf-8")
-        for line in raw.splitlines():
-            if not line.strip():
-                continue
-            r = json.loads(line)
-            tier = r.get("checkpoint_tier", "auxiliary")
-            cls = r.get("classification", "benign_legitimate_repeat")
-            ckpt = r.get("checkpoint", "unknown")
-            fam = r.get("family", "unknown")
-            pb = r.get("period_bucket", "char_only")
+    writers = {k: gzip.open(p, "wt", encoding="utf-8", compresslevel=5) for k, p in split_paths.items()}
+    try:
+        for jf in jsonl_files:
+            with sfs.open(jf, "rb") as raw_f, gzip.GzipFile(fileobj=raw_f, mode="rb") as gzf:
+                for raw_line in gzf:
+                    line = raw_line.decode("utf-8").strip()
+                    if not line:
+                        continue
+                    r = json.loads(line)
+                    tier = r.get("checkpoint_tier", "auxiliary")
+                    cls = r.get("classification", "benign_legitimate_repeat")
+                    ckpt = r.get("checkpoint", "unknown")
+                    fam = r.get("family", "unknown")
+                    pb = r.get("period_bucket", "char_only")
 
-            dedup_key = (
-                tier,
-                ckpt,
-                fam,
-                r.get("prompt_id"),
-                r.get("turn_idx", 0),
-                r.get("onset_tok"),
-                r.get("period_tok"),
-                r.get("n_resp_tokens"),
-            )
-            if dedup_key in seen:
-                dup_count += 1
-                continue
-            seen.add(dedup_key)
+                    dedup_key = (
+                        tier,
+                        ckpt,
+                        fam,
+                        r.get("prompt_id"),
+                        r.get("turn_idx", 0),
+                        r.get("onset_tok"),
+                        r.get("period_tok"),
+                        r.get("n_resp_tokens"),
+                    )
+                    if dedup_key in seen:
+                        dup_count += 1
+                        continue
+                    seen.add(dedup_key)
 
-            bkey = f"{tier}_{'real' if cls == 'real_runaway_loop' else 'benign'}"
-            if bkey not in buckets:
-                bkey = "auxiliary_real" if cls == "real_runaway_loop" else "auxiliary_benign"
-            buckets[bkey].append(r)
+                    bkey = f"{tier}_{'real' if cls == 'real_runaway_loop' else 'benign'}"
+                    if bkey not in writers:
+                        bkey = "auxiliary_real" if cls == "real_runaway_loop" else "auxiliary_benign"
+                    writers[bkey].write(line + "\n")
+                    split_counts[bkey] += 1
 
-            by_tier_class[(tier, cls)] += 1
-            by_reason[(cls, r.get("classification_reason", "unknown"))] += 1
-            ck_key = f"{tier}|{ckpt}"
-            cf_key = f"{tier}|{ckpt}|{fam}"
-            if cls == "real_runaway_loop":
-                by_tier_bucket[(tier, pb)] += 1
-                by_ckpt_bucket[ck_key][pb] += 1
-                by_ckpt_bucket[ck_key]["total_real"] += 1
-                by_ckpt_fam_bucket[cf_key][pb] += 1
-                by_ckpt_fam_bucket[cf_key]["total_real"] += 1
-            else:
-                by_ckpt_bucket[ck_key]["total_benign"] += 1
-                by_ckpt_fam_bucket[cf_key]["total_benign"] += 1
+                    by_tier_class[(tier, cls)] += 1
+                    by_reason[(cls, r.get("classification_reason", "unknown"))] += 1
+                    ck_key = f"{tier}|{ckpt}"
+                    cf_key = f"{tier}|{ckpt}|{fam}"
+                    if cls == "real_runaway_loop":
+                        by_tier_bucket[(tier, pb)] += 1
+                        by_ckpt_bucket[ck_key][pb] += 1
+                        by_ckpt_bucket[ck_key]["total_real"] += 1
+                        by_ckpt_fam_bucket[cf_key][pb] += 1
+                        by_ckpt_fam_bucket[cf_key]["total_real"] += 1
+                    else:
+                        by_ckpt_bucket[ck_key]["total_benign"] += 1
+                        by_ckpt_fam_bucket[cf_key]["total_benign"] += 1
 
-            dets = r.get("detectors") or {}
-            combo = []
-            for dname in ("skyrl_suffix_8", "exact_198", "jais_4copy_char"):
-                if (dets.get(dname) or {}).get("hit"):
-                    by_det_class[(dname, cls)] += 1
-                    combo.append(dname.split("_")[0])
-            if (dets.get("skyrl_suffix_4") or {}).get("hit"):
-                by_det_class[("skyrl_suffix_4", cls)] += 1
-            by_det_combo[(cls, "+".join(combo) or "skyrl4_only")] += 1
+                    dets = r.get("detectors") or {}
+                    combo = []
+                    for dname in ("skyrl_suffix_8", "exact_198", "jais_4copy_char"):
+                        if (dets.get(dname) or {}).get("hit"):
+                            by_det_class[(dname, cls)] += 1
+                            combo.append(dname.split("_")[0])
+                    if (dets.get("skyrl_suffix_4") or {}).get("hit"):
+                        by_det_class[("skyrl_suffix_4", cls)] += 1
+                    by_det_combo[(cls, "+".join(combo) or "skyrl4_only")] += 1
 
-            if r.get("has_logprobs"):
-                logprob_counts[(tier, cls)] += 1
-            if r.get("has_native_token_ids"):
-                native_tok_counts[(tier, cls)] += 1
-            if (r.get("pre_onset_n_tokens") or 0) >= 256:
-                pre_onset_ge_256[(tier, cls)] += 1
+                    if r.get("has_logprobs"):
+                        logprob_counts[(tier, cls)] += 1
+                    if r.get("has_native_token_ids"):
+                        native_tok_counts[(tier, cls)] += 1
+                    if (r.get("pre_onset_n_tokens") or 0) >= 256:
+                        pre_onset_ge_256[(tier, cls)] += 1
+    finally:
+        for w in writers.values():
+            w.close()
 
     # Merge & stratify clean non-loop SFT2 controls across families
     ctrl_by_fam: dict[str, list[dict[str, Any]]] = defaultdict(list)
     seen_ctrl: set[tuple[Any, ...]] = set()
     for cf in ctrl_files:
-        with sfs.open(cf, "rb") as f:
-            raw = gzip.decompress(f.read()).decode("utf-8")
-        for line in raw.splitlines():
-            if not line.strip():
-                continue
-            c = json.loads(line)
-            ckey = (c.get("checkpoint"), c.get("family"), c.get("prompt_id"))
-            if ckey in seen_ctrl:
-                continue
-            seen_ctrl.add(ckey)
-            ctrl_by_fam[c.get("family", "unknown")].append(c)
+        with sfs.open(cf, "rb") as raw_f, gzip.GzipFile(fileobj=raw_f, mode="rb") as gzf:
+            for raw_line in gzf:
+                line = raw_line.decode("utf-8").strip()
+                if not line:
+                    continue
+                c = json.loads(line)
+                ckey = (c.get("checkpoint"), c.get("family"), c.get("prompt_id"))
+                if ckey in seen_ctrl:
+                    continue
+                seen_ctrl.add(ckey)
+                ctrl_by_fam[c.get("family", "unknown")].append(c)
 
     rng = random.Random(203)
     stratified_ctrls: list[dict[str, Any]] = []
@@ -258,8 +284,8 @@ def main() -> int:
     ofs, opfx = fs_factory.url_to_fs(out_uri)
 
     splits_meta: dict[str, Any] = {}
-    for bkey, recs in buckets.items():
-        info = _write_gz_jsonl(ofs, f"{opfx}/{bkey}.jsonl.gz", recs)
+    for bkey in split_names:
+        info = _upload_gz_file(ofs, f"{opfx}/{bkey}.jsonl.gz", split_paths[bkey], split_counts[bkey])
         splits_meta[bkey] = {**info, "uri": f"{out_uri}/{bkey}.jsonl.gz"}
 
     ctrl_info = _write_gz_jsonl(ofs, f"{opfx}/sft2_unmodified_clean_ctrl.jsonl.gz", stratified_ctrls)
@@ -279,7 +305,7 @@ def main() -> int:
         "n_shards_merged": len(jsonl_files),
         "scanned_totals": dict(scanned_totals),
         "dedup_dropped": dup_count,
-        "unique_records_total": sum(len(v) for v in buckets.values()),
+        "unique_records_total": sum(split_counts.values()),
         "splits": splits_meta,
         "hits_per_Mtok_unique": {
             dname: {

@@ -392,8 +392,10 @@ def main() -> int:
     tok_dir = Path(f"/tmp/loopcollect_tok_{args.shard_name}")
     download_tokenizer(MOCHI_SFT2_HF_S3, tok_dir)
 
-    all_recs: list[dict[str, Any]] = []
-    all_ctrls: list[dict[str, Any]] = []
+    # Stream records directly to local gzipped JSONL files so parent RAM stays flat even on huge shards.
+    tmp_jsonl = Path(f"/tmp/{args.shard_name}.jsonl.gz")
+    tmp_ctrl = Path(f"/tmp/{args.shard_name}_controls.jsonl.gz")
+    n_ctrl_written = 0
     tot_stats = Counter()
     by_ckpt = Counter()
     by_fam = Counter()
@@ -402,21 +404,23 @@ def main() -> int:
 
     collect_ctrls = args.tier_filter in ("all", "sft2_all", "sft2_unmodified")
     done = 0
-    with ProcessPoolExecutor(
-        max_workers=max(1, min(args.workers, max(1, len(my_srcs)))),
-        initializer=_init_worker,
-        initargs=(str(tok_dir),),
-    ) as pool:
+    with (
+        gzip.open(tmp_jsonl, "wt", encoding="utf-8", compresslevel=5) as gz_recs,
+        gzip.open(tmp_ctrl, "wt", encoding="utf-8", compresslevel=5) as gz_ctrls,
+        ProcessPoolExecutor(
+            max_workers=max(1, min(args.workers, max(1, len(my_srcs)))),
+            initializer=_init_worker,
+            initargs=(str(tok_dir),),
+        ) as pool,
+    ):
         futs = [
             pool.submit(_harvest_one_dir, entry, collect_ctrls, args.max_controls_per_dir)
             for entry in my_srcs
         ]
         for fut in as_completed(futs):
             recs, ctrls, st = fut.result()
-            all_recs.extend(recs)
-            all_ctrls.extend(ctrls)
-            tot_stats.update(st)
             for r in recs:
+                gz_recs.write(json.dumps(r) + "\n")
                 by_ckpt[(r["checkpoint_tier"], r["checkpoint"], r["classification"])] += 1
                 by_fam[(r["family"], r["classification"])] += 1
                 if r["classification"] == "real_runaway_loop":
@@ -424,6 +428,10 @@ def main() -> int:
                 for dname in ("skyrl_suffix_8", "skyrl_suffix_4", "exact_198", "jais_4copy_char"):
                     if r["detectors"][dname]["hit"]:
                         by_det[(dname, r["classification"])] += 1
+            for c in ctrls:
+                gz_ctrls.write(json.dumps(c) + "\n")
+                n_ctrl_written += 1
+            tot_stats.update(st)
             done += 1
             if done % 15 == 0 or done == len(my_srcs):
                 print(
@@ -434,17 +442,17 @@ def main() -> int:
                 )
 
     ofs, opfx = fs_factory.url_to_fs(args.out_prefix.rstrip("/"))
-    jsonl_gz = gzip.compress("\n".join(json.dumps(r) for r in all_recs).encode("utf-8"), compresslevel=5)
     out_jsonl = f"{args.out_prefix.rstrip('/')}/{args.shard_name}.jsonl.gz"
-    with ofs.open(f"{opfx}/{args.shard_name}.jsonl.gz", "wb") as f:
-        f.write(jsonl_gz)
+    with open(tmp_jsonl, "rb") as src, ofs.open(f"{opfx}/{args.shard_name}.jsonl.gz", "wb") as dst:
+        while chunk := src.read(4 * 1024 * 1024):
+            dst.write(chunk)
 
     out_ctrl = None
-    if all_ctrls:
-        ctrl_gz = gzip.compress("\n".join(json.dumps(r) for r in all_ctrls).encode("utf-8"), compresslevel=5)
+    if n_ctrl_written > 0:
         out_ctrl = f"{args.out_prefix.rstrip('/')}/{args.shard_name}_controls.jsonl.gz"
-        with ofs.open(f"{opfx}/{args.shard_name}_controls.jsonl.gz", "wb") as f:
-            f.write(ctrl_gz)
+        with open(tmp_ctrl, "rb") as src, ofs.open(f"{opfx}/{args.shard_name}_controls.jsonl.gz", "wb") as dst:
+            while chunk := src.read(4 * 1024 * 1024):
+                dst.write(chunk)
 
     summary = {
         "shard_name": args.shard_name,
