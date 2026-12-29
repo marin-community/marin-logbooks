@@ -198,7 +198,7 @@ class Workflow:
         keys = ("scope", self.update.action, self.rule_key, *(order.action for order in self.orders))
         text = " ".join(language[key] for key in keys)
         initial = self.initial()
-        return _state_task(
+        return state_task(
             self.identity,
             text,
             INTERFACE,
@@ -216,7 +216,7 @@ class Workflow:
 
 
 def transfer_task(case: Case, text: str) -> TaskSpec:
-    return _state_task(
+    return state_task(
         f"{VERSION}.{case.key}",
         text,
         WORKSPACE_INTERFACE,
@@ -227,7 +227,7 @@ def transfer_task(case: Case, text: str) -> TaskSpec:
     )
 
 
-def _state_task(
+def state_task(
     identity: str,
     text: str,
     interface: str,
@@ -236,6 +236,7 @@ def _state_task(
     expected: dict,
     labels: dict[str, str],
 ) -> TaskSpec:
+    """Grade every record against the desired state after the tool session ends."""
     requirement = ProviderRequirement(action_interface=interface, initial_state=initial)
     return TaskSpec(
         id=identity,

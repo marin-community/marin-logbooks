@@ -512,7 +512,7 @@ _TRAIN_MEDIUM_TOOLS = shell_tool_preset(
 # The workflow providers run entirely on the host. Keep shell machines and
 # image-grader credentials out of this pilot. Score its export on the frozen panel.
 _TRAIN_MEDIUM_WORKFLOWS = replace(
-    _TRAIN_MEDIUM_TOOLS,
+    _TRAIN_MEDIUM_TOOLS.with_updates(4),
     name="train-medium-workflows",
     recipe=replace(
         _REPORTING_P40,
@@ -532,9 +532,9 @@ _TRAIN_MEDIUM_WORKFLOWS = replace(
     gaps=(*_TRAIN_MEDIUM_TOOLS.gaps, NO_IMAGE_SANDBOX),
     evaluations=(),
     checkpoints="latest",
-    checkpoint_every=10,
+    checkpoint_every=2,
     export="latest",
-    budget="40 H100s for 10 updates and export, runtime unmeasured",
+    budget="40 H100s for 4 updates and export, runtime unmeasured",
 )
 
 _PRESETS = (

@@ -61,7 +61,7 @@ EvalLite active set as `eval_lite_100`.
 | `train-long-agentic` | Up to 10,000 updates with held-out evaluation on 22 inference engines. | `h100x256`, 32 nodes × 8 H100s | Best eligible policy. | CPU plan only |
 | `rl-ablations-snowball-default` | The rollout timeout default on the 112-H100 layout, with held-out evaluation every three updates. | `h100x112`, 14 nodes × 8 H100s | Best eligible policy. | CPU plan only |
 | `train-medium-tools` | Ten updates on a `--tasks` selection of shell-tool tasks. | `p40`, 5 nodes × 8 H100s | None by default. | [Ran three updates](https://github.com/marin-community/marin/pull/11921) |
-| `train-medium-workflows` | Ten updates on a locked selection of host-side tool workflows. | `p40-rno2a`, 5 nodes × 8 H100s at batch priority | Latest checkpoint and export. | CPU plan only |
+| `train-medium-workflows` | Four updates on a locked selection of host-side tool workflows. | `p40-rno2a`, 5 nodes × 8 H100s at batch priority | Latest checkpoint and export. | CPU plan only |
 
 When a trained step has the best eligible score, a successful waiting run keeps that native
 checkpoint and returns its HF export. When step zero wins, the result points to the starting HF

@@ -66,3 +66,13 @@ uv run python -m experiments.post_training.snowball_rl \
     --preset train-medium-workflows --tasks festival --draft none \
     --priority batch --version 2026.12.29 --run --wait
 ```
+
+### 2026-12-29 15:28 UTC — Test a shorter training objective
+
+The matched baseline completed 6/212 tasks, including two of four in each of the three unrelated applications and zero in all five festival groups. It made 4,478 calls over 2,844 turns. There were 144 turn-limit stops, 11 budget stops and 57 normal stops. The two baseline runs used different decoding settings and the same initial weights.
+
+The [full-task pilot](https://github.com/marin-community/marin-logbooks/blob/21ae25d1ef008a1b8c13040d81db03188564f1d8/experiments/post_training/snowball_rl.py) was preempted after eight updates before its first scheduled checkpoint. It used 30.35 H100-hours. Verifier coverage was complete and none of 4,096 sampled episodes earned a positive exact grade. There is no export for that attempt. The [audit script](audit_policy.py) reconstructs the final state from tool results and checks agreement with the recorded grade. In a 512-episode sample, 60 got both attendance groups right and none got both service orders right.
+
+To test whether simpler tasks can provide a learning signal, take the original DeepSeek scope and attendance clauses for 432 training fixtures and mix in 144 complete training tasks. These nine repeated attendance exercises add no new workflows to the benchmark. The private selection is `festival-practice@2026.12.29.15508730`. All 3,168 control episodes passed their expected checks. Keep the full-state grade and all 212 evaluation cases unchanged.
+
+Start again from the original policy. Use four updates with a checkpoint every two updates, one 40-H100 batch job and a final export. Use `--tasks festival-practice` with the previous command. This measures transfer from a different mix and does not recover the lost policy.
