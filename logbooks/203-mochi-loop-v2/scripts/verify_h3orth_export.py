@@ -258,14 +258,21 @@ def _compare_results(ref: dict[str, Any], cand: dict[str, Any]) -> dict[str, Any
 
     for pid, rr in ref_lp.items():
         cr = cand_lp[pid]
-        r_lps = rr["echo_token_logprobs"]
-        c_lps = cr["echo_token_logprobs"]
-        assert rr["echo_tokens"] == cr["echo_tokens"], f"Token mismatch on {pid}"
+        # echo=True with max_tokens=1 appends 1 sampled token at index -1; compare prompt tokens [:-1]
+        r_ptoks = rr["echo_tokens"][:-1]
+        c_ptoks = cr["echo_tokens"][:-1]
+        r_lps = rr["echo_token_logprobs"][:-1]
+        c_lps = cr["echo_token_logprobs"][:-1]
+        assert r_ptoks == c_ptoks, f"Prompt token mismatch on {pid}: {len(r_ptoks)} vs {len(c_ptoks)}"
         p_diffs = [
             abs(float(a) - float(b))
             for a, b in zip(r_lps, c_lps, strict=True)
             if a is not None and b is not None
         ]
+        # Also include overlapping top-5 next-token logprobs at the final prompt position
+        r_top = (rr.get("echo_top_logprobs") or [None])[-1] or {}
+        c_top = (cr.get("echo_top_logprobs") or [None])[-1] or {}
+        top_overlap = [abs(float(r_top[k]) - float(c_top[k])) for k in r_top if k in c_top]
         all_diffs.extend(p_diffs)
         diffs_by_regime[rr["regime"]].extend(p_diffs)
 
@@ -283,6 +290,9 @@ def _compare_results(ref: dict[str, Any], cand: dict[str, Any]) -> dict[str, Any
                 "n_prompt_tokens": len(p_diffs),
                 "mean_abs_dlogprob": round(float(np.mean(p_diffs)), 6) if p_diffs else 0.0,
                 "max_abs_dlogprob": round(float(np.max(p_diffs)), 6) if p_diffs else 0.0,
+                "next_tok_top_overlap_n": len(top_overlap),
+                "next_tok_max_abs_dlogprob": round(float(np.max(top_overlap)), 6) if top_overlap else None,
+                "next_tok_same_top1": (rr["echo_tokens"][-1] == cr["echo_tokens"][-1]),
                 "greedy_token_match": f"{m}/{n_cmp}",
                 "greedy_exact_match": rr["gen_text"] == cr["gen_text"],
             }
@@ -376,7 +386,7 @@ def _run_remote(cfg: ParityConfig) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Submit or run live vLLM parity verification for exported Arm H3-orth.")
     parser.add_argument("--run-in-job", action="store_true", help="Execute directly inside the Iris coordinator job")
-    parser.add_argument("--job-name", default="loopv2-verify-h3orth-export-v3")
+    parser.add_argument("--job-name", default="loopv2-verify-h3orth-export-v4")
     parser.add_argument("--ref-ckpt-s3", default=SRC_CKPT_S3)
     parser.add_argument("--ref-served-name", default="mochi-sft2-armH3-orth-armC-f2v2-L45-L46-urms")
     parser.add_argument("--cand-ckpt-s3", default=EXPORT_CKPT_S3)
