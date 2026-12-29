@@ -5,6 +5,7 @@
 
 import argparse
 import json
+from base64 import b64decode
 from collections import Counter
 from hashlib import sha256
 from math import isfinite
@@ -13,7 +14,7 @@ from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, task_text, write
 from p1_grader_probes import checked_controls, judge_review_probes
 from p1_quality import VERIFYIT_MODES, WITHIN_FAMILY_FAMILIES, quality_profile
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
-from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_maps, resource_text
+from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading_result import Outcome
@@ -112,6 +113,21 @@ def bound_controls(final_digest: str, controls: list[dict], judge_probes: list[d
     return {"sha256": sha256(encoded(payload)).hexdigest(), **result}
 
 
+def verify_file_contents(contents: str | dict) -> None:
+    if isinstance(contents, str):
+        return
+    if (
+        not isinstance(contents, dict)
+        or contents.get("encoding") != "base64"
+        or contents.keys() != {"encoding", "data", "bytes", "sha256"}
+        or not isinstance(contents["data"], str)
+    ):
+        raise ValueError("A binary review file requires a base64 payload and digest")
+    raw = b64decode(contents["data"], validate=True)
+    if (len(raw), sha256(raw).hexdigest()) != (contents["bytes"], contents["sha256"]):
+        raise ValueError("A binary review file changed after encoding")
+
+
 def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False) -> None:
     control_digests = {}
     for row in rows:
@@ -130,8 +146,13 @@ def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False)
         expected = bound_controls(digest, receipt["controls"], probes)
         if receipt != expected or control_digests.setdefault(receipt["sha256"], digest) != digest:
             raise ValueError("A control receipt is not bound to its task version")
+        for field in ("solver_files", "verifier_files", "oracle_files", "reference_files"):
+            for contents in row.get(field, {}).values():
+                verify_file_contents(contents)
         for path, contents in row["verifier_files"].items():
             if path.endswith(".py"):
+                if not isinstance(contents, str):
+                    raise ValueError("A Python verifier requires text source")
                 try:
                     compile(contents, path, "exec")
                 except SyntaxError as error:
@@ -241,7 +262,7 @@ def render(args):
                     row["grader_summary"]["script_justification"] = json.loads(
                         piece.submission.task.labels[SCRIPT_JUSTIFICATION]
                     )
-            files = resource_maps(piece, row, entry, args.pins)
+            files = resource_maps(piece, row, entry, args.pins, include_binary=full_evidence)
             for field, values in files.items():
                 row[field] = {}
                 for name, text in values.items():
@@ -257,7 +278,7 @@ def render(args):
             if reference.files:
                 row["reference_files"] = {}
                 for resource in reference.files:
-                    value, file_cut = clip(resource_text(resource), file_limit)
+                    value, file_cut = clip(resource_contents(resource, include_binary=full_evidence), file_limit)
                     row["reference_files"][scrub(resource.path)] = value
                     cut |= file_cut
             judge_probes = None
@@ -287,7 +308,7 @@ def render(args):
             row["solver_files"] = {}
             resources = piece.submission.task.resources
             for resource in (*resources.all, *resources.worker):
-                value, file_cut = clip(resource_text(resource), file_limit)
+                value, file_cut = clip(resource_contents(resource, include_binary=full_evidence), file_limit)
                 row["solver_files"][scrub(resource.path)] = value
                 cut |= file_cut
             row["evidence_truncated"] = cut
@@ -343,6 +364,21 @@ def render(args):
             "l1_flags": sum(row["holdout_receipt"]["l1_flag"] for row in rows),
             "l2": Counter(row["holdout_receipt"]["l2_verdict"] for row in rows),
             **({"holdout_exclusions_by_family": holdout_exclusions} if full_evidence else {}),
+            **(
+                {
+                    "binary_solver_files_by_family": {
+                        family: sum(
+                            isinstance(contents, dict)
+                            for row in rows
+                            if row["family"] == family
+                            for contents in row["solver_files"].values()
+                        )
+                        for family in counts
+                    }
+                }
+                if full_evidence
+                else {}
+            ),
             "difficulty_by_family": {
                 family: Counter(row["difficulty"].get("band", "UNMEASURED") for row in rows if row["family"] == family)
                 for family in counts

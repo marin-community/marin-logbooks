@@ -6,6 +6,7 @@
 import argparse
 import json
 import re
+from base64 import b64encode
 from collections import Counter
 from hashlib import sha256
 from pathlib import PurePosixPath
@@ -33,28 +34,40 @@ QUOTED_SECRET = re.compile(
 PRIVATE_FILE = re.compile(r"(?:^\.env(?:\.|$)|^\.netrc$|^id_(?:rsa|ed25519)(?:$|\.key)|^credentials(?:\.|$))", re.I)
 
 
-def resource_text(resource):
+def resource_contents(resource, *, include_binary=False):
     if PRIVATE_FILE.search(PurePosixPath(resource.path).name):
         return "[credential file omitted]"
     raw = resource_bytes(resource)
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
-        return f"(binary, {len(raw)} bytes)"
-    if "\0" in text:
-        return f"(binary, {len(raw)} bytes)"
+        text = None
+    if text is None or "\0" in text:
+        if not include_binary:
+            return f"(binary, {len(raw)} bytes)"
+        printable = raw.decode("latin-1")
+        if SECRET.search(printable) or QUOTED_SECRET.search(printable):
+            return "[credential file omitted]"
+        if IDENTITY.search(printable):
+            return "[identity removed]"
+        return {
+            "encoding": "base64",
+            "bytes": len(raw),
+            "sha256": sha256(raw).hexdigest(),
+            "data": b64encode(raw).decode("ascii"),
+        }
     text = QUOTED_SECRET.sub(r"\g<assignment>\g<quote>[credential removed]\g<quote>", text)
     return scrub(text)
 
 
-def file_map(resources, expected_names):
-    result = {scrub(resource.path): resource_text(resource) for resource in resources}
+def file_map(resources, expected_names, *, include_binary=False):
+    result = {scrub(resource.path): resource_contents(resource, include_binary=include_binary) for resource in resources}
     if list(result) != expected_names or len(result) != len(resources):
         raise ValueError("Resource names differ from the sealed V1 entry")
     return result
 
 
-def resource_maps(workpiece, row, entry, pins):
+def resource_maps(workpiece, row, entry, pins, *, include_binary=False):
     task = workpiece.submission.task
     oracle_task = task
     if not any(resource.path == ORACLE_ANSWER_FILE for resource in task.resources.oracle):
@@ -66,8 +79,8 @@ def resource_maps(workpiece, row, entry, pins):
         }
         oracle_task = with_oracle_answer(workpiece, {**entry, "roles": roles})
     return {
-        "verifier_files": file_map(task.resources.verifier, row["verifier_resources"]),
-        "oracle_files": file_map(oracle_task.resources.oracle, row["oracle_resources"]),
+        "verifier_files": file_map(task.resources.verifier, row["verifier_resources"], include_binary=include_binary),
+        "oracle_files": file_map(oracle_task.resources.oracle, row["oracle_resources"], include_binary=include_binary),
     }
 
 

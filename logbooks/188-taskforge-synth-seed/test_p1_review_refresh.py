@@ -1,6 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+from base64 import b64decode
 from hashlib import sha256
 
 import pytest
@@ -9,16 +10,18 @@ from p1_driver import groups
 from p1_grader_probes import judge_review_probes
 from p1_quality import choice_verifier
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
-from p1_review_bundle_v2 import resource_text
+from p1_review_bundle_v2 import resource_contents, resource_maps
 from p1_review_refresh import bound_controls, checked_judge_probes, reproducible_verifier, verify_presentation
 from p1_seed_l1 import screened_hashes
 from p1_seed_tiers import source_tier
 from rigging.filesystem.storage_path import StoragePath
+from shellbox.machine import CommandSemantics
 from taskcompendium.grader import verifyit_package
 from taskcompendium.models import (
     AnswerType,
     ConversationInput,
     EnvironmentRequirements,
+    GraderMachine,
     PlainText,
     ResourceGroups,
     Source,
@@ -28,9 +31,10 @@ from taskcompendium.models import (
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.quality import QualityProfile
 from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Workpiece
+from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
 from verifyit.modes.grade_mcq import grade_mcq_candidate
-from verifyit.spec import JudgeSpec, MathSpec, spec_from_table
+from verifyit.spec import JudgeSpec, MathSpec, StdioSpec, spec_from_table
 
 
 def packet_row(digest: str) -> dict:
@@ -47,12 +51,32 @@ def test_review_normalization_retains_valid_python_and_binds_distinct_control_re
     first, second = packet_row("first"), packet_row("second")
     assert first["control_receipt"]["sha256"] != second["control_receipt"]["sha256"]
     source = b'api_key = _first_env("SVC_API_KEY")\napi_key = "fixture-only-credential"\n'
-    normalized = resource_text(inline_resource("check.py", source))
+    normalized = resource_contents(inline_resource("check.py", source))
     assert '_first_env("SVC_API_KEY")' in normalized
     assert '"[credential removed]"' in normalized
     assert "fixture-only-credential" not in normalized
     first["verifier_files"] = {"check.py": normalized}
     verify_presentation([first, second])
+
+
+def test_packet_retains_binary_solver_bytes_and_checks_their_digest() -> None:
+    raw = b"\x00\xffreview fixture\x00"
+    payload = resource_contents(inline_resource("input.dat", raw), include_binary=True)
+    assert b64decode(payload["data"], validate=True) == raw
+    row = packet_row("binary")
+    row["solver_visible_resources"] = ["input.dat"]
+    row["solver_files"] = {"input.dat": payload}
+    verify_presentation([row])
+
+    payload["sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="binary review file changed"):
+        verify_presentation([row])
+
+
+def test_binary_review_files_with_credentials_are_redacted() -> None:
+    resource = inline_resource("fixture.bin", b'\x00api_key = "fixture-only-credential"')
+    assert resource_contents(resource, include_binary=True) == "[credential file omitted]"
+    assert resource_contents(inline_resource(".env", b"fixture"), include_binary=True) == "[credential file omitted]"
 
 
 @pytest.mark.parametrize("field", ["solver_files", "difficulty", "control_receipt", "verifier_files"])
@@ -142,6 +166,46 @@ def test_regional_packet_retains_the_end_of_a_long_solver_prompt(tmp_path) -> No
     assert not truncated
     assert full["solver_prompt"][0]["content"] == prompt
     assert full["reference_answer"] == "The sign changed."
+
+
+def test_packet_exposes_placed_stdio_for_a_program_reply(tmp_path) -> None:
+    spec = StdioSpec(command="python3 solution.py", submission_path="/app/solution.py")
+    verifier = verifyit_package(
+        spec,
+        (inline_resource("cases/input_1.txt", b"hello\n"), inline_resource("cases/output_1.txt", b"hello\n")),
+        GraderMachine(
+            environment=EnvironmentRequirements(
+                docker_image=GRADER_BASE_IMAGE, command_semantics=CommandSemantics.LINUX_PROCESS
+            )
+        ),
+    )
+    reference = b"print(input())\n"
+    task = TaskSpec(
+        id="echo-line",
+        source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="Write a program that echoes one line."),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifier.grader,
+        resources=ResourceGroups(
+            oracle=(inline_resource("solution/answer.txt", reference),), verifier=verifier.resources
+        ),
+    )
+    submission = Submission(task, (), "")
+    path = tmp_path / "workpiece.json"
+    path.write_bytes(WORKPIECE.dump_json(Workpiece("echo-line", Repaired(submission), submission=submission)))
+    entry = {"workpiece": str(path), "final_digest": submission.digest, "family": "livecodebench"}
+
+    row, _ = review_entry("blind", entry, {}, max_bytes=None)
+    row_grader = row["grader_summary"]
+    reproducible_verifier(row_grader, task.grader)
+    files = resource_maps(WORKPIECE.validate_json(path.read_bytes()), row, entry, {})
+
+    assert row_grader["placement"] == "grader_machine"
+    assert spec_from_table({"mode": row_grader["checker"], **row_grader["settings"]}) == spec
+    assert row["reference_answer"] == reference.decode()
+    assert files["verifier_files"]["cases/input_1.txt"] == files["verifier_files"]["cases/output_1.txt"] == "hello\n"
 
 
 def test_source_screen_reuse_binds_both_verdicts_to_exact_contents(tmp_path) -> None:
