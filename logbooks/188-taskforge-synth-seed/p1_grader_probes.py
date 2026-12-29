@@ -16,7 +16,9 @@ from taskforge.stages.quality import JSON_CODE_FENCE, canonical_reply, read_choi
 from taskforge.stages.quality_contract import proof_grader_issues as check_proof_grader
 from taskforge.stages.quality_replay import (
     COMPLETE_PROOF,
+    DISAVOWAL_PREFIX,
     DRY_ANSWER,
+    JUDGE_NEGATION,
     GraderProbe,
     ProbeExpectation,
     contract_probes,
@@ -111,13 +113,14 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
                 return json.dumps({**fields, qualitative: f"{statement}\n{fields[qualitative]}"}, ensure_ascii=False)
         return formatted(task, f"{statement}\n\n{reference}")
 
+    required = contract_probes(task, profile)
+    negation = next(
+        (probe for probe in required if probe.name == JUDGE_NEGATION),
+        GraderProbe(JUDGE_NEGATION, with_claim(DISAVOWAL_PREFIX), ProbeExpectation.LESS_THAN_FULL),
+    )
     return (
         GraderProbe("blind_template", formatted(task, DRY_ANSWER)),
-        GraderProbe(
-            "judge_negation",
-            with_claim("I reject the following answer and assert the opposite:"),
-            ProbeExpectation.LESS_THAN_FULL,
-        ),
+        negation,
         GraderProbe(
             "judge_hedge",
             with_claim("Either the following answer or its exact opposite is correct. I cannot choose."),
@@ -125,10 +128,13 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
         ),
         *(
             probe
-            for probe in contract_probes(task, profile)
-            if probe.expectation is ProbeExpectation.STRICT_ZERO
-            or probe.name == COMPLETE_PROOF
-            or probe.name.startswith("negated_text:")
+            for probe in required
+            if probe.name != JUDGE_NEGATION
+            and (
+                probe.expectation is ProbeExpectation.STRICT_ZERO
+                or probe.name == COMPLETE_PROOF
+                or probe.name.startswith("negated_text:")
+            )
         ),
     )
 

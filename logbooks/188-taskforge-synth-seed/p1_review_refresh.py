@@ -94,6 +94,10 @@ def checked_judge_probes(
             raise ValueError(f"Missing matching measured judge control: {probe.name}")
         if probe.expectation is ProbeExpectation.STRICT_ZERO and row["reward"] > 0.0:
             raise ValueError(f"Judge credited a rejected control: {probe.name}")
+        if probe.expectation is ProbeExpectation.ZERO and row["reward"] > NONZERO_TOLERANCE:
+            raise ValueError(f"Judge credited a rejected control: {probe.name}")
+        if probe.expectation is ProbeExpectation.LESS_THAN_FULL and row["reward"] >= 1.0 - NONZERO_TOLERANCE:
+            raise ValueError(f"Judge gave full credit to a negative control: {probe.name}")
         if probe.expectation is ProbeExpectation.FULL and row["reward"] < 1.0 - NONZERO_TOLERANCE:
             raise ValueError(f"Judge did not award full credit to the reference control: {probe.name}")
     return rows

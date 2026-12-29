@@ -31,9 +31,19 @@ def write_adversary_policy(root):
     (root / "p1/adversary-policy-v1.json").write_text(json.dumps(receipt, indent=2, sort_keys=True))
 
 
-def groups(root, phase, families, *, qualified_proposals=None, count=COUNT, offset=0):
+def groups(
+    root,
+    phase,
+    families,
+    *,
+    qualified_proposals=None,
+    count=COUNT,
+    offset=0,
+    skip_accepted: frozenset[str] = frozenset(),
+):
     cohorts = defaultdict(list)
     quality_policies = []
+    planned = set()
     for family in families:
         if qualified_proposals is not None:
             samples = (qualified_proposals / family,)
@@ -61,15 +71,19 @@ def groups(root, phase, families, *, qualified_proposals=None, count=COUNT, offs
             or len({row["seed_id"] for row in admitted}) != len(admitted)
         ):
             raise ValueError(f"P1 {family} repair inputs must identify distinct qualified seeds")
-        if qualified_proposals is not None:
-            quality_policies.append(family_quality_inputs(family, rows))
-        for rank, row in enumerate(rows, offset):
+        planned.update(row["proposal"] for row in rows)
+        pending = [(rank, row) for rank, row in enumerate(rows, offset) if row["proposal"] not in skip_accepted]
+        if qualified_proposals is not None and pending:
+            quality_policies.append(family_quality_inputs(family, [row for _, row in pending]))
+        for rank, row in pending:
             image = None
             if phase == "agentic":
                 resource = StoragePath(row["proposal"].removesuffix(".proposal.json") + ".resources") / "seed/env.json"
                 image = json.loads(resource.read_text())["docker_image"]
             role = "deepseek" if rank % 2 == 0 else "mistral"
             cohorts[family, role, image].append(row["proposal"])
+    if skip_accepted - planned:
+        raise ValueError("Accepted proposals do not match the original repair inputs")
     return cohorts, tuple(quality_policies)
 
 
@@ -82,6 +96,7 @@ def main():
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--chat-concurrency", type=int, default=12)
     parser.add_argument("--qualified-proposals", type=StoragePath)
+    parser.add_argument("--skip-accepted-index", type=StoragePath, help="Keep accepted tasks from a completed wave")
     parser.add_argument("--count", type=int, default=COUNT)
     parser.add_argument("--offset", type=int, default=0, help="Start at this position in the qualified reserve")
     parser.add_argument("--wave", help="Unique label for a subset of the phase families")
@@ -99,8 +114,17 @@ def main():
         parser.error("A reduced canary count requires a qualified proposal manifest")
     if args.qualified_proposals is not None and not args.wave:
         parser.error("A repair wave needs a distinct --wave name")
+    if args.skip_accepted_index and (args.qualified_proposals is None or args.count != COUNT or args.offset):
+        parser.error("Retrying a completed wave requires its original qualified proposals")
     if args.offset and (args.qualified_proposals is None or args.offset < COUNT):
         parser.error("Refill may only start in a qualified reserve, after the initial 50 tasks")
+    excluded = (
+        frozenset(
+            row["proposal"] for row in json.loads(args.skip_accepted_index.read_bytes()) if row["family"] in families
+        )
+        if args.skip_accepted_index
+        else frozenset()
+    )
     cohorts, policies = groups(
         root,
         args.phase,
@@ -108,7 +132,11 @@ def main():
         qualified_proposals=args.qualified_proposals,
         count=args.count,
         offset=args.offset,
+        skip_accepted=excluded,
     )
+    if not cohorts:
+        print("P1_REPAIR_ALREADY_ACCEPTED", ",".join(families), flush=True)
+        return
     output = StoragePath(args.output)
     manifest = output / f"quality/{args.wave}/seed-manifest.json" if policies else None
     if manifest is not None:

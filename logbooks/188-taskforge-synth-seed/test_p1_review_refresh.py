@@ -5,6 +5,7 @@ from hashlib import sha256
 
 import pytest
 from p1_decon import write
+from p1_driver import groups
 from p1_grader_probes import judge_review_probes
 from p1_quality import choice_verifier
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
@@ -167,6 +168,14 @@ def test_source_screen_reuse_binds_both_verdicts_to_exact_contents(tmp_path) -> 
         screened_hashes(lexical, comparison, refs)
 
 
+def test_repair_keeps_original_author_assignment_when_retaining_an_accept(tmp_path) -> None:
+    root = StoragePath(str(tmp_path))
+    first, second = "ifbench/first.proposal.json", "ifbench/second.proposal.json"
+    write(root / "p1/chat-specialized-v1/ifbench/sample.json", {"sample": [{"proposal": first}, {"proposal": second}]})
+    cohorts, _ = groups(root, "chat", ("ifbench",), count=2, skip_accepted=frozenset({first}))
+    assert dict(cohorts) == {("ifbench", "mistral", None): [second]}
+
+
 def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> None:
     reference = "The net force on the cart is zero."
     task = TaskSpec(
@@ -222,6 +231,11 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
             "credited a rejected control",
         ),
         (GraderProbe("complete_proof", "The complete proof.", ProbeExpectation.FULL), 0.5, "did not award full credit"),
+        (
+            GraderProbe("judge_negation", "I do not stand by this conclusion.", ProbeExpectation.LESS_THAN_FULL),
+            1.0,
+            "gave full credit to a negative control",
+        ),
     ],
 )
 def test_packet_rejects_judge_controls_with_invalid_rewards(probe: GraderProbe, reward: float, error: str) -> None:
