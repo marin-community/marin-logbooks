@@ -8,6 +8,7 @@ from hashlib import sha256
 import pytest
 from p1_closed_form import packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened, read, write
+from p1_difficulty import DifficultyFeedback
 from p1_driver import groups
 from p1_grader_audit import seal
 from p1_grader_probes import checked_judge_probes, checked_workspace_probes, judge_review_probes
@@ -504,17 +505,21 @@ def test_repair_keeps_original_author_assignment_when_retaining_an_accept(tmp_pa
     assert dict(cohorts) == {("ifbench", "mistral", None): [second]}
 
 
-def test_disjoint_primary_wave_keeps_the_scheduled_author_roles(tmp_path) -> None:
+@pytest.mark.parametrize("aim", [False, True])
+def test_disjoint_primary_wave_keeps_the_scheduled_author_roles(tmp_path, aim: bool) -> None:
     root = StoragePath(str(tmp_path))
     proposals = [f"ifbench/slot-{index:03d}.proposal.json" for index in range(4)]
-    write(root / "p1/chat-specialized-v1/ifbench/sample.json", {"sample": [{"proposal": uri} for uri in proposals]})
-    canary, _ = groups(root, "chat", ("ifbench",), count=1)
-    remaining, _ = groups(root, "chat", ("ifbench",), count=3, offset=1)
-    assert dict(canary) == {("ifbench", "deepseek", None): [proposals[0]]}
-    assert dict(remaining) == {
-        ("ifbench", "mistral", None): [proposals[1], proposals[3]],
-        ("ifbench", "deepseek", None): [proposals[2]],
-    }
+    write(
+        root / "p1/chat-specialized-v1/ifbench/sample.json",
+        {"sample": [{"proposal": uri, "seed_id": uri} for uri in proposals]},
+    )
+    feedback = {"ifbench": DifficultyFeedback()} if aim else {}
+    full, _ = groups(root, "chat", ("ifbench",), count=4, feedback=feedback)
+    canary, _ = groups(root, "chat", ("ifbench",), count=1, feedback=feedback)
+    remaining, _ = groups(root, "chat", ("ifbench",), count=3, offset=1, feedback=feedback)
+    assert set(canary) == {("ifbench", "deepseek", None)}
+    assert {role: canary.get(role, []) + remaining[role] for role in remaining} == dict(full)
+    assert {proposal for rows in full.values() for proposal in rows} == set(proposals)
 
 
 def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> None:

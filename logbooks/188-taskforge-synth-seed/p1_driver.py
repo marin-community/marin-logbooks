@@ -65,8 +65,8 @@ def groups(
         selection = json.loads(path.read_text())
         primary = selection["sample"]
         admitted = primary + selection.get("reserve", [])
-        rows = primary[:count] if not offset else admitted[offset : offset + count]
-        if len(rows) < count or len({row["proposal"] for row in admitted}) != len(admitted):
+        rows = (admitted if offset else primary)[: offset + count]
+        if len(rows) < offset + count or len({row["proposal"] for row in admitted}) != len(admitted):
             raise ValueError(f"P1 {family} needs {count} distinct admitted proposals at offset {offset}")
         if qualified_proposals is not None and (
             any(not row.get("seed_qualification") or not row.get("seed_id") for row in admitted)
@@ -75,6 +75,7 @@ def groups(
             raise ValueError(f"P1 {family} repair inputs must identify distinct qualified seeds")
         if feedback is not None and family in feedback:
             rows = target_rows(family, rows, admitted, feedback[family])
+        rows = rows[offset:]
         planned.update(row["proposal"] for row in rows)
         pending = [(rank, row) for rank, row in enumerate(rows, offset) if row["proposal"] not in skip_accepted]
         if qualified_proposals is not None and pending:
@@ -123,7 +124,7 @@ def main():
         parser.error("Retrying a completed wave requires its original qualified proposals")
     if args.offset < 0 or (args.offset and args.qualified_proposals is None):
         parser.error("A nonzero proposal offset requires a qualified proposal manifest")
-    if args.difficulty_history and (args.qualified_proposals is None or args.offset or args.skip_accepted_index):
+    if args.difficulty_history and (args.qualified_proposals is None or args.skip_accepted_index):
         parser.error("Difficulty steering requires a new wave over qualified proposals")
     feedback = difficulty_feedback(args.difficulty_history)
     excluded = (
