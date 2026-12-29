@@ -6,7 +6,7 @@ related_issues: []
 research_branch: "codex/206-festival"
 marin_base_revision: "a9b155a824d9ca51c035233256e2f77fb5c3c422"
 archive_template_revision: "23ecd7f3cd45df92a30a56446cfbdc0d654d3467"
-status: active
+status: completed
 ---
 
 # Measuring transfer to unfamiliar applications and workflows
@@ -123,3 +123,35 @@ The asynchronous workers generated extra episodes. Across all 3,072 recorded att
 The five training workers and four export workers ran in sequence. Multiplying Iris worker durations by eight H100s per worker gives an estimated 20.37 H100-hours for training and 10.55 for export. These figures exclude earlier attempts, queue time and evaluation. The two native checkpoints use about 1.61 TB of temporary storage.
 
 The step 4 export receipt marked completion. All 39 weight shards referenced by the index were present. The tokenizer and effective chat template matched the baseline exactly. The [evaluation runner](https://github.com/marin-community/marin-logbooks/blob/60d6349b70fb17e06e4e5d9d0738d0efc8fa80fe/experiments/post_training/festival/measure.py) uses the original archive and matched baseline file. Iris requeued the eight-H100 batch job after preemption during model loading. The held-out result is pending.
+
+### 2026-12-29 23:44 UTC — No improvement on the frozen panel
+
+The requeued evaluation finished successfully. The Datakit Snowball baseline and the step 4 export from attempt `ad74e0a81f78` both passed the same six cases out of 212 (2.83%). All 206 other cases failed under both policies. The paired change was zero percentage points.
+
+| Held-out condition | Baseline | Step 4 | Gains | Regressions |
+| --- | ---: | ---: | ---: | ---: |
+| Application | 0/40 | 0/40 | 0 | 0 |
+| Paired workflow | 0/40 | 0/40 | 0 | 0 |
+| Capacity-dependent workflow | 0/40 | 0/40 | 0 | 0 |
+| Application and paired workflow | 0/40 | 0/40 | 0 | 0 |
+| Application and capacity-dependent workflow | 0/40 | 0/40 | 0 | 0 |
+| Library | 2/4 | 2/4 | 0 | 0 |
+| Project board | 2/4 | 2/4 | 0 | 0 |
+| Playlist | 2/4 | 2/4 | 0 | 0 |
+
+Completion behavior changed. The number of episodes reaching 16 turns rose from 144 to 191. Of the 57 episodes that stopped normally before training, 41 reached the turn limit afterward. All 11 episodes that originally exhausted the token budget reached the turn limit instead. Five went from the turn limit to a normal stop. Tool calls fell from 4,478 to 3,231 while model turns rose from 2,844 to 3,252. These aggregate counts cannot identify the specific behavior causing the extra turns.
+
+The successful evaluation worker ran for 365 seconds on eight batch H100s, about 0.81 H100-hours excluding the interrupted start. Use the [pinned scorer](https://github.com/marin-community/marin-logbooks/blob/60d6349b70fb17e06e4e5d9d0738d0efc8fa80fe/experiments/post_training/festival/measure.py) with the same private archive and a fresh output path on each run.
+
+```bash
+uv run python -m experiments.post_training.festival.measure \
+  --archive "$ARCHIVE" --weights "$INITIAL_WEIGHTS" --output "$BASELINE"
+uv run python -m experiments.post_training.festival.measure \
+  --archive "$ARCHIVE" --weights "$STEP_4_WEIGHTS" --baseline "$BASELINE" --output "$CANDIDATE"
+```
+
+The independent CPU check reloaded the frozen panel, verified both weight references and decoding settings, matched each task ID and specification digest, and reproduced all eight group summaries. Only aggregate results are public.
+
+## Decision
+
+Keep the validated environments and the original baseline for further experiments. Do not promote this checkpoint. Shorter attendance tasks produced positive training grades, but exact completion stayed at zero across the 200 held-out Festival cases. A useful next test would isolate service ordering and require success on complete training workflows before running a larger transfer study. Preserve the held-out grading rule. This result covers a single short run and one fixed panel. The 12 unrelated tasks provide limited evidence about general tool use. No Marin contribution PR was opened.
