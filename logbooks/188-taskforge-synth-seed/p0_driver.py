@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 from iris.client.client import iris_ctx
 from iris.cluster.client.job_info import get_job_info
 from iris.resources.state import JobState
+from p1_difficulty import author_difficulty_brief
 from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_instructions
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
@@ -203,6 +204,8 @@ async def drive(
     quality_checks=False,
     preserve_driver_index=False,
     ranks=(),
+    difficulty_feedback=None,
+    target_existing=False,
 ):
     if stage == "p0" and phase == "agentic" and not prepare and not resume_held:
         await transport(root)
@@ -230,7 +233,8 @@ async def drive(
             }
         )
         if stage == "p1":
-            policy["band.use"] = "measurement"
+            target_difficulty = target_existing or all(path.endswith(".proposal.json") for path in proposals)
+            policy["band.use"] = "target" if target_difficulty else "measurement"
             if family in {"gpqa-diamond", "longbench-v2"}:
                 policy["band.low"] = 0.5
         if phase == "chat":
@@ -257,6 +261,9 @@ async def drive(
             policy["quality.verifyit_modes"] = VERIFYIT_MODES[family]
             templates = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
             instructions = verifier_instructions(family)
+            if target_difficulty:
+                observed = difficulty_feedback.get(family) if difficulty_feedback else None
+                instructions += " " + author_difficulty_brief(family, observed)
             for prompt in ("author.user", "author.repair", "author.revision"):
                 policy[prompt] = policy.get(prompt, templates.prompt(prompt).template) + "\n" + instructions
         name = f"{family}-{role}-{index:02d}"

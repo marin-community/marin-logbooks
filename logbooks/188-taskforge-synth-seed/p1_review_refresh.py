@@ -29,6 +29,7 @@ from taskcompendium.models import GraderMachine, TaskSpec, VerifyitGrader, judge
 from taskcompendium.runtime.resources import resource_bytes
 from taskforge.lowering import SCRIPT_JUSTIFICATION
 from taskforge.model.quality import QualityCheck, QualityProfile, QualityStatus
+from taskforge.model.review import Accept, Difficulty
 from taskforge.model.workpiece import WORKPIECE, Workpiece
 from taskforge.stages.quality import canonical_reply
 from taskforge.stages.quality_contract import grader_contract_findings
@@ -133,6 +134,15 @@ def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False)
         difficulty = row["difficulty"]
         if difficulty != {"missing": True} and not {"counterpart_pass_rate", "trials", "band"} <= difficulty.keys():
             raise ValueError("An entry lacks its measured difficulty")
+        if hardening := row.get("hardening"):
+            before = hardening["before"]
+            if (
+                before.get("band") != "TOO_EASY"
+                or not {"counterpart_pass_rate", "trials"} <= before.keys()
+                or hardening["rounds"] < 1
+                or (hardening["reverted"] and difficulty.get("band") != "TOO_EASY")
+            ):
+                raise ValueError("An entry's hardening receipt does not match its difficulty")
         receipt = row["control_receipt"]
         digest = receipt["submission_sha256"]
         probes = receipt.get("judge_probes")
@@ -347,6 +357,36 @@ def workspace_spread(rows: list[dict]) -> dict:
     return result
 
 
+def difficulty_observation(difficulty: Difficulty | None) -> dict:
+    if difficulty is None:
+        return {"missing": True}
+    return {
+        "counterpart_pass_rate": difficulty.counterpart_pass_rate,
+        "trials": difficulty.measured_trials,
+        "band": difficulty.band.name,
+    }
+
+
+def difficulty_yield(rows: list[dict], qualified: set[str], key: dict) -> dict:
+    """Account for every candidate after the independent content and holdout screens."""
+    if set(key) != {row["blinded_id"] for row in rows} or {entry["workpiece"] for entry in key.values()} != qualified:
+        raise ValueError("The packet must include every independently qualified task regardless of band")
+    results = {}
+    for row in rows:
+        report = results.setdefault(
+            row["family"], {"before": Counter(), "shipped": Counter(), "hardened": 0, "rounds": 0, "reverted": 0}
+        )
+        hardening = row.get("hardening")
+        after = row["difficulty"].get("band", "UNMEASURED")
+        report["before"][hardening["before"]["band"] if hardening else after] += 1
+        report["shipped"][after] += 1
+        if hardening:
+            report["hardened"] += 1
+            report["rounds"] += hardening["rounds"]
+            report["reverted"] += hardening["reverted"]
+    return results
+
+
 def render(args):
     rows = []
     key = {}
@@ -357,6 +397,7 @@ def render(args):
         exact_review_dispositions(args.p1, args.review_dispositions) if args.version >= 5 else (set(), set())
     )
     used_workpieces = set()
+    qualified_workpieces = set()
     full_evidence = args.version >= 4
     file_limit = None if full_evidence else FILE_LIMIT
     for prefix, entries, cohort, count in selections(
@@ -383,6 +424,7 @@ def render(args):
             if full_evidence and holdout_verdict != "INDEPENDENT":
                 holdout_exclusions[family] += 1
                 continue
+            qualified_workpieces.add(path)
             piece = WORKPIECE.validate_json(StoragePath(path).read_bytes())
             controls, reference = checked_controls(piece, entry)
             if args.version >= 4 and (
@@ -463,15 +505,14 @@ def render(args):
             difficulty = piece.difficulty
             if not full_evidence and difficulty is None:
                 difficulty = piece.evidence[-1].difficulty
-            row["difficulty"] = (
-                {"missing": True}
-                if difficulty is None
-                else {
-                    "counterpart_pass_rate": difficulty.counterpart_pass_rate,
-                    "trials": difficulty.measured_trials,
-                    "band": difficulty.band.name,
+            row["difficulty"] = difficulty_observation(difficulty)
+            if args.version >= 5 and piece.pre_hardening_difficulty is not None:
+                final_decision = piece.decisions[-1]
+                row["hardening"] = {
+                    "before": difficulty_observation(piece.pre_hardening_difficulty),
+                    "rounds": piece.hardening_rounds,
+                    "reverted": isinstance(final_decision, Accept) and final_decision.revert,
                 }
-            )
             row["solver_files"] = {}
             resources = piece.submission.task.resources
             for resource in (*resources.all, *resources.worker):
@@ -520,6 +561,7 @@ def render(args):
         raise ValueError("Packet failed the blinding or credential screen")
     if any(not row["solver_prompt"] or not row["answer_format"] or not row["grader_summary"] for row in rows):
         raise ValueError("An entry is missing its solver prompt, answer format or grader")
+    yield_by_family = difficulty_yield(rows, qualified_workpieces, key)
     return (
         payload,
         key,
@@ -536,6 +578,7 @@ def render(args):
             **({"review_exclusions_by_family": review_exclusions} if args.version >= 5 else {}),
             **({"capability_coverage": checked_template_coverage(rows)} if args.version >= 5 else {}),
             **({"workspace_spread_by_family": workspace_spread(rows)} if args.version >= 5 else {}),
+            **({"difficulty_hardening_by_family": yield_by_family} if args.version >= 5 else {}),
             **(
                 {
                     "binary_solver_files_by_family": {

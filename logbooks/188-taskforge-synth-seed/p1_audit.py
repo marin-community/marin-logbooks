@@ -130,6 +130,8 @@ def main():
     terminal_by_family = Counter()
     outcomes_by_family = defaultdict(Counter)
     accepted_difficulty = defaultdict(Counter)
+    before_hardening = defaultdict(Counter)
+    hardening_rounds = Counter()
     indexed = set()
     original = {}
     terminals = {}
@@ -166,6 +168,9 @@ def main():
                 continue
             if workpiece.submission is None:
                 raise ValueError(f"Accepted task has no final submission: {path}")
+            before = workpiece.pre_hardening_difficulty or workpiece.difficulty
+            before_hardening[family][before.band.name if before else "UNMEASURED"] += 1
+            hardening_rounds[family] += workpiece.hardening_rounds
             task = workpiece.submission.task.model_dump(mode="json")
             accepted[family].append(
                 (
@@ -187,6 +192,8 @@ def main():
             "outcomes": outcomes,
             "outcomes_by_family": outcomes_by_family,
             "accepted_difficulty_by_family": accepted_difficulty,
+            "pre_hardening_difficulty_by_family": before_hardening,
+            "hardening_rounds_by_family": hardening_rounds,
             "seed_selection_alarm_by_family": {
                 family: too_easy_signal(bands) for family, bands in accepted_difficulty.items()
             },

@@ -227,6 +227,7 @@ def prepare(
     commitment_only: bool = False,
     script_only: bool = False,
     closed_form_only: bool = False,
+    difficulty_target_only: bool = False,
     dispositions: tuple[set[str], set[str]] | None = None,
 ) -> dict:
     cohorts = defaultdict(list)
@@ -254,6 +255,7 @@ def prepare(
         if (
             (commitment_only and not is_judge)
             or (script_only and not uses_script(task))
+            or (difficulty_target_only and (piece.difficulty is None or piece.difficulty.band.name != "TOO_EASY"))
             or (
                 closed_form_only
                 and (
@@ -274,7 +276,9 @@ def prepare(
         baseline[family].update(
             finding.rule for finding in grader_contract_findings(task, profile, enforce_scripts=True)
         )
-        if closed_form_only:
+        if difficulty_target_only:
+            task, state = submission.task, "targeted"
+        elif closed_form_only:
             task, state = migrate_closed_form(task), "migrated"
             if findings := grader_contract_findings(task, profile, verifyit_modes=VERIFYIT_MODES[family]):
                 baseline[family].update(finding.rule for finding in findings)
@@ -313,7 +317,7 @@ def prepare(
         "graders_by_family": {f"{family}/{state}": n for (family, state), n in counts.items()},
     }
     write(output / "reexport-receipt.json", {**receipt, "sources": sources})
-    if commitment_only or script_only or closed_form_only:
+    if commitment_only or script_only or closed_form_only or difficulty_target_only:
         write(output / "unmodified-index.json", unchanged)
     print("P1_R1_VERIFYIT_MIGRATION", receipt, flush=True)
     return cohorts
@@ -334,6 +338,7 @@ def main() -> None:
     scope.add_argument("--script-only", action="store_true", help="Migrate only script graders in an accepted index")
 
     scope.add_argument("--closed-form-only", action="store_true", help="Replay strict closed-form modes")
+    scope.add_argument("--difficulty-target-only", action="store_true", help="Run optional hardening on easy accepts")
     parser.add_argument("--review-dispositions", type=StoragePath)
     parser.add_argument("--chat-concurrency", type=int, default=2)
     parser.add_argument("--wave", default="r1-verifyit-replay-v1")
@@ -347,7 +352,7 @@ def main() -> None:
         inventory(args.key, args.output)
         return
     allowed = AGENTIC if args.phase == "agentic" else REPLAY_FAMILIES - AGENTIC
-    if (args.commitment_only or args.script_only or args.closed_form_only) and args.phase == "chat":
+    if (args.commitment_only or args.script_only or args.closed_form_only or args.difficulty_target_only) and args.phase == "chat":
         allowed = frozenset(VERIFYIT_MODES) - AGENTIC
         if not args.families:
             parser.error("Select the families in the accepted replay index")
@@ -362,6 +367,7 @@ def main() -> None:
         commitment_only=args.commitment_only,
         script_only=args.script_only,
         closed_form_only=args.closed_form_only,
+        difficulty_target_only=args.difficulty_target_only,
         dispositions=(
             exact_review_dispositions(args.root / "p1", args.review_dispositions) if args.review_dispositions else None
         ),
@@ -388,6 +394,7 @@ def main() -> None:
                 chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True,
+                target_existing=args.difficulty_target_only,
             )
         )
 

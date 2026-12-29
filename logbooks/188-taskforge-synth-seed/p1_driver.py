@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from families import ADVERSARY_BYPASS_FAMILIES, ALL_FAMILIES, CHAT_FAMILIES
 from p0_driver import drive, setup_pi
+from p1_difficulty import DifficultyFeedback, difficulty_feedback, target_rows
 from p1_seeds import family_quality_inputs
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.cohort_quality import FAMILY_POLICIES
@@ -40,6 +41,7 @@ def groups(
     count=COUNT,
     offset=0,
     skip_accepted: frozenset[str] = frozenset(),
+    feedback: dict[str, DifficultyFeedback] | None = None,
 ):
     cohorts = defaultdict(list)
     quality_policies = []
@@ -71,6 +73,8 @@ def groups(
             or len({row["seed_id"] for row in admitted}) != len(admitted)
         ):
             raise ValueError(f"P1 {family} repair inputs must identify distinct qualified seeds")
+        if feedback is not None and family in feedback:
+            rows = target_rows(family, rows, admitted, feedback[family])
         planned.update(row["proposal"] for row in rows)
         pending = [(rank, row) for rank, row in enumerate(rows, offset) if row["proposal"] not in skip_accepted]
         if qualified_proposals is not None and pending:
@@ -96,6 +100,7 @@ def main():
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--chat-concurrency", type=int, default=12)
     parser.add_argument("--qualified-proposals", type=StoragePath)
+    parser.add_argument("--difficulty-history", type=StoragePath, action="append", default=[])
     parser.add_argument("--skip-accepted-index", type=StoragePath, help="Keep accepted tasks from a completed wave")
     parser.add_argument("--count", type=int, default=COUNT)
     parser.add_argument("--offset", type=int, default=0, help="Start at this position in the qualified reserve")
@@ -118,6 +123,9 @@ def main():
         parser.error("Retrying a completed wave requires its original qualified proposals")
     if args.offset and (args.qualified_proposals is None or args.offset < COUNT):
         parser.error("Refill may only start in a qualified reserve, after the initial 50 tasks")
+    if args.difficulty_history and (args.qualified_proposals is None or args.offset or args.skip_accepted_index):
+        parser.error("Difficulty steering requires a new wave over qualified proposals")
+    feedback = difficulty_feedback(args.difficulty_history)
     excluded = (
         frozenset(
             row["proposal"] for row in json.loads(args.skip_accepted_index.read_bytes()) if row["family"] in families
@@ -133,6 +141,7 @@ def main():
         count=args.count,
         offset=args.offset,
         skip_accepted=excluded,
+        feedback=feedback,
     )
     if not cohorts:
         print("P1_REPAIR_ALREADY_ACCEPTED", ",".join(families), flush=True)
@@ -163,6 +172,7 @@ def main():
                 chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=args.qualified_proposals is not None,
+                difficulty_feedback=feedback,
             )
         )
     if manifest is not None and not args.prepare:

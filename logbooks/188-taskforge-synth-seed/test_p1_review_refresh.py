@@ -20,6 +20,7 @@ from p1_review_refresh import (
     checked_checklist_alignment,
     checked_cohort,
     checked_template_coverage,
+    difficulty_yield,
     reproducible_verifier,
     verify_presentation,
     workspace_replay_layout,
@@ -46,6 +47,8 @@ from taskcompendium.models import (
     VerifierArtifact,
     judge_spec,
 )
+
+
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityCheck, QualityProfile, QualityResult, QualityStatus, TaskQuality
@@ -65,6 +68,23 @@ from verifyit.spec import (
     WorkspaceStateSpec,
     spec_from_table,
 )
+
+
+def test_difficulty_yield_includes_every_passing_band() -> None:
+    bands = ("TOO_EASY", "IN_BAND", "TOO_HARD")
+    rows = [
+        {"family": "tb2", "blinded_id": band.lower(), "difficulty": {"band": band}} for band in bands
+    ]
+    rows[1]["hardening"] = {"before": {"band": "TOO_EASY"}, "rounds": 1, "reverted": False}
+    key = {row["blinded_id"]: {"workpiece": row["blinded_id"] + ".json"} for row in rows}
+    qualified = {entry["workpiece"] for entry in key.values()}
+    report = difficulty_yield(rows, qualified, key)["tb2"]
+    assert report["before"] == {"TOO_EASY": 2, "TOO_HARD": 1}
+    assert report["shipped"] == dict.fromkeys(bands, 1)
+    assert report["rounds"] == report["hardened"] == 1
+    without_hard = {identity: entry for identity, entry in key.items() if identity != "too_hard"}
+    with pytest.raises(ValueError, match="regardless of band"):
+        difficulty_yield(rows[:2], qualified, without_hard)
 
 
 @pytest.mark.parametrize("budget", [64, 16384])
