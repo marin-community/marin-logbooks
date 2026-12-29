@@ -28,6 +28,8 @@ def main() -> int:
     parser.add_argument("--gpus-per-node", type=int, default=4)
     parser.add_argument("--master-port", type=int, default=29500)
     args, extra = parser.parse_known_args()
+    if extra and extra[0] == "--":
+        extra = extra[1:]
 
     node_rank = _node_rank()
     nnodes = _num_nodes()

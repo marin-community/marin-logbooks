@@ -31,6 +31,8 @@ def main() -> int:
     parser.add_argument("--gpus-per-node", type=int, default=4)
     parser.add_argument("--description", default="loop-sae 16x GB200 Megatron job")
     args, extra = parser.parse_known_args()
+    if extra and extra[0] == "--":
+        extra = extra[1:]
 
     if not args.job_name.startswith("loopsae-"):
         raise ValueError(f"Job name must start with loopsae-, got {args.job_name!r}")
