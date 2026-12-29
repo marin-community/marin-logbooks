@@ -8,6 +8,7 @@ from random import Random
 
 import pytest
 from export import with_oracle_answer
+from p1_mrcr import archive_request
 from p1_quality import balanced_choices, prompt_findings
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading import grade_answer
@@ -52,10 +53,14 @@ def grade(task, reply):
 def test_recall_candidate_must_match_the_selected_passage():
     target = "The north shelf holds 124 ordered part labels for the inventory."
     wrong = "The west shelf holds 120 ordered part labels for the inventory."
-    task = task_with("Copy the second earlier inventory passage exactly.", ExactSpec(expected=(target,)))
+    filing_id = "6c6db197633a"
+    request = archive_request(2, filing_id)
+    task = task_with(request, ExactSpec(expected=(filing_id + target,)))
     blind = next(case.reply for case in replay_candidates(task) if case.name == "blind_template")
-    assert grade(task, target) == 1.0
-    assert grade(task, wrong) == grade(task, blind) == 0.0
+    assert target not in request and wrong not in request
+    assert not prompt_findings(task, "mrcr")
+    assert grade(task, filing_id + target) == 1.0
+    assert grade(task, target) == grade(task, filing_id + wrong) == grade(task, blind) == 0.0
 
 
 def test_only_grounding_families_may_restrict_prior_knowledge():

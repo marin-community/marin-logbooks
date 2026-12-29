@@ -20,6 +20,15 @@ RECALL_REQUEST = "Please retain this passage for later reference."
 MAX_CONTEXT_FACTOR = 1.02
 
 
+def archive_request(excerpt_number: int, filing_id: str) -> str:
+    """Ask for the exact archived excerpt with its filing identifier."""
+    return (
+        f"Please send me the original wording of excerpt {excerpt_number} from the passages you kept for me. "
+        f"I'm filing it under {filing_id}. For the archive import, put {filing_id} directly before the excerpt "
+        "with no space or other text between them."
+    )
+
+
 def transcript(row, rank, tokenizer, rng):
     """Build one long transcript with separately held-out target passages from the same source."""
     target_size = max((band for band in BANDS if band <= row["token_count"]), default=0)
@@ -41,10 +50,7 @@ def transcript(row, rank, tokenizer, rng):
     filler_tokens = tokenizer.encode(body, add_special_tokens=False)
     target = rng.randrange(needle_count)
     nonce = hashlib.sha256(f"mrcr-final:{row['seed_id']}".encode()).hexdigest()[:12]
-    request = (
-        f"Quote the passage from retention request {target + 1}, preserving its wording. "
-        f"Start your reply with {nonce} immediately followed by the passage."
-    )
+    request = archive_request(target + 1, nonce)
     scaffold = "\n".join(
         [request, *(["Continue with the document."] * 32), *([RECALL_REQUEST] * needle_count), *selected]
     )
