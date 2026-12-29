@@ -93,31 +93,37 @@ def _resolve_arm_url(arm_spec: str, bench: str, *, strat_v1: bool = False) -> tu
 def _check_run_status(run_dir: str) -> str:
     rec_url = f"{run_dir.rstrip('/')}/record.json"
     fs, p = fs_factory.url_to_fs(rec_url)
-    if not fs.exists(p):
-        return "pending"
-    try:
-        rec = read_record(rec_url)
-        return str(getattr(rec, "status", "unknown"))
-    except Exception:
-        return "unreadable"
+    if fs.exists(p):
+        try:
+            rec = read_record(rec_url)
+            return str(getattr(rec, "status", "unknown"))
+        except Exception:
+            return "unreadable"
+    res_url = f"{run_dir.rstrip('/')}/results"
+    fs2, p2 = fs_factory.url_to_fs(res_url)
+    if fs2.exists(p2):
+        return "in_progress"
+    return "pending"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit sealed #203 Phase 2 screen arms vs Arm 0 & Arm D.")
     parser.add_argument("--arms", default=",".join(DEFAULT_ARMS), help="Comma-separated arm tags (without loopv2- prefix)")
     parser.add_argument("--strat-v1", action="store_true", help="Audit Round-2 stratified screen (evals/strat_v1) vs arm0-strat-s0")
+    parser.add_argument("--include-in-progress", action="store_true", help="Include in-progress runs (results/ present without succeeded record.json) for early diagnostic forensics")
     parser.add_argument("--out-s3", default=DEFAULT_OUT_S3)
     args = parser.parse_args()
 
     t0 = time.monotonic()
     arm_tags = [a.strip() for a in args.arms.split(",") if a.strip()]
     tok = download_tokenizer(MOCHI_SFT2_HF_S3, Path("/tmp/loopregress_screen_tok"))
+    allowed_statuses = {"succeeded", "in_progress", "unknown", "running"} if args.include_in_progress else {"succeeded"}
 
     if args.strat_v1:
         active_baselines: dict[str, dict[str, Any]] = {}
         for bench, binfo in BASELINES.items():
             a0_url = f"{STRAT_V1_PREFIX}/loopv2-arm0-strat-s0-{bench}"
-            if _check_run_status(a0_url) == "succeeded":
+            if _check_run_status(a0_url) in allowed_statuses:
                 active_baselines[bench] = {"cap": binfo["cap"], "arm0": a0_url}
     else:
         active_baselines = BASELINES
@@ -133,7 +139,7 @@ def main() -> int:
             disp_tag, url = _resolve_arm_url(raw_spec, bench, strat_v1=args.strat_v1)
             st = _check_run_status(url)
             st_map[bench] = st
-            if st == "succeeded" and bench in active_baselines:
+            if st in allowed_statuses and bench in active_baselines:
                 ok_benches[bench] = url
         arm_status[disp_tag] = st_map
         if ok_benches:
@@ -215,7 +221,9 @@ def main() -> int:
         ],
     }
     print("SCREEN_AUDIT_BEGIN", flush=True)
-    print(json.dumps(compact, indent=2), flush=True)
+    print(json.dumps({"elapsed_sec": compact["elapsed_sec"], "arm_status": compact["arm_status"]}, separators=(",", ":")), flush=True)
+    for g in compact["groups"]:
+        print(f"SCREEN_AUDIT_GROUP {g['group']} {json.dumps(g, separators=(',', ':'))}", flush=True)
     print("SCREEN_AUDIT_END", flush=True)
     return 0
 

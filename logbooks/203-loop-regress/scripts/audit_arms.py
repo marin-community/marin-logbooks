@@ -545,10 +545,29 @@ def _classify_loss(bench: str, r0: dict[str, Any], re_row: dict[str, Any]) -> tu
 
 def _scan_run(tok: Any, run_dir: str, bench: str, cap: int) -> dict[str, Any]:
     run_dir = run_dir.rstrip("/")
-    rec = read_record(f"{run_dir}/record.json")
-    reader = ReadView(rec.results_path or f"{run_dir}/results")
+    results_path = f"{run_dir}/results"
+    fs_r, rec_p = fs_factory.url_to_fs(f"{run_dir}/record.json")
+    if fs_r.exists(rec_p):
+        try:
+            rec = read_record(f"{run_dir}/record.json")
+            if rec.results_path:
+                results_path = rec.results_path
+        except Exception:
+            pass
+    reader = ReadView(results_path)
     attempts = terminal_attempts(reader)
     scores_map = benchmark_scores(reader, include_trials=True)
+    if not scores_map:
+        return {
+            "bench": bench,
+            "run_dir": run_dir,
+            "primary_metric": "unknown",
+            "primary_score_recorded": 0.0,
+            "n_total": len(attempts),
+            "n_scored": 0,
+            "n_infra_error": len(attempts),
+            "items": {},
+        }
     _, bench_score = max(scores_map.items(), key=lambda kv: kv[1].coverage.n_scored)
     primary_metric = str(bench_score.protocol.primary_metric)
     primary_score_recorded = float(bench_score.metrics.get(primary_metric, 0.0))
@@ -841,6 +860,8 @@ def _compare_group(tok: Any, group_cfg: dict[str, Any]) -> dict[str, Any]:
             b_items = b_run["items"]
             e_items = e_run["items"]
             keys = sorted(set(b_items) & set(e_items))
+            if not keys:
+                continue
 
             clusters_primary: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
             clusters_pass: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
