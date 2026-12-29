@@ -8,14 +8,18 @@ import itertools
 import json
 import random
 from collections import Counter, defaultdict
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
 from decon_variants import reference_rows, retrieval, scan
 from families import FAMILIES
 from marin.datakit.decon_keys import text_stream
+from p1_quality import verifier_instructions
+from p1_seeds import authoring_record, qualified_seed_rows
 from propose import proposal
 from rigging.filesystem.storage_path import StoragePath
-from taskforge.proposal import parse, render
+from taskforge.model.content_hash import digest
+from taskforge.model.proposal import Grounding, parse, render
 
 ROOT = StoragePath("s3://marin-us-east-02a/marin/users/benfeuer/taskforge-188")
 REFERENCES = ROOT / "t6/writer-references-v1"
@@ -81,10 +85,64 @@ def available_seeds():
     return seeds
 
 
+def qualified_proposals(name: str, manifest: StoragePath, output: StoragePath) -> None:
+    """Pair prequalified task inspiration with existing Available execution environments."""
+    family = next(item for item in FAMILIES if item.name == name)
+    root = output / name
+    if (root / "sample.json").exists():
+        raise ValueError("Qualified agentic proposals already exist at this prefix")
+    rows = qualified_seed_rows(manifest, name)
+    environments = [environment for environment, _ in available_seeds()[name].values()]
+    if len(rows) < TARGET or not environments:
+        raise ValueError("The wave requires 50 qualified seeds and an Available execution environment")
+    selected = []
+    for rank, row in enumerate(rows[:TARGET], 701):
+        environment = environments[(rank - 701) % len(environments)]
+        item = proposal(family, rank, environment, repair=False)
+        record = authoring_record(row)
+        header = replace(
+            item.header,
+            source=replace(item.header.source, ref=row["source_url"], hash=digest(record)),
+            resources=(*item.header.resources, "seed/evidence.json"),
+            grounding=Grounding.GROUNDED,
+        )
+        instructions = (
+            "Use the task pattern in /seed/evidence.json to design an independent offline task. "
+            "The approved image is declared separately in /seed/env.json. "
+            "Keep the workspace objective, worked oracle and independent controls. " + verifier_instructions(name)
+        )
+        document = render(replace(item, header=header, body=item.body + "\n\n" + instructions))
+        parse(document)
+        stem = f"slot-{rank:03d}"
+        path = root / f"{stem}.proposal.json"
+        evidence = root / f"{stem}.resources/seed"
+        path.write_text(document)
+        (evidence / "env.json").write_text(json.dumps(environment, sort_keys=True))
+        (evidence / "evidence.json").write_text(json.dumps(record, sort_keys=True))
+        selected.append(
+            {
+                "rank": rank,
+                "proposal": str(path),
+                "seed_id": row["seed_id"],
+                "seed_qualification": row["seed_qualification"],
+            }
+        )
+    (root / "sample.json").write_text(json.dumps({"sample": selected}))
+    print("P1_AGENTIC_QUALIFIED", name, len(selected), len(environments), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--resume-encoder", action="store_true")
+    parser.add_argument("--qualified-family", choices=READY)
+    parser.add_argument("--seed-manifest", type=StoragePath)
+    parser.add_argument("--output", type=StoragePath)
     args = parser.parse_args()
+    if any(value is not None for value in (args.qualified_family, args.seed_manifest, args.output)):
+        if args.resume_encoder or not all((args.qualified_family, args.seed_manifest, args.output)):
+            parser.error("Qualified agentic generation requires the family, seed manifest and output")
+        qualified_proposals(args.qualified_family, args.seed_manifest, args.output)
+        return
     families = {family.name: family for family in FAMILIES}
     leaves = json.loads((Path(__file__).parent / "taxonomies/agentic.json").read_text())
     used, bias = previous_run(families)

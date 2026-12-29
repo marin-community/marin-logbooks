@@ -62,6 +62,7 @@ def inventory(key: StoragePath, output: StoragePath) -> None:
         legacy[row["family"]].append(
             {
                 "id": identifier,
+                "wrapper": task.grader.kind,
                 "grader_placement": task.grader.placement.kind if task.grader.placement is not None else "host",
                 "worker_image": task.environment_requirements.docker_image,
                 "verifier_files": resources,

@@ -164,7 +164,7 @@ def record(entry: dict, *, promote_oracle: bool = False) -> dict:
         raise ValueError(f"Missing passing control evidence for {workpiece.id}")
     family = entry["family"]
     if findings := grader_contract_findings(
-        submission.task, quality_profile(family), verifyit_modes=VERIFYIT_MODES[family]
+        submission.task, quality_profile(family), enforce_scripts=True, verifyit_modes=VERIFYIT_MODES[family]
     ):
         raise ValueError(f"Export contains an invalid grader contract: {findings}")
     if family in WITHIN_FAMILY_FAMILIES:

@@ -16,6 +16,7 @@ from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_maps, resour
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import VerifyitGrader, verifyit_spec
+from taskforge.lowering import SCRIPT_JUSTIFICATION
 from taskforge.model.controls import ControlKind
 from taskforge.model.workpiece import WORKPIECE
 from taskforge.stages.quality_contract import grader_contract_findings
@@ -208,7 +209,10 @@ def render(args):
             family = entry["family"]
             if args.version >= 4 and (
                 findings := grader_contract_findings(
-                    piece.submission.task, quality_profile(family), verifyit_modes=VERIFYIT_MODES[family]
+                    piece.submission.task,
+                    quality_profile(family),
+                    enforce_scripts=True,
+                    verifyit_modes=VERIFYIT_MODES[family],
                 )
             ):
                 raise ValueError(f"Packet contains an invalid VerifyIt contract in {family}: {findings}")
@@ -218,13 +222,13 @@ def render(args):
             row, cut = review_entry(blinded_id, entry, args.pins)
             if args.version >= 4:
                 grader = piece.submission.task.grader
-                if (
-                    not isinstance(grader, VerifyitGrader)
-                    or grader.mode not in MODE_DESCRIPTORS
-                    or grader.mode == Mode.SCRIPT
-                ):
+                if not isinstance(grader, VerifyitGrader) or grader.mode not in MODE_DESCRIPTORS:
                     raise ValueError("The packet requires a registered VerifyIt grader")
                 reproducible_verifier(row["grader_summary"], grader)
+                if grader.mode == Mode.SCRIPT:
+                    row["grader_summary"]["script_justification"] = json.loads(
+                        piece.submission.task.labels[SCRIPT_JUSTIFICATION]
+                    )
             files = resource_maps(piece, row, entry, args.pins)
             for field, values in files.items():
                 row[field] = {

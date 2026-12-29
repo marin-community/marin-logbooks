@@ -3,9 +3,11 @@
 
 import pytest
 from p1_review_bundle_v2 import resource_text
-from p1_review_refresh import bound_controls, verify_presentation
+from p1_review_refresh import bound_controls, reproducible_verifier, verify_presentation
 from p1_seed_tiers import source_tier
+from taskcompendium.grader import verifyit_package
 from taskcompendium.runtime.resources import inline_resource
+from verifyit.spec import JudgeSpec, MathSpec, spec_from_table
 
 
 def packet_row(digest: str) -> dict:
@@ -58,3 +60,17 @@ def test_packet_rejects_incomplete_evidence(field: str) -> None:
 )
 def test_math_selection_uses_pinned_source_tier(source: str, expected: str | None) -> None:
     assert source_tier(source) == expected
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        MathSpec("208", reject_conflicting_boxes=True),
+        JudgeSpec(references=("A complete proof.",), question="Prove the claim.", exact_gate=False),
+    ],
+)
+def test_reviewer_rebuilds_exact_verifyit_spec_from_packet_settings(spec) -> None:
+    summary = {"judge_spec": {}} if isinstance(spec, JudgeSpec) else {}
+    grader = verifyit_package(spec).grader
+    reproducible_verifier(summary, grader)
+    assert spec_from_table({"mode": summary["checker"], **summary["settings"]}) == spec

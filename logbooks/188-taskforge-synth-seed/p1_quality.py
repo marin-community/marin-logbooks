@@ -27,8 +27,8 @@ AUTHORING_CHECKS = (
 
 
 VERIFYIT_MODES = {
-    "tb2": ("pytest",),
-    "ot-tblite": ("pytest",),
+    "tb2": ("workspace_state", "pytest", "script"),
+    "ot-tblite": ("workspace_state", "pytest", "script"),
     "ds-1000": ("pytest",),
     "swebench-multilingual": ("pytest", "gotest", "junit"),
     "swebench-pro-hard": ("pytest", "gotest", "junit"),
@@ -59,9 +59,25 @@ def verifier_instructions(family: str) -> str:
     instructions = (
         f"Use a grader with kind verifyit and one of these registered modes: {modes}. "
         "Supply its parameters, expected answer or private reference, and placement if required. "
-        "Never write a grader script, custom scoring hook, or direct judge call. For native test modes, "
+        "Use only registered scoring contracts and tools. For native test modes, "
         "use an existing pinned test suite. Keep tests, grading criteria and reference answers private."
     )
+    if "workspace_state" in allowed:
+        instructions += (
+            " Use workspace_state for new offline tasks. Provide workspace-state.json as a private JSON array of "
+            "assertions with path and kind (file, directory or absent). File assertions may use reference and format "
+            "(bytes or json). Directory assertions may use entries. File and directory assertions may use integer mode. "
+            "Use a fresh grader_machine with the approved Python grader image, an absolute workspace such as "
+            "/workspace/results, and a VerifierArtifact that copies the relevant output directory there. The solver "
+            "stays on the original image. Do not add collect commands to workspace_state."
+        )
+    if "script" in allowed:
+        instructions += (
+            " A VerifyIt script is a last resort only if both the standard modes and a new declarative mode do not "
+            "reasonably express the grader. Record a JSON object in the verifyit_script_justification task label. "
+            "Its standard_modes object must explain why each listed non-script mode fails, and its declarative_mode "
+            "string must explain why a declarative mode is unsuitable. Scripts cannot request an external judge."
+        )
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
     return instructions

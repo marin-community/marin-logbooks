@@ -43,7 +43,8 @@ FAMILIES = (
         (TERMINAL_HORIZON, "TaskTrove:smartie-calibforge-rebuilt-v1"),
         "An operator investigates and resolves an offline incident using the shell.",
         "Seeded setup data, an executable oracle, and hidden final-state tests.",
-        "pytest checks independently computed final state. The oracle passes and no-op and partial controls fail.",
+        "VerifyIt workspace_state checks independently computed final state. The oracle passes and "
+        "no-op and partial controls fail.",
         "Abandon if setup or grading depends on time, network, or unpinned data.",
         (
             ("subtasks", ("1", "2", "3", "4")),
@@ -56,7 +57,7 @@ FAMILIES = (
         (NL2BASH, "TaskTrove:smartie-calibforge-rebuilt-v1", TERMINAL_HORIZON),
         "An administrator completes a bounded offline shell task.",
         "Create a small deterministic starting workspace and an executable oracle.",
-        "pytest checks exact final state. A no-op and a superficially plausible shortcut fail.",
+        "VerifyIt workspace_state checks exact final state. A no-op and a superficially plausible shortcut fail.",
         "Abandon if the image cannot reproduce the required filesystem semantics.",
         (("subtasks", ("1", "2")), ("minutes", ("5", "10", "15", "20"))),
     ),

@@ -15,8 +15,8 @@ from allowlist import Source, pinned_image, prompt_text, task_rows
 from families import FAMILIES, REBENCH, REPAIR_SOURCES, TERMINAL_HORIZON, FamilySpec
 from repair_inputs import original_allowed
 from rigging.filesystem.storage_path import StoragePath
-from taskforge.content_hash import digest
-from taskforge.proposal import (
+from taskforge.model.content_hash import digest
+from taskforge.model.proposal import (
     BuildItem,
     Environment,
     Grounding,
