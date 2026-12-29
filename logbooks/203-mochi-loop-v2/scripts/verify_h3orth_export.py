@@ -120,6 +120,13 @@ async def _run_eval_against_server(
     timeout = aiohttp.ClientTimeout(total=1800)
     sem = asyncio.Semaphore(16)
     async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+        async with session.get(f"{base_url}/models") as mresp:
+            mresp.raise_for_status()
+            mdata = await mresp.json()
+            model_ids = [m["id"] for m in mdata.get("data", [])]
+            print(f"[parity] Available models on server: {model_ids}", flush=True)
+            assert served_name in model_ids, f"Expected {served_name!r} in {model_ids}"
+
         # 1. Fixed logprob panel: echo prompt logprobs + greedy 48-token continuation
         async def probe_one(item: dict[str, str]) -> dict[str, Any]:
             async with sem:
@@ -132,7 +139,8 @@ async def _run_eval_against_server(
                     "echo": True,
                 }
                 async with session.post(f"{base_url}/completions", json=echo_payload) as resp:
-                    resp.raise_for_status()
+                    if resp.status != 200:
+                        raise RuntimeError(f"echo HTTP {resp.status}: {await resp.text()}")
                     echo_data = await resp.json()
                 c0 = echo_data["choices"][0]
                 lp0 = c0["logprobs"]
@@ -145,7 +153,8 @@ async def _run_eval_against_server(
                     "logprobs": 5,
                 }
                 async with session.post(f"{base_url}/completions", json=gen_payload) as resp:
-                    resp.raise_for_status()
+                    if resp.status != 200:
+                        raise RuntimeError(f"gen HTTP {resp.status}: {await resp.text()}")
                     gen_data = await resp.json()
                 cg = gen_data["choices"][0]
                 lpg = cg["logprobs"]
@@ -224,6 +233,7 @@ def _serve_and_collect(
         accel,
         env_vars=runtime_env,
         priority=job_pb2.PRIORITY_BAND_INTERACTIVE,
+        api_model=served_name,
         secret_refs=("secret/tasks/users/me/hf",),
     )
     prepared = prepare_inference(inf_cfg)
@@ -366,7 +376,7 @@ def _run_remote(cfg: ParityConfig) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Submit or run live vLLM parity verification for exported Arm H3-orth.")
     parser.add_argument("--run-in-job", action="store_true", help="Execute directly inside the Iris coordinator job")
-    parser.add_argument("--job-name", default="loopv2-verify-h3orth-export-v2")
+    parser.add_argument("--job-name", default="loopv2-verify-h3orth-export-v3")
     parser.add_argument("--ref-ckpt-s3", default=SRC_CKPT_S3)
     parser.add_argument("--ref-served-name", default="mochi-sft2-armH3-orth-armC-f2v2-L45-L46-urms")
     parser.add_argument("--cand-ckpt-s3", default=EXPORT_CKPT_S3)
