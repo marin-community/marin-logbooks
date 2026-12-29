@@ -213,12 +213,19 @@ def _serve_and_collect(
 ) -> dict[str, Any]:
     base_model = load_model_config(Path(model_yaml))
     arm_model = replace(base_model, name=served_name, location=ckpt_s3.rstrip("/"))
-    from marin.evaluation.hardware import MARIN_EVAL_HARDWARE, Platform
+    from experiments.evaluation.fleet import MARIN_EVAL_HARDWARE
+    from marin.evaluation.hardware import Platform
 
     accel = MARIN_EVAL_HARDWARE.select(arm_model, Platform.GPU, None)
     accel = replace(accel, target_cluster="cw-us-east-08a")
     runtime_env = env_vars_from_keys(EVAL_RUNTIME_ENV_KEYS)
-    inf_cfg = inference_config_for_model(arm_model, accel, env_vars=runtime_env)
+    inf_cfg = inference_config_for_model(
+        arm_model,
+        accel,
+        env_vars=runtime_env,
+        priority=job_pb2.PRIORITY_BAND_INTERACTIVE,
+        secret_refs=("secret/tasks/users/me/hf",),
+    )
     prepared = prepare_inference(inf_cfg)
     t0 = time.monotonic()
     with serve_inference(prepared) as session:
@@ -357,8 +364,9 @@ def _run_remote(cfg: ParityConfig) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Submit live vLLM parity verification for exported Arm H3-orth.")
-    parser.add_argument("--job-name", default="loopv2-verify-h3orth-export")
+    parser = argparse.ArgumentParser(description="Submit or run live vLLM parity verification for exported Arm H3-orth.")
+    parser.add_argument("--run-in-job", action="store_true", help="Execute directly inside the Iris coordinator job")
+    parser.add_argument("--job-name", default="loopv2-verify-h3orth-export-v2")
     parser.add_argument("--ref-ckpt-s3", default=SRC_CKPT_S3)
     parser.add_argument("--ref-served-name", default="mochi-sft2-armH3-orth-armC-f2v2-L45-L46-urms")
     parser.add_argument("--cand-ckpt-s3", default=EXPORT_CKPT_S3)
@@ -379,13 +387,40 @@ def main() -> int:
         pairs_per_family=args.pairs_per_family,
         seed=args.seed,
     )
+    if args.run_in_job:
+        _run_remote(cfg)
+        return 0
+
     constraints = [Constraint.create(key=CLUSTER_CONSTRAINT_KEY, op=ConstraintOp.EQ, value="cw-us-east-08a")]
     launch_env = env_vars_from_keys(EVAL_ENV_KEYS)
     launch_env.pop("MARIN_PREFIX", None)
 
+    cmd = [
+        "uv",
+        "run",
+        "python",
+        "logbooks/203-mochi-loop-v2/scripts/verify_h3orth_export.py",
+        "--run-in-job",
+        "--ref-ckpt-s3",
+        args.ref_ckpt_s3,
+        "--ref-served-name",
+        args.ref_served_name,
+        "--cand-ckpt-s3",
+        args.cand_ckpt_s3,
+        "--cand-served-name",
+        args.cand_served_name,
+        "--model-yaml",
+        args.model_yaml,
+        "--out-s3",
+        args.out_s3,
+        "--pairs-per-family",
+        str(args.pairs_per_family),
+        "--seed",
+        str(args.seed),
+    ]
     with open_iris_client(cluster_name="marin", workspace=find_project_root()) as client:
         job = client.submit(
-            entrypoint=Entrypoint.from_callable(_run_remote, cfg),
+            entrypoint=Entrypoint.from_command(*cmd),
             name=args.job_name,
             resources=ResourceSpec(cpu=4.0, memory="8g", disk="16g"),
             environment=EnvironmentSpec(
