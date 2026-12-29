@@ -1,0 +1,83 @@
+--- step0.py as used for nothink
++++ step0.py (final)
+@@ -64,8 +64,8 @@
+         self.fs.pipe_file(f"{self.root}/{kind}/{time.time_ns()}.jsonl.gz", gzip.compress(body))
+ 
+ 
+-def complete(url: str, prompt: list[int], **options) -> dict:
+-    body = {"model": MODEL_NAME, "prompt": prompt, "add_special_tokens": False, "return_token_ids": True, **options}
++def complete(url: str, prompt: list[int], *, model: str = MODEL_NAME, **options) -> dict:
++    body = {"model": model, "prompt": prompt, "add_special_tokens": False, "return_token_ids": True, **options}
+     response = requests.post(f"{url}/completions", json=body, timeout=(30, REQUEST_TIMEOUT))
+     if not response.ok:
+         raise RuntimeError(f"vLLM returned {response.status_code}: {response.text[:500]}")
+@@ -73,11 +73,12 @@
+     return choice
+ 
+ 
+-def generate(url: str, request: dict) -> dict:
++def generate(url: str, request: dict, *, model: str = MODEL_NAME) -> dict:
+     started = time.time()
+     choice = complete(
+         url,
+         request["prompt_token_ids"],
++        model=model,
+         max_tokens=request.get("max_tokens", MAX_NEW_TOKENS),
+         temperature=request["temperature"],
+         top_p=request["top_p"],
+@@ -166,6 +167,20 @@
+     return f"{'student' if arm == 'plain' else arm}_prompt_token_ids"
+ 
+ 
++def resolve_requests(inputs: dict) -> list[dict]:
++    """Add the shared sampling settings and the arm's prompt to each request."""
++    tasks = {task["task_id"]: task for task in inputs["tasks"]}
++    return [
++        {
++            **inputs["sampling"],
++            **request,
++            "prompt_token_ids": request.get("prompt_token_ids")
++            or tasks[request["task_id"]][prompt_field(request["arm"])],
++        }
++        for request in inputs["requests"]
++    ]
++
++
+ def scoring_items(tokenizer, tasks: dict[str, dict], generations: list[dict], plain_limit: int) -> list[dict]:
+     """Score each lesson as private thinking, after empty thinking, and in no-thinking mode."""
+     items, plain = [], 0
+@@ -194,7 +209,7 @@
+ 
+ 
+ @contextlib.contextmanager
+-def snowball_server() -> Iterator[tuple[str, object]]:
++def snowball_server(weights: str = MODEL_URI) -> Iterator[tuple[str, object]]:
+     backend = VllmBackend(
+         VllmEngineConfig(
+             launcher=VllmLauncherType.CUDA,
+@@ -217,7 +232,7 @@
+         )
+     )
+     spec = ModelSpec(
+-        weights=MODEL_URI,
++        weights=weights,
+         api_model=MODEL_NAME,
+         num_chips=8,
+         tensor_parallel_size=1,
+@@ -245,15 +260,7 @@
+     with fsspec.open(args.inputs, "rt", compression="infer") as f:
+         inputs = json.load(f)
+     tasks = {task["task_id"]: task for task in inputs["tasks"]}
+-    requests_ = [
+-        {
+-            **inputs["sampling"],
+-            **request,
+-            "prompt_token_ids": request.get("prompt_token_ids")
+-            or tasks[request["task_id"]][prompt_field(request["arm"])],
+-        }
+-        for request in inputs["requests"]
+-    ]
++    requests_ = resolve_requests(inputs)
+     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer) if args.tokenizer else model_tokenizer()
+     store = Store(args.output)
+     server = contextlib.nullcontext((args.server_url, lambda: None)) if args.server_url else snowball_server()

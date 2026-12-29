@@ -1,0 +1,20 @@
+--- step0.py as used for step0m
++++ step0.py (final)
+@@ -209,7 +209,7 @@
+ 
+ 
+ @contextlib.contextmanager
+-def snowball_server() -> Iterator[tuple[str, object]]:
++def snowball_server(weights: str = MODEL_URI) -> Iterator[tuple[str, object]]:
+     backend = VllmBackend(
+         VllmEngineConfig(
+             launcher=VllmLauncherType.CUDA,
+@@ -232,7 +232,7 @@
+         )
+     )
+     spec = ModelSpec(
+-        weights=MODEL_URI,
++        weights=weights,
+         api_model=MODEL_NAME,
+         num_chips=8,
+         tensor_parallel_size=1,

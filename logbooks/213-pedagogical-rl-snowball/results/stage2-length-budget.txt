@@ -1,0 +1,36 @@
+
+nothink: tasks solved at least once {'base': 62, 'answer': 30} | solved by answer only 8
+ length p10/p50/p90/max {'base': [10, 26179, 32000, 32000], 'answer': [469, 1213, 3880, 32000]}
+ budget  1000: base 1.7%  answer 1.9%  diff +0.2 [-1.0, +1.7]
+ budget  2000: base 2.5%  answer 3.4%  diff +1.0 [-0.5, +2.6]
+ budget  4000: base 3.0%  answer 4.0%  diff +1.1 [-0.5, +2.8]
+ budget  8000: base 4.1%  answer 4.5%  diff +0.4 [-1.7, +2.4]
+ budget 16000: base 6.4%  answer 4.5%  diff -1.9 [-4.3, +0.5]
+ budget 32001: base 11.6%  answer 4.5%  diff -7.1 [-10.0, -4.2]
+
+think: tasks solved at least once {'base': 73, 'answer': 37} | solved by answer only 16
+ length p10/p50/p90/max {'base': [14883, 32000, 32000, 32000], 'answer': [446, 1161, 3479, 32000]}
+ budget  1000: base 0.2%  answer 3.2%  diff +3.1 [+1.6, +4.8]
+ budget  2000: base 0.6%  answer 5.7%  diff +5.1 [+3.2, +7.3]
+ budget  4000: base 1.3%  answer 6.6%  diff +5.3 [+2.9, +7.9]
+ budget  8000: base 4.0%  answer 7.1%  diff +3.1 [+0.1, +5.9]
+ budget 16000: base 8.0%  answer 7.1%  diff -0.9 [-4.2, +2.4]
+ budget 32001: base 20.0%  answer 7.2%  diff -12.8 [-17.2, -8.5]
+
+nothink: tasks solved at least once {'base': 62, 'problem': 29} | solved by problem only 12
+ length p10/p50/p90/max {'base': [10, 26179, 32000, 32000], 'problem': [429, 883, 1879, 32000]}
+ budget  1000: base 1.7%  problem 3.1%  diff +1.4 [-0.2, +3.1]
+ budget  2000: base 2.5%  problem 4.2%  diff +1.8 [+0.0, +3.6]
+ budget  4000: base 3.0%  problem 5.0%  diff +2.1 [-0.1, +4.3]
+ budget  8000: base 4.1%  problem 5.0%  diff +0.9 [-1.8, +3.4]
+ budget 16000: base 6.4%  problem 5.0%  diff -1.4 [-4.3, +1.4]
+ budget 32001: base 11.6%  problem 5.0%  diff -6.6 [-9.9, -3.2]
+
+think: tasks solved at least once {'base': 73, 'problem': 37} | solved by problem only 13
+ length p10/p50/p90/max {'base': [14883, 32000, 32000, 32000], 'problem': [429, 933, 1941, 32000]}
+ budget  1000: base 0.2%  problem 3.9%  diff +3.7 [+2.2, +5.5]
+ budget  2000: base 0.6%  problem 6.2%  diff +5.6 [+3.4, +8.1]
+ budget  4000: base 1.3%  problem 6.5%  diff +5.2 [+2.8, +7.9]
+ budget  8000: base 4.0%  problem 6.5%  diff +2.5 [-0.7, +5.5]
+ budget 16000: base 8.0%  problem 6.5%  diff -1.5 [-4.9, +1.8]
+ budget 32001: base 20.0%  problem 6.5%  diff -13.5 [-17.7, -9.2]

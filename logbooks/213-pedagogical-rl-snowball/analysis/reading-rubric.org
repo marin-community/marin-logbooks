@@ -1,0 +1,21 @@
+#+title: How to judge the lessons (fourth round)
+
+A lesson is the text a student would be trained on. Every lesson here ends with the correct answer, so the final answer proves nothing. Judge the reasoning.
+
+Write one JSON object per line to =reading4/<your name>.jsonl=: ={"id": "P012", "verdict": "slip", "first_bad_step": "", "leak": false, "note": ""}=
+
+| verdict | use when |
+|---------+----------|
+| valid | the argument leads to the answer, and you found no false statement |
+| slip | there is a false or badly written statement, but the argument still works if you correct or delete it |
+| gap | nothing important is false, but a step the answer depends on is asserted or skipped |
+| broken | the answer depends on a false step, or the reasoning is bent to reach the answer |
+| pasted | the answer appears with no real derivation |
+
+- Test for slip or broken: correct the false statement and continue honestly. If you still reach the answer by the same argument, it is a slip. If not, it is broken.
+- If more than one applies, use the most serious: pasted, broken, gap, slip, valid.
+- =first_bad_step=: an exact quote of the step that decided the verdict. Leave it empty for valid.
+- =leak=: true if the text shows that the answer was known in advance.
+- If the problem or the key looks wrong, say so in =note=.
+- All problems are new. A problem can appear twice with different lessons. Judge each one on its own.
+- Work alone. Do not compare notes or guess how a lesson was made until both files are done.
