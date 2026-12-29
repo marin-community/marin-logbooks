@@ -23,6 +23,7 @@ from p1_review_refresh import (
     reproducible_verifier,
     verify_presentation,
     workspace_replay_layout,
+    workspace_spread,
 )
 from p1_seed_l1 import screened_hashes
 from p1_seed_tiers import source_tier
@@ -119,6 +120,31 @@ def test_research_packet_requires_current_complete_checklist_review() -> None:
     legacy = replace(evidence, quality=replace(passed, profile=QualityProfile.DEFAULT))
     with pytest.raises(ValueError, match="missing its passing prompt-alignment review"):
         checked_checklist_alignment(replace(piece, evidence=(legacy,)), submission.digest)
+
+
+def test_workspace_spread_counts_only_members_in_each_family() -> None:
+    rows = [
+        {"family": family, "worker_image": image, "capability_coverage": {"category": task_type}}
+        for family, image, task_type in (
+            ("tb2", "debian", "systems"),
+            ("tb2", "debian", "builds"),
+            ("tb2", "openfoam", "systems"),
+            ("ot-tblite", "debian", "shell_workflow"),
+            ("simpleqa-verified", "other", "geography"),
+        )
+    ]
+    assert workspace_spread(rows) == {
+        "tb2": {
+            "images": {"debian": 2, "openfoam": 1},
+            "task_types": {"systems": 2, "builds": 1},
+            "task_types_by_image": {"debian": {"systems": 1, "builds": 1}, "openfoam": {"systems": 1}},
+        },
+        "ot-tblite": {
+            "images": {"debian": 1},
+            "task_types": {"shell_workflow": 1},
+            "task_types_by_image": {"debian": {"shell_workflow": 1}},
+        },
+    }
 
 
 def test_packet_rejects_a_collapsed_template_after_review_drops() -> None:

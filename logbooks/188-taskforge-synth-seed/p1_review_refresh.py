@@ -55,6 +55,7 @@ EXPECTED = {
     "physics-verified": 48,
     "tb2": 2,
 }
+WORKSPACE_FAMILIES = ("tb2", "ot-tblite")
 
 
 def checked_cohort(prefix: StoragePath):
@@ -324,6 +325,28 @@ def checked_template_coverage(rows: list[dict]) -> dict:
     return result
 
 
+def workspace_spread(rows: list[dict]) -> dict:
+    """Summarize the worker images and assigned task types that survived into the packet."""
+    result = {}
+    for family in WORKSPACE_FAMILIES:
+        members = [row for row in rows if row["family"] == family]
+        if not members:
+            continue
+        images = Counter(row["worker_image"] for row in members)
+        task_types = Counter(row["capability_coverage"]["category"] for row in members)
+        result[family] = {
+            "images": images,
+            "task_types": task_types,
+            "task_types_by_image": {
+                image: Counter(
+                    row["capability_coverage"]["category"] for row in members if row["worker_image"] == image
+                )
+                for image in images
+            },
+        }
+    return result
+
+
 def render(args):
     rows = []
     key = {}
@@ -378,6 +401,8 @@ def render(args):
             if args.version >= 5 and family in ROUND_TWO_TEMPLATE_SHARES:
                 member = templates[path]
                 row["capability_coverage"] = {"category": member["capability"], "cluster": member["cluster"]}
+            if args.version >= 5 and family in WORKSPACE_FAMILIES:
+                row["worker_image"] = piece.submission.task.environment_requirements.docker_image or "unrecorded"
             if args.version >= 4:
                 grader = piece.submission.task.grader
                 if not isinstance(grader, VerifyitGrader) or grader.mode not in MODE_DESCRIPTORS:
@@ -510,6 +535,7 @@ def render(args):
             **({"holdout_exclusions_by_family": holdout_exclusions} if full_evidence else {}),
             **({"review_exclusions_by_family": review_exclusions} if args.version >= 5 else {}),
             **({"capability_coverage": checked_template_coverage(rows)} if args.version >= 5 else {}),
+            **({"workspace_spread_by_family": workspace_spread(rows)} if args.version >= 5 else {}),
             **(
                 {
                     "binary_solver_files_by_family": {
