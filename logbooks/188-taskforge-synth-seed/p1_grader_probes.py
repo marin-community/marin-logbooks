@@ -123,7 +123,7 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
         *(
             probe
             for probe in contract_probes(task, profile)
-            if probe.name.startswith("negated_text:")
+            if probe.expectation is ProbeExpectation.STRICT_ZERO or probe.name.startswith("negated_text:")
         ),
     )
 

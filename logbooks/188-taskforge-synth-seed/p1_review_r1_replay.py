@@ -16,10 +16,19 @@ from tempfile import TemporaryDirectory
 from families import ADVERSARY_BYPASS_FAMILIES
 from p0_driver import drive, setup_pi
 from p1_decon import read, write
-from p1_quality import VERIFYIT_MODES, quality_profile
+from p1_quality import VERIFYIT_MODES, quality_profile, require_judge_commitment
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
-from taskcompendium.models import NoGrader, PlainText, TaskSpec, TextMessage, VerifyitGrader, judge_spec, verifyit_spec
+from taskcompendium.models import (
+    NoGrader,
+    PlainText,
+    StatedFormat,
+    TaskSpec,
+    TextMessage,
+    VerifyitGrader,
+    judge_spec,
+    verifyit_spec,
+)
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
 from taskcompendium.submission import visible_format
 from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
@@ -30,7 +39,7 @@ from taskforge.stages.quality import canonical_reply, reply_fields, visible_chec
 from taskforge.stages.quality_contract import canonical_proof_spec, grader_contract_findings, uses_script
 from taskforge.stages.quality_replay import scalar_reply
 from verifyit.candidate import grade_candidate
-from verifyit.spec import JudgeSpec, MathSpec
+from verifyit.spec import JudgeSpec, MathSpec, Mode
 
 MATH = ("imo-answerbench", "imo-proofbench")
 AGENTIC = frozenset({"tb2", "ot-tblite"})
@@ -101,6 +110,16 @@ def migrate(submission: Submission, family: str) -> tuple[TaskSpec, str]:
         grader = verifyit_package(spec).grader
     elif isinstance(grader, VerifyitGrader) and isinstance(spec := verifyit_spec(grader), MathSpec):
         grader = verifyit_package(replace(spec, reject_conflicting_boxes=True), placement=grader.placement).grader
+    elif isinstance(grader, VerifyitGrader) and grader.mode == Mode.JUDGE and family != "physics-verified":
+        old_judge = verifyit_spec(grader)
+        if isinstance(old_judge, JudgeSpec) and family == "imo-answerbench" and (scalar := scalar_reply(reference)):
+            grader = verifyit_package(MathSpec(scalar, reject_conflicting_boxes=True)).grader
+        else:
+            strict = require_judge_commitment(task, family)
+            if family in {"imo-answerbench", "frontierscience-olympiad"}:
+                if not isinstance(visible_format(strict.answer_format), (PlainText, StatedFormat)):
+                    strict = strict.model_copy(update={"answer_format": PlainText()})
+            return TaskSpec.model_validate_json(strict.model_dump_json()), "migrated"
     elif not grader_contract_findings(task, profile, verifyit_modes=VERIFYIT_MODES[family]):
         return task, "retained"
     elif family == "imo-answerbench" and reference:
@@ -110,21 +129,6 @@ def migrate(submission: Submission, family: str) -> tuple[TaskSpec, str]:
             if scalar
             else JudgeSpec(question=question, references=(reference,), exact_gate=False)
         )
-        grader = verifyit_package(spec).grader
-    elif family == "physics-verified" and reference:
-        fields = reply_fields(reference)
-        if fields:
-            criteria = tuple(
-                f"The submitted field {name!r} must give this value or a physically equivalent justified result: "
-                f"{json.dumps(value, ensure_ascii=False)}. Alternatives, opposite claims, omitted values and "
-                "repetition of terms without the stated conclusion receive no credit for this field."
-                for name, value in fields.items()
-            )
-            spec = JudgeSpec(question=question, rubric="checklist", criteria=criteria, exact_gate=False)
-        elif scalar := scalar_reply(reference):
-            spec = MathSpec(scalar, reject_conflicting_boxes=True)
-        else:
-            spec = JudgeSpec(question=question, references=(reference,), exact_gate=False)
         grader = verifyit_package(spec).grader
     else:
         grader = NoGrader(
@@ -137,6 +141,11 @@ def migrate(submission: Submission, family: str) -> tuple[TaskSpec, str]:
         oracle = (*oracle, inline_resource("solution/answer.txt", reference.encode()))
     resources = task.resources.model_copy(update={"verifier": (), "oracle": oracle})
     task = task.model_copy(update={"grader": grader, "resources": resources})
+    task = require_judge_commitment(task, family)
+    if isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE:
+        if family in {"imo-answerbench", "frontierscience-olympiad"}:
+            if not isinstance(visible_format(task.answer_format), (PlainText, StatedFormat)):
+                task = task.model_copy(update={"answer_format": PlainText()})
     return TaskSpec.model_validate_json(task.model_dump_json()), (
         "author_repair" if isinstance(grader, NoGrader) else "migrated"
     )
@@ -192,12 +201,19 @@ def probe_math(key: StoragePath, output: StoragePath) -> None:
     print("P1_V3_STRICT_MATH_PROBES", cases, json.dumps(outcomes, sort_keys=True), flush=True)
 
 
-def prepare(key: StoragePath, output: StoragePath, families: frozenset[str], phase: str) -> dict:
+def prepare(
+    key: StoragePath, output: StoragePath, families: frozenset[str], phase: str, *, commitment_only: bool = False
+) -> dict:
     cohorts = defaultdict(list)
     counts = Counter()
     baseline = defaultdict(Counter)
     sources = {}
-    for identifier, row in sorted(read(key).items()):
+    unchanged = []
+    index = read(key)
+    entries = (
+        {sha256(row["workpiece"].encode()).hexdigest()[:16]: row for row in index} if isinstance(index, list) else index
+    )
+    for identifier, row in sorted(entries.items()):
         family = row["family"]
         if family not in families:
             continue
@@ -206,6 +222,9 @@ def prepare(key: StoragePath, output: StoragePath, families: frozenset[str], pha
         if submission is None or submission.digest != row["final_digest"]:
             raise ValueError("The V3 validation index changed")
         task = submission.task
+        if commitment_only and (not isinstance(task.grader, VerifyitGrader) or task.grader.mode != Mode.JUDGE):
+            unchanged.append(row)
+            continue
         profile = quality_profile(family)
         baseline[family].update(
             finding.rule
@@ -238,6 +257,8 @@ def prepare(key: StoragePath, output: StoragePath, families: frozenset[str], pha
         "graders_by_family": {f"{family}/{state}": n for (family, state), n in counts.items()},
     }
     write(output / "reexport-receipt.json", {**receipt, "sources": sources})
+    if commitment_only:
+        write(output / "unmodified-index.json", unchanged)
     print("P1_R1_VERIFYIT_MIGRATION", receipt, flush=True)
     return cohorts
 
@@ -251,7 +272,8 @@ def main() -> None:
     parser.add_argument("--inventory", action="store_true")
     parser.add_argument("--probe-math", action="store_true")
     parser.add_argument("--phase", choices=("chat", "agentic"), default="chat")
-    parser.add_argument("--families", choices=sorted(REPLAY_FAMILIES), nargs="+")
+    parser.add_argument("--families", choices=sorted(VERIFYIT_MODES), nargs="+")
+    parser.add_argument("--commitment-only", action="store_true", help="Replay only JudgeSpecs in an accepted index")
     parser.add_argument("--wave", default="r1-verifyit-replay-v1")
     args = parser.parse_args()
     if args.probe_math:
@@ -261,10 +283,14 @@ def main() -> None:
         inventory(args.key, args.output)
         return
     allowed = AGENTIC if args.phase == "agentic" else REPLAY_FAMILIES - AGENTIC
+    if args.commitment_only and args.phase == "chat":
+        allowed = frozenset(VERIFYIT_MODES) - AGENTIC
+        if not args.families:
+            parser.error("Select the families in the JudgeSpec replay index")
     families = frozenset(args.families) if args.families else allowed
     if not families <= allowed:
         parser.error("Selected families must be in the requested phase")
-    cohorts = prepare(args.key, args.output, families, args.phase)
+    cohorts = prepare(args.key, args.output, families, args.phase, commitment_only=args.commitment_only)
     if args.prepare_only:
         return
     os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"

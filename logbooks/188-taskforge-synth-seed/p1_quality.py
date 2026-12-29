@@ -6,10 +6,11 @@
 from collections.abc import Sequence
 from random import Random
 
-from taskcompendium.models import TaskSpec
+from taskcompendium.models import TaskSpec, VerifyitGrader
 from taskforge.model.quality import QualityFinding, QualityProfile
 from taskforge.stages.quality import read_choices, visible_checks, visible_text
 from taskforge.stages.quality import words as normalized_words
+from verifyit.spec import Mode
 
 DOCUMENT_ONLY = frozenset({"facts-grounding-v2", "longbench-v2"})
 MIN_RESTATEMENT_WORDS = 7
@@ -78,6 +79,32 @@ def verifier_instructions(family: str) -> str:
             "Its standard_modes object must explain why each listed non-script mode fails, and its declarative_mode "
             "string must explain why a declarative mode is unsuitable. Scripts cannot request an external judge."
         )
+    if "judge" in allowed:
+        instructions += (
+            " Set require_committed_answer to true on every JudgeSpec. Grade only the claims the "
+            "solver endorses. Explicitly rejected claims and unresolved incompatible alternatives "
+            "do not count as answers."
+        )
+    if family in {"imo-answerbench", "frontierscience-olympiad"}:
+        instructions += (
+            " Prefer VerifyIt math for every extractable scalar, expression, tuple or set. A JudgeSpec fallback "
+            "must set require_single_answer to true and accept raw text through plain_text or stated_format. "
+            "Use one exact final-answer reference and fresh plain and both boxed hedge controls."
+        )
+    if family == "physics-verified":
+        instructions += (
+            " Multipart JudgeSpecs use the checklist rubric with answer_fields and no separate criteria. "
+            "Require exactly the declared JSON object keys in a plain-text or stated-format reply. Each "
+            "numeric field specifies its name, expected scalar and tolerance_abs or tolerance_rel. Each "
+            "qualitative field specifies its name and criterion, including the required polarity. Use at "
+            "least two fields and keep the response's expected values distinct. Grade a field swap, a list of "
+            "possible numbers, and a negated qualitative claim at zero."
+        )
+    if family == "imo-proofbench":
+        instructions += (
+            " Use the canonical proof JudgeSpec with positive_label_requires_true set to conclusion_reached. "
+            "An argument cut to its first third must score zero even if the opening approach is sound."
+        )
     if "stdio" in allowed:
         instructions += (
             " Request a complete Python program in the final chat reply. Use VerifyIt stdio with "
@@ -88,6 +115,17 @@ def verifier_instructions(family: str) -> str:
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
     return instructions
+
+
+def require_judge_commitment(task: TaskSpec, family: str) -> TaskSpec:
+    """Apply the VerifyIt commitment gate to a previously authored JudgeSpec."""
+    grader = task.grader
+    if not isinstance(grader, VerifyitGrader) or grader.mode != Mode.JUDGE:
+        return task
+    parameters = {**grader.parameters, "require_committed_answer": True}
+    if family in {"imo-answerbench", "frontierscience-olympiad"}:
+        parameters["require_single_answer"] = True
+    return task.model_copy(update={"grader": grader.model_copy(update={"parameters": parameters})})
 
 
 def quality_profile(family: str) -> QualityProfile:

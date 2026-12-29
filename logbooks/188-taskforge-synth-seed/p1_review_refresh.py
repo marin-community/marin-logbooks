@@ -21,7 +21,7 @@ from taskcompendium.models import TaskSpec, VerifyitGrader, verifyit_spec
 from taskforge.lowering import SCRIPT_JUSTIFICATION
 from taskforge.model.workpiece import WORKPIECE
 from taskforge.stages.quality_contract import grader_contract_findings
-from taskforge.stages.quality_replay import GraderProbe
+from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
 from verifyit.spec import MODE_DESCRIPTORS, Mode, spec_from_table
 
 RUBRIC_FIELDS = (
@@ -92,6 +92,8 @@ def checked_judge_probes(
             or not isfinite(row["reward"])
         ):
             raise ValueError(f"Missing matching measured judge control: {probe.name}")
+        if probe.expectation is ProbeExpectation.STRICT_ZERO and row["reward"] > 0.0:
+            raise ValueError(f"Judge credited a rejected control: {probe.name}")
     return rows
 
 

@@ -20,6 +20,7 @@ from taskcompendium.models import (
 )
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.quality import QualityProfile
+from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
 from verifyit.spec import JudgeSpec, MathSpec, spec_from_table
 
 
@@ -134,3 +135,22 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
     measured[0]["reward"] = 0.5
     with pytest.raises(ValueError, match="control receipt"):
         verify_presentation([row], require_judge_probes=True)
+
+
+def test_packet_rejects_positive_reward_on_a_strict_negative_judge_control() -> None:
+    probe = GraderProbe("rotated_fields", '{"speed": "accelerates", "effect":3}', ProbeExpectation.STRICT_ZERO)
+    receipt = {
+        "submission_sha256": "first",
+        "author_role": "deepseek",
+        "probes": [
+            {
+                "probe": probe.name,
+                "expected": probe.expectation.value,
+                "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+                "status": "graded",
+                "reward": 0.001,
+            }
+        ],
+    }
+    with pytest.raises(ValueError, match="credited a rejected control"):
+        checked_judge_probes(receipt, "first", "deepseek", (probe,))

@@ -6,7 +6,7 @@
 import argparse
 
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
-from p1_specialized import admit
+from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 
 SPECS = {
@@ -46,10 +46,12 @@ def main():
     parser.add_argument("family", choices=tuple(SPECS))
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
+    parser.add_argument("--render-only", action="store_true")
     args = parser.parse_args()
     rows = qualified_seed_rows(args.seed_manifest, args.family)
     records = ({**authoring_record(row), "excerpt": row["text"]} for row in rows)
-    admit(args.family, records, SPECS[args.family], output=args.output)
+    writer = render_proposals if args.render_only else admit
+    writer(args.family, records, SPECS[args.family], output=args.output)
 
 
 if __name__ == "__main__":
