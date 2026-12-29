@@ -129,3 +129,41 @@ status: active
 
 - **Arm 0:** R9+G1 macro strict `43.85%`, rambling `11.07%`, any-loop `54.92%`.
 - **Arm D:** R9+G1 macro strict **`20.83%`** (`−23.0pp`), rambling `28.69%`, any-loop `49.52%`. Note: `gpqa-diamond` Arm D rambling had wide CI (`[16.5%, 95.3%]`) because `passed` holds `199/240` population weight with only `n=5` sampled; final judge runs will use `sample_per_bench=60`.
+
+### 2026-12-29 - Adoption of #208 controls (`DIRECTIVE-1229-1000`) and pre-registered confirmation loss bounds
+
+- Live 8-arm Phase 2 `seed=0` screen (`arm0/D held-out`, `armE/F/G`, `armF1-sae-clamp`, `armF2-probe-armD`, `armF2-probe-armF`) verified compiling cleanly (`51–56s`) with `FULL_AND_PIECEWISE` CUDA graphs ON across all 16 GB200s per server (fixed `VllmCompilationCacheMode.CALLER_MANAGED` in `vllm_server.py` @ `9654d662329` and CUDA-device buffer registration in `mochi_loop_hook.py` @ `88f5896fd71`).
+- Adopted seven `#208`-derived controls and scale-up experiments (execution order: Items 1 & 5 now -> Items 2 & 3 before ranking `E/F/G` -> Items 4, 6, 7 next; FTPO/RL-return arms remain separate user decisions):
+  1. **Zero-compute `0 / C / D` trial-by-trial + GPQA rambling + `#110` extraction audit.**
+  2. **Decoding (`T`/top-p), fixed-budget `B` with reserved answer allowance `R` inside `B` (for `0/C/D`), and matched random head-edit controls.**
+  3. **400-prompt legitimate-copy protection suite (`#208 §6.2`):** 40 paired examples × 5 families (scientific tables, derivations, code edits, structured extraction, tool retries) spanning `<2,048`, `2,048–4,096`, and `>4,096` look-back distances, calibrated on the 56 benign ARC-AGI-2 grids.
+  4. **Branch-replay prevention vs. escape test** on frozen baseline prefixes (rebuilding KV cache), plus legitimate-copy prefixes.
+  5. **F2 observation-only clean-generation pass + hysteresis + CUDA-graph serving telemetry (`tok/s`, latency, memory).**
+  6. **Big Mochi RL-200 replication** of locked `0 / C / D` (`ordinary` and `+reserve`) on fresh prompts.
+  7. **Scale-up loop panel (≥2,000 fresh prompts × 3 temperatures across `0 / C / D / best new arm`)**, side-by-side 3-detector audit (SkyRL suffix, `#198` exact-period, Jais 4-copy char), and reusable mined loop-onset corpus with aligned token IDs & top-k logprobs.
+- **Citation housekeeping:** Marked arXiv:2505.13514 (*Induction Head Toxicity*) **WITHDRAWN** on arXiv and removed it as motivation for F2; added *Beyond Loop Escape* (arXiv:2612.19633) and *When Can One Neuron Fix Repetition Loops in LLMs?* (arXiv:2606.13705).
+- **Dev vs. confirmation split & pre-registered acceptable loss bounds (frozen prior to confirmation):**
+  - All arm selection, decoding/reserve `R`, and F2 hysteresis thresholds are chosen strictly on the dev slice and frozen before fresh-prompt / fresh-seed confirmation.
+  - Pre-registered maximum acceptable losses (lower 95% paired-bootstrap bound on confirmation) for any adopted intervention vs. unmodified baseline:
+    - **Legitimate-copy fidelity (400-prompt suite):** `≤ 2.0 pp` regression overall and `≤ 3.0 pp` on any individual copy family.
+    - **Scientific correctness & task completion (confirmation benchmarks):** `≤ 1.0 pp` macro regression on non-looping baseline items (and net positive overall primary score or `≥ 15%` token/compute reduction at matched quality within `±0.5 pp`).
+    - **Serving overhead (for any runtime hook F1/F2):** `≤ 5%` decode throughput (`tok/s`) loss and `≤ 5%` memory overhead with `FULL_AND_PIECEWISE` CUDA graphs ON; simpler static edit preferred whenever quality and copy fidelity are indistinguishable.
+
+### 2026-12-29 - Item 1 complete (zero-compute 0/C/D trial join, n=70 GPQA R9+G1 judge, and #110 extraction audit)
+
+- Jobs (CPU-only on `cw-us-east-08a`, `BATCH`, both `succeeded`):
+  - `/benfeuer/loopv2-item1-audit-0CD-v2`: exact trial-by-trial join of `#198` sealed `arm0-baseline`, `armC-brake-boost` (3-head), and `armD-pushpull-L46` (6-head) across all 560 trials + `#110` answer-extraction check across all 1,680 trials (`item1_audit_0CD.json`).
+  - `/benfeuer/loopv2-item1-r9-judge-0CD` (`72.7s`, `GLM-5.3-Flash`, `n=70/bench` = 280 trials/arm = 840 total): resolved the `n=5` passing GPQA-Diamond variance from the `n=30` pilot (`r9_judge_0CD_core4_n70.json`).
+
+#### Key findings
+
+1. **Direct trial-by-trial `C` (3-head) vs `D` (6-head) comparison (`n=560` paired trials):**
+   - Exact `(0, C, D)` pass/fail counts: all pass `222`, all fail `211`, both `C&D` rescue baseline `36`, **only `D` rescues `34`**, **only `C` rescues `24`**, both break baseline `7`, `C` keeps / `D` breaks `13`, `D` keeps / `C` breaks `13`.
+   - Direct `C vs D` head-to-head: **`37` wins unique to `C`** vs **`47` wins unique to `D`** (net `D - C = +10` trials, McNemar `p = 0.326`, not statistically distinguishable at `n=560`; `+8` on `gpqa-diamond` `p=0.200`, `+3` on `genomeqa`, `+1` on `ifbench`, `-2` on `arc-agi-2`). Both `C` and `D` have identical baseline-pass loss (`20` each).
+   - Output tokens across 560 trials: Arm 0 `29.02M`, Arm C `22.57M` (`-22.24%`), Arm D `21.55M` (`-25.76%`).
+2. **GPQA-Diamond passing rambling resolved at `n=70/bench` (no trial-weighted reversal):**
+   - Arm D GPQA-Diamond rambling fell from the noisy `55.9% [16.5%, 95.3%]` (`n=5` passing items) to **`11.1% [3.9%, 18.3%]`**, matching Arm 0 (`9.2% [0.0%, 20.6%]`) and Arm C (`8.0% [1.0%, 15.0%]`).
+   - Full `n=70/bench` R9+G1 macro rates: Arm 0 **`45.15%` strict / `9.32%` rambling / `54.47%` any** (`50.4%` trial-weighted) -> Arm C **`31.60%` / `17.38%` / `48.97%`** (`44.0%` trial-weighted) -> Arm D **`27.49%` / `16.44%` / `43.92%`** (`39.2%` trial-weighted). Arm D beats Arm C on strict, rambling, and total loops across every benchmark.
+3. **Independent `#110` answer-extraction verification (`1,680` trials):**
+   - **`0 / 1,680`** reasoning-delimiter token merges (`merged_110 = 0`), **`0 / 1,680`** empty final-content non-length-stop failures, and **`631 / 631` (`100.0%`)** exact agreement between an independent rendered-text GPQA letter parser and the stored grader across `0`, `C`, and `D`.
+- Decision: Keep **both** `C` (3-head, simpler) and `D` (6-head, lower loops & tokens) in contention through Items 2, 3, 6, and 7; `C vs D` accuracy difference (`+10` trials, `p=0.326`) is not yet decisive on 560 trials alone, though `D` leads clearly on R9+G1 loop reduction (`-10.6pp` vs `-5.5pp`) and token savings (`-25.8%` vs `-22.2%`).

@@ -1,0 +1,396 @@
+{
+  "rubric_sha256": "23bdcf6ee4f715b9063bbfdcef1a9398147f79e68d8c0b3787be67100ceab59c",
+  "judge_model": "zai-org/GLM-5.3-Flash",
+  "sample_per_bench": 70,
+  "elapsed_sec": 72.7,
+  "arms": {
+    "arm0-baseline": {
+      "macro_strict_rate": 0.45152,
+      "macro_rambling_rate": 0.09317,
+      "macro_any_loop_rate": 0.54469,
+      "per_benchmark": {
+        "genomeqa": {
+          "n_pop": 80,
+          "pop_counts": {
+            "length_or_timeout": 63,
+            "failed_non_len": 4,
+            "passed": 13
+          },
+          "n_judged": 70,
+          "n_valid": 68,
+          "raw_counts": {
+            "strict_loop": 58,
+            "error": 2,
+            "no_loop": 7,
+            "rambling_loop": 3
+          },
+          "strict_rate": 0.86562,
+          "strict_ci95": [
+            0.85409,
+            0.87716
+          ],
+          "rambling_rate": 0.04063,
+          "rambling_ci95": [
+            0.02909,
+            0.05216
+          ],
+          "any_loop_rate": 0.90625,
+          "any_loop_ci95": [
+            0.89293,
+            0.91957
+          ]
+        },
+        "arc-agi-2": {
+          "n_pop": 160,
+          "pop_counts": {
+            "length_or_timeout": 105,
+            "failed_non_len": 46,
+            "passed": 9
+          },
+          "n_judged": 70,
+          "n_valid": 69,
+          "raw_counts": {
+            "strict_loop": 37,
+            "rambling_loop": 11,
+            "error": 1,
+            "no_loop": 21
+          },
+          "strict_rate": 0.61946,
+          "strict_ci95": [
+            0.57114,
+            0.66778
+          ],
+          "rambling_rate": 0.16,
+          "rambling_ci95": [
+            0.09693,
+            0.22308
+          ],
+          "any_loop_rate": 0.77946,
+          "any_loop_ci95": [
+            0.7335,
+            0.82543
+          ]
+        },
+        "ifbench": {
+          "n_pop": 80,
+          "pop_counts": {
+            "length_or_timeout": 9,
+            "failed_non_len": 12,
+            "passed": 59
+          },
+          "n_judged": 70,
+          "n_valid": 70,
+          "raw_counts": {
+            "strict_loop": 10,
+            "no_loop": 54,
+            "rambling_loop": 6
+          },
+          "strict_rate": 0.12755,
+          "strict_ci95": [
+            0.11541,
+            0.1397
+          ],
+          "rambling_rate": 0.0801,
+          "rambling_ci95": [
+            0.06311,
+            0.0971
+          ],
+          "any_loop_rate": 0.20765,
+          "any_loop_ci95": [
+            0.18706,
+            0.22825
+          ]
+        },
+        "gpqa-diamond": {
+          "n_pop": 240,
+          "pop_counts": {
+            "length_or_timeout": 50,
+            "failed_non_len": 16,
+            "passed": 174
+          },
+          "n_judged": 70,
+          "n_valid": 70,
+          "raw_counts": {
+            "strict_loop": 39,
+            "rambling_loop": 8,
+            "no_loop": 23
+          },
+          "strict_rate": 0.19345,
+          "strict_ci95": [
+            0.18688,
+            0.20002
+          ],
+          "rambling_rate": 0.09196,
+          "rambling_ci95": [
+            0.0,
+            0.20641
+          ],
+          "any_loop_rate": 0.28542,
+          "any_loop_ci95": [
+            0.17116,
+            0.39968
+          ]
+        }
+      }
+    },
+    "armC-brake-boost": {
+      "macro_strict_rate": 0.31595,
+      "macro_rambling_rate": 0.17377,
+      "macro_any_loop_rate": 0.48971,
+      "per_benchmark": {
+        "genomeqa": {
+          "n_pop": 80,
+          "pop_counts": {
+            "length_or_timeout": 35,
+            "failed_non_len": 13,
+            "passed": 32
+          },
+          "n_judged": 70,
+          "n_valid": 67,
+          "raw_counts": {
+            "strict_loop": 46,
+            "rambling_loop": 11,
+            "error": 3,
+            "no_loop": 10
+          },
+          "strict_rate": 0.66396,
+          "strict_ci95": [
+            0.6119,
+            0.71602
+          ],
+          "rambling_rate": 0.16521,
+          "rambling_ci95": [
+            0.12393,
+            0.20648
+          ],
+          "any_loop_rate": 0.82917,
+          "any_loop_ci95": [
+            0.78071,
+            0.87762
+          ]
+        },
+        "arc-agi-2": {
+          "n_pop": 160,
+          "pop_counts": {
+            "length_or_timeout": 77,
+            "failed_non_len": 71,
+            "passed": 12
+          },
+          "n_judged": 70,
+          "n_valid": 68,
+          "raw_counts": {
+            "strict_loop": 27,
+            "rambling_loop": 21,
+            "error": 2,
+            "no_loop": 20
+          },
+          "strict_rate": 0.37863,
+          "strict_ci95": [
+            0.31591,
+            0.44136
+          ],
+          "rambling_rate": 0.37732,
+          "rambling_ci95": [
+            0.28115,
+            0.4735
+          ],
+          "any_loop_rate": 0.75595,
+          "any_loop_ci95": [
+            0.6767,
+            0.83521
+          ]
+        },
+        "ifbench": {
+          "n_pop": 80,
+          "pop_counts": {
+            "length_or_timeout": 5,
+            "failed_non_len": 15,
+            "passed": 60
+          },
+          "n_judged": 70,
+          "n_valid": 70,
+          "raw_counts": {
+            "strict_loop": 9,
+            "no_loop": 56,
+            "rambling_loop": 5
+          },
+          "strict_rate": 0.1175,
+          "strict_ci95": [
+            0.1007,
+            0.1343
+          ],
+          "rambling_rate": 0.0725,
+          "rambling_ci95": [
+            0.04924,
+            0.09576
+          ],
+          "any_loop_rate": 0.19,
+          "any_loop_ci95": [
+            0.16214,
+            0.21786
+          ]
+        },
+        "gpqa-diamond": {
+          "n_pop": 240,
+          "pop_counts": {
+            "length_or_timeout": 28,
+            "failed_non_len": 21,
+            "passed": 191
+          },
+          "n_judged": 70,
+          "n_valid": 69,
+          "raw_counts": {
+            "rambling_loop": 11,
+            "strict_loop": 24,
+            "error": 1,
+            "no_loop": 34
+          },
+          "strict_rate": 0.1037,
+          "strict_ci95": [
+            0.10104,
+            0.10637
+          ],
+          "rambling_rate": 0.08003,
+          "rambling_ci95": [
+            0.0099,
+            0.15015
+          ],
+          "any_loop_rate": 0.18373,
+          "any_loop_ci95": [
+            0.11365,
+            0.25381
+          ]
+        }
+      }
+    },
+    "armD-pushpull-L46": {
+      "macro_strict_rate": 0.27489,
+      "macro_rambling_rate": 0.16436,
+      "macro_any_loop_rate": 0.43925,
+      "per_benchmark": {
+        "genomeqa": {
+          "n_pop": 80,
+          "pop_counts": {
+            "length_or_timeout": 31,
+            "failed_non_len": 14,
+            "passed": 35
+          },
+          "n_judged": 70,
+          "n_valid": 68,
+          "raw_counts": {
+            "strict_loop": 44,
+            "error": 2,
+            "no_loop": 15,
+            "rambling_loop": 9
+          },
+          "strict_rate": 0.62,
+          "strict_ci95": [
+            0.57509,
+            0.66491
+          ],
+          "rambling_rate": 0.1425,
+          "rambling_ci95": [
+            0.10254,
+            0.18246
+          ],
+          "any_loop_rate": 0.7625,
+          "any_loop_ci95": [
+            0.71666,
+            0.80834
+          ]
+        },
+        "arc-agi-2": {
+          "n_pop": 160,
+          "pop_counts": {
+            "length_or_timeout": 67,
+            "failed_non_len": 83,
+            "passed": 10
+          },
+          "n_judged": 70,
+          "n_valid": 70,
+          "raw_counts": {
+            "strict_loop": 28,
+            "rambling_loop": 19,
+            "no_loop": 23
+          },
+          "strict_rate": 0.31461,
+          "strict_ci95": [
+            0.25691,
+            0.37231
+          ],
+          "rambling_rate": 0.30176,
+          "rambling_ci95": [
+            0.20097,
+            0.40255
+          ],
+          "any_loop_rate": 0.61637,
+          "any_loop_ci95": [
+            0.52095,
+            0.71179
+          ]
+        },
+        "ifbench": {
+          "n_pop": 80,
+          "pop_counts": {
+            "length_or_timeout": 6,
+            "failed_non_len": 13,
+            "passed": 61
+          },
+          "n_judged": 70,
+          "n_valid": 68,
+          "raw_counts": {
+            "strict_loop": 6,
+            "error": 2,
+            "rambling_loop": 7,
+            "no_loop": 55
+          },
+          "strict_rate": 0.08995,
+          "strict_ci95": [
+            0.07809,
+            0.10182
+          ],
+          "rambling_rate": 0.10184,
+          "rambling_ci95": [
+            0.07452,
+            0.12915
+          ],
+          "any_loop_rate": 0.19179,
+          "any_loop_ci95": [
+            0.16249,
+            0.22109
+          ]
+        },
+        "gpqa-diamond": {
+          "n_pop": 240,
+          "pop_counts": {
+            "length_or_timeout": 26,
+            "failed_non_len": 15,
+            "passed": 199
+          },
+          "n_judged": 70,
+          "n_valid": 70,
+          "raw_counts": {
+            "strict_loop": 18,
+            "rambling_loop": 15,
+            "no_loop": 37
+          },
+          "strict_rate": 0.075,
+          "strict_ci95": [
+            0.075,
+            0.075
+          ],
+          "rambling_rate": 0.11135,
+          "rambling_ci95": [
+            0.03942,
+            0.18328
+          ],
+          "any_loop_rate": 0.18635,
+          "any_loop_ci95": [
+            0.11442,
+            0.25828
+          ]
+        }
+      }
+    }
+  }
+}

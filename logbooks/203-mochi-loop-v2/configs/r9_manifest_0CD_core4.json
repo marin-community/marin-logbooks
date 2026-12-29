@@ -1,0 +1,20 @@
+{
+  "arm0-baseline": {
+    "genomeqa": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-genomeqa",
+    "arc-agi-2": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-arc-agi-2",
+    "ifbench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-ifbench",
+    "gpqa-diamond": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-arm0-baseline-gpqa-diamond"
+  },
+  "armC-brake-boost": {
+    "genomeqa": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-genomeqa",
+    "arc-agi-2": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-arc-agi-2",
+    "ifbench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-ifbench",
+    "gpqa-diamond": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armC-brake-boost-gpqa-diamond"
+  },
+  "armD-pushpull-L46": {
+    "genomeqa": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-genomeqa",
+    "arc-agi-2": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-arc-agi-2",
+    "ifbench": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-ifbench",
+    "gpqa-diamond": "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1/loopinterp-armD-pushpull-L46-gpqa-diamond"
+  }
+}
