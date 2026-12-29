@@ -52,7 +52,16 @@ from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Workpiece
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
 from verifyit.modes.grade_mcq import grade_mcq_candidate
-from verifyit.spec import RUBRIC_CHECKLIST, JudgeSpec, MathSpec, McqSpec, StdioSpec, WorkspaceStateSpec, spec_from_table
+from verifyit.spec import (
+    RUBRIC_CHECKLIST,
+    JudgeSpec,
+    MathSpec,
+    McqSpec,
+    NumericSpec,
+    StdioSpec,
+    WorkspaceStateSpec,
+    spec_from_table,
+)
 
 
 def test_research_packet_requires_current_complete_checklist_review() -> None:
@@ -553,6 +562,51 @@ def test_boxed_packet_controls_replay_through_the_actual_submission_format() -> 
     assert rewards["boxed_pair_right_first"] == rewards["answer_lines_right_first"] == 0
     assert all(record["answer_format"] == "boxed" for record in observed)
     assert bound_controls("verified", [], closed_form_probes=observed)["closed_form_probes"] == observed
+
+
+def closed_form_packet_task(spec: NumericSpec | MathSpec | McqSpec) -> TaskSpec:
+    return TaskSpec(
+        id="final-answer",
+        source=Source(dataset="fixture", revision="v1", row="final-answer", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="Give one final answer."),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(spec).grader,
+    )
+
+
+@pytest.mark.parametrize(
+    ("spec", "flag"),
+    [
+        (MathSpec("144.504"), "reject_conflicting_boxes"),
+        (NumericSpec("144.504", 0.0005, 0.0), "require_single_answer"),
+        (McqSpec("C"), "require_single_answer"),
+    ],
+)
+@pytest.mark.parametrize("explicit_false", [False, True])
+def test_closed_form_packet_rejects_disabled_or_missing_strict_flags(spec, flag, explicit_false) -> None:
+    task = closed_form_packet_task(spec)
+    summary = {}
+    reproducible_verifier(summary, task.grader)
+    if explicit_false:
+        summary["settings"] = {**summary["settings"], flag: False}
+    else:
+        summary["settings"] = {key: value for key, value in summary["settings"].items() if key != flag}
+    with pytest.raises(ValueError, match="must reject conflicting final answers"):
+        packet_closed_form_controls(task, summary, spec.expected)
+
+
+def test_numeric_packet_measures_both_bare_line_orders() -> None:
+    spec = NumericSpec("144.504", 0.0005, 0.0, require_single_answer=True)
+    task = closed_form_packet_task(spec)
+    summary = {}
+    reproducible_verifier(summary, task.grader)
+    observed = packet_closed_form_controls(task, summary, "144.504")
+    assert observed is not None
+    rewards = {row["probe"]: row["reward"] for row in observed}
+    assert rewards["canonical_reply"] == 1.0
+    assert rewards["bare_numeric_lines_wrong_first"] == rewards["bare_numeric_lines_right_first"] == 0.0
 
 
 def test_workspace_packet_checks_fresh_oracle_and_noop_on_the_same_digest() -> None:

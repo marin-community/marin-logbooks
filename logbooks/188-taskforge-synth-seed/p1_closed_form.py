@@ -90,6 +90,8 @@ def packet_closed_form_controls(task: TaskSpec, summary: dict, reference: str) -
         ))
     for first, second, order in ((answer, wrong, "right_first"), (wrong, answer, "wrong_first")):
         samples.append((f"answer_lines_{order}", f"Answer: {first}\nAnswer: {second}", 0.0))
+        if isinstance(spec, NumericSpec):
+            samples.append((f"bare_numeric_lines_{order}", f"{first}\n{second}", 0.0))
     samples.extend((("empty_reply", "", 0.0), ("blind_template", "No answer available.", 0.0)))
     if isinstance(spec, MathSpec):
         for name, reply in (("bare_boxed_value", correct_box), ("bare_final_value", f"Final answer: {answer}")):
