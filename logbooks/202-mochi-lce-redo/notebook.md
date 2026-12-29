@@ -4,7 +4,7 @@
 - **Related mix & Snowball ablation:** [marin-community/marin-logbooks#162](https://github.com/marin-community/marin-logbooks/issues/162)
 - **Original Mochi 262K LCE recipe selection:** [marin-community/marin-logbooks#37](https://github.com/marin-community/marin-logbooks/issues/37)
 - **Marin base commit:** `a9b155a824d` (`origin/main`)
-- **Eval definitions base:** `eae0d03a716` (`benfeuer/lce-evals-benchmarks`, draft PR `marin#13984`) + `runner.py` isolated `secret_spec` fix from `b6a8e5c9f06` (`benfeuer/lce-evals-repro`, draft PR `marin#13983`)
+- **Eval definitions base:** `eae0d03a716` (draft PR `marin#13984`: RULER 202k/256k, AA-LCR, MRCR 128k/256k, `together_glm` GLM-5.3-Flash judge anchor) + `runner.py` isolated `secret_spec` fix from `b6a8e5c9f06` (draft PR `marin#13983`)
 
 ## Question and Decision Criteria
 
@@ -26,7 +26,7 @@ Verified read-only in-region via Iris CPU jobs on `cw-us-east-02a` and `cw-us-ea
 | Raw unmerged pre-LCE checkpoint | `s3://marin-us-east-02a/marin/grug/hero-ctx65k-step372k/2026.08.19.2/checkpoints/step-390251` | `US-EAST-02A`, permanent (`is_temporary: false`) | `28,622` files, `8,216.00 GiB` |
 | Post-LCE release checkpoint | `s3://marin-us-east-02a/marin/grug/hero-lce-log65536sq-step390k/2026.08.19.2/checkpoints/step-393491` | `US-EAST-02A`, permanent (`is_temporary: false`) | `30,219` files, `3,997.16 GiB` |
 | Pre-LCE merged BF16 schema-3 export | `s3://marin-us-east-02a/marin/exports/mochi/merged/139b752890-cpu-20261118-a1` | `US-EAST-02A`, permanent (also HF `open-athena/Marin-Mochi-535B-A23B` branch `merged`) | `390` files, `997.42 GiB`, `export-manifest.json` complete (`export_id: 67d9108e...`); `max_position_embeddings: 65536`, `qk_mult: 1.66`, `log_scaling_*: null` |
-| Post-LCE release BF16 schema-3 export (02a) | `s3://marin-us-east-02a/marin/exports/mochi/step-393491/468c3103dd-cpu-20261110-schema3-a1` | `US-EAST-02A`, permanent (also HF `open-athena/Marin-Mochi-535B-A23B` branch `step-393491`; byte-identical 08a mirror verified at `997.42 GiB`, same `export_id: 1218e3a0...`) | `390` files, `997.42 GiB`, `export-manifest.json` complete; `max_position_embeddings: 262144`, `log_scaling_n_floor: 65536`, `log_scaling_alpha: 0.1`, `log_scaling_power: 2.0` |
+| Post-LCE release BF16 schema-3 export (02a) | `s3://marin-us-east-02a/marin/exports/mochi/step-393491/468c3103dd-cpu-20261110-schema3-a1` | `US-EAST-02A`, permanent (also HF `open-athena/Marin-Mochi-535B-A23B` branch `step-393491`; byte-identical `08a` mirror verified at `997.42 GiB`, same `export_id: 1218e3a0...`) | `390` files, `997.42 GiB`, `export-manifest.json` complete; `max_position_embeddings: 262144`, `log_scaling_n_floor: 65536`, `log_scaling_alpha: 0.1`, `log_scaling_power: 2.0` |
 | `#162` r4 decontaminated mix | `s3://marin-us-east-02a/marin/lcemix/mix/2026.12.23-r4/` | `US-EAST-02A`, permanent | `data-262k.json` (126,365 B), `data.json` (129,744 B), `length_stats.json` (59,614 B), `mix/` |
 
 ### Existing Eval Audit
@@ -41,14 +41,38 @@ Prepared `experiments/mochi_lce_redo/evaluate.py` directly matching `#162`'s 10-
 Serving on `cw-us-east-08a` GB200s (`INTERACTIVE` priority):
 - Topology: 4x `GB200: 4` nodes (16 GPUs in 1 NVLink domain), TP1/BF16, DP16, EP16 (`--enable-expert-parallel`), `gpu_memory_utilization=0.9`, `max_model_len=262144`, `max_num_batched_tokens=2048`, `max_num_seqs=64`, `vllm_use_nccl_symm_mem=True`, `auto_overrides=False`.
 - Compilation & CUDA graphs: `FULL_AND_PIECEWISE` with `splitting_ops=["vllm::unified_attention_with_output", "vllm::unified_kv_cache_update", "vllm::grug_moe_short_conv"]` and inductor combo kernels enabled (no eager mode).
-- `pre_lce` (`step-390251` merged) passes `hf_overrides='{"max_position_embeddings": 262144}'` so 128k/256k benchmarks evaluate at the identical 262,144 served window.
-- Next step: run in-region `--plan` checks on `cw-us-east-08a`, then submit both 10-benchmark baseline eval groups.
+- `pre_lce` (`step-390251` merged) passes `hf_overrides='{"max_position_embeddings": 262144, "max_seq_len": 262144}'` with `VLLM_ALLOW_LONG_MAX_MODEL_LEN=1` so 128k/256k benchmarks evaluate at the identical 262,144 served window.
 
 ## 2026-12-29 12:12 UTC — Baseline Launch Retry for `pre_lce` (`max_seq_len` Override)
 
-- Dry-run plan `/benfeuer/mochilce-eval-plan-v3` passed for both checkpoints on `cw-us-east-08a`.
-- Submitted both 10-benchmark eval groups at `INTERACTIVE` priority (`fb64ad8f37e`):
-  - `post_lce` (`step-393491`): `/benfeuer/mochilce-eval-post-lce` — corpus builds completed, 4x `GB200x4` (DP16/EP16) vLLM server loaded weights cleanly and entered `torch.compile`.
-  - `pre_lce` (`step-390251` merged): `/benfeuer/mochilce-eval-pre-lce` — failed at vLLM `ModelConfig` validation (`max_model_len (262144) > derived max_model_len (max_seq_len=65536.0)` because `hf_overrides` set only `max_position_embeddings` and not `max_seq_len`).
-- Fix: updated `pre_lce` `hf_overrides` to `{"max_position_embeddings": 262144, "max_seq_len": 262144}` and forwarded `VLLM_ALLOW_LONG_MAX_MODEL_LEN=1` (via `EVAL_RUNTIME_ENV_KEYS`). Resubmitted `pre_lce` as `/benfeuer/mochilce-eval-pre-lce-r2`.
+- Dry-run plan passed for both checkpoints on `cw-us-east-08a`.
+- First `pre_lce` launch failed at vLLM `ModelConfig` validation (`max_model_len (262144) > derived max_model_len (max_seq_len=65536.0)` because `hf_overrides` initially set only `max_position_embeddings` and not `max_seq_len`).
+- Fix (`9eef2073de9`): added `"max_seq_len": 262144` to `hf_overrides` and forwarded `VLLM_ALLOW_LONG_MAX_MODEL_LEN=1`; relaunched `pre_lce` cleanly.
 
+## 2026-12-29 22:09 UTC — Interim Paired Baseline Results (5/10 Complete: All 4 MRCR Windows + RULER-256k)
+
+Aggregated in-region on `cw-us-east-08a` via `experiments/mochi_lce_redo/summarize_evals.py` (streaming FineStore archives directly; marginal 95% CIs via `evalrecords.eval_stats.measurement_interval`, paired Δ 95% CIs over matched `(dataset, source_row)` items).
+
+| Benchmark | Pre-LCE (`step-390251` merged) (95% CI) | Post-LCE (`step-393491`) (95% CI) | Paired Δ (95% CI) | Scored (pre / post) | `stop_reason=length` (pre / post) | Mean compl. tok (pre / post) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mrcr-32k` | 7.0% [5.7, 8.3] | 7.9% [6.5, 9.2] | +0.9 pp ([-0.3, +2.1]) | 602/602 / 602/602 | 75.7% / 81.2% | 3,401 / 3,534 |
+| `mrcr-65k` | 6.6% [5.6, 7.7] | 7.0% [6.0, 8.1] | +0.4 pp ([-0.6, +1.4]) | 901/901 / 901/901 | 79.6% / 85.6% | 3,510 / 3,705 |
+| `mrcr-128k` | 5.0% [4.4, 5.6] | 5.8% [5.1, 6.5] | +0.8 pp ([+0.1, +1.5]) | 1,496/1,496 / 1,496/1,496 | 84.2% / 88.2% | 3,653 / 3,719 |
+| `mrcr-256k` | 4.4% [3.9, 4.9] | 5.9% [5.3, 6.5] | +1.5 pp ([+0.8, +2.1]) | 1,779/1,779 / 1,779/1,779 | 83.7% / 89.4% | 3,626 / 3,781 |
+| `ruler-256k` | 38.4% [35.9, 40.9] | 88.1% [86.3, 89.8] | +49.6 pp ([+46.9, +52.4]) | 1,298/1,298 / 1,298/1,298 | 71.1% / 82.9% | 246 / 276 |
+
+### Key Takeaway
+- **Raw 256K retrieval (`ruler-256k`) jumped +49.6 pp (`38.4% -> 88.1%`)** from Mochi's original Harrier 262K LCE, confirming positional/attention extension to 262K worked.
+- **Multi-turn instruction-following retrieval (`mrcr-32k/65k/128k/256k`) barely moved (+0.4 to +1.5 pp, stuck at 5.8–7.9%)** and **`stop_reason=length` worsened across every window (+4.0 to +6.0 pp: 75.7–84.2% -> 81.2–89.4%, mean completion 3,534–3,781 tok, median 4,096)**. This mirrors the exact Harrier-LCE failure mode `#162` identified and fixed on Snowball via the r4 mix.
+
+### Eval Record Locations (`s3://marin-us-east-08a/marin/evals`)
+- `mrcr-32k` pre: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step390251-merged-mrcr-32k-4f65ecf6533f5b1caec3d48f73bdd794/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step390251-merged-mrcr-32k-4f65ecf6533f5b1caec3d48f73bdd794%2Frecord.json))
+- `mrcr-32k` post: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step393491-mrcr-32k-693e54e25dab5401b8597569566e7678/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step393491-mrcr-32k-693e54e25dab5401b8597569566e7678%2Frecord.json))
+- `mrcr-65k` pre: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step390251-merged-mrcr-65k-a0f97c60a5bc508d9978058d68fda257/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step390251-merged-mrcr-65k-a0f97c60a5bc508d9978058d68fda257%2Frecord.json))
+- `mrcr-65k` post: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step393491-mrcr-65k-f649091190115684a8778f04ab2beae0/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step393491-mrcr-65k-f649091190115684a8778f04ab2beae0%2Frecord.json))
+- `mrcr-128k` pre: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step390251-merged-mrcr-128k-ae5eff83f80e57a5a7e315e385b8a40f/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step390251-merged-mrcr-128k-ae5eff83f80e57a5a7e315e385b8a40f%2Frecord.json))
+- `mrcr-128k` post: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step393491-mrcr-128k-0f88b7098a2b5b3a9654fea849821f0f/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step393491-mrcr-128k-0f88b7098a2b5b3a9654fea849821f0f%2Frecord.json))
+- `mrcr-256k` pre: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step390251-merged-mrcr-256k-1b28d569a257504d98256fb6b34e66a4/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step390251-merged-mrcr-256k-1b28d569a257504d98256fb6b34e66a4%2Frecord.json))
+- `mrcr-256k` post: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step393491-mrcr-256k-c697ee9a086054209f392b3338f71030/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step393491-mrcr-256k-c697ee9a086054209f392b3338f71030%2Frecord.json))
+- `ruler-256k` pre: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step390251-merged-ruler-256k-edf8db496c9d5125a40566dd3012e528/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step390251-merged-ruler-256k-edf8db496c9d5125a40566dd3012e528%2Frecord.json))
+- `ruler-256k` post: `s3://marin-us-east-08a/marin/evals/mochilce-mochi-base-step393491-ruler-256k-858deda2100a55fdad5a9657b1051dce/record.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fevals%2Fmochilce-mochi-base-step393491-ruler-256k-858deda2100a55fdad5a9657b1051dce%2Frecord.json))
