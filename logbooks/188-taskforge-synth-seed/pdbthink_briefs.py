@@ -1,59 +1,102 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Build independent geometry tasks from qualified public PDB coordinates."""
+"""Build structural-reasoning tasks from qualified coordinate windows."""
 
 import argparse
 import math
+from itertools import combinations
 
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit
 from rigging.filesystem.storage_path import StoragePath
 
+CAPABILITIES = ("contact-graph", "chain-interface", "conformation-change")
+MINIMUM_WINDOW_RESIDUES = 12
 
-def measurement(kind, points):
-    """Compute the family reference directly from the source coordinates."""
-    if kind == "distance":
-        return math.dist(points[0], points[1])
-    if kind == "angle":
-        left = tuple(a - b for a, b in zip(points[0], points[1], strict=True))
-        right = tuple(a - b for a, b in zip(points[2], points[1], strict=True))
-        length = math.hypot(*left) * math.hypot(*right)
-        if length == 0:
-            raise ValueError("Coincident sites cannot define an angle")
-        cosine = sum(a * b for a, b in zip(left, right, strict=True)) / length
-        return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
-    if kind == "centroid-offset":
-        axes = tuple(zip(*points[:-1], strict=True))
-        center = tuple(math.fsum(axis) / len(axis) for axis in axes)
-        return math.dist(center, points[-1])
-    if kind == "bounding-box-diagonal":
-        axes = tuple(zip(*points, strict=True))
-        return math.dist(tuple(min(axis) for axis in axes), tuple(max(axis) for axis in axes))
-    raise ValueError(f"Unknown coordinate measurement: {kind}")
+
+def coordinates(atoms: list[dict]) -> dict[str, tuple[str, tuple[float, ...]]]:
+    """Index each unique residue site by its chain and finite coordinates."""
+    sites = {}
+    for atom in atoms:
+        name, chain = atom["name"], atom["chain"]
+        point = tuple(float(value) for value in atom["angstroms"])
+        if not name or not chain or name in sites or len(point) != 3 or not all(map(math.isfinite, point)):
+            raise ValueError("A structural window requires distinct chain-labeled finite residue coordinates")
+        sites[name] = chain, point
+    if len(sites) < MINIMUM_WINDOW_RESIDUES:
+        raise ValueError("A structural window has too few mapped residues")
+    return sites
+
+
+def contact_edges(sites: dict, cutoff: float, *, interchain: bool = False) -> set[tuple[str, str]]:
+    return {
+        (left, right)
+        for left, right in combinations(sorted(sites), 2)
+        if (not interchain or sites[left][0] != sites[right][0]) and math.dist(sites[left][1], sites[right][1]) <= cutoff
+    }
+
+
+def structural_measurement(kind: str, atoms: list[dict], annotations: dict) -> int:
+    """Compute a reproducible structural result from measured coordinates."""
+    sites = coordinates(atoms)
+    cutoff = float(annotations["contact_cutoff_angstroms"])
+    if cutoff <= 0 or not math.isfinite(cutoff):
+        raise ValueError("A contact window requires a finite positive cutoff")
+    if kind == "contact-graph":
+        edges = contact_edges(sites, cutoff)
+        start, end = annotations["endpoints"]
+        if {start, end} - sites.keys() or start == end:
+            raise ValueError("A contact graph requires two distinct observed endpoints")
+        neighbors = {site: set() for site in sites}
+        for left, right in edges:
+            neighbors[left].add(right)
+            neighbors[right].add(left)
+        frontier, visited = {start}, {start}
+        for distance in range(1, len(sites)):
+            frontier = set().union(*(neighbors[site] for site in frontier)) - visited
+            if end in frontier:
+                if distance < 2:
+                    raise ValueError("The graph endpoints must require at least two contact steps")
+                return distance
+            visited.update(frontier)
+            if not frontier:
+                break
+        raise ValueError("A contact graph requires a path between the observed endpoints")
+    if kind == "chain-interface":
+        if len({chain for chain, _ in sites.values()}) < 2:
+            raise ValueError("An interface window requires two chains")
+        edges = contact_edges(sites, cutoff, interchain=True)
+        interface = {residue for edge in edges for residue in edge}
+        if len(interface) < 3:
+            raise ValueError("An interface window requires multiple interacting residues")
+        return len(interface)
+    if kind == "conformation-change":
+        comparison = coordinates(annotations["comparison_coordinate_records"])
+        if {name: data[0] for name, data in sites.items()} != {name: data[0] for name, data in comparison.items()}:
+            raise ValueError("Conformer windows must use the same residue and chain mapping")
+        changed = contact_edges(sites, cutoff) ^ contact_edges(comparison, cutoff)
+        if not changed:
+            raise ValueError("Conformer windows must show at least one contact change")
+        return len(changed)
+    raise ValueError(f"Unknown structural capability: {kind}")
 
 
 def records(rows):
     for row in rows:
-        atoms = row["coordinate_records"]
-        if len(atoms) < 3 or len({atom["name"] for atom in atoms}) != len(atoms):
-            continue
-        points = [tuple(float(coordinate) for coordinate in atom["angstroms"]) for atom in atoms]
-        if any(len(point) != 3 or not all(math.isfinite(value) for value in point) for point in points):
-            continue
         kind = row["category"]
-        try:
-            expected = measurement(kind, points)
-        except ValueError:
-            continue
+        if kind not in CAPABILITIES:
+            raise ValueError(f"Unrecognized PDBThink capability: {kind}")
+        atoms = row["coordinate_records"]
+        annotations = row["structural_annotations"]
+        expected = structural_measurement(kind, atoms, annotations)
         yield {
             **authoring_record(row),
             "structure_id": row["structure_id"],
-            "measure": kind,
-            "atoms": atoms,
-            "reference_value": f"{expected:.3f}",
-            "units": "degrees" if kind == "angle" else "angstroms",
-            "decimals": 3,
+            "capability_category": kind,
+            "coordinate_records": atoms,
+            "structural_annotations": annotations,
+            "reference_value": str(expected),
         }
 
 
@@ -66,10 +109,16 @@ def main():
     admit(
         "pdbthink",
         records(qualified_seed_rows(args.seed_manifest, "pdbthink")),
-        "Create a geometric measurement using the supplied public coordinates, labels and measurement type. "
-        "If needed, identify the reference points or centroid members unambiguously. Use the computed reference, "
-        "state the units in the question and require the final answer to have exactly three decimal places. "
-        "Use the same precision in the authored reference and verifier. A list of possible values must earn zero.",
+        "Create a structural reasoning problem from the attached residue windows and annotated capability. "
+        "Build around a meaningful feature of the assigned capability. For contact graphs, consider paths, "
+        "bridges, components or contact neighborhoods. For interfaces, compare cross-chain neighborhoods "
+        "or count contacts satisfying multiple geometric constraints. For conformer comparisons, reason "
+        "about preserved, gained or lost neighborhoods across mapped conformers. The seed's reference_value "
+        "checks a baseline measurement. For a new question, derive and independently check its scalar result. "
+        "Show the necessary numbered residue coordinates, chain identifiers and contact rule in the prompt or "
+        "solver-visible files. Keep computed contacts, paths and the reference count private. "
+        "Set the capability_category task label to the assigned capability and grade the one integer result "
+        "with VerifyIt numeric in strict single-answer mode.",
         output=args.output,
         screened_writer=args.reuse_writer_screen,
     )

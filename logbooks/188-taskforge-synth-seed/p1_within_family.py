@@ -14,7 +14,7 @@ from itertools import batched, combinations
 import numpy as np
 from marin.processing.embeddings.harrier import HARRIER_DIM, HARRIER_REPO, HARRIER_REVISION, HarrierConfig, load_harrier
 from p1_decon import read, teacher, write
-from p1_quality import WITHIN_FAMILY_FAMILIES
+from p1_quality import ROUND_TWO_TEMPLATE_SHARES, WITHIN_FAMILY_FAMILIES
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TextMessage, VerifyitGrader, verifyit_spec
 from taskforge.llm.policy import LLMPolicy
@@ -69,8 +69,20 @@ def normalize_problem(entry: dict) -> dict:
     spec = verifyit_spec(task.grader) if isinstance(task.grader, VerifyitGrader) else None
     reference = spec.expected if isinstance(spec, MathSpec) else canonical_reply(task)
     seed = StoragePath(entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json")
-    template = read(seed).get("template_key", "") if seed.exists() else ""
-    return {"family": entry["family"], "prompt": question, "answer": answer_key(reference or ""), "template": template}
+    evidence = read(seed) if seed.exists() else {}
+    family = entry["family"]
+    capability = evidence.get("capability_category", "")
+    if family in ROUND_TWO_TEMPLATE_SHARES and (
+        not capability or (family != "simpleqa-verified" and task.labels.get("capability_category") != capability)
+    ):
+        raise ValueError(f"{family} task lacks its assigned capability classification")
+    return {
+        "family": family,
+        "prompt": question,
+        "answer": answer_key(reference or ""),
+        "template": evidence.get("template_key", ""),
+        "capability": capability,
+    }
 
 
 def prepare(index: StoragePath, output: StoragePath) -> None:
@@ -114,7 +126,7 @@ async def label(client, left: str, right: str) -> str:
     raise ValueError("The within-family judge did not yield a valid duplicate or template verdict")
 
 
-def select(rows: list[dict], measured: list[dict]) -> tuple[list[int], dict[int, str]]:
+def cluster(rows: list[dict], measured: list[dict]) -> tuple[list[int], list[int]]:
     duplicates = list(range(len(rows)))
     templates = list(range(len(rows)))
 
@@ -138,11 +150,15 @@ def select(rows: list[dict], measured: list[dict]) -> tuple[list[int], dict[int,
             union(templates, left, right)
         elif pair["verdict"] == "SAME_TEMPLATE":
             union(templates, left, right)
+    return [root(duplicates, i) for i in range(len(rows))], [root(templates, i) for i in range(len(rows))]
+
+
+def select_clusters(rows: list[dict], duplicates: list[int], templates: list[int]) -> tuple[list[int], dict[int, str]]:
     admitted, rejected = [], {}
     counts = Counter()
     for index in range(len(rows)):
-        group = root(templates, index)
-        if root(duplicates, index) != index:
+        group = templates[index]
+        if duplicates[index] != index:
             rejected[index] = "duplicate"
         elif counts[group] >= TEMPLATE_CAP:
             rejected[index] = "template_cap"
@@ -150,6 +166,10 @@ def select(rows: list[dict], measured: list[dict]) -> tuple[list[int], dict[int,
             admitted.append(index)
             counts[group] += 1
     return admitted, rejected
+
+
+def select(rows: list[dict], measured: list[dict]) -> tuple[list[int], dict[int, str]]:
+    return select_clusters(rows, *cluster(rows, measured))
 
 
 async def qualify(output: StoragePath) -> None:
@@ -177,7 +197,8 @@ async def qualify(output: StoragePath) -> None:
     async with teacher("deepseek") as screen, teacher("mistral") as confirm:
         for batch in batched(pairs, 4):
             measured.extend(await asyncio.gather(*(compare(pair, screen, confirm) for pair in batch)))
-    admitted, rejected = select(rows, measured)
+    duplicates, templates = cluster(rows, measured)
+    admitted, rejected = select_clusters(rows, duplicates, templates)
     entries = packet["entries"]
     receipt = {
         "source": packet["source"],
@@ -190,6 +211,13 @@ async def qualify(output: StoragePath) -> None:
         "outcomes": Counter(rejected.values()),
         "before_by_family": Counter(row["family"] for row in rows),
         "after_by_family": Counter(rows[i]["family"] for i in admitted),
+        "members": {
+            entries[i]["workpiece"]: {
+                "capability": rows[i].get("capability", ""),
+                "cluster": entries[templates[i]]["final_digest"],
+            }
+            for i in admitted
+        },
     }
     write(output / "within-family-receipt.json", receipt)
     write(output / "within-family-accepted-index.json", [entries[i] for i in admitted])

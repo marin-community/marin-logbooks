@@ -14,6 +14,7 @@ from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, verifyi
 from taskforge.model.controls import Candidate, ControlKind
 from taskforge.model.quality import QualityProfile
 from taskforge.model.workpiece import Workpiece
+from taskforge.resources.grading import WorkspaceControl
 from taskforge.stages.quality import canonical_reply, read_choices
 from taskforge.stages.quality_contract import proof_grader_issues as check_proof_grader
 from taskforge.stages.quality_replay import (
@@ -24,6 +25,8 @@ from taskforge.stages.quality_replay import (
     JUDGE_HEDGE,
     JUDGE_NEGATION,
     NONZERO_TOLERANCE,
+    REFERENCE_SENTENCE,
+    RESEARCH_PROMPT_ONLY,
     GraderProbe,
     ProbeExpectation,
     contract_probes,
@@ -113,7 +116,9 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
     required = contract_probes(task, profile, reference_reply=reference)
     negation = next(
         (probe for probe in required if probe.name == JUDGE_NEGATION),
-        GraderProbe(JUDGE_NEGATION, judge_claim_reply(task, reference, DISAVOWAL_PREFIX), ProbeExpectation.LESS_THAN_FULL),
+        GraderProbe(
+            JUDGE_NEGATION, judge_claim_reply(task, reference, DISAVOWAL_PREFIX), ProbeExpectation.LESS_THAN_FULL
+        ),
     )
     hedge = next(probe for probe in required if probe.name == JUDGE_HEDGE)
     return (
@@ -126,7 +131,7 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
             if probe.name not in {JUDGE_NEGATION, JUDGE_HEDGE}
             and (
                 probe.expectation is ProbeExpectation.STRICT_ZERO
-                or probe.name == COMPLETE_PROOF
+                or probe.name in {COMPLETE_PROOF, REFERENCE_SENTENCE, RESEARCH_PROMPT_ONLY}
                 or probe.name.startswith(FIELD_NEGATION_PROBE)
             )
         ),
@@ -147,16 +152,14 @@ def checked_controls(piece: Workpiece, entry: dict) -> tuple[list[dict], Candida
     for measured in evidence.controls:
         control = submission.controls[measured.index]
         grade = measured.grade
-        controls.append(
-            {
-                "index": measured.index,
-                "kind": control.kind,
-                "expected": asdict(control.expected),
-                "outcome": grade.status if grade is not None else None,
-                "reward": grade.reward if grade is not None else None,
-                "met": measured.met,
-            }
-        )
+        controls.append({
+            "index": measured.index,
+            "kind": control.kind,
+            "expected": asdict(control.expected),
+            "outcome": grade.status if grade is not None else None,
+            "reward": grade.reward if grade is not None else None,
+            "met": measured.met,
+        })
         if grade is not None and measured.met and control.kind is ControlKind.POSITIVE:
             passing.append(control.candidate)
     if not passing or len(controls) != len(submission.controls) or any(not row["met"] for row in controls):
@@ -198,5 +201,26 @@ def checked_judge_probes(
         if probe.expectation is ProbeExpectation.LESS_THAN_FULL and row["reward"] >= 1.0 - NONZERO_TOLERANCE:
             raise UnexpectedProbeReward(probe.name, row["reward"], "Judge gave full credit to a negative control")
         if probe.expectation is ProbeExpectation.FULL and row["reward"] < 1.0 - NONZERO_TOLERANCE:
-            raise UnexpectedProbeReward(probe.name, row["reward"], "Judge did not award full credit to the reference control")
+            raise UnexpectedProbeReward(
+                probe.name, row["reward"], "Judge did not award full credit to the reference control"
+            )
+    return rows
+
+
+WORKSPACE_CONTROL_REWARDS = {WorkspaceControl.ORACLE: 1.0, WorkspaceControl.NOOP: 0.0}
+
+
+def checked_workspace_probes(receipt: dict, final_digest: str, author_role: str) -> list[dict]:
+    """Require both fresh workspace runs against the exact submitted grader placement."""
+    rows = receipt["probes"]
+    if (
+        (receipt["submission_sha256"], receipt["author_role"], len(rows))
+        != (final_digest, author_role, len(WORKSPACE_CONTROL_REWARDS))
+    ):
+        raise ValueError("Workspace controls do not cover the exact submitted task")
+    for row, (control, expected) in zip(rows, WORKSPACE_CONTROL_REWARDS.items(), strict=True):
+        if row["probe"] != control or row["status"] != Outcome.GRADED or row["verifier_fresh"] is not True:
+            raise ValueError(f"Missing a fresh measured workspace control: {control}")
+        if row["reward"] != expected:
+            raise UnexpectedProbeReward(control, row["reward"], "Workspace control missed expected reward")
     return rows

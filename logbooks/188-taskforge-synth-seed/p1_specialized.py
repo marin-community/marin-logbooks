@@ -21,6 +21,7 @@ REFERENCES = ROOT / "t6/writer-references-v1"
 OUTPUT = ROOT / "p1/chat-specialized-v1"
 TARGET = 50
 TEMPLATE_CAP = 2
+SOURCE_TEMPLATE_CAPS = {"simpleqa-verified": 3}
 MC_OPTION_COUNTS = {
     "genomeqa": 4,
     "gpqa-diamond": 4,
@@ -75,6 +76,8 @@ def render_proposals(name, records, instruction, *, output: StoragePath) -> tupl
         sample = {"rank": rank, "proposal": str(path)}
         if "seed_qualification" in record:
             sample.update(seed_id=record["seed_id"], seed_qualification=record["seed_qualification"])
+        if capability := record.get("capability_category"):
+            sample["capability_category"] = capability
         if template := record.get("template_key"):
             sample["template_key"] = template
         if tier := record.get("source_tier"):
@@ -90,9 +93,10 @@ def render_proposals(name, records, instruction, *, output: StoragePath) -> tupl
 def seal_proposals(name: str, root: StoragePath, samples: list[dict], seeds: list[dict], flags: set[str]) -> None:
     selected = []
     templates = Counter()
+    template_cap = SOURCE_TEMPLATE_CAPS.get(name, TEMPLATE_CAP)
     for row, seed in zip(samples, seeds, strict=True):
         template = row.get("template_key")
-        if seed["id"] in flags or (template and templates[template] >= TEMPLATE_CAP):
+        if seed["id"] in flags or (template and templates[template] >= template_cap):
             continue
         selected.append(row)
         if template:
@@ -104,16 +108,14 @@ def seal_proposals(name: str, root: StoragePath, samples: list[dict], seeds: lis
     if len(primary) != TARGET:
         raise ValueError(f"{name} has {len(selected)} clean inputs; need {TARGET}")
     (root / "sample.json").write_text(
-        json.dumps(
-            {
-                "sample": primary,
-                "reserve": reserve,
-                "template_cap": TEMPLATE_CAP,
-                "template_counts": templates,
-                "source_tier_counts": Counter(row["source_tier"] for row in primary if "source_tier" in row),
-                "reserve_source_tier_counts": Counter(row["source_tier"] for row in reserve if "source_tier" in row),
-            }
-        )
+        json.dumps({
+            "sample": primary,
+            "reserve": reserve,
+            "template_cap": template_cap,
+            "template_counts": templates,
+            "source_tier_counts": Counter(row["source_tier"] for row in primary if "source_tier" in row),
+            "reserve_source_tier_counts": Counter(row["source_tier"] for row in reserve if "source_tier" in row),
+        })
     )
 
 

@@ -70,9 +70,13 @@ def verifier_instructions(family: str) -> str:
             " Use workspace_state for new offline tasks. Provide workspace-state.json as a private JSON array of "
             "assertions with path and kind (file, directory or absent). File assertions may use reference and format "
             "(bytes or json). Directory assertions may use entries. File and directory assertions may use integer mode. "
-            f"Use a fresh grader_machine with image {GRADER_BASE_IMAGE}, an absolute workspace such as "
-            "/workspace/results, and a VerifierArtifact that copies the relevant output directory there. Keep the "
-            "original solver image. Use an offline task and grader. Do not add collect commands to workspace_state."
+            f"Use a fresh grader_machine with image {GRADER_BASE_IMAGE}. Set the worker working_directory "
+            "explicitly to /workspace or /app. Use that same root in the prompt and copy the whole worker root "
+            "to the VerifyIt workspace with one directory VerifierArtifact and no excludes or collect commands. "
+            "Mount the actual solver input files in that root and declare their paths as a JSON array in the "
+            "workspace_inputs task label. Package a private POSIX shell reference at solution/oracle.sh. "
+            "It must derive the correct state starting with exactly those staged inputs and normal setup. "
+            "Keep the original solver image and use an offline worker and grader."
         )
     if "script" in allowed:
         instructions += (
@@ -92,6 +96,12 @@ def verifier_instructions(family: str) -> str:
             " Prefer VerifyIt math for every extractable scalar, expression, tuple or set. A JudgeSpec fallback "
             "must set require_single_answer to true and accept raw text through plain_text or stated_format. "
             "Use one exact final-answer reference and fresh plain and both boxed hedge controls."
+        )
+    if family == "frontierscience-research":
+        instructions += (
+            " Use the checklist JudgeSpec with explicit criteria tied to the solver request. Each criterion must "
+            "be required by the visible question or entailed by a complete correct answer. Accept equivalent "
+            "supporting observations or reasoning when the question allows alternatives."
         )
     if family == "physics-verified":
         instructions += (
@@ -118,9 +128,12 @@ def verifier_instructions(family: str) -> str:
     if "ifeval" in allowed:
         instructions += (
             " Give constraints as an array of objects. Each object has a registered constraint name in the name "
-            "field and an optional params object. For example, punctuation:no_comma takes empty params. "
-            "Use all-or-nothing grading and verify each requirement with a passing reply and a targeted failure."
+            "field and an optional params object. Match the assigned IFBench namespace in the seed evidence "
+            "and include that value in the task label capability_category. Verify every constraint with a passing "
+            "reply and a targeted failure. Use all-or-nothing grading and preserve the complete reply."
         )
+    if "numeric" in allowed or "mcq" in allowed:
+        instructions += " For numeric and mcq, set require_single_answer to true in the verifier parameters."
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
     return instructions
@@ -165,6 +178,12 @@ def quality_profile(family: str) -> QualityProfile:
         "imo-answerbench": QualityProfile.CLOSED_FORM,
         "imo-proofbench": QualityProfile.PROOF,
         "physics-verified": QualityProfile.PHYSICS,
+        "frontierscience-olympiad": QualityProfile.SCIENCE_SCALAR,
+        "frontierscience-research": QualityProfile.RESEARCH_CHECKLIST,
+        "simpleqa-verified": QualityProfile.SHORT_ANSWER,
+        "ifbench": QualityProfile.IFBENCH,
+        "tb2": QualityProfile.WORKSPACE_STATE,
+        "ot-tblite": QualityProfile.WORKSPACE_STATE,
     }.get(family, QualityProfile.DEFAULT)
 
 
@@ -176,7 +195,15 @@ def prompt_findings(task: TaskSpec, family: str) -> tuple[QualityFinding, ...]:
     return tuple(finding for check in checks for finding in check.findings)
 
 
-WITHIN_FAMILY_FAMILIES = frozenset({"imo-answerbench", "imo-proofbench", "physics-verified"})
+ROUND_TWO_TEMPLATE_SHARES = {
+    "ifbench": 0.16,
+    "pdbthink": 0.20,
+    "simpleqa-verified": 0.10,
+    "tb2": 0.20,
+    "ot-tblite": 0.20,
+}
+LEGACY_WITHIN_FAMILY = frozenset({"imo-answerbench", "imo-proofbench", "physics-verified"})
+WITHIN_FAMILY_FAMILIES = LEGACY_WITHIN_FAMILY | ROUND_TWO_TEMPLATE_SHARES.keys()
 
 
 def verify_export_entries(entries: list[dict], receipt: dict) -> None:

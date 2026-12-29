@@ -8,21 +8,32 @@ import json
 from base64 import b64decode
 from collections import Counter
 from hashlib import sha256
+from pathlib import PurePosixPath
 
-from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, task_text, write
-from p1_grader_probes import checked_controls, checked_judge_probes, judge_review_probes
-from p1_quality import VERIFYIT_MODES, WITHIN_FAMILY_FAMILIES, quality_profile
+from p1_closed_form import packet_closed_form_controls
+from p1_decon import CONTROL_COUNT, L1_RECEIPT, exact_review_dispositions, read, task_text, write
+from p1_grader_probes import checked_controls, checked_judge_probes, checked_workspace_probes, judge_review_probes
+from p1_quality import (
+    LEGACY_WITHIN_FAMILY,
+    ROUND_TWO_TEMPLATE_SHARES,
+    VERIFYIT_MODES,
+    WITHIN_FAMILY_FAMILIES,
+    quality_profile,
+)
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading_result import Outcome
-from taskcompendium.models import TaskSpec, VerifyitGrader, verifyit_spec
+from taskcompendium.models import GraderMachine, TaskSpec, VerifyitGrader, judge_spec, verifyit_spec
+from taskcompendium.runtime.resources import resource_bytes
 from taskforge.lowering import SCRIPT_JUSTIFICATION
-from taskforge.model.workpiece import WORKPIECE
+from taskforge.model.quality import QualityCheck, QualityProfile, QualityStatus
+from taskforge.model.workpiece import WORKPIECE, Workpiece
+from taskforge.stages.quality import canonical_reply
 from taskforge.stages.quality_contract import grader_contract_findings
 from taskforge.stages.quality_replay import JUDGE_RETRACTION
-from verifyit.spec import MODE_DESCRIPTORS, Mode, spec_from_table
+from verifyit.spec import MODE_DESCRIPTORS, Mode, WorkspaceStateSpec, spec_from_table
 
 RUBRIC_FIELDS = (
     "well_posed",
@@ -77,12 +88,24 @@ def checked_cohort(prefix: StoragePath):
     return seeds, flags, verdicts, l2, hashes
 
 
-def bound_controls(final_digest: str, controls: list[dict], judge_probes: list[dict] | None = None) -> dict:
+def bound_controls(
+    final_digest: str,
+    controls: list[dict],
+    judge_probes: list[dict] | None = None,
+    closed_form_probes: list[dict] | None = None,
+    workspace_probes: list[dict] | None = None,
+) -> dict:
     payload = [final_digest, controls]
     result = {"submission_sha256": final_digest, "digest_verified": True, "controls": controls}
     if judge_probes is not None:
         payload.append(judge_probes)
         result["judge_probes"] = judge_probes
+    if closed_form_probes is not None:
+        payload.append(closed_form_probes)
+        result["closed_form_probes"] = closed_form_probes
+    if workspace_probes is not None:
+        payload.append(workspace_probes)
+        result["workspace_probes"] = workspace_probes
     return {"sha256": sha256(encoded(payload)).hexdigest(), **result}
 
 
@@ -116,7 +139,7 @@ def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False)
             measured = {probe["probe"] for probe in probes or () if probe["status"] == Outcome.GRADED}
             if not {"blind_template", "judge_hedge", "judge_negation", JUDGE_RETRACTION} <= measured:
                 raise ValueError("A judge item lacks measured blind, hedge, negation or retraction controls")
-        expected = bound_controls(digest, receipt["controls"], probes)
+        expected = bound_controls(digest, receipt["controls"], probes, receipt.get("closed_form_probes"))
         if receipt != expected or control_digests.setdefault(receipt["sha256"], digest) != digest:
             raise ValueError("A control receipt is not bound to its task version")
         for field in ("solver_files", "verifier_files", "oracle_files", "reference_files"):
@@ -142,26 +165,72 @@ def reproducible_verifier(summary: dict, grader: VerifyitGrader) -> None:
         raise ValueError("A packet judge requires its VerifyIt judge rubric")
 
 
-def additional_cohorts(additional: list[StoragePath], family_cohorts: dict[str, StoragePath]):
+def workspace_replay_layout(task: TaskSpec, solver_files: dict) -> dict:
+    """Describe the exact worker staging and artifact transfer for an offline review."""
+    grader = task.grader
+    if not isinstance(grader, VerifyitGrader) or not isinstance(grader.placement, GraderMachine):
+        raise ValueError("A workspace review needs a fresh grader placement")
+    placement = grader.placement
+    spec = verifyit_spec(grader)
+    environment = task.environment_requirements
+    if not isinstance(spec, WorkspaceStateSpec) or not environment.working_directory:
+        raise ValueError("A workspace review needs an explicit worker directory")
+    if (
+        environment.environment_variables
+        or placement.environment.environment_variables
+        or any(command.env for command in placement.collect)
+    ):
+        raise ValueError("A workspace review cannot include environment variables")
+    resources = (*task.resources.all, *task.resources.worker)
+    staged = {}
+    for resource in resources:
+        name = scrub(resource.path)
+        content = solver_files.get(name)
+        if content is None or content == "[credential file omitted]":
+            raise ValueError("A workspace review is missing a staged solver input")
+        original = resource_bytes(resource)
+        retained = b64decode(content["data"], validate=True) if isinstance(content, dict) else content.encode()
+        if retained != original:
+            raise ValueError("A workspace input was changed during packet rendering")
+        staged[name] = {
+            "mounted_at": str(PurePosixPath("/") / resource.path),
+            "mode": resource.mode,
+            "sha256": sha256(original).hexdigest(),
+        }
+    if not placement.artifacts:
+        raise ValueError("A workspace review needs its artifact transfer")
+    return {
+        "worker_working_directory": environment.working_directory,
+        "worker_image": environment.docker_image,
+        "worker_setup": list(environment.setup_commands),
+        "staged_inputs": staged,
+        "grader_workspace": spec.workspace,
+        "collect": [command.model_dump(mode="json", exclude={"env"}) for command in placement.collect],
+        "artifacts": [artifact.model_dump(mode="json") for artifact in placement.artifacts],
+    }
+
+
+def additional_cohorts(
+    additional: list[StoragePath], family_cohorts: dict[str, StoragePath], *, round_two: bool = False
+):
     """Choose exact inputs where a reviewed slice is superseded by the full family."""
     if set(family_cohorts.values()) - set(additional):
         raise ValueError("An authoritative family cohort must be among the additional inputs")
+    screened_families = WITHIN_FAMILY_FAMILIES if round_two else LEGACY_WITHIN_FAMILY
     covered = set()
     for prefix in additional:
         rows = [
-            row
-            for row in read(prefix / "accepted-index.json")
-            if family_cohorts.get(row["family"], prefix) == prefix
+            row for row in read(prefix / "accepted-index.json") if family_cohorts.get(row["family"], prefix) == prefix
         ]
-        if any(row["family"] in WITHIN_FAMILY_FAMILIES for row in rows):
+        if any(row["family"] in screened_families for row in rows):
             seal = prefix / "within-family-receipt.json"
             if not seal.exists():
-                raise ValueError("Math and Physics candidates require a within-family overlap receipt")
+                raise ValueError("Selected candidates require a within-family overlap receipt")
             within = read(seal)
             rows = [
                 row
                 for row in rows
-                if row["family"] not in WITHIN_FAMILY_FAMILIES
+                if row["family"] not in screened_families
                 or within["retained"].get(row["workpiece"]) == row["final_digest"]
             ]
         covered.update(row["family"] for row in rows)
@@ -176,6 +245,8 @@ def selections(
     additional: list[StoragePath],
     replacement_families: frozenset[str],
     family_cohorts: dict[str, StoragePath],
+    *,
+    round_two: bool = False,
 ):
     physics = p1 / "physics-repair-v1/pre-release"
     physics_rows = [
@@ -202,7 +273,7 @@ def selections(
         if retained:
             selected.append((prefix, retained, cohort, len(retained)))
 
-    current = list(additional_cohorts(additional, family_cohorts))
+    current = list(additional_cohorts(additional, family_cohorts, round_two=round_two))
     covered = {row["family"] for _, rows, _, _ in current for row in rows}
     if replacement_families - covered:
         raise ValueError("Missing verified replacement cohorts")
@@ -210,26 +281,79 @@ def selections(
     return selected
 
 
+def checked_checklist_alignment(piece: Workpiece, final_digest: str) -> dict:
+    """Require an exact-version authoring review of every criterion in the visible task."""
+    submission = piece.submission
+    if submission is None or submission.digest != final_digest:
+        raise ValueError("Checklist alignment requires the exact final submission")
+    spec = judge_spec(submission.task.grader)
+    evidence = piece.evidence_for(submission)
+    quality = evidence.quality if evidence is not None else None
+    if (
+        spec is None
+        or not spec.criteria
+        or quality is None
+        or quality.profile is not QualityProfile.RESEARCH_CHECKLIST
+        or not any(
+            check.check is QualityCheck.SEMANTIC_CUES and check.status is QualityStatus.PASS for check in quality.checks
+        )
+    ):
+        raise ValueError("Research checklist is missing its passing prompt-alignment review")
+    return {"submission_sha256": final_digest, "reviewed_criteria": len(spec.criteria), "status": "pass"}
+
+
+def checked_template_coverage(rows: list[dict]) -> dict:
+    """Measure capability and template shares on the actual packet survivors."""
+    result = {}
+    for family, limit in ROUND_TWO_TEMPLATE_SHARES.items():
+        members = [row["capability_coverage"] for row in rows if row["family"] == family]
+        if not members:
+            continue
+        categories = Counter(member["category"] for member in members)
+        clusters = Counter(member["cluster"] for member in members)
+        largest = max(clusters.values()) / len(members)
+        if len(categories) < 2 or largest > limit:
+            raise ValueError(f"{family} capability or template coverage is insufficient: {categories}, {largest:.3f}")
+        result[family] = {
+            "categories": categories,
+            "largest_template_share": largest,
+            "maximum_template_share": limit,
+        }
+    return result
+
+
 def render(args):
     rows = []
     key = {}
     dispositions = Counter()
     holdout_exclusions = Counter()
+    review_exclusions = Counter()
+    withheld_digests, withheld_proposals = (
+        exact_review_dispositions(args.p1, args.review_dispositions) if args.version >= 5 else (set(), set())
+    )
     used_workpieces = set()
     full_evidence = args.version >= 4
     file_limit = None if full_evidence else FILE_LIMIT
     for prefix, entries, cohort, count in selections(
-        args.p1, args.additional, args.replacement_families, args.family_cohorts
+        args.p1, args.additional, args.replacement_families, args.family_cohorts, round_two=args.version >= 5
     ):
         if len(entries) != count:
             raise ValueError(f"Unexpected selected count for {cohort}")
         seeds, flags, verdicts, l2, hashes = checked_cohort(prefix)
+        templates = (
+            read(prefix / "within-family-receipt.json")["members"]
+            if args.version >= 5 and any(row["family"] in ROUND_TWO_TEMPLATE_SHARES for row in entries)
+            else {}
+        )
         for entry in entries:
             path = entry["workpiece"]
             if path in used_workpieces:
                 raise ValueError("Duplicate workpiece in selected versions")
             used_workpieces.add(path)
             family = entry["family"]
+            if entry["final_digest"] in withheld_digests or entry["proposal"] in withheld_proposals:
+                review_exclusions[family] += 1
+                continue
             holdout_verdict = verdicts[path]["verdict"]
             if full_evidence and holdout_verdict != "INDEPENDENT":
                 holdout_exclusions[family] += 1
@@ -249,6 +373,9 @@ def render(args):
                 raise ValueError("Holdout evidence is for a different task version")
             blinded_id = sha256(encoded(["p1-repair-review", path, entry["final_digest"]])).hexdigest()[:16]
             row, cut = review_entry(blinded_id, entry, args.pins, max_bytes=None if full_evidence else MAX_ENTRY_BYTES)
+            if args.version >= 5 and family in ROUND_TWO_TEMPLATE_SHARES:
+                member = templates[path]
+                row["capability_coverage"] = {"category": member["capability"], "cluster": member["cluster"]}
             if args.version >= 4:
                 grader = piece.submission.task.grader
                 if not isinstance(grader, VerifyitGrader) or grader.mode not in MODE_DESCRIPTORS:
@@ -266,6 +393,8 @@ def render(args):
                     value, file_cut = clip(text, limit)
                     row[field][name] = value
                     cut |= file_cut
+            if args.version >= 5 and family == "frontierscience-research":
+                row["checklist_alignment"] = checked_checklist_alignment(piece, entry["final_digest"])
             row["reference_basis"] = "recorded_oracle_or_grader_reference"
             if row["reference_answer"] is None:
                 row["reference_answer"], reference_cut = clip(scrub(reference.reply), file_limit)
@@ -288,7 +417,22 @@ def render(args):
                 judge_probes = checked_judge_probes(
                     read(args.judge_receipts / role / f"{digest}.json"), digest, role, expected_probes
                 )
-            row["control_receipt"] = bound_controls(entry["final_digest"], controls, judge_probes)
+            closed_form_probes = (
+                packet_closed_form_controls(task, row["grader_summary"], canonical_reply(task) or reference.reply)
+                if args.version >= 5 and task.grader.mode in {Mode.MATH, Mode.NUMERIC, Mode.MCQ}
+                else None
+            )
+            workspace_probes = None
+            if args.version >= 5 and task.grader.mode == Mode.WORKSPACE_STATE:
+                if args.workspace_receipts is None:
+                    raise ValueError("The packet requires measured workspace oracle and no-op receipts")
+                role, digest = entry["author_role"], entry["final_digest"]
+                workspace_probes = checked_workspace_probes(
+                    read(args.workspace_receipts / role / f"{digest}.json"), digest, role
+                )
+            row["control_receipt"] = bound_controls(
+                entry["final_digest"], controls, judge_probes, closed_form_probes, workspace_probes
+            )
             difficulty = piece.difficulty
             if not full_evidence and difficulty is None:
                 difficulty = piece.evidence[-1].difficulty
@@ -307,6 +451,8 @@ def render(args):
                 value, file_cut = clip(resource_contents(resource, include_binary=full_evidence), file_limit)
                 row["solver_files"][scrub(resource.path)] = value
                 cut |= file_cut
+            if args.version >= 5 and row["grader_summary"]["checker"] == Mode.WORKSPACE_STATE:
+                row["workspace_replay"] = workspace_replay_layout(task, row["solver_files"])
             row["evidence_truncated"] = cut
             row["holdout_receipt"] = {
                 "l1_flag": path in flags,
@@ -360,6 +506,8 @@ def render(args):
             "l1_flags": sum(row["holdout_receipt"]["l1_flag"] for row in rows),
             "l2": Counter(row["holdout_receipt"]["l2_verdict"] for row in rows),
             **({"holdout_exclusions_by_family": holdout_exclusions} if full_evidence else {}),
+            **({"review_exclusions_by_family": review_exclusions} if args.version >= 5 else {}),
+            **({"capability_coverage": checked_template_coverage(rows)} if args.version >= 5 else {}),
             **(
                 {
                     "binary_solver_files_by_family": {
@@ -392,11 +540,19 @@ def main():
     parser.add_argument("--additional", nargs="*", type=StoragePath, default=[])
     parser.add_argument("--replace-family", action="append", default=[])
     parser.add_argument("--judge-receipts", type=StoragePath)
+    parser.add_argument("--workspace-receipts", type=StoragePath)
+    parser.add_argument("--review-dispositions", type=StoragePath)
     parser.add_argument(
-        "--family-cohort", action="append", nargs=2, default=[], metavar=("FAMILY", "COHORT"),
+        "--family-cohort",
+        action="append",
+        nargs=2,
+        default=[],
+        metavar=("FAMILY", "COHORT"),
         help="Select this family only from the given additional screening cohort",
     )
     args = parser.parse_args()
+    if args.version >= 5 and args.review_dispositions is None:
+        parser.error("V5 and later require exact V4 reviewer dispositions")
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)
     args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}

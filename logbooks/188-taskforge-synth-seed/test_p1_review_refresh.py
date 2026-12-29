@@ -2,22 +2,27 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from base64 import b64decode
+from dataclasses import replace
 from hashlib import sha256
 
 import pytest
+from p1_closed_form import packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened, read, write
 from p1_driver import groups
 from p1_grader_audit import seal
-from p1_grader_probes import checked_judge_probes, judge_review_probes
+from p1_grader_probes import checked_judge_probes, checked_workspace_probes, judge_review_probes
 from p1_quality import choice_verifier
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
 from p1_review_bundle_v2 import resource_contents, resource_maps
 from p1_review_refresh import (
     additional_cohorts,
     bound_controls,
+    checked_checklist_alignment,
     checked_cohort,
+    checked_template_coverage,
     reproducible_verifier,
     verify_presentation,
+    workspace_replay_layout,
 )
 from p1_seed_l1 import screened_hashes
 from p1_seed_tiers import source_tier
@@ -27,6 +32,8 @@ from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import GradeResult, Outcome
 from taskcompendium.models import (
     AnswerType,
+    ArtifactKind,
+    Boxed,
     ConversationInput,
     EnvironmentRequirements,
     GraderMachine,
@@ -35,16 +42,67 @@ from taskcompendium.models import (
     Source,
     TaskSpec,
     TextMessage,
+    VerifierArtifact,
 )
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
-from taskforge.model.quality import QualityProfile
+from taskforge.model.quality import QualityCheck, QualityProfile, QualityResult, QualityStatus, TaskQuality
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Workpiece
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
 from verifyit.modes.grade_mcq import grade_mcq_candidate
-from verifyit.spec import JudgeSpec, MathSpec, StdioSpec, spec_from_table
+from verifyit.spec import RUBRIC_CHECKLIST, JudgeSpec, MathSpec, McqSpec, StdioSpec, WorkspaceStateSpec, spec_from_table
+
+
+def test_research_packet_requires_current_complete_checklist_review() -> None:
+    task = TaskSpec(
+        id="evaporation",
+        source=Source(dataset="fixture", revision="v1", row="evaporation", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="Explain the temperature drop."),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(
+            JudgeSpec(rubric=RUBRIC_CHECKLIST, criteria=("Explains cooling by evaporation.",))
+        ).grader,
+    )
+    submission = Submission(task, (), "")
+    passed = TaskQuality(
+        (QualityResult(QualityCheck.SEMANTIC_CUES, QualityStatus.PASS),),
+        profile=QualityProfile.RESEARCH_CHECKLIST,
+    )
+    evidence = ValidationResult(submission.digest, (), (), (), quality=passed)
+    piece = Workpiece("evaporation", Repaired(submission), submission=submission, evidence=(evidence,))
+    assert checked_checklist_alignment(piece, submission.digest) == {
+        "submission_sha256": submission.digest,
+        "reviewed_criteria": 1,
+        "status": "pass",
+    }
+    old = replace(evidence, task_digest="old-version")
+    with pytest.raises(ValueError, match="missing its passing prompt-alignment review"):
+        checked_checklist_alignment(replace(piece, evidence=(old,)), submission.digest)
+    legacy = replace(evidence, quality=replace(passed, profile=QualityProfile.DEFAULT))
+    with pytest.raises(ValueError, match="missing its passing prompt-alignment review"):
+        checked_checklist_alignment(replace(piece, evidence=(legacy,)), submission.digest)
+
+
+def test_packet_rejects_a_collapsed_template_after_review_drops() -> None:
+    rows = [
+        {"family": "simpleqa-verified", "capability_coverage": {"category": "history", "cluster": "repeated"}},
+        *[
+            {
+                "family": "simpleqa-verified",
+                "capability_coverage": {"category": "geography", "cluster": f"other-{index}"},
+            }
+            for index in range(10)
+        ],
+    ]
+    coverage = checked_template_coverage(rows)["simpleqa-verified"]
+    assert coverage["categories"] == {"history": 1, "geography": 10}
+    rows[1]["capability_coverage"]["cluster"] = "repeated"
+    with pytest.raises(ValueError, match="template coverage is insufficient"):
+        checked_template_coverage(rows)
 
 
 def packet_row(digest: str) -> dict:
@@ -382,15 +440,13 @@ def test_packet_rejects_judge_controls_with_invalid_rewards(probe: GraderProbe, 
     receipt = {
         "submission_sha256": "first",
         "author_role": "deepseek",
-        "probes": [
-            {
-                "probe": probe.name,
-                "expected": probe.expectation.value,
-                "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
-                "status": "graded",
-                "reward": reward,
-            }
-        ],
+        "probes": [{
+            "probe": probe.name,
+            "expected": probe.expectation.value,
+            "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+            "status": "graded",
+            "reward": reward,
+        }],
     }
     with pytest.raises(ValueError, match=error):
         checked_judge_probes(receipt, "first", "deepseek", (probe,))
@@ -473,3 +529,79 @@ def test_authoritative_family_replaces_a_partial_slice_without_dropping_neighbor
     assert [(prefix, rows) for prefix, rows, _, _ in partitions] == [(early, [physics]), (complete, [math, new_math])]
     with pytest.raises(ValueError, match="no selected tasks"):
         list(additional_cohorts([early, complete], {"physics-verified": complete}))
+
+
+def test_boxed_packet_controls_replay_through_the_actual_submission_format() -> None:
+    task = TaskSpec(
+        id="option-test",
+        source=Source(dataset="fixture", revision="v1", row="1", importer_revision="v1"),
+        context=ConversationInput(
+            events=(TextMessage(role="user", content="Which option is correct? Put the answer in \\boxed{}."),)
+        ),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=Boxed(),
+        grader=verifyit_package(McqSpec("C", require_single_answer=True)).grader,
+    )
+    summary = {}
+    reproducible_verifier(summary, task.grader)
+    observed = packet_closed_form_controls(task, summary, r"\boxed{C}")
+    assert observed is not None
+    rewards = {row["probe"]: row["reward"] for row in observed}
+    assert rewards["canonical_reply"] == rewards["prompt_format_reply"] == 1
+    assert rewards["boxed_pair_wrong_first"] == rewards["answer_lines_wrong_first"] == 0
+    assert rewards["boxed_pair_right_first"] == rewards["answer_lines_right_first"] == 0
+    assert all(record["answer_format"] == "boxed" for record in observed)
+    assert bound_controls("verified", [], closed_form_probes=observed)["closed_form_probes"] == observed
+
+
+def test_workspace_packet_checks_fresh_oracle_and_noop_on_the_same_digest() -> None:
+    receipt = {
+        "submission_sha256": "current",
+        "author_role": "deepseek",
+        "probes": [
+            {"probe": "workspace_oracle", "status": "graded", "verifier_fresh": True, "reward": 1.0},
+            {"probe": "workspace_noop", "status": "graded", "verifier_fresh": True, "reward": 0.0},
+        ],
+    }
+    probes = checked_workspace_probes(receipt, "current", "deepseek")
+    assert bound_controls("current", [], workspace_probes=probes)["workspace_probes"] == probes
+    with pytest.raises(ValueError, match="exact submitted task"):
+        checked_workspace_probes(receipt, "superseded", "deepseek")
+    receipt["probes"][1]["reward"] = 1.0
+    with pytest.raises(ValueError, match="missed expected reward"):
+        checked_workspace_probes(receipt, "current", "deepseek")
+
+
+def test_workspace_packet_keeps_the_mount_and_complete_artifact_transfer() -> None:
+    package = verifyit_package(
+        WorkspaceStateSpec(workspace="/workspace/results"),
+        placement=GraderMachine(
+            environment=EnvironmentRequirements(
+                docker_image=GRADER_BASE_IMAGE,
+                command_semantics=CommandSemantics.LINUX_PROCESS,
+                working_directory="/workspace/results",
+            ),
+            artifacts=(VerifierArtifact(source="/app", target="/workspace/results", kind=ArtifactKind.DIRECTORY),),
+        ),
+    )
+    task = TaskSpec(
+        id="workspace-item",
+        answer_format=PlainText(),
+        source=Source(dataset="fixture", revision="v1", row="1", importer_revision="v1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="Repair the file at /app/data.txt."),)),
+        environment_requirements=EnvironmentRequirements(working_directory="/app"),
+        answer_type=AnswerType.WORKSPACE_STATE,
+        grader=package.grader,
+        resources=ResourceGroups(worker=(inline_resource("app/data.txt", b"initial contents"),)),
+    )
+    layout = workspace_replay_layout(task, {"app/data.txt": "initial contents"})
+    assert layout["worker_working_directory"] == "/app"
+    assert layout["grader_workspace"] == "/workspace/results"
+    assert layout["artifacts"] == [
+        {"source": "/app", "target": "/workspace/results", "kind": "directory", "exclude": [], "missing": "error"}
+    ]
+    assert layout["collect"] == []
+    assert layout["staged_inputs"]["app/data.txt"]["mounted_at"] == "/app/data.txt"
+    with pytest.raises(ValueError, match="missing a staged"):
+        workspace_replay_layout(task, {})

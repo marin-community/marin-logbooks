@@ -9,6 +9,7 @@ from p1_seed_tiers import source_tier
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
+from taskforge.stages.quality_contract import IFBENCH_NAMESPACES
 
 AUTHOR_REQUESTS = {
     "imo-answerbench": (
@@ -34,7 +35,9 @@ AUTHOR_REQUESTS = {
     ),
     "ifbench": (
         "Use the attached source procedure for a realistic deliverable combining several interacting "
-        "constraints. Keep the requested response content open and score each observable constraint independently."
+        "constraints. Include a registered VerifyIt constraint in the assigned IFBench namespace recorded in "
+        "the private seed. Ordinary length, punctuation and keyword checks may supplement it. Require the "
+        "specified outcome independently and test a failure that changes only the assigned constraint."
     ),
     "livecodebench": (
         "Use the attached real algorithmic task or upstream problem as seed evidence. Change the specification "
@@ -45,13 +48,16 @@ AUTHOR_REQUESTS = {
 
 
 def records(rows, family):
-    for row in rows:
+    for index, row in enumerate(rows):
         record = {**authoring_record(row), "source_prompt": row["text"]}
         if family in {"imo-answerbench", "imo-proofbench"}:
             tier = source_tier(row["source"])
             if tier is None or tier != row["source_tier"]:
                 raise ValueError("Math repair seed lacks an eligible, pinned source tier")
             record["source_tier"] = tier
+        if family == "ifbench":
+            capability = IFBENCH_NAMESPACES[index % len(IFBENCH_NAMESPACES)]
+            record.update(capability_category=capability, constraint_namespace=capability)
         yield record
 
 

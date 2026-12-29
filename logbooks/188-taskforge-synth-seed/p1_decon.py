@@ -469,6 +469,20 @@ def project_screened(
     )
 
 
+def exact_review_dispositions(p1: StoragePath, path: StoragePath) -> tuple[set[str], set[str]]:
+    """Drop exact reviewer-disposed tasks and verifier-only versions of the same proposal."""
+    document = read(path)
+    prior = read(p1 / "human-audit/review-bundle-v4-receipt.json")
+    if document["packet_sha256"] != prior["sha256"]:
+        raise ValueError("Reviewer dispositions must cover the published V4 packet")
+    withheld = document["withheld"]
+    digests = {row["final_digest"] for row in withheld}
+    proposals = {row["proposal"] for row in withheld}
+    if not withheld or len(digests) != len(withheld) or len(proposals) != len(withheld):
+        raise ValueError("Reviewer dispositions must identify distinct workpieces")
+    return digests, proposals
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("prepare", "l1", "merge-l1", "judge", "project"))

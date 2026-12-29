@@ -28,8 +28,11 @@ SPECS = {
     ),
     "frontierscience-olympiad": (
         "Write a competition-level calculation that requires a derivation or nontrivial combination of constraints. "
-        "Specify the final answer's precision, representation and units. The private worked solution and positive "
-        "check must use that exact answer format. Test the grader on a wrong value and a malformed reply."
+        "State the reporting unit and precision in the question. Ask for the number in that unit with no unit "
+        "suffix, currency sign or percent sign. For percentages, ask for the value on the 0–100 scale. "
+        "The VerifyIt expected value, canonical reply and positive control must use the same bare number. "
+        "Use an exact unit-free constant for MathSpec and replay both the boxed and final-line forms. "
+        "Test the grader on a wrong value and a malformed reply."
     ),
     "supergpqa-2500": (
         "Write a graduate-level question in the discipline named in the evidence packet. Require an inference "

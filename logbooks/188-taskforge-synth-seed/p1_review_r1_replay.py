@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Migrate private V3 workpieces to shared VerifyIt grading and replay their controls."""
+"""Migrate private workpieces to shared VerifyIt grading and replay their controls."""
 
 import argparse
 import ast
@@ -16,7 +16,8 @@ from tempfile import TemporaryDirectory
 
 from families import ADVERSARY_BYPASS_FAMILIES
 from p0_driver import drive, setup_pi
-from p1_decon import read, write
+from p1_closed_form import CLOSED_FORMS, packet_closed_form_controls
+from p1_decon import exact_review_dispositions, read, write
 from p1_quality import VERIFYIT_MODES, choice_verifier, quality_profile, require_judge_commitment
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
@@ -36,7 +37,7 @@ from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
 from taskforge.model.controls import CONTROLS, ControlKind
 from taskforge.model.workpiece import WORKPIECE, Submission
 from taskforge.report import quality_report
-from taskforge.stages.quality import canonical_reply, reply_fields, visible_checks, visible_text
+from taskforge.stages.quality import canonical_reply, visible_checks, visible_text
 from taskforge.stages.quality_contract import canonical_proof_spec, grader_contract_findings, uses_script
 from taskforge.stages.quality_replay import scalar_reply
 from verifyit.candidate import grade_candidate
@@ -71,16 +72,14 @@ def inventory(key: StoragePath, output: StoragePath) -> None:
                 else:
                     kinds.extend(sorted({node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}))
             resources[resource.path] = kinds
-        legacy[row["family"]].append(
-            {
-                "id": identifier,
-                "wrapper": task.grader.kind,
-                "grader_placement": task.grader.placement.kind if task.grader.placement is not None else "host",
-                "worker_image": task.environment_requirements.docker_image,
-                "verifier_files": resources,
-                "reference_available": bool(canonical_reply(task)),
-            }
-        )
+        legacy[row["family"]].append({
+            "id": identifier,
+            "wrapper": task.grader.kind,
+            "grader_placement": task.grader.placement.kind if task.grader.placement is not None else "host",
+            "worker_image": task.environment_requirements.docker_image,
+            "verifier_files": resources,
+            "reference_available": bool(canonical_reply(task)),
+        })
     write(output / "v3-grader-inventory.json", {"modes": modes, "legacy": legacy})
     print("P1_V3_VERIFYIT_INVENTORY", json.dumps(modes, sort_keys=True), flush=True)
     for family in sorted(set(legacy) - {*MATH, "physics-verified"}):
@@ -204,6 +203,19 @@ def probe_math(key: StoragePath, output: StoragePath) -> None:
     print("P1_V3_STRICT_MATH_PROBES", cases, json.dumps(outcomes, sort_keys=True), flush=True)
 
 
+def migrate_closed_form(task: TaskSpec) -> TaskSpec:
+    """Set one strict final-answer policy without changing the prompt or grader placement."""
+    grader = task.grader
+    if not isinstance(grader, VerifyitGrader) or not isinstance(spec := verifyit_spec(grader), CLOSED_FORMS):
+        raise ValueError("Closed-form migration requires VerifyIt math, numeric or MCQ")
+    strict = (
+        replace(spec, reject_conflicting_boxes=True)
+        if isinstance(spec, MathSpec)
+        else replace(spec, require_single_answer=True)
+    )
+    return task.model_copy(update={"grader": verifyit_package(strict, placement=grader.placement).grader})
+
+
 def prepare(
     key: StoragePath,
     output: StoragePath,
@@ -212,6 +224,8 @@ def prepare(
     *,
     commitment_only: bool = False,
     script_only: bool = False,
+    closed_form_only: bool = False,
+    dispositions: tuple[set[str], set[str]] | None = None,
 ) -> dict:
     cohorts = defaultdict(list)
     counts = Counter()
@@ -226,13 +240,26 @@ def prepare(
         family = row["family"]
         if family not in families:
             continue
+        if dispositions is not None and (row["final_digest"] in dispositions[0] or row["proposal"] in dispositions[1]):
+            counts[family, "review_drop"] += 1
+            continue
         piece = WORKPIECE.validate_json(StoragePath(row["workpiece"]).read_bytes())
         submission = piece.submission
         if submission is None or submission.digest != row["final_digest"]:
             raise ValueError("The V3 validation index changed")
         task = submission.task
         is_judge = isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE
-        if (commitment_only and not is_judge) or (script_only and not uses_script(task)):
+        if (
+            (commitment_only and not is_judge)
+            or (script_only and not uses_script(task))
+            or (
+                closed_form_only
+                and (
+                    not isinstance(task.grader, VerifyitGrader)
+                    or not isinstance(verifyit_spec(task.grader), CLOSED_FORMS)
+                )
+            )
+        ):
             unchanged.append(row)
             counts[family, "unmodified"] += 1
             continue
@@ -245,7 +272,22 @@ def prepare(
         baseline[family].update(
             finding.rule for finding in grader_contract_findings(task, profile, enforce_scripts=True)
         )
-        task, state = migrate(submission, family)
+        if closed_form_only:
+            task, state = migrate_closed_form(task), "migrated"
+            if findings := grader_contract_findings(task, profile, verifyit_modes=VERIFYIT_MODES[family]):
+                baseline[family].update(finding.rule for finding in findings)
+                counts[family, "author_repair"] += 1
+                continue
+            assert isinstance(task.grader, VerifyitGrader)
+            summary = {"checker": task.grader.mode, "settings": task.grader.parameters}
+            try:
+                packet_closed_form_controls(task, summary, private_reference(submission))
+            except ValueError as error:
+                baseline[family][str(error)] += 1
+                counts[family, "author_repair"] += 1
+                continue
+        else:
+            task, state = migrate(submission, family)
         source = output / "replay-inputs" / family
         task_path = source / (identifier + TASK_SUFFIX)
         task_path.write_text(task.model_dump_json())
@@ -259,6 +301,7 @@ def prepare(
             "workpiece": row["workpiece"],
             "final_digest": row["final_digest"],
             "original_mode": submission.task.grader.kind,
+            "proposal": row.get("proposal"),
         }
 
     if not cohorts:
@@ -268,7 +311,7 @@ def prepare(
         "graders_by_family": {f"{family}/{state}": n for (family, state), n in counts.items()},
     }
     write(output / "reexport-receipt.json", {**receipt, "sources": sources})
-    if commitment_only or script_only:
+    if commitment_only or script_only or closed_form_only:
         write(output / "unmodified-index.json", unchanged)
     print("P1_R1_VERIFYIT_MIGRATION", receipt, flush=True)
     return cohorts
@@ -287,8 +330,14 @@ def main() -> None:
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--commitment-only", action="store_true", help="Replay only JudgeSpecs in an accepted index")
     scope.add_argument("--script-only", action="store_true", help="Migrate only script graders in an accepted index")
+
+    scope.add_argument("--closed-form-only", action="store_true", help="Replay strict closed-form modes")
+    parser.add_argument("--review-dispositions", type=StoragePath)
+    parser.add_argument("--chat-concurrency", type=int, default=2)
     parser.add_argument("--wave", default="r1-verifyit-replay-v1")
     args = parser.parse_args()
+    if args.chat_concurrency < 1:
+        parser.error("Chat concurrency must be positive")
     if args.probe_math:
         probe_math(args.key, args.output)
         return
@@ -296,7 +345,7 @@ def main() -> None:
         inventory(args.key, args.output)
         return
     allowed = AGENTIC if args.phase == "agentic" else REPLAY_FAMILIES - AGENTIC
-    if (args.commitment_only or args.script_only) and args.phase == "chat":
+    if (args.commitment_only or args.script_only or args.closed_form_only) and args.phase == "chat":
         allowed = frozenset(VERIFYIT_MODES) - AGENTIC
         if not args.families:
             parser.error("Select the families in the accepted replay index")
@@ -310,6 +359,10 @@ def main() -> None:
         args.phase,
         commitment_only=args.commitment_only,
         script_only=args.script_only,
+        closed_form_only=args.closed_form_only,
+        dispositions=(
+            exact_review_dispositions(args.root / "p1", args.review_dispositions) if args.review_dispositions else None
+        ),
     )
     if args.prepare_only:
         return
@@ -330,7 +383,7 @@ def main() -> None:
                 False,
                 stage="p1",
                 wave=args.wave,
-                chat_concurrency=2,
+                chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True,
             )

@@ -27,6 +27,23 @@ OUTPUT = ROOT / "p1/agentic-seeds-v1"
 W0 = ROOT / "w0/writer-p9-v6"
 READY = ("tb2", "ot-tblite")
 TARGET = 50
+CAPABILITY_BRIEFS = {
+    "tb2": {
+        "builds": "Build and validate a small local package from checked-in sources.",
+        "toolchains": "Work across a compiler, language runtime or build configuration using offline inputs.",
+        "systems": "Diagnose process configuration or transform state using standard shell tools.",
+        "data": "Build a reproducible local data transformation with explicit edge cases.",
+        "machine_learning": "Inspect or transform small supplied model or experiment artifacts without training.",
+        "games": "Implement or analyze an original deterministic board or logic game.",
+        "defensive_configuration": "Audit or correct an offline configuration against explicit defensive rules.",
+    },
+    "ot-tblite": {
+        "file_transforms": "Read realistic input files and generate precisely specified derived artifacts.",
+        "shell_workflow": "Compose available system commands to complete a repeatable local workflow.",
+        "application_setup": "Prepare a local application configuration and check a deterministic output.",
+        "data_checks": "Find and resolve discrepancies in a small realistic structured input.",
+    },
+}
 
 
 def read(path):
@@ -96,10 +113,11 @@ def qualified_proposals(name: str, manifest: StoragePath, output: StoragePath) -
     if len(rows) < TARGET or not environments:
         raise ValueError("The wave requires 50 qualified seeds and an Available execution environment")
     selected = []
-    for rank, row in enumerate(rows[:TARGET], 701):
+    capabilities = CAPABILITY_BRIEFS[name]
+    for rank, (row, capability) in enumerate(zip(rows[:TARGET], itertools.cycle(capabilities)), 701):
         environment = environments[(rank - 701) % len(environments)]
         item = proposal(family, rank, environment, repair=False)
-        record = authoring_record(row)
+        record = {**authoring_record(row), "capability_category": capability}
         header = replace(
             item.header,
             source=replace(item.header.source, ref=row["source_url"], hash=digest(record)),
@@ -109,6 +127,9 @@ def qualified_proposals(name: str, manifest: StoragePath, output: StoragePath) -
         instructions = (
             "Use the task pattern in /seed/evidence.json to design an independent offline task. "
             "The approved image is declared separately in /seed/env.json. "
+            f"The required capability is {capability}. {capabilities[capability]} "
+            "Use the assigned capability as the central workflow and write its name in the capability_category "
+            "task label. Change the setting if the reference pattern does not support the required capability. "
             "Keep the workspace objective, worked oracle and independent controls. " + verifier_instructions(name)
         )
         document = render(replace(item, header=header, body=item.body + "\n\n" + instructions))
@@ -119,14 +140,13 @@ def qualified_proposals(name: str, manifest: StoragePath, output: StoragePath) -
         path.write_text(document)
         (evidence / "env.json").write_text(json.dumps(environment, sort_keys=True))
         (evidence / "evidence.json").write_text(json.dumps(record, sort_keys=True))
-        selected.append(
-            {
-                "rank": rank,
-                "proposal": str(path),
-                "seed_id": row["seed_id"],
-                "seed_qualification": row["seed_qualification"],
-            }
-        )
+        selected.append({
+            "rank": rank,
+            "proposal": str(path),
+            "seed_id": row["seed_id"],
+            "capability_category": capability,
+            "seed_qualification": row["seed_qualification"],
+        })
     (root / "sample.json").write_text(json.dumps({"sample": selected}))
     print("P1_AGENTIC_QUALIFIED", name, len(selected), len(environments), flush=True)
 
