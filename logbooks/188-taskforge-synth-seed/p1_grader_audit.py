@@ -17,6 +17,7 @@ from p1_grader_probes import (
     UnexpectedProbeReward,
     checked_controls,
     checked_judge_probes,
+    checked_workspace_probes,
     judge_review_probes,
 )
 from p1_quality import quality_profile
@@ -96,24 +97,41 @@ def judge_entry(entry):
     return piece, judge_review_probes(task, reference.reply, quality_profile(entry["family"]))
 
 
-def seal(entries, receipts: StoragePath, destination: StoragePath) -> None:
-    """Index only workpieces with complete passing offline JudgeSpec controls."""
+def workspace_entry(entry):
+    piece = current_workpiece(entry)
+    grader = piece.submission.task.grader
+    if not isinstance(grader, VerifyitGrader) or grader.mode != Mode.WORKSPACE_STATE:
+        raise ValueError("Workspace audit requires a workspace_state accepted index")
+    return piece
+
+
+def seal(entries, receipts: StoragePath, destination: StoragePath, *, workspace: bool = False) -> None:
+    """Index exact versions with passing measured judge or workspace controls."""
     retained, withheld = [], []
     for entry in entries:
-        _, probes = judge_entry(entry)
-        if probes:
+        if workspace:
+            workspace_entry(entry)
+            probes = ()
+        else:
+            _, probes = judge_entry(entry)
+        if workspace or probes:
             role, digest = entry["author_role"], entry["final_digest"]
+            receipt = read(receipts / role / f"{digest}.json")
             try:
-                checked_judge_probes(read(receipts / role / f"{digest}.json"), digest, role, probes)
+                if workspace:
+                    checked_workspace_probes(receipt, digest, role)
+                else:
+                    checked_judge_probes(receipt, digest, role, probes)
             except UnexpectedProbeReward as error:
                 withheld.append({**entry, "probe": error.probe, "reward": error.reward})
                 continue
         retained.append(entry)
     if len({entry["proposal"] for entry in retained}) != len(retained):
-        raise ValueError("The screened judge index has duplicate proposals")
+        raise ValueError("The screened verifier index has duplicate proposals")
+    kind = "workspace" if workspace else "judge"
     files = {
         destination: retained,
-        destination.parent / "judge-control-screen.json": {
+        destination.parent / f"{kind}-control-screen.json": {
             "submitted": len(entries),
             "retained": dict(Counter(entry["family"] for entry in retained)),
             "withheld": withheld,
@@ -121,10 +139,10 @@ def seal(entries, receipts: StoragePath, destination: StoragePath) -> None:
     }
     for file, contents in files.items():
         if file.exists() and read(file) != contents:
-            raise ValueError("The screened judge index is immutable")
+            raise ValueError("The screened verifier index is immutable")
     for file, contents in files.items():
         write(file, contents)
-    print("P1_JUDGE_CONTROL_SCREEN", len(entries), len(retained), len(withheld), flush=True)
+    print(f"P1_{kind.upper()}_CONTROL_SCREEN", len(entries), len(retained), len(withheld), flush=True)
 
 
 async def audit(args, entries):
@@ -134,10 +152,7 @@ async def audit(args, entries):
     selected = {"deepseek": [], "mistral": []}
     for entry in entries:
         if args.workspace:
-            piece, probes = current_workpiece(entry), ()
-            grader = piece.submission.task.grader
-            if not isinstance(grader, VerifyitGrader) or grader.mode != Mode.WORKSPACE_STATE:
-                raise ValueError("Workspace audit requires a workspace_state accepted index")
+            piece, probes = workspace_entry(entry), ()
         else:
             piece, probes = judge_entry(entry)
             if not probes:
@@ -189,11 +204,9 @@ def main():
     if not entries or len(entries) != len({entry["workpiece"] for entry in entries}):
         raise ValueError("The judge audit requires a nonempty, distinct accepted workpiece list")
     if args.seal_index is not None:
-        if args.workspace:
-            parser.error("Pass the workspace receipts directly to the packet builder")
         if get_job_info() is None:
-            raise RuntimeError("Judge control index sealing requires in-region Iris")
-        seal(entries, args.output, args.seal_index)
+            raise RuntimeError("Verifier control index sealing requires in-region Iris")
+        seal(entries, args.output, args.seal_index, workspace=args.workspace)
     else:
         asyncio.run(audit(args, entries))
 

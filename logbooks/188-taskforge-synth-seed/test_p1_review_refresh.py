@@ -658,7 +658,7 @@ def test_workspace_packet_checks_fresh_oracle_and_noop_on_the_same_digest() -> N
         checked_workspace_probes(receipt, "current", "deepseek")
 
 
-def test_workspace_packet_keeps_the_mount_and_complete_artifact_transfer() -> None:
+def workspace_packet_task() -> TaskSpec:
     package = verifyit_package(
         WorkspaceStateSpec(workspace="/workspace/results"),
         placement=GraderMachine(
@@ -670,7 +670,7 @@ def test_workspace_packet_keeps_the_mount_and_complete_artifact_transfer() -> No
             artifacts=(VerifierArtifact(source="/app", target="/workspace/results", kind=ArtifactKind.DIRECTORY),),
         ),
     )
-    task = TaskSpec(
+    return TaskSpec(
         id="workspace-item",
         answer_format=PlainText(),
         source=Source(dataset="fixture", revision="v1", row="1", importer_revision="v1"),
@@ -680,6 +680,10 @@ def test_workspace_packet_keeps_the_mount_and_complete_artifact_transfer() -> No
         grader=package.grader,
         resources=ResourceGroups(worker=(inline_resource("app/data.txt", b"initial contents"),)),
     )
+
+
+def test_workspace_packet_keeps_the_mount_and_complete_artifact_transfer() -> None:
+    task = workspace_packet_task()
     layout = workspace_replay_layout(task, {"app/data.txt": "initial contents"})
     assert layout["worker_working_directory"] == "/app"
     assert layout["grader_workspace"] == "/workspace/results"
@@ -690,3 +694,41 @@ def test_workspace_packet_keeps_the_mount_and_complete_artifact_transfer() -> No
     assert layout["staged_inputs"]["app/data.txt"]["mounted_at"] == "/app/data.txt"
     with pytest.raises(ValueError, match="missing a staged"):
         workspace_replay_layout(task, {})
+
+
+def test_workspace_control_seal_withholds_noop_credit(tmp_path) -> None:
+    root = StoragePath(str(tmp_path))
+    controls = root / "controls"
+    index = root / "final" / "accepted-index.json"
+    entries = []
+    for name, noop_reward in (("passing", 0.0), ("noop-credit", 1.0)):
+        task = workspace_packet_task().model_copy(update={"id": name})
+        submission = Submission(task, (), "")
+        workpiece = Workpiece(name, Repaired(submission), submission=submission)
+        path = root / f"{name}.json"
+        path.write_bytes(WORKPIECE.dump_json(workpiece))
+        entry = {
+            "workpiece": str(path),
+            "proposal": f"tb2/{name}.proposal.json",
+            "final_digest": submission.digest,
+            "author_role": "deepseek",
+            "family": "tb2",
+        }
+        entries.append(entry)
+        write(
+            controls / "deepseek" / f"{submission.digest}.json",
+            {
+                "submission_sha256": submission.digest,
+                "author_role": "deepseek",
+                "probes": [
+                    {"probe": "workspace_oracle", "status": "graded", "verifier_fresh": True, "reward": 1.0},
+                    {"probe": "workspace_noop", "status": "graded", "verifier_fresh": True, "reward": noop_reward},
+                ],
+            },
+        )
+
+    seal(entries, controls, index, workspace=True)
+
+    assert read(index) == [entries[0]]
+    withheld = read(index.parent / "workspace-control-screen.json")["withheld"]
+    assert withheld == [{**entries[1], "probe": "workspace_noop", "reward": 1.0}]
