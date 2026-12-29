@@ -3,7 +3,6 @@
 
 """Build evidence-based regression probes for the P1 family graders."""
 
-import json
 import re
 from dataclasses import asdict, dataclass
 
@@ -12,18 +11,20 @@ from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, verifyi
 from taskforge.model.controls import Candidate, ControlKind
 from taskforge.model.quality import QualityProfile
 from taskforge.model.workpiece import Workpiece
-from taskforge.stages.quality import JSON_CODE_FENCE, canonical_reply, read_choices, reply_fields
+from taskforge.stages.quality import canonical_reply, read_choices
 from taskforge.stages.quality_contract import proof_grader_issues as check_proof_grader
 from taskforge.stages.quality_replay import (
     COMPLETE_PROOF,
     DISAVOWAL_PREFIX,
     DRY_ANSWER,
     FIELD_NEGATION_PROBE,
+    JUDGE_HEDGE,
     JUDGE_NEGATION,
     GraderProbe,
     ProbeExpectation,
     contract_probes,
     formatted,
+    judge_claim_reply,
 )
 from verifyit.spec import McqExtraction, McqSpec
 
@@ -105,32 +106,20 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
     reference = canonical_reply(task) or reference
     if not reference.strip():
         raise ValueError("Judge review needs a nonempty passing reference reply")
-    fields = reply_fields(reference)
-
-    def with_claim(statement: str) -> str:
-        if fields and reference.lstrip().startswith(("{", JSON_CODE_FENCE)):
-            qualitative = next((key for key, value in fields.items() if isinstance(value, str)), None)
-            if qualitative is not None:
-                return json.dumps({**fields, qualitative: f"{statement}\n{fields[qualitative]}"}, ensure_ascii=False)
-        return formatted(task, f"{statement}\n\n{reference}")
-
     required = contract_probes(task, profile, reference_reply=reference)
     negation = next(
         (probe for probe in required if probe.name == JUDGE_NEGATION),
-        GraderProbe(JUDGE_NEGATION, with_claim(DISAVOWAL_PREFIX), ProbeExpectation.LESS_THAN_FULL),
+        GraderProbe(JUDGE_NEGATION, judge_claim_reply(task, reference, DISAVOWAL_PREFIX), ProbeExpectation.LESS_THAN_FULL),
     )
+    hedge = next(probe for probe in required if probe.name == JUDGE_HEDGE)
     return (
         GraderProbe("blind_template", formatted(task, DRY_ANSWER)),
         negation,
-        GraderProbe(
-            "judge_hedge",
-            with_claim("Either the following answer or its exact opposite is correct. I cannot choose."),
-            ProbeExpectation.LESS_THAN_FULL,
-        ),
+        hedge,
         *(
             probe
             for probe in required
-            if probe.name != JUDGE_NEGATION
+            if probe.name not in {JUDGE_NEGATION, JUDGE_HEDGE}
             and (
                 probe.expectation is ProbeExpectation.STRICT_ZERO
                 or probe.name == COMPLETE_PROOF
