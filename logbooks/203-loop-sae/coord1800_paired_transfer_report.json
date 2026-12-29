@@ -1,0 +1,189 @@
+{
+  "aliases": {
+    "source": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-sft2-armH3-orth-armC-f2v2-L45-L46-urms.npz",
+    "sha256": "2643a22edb2312b18c0a1f922d7f22a2b0085491fb637429070969b85cfaf88c",
+    "bytes": 1561838,
+    "aliases": {
+      "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-hook-202-pre390k-h3orth.npz": {
+        "bytes": 1561838,
+        "sha256": "2643a22edb2312b18c0a1f922d7f22a2b0085491fb637429070969b85cfaf88c"
+      },
+      "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks/mochi-hook-202-post393k-h3orth.npz": {
+        "bytes": 1561838,
+        "sha256": "2643a22edb2312b18c0a1f922d7f22a2b0085491fb637429070969b85cfaf88c"
+      }
+    }
+  },
+  "mrcr_agreement": {
+    "pre": {
+      "n_paired": 64,
+      "exact_preview_match": 51,
+      "exact_preview_match_pct": 79.69,
+      "mean_tok_diff": 2.05,
+      "median_tok_diff": 0.0,
+      "base_len_stop": 0,
+      "h3_len_stop": 0,
+      "base_any_loop": 0,
+      "h3_any_loop": 0,
+      "sample_diffs": [
+        {
+          "win": "mrcr-128k",
+          "row": "4needle/4needle_0.parquet:115",
+          "base_tok": 535,
+          "h3_tok": 563,
+          "base_prev": "xUNDyGFS9dBiology, the science of life, is an expansive field that explores the complex mechanisms and interactions betw",
+          "h3_prev": "xUNDyGFS9dBiology, the scientific study of life, is a multifaceted discipline that encompasses a wealth of knowledge abo"
+        },
+        {
+          "win": "mrcr-128k",
+          "row": "4needle/4needle_1.parquet:271",
+          "base_tok": 594,
+          "h3_tok": 595,
+          "base_prev": "oeHW2hftrmMissions have long played a pivotal role in shaping societies, cultures, and individual lives. At their core, ",
+          "h3_prev": "oeHW2hftrmMissions have long played a pivotal role in shaping societies, cultures, and individual lives. At their core, "
+        },
+        {
+          "win": "mrcr-128k",
+          "row": "8needle/8needle_0.parquet:398",
+          "base_tok": 73,
+          "h3_tok": 78,
+          "base_prev": "QKdRJDeYfII have four legs and a wagging tail,  \nLoyal and true, I never fail.  \nI bark and play, I love to run,  \nIn th",
+          "h3_prev": "QKdRJDeYfII have four legs, but I'm not a chair,  \nA wagging tail that shows I care.  \nI bark and play and sometimes beg"
+        },
+        {
+          "win": "mrcr-256k",
+          "row": "2needle/2needle_0.parquet:49",
+          "base_tok": 266,
+          "h3_tok": 222,
+          "base_prev": "Qx2MiBh9ZP In the quiet dawn of life's embrace,  \nA miracle unfolds in time and space.  \nA whisper of hope, a tender sig",
+          "h3_prev": "Qx2MiBh9ZPIn the quiet hush of dawn's first light,  \nA miracle unfolds, pure and bright.  \nA new life stirs, a breath is"
+        },
+        {
+          "win": "mrcr-256k",
+          "row": "8needle/8needle_0.parquet:139",
+          "base_tok": 421,
+          "h3_tok": 426,
+          "base_prev": "[Your Name]  \n[Your Address]  \n[City, State, ZIP Code]  \n[Email Address]  \n[Phone Number]  \n[Date]  \n\n[Recipient's Name]",
+          "h3_prev": "TUrqBCAEfw[Your Name]  \n[Your Address]  \n[City, State, ZIP Code]  \n[Email Address]  \n[Phone Number]  \n[Date]  \n\n[Recipie"
+        }
+      ]
+    },
+    "post": {
+      "n_paired": 64,
+      "exact_preview_match": 55,
+      "exact_preview_match_pct": 85.94,
+      "mean_tok_diff": -1.86,
+      "median_tok_diff": 0.0,
+      "base_len_stop": 0,
+      "h3_len_stop": 0,
+      "base_any_loop": 0,
+      "h3_any_loop": 0,
+      "sample_diffs": [
+        {
+          "win": "mrcr-128k",
+          "row": "2needle/2needle_0.parquet:364",
+          "base_tok": 502,
+          "h3_tok": 502,
+          "base_prev": "DQg5QP0g7qSubject: Understanding Radiation: Important Information and Safety Tips\n\nDear [Recipient's Name],\n\nI hope this",
+          "h3_prev": "DQg5QP0g7qSubject: Understanding Radiation: Key Facts and Safety Measures\n\nDear [Recipient's Name],\n\nI hope this message"
+        },
+        {
+          "win": "mrcr-128k",
+          "row": "4needle/4needle_0.parquet:115",
+          "base_tok": 563,
+          "h3_tok": 566,
+          "base_prev": "xUNDyGFS9dBiology, the scientific study of life, is a multifaceted discipline that encompasses a wealth of knowledge abo",
+          "h3_prev": "xUNDyGFS9dBiology, often referred to as the science of life, is the study of living organisms and their interactions wit"
+        },
+        {
+          "win": "mrcr-128k",
+          "row": "8needle/8needle_0.parquet:398",
+          "base_tok": 76,
+          "h3_tok": 73,
+          "base_prev": "QKdRJDeYfII'm loyal and friendly, your best friend too,  \nI wag my tail when I'm with you.  \nI love to fetch, run, and p",
+          "h3_prev": "QKdRJDeYfIIn fields I frolic, in parks I play,  \nLoyal companion by night and day.  \nEars perked up, tail a wagging sigh"
+        },
+        {
+          "win": "mrcr-256k",
+          "row": "8needle/8needle_0.parquet:92",
+          "base_tok": 230,
+          "h3_tok": 257,
+          "base_prev": "kpGvN2jOUDIn the drawer where secrets dwell,  \nLies a humble tale to tell,  \nOf a strip, both sly and keen,  \nThe bindin",
+          "h3_prev": "kpGvN2jOUDIn realms where order seeks its rightful throne,  \nA humble hero makes its presence known,  \nWith quiet streng"
+        },
+        {
+          "win": "mrcr-256k",
+          "row": "8needle/8needle_1.parquet:12",
+          "base_tok": 291,
+          "h3_tok": 191,
+          "base_prev": "1bTUYVMJVqSubject: Exploring the Diverse World of Pieces\n\nDear [Recipient's Name],\n\nI hope this message finds you well. ",
+          "h3_prev": "1bTUYVMJVqSubject: Exploring the Concept of \"Pieces\" - Share Your Thoughts!\n\nHi [Recipient's Name],\n\nI hope this email f"
+        }
+      ]
+    }
+  },
+  "ruler_agreement": {
+    "pre": {
+      "n_paired_ok": 29,
+      "exact_preview_match": 15,
+      "exact_preview_match_pct": 51.72,
+      "base_len_stop": 3,
+      "h3_len_stop": 4,
+      "base_runaway": 0,
+      "h3_runaway": 0,
+      "base_any_loop": 0,
+      "h3_any_loop": 0,
+      "base_mean_tok": 82.6,
+      "h3_mean_tok": 94.6
+    },
+    "post": {
+      "n_paired_ok": 29,
+      "exact_preview_match": 19,
+      "exact_preview_match_pct": 65.52,
+      "base_len_stop": 1,
+      "h3_len_stop": 1,
+      "base_runaway": 0,
+      "h3_runaway": 0,
+      "base_any_loop": 0,
+      "h3_any_loop": 0,
+      "base_mean_tok": 51.7,
+      "h3_mean_tok": 48.7
+    }
+  },
+  "copy_paired": {
+    "pre": {
+      "n_paired": 200,
+      "base_pass": 84.0,
+      "h3_pass": 83.0,
+      "delta_pp": -1.0,
+      "wins": 4,
+      "losses": 6,
+      "mcnemar_p": 0.75391,
+      "copy_req_wins": 3,
+      "copy_req_losses": 4,
+      "base_e198": 4,
+      "h3_e198": 1,
+      "base_any_loop": 22,
+      "h3_any_loop": 22,
+      "base_mean_tok": 453.3,
+      "h3_mean_tok": 416.6
+    },
+    "post": {
+      "n_paired": 200,
+      "base_pass": 83.0,
+      "h3_pass": 83.0,
+      "delta_pp": 0.0,
+      "wins": 5,
+      "losses": 5,
+      "mcnemar_p": 1.0,
+      "copy_req_wins": 2,
+      "copy_req_losses": 3,
+      "base_e198": 2,
+      "h3_e198": 2,
+      "base_any_loop": 24,
+      "h3_any_loop": 20,
+      "base_mean_tok": 526.4,
+      "h3_mean_tok": 349.7
+    }
+  }
+}
