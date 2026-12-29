@@ -167,3 +167,30 @@ status: active
 3. **Independent `#110` answer-extraction verification (`1,680` trials):**
    - **`0 / 1,680`** reasoning-delimiter token merges (`merged_110 = 0`), **`0 / 1,680`** empty final-content non-length-stop failures, and **`631 / 631` (`100.0%`)** exact agreement between an independent rendered-text GPQA letter parser and the stored grader across `0`, `C`, and `D`.
 - Decision: Keep **both** `C` (3-head, simpler) and `D` (6-head, lower loops & tokens) in contention through Items 2, 3, 6, and 7; `C vs D` accuracy difference (`+10` trials, `p=0.326`) is not yet decisive on 560 trials alone, though `D` leads clearly on R9+G1 loop reduction (`-10.6pp` vs `-5.5pp`) and token savings (`-25.8%` vs `-22.2%`).
+
+### 2026-12-29 - Item 5 (F2 observe-only + hysteresis), Held-Out `0 vs D` (`livecodebench` + `pdbthink`), & 4-Lane Burndown Split
+
+- Published source revisions: `55706a84266` (`codex/203-mochi-loop-v2` on `marin-community/marin-logbooks`).
+- Jobs (all `succeeded` on `cw-us-east-08a`, `BATCH`):
+  - `/benfeuer/loopv2-item5-f2-obs-v1` (182.4s, 16× GB200): observation-only forward pass of unmodified Mochi SFT2 (`step-404731`) over 306 complete traces (`240` clean Arm 0 responses, `12` benign finished ARC-AGI-2 grids, `54` real runaway loops; `2.80M` response tokens). Report: `item5_f2_obs_report.json`.
+  - `/benfeuer/loopv2-eval-arm0-heldout-s0-r2` & `/benfeuer/loopv2-eval-armD-heldout-s0-r2`, scored by `/benfeuer/loopv2-score-heldout-0D-v2` (`score_heldout_0D.json`) and audited by `/benfeuer/loopv2-audit-heldout-ifbench-v2` (`audit_heldout_and_ifbench.json`).
+  - `/benfeuer/loopv2-regression-audit-0CD` (`regression_audit_0CD.json`) & `/benfeuer/loopv2-collect-inventory` (`3,303` Mochi archive dirs cataloged at `loop_corpus/inventory_v1.json`).
+
+#### Key findings
+
+1. **Item 5 (F2 observation-only + hysteresis calibration on 306 complete traces / 2.80M response tokens):**
+   - Without hysteresis (`act=0.0, k=1`), single-token probes over-fire heavily on normal text: `L45->L46` fires on **`86.7%`** of clean Arm 0 responses (`180.5` ep/10k tok, `3.47%` active tokens) and **`100.0%`** of benign finished ARC-AGI-2 grids (`14.67%` active tokens).
+   - Adding sustained-evidence hysteresis (`act=2.0, rel=0.50, sustain_k=16, max_dur=256`):
+     - `L45->L46`: clean response FPR **`86.7% -> 1.25%`** (`0.07` ep/10k, `0.040%` active tokens), benign ARC-grid FPR **`100.0% -> 0.0%`** (`0.000%` active tokens), real-loop recall **`94.4%`** (`+5` tok median lead).
+     - `L42->L43`: clean response FPR **`1.25%`** (`0.018%` active tokens), benign ARC-grid FPR **`0.0%`**, real-loop recall **`94.4%`** (`+53` tok median lead).
+     - `L45->L46` (`act=1.5, rel=0.25, k=16`): clean FPR `2.08%`, benign ARC `8.3%`, real-loop recall `94.4%` at **`+471` tok lead**.
+   - Decision: Freeze `(act=2.0, rel=0.50, k=16, max_dur=256)` as the Round-2 **F2 v2 hysteresis** target once the current v1 single-token screen (`armF2-probe-armD`, `armF2-probe-armF`) completes.
+
+2. **Held-out `livecodebench` (`n=80`) + `pdbthink` (`n=240`) paired Arm 0 vs Arm D (`seed=0`):**
+   - **`pdbthink`:** Arm 0 `47.71%` primary (`22.50%` = `54/240` runaway strict: `15` `P≤64`, `33` `P 65–2048`, `6` `P>2048`) -> Arm D **`56.54%` primary (`+8.82 pp`, `41 W / 20 L`, McNemar `p=0.0099`)**, runaway strict cut in half **`11.25%` (`27/240`, `p=0.00058`: `7` `P≤64`, `15` `P 65–2048`, `5` `P>2048`)**, mean tokens `-16%`. Confirms global `P>2048` loops resist L46-only edits (`6 -> 5`).
+   - **`livecodebench`:** Arm 0 **`98.75%` (`79/80`), `0.00%` loops** -> Arm D **`95.00%` (`76/80`, `-3.75 pp`, `1 W / 4 L`, `p=0.375`), `5.00%` (`4/80`) NEW runaway strict loops** (`3` of `4` losses are new Arm D loops + `1` clean wrong; mean tokens doubled `5,989 -> 11,850`). Direct proof that always-on static edits can destabilize clean coding tasks and induce new loops.
+   - **Combined 6-benchmark macro (`n=880` paired trials):** Arm 0 `52.95%` primary / `32.57%` runaway strict -> Arm D **`60.84%` (`+7.89 pp`) / `17.47%` runaway strict** (`146` real runaways left: `17` `≤64`, `65` `65–2048`, `64` `>2048`).
+
+3. **4-Lane Ownership Split & Burndown (`BURNDOWN.md`, `#203` comment `8189904295`):**
+   - Per user order, split `#203` into 4 parallel lanes all targeting **Mochi SFT2 `step-404731` exclusively**: `mochi-loop-v2` (integrator: `E/F/G` head edits, `F2` incl. observe-only & hysteresis v2, live 8-arm screen, `#203` body/Decision Log/`BURNDOWN.md`), `loop-collect` (clean fixed CPU-only loop corpus after cancelling 9 legacy `loopv2-collect-*` shards), `loop-regress` (deep regression forensics + `tb2-gap` 23-family MXFP8 Arm D vs SFT2 diff), and `loop-sae` (Arm `F1` sparse SAE/transcoder clamping).
+   - Stopping rule frozen in `BURNDOWN.md`: stop on 2-seed Success (`≤1.0%` macro strict, `≤2.0%` any bench, `≤1.0%` `P>2048`, clean-item loss `≤1.0 pp`, `≤5%` tok/s overhead) OR Plateau after Round-1 + ≤2 targeted Round-2 cycles.
