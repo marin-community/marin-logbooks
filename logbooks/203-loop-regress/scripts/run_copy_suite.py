@@ -34,17 +34,19 @@ import aiohttp
 import numpy as np
 import rigging.filesystem.factory as fs_factory
 from iris.cli.connect import open_iris_client
+from iris.client.client import iris_ctx
 from iris.cluster.constraints import CLUSTER_CONSTRAINT_KEY, Constraint, ConstraintOp
 from iris.cluster.types import Entrypoint, EnvironmentSpec, JobCategory, ResourceSpec
 from iris.rpc import job_pb2
-from iris.runtime import iris_ctx
 from marin.evaluation.eval_env import EVAL_ENV_KEYS, EVAL_RUNTIME_ENV_KEYS, env_vars_from_keys
+from marin.evaluation.hardware import GpuProfile, HardwarePolicy, default_platform
 from marin.evaluation.model_config import load_model_config
-from marin.evaluation.runner import inference_config_for_model
-from marin.inference.client import prepare_inference, serve_inference
+from marin.evaluation.serving_config import inference_config_for_model
+from marin.inference.iris import prepare_inference, serve_inference
 from rigging.config_discovery import find_project_root
-from rigging.filesystem.coreweave import configure_coreweave_s3
+from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.secrets import SecretBehavior
+from types import MappingProxyType
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from detectors_3way import run_all_detectors
@@ -54,6 +56,27 @@ from tok_helpers import MOCHI_SFT2_HF_S3, download_tokenizer
 DEFAULT_MODEL_YAML = "logbooks/203-loop-regress/configs/Mochi-SFT2-step404731.yaml"
 DEFAULT_ISSUE_URL = "https://github.com/marin-community/marin-logbooks/issues/203"
 DEFAULT_OUT_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/copy_suite"
+
+# Matches experiments/evaluation/fleet.py MARIN_EVAL_HARDWARE for 08a GB200 serving
+_EVAL_HARDWARE = HardwarePolicy(
+    utilization=0.85,
+    tpu_slices=("v5litepod-4", "v5litepod-8", "v6e-4", "v6e-8", "v5p-8"),
+    tpu_family_regions=MappingProxyType(
+        {
+            "v4": "us-central2",
+            "v5e": "us-west4",
+            "v6e": "europe-west4",
+            "v5p": "us-central1",
+        }
+    ),
+    gpu_preference=("H100", "GB200"),
+    gpu_profiles=MappingProxyType(
+        {
+            "H100": GpuProfile(hbm_gb=80, max_count=8, cluster="cw-us-east-02a"),
+            "GB200": GpuProfile(hbm_gb=186, max_count=4, cluster="cw-us-east-08a"),
+        }
+    ),
+)
 
 # Map fine-grained distance buckets to the 3 reporting regimes (<2,048 / 2,048-4,096 / >4,096)
 DIST_GROUP_MAP = {
@@ -263,6 +286,22 @@ async def _execute_copy_suite(spec: CopySuiteSpec, base_url: str) -> dict[str, A
     return {"summary": summary, "rows": rows}
 
 
+def _wait_resolve_endpoint(endpoint_name: str, timeout_sec: float = 1800.0) -> str:
+    """Resolve an Iris endpoint, retrying briefly if a peer inference server is still compiling."""
+    deadline = time.monotonic() + timeout_sec
+    last_err: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            addr = iris_ctx().client.resolve_endpoint(endpoint_name)
+            if addr:
+                return addr.rstrip("/")
+        except Exception as exc:
+            last_err = exc
+        print(f"[loopregress-copy] waiting for endpoint {endpoint_name}...", flush=True)
+        time.sleep(15.0)
+    raise TimeoutError(f"Timed out waiting for endpoint {endpoint_name} (last_err={last_err})")
+
+
 def _remote_entry(spec: CopySuiteSpec) -> None:
     configure_coreweave_s3()
     if spec.reuse_base_url:
@@ -271,17 +310,19 @@ def _remote_entry(spec: CopySuiteSpec) -> None:
             base_url = f"{base_url}/v1"
         result = asyncio.run(_execute_copy_suite(spec, base_url))
     elif spec.reuse_endpoint_name:
-        addr = iris_ctx().client.resolve_endpoint(spec.reuse_endpoint_name).rstrip("/")
+        addr = _wait_resolve_endpoint(spec.reuse_endpoint_name)
         base_url = f"http://{addr}/v1" if not addr.startswith("http") else f"{addr}/v1"
         result = asyncio.run(_execute_copy_suite(spec, base_url))
     else:
         base_model = load_model_config(Path(spec.model_yaml))
         model = replace(base_model, name=spec.served_model_name, location=spec.checkpoint_s3.rstrip("/"))
+        accelerator = _EVAL_HARDWARE.select(model, default_platform(model), None)
         runtime_env = env_vars_from_keys(EVAL_RUNTIME_ENV_KEYS)
         cfg = inference_config_for_model(
             model,
-            accelerator=None,
+            accelerator,
             env_vars=runtime_env,
+            api_model=spec.served_model_name,
             priority=job_pb2.PRIORITY_BAND_BATCH,
             instances=1,
             request_timeout_seconds=7200,
