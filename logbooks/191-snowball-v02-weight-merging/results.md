@@ -179,3 +179,74 @@ All retained ProofNet cells resumed their original archives in Reno with 48 conc
 | lean-adaptive-08 | 30 | 60 | 101 min | 881/2,920 | 33.8 h |
 
 All eight retained cells graded faster in the longer sample. The longest projected runtime fell from about 115 hours at the before rates to 50 hours. Lean 0.25’s first 30-minute window contained six completions. Both replicas had at least 98.8% GPU SM utilization in a five-second probe, and the evaluator used two CPU cores and 21 GiB of 160 GiB with zero throttled periods. The measured 0.25 pace rose to 36 grades per hour as its trials completed. Rates can change as the runs move through their remaining trials.
+
+## ProofNet concurrency baseline on December 29
+
+The benchmark uses 2,920 trials per variant. The baseline window ran from 10:56
+to 12:13 Eastern with 48 trial slots and two H100×8 replicas per variant. The
+ETA divides the remaining grades by the observed rate. Output length counts all
+generated tokens across the agent's turns in completed trials.
+
+| Variant | Graded | Grades/hour | ETA (h) | Mean output tokens per trial |
+|---|---:|---:|---:|---:|
+| control | 1,090 | 51.3 | 35.7 | 207,501 |
+| lean-025 | 1,350 | 41.2 | 38.1 | 220,237 |
+| lean-050 | 1,401 | 54.4 | 27.9 | 213,222 |
+| lean-100 | 1,812 | 68.4 | 16.2 | 167,964 |
+| lean-routed | 1,110 | 63.0 | 28.7 | 208,198 |
+| lean-adaptive-100 | 1,400 | 49.8 | 30.6 | 215,305 |
+| lean-adaptive-125 | 1,437 | 67.6 | 21.9 | 211,181 |
+| lean-adaptive-08 | 1,051 | 39.6 | 47.1 | 208,182 |
+
+Each replica was sampled four times over approximately 21 seconds. The running
+column is the mean across samples and all DP ranks. Waiting is the peak summed
+queue, KV is the peak across ranks, and token throughput uses the change in
+the summed generation counter. The frozen engine uses TP1, DP8, and expert
+parallelism. The largest observed per-rank KV usage was 23.66%, with zero
+waiting requests on every replica.
+
+| Variant | Replica | Running | Waiting | Peak KV (%) | Output tokens/s |
+|---|---:|---:|---:|---:|---:|
+| control | 0 | 17.75 | 0 | 12.97 | 1,641 |
+| control | 1 | 29.50 | 0 | 23.66 | 2,038 |
+| lean-025 | 0 | 23.00 | 0 | 15.42 | 1,964 |
+| lean-025 | 1 | 22.00 | 0 | 11.51 | 1,735 |
+| lean-050 | 0 | 26.00 | 0 | 12.83 | 2,111 |
+| lean-050 | 1 | 20.25 | 0 | 16.62 | 1,678 |
+| lean-100 | 0 | 28.50 | 0 | 17.55 | 1,590 |
+| lean-100 | 1 | 14.25 | 0 | 8.35 | 963 |
+| lean-adaptive-08 | 0 | 20.00 | 0 | 14.38 | 1,710 |
+| lean-adaptive-08 | 1 | 25.75 | 0 | 19.10 | 1,626 |
+| lean-adaptive-100 | 0 | 13.00 | 0 | 9.05 | 1,278 |
+| lean-adaptive-100 | 1 | 32.50 | 0 | 19.29 | 1,674 |
+| lean-adaptive-125 | 0 | 15.50 | 0 | 10.90 | 1,246 |
+| lean-adaptive-125 | 1 | 31.50 | 0 | 16.66 | 2,325 |
+| lean-routed | 0 | 15.75 | 0 | 6.23 | 1,725 |
+| lean-routed | 1 | 31.00 | 0 | 15.04 | 2,511 |
+
+### Full compiler miniF2F control
+
+The control sealed 1,952 trials across 244 theorems on December 29. With the full paired compiler baseline, TIES was −0.46 pp [−2.31, +1.33] and Serial ISO was +0.51 pp [−1.28, +2.36]. Both paired intervals include zero. Their ProofNet skips stand.
+
+### ProofNet progress through 13:35 Eastern
+
+The baseline used 10:56–12:13 Eastern. The seven continuing Reno runs used
+48 trial slots in the 12:13–13:35 follow-up window. Their projected times
+divide remaining trials by the observed rate. Lean 0.25 is awaiting the
+128-slot pilot.
+
+| Variant | Grades of 2,920 | Baseline grades/hour | Current grades/hour | ETA (h) |
+|---|---:|---:|---:|---:|
+| Control | 1,175 | 51.3 | 62.8 | 27.8 |
+| Lean 0.25 | 1,351 | 41.2 | Pending | Pending |
+| Lean 0.50 | 1,487 | 54.4 | 63.6 | 22.5 |
+| Lean 1.00 | 1,872 | 68.4 | 44.3 | 23.6 |
+| Routed | 1,189 | 63.0 | 58.4 | 29.6 |
+| Adaptive-100 | 1,481 | 49.8 | 59.9 | 24.0 |
+| Adaptive-125 | 1,513 | 67.6 | 56.2 | 25.0 |
+| Adaptive-08 | 1,129 | 39.6 | 57.6 | 31.1 |
+
+Both 08a GB200 replicas reached readiness. The frozen local grader needs
+amd64 OCI support, and the USERNS CPU canary also landed on aarch64. The
+02a fallback copied and verified the same checkpoint, corpus, and archived
+trials. Kueue held both batch-priority H100 replica requests on GPU quota.

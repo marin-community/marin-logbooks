@@ -1,0 +1,112 @@
+diff --git a/experiments/evaluation/launch.py b/experiments/evaluation/launch.py
+index 5f22ae5b04e..c6cf4a1b730 100644
+--- a/experiments/evaluation/launch.py
++++ b/experiments/evaluation/launch.py
+@@ -177,6 +177,7 @@ class LaunchSpec:
+     """OpenBao KV v2 secret refs fetched at orchestrator startup with SecretBehavior.ISOLATE."""
+     max_infra_failure_fractions: Mapping[str, float] = field(default_factory=dict)
+     """Per-evaluation cap on attempted trials allowed to remain in infra_error after final retry."""
++    curated_worker_resources: ResourceSpec | None = None
+ 
+ 
+ # EvalDash scans these record roots (`DEFAULT_SCAN_PREFIXES` adds read-only legacy roots).
+@@ -535,6 +536,7 @@ def build_evaluation_batch(
+                 policy_judge.accelerator if policy_judge is not None else None,
+                 spec.priority_band,
+                 max_infra_failure_fraction=max_infra,
++                worker_resources=spec.curated_worker_resources,
+             )
+         assert executor is not None
+         definition = replace(definition, record_ref=reference)
+@@ -694,6 +696,7 @@ def _execute_curated(
+     backend_state: Callable[[], InferenceBackendState],
+     judge: RemoteInferenceSession | None = None,
+     max_infra_failure_fraction: float = 0.0,
++    worker_resources: ResourceSpec | None = None,
+ ) -> EvaluationOutcome:
+     """Construct the evaluator after its regional corpus dependencies have finished."""
+     assert reference.curated is not None and reference.curated.selection is not None
+@@ -706,6 +709,7 @@ def _execute_curated(
+         agent=reference.curated.agent,
+         task_secrets=task_secrets,
+         max_infra_failure_fraction=max_infra_failure_fraction,
++        worker_resources=worker_resources,
+     )
+     executor = source if policy is None else policy_executor(source, reference, policy, judge_accelerator, priority)
+     return executor(session, output_dir, env_vars, backend_state=backend_state, judge=judge)
+diff --git a/lib/marin/src/marin/evaluation/dataset_evaluator.py b/lib/marin/src/marin/evaluation/dataset_evaluator.py
+index f8ad35bc18e..c33629170fe 100644
+--- a/lib/marin/src/marin/evaluation/dataset_evaluator.py
++++ b/lib/marin/src/marin/evaluation/dataset_evaluator.py
+@@ -189,6 +189,7 @@ class DatasetEvaluator:
+     """Launch variables that task machines read through ``${NAME}``; the worker receives them as secrets."""
+     max_infra_failure_fraction: float = 0.0
+     """Maximum fraction of attempted trials per benchmark allowed to remain in infra_error after final retry."""
++    worker_resources: ResourceSpec | None = None
+ 
+     def __call__(
+         self,
+@@ -227,7 +228,7 @@ class DatasetEvaluator:
+             and self.settings.task_machine is not None
+             and (self.settings.task_machine.memory_mb or 0) >= 4096
+         )
+-        worker_resources = (
++        worker_resources = self.worker_resources or (
+             ResourceSpec(cpu=32, memory="160g", disk="200g")
+             if local_heavy
+             else ResourceSpec(cpu=8, memory="12g", disk="64g")
+diff --git a/lib/marin/src/marin/evaluation/runner.py b/lib/marin/src/marin/evaluation/runner.py
+index fb54b5afdfa..e01a75cbc00 100644
+--- a/lib/marin/src/marin/evaluation/runner.py
++++ b/lib/marin/src/marin/evaluation/runner.py
+@@ -259,6 +259,7 @@ class EvaluationBatch:
+     submission_cluster: str
+     max_concurrent: int
+     instances: int = 1
++    candidate_requests_per_instance: int | None = None
+     judge: HostedJudge | None = None
+     # Judges an evaluation serves for itself. The batch only prepares their weights, alongside the
+     # candidate, so no evaluation downloads a judge while the candidate's accelerators are reserved.
+@@ -272,6 +273,7 @@ class EvaluationBatch:
+     """The orchestrator job's Iris tags; a child job takes each tag it does not set itself."""
+     source_model_config: ModelConfigRef | None = None
+     rl_attempt: RLAttemptRef | None = None
++    external_candidate: RemoteInferenceSession | None = None
+ 
+ 
+ @dataclass(frozen=True)
+@@ -658,8 +660,13 @@ def run_evaluation_steps(
+             if ready.is_set():
+                 return
+             try:
+-                prepared = _prepare_all(_inference_configs(batch, runtime_env))
+-                session_holder.append(_open_sessions(open_stack, prepared))
++                if batch.external_candidate is None:
++                    prepared = _prepare_all(_inference_configs(batch, runtime_env))
++                    session_holder.append(_open_sessions(open_stack, prepared))
++                else:
++                    if batch.judge is not None or batch.prepared_judges:
++                        raise ValueError("An external candidate currently requires an evaluation without hosted judges")
++                    session_holder.append((batch.external_candidate, None))
+             except _RoleStartupError as failure:
+                 startup_failure.append(failure)
+             except BaseException as error:
+@@ -727,6 +734,18 @@ def _inference_configs(batch: EvaluationBatch, runtime_env: Mapping[str, str]) -
+             secret_refs=batch.secret_refs,
+         )
+     }
++    if batch.candidate_requests_per_instance is not None:
++        candidate = configs[_INFERENCE_ROLE]
++        broker = candidate.broker
++        if broker is None:
++            raise ValueError("Candidate request parallelism requires brokered inference")
++        requests = batch.candidate_requests_per_instance
++        worker = replace(broker.worker, max_in_flight=max(broker.worker.max_in_flight, requests))
++        proxy = replace(
++            broker.proxy,
++            max_pending_requests=max(broker.proxy.max_pending_requests, worker.max_in_flight * batch.instances),
++        )
++        configs[_INFERENCE_ROLE] = replace(candidate, broker=replace(broker, worker=worker, proxy=proxy))
+     if batch.judge is not None:
+         configs[_JUDGE_ROLE] = inference_config_for_model(
+             batch.judge.model,

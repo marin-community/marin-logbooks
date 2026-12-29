@@ -293,3 +293,98 @@ ordinary resume command, with `--resume-families proofnet-verified-compiler-avg8
 the generated manifest equals the original before acquiring the evaluation
 lease. Inference replicas use the same serving configuration and weights.
 The comparison starts from 39 grades per hour on the original H100×8 replica.
+
+### Replay the concurrency tuning
+
+Apply [the broker admission patch](proofnet-broker-admission.patch) in the
+pinned compiler worktree and copy the archived `lean_protocol.py` into its
+experiment directory. The patch raises candidate broker admission
+and pending-request capacity when the trial concurrency requires it. It
+also lets the evaluator use already-running regional replicas.
+The evaluator, seed, model, sampling parameters, and vLLM engine are pinned
+by the original protocol.
+
+Use the compiler resume command with `--proofnet-concurrency 128` or
+`--proofnet-concurrency 256` and `--inference-instances 2`. Include
+`lib/marin/src/marin/evaluation/runner.py` and the experiment's
+`lean_protocol.py` in the Iris workspace bundle. Add
+`--wait-for-predecessor <previous-root-name>` to stage the CPU launcher.
+It compares the run manifest to the original, then waits for the prior
+root to finish before allocating inference replicas. The unchanged run ID
+lets the evaluator reuse every finished trial in the existing archive.
+
+### Replay the 08a Lean 0.25 pilot
+
+Use the same pinned compiler checkout and runner patch. Copy
+`lean_regional_serving.py` beside `lean_protocol.py` before bundling the
+regional serving and evaluator jobs. Stage the weights in an 08a CPU job
+at batch priority. The serving roots wait for the verified manifest.
+
+```bash
+weights=s3://marin-us-east-08a/tmp/ttl=14d/checkpoints-temp/marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-025
+source=s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-025
+fsutil verified-copy "$source" "$weights" --workers 8
+python -m experiments.weight_merging.snowball_v02.lean_regional_serving lean-025 "$weights" \
+  --wait-for-stage-root sv02m-lean025-stage-08a-i1
+```
+
+Launch the serving command twice as separate batch-priority roots on
+`cw-us-east-08a`. Each root uses two GB200×4 tasks, with TP1, DP8, and
+expert parallelism. Collect the two endpoint names from the readiness
+markers. The public Iris route requested a Cloudflare sign-in from the
+Reno evaluator. Launch the grader in 08a and use the servers' local Iris
+endpoints.
+
+```bash
+run=sv02m-lean-025-compiler-proofnet-verified-compiler-avg8-72d9a2ed47d954c4b7fe8712a0370d6d
+original=s3://marin-rno2a/marin/experiments/snowball-v02-merge-20261226/lean-evals
+replica=s3://marin-us-east-08a/tmp/ttl=14d/eval-replay/snowball-v02-merge-20261226/lean-evals
+fsutil verified-copy "$original/$run/results" "$replica/$run/results" --workers 48
+fsutil cp "$original/launch/lean-025-compiler.json" "$replica/launch/lean-025-compiler.json"
+python localize_regional_archive.py "$replica/$run/results"
+python -m experiments.weight_merging.snowball_v02.lean_protocol lean-025 compiler \
+  --resume-families proofnet-verified-compiler-avg8 --proofnet-concurrency 128 \
+  --regional-candidates "$endpoint_0" "$endpoint_1" \
+  --wait-for-archive-root sv02m-lean025-archive-08a-i2
+```
+
+Run the archive copy in an 08a CPU job. The evaluator verifies the copy
+manifest and original run ID before using the replicated archive. The
+[localization script](localize_regional_archive.py) checks every relocated
+current shard against the verified copy and publishes a FineStore snapshot
+whose paths point to 08a. The original archive and shard contents are
+preserved. Submit
+the evaluator with `-e MARIN_PREFIX s3://marin-us-east-08a/marin` to resolve
+the original ProofNet corpus path and conversion manifest. It uses the regular
+evaluation secret and distributes requests between the two 08a replicas.
+The run ID, finished trials, scoring policy, seed, and vLLM settings follow
+the original protocol.
+
+### Replay the 02a H100 fallback
+
+The 08a inference roots reached readiness. The frozen local Lean grader
+requires amd64 OCI support, and its 08a pod attempts could not satisfy that
+requirement. The 02a fallback uses the same H100×8 replica layout as Reno.
+Run the 02a copy commands in a batch-priority CPU task.
+
+```bash
+original=s3://marin-rno2a/marin/experiments/snowball-v02-merge-20261226/lean-evals
+replica=s3://marin-us-east-02a/tmp/ttl=14d/eval-replay/snowball-v02-merge-20261226/lean-evals
+prefix=s3://marin-us-east-02a/tmp/ttl=14d/eval-corpus-replay/snowball-v02-merge-20261226/marin
+corpus_suffix=data/eval/lean-proofnet-verified-eval-compiler-4862acffe5cc1731/2026.11.28
+run=sv02m-lean-025-compiler-proofnet-verified-compiler-avg8-72d9a2ed47d954c4b7fe8712a0370d6d
+source=s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-025
+weights=s3://marin-us-east-02a/tmp/ttl=14d/checkpoints-temp/marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-025
+fsutil verified-copy "s3://marin-us-east-08a/marin/$corpus_suffix" "$prefix/$corpus_suffix" --workers 16
+fsutil verified-copy "$original/$run/results" "$replica/$run/results" --workers 48
+fsutil cp "$original/launch/lean-025-compiler.json" "$replica/launch/lean-025-compiler.json"
+fsutil verified-copy "$source" "$weights" --workers 8
+python localize_regional_archive.py "$replica/$run/results" --corpus-copy "$prefix/$corpus_suffix"
+```
+
+Launch two copies of `lean_regional_serving lean-025 "$weights" --cluster cw-us-east-02a`
+at batch priority. Pass `--regional-cluster cw-us-east-02a`, both local
+endpoints, and the 02a archive-copy root to the 128-slot evaluator. Set
+`MARIN_PREFIX` to the corpus-copy prefix above. The localization script
+checks the relocated corpus's full manifest and protocol against the saved
+run before updating the copied descriptor's corpus address.

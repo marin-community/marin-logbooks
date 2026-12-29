@@ -10,20 +10,30 @@ import logging
 import tempfile
 import time
 from dataclasses import replace
+from math import ceil
 from pathlib import Path
 
 import yaml
+from iris.client.client import iris_ctx
+from iris.cluster.types import JobName, ResourceSpec
 from iris.rpc.proto_display import priority_band_value
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.provenance import Provenance
 
+from experiments.weight_merging.snowball_v02.lean_regional_serving import regional_accelerator, relay_candidate
+
 PROTOCOL_REVISION = "04b4b3951d46d456e0d53ce276b7954e9266efc4"
 CHECKPOINTS = "s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226"
 RECORDS = "s3://marin-rno2a/marin/experiments/snowball-v02-merge-20261226/lean-evals"
+REGIONAL_RECORDS = {
+    "cw-us-east-08a": "s3://marin-us-east-08a/tmp/ttl=14d/eval-replay/snowball-v02-merge-20261226/lean-evals",
+    "cw-us-east-02a": "s3://marin-us-east-02a/tmp/ttl=14d/eval-replay/snowball-v02-merge-20261226/lean-evals",
+}
 TOKENIZER = "open-athena/Marin-Snowball-67B-A2B-v0.2"
 TOKENIZER_REVISION = "b6bec6aa5681a117ac511ed92538df652684c877"
 PROTOCOL_ROOT = Path("experiments/lean_snowball")
+logger = logging.getLogger(__name__)
 # This runner reads Snowball exports from a different checkout and depends on their on-disk marker.
 EXPORT_INCOMPLETE_MARKER = ".merge-incomplete"
 MODES = {
@@ -36,11 +46,14 @@ MODES = {
 }
 
 
-def checkpoint(variant: str) -> str:
+def checkpoint_path(variant: str) -> str:
     if variant == "control":
-        model_path = prefix_join(CHECKPOINTS, "inputs/v02")
-    else:
-        model_path = prefix_join(CHECKPOINTS, variant)
+        return prefix_join(CHECKPOINTS, "inputs/v02")
+    return prefix_join(CHECKPOINTS, variant)
+
+
+def checkpoint(variant: str) -> str:
+    model_path = checkpoint_path(variant)
     audit_name = f"{variant}.json"
     while (
         not StoragePath(prefix_join(CHECKPOINTS, f"provenance/{audit_name}")).exists()
@@ -57,6 +70,10 @@ def run(
     *,
     proofnet_concurrency: int = 24,
     inference_instances: int = 1,
+    wait_for_predecessor: str | None = None,
+    regional_candidates: tuple[str, ...] = (),
+    regional_cluster: str = "cw-us-east-08a",
+    wait_for_archive_root: str | None = None,
 ) -> None:
     commit = Provenance.capture().base_commit
     if len(commit) < 10 or not PROTOCOL_REVISION.startswith(commit):
@@ -68,14 +85,31 @@ def run(
     if proofnet_concurrency < 1 or inference_instances < 1:
         raise ValueError("Concurrency and inference instances must be positive")
     resuming_proofnet = mode == "compiler" and resume_families == ("proofnet-verified-compiler-avg8",)
-    if (proofnet_concurrency != 24 or inference_instances != 1) and not resuming_proofnet:
+    if (
+        proofnet_concurrency != 24
+        or inference_instances != 1
+        or wait_for_predecessor
+        or regional_candidates
+        or wait_for_archive_root
+    ) and not resuming_proofnet:
         raise ValueError("Parallelism overrides require a ProofNet-only resume")
+    records_prefix = REGIONAL_RECORDS[regional_cluster] if regional_candidates else RECORDS
+    if wait_for_archive_root:
+        context = iris_ctx()
+        if (
+            not regional_candidates
+            or context.client is None
+            or context.job_id is None
+            or not wait_for_archive_root.startswith("sv02m-")
+        ):
+            raise ValueError("The archive copy predecessor must be a campaign root in this Iris region")
+        context.client.job(JobName.root(context.job_id.user, wait_for_archive_root)).wait(timeout=float("inf"))
     model = yaml.safe_load((PROTOCOL_ROOT / model_file).read_text())
     model.pop("revision", None)
     model.update(
         name=f"sv02m-{variant}-{mode}",
         identity=f"sv02m-{variant}",
-        location=checkpoint(variant),
+        location=checkpoint_path(variant) if regional_candidates else checkpoint(variant),
         tokenizer=TOKENIZER,
         tokenizer_revision=TOKENIZER_REVISION,
     )
@@ -103,11 +137,20 @@ def run(
             evaluation_config=eval_config,
             eval_names=eval_names,
             run_id=f"sv02m-{variant}-{mode}" if mode == "compiler" else f"sv02m-{variant}-{mode}-daytona10",
-            records_prefix=RECORDS,
+            records_prefix=records_prefix,
             instances=inference_instances,
         )
         if resume_families:
             spec = replace(spec, priority_band=priority_band_value("interactive"))
+        if regional_candidates:
+            spec = replace(
+                spec,
+                submission_cluster=regional_cluster,
+                federated_cluster=regional_cluster,
+                curated_worker_resources=(
+                    ResourceSpec(cpu=12, memory="96g", disk="96g") if regional_cluster == "cw-us-east-08a" else None
+                ),
+            )
         batch = launcher.prepare_evaluation_batch(spec)
     manifest = {
         "protocol_revision": PROTOCOL_REVISION,
@@ -117,12 +160,22 @@ def run(
             name: evaluation.identity.run_id for name, evaluation in zip(eval_names, batch.evaluations, strict=True)
         },
     }
-    manifest_path = StoragePath(prefix_join(RECORDS, f"launch/{variant}-{mode}.json"))
+    manifest_path = StoragePath(prefix_join(records_prefix, f"launch/{variant}-{mode}.json"))
     if resume_families:
         previous = json.loads(manifest_path.read_text())
-        identity_fields = ("protocol_revision", "records_prefix", "runs")
-        if any(previous[field] != manifest[field] for field in identity_fields):
+        if (
+            previous["records_prefix"] != RECORDS
+            or previous["protocol_revision"] != manifest["protocol_revision"]
+            or previous["runs"] != manifest["runs"]
+        ):
             raise ValueError(f"Resume would change the recorded run identity for {variant} {mode}")
+        if regional_candidates:
+            run_id = manifest["runs"][resume_families[0]]
+            results = prefix_join(records_prefix, f"{run_id}/results")
+            copied = json.loads(StoragePath(prefix_join(results, ".verified-copy-manifest.json")).read_text())
+            if copied["source"] != prefix_join(RECORDS, f"{run_id}/results") or copied["destination"] != results:
+                raise ValueError("The regional archive replica does not match the recorded ProofNet run")
+            logger.info("Verified regional resume of %s from %s", run_id, results)
         batch = replace(
             batch,
             evaluations=tuple(
@@ -133,6 +186,29 @@ def run(
         )
     else:
         manifest_path.write_text(json.dumps(manifest))
+    if resuming_proofnet:
+        batch = replace(batch, candidate_requests_per_instance=ceil(proofnet_concurrency / inference_instances))
+    if wait_for_predecessor:
+        context = iris_ctx()
+        if context.client is None or context.job_id is None:
+            raise RuntimeError("The predecessor handoff requires an Iris job context")
+        if not wait_for_predecessor.startswith(f"sv02m-lean-eval-{variant}-proofnet-"):
+            raise ValueError("The predecessor must be a ProofNet root for this variant")
+        predecessor = JobName.root(context.job_id.user, wait_for_predecessor)
+        if predecessor == context.job_id.root_job:
+            raise ValueError("The current root cannot be its own predecessor")
+        logger.info("Validated run identity for %s. Waiting for predecessor %s.", variant, predecessor)
+        context.client.job(predecessor).wait(timeout=float("inf"), raise_on_failure=False)
+    if regional_candidates:
+        if not batch.api_model:
+            raise ValueError("The regional candidate requires the frozen served model name")
+        with relay_candidate(
+            regional_candidates, batch.api_model, proofnet_concurrency, model["evaluation_request_timeout"]
+        ) as candidate:
+            launcher.run_evaluation_group(
+                replace(batch, external_candidate=candidate, accelerator=regional_accelerator(regional_cluster))
+            )
+        return
     launcher.run_evaluation_group(batch)
 
 
@@ -143,6 +219,10 @@ def main() -> None:
     parser.add_argument("--resume-families", nargs="+", default=())
     parser.add_argument("--proofnet-concurrency", type=int, default=24)
     parser.add_argument("--inference-instances", type=int, default=1)
+    parser.add_argument("--wait-for-predecessor")
+    parser.add_argument("--regional-candidates", nargs=2, default=())
+    parser.add_argument("--regional-cluster", choices=tuple(REGIONAL_RECORDS), default="cw-us-east-08a")
+    parser.add_argument("--wait-for-archive-root")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     configure_coreweave_s3()
@@ -152,6 +232,10 @@ def main() -> None:
         tuple(args.resume_families),
         proofnet_concurrency=args.proofnet_concurrency,
         inference_instances=args.inference_instances,
+        wait_for_predecessor=args.wait_for_predecessor,
+        regional_candidates=tuple(args.regional_candidates),
+        regional_cluster=args.regional_cluster,
+        wait_for_archive_root=args.wait_for_archive_root,
     )
 
 
