@@ -1,0 +1,281 @@
+{
+  "phase": "phase3",
+  "issue": "https://github.com/marin-community/marin-logbooks/issues/193",
+  "preregistered_at_utc": "2026-12-29T18:55:00Z",
+  "status": "frozen_before_any_phase3_scoring",
+  "bootstrap": {
+    "n_resamples": 10000,
+    "seed": 20261229,
+    "method": "percentile_95_model_bootstrap_matching_phase2",
+    "partial_correlation_method": "rank_ols_residual_pearson_partial_spearman"
+  },
+  "perplexity_controls": {
+    "paloma_macro_bpb": {
+      "sign": -1,
+      "source_module": "experiments/datasets/paloma.py",
+      "canonical_entrypoint": "experiments/grug/moe_hero_ep/hero_recipe.py:validation_datasets -> levanter/eval.py:eval/paloma/macro_bpb",
+      "subsets": [
+        "4chan",
+        "c4_100_domains",
+        "c4_en",
+        "dolma-v1_5",
+        "dolma_100_programing_languages",
+        "dolma_100_subreddits",
+        "falcon-refinedweb",
+        "gab",
+        "m2d2_s2orc_unsplit",
+        "m2d2_wikipedia_unsplit",
+        "manosphere_meta_sep",
+        "mc4",
+        "ptb",
+        "redpajama",
+        "twitterAAE_HELM_fixed",
+        "wikitext_103"
+      ],
+      "max_utf8_bytes_per_subset": 1048576,
+      "window_max_tokens": 4096,
+      "formula": "equal-weight mean over 16 subsets of (sum_nll_nats_s / sum_utf8_bytes_s) * log2(e)"
+    },
+    "uncheatable_macro_bpb": {
+      "sign": -1,
+      "source_module": "experiments/datasets/uncheatable.py",
+      "upstream_repo": "ziqing-huang/uncheatable_eval",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "canonical_entrypoint": "experiments/datasets/uncheatable.py:uncheatable_datasets -> levanter/eval.py:eval/uncheatable_eval/macro_bpb",
+      "subsets": [
+        "wikipedia_english",
+        "github_python",
+        "github_cpp",
+        "bbc_news",
+        "arxiv_physics",
+        "arxiv_computer_science",
+        "ao3_english"
+      ],
+      "max_utf8_bytes_per_subset": 1048576,
+      "window_max_tokens": 4096,
+      "formula": "equal-weight mean over 7 subsets of (sum_nll_nats_s / sum_utf8_bytes_s) * log2(e)"
+    }
+  },
+  "template_free_c10_plain": {
+    "id": "C10_plain_midlate_k6_hard_zbits",
+    "sign": -1,
+    "inherits_phase2_finalist": "C10_midlate_k6_hard_zbits",
+    "domains": [
+      "swe_repair",
+      "terminal",
+      "browsing_search",
+      "math_code",
+      "long_context_retrieval"
+    ],
+    "turn_thirds": ["mid", "late"],
+    "decisive_only": true,
+    "n_questions_full": 827,
+    "split_field": "split (dev vs held_out, 50/50 by pool_task_key from Phase 2)",
+    "pool_recipe": "hard_only",
+    "k": 6,
+    "metric": "zbits_norm",
+    "max_prefix_tokens": 14336,
+    "rendering_spec": {
+      "chat_template": "none (raw /v1/completions prompt logprobs, add_special_tokens=True)",
+      "system_turn": "System:\n{content}\n\n",
+      "user_turn": "User:\n{content}\n\n",
+      "assistant_turn": "Assistant:\n{body}\n\n",
+      "tool_turn": "Observation:\n{content}\n\n (or Observation ({name}):\n{content}\n\n when name present)",
+      "tool_call_line": "Action: {name}({canonical_sorted_compact_json_args})",
+      "completion_cue": "Assistant:\n",
+      "candidate_action": "Same body format as assistant_turn without trailing blank lines; byte denominator is UTF-8 length of candidate string."
+    },
+    "dev_validation_protocol": "Evaluate C10_plain on the existing Marin dev split first before inspecting held_out or base-model results; report dev, held_out, and full separately for both post-trained and base models."
+  },
+  "base_to_post_pairs": [
+    {
+      "pair_id": "marin-snowball",
+      "family": "snowball",
+      "policy_cohorts": ["december", "october"],
+      "base_id": "marin-snowball-base",
+      "base_weights": "open-athena/snowball-67b-a2b-base-262k-qk175-skew8",
+      "base_revision": "058ecaf27b9e4f37219df221a51e7d490d58ec3d",
+      "post_id_primary": "snowball-v0.2",
+      "post_ids_secondary": ["snowball-1005-sft", "snowball-v0.1"]
+    },
+    {
+      "pair_id": "marin-mochi",
+      "family": "mochi",
+      "policy_cohorts": ["december"],
+      "base_id": "marin-mochi-base",
+      "base_weights": "open-athena/Marin-Mochi-535B-A23B",
+      "base_revision": "b666ff3cb4a1abb573c4acdc8a5c37731249c4e2",
+      "base_branch_note": "step-393491 (hero-lce-log65536sq-step390k pre-SFT checkpoint)",
+      "post_id_primary": "mochi-sft2-404731",
+      "post_ids_secondary": ["mochi-sft-400407"]
+    },
+    {
+      "pair_id": "nemotron-3.5-super-vl-120b",
+      "family": "nemotron",
+      "policy_cohorts": ["december"],
+      "base_id": "base-nemotron-3.5-super-vl-120b",
+      "base_weights": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Base-BF16",
+      "base_revision": "5d80455a9bf1305b898a1088f8824b02ba451c93",
+      "post_id_primary": "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "nemotron-3-super-120b",
+      "family": "nemotron",
+      "policy_cohorts": ["december"],
+      "base_id": "base-nemotron-3-super-120b",
+      "base_weights": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-Base-BF16",
+      "base_revision": "b4cc202094ea3644bc4461c9fe58ec8b6a3695eb",
+      "post_id_primary": "nvidia-nemotron-3-super-120b-a12b-bf16",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "gemma-4-31b",
+      "family": "gemma",
+      "policy_cohorts": ["december"],
+      "base_id": "base-gemma-4-31b",
+      "base_weights": "google/gemma-4-31B",
+      "base_revision": "5bbc2fb1c1b2c611d06e3d9f23c170ba21659d89",
+      "post_id_primary": "gemma-4-31b-it",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "trinity-large",
+      "family": "trinity",
+      "policy_cohorts": ["december"],
+      "base_id": "base-trinity-large",
+      "base_weights": "arcee-ai/Trinity-Large-Base",
+      "base_revision": "b2a665b40e5d67b05fb164205cf63155f7958e2a",
+      "post_id_primary": "trinity-large-thinking",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "nemotron-3.5-lightning-30b",
+      "family": "nemotron",
+      "policy_cohorts": ["october"],
+      "base_id": "base-nemotron-3.5-lightning-30b",
+      "base_weights": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16",
+      "base_revision": "434456c9a6753f29d24e23c95d622aaf17111b3b",
+      "post_id_primary": "oct-nemotron-3.5-lightning-30b",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "nemotron-3-nano-30b",
+      "family": "nemotron",
+      "policy_cohorts": ["october"],
+      "base_id": "base-nemotron-3-nano-30b",
+      "base_weights": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16",
+      "base_revision": "e0ac9ee3dfd02be21b5479edfc2f671ed269d0a2",
+      "post_id_primary": "oct-nemotron-3-nano-30b",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "gemma-4-26b-a4b",
+      "family": "gemma",
+      "policy_cohorts": ["october"],
+      "base_id": "base-gemma-4-26b-a4b",
+      "base_weights": "google/gemma-4-26B-A4B",
+      "base_revision": "24548b62aa021d562695c04aaf7758a1ea47990b",
+      "post_id_primary": "oct-gemma-4-26b-a4b",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "qwen3-30b-a3b",
+      "family": "qwen",
+      "policy_cohorts": ["october"],
+      "base_id": "base-qwen3-30b-a3b",
+      "base_weights": "Qwen/Qwen3-30B-A3B-Base",
+      "base_revision": "1b75feb79f60b8dc6c5bc769a898c206a1c6a4f9",
+      "post_id_primary": "oct-qwen3-coder-30b",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "kimi-linear-48b",
+      "family": "kimi",
+      "policy_cohorts": ["october"],
+      "base_id": "base-kimi-linear-48b",
+      "base_weights": "moonshotai/Kimi-Linear-48B-A3B-Base",
+      "base_revision": "3b171c17bfc4ee348599b6781a2ca8715c21c8dc",
+      "post_id_primary": "oct-kimi-linear-48b",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "trinity-mini",
+      "family": "trinity",
+      "policy_cohorts": ["october"],
+      "base_id": "base-trinity-mini",
+      "base_weights": "arcee-ai/Trinity-Mini-Base",
+      "base_revision": "b08c4f6038f3a6a52bc9af36b027300d85a33ffc",
+      "post_id_primary": "oct-trinity-mini",
+      "post_ids_secondary": []
+    },
+    {
+      "pair_id": "ling-lite-1.5",
+      "family": "ling",
+      "policy_cohorts": ["october"],
+      "base_id": "base-ling-lite-1.5",
+      "base_weights": "inclusionAI/Ling-lite-base-1.5",
+      "base_revision": "69500a0df79b83f9809d8d6e9284c634efb713e2",
+      "post_id_primary": "oct-ling-lite-1.5",
+      "post_ids_secondary": []
+    }
+  ],
+  "preregistered_analyses": {
+    "part1_post_trained_controls": {
+      "panels": [
+        {"name": "marin_full23", "n": 12, "targets": ["agent_6_mean", "all_23_mean"]},
+        {"name": "snowball_full23", "n": 5, "targets": ["agent_6_mean", "all_23_mean"]},
+        {"name": "mochi_full23", "n": 7, "targets": ["agent_6_mean", "all_23_mean"]},
+        {"name": "mochi_rl", "n": 5, "targets": ["agent_6_mean", "all_23_mean"]},
+        {"name": "december_external", "n": 13, "targets": ["agent_6_mean", "all_23_mean"]},
+        {"name": "december_all_with_marin", "n": 25, "targets": ["agent_6_mean", "all_23_mean"]},
+        {"name": "october_external", "n": 13, "targets": ["oct_agent_8_mean"]},
+        {"name": "october_external_excl_qwen3_next", "n": 12, "targets": ["oct_agent_8_mean"]},
+        {"name": "pooled_external_excl_qnext", "n": 25, "targets": ["ot_tblite_overlap", "tb2_overlap"]},
+        {"name": "pooled_all", "n": 38, "targets": ["ot_tblite_overlap", "tb2_overlap"]}
+      ],
+      "metrics": [
+        "C10_midlate_k6_hard_zbits",
+        "C10_plain_midlate_k6_hard_zbits",
+        "C10_plain_midlate_k6_hard_zbits__held_out",
+        "paloma_macro_bpb",
+        "uncheatable_macro_bpb"
+      ],
+      "forward_partials": [
+        "partial(C10 | paloma_macro_bpb)",
+        "partial(C10 | uncheatable_macro_bpb)",
+        "partial(C10 | paloma_macro_bpb, uncheatable_macro_bpb)",
+        "partial(C10_plain | paloma_macro_bpb)",
+        "partial(C10_plain | uncheatable_macro_bpb)",
+        "partial(C10_plain | paloma_macro_bpb, uncheatable_macro_bpb)"
+      ],
+      "reverse_partials": [
+        "partial(paloma_macro_bpb | C10)",
+        "partial(uncheatable_macro_bpb | C10)",
+        "partial(paloma_macro_bpb | C10, uncheatable_macro_bpb)",
+        "partial(uncheatable_macro_bpb | C10, paloma_macro_bpb)"
+      ]
+    },
+    "part2_pre_to_post_test": {
+      "panels": [
+        {"name": "pre2post_december", "n": 6, "targets": ["post_agent_6_mean", "post_all_23_mean"]},
+        {"name": "pre2post_october", "n": 8, "targets": ["post_oct_agent_8_mean"]},
+        {"name": "pre2post_all", "n": 13, "targets": ["post_ot_tblite_overlap", "post_tb2_overlap"]}
+      ],
+      "base_predictors": [
+        "base_C10_plain",
+        "base_C10_plain__held_out",
+        "base_paloma_macro_bpb",
+        "base_uncheatable_macro_bpb"
+      ],
+      "partials": [
+        "partial(base_C10_plain | base_paloma_macro_bpb)",
+        "partial(base_C10_plain | base_uncheatable_macro_bpb)",
+        "partial(base_C10_plain | base_paloma_macro_bpb, base_uncheatable_macro_bpb)",
+        "partial(base_paloma_macro_bpb | base_C10_plain)",
+        "partial(base_uncheatable_macro_bpb | base_C10_plain)"
+      ],
+      "within_pair_deltas": "For all 13 base->post pairs, report delta = post - base for C10_plain, paloma_macro_bpb, and uncheatable_macro_bpb."
+    }
+  }
+}

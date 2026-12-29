@@ -450,6 +450,22 @@ Key ablation findings (consistent on both `dev` and `held_out`):
 
 - Decision and next action: close out `#193` with the complete 54/54 + Milestone 4 engineering recommendation: **use `C10_midlate_k6_hard_zbits` with each model's native tool-call chat template and zero-thought (`nothink`) scoring** — never generic XML wrapping across heterogeneous families, and never short-think generation before action-choice scoring.
 
+### 2026-12-29 18:55 UTC - Phase 3 Pre-Registration: Paloma macro BPB, Uncheatable-eval BPB, template-free `C10_plain`, and 13 Base→Post Pairs
+
+- Question or hypothesis and reason for trying it: Phase 2 and Milestone 4 tested `C10` against downstream general benchmarks (`SuperGPQA`, `GPQA`, `LCB`, `IFBench`) on post-trained models only, without testing against Marin's pretraining perplexity controls (**Paloma macro BPB** and **Uncheatable-eval BPB**) or scoring **pre-SFT base checkpoints** (the pre→post test for scaling laws that predict post-trained agentic performance from base models).
+- Pre-registration commitment (frozen BEFORE any Phase 3 scoring job is launched): `data/phase3_preregistration.json` in this commit locks:
+  1. **Canonical perplexity controls**:
+     - **Paloma macro BPB** (`experiments/datasets/paloma.py`, all 16 canonical subsets matching `experiments/grug/moe_hero_ep/hero_recipe.py:validation_datasets` and `lib/levanter/src/levanter/eval.py:eval/paloma/macro_bpb`): deterministic sequential prefix up to 1 MiB UTF-8 bytes per subset (100% for subsets `< 1 MiB`), `<= 4096`-token windows, equal-weight macro mean of `(sum_nll_nats / sum_utf8_bytes) * log2(e)`.
+     - **Uncheatable-eval macro BPB** (`experiments/datasets/uncheatable.py`, all 7 subsets pinned to `ziqing-huang/uncheatable_eval@185c463882a8ae0f203e51ae5852d8cf4fe299cf`): same 1 MiB/subset cap and `<= 4096`-token BPB macro mean.
+  2. **Template-free `C10_plain_midlate_k6_hard_zbits`**: inherits Phase 2's `dev`-frozen `C10` structure (827 `mid+late` 5-domain questions, 50/50 `dev`/`held_out`, `K=6` hard pool, `zbits_norm`) with neutral plain-text turn/action rendering (`System:` / `User:` / `Assistant:` / `Observation:` / `Action: name(args)`), raw `/v1/completions` prompt logprobs, and zero chat/tool-call templates. Validated on Marin `dev` first, then evaluated on `held_out` and full for both post-trained and base models.
+  3. **13 pinned Base → Post-Trained Lineages** (`data/phase3_preregistration.json`):
+     - **December (`n=6`)**: `Marin Snowball` (`open-athena/snowball-67b-a2b-base-262k-qk175-skew8@058ecaf27b9e` -> `snowball-v0.2`), `Marin Mochi` (`open-athena/Marin-Mochi-535B-A23B@b666ff3cb4a1` `step-393491` -> `mochi-sft2-404731`), `Nemotron-3.5-Super-VL-120B`, `Nemotron-3-Super-120B`, `Gemma-4-31B`, `Trinity-Large`.
+     - **October (`n=7`, plus Snowball `-> snowball-v0.1` = 8)**: `Nemotron-3.5-Lightning-30B`, `Nemotron-3-Nano-30B`, `Gemma-4-26B-A4B`, `Qwen3-30B-A3B -> Qwen3-Coder-30B`, `Kimi-Linear-48B`, `Trinity-Mini`, `Ling-lite-1.5`.
+  4. **Statistical tests (10,000-resample model bootstrap)**:
+     - Part 1 (all 20 Marin checkpoints + 13 December external + 13 October external): Spearman `rho` vs `agent_6_mean` & `all_23_mean`, forward partials `partial(C10 | Paloma)`, `partial(C10 | Uncheatable)`, `partial(C10 | both)` (and for `C10_plain`), plus **reverse partials** `partial(Paloma | C10)`, `partial(Uncheatable | C10)`, `partial(Paloma | C10, Uncheatable)`, `partial(Uncheatable | C10, Paloma)`.
+     - Part 2 (13 base→post pairs): **pre→post test** (base `C10_plain`, base `Paloma`, base `Uncheatable` predicting post-trained agentic scores, plus forward/reverse partials) and within-pair `post - base` deltas.
+- Decision and next action: build the canonical Paloma + Uncheatable evaluation corpus in-region on `cw-rno2a`, verify `C10_plain` on Marin `dev`, register Phase 3 job prefixes in the job-watchdog registry, and launch unified in-region Phase 3 scoring jobs.
+
 ## Final decision
 
 - Selected approach and evidence: **Strong positive for pre-registered `C10_midlate_k6_hard_zbits` when scored with each model's native tool-call template (no-think); definitive negative for Variant B (decisive-token BPB), Variant D (failure-minus-success gap), `C12_midlate_k16_winrate` (frontier-saturated), and short-think conditioning (off-policy plan divergence).**
