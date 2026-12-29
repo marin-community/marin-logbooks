@@ -29,7 +29,9 @@ from audit_arms import _compare_group
 from tok_helpers import MOCHI_SFT2_HF_S3, download_tokenizer
 
 V2_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/v1"
+STRAT_V1_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/strat_v1"
 LOOPSAE_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1"
+LOOPSAE_STRAT_PREFIX = "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/strat_v1"
 V1_EVALS_PREFIX = "s3://marin-us-east-08a/marin/experiments/mochi-loop-interp/evals/v1"
 DEFAULT_OUT_S3 = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/screen_arms_audit.json"
 
@@ -78,12 +80,14 @@ DEFAULT_ARMS = [
 ]
 
 
-def _resolve_arm_url(arm_spec: str, bench: str) -> tuple[str, str]:
+def _resolve_arm_url(arm_spec: str, bench: str, *, strat_v1: bool = False) -> tuple[str, str]:
     """Resolve an arm spec into (display_tag, s3_run_dir). Supports 'loopsae:<tag>' and default 'loopv2-<tag>'."""
     if arm_spec.startswith("loopsae:"):
         tag = arm_spec[len("loopsae:") :]
-        return f"loopsae-{tag}", f"{LOOPSAE_EVALS_PREFIX}/loopsae-{tag}-{bench}"
-    return arm_spec, f"{V2_EVALS_PREFIX}/loopv2-{arm_spec}-{bench}"
+        pfx = LOOPSAE_STRAT_PREFIX if strat_v1 else LOOPSAE_EVALS_PREFIX
+        return f"loopsae-{tag}", f"{pfx}/loopsae-{tag}-{bench}"
+    pfx = STRAT_V1_PREFIX if strat_v1 else V2_EVALS_PREFIX
+    return arm_spec, f"{pfx}/loopv2-{arm_spec}-{bench}"
 
 
 def _check_run_status(run_dir: str) -> str:
@@ -101,12 +105,22 @@ def _check_run_status(run_dir: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit sealed #203 Phase 2 screen arms vs Arm 0 & Arm D.")
     parser.add_argument("--arms", default=",".join(DEFAULT_ARMS), help="Comma-separated arm tags (without loopv2- prefix)")
+    parser.add_argument("--strat-v1", action="store_true", help="Audit Round-2 stratified screen (evals/strat_v1) vs arm0-strat-s0")
     parser.add_argument("--out-s3", default=DEFAULT_OUT_S3)
     args = parser.parse_args()
 
     t0 = time.monotonic()
     arm_tags = [a.strip() for a in args.arms.split(",") if a.strip()]
     tok = download_tokenizer(MOCHI_SFT2_HF_S3, Path("/tmp/loopregress_screen_tok"))
+
+    if args.strat_v1:
+        active_baselines: dict[str, dict[str, Any]] = {}
+        for bench, binfo in BASELINES.items():
+            a0_url = f"{STRAT_V1_PREFIX}/loopv2-arm0-strat-s0-{bench}"
+            if _check_run_status(a0_url) == "succeeded":
+                active_baselines[bench] = {"cap": binfo["cap"], "arm0": a0_url}
+    else:
+        active_baselines = BASELINES
 
     arm_status: dict[str, dict[str, str]] = {}
     ready_arms: dict[str, dict[str, str]] = {}
@@ -116,10 +130,10 @@ def main() -> int:
         ok_benches: dict[str, str] = {}
         disp_tag = raw_spec
         for bench in BASELINES:
-            disp_tag, url = _resolve_arm_url(raw_spec, bench)
+            disp_tag, url = _resolve_arm_url(raw_spec, bench, strat_v1=args.strat_v1)
             st = _check_run_status(url)
             st_map[bench] = st
-            if st == "succeeded":
+            if st == "succeeded" and bench in active_baselines:
                 ok_benches[bench] = url
         arm_status[disp_tag] = st_map
         if ok_benches:
@@ -129,19 +143,19 @@ def main() -> int:
     for tag, ok_benches in ready_arms.items():
         benches_cfg = {}
         for bench, url in ok_benches.items():
-            binfo = BASELINES[bench]
+            binfo = active_baselines[bench]
+            runs_map = {"arm0": binfo["arm0"], tag: url}
+            if "armD" in binfo:
+                runs_map["armD"] = binfo["armD"]
             benches_cfg[bench] = {
                 "cap": binfo["cap"],
-                "runs": {
-                    "arm0": binfo["arm0"],
-                    "armD": binfo["armD"],
-                    tag: url,
-                },
+                "runs": runs_map,
             }
+        edited_list = (["armD", tag] if not args.strat_v1 else [tag])
         g_cfg = {
-            "group": f"screen_{tag}",
+            "group": f"{'strat_' if args.strat_v1 else 'screen_'}{tag}",
             "baseline_arm": "arm0",
-            "edited_arms": ["armD", tag],
+            "edited_arms": edited_list,
             "benchmarks": benches_cfg,
         }
         comparisons_out.append(_compare_group(tok, g_cfg))
