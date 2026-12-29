@@ -93,4 +93,44 @@ status: active
   - **Verification:** `private=True`, `9/9` corpus files + updated `README.md` dataset card uploaded, total bytes exact match (`369,354,280 / 369,354,280`), `manifest.json` SHA-256 exact match (`939e8cb4d455798f13f5f4868eae22c07db01a42cb8afbe046b55cb45def0e67`).
 - **Next (`v3`):** Six `02a` auxiliary eval shards (`v2_aux_02a_s0..s5`: Big Mochi RL-200/150/105, `launch27`/`launch28`, `#105`/`#115` 23-family audit, `Micro210`, `SFT1`) are running cleanly in-region on `cw-us-east-02a` and will fold into `loop-corpus/v3/` (plus a fresh `r13` check) once finished.
 
+### 2026-12-29 - Complete corpus `loop-corpus/v3` (100% inventory) and private HF backup (`tag: v3`)
+
+- **Full auxiliary `02a` harvest + fresh `r13` check:**
+  - All 9 streaming `64GB` `spawn`-pool shards on `cw-us-east-02a` (`v2_aux_02a_s0-r2`, `s1a`, `s1b`, `s2-r2`, `s3a`, `s3b`, `s4-r2`, `s5a`, `s5b`) succeeded cleanly with zero OOMs, covering 100% of the `2,956` `02a` auxiliary eval directories (`Big Mochi RL-200/150/105`, `launch27`, `launch28`, `#105`/`#115` 23-family loop audit, `Micro210`, `SFT1 step-400407`). Cancelled the superseded stalled non-streaming `s5` job (`/benfeuer/loopcollect-v2-aux-02a-s5`).
+  - Targeted `r13` refresh (`/benfeuer/loopcollect-v3-r13`, `cw-us-east-02a`, `BATCH`, succeeded in 3.8s) confirmed `mochi-sft2-rl-r13-653dbf82e15-in-fa7075ae` still had `0` sealed rollouts at `17:01Z`.
+- **Merge (`/benfeuer/loopcollect-merge-v3`, `cw-us-east-08a`, `BATCH`, succeeded in 9m37s, 20 shards merged):**
+  - **S3 root:** `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/loop-corpus/v3/` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Floop-corpus%2Fv3))
+  - **Scanned:** `1,561,713` assistant turns (`21,817,585,265` tokens across `770,107` scored trials + 132 RL stores + 12 HF datasets, `3` errors across 20 shards).
+  - **Unique loop instances:** **`211,992`** (`184,511` real runaways + `27,481` benign legitimate repeats; `1,300` exact duplicates dropped), plus **`518` clean non-loop SFT2 controls** stratified across all 23 December-policy families (`2.83 GB` gzipped total).
+  - **Splits:**
+    - `sft2_unmodified_real.jsonl.gz`: **`12,363`** (`<=64`: `2,272`, `65-2048`: `8,230`, `>2048`: `1,801`, `char_only`: `60`; `12,359/12,363` = `99.97%` with `>=256` pre-onset tokens; `153.43 MB`)
+    - `sft2_unmodified_benign.jsonl.gz`: **`744`** (`100.0%` with `>=256` pre-onset tokens; `10.06 MB`)
+    - `sft2_unmodified_clean_ctrl.jsonl.gz`: **`518`** across all 23 Dec-policy families (`4.50 MB`)
+    - `sft2_edited_real.jsonl.gz`: **`1,820`** (`<=64`: `779`, `65-2048`: `628`, `>2048`: `401`, `char_only`: `12`; `17.40 MB`)
+    - `sft2_edited_benign.jsonl.gz`: **`559`** (`7.54 MB`)
+    - `auxiliary_real.jsonl.gz`: **`170,328`** (`<=64`: `51,009`, `65-2048`: `92,646`, `>2048`: `23,924`, `char_only`: `2,749`; `99.97%` with `>=256` pre-onset tokens; `5,147` with native onset logprobs; `2,251.81 MB`)
+    - `auxiliary_benign.jsonl.gz`: **`26,178`** (`6,055` with native onset logprobs; `381.08 MB`)
+  - **Major checkpoints (`tier | checkpoint` → `<=64 / 65-2048 / >2048 / char_only` | `total_real` | `benign`):**
+    - `sft2_unmodified | sft2-404731` (BF16): `1,157 / 4,415 / 1,020 / 36` | **`6,628`** | `476`
+    - `sft2_unmodified | sft2-404731-mxfp8`: `1,111 / 3,794 / 780 / 14` | **`5,699`** | `267`
+    - `sft2_edited | arm{a,b,c,d,D,e,f,f1,f2,g}` (10 arms): `779 / 628 / 401 / 12` | **`1,820`** | `559`
+    - `auxiliary | mochi-rl-105-115`: `16,117 / 33,108 / 9,584 / 477` | **`59,286`** | `3,983`
+    - `auxiliary | sft1-400407`: `10,815 / 24,251 / 5,841 / 653` | **`41,560`** | `6,898`
+    - `auxiliary | launch27`: `6,545 / 13,106 / 2,841 / 120` | **`22,612`** | `1,188`
+    - `auxiliary | launch28`: `4,966 / 9,274 / 2,130 / 107` | **`16,477`** | `761`
+    - `auxiliary | big-mochi-rl105`: `3,832 / 4,840 / 1,738 / 156` | **`10,566`** | `1,581`
+    - `auxiliary | big-mochi-rl200`: `3,662 / 1,812 / 702 / 119` | **`6,295`** | `2,505`
+    - `auxiliary | big-mochi-rl150`: `2,848 / 1,767 / 715 / 67` | **`5,397`** | `1,285`
+    - `auxiliary | sft2-rl-{r9,r12,other}` (steps 1–5, native logprobs): `376 / 1,455 / 40 / 349` | **`2,220`** | `1,471`
+    - `auxiliary | mochi-micro210`: `14 / 37 / 0 / 20` | **`71`** | `42`
+  - **Detector hits / Mtok across `21.82B` tokens (real / total):**
+    - `skyrl_suffix_8`: `86,902` real / `4` benign → **`3.98 / 3.98`** (`99.995%` precision vs benign)
+    - `skyrl_suffix_4`: `87,335` real / `18` benign → **`4.00 / 4.00`**
+    - `exact_198`: `181,566` real / `6,241` benign → **`8.32 / 8.61`**
+    - `jais_4copy_char`: `99,070` real / `27,253` benign → **`4.54 / 5.79`**
+  - **Real-runaway 3-detector agreement (`n=184,511`):** `skyrl+exact+jais` `81,881` (`44.4%`), `exact` only `80,468` (`43.6%`), `exact+jais` `14,268` (`7.7%`), `skyrl+exact` `4,949` (`2.7%`), `jais` only `2,858` (`1.5%`), `skyrl+jais` `63`, `skyrl4_only` `15`, `skyrl` only `9`.
+- **Private Hugging Face backup (`/benfeuer/loopcollect-hf-backup-v3`, `cw-us-east-08a`, `BATCH`, `--secret-ref secret/tasks/users/me/hf-write`, succeeded in 1m31s / 51.9s script time):**
+  - **Repo:** `https://huggingface.co/datasets/open-athena/mochi-loop-corpus-v1` (`private=True`, tag **`v3`**, commit `5cdff6a9417455b5757467b75764274faa90326b`; `v1` and `v2` preserved at tags `v1`, `v2`).
+  - **Verification:** `private=True`, `9/9` corpus files + updated `README.md` dataset card uploaded, total bytes exact match (`2,825,949,934 / 2,825,949,934`), `manifest.json` SHA-256 exact match (`2b9c095566eb2b6820a98ad403313696e668a1be325d51f4c1eb4c77d7a90bfc`).
+
 
