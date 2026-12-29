@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from p1_difficulty import DifficultyFeedback, reconcile_replays, target_rows
+from p1_difficulty import DifficultyFeedback, author_difficulty_brief, reconcile_replays, target_rows
 from rigging.filesystem.storage_path import StoragePath
 
 
@@ -31,6 +31,14 @@ def test_feedback_prioritizes_productive_cells_without_excluding_qualified_seeds
     assert len({row["proposal"] for row in selected}) == len(primary)
     productive = sum("seen-in-band" in row["seed_id"] for row in selected)
     assert len(selected) / 2 < productive < len(selected)
+
+
+def test_author_brief_distinguishes_observed_rate_from_the_target() -> None:
+    feedback = DifficultyFeedback(bands=Counter({"TOO_EASY": 2, "IN_BAND": 1}))
+    feedback.counterpart_passes, feedback.counterpart_trials = 7, 9
+    brief = author_difficulty_brief("pdbthink", feedback)
+    assert "about half the time" in brief
+    assert "7 of 9 trials (78%)" in brief
 
 
 def test_target_replay_keeps_originals_without_a_passing_revision() -> None:

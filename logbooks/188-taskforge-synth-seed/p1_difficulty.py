@@ -51,6 +51,8 @@ class DifficultyFeedback:
     bands: Counter[str] = field(default_factory=Counter)
     seed_bands: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
     cell_bands: dict[tuple[str, str], Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
+    counterpart_passes: int = 0
+    counterpart_trials: int = 0
 
 
 def seed_evidence(proposal: str) -> dict:
@@ -91,6 +93,9 @@ def difficulty_feedback(indices: list[StoragePath]) -> dict[str, DifficultyFeedb
             result = feedback[entry["family"]]
             band = piece.difficulty.band.name
             result.bands[band] += 1
+            trials = piece.difficulty.measured_trials
+            result.counterpart_trials += trials
+            result.counterpart_passes += round(piece.difficulty.counterpart_pass_rate * trials)
             seed = seed_evidence(entry["proposal"])
             if seed_id := seed.get("seed_id"):
                 result.seed_bands[seed_id][band] += 1
@@ -128,10 +133,12 @@ def author_difficulty_brief(family: str, feedback: DifficultyFeedback | None = N
         "Aim for a well-prepared counterpart solver to solve this about half the time. Increase meaningful "
         "reasoning or workflow composition while preserving a clear request, complete inputs and reliable grading."
     )
-    if feedback and feedback.bands:
-        easy = feedback.bands["TOO_EASY"]
-        total = feedback.bands.total()
-        brief += f" In the last measured cohort, {easy} of {total} accepted tasks were solved too reliably."
+    if feedback and feedback.counterpart_trials:
+        pass_rate = feedback.counterpart_passes / feedback.counterpart_trials
+        brief += (
+            f" In the measured cohort, the counterpart solved {feedback.counterpart_passes} of "
+            f"{feedback.counterpart_trials} trials ({pass_rate:.0%})."
+        )
     return " ".join(item for item in (brief, HARDER_BRIEFS.get(family, "")) if item)
 
 
