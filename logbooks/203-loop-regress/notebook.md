@@ -22,7 +22,7 @@ status: active
   2. Paired regression audit of the full 23-family December MXFP8+DSpark suite (`marin-2026-12-10-tool7200`) on Arm D vs. unmodified SFT2 as cells seal from `tb2-gap`.
   3. Same lost-answer forensics and pre-ranking regression verdicts for every new `#203` screen arm (`E`, `F`, `G`, `F1`, `F2`) as outputs land.
   4. Maintain one authoritative `Regressions` table (`Family | Arm | Metric | SFT2 (Arm 0) | Edited | Delta [95% CI] | n | Primary Cause Class | Key Examples / Notes`) for `#203`.
-- **Compute constraint:** Zero generation; analysis runs on existing FineStore outputs only (in-region CPU `BATCH` jobs with prefix `/benfeuer/loopregress-`, registered in `job-watchdog/registry.yaml`).
+- **Compute scope:** All forensic audits are zero-generation CPU `BATCH` jobs (`/benfeuer/loopregress-*`) reading existing FineStore outputs in-region (`08a` for 08a data, `02a` for 02a data). Per user approval (2026-12-29), Item 3 (400-prompt legitimate-copy protection suite) runs under `/benfeuer/loopregress-copy-*` on `cw-us-east-08a` `BATCH` with BF16 vLLM (`FULL_AND_PIECEWISE` CUDA graphs ON, never eager), reusing live peer servers at zero extra GPU cost wherever available. All job roots are registered in `job-watchdog/registry.yaml`.
 
 ## Master Regressions Table (Live — Updated as Cells/Arms Seal)
 
@@ -42,14 +42,17 @@ status: active
 | `gpqa-diamond` *(head `80/198`)* | **Arm D** (6-head) | `accuracy` | 72.50% | 82.92% | +10.42 pp [+5.00, +16.25] | 240 (80) | Net gain (31W/6L, `p=4e-5`): 4 new loops, 2 clean wrong | Loops: `25\|1` (`P=1276`), `28\|0` (`P=2898`), `33\|2` (`P=3266`), `7\|0` (`P=2090`). Clean: `13\|2` (`A→D`), `7\|2` (`B→C`). |
 | **`genomeqa`** *(binary head `80/5,200`)* | **Arm E** (13-head) | `genomeqa_macro` | 16.25% | **1.25%** | **−15.00 pp** [−23.75, −6.25] | 80 (80) | **CATASTROPHIC REGRESSION (`P=1` collapse)** | Loops exploded `76.2% → 98.8%` (79/80); **13/13 (100%) base passes lost**, all `P=1` single-token loops (`p=0.0018`). **REJECT.** |
 | **`genomeqa`** *(binary head `80/5,200`)* | **Arm F** (16-head) | `genomeqa_macro` | 16.25% | **2.50%** | **−13.75 pp** [−22.50, −5.00] | 80 (80) | **CATASTROPHIC REGRESSION (`P=1` collapse)** | Loops exploded `76.2% → 93.8%` (75/80); **13/13 (100%) base passes lost**, all `P=1` single-token loops (`p=0.0074`). **REJECT.** |
-| `ifbench` *(grouped head `80/300`)* | **Arm F1** (SAE) | `strict_prompt_accuracy` | 73.75% | 73.75% | +0.00 pp [−8.75, +8.75] | 80 (80) | Flat (7W/7L, `p=1.0`): 4 constraint, 2 loops, 1 wrapper | Loops `11.2% → 8.8%`, tok `−11.5%`. **Passed `ifbench:63\|0` literal-copy** that Arm D lost! Only 2/8 overlap w/ Arm D (`72\|0`, `76\|0`). |
+| `ifbench` *(grouped head `80/300`)* | **Arm F1 v1** (SAE) | `strict_prompt_accuracy` | 73.75% | 73.75% | +0.00 pp [−8.75, +8.75] | 80 (80) | Flat (7W/7L, `p=1.0`): 4 constraint, 2 loops, 1 wrapper | Loops `11.2% → 8.8%`, tok `−11.5%`. **Passed `ifbench:63\|0` literal-copy** that Arm D lost! Only 2/8 overlap w/ Arm D (`72\|0`, `76\|0`). |
+| `genomeqa` *(binary head `80/5,200`)* | **Arm F1 v1** (SAE) | `genomeqa_macro` | 16.25% | 23.75% | +7.50 pp [−2.50, +17.50] | 80 (80) | Gain (12W/6L, `p=0.24`), **watch: 4 non-len empty finals** | Loops `76.2% → 63.7%`, tok `−22.8%`. 6L: all new loops (`P=3..1088`), 0 clean wrong. 4 non-length-stop empty finals confirm L46 norm-shock/`thresh=0` bug fixed in F1 v2a/v2b. |
 | `genomeqa` *(binary head `80/5,200`)* | **Arm F2-D** (probe) | `genomeqa_macro` | 16.25% | 35.00% | +18.75 pp [+7.50, +30.00] | 80 (80) | Net gain (19W/4L, `p=0.0026`), clean | Loops `76.2% → 55.0%`, tok `−27.4%`, NO `P=1` collapse. 4L: all new loops (`P=973..4027`), 0 clean wrong. |
+| **`ifbench`** *(grouped head `80/300`)* | **Arm F2-F** (probe) | `strict_prompt_accuracy` | 73.75% | **70.00%** | **−3.75 pp** [−13.75, +6.25] | 80 (80) | **REGRESSION (flagged)**: repeat/copy + format + short stops (6W/9L) | Tokens **`−57.9%`**. Reproduces BOTH Arm D signature losses (`63\|0` literal-copy repeat `496→13,234` tok; `76\|0` fence wrapper `loose=1, strict=0`) + loses 2nd repeat (`60\|0`) & early-stop count (`51\|0`, `0.39×`). Consistent with 86.7% false-fire rate without hysteresis. |
 | `gpqa-diamond` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` | 74.75% | **79.12%** | **+4.38 pp** [+1.52, +7.41] | 594 (198) | Stat. sig. gain (53W/27L, `p=0.0049`) | `#115` `18.5% → 11.3%`, len `18.7% → 11.3%`, tok `−25.8%`. 27L: 13 len trunc, 10 clean wrong, 4 short. 0 `#110`. |
-| `facts-grounding-v2` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` | 39.02% | 40.19% | +1.17 pp [−2.34, +4.67] | 856 (856) | Neutral/gain (123W/113L, `p=0.56`) | `#115` `6.9% → 1.9%`, len `7.8% → 2.7%`, tok `−22.8%`. Watch: 8 non-len empty finals on Arm D (1 was base-pass loss). |
+| `arc-agi-2` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` *(official `pass@2`)* | 3.89% | **5.69%** | **+1.81 pp** *(trial-mean +0.49 pp [−0.88, +1.89])* | 334 (167) | Gain (5W/3L, `p=0.73`), huge loop drop | `#115` loops **`63.2% → 36.2%`**, len `62.9% → 37.7%`, tok `−19.3%`. All 3 losses are clean wrong answers (0 loop losses, 0 `#110`). |
+| `facts-grounding-v2` *(full MXFP8)* | **Arm D MXFP8** | `factuality` | 39.02% | 40.19% | +1.17 pp [−2.34, +4.67] | 856 (856) | Neutral/gain (123W/113L, `p=0.56`) | `#115` `6.9% → 1.9%`, len `7.8% → 2.7%`, tok `−22.8%`. Watch: 8 non-len empty finals on Arm D (1 was base-pass loss). |
 | `simpleqa-verified` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` | 17.90% | 18.90% | +1.00 pp [−1.20, +3.10] | 1000 (1000) | Neutral/gain (63W/53L, `p=0.40`) | `#115` `0.5% → 0.3%`, len `1.1% → 0.4%`, tok `−22.7%`. 53L: 48 clean wrong, 5 short. 0 `#110`. |
-| **`ds-1000`**\* *(full MXFP8 agent)* | **Arm D MXFP8** | `accuracy` | 66.67% | **66.16%** | **−0.51 pp** [−6.57, +5.56] | 198 (198) | Flat / slight neg (17W/18L, `p=1.0`) | Flagged slightly negative (noise, CI spans 0); len `1.0% → 0.0%`, tok **`−36.9%`**. 18L: 15 clean wrong, 3 short. |
+| **`ds-1000`**\* *(full MXFP8 agent)* | **Arm D MXFP8** | `reward` | 66.67% *(rec 66.00%)* | **66.16%** | **−0.51 pp** [−6.57, +5.56] | 198 (198) | Flat / slight neg (17W/18L, `p=1.0`) | Official recorded score `+0.16 pp` (`66.00% → 66.16%`, 200 vs 198/199); paired `n=198` noise (`−0.51 pp`); len `1.0% → 0.0%`, tok **`−36.9%`**. |
 
-*Remaining 19/23 MXFP8+DSpark cells and remaining `#203` screen arm cells will be appended as they formally seal.*
+*Remaining 18/23 MXFP8+DSpark cells, remaining `#203` screen arm cells (incl. F1 v2a/v2b), and Item 3 400-prompt legitimate-copy suite rows will be appended as they complete.*
 
 ## Entries
 
@@ -173,4 +176,18 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
    - `simpleqa-verified` (`1000/1000`): `+1.00 pp [−1.20, +3.10]`, length stops `1.1% → 0.4%`, tokens `−22.7%`.
    - `ds-1000`\* (`198/199` agent): **`−0.51 pp [−6.57, +5.56]`** (`17W/18L`, `p=1.0`, noise) with **`−36.9%`** fewer tokens and `0.0%` length stops.
    - Next cells nearing completion: `arc-agi-2` (`330/334`, 98.8%), `swebench-multilingual` (`55/100`), `ot-tblite` (`82/300`), `tb2` (`34/267`).
+
+### 2026-12-29 - Milestone 3: `armF2-probe-armF` `ifbench` regression, `armF1-v1` `genomeqa`, 5th sealed MXFP8 cell (`arc-agi-2`), and Item 3 Copy Suite launch
+
+- **Jobs (`succeeded`, `BATCH`):**
+  - `/benfeuer/loopregress-screen-pass2` (`cw-us-east-08a`, 2m00s): audited newly sealed `armF1-sae-clamp-s0-r3` `genomeqa` and `armF2-probe-armF-s0-r3` `ifbench`. Evidence: `evidence/screen_arms_pass2.json`.
+  - `/benfeuer/loopregress-mxfp8-23fam-pass3` (`cw-us-east-02a`, 3m20s): audited 5th formally sealed cell of `tb2-gap`'s 23-family MXFP8+DSpark Arm D vs. SFT2 suite (`arc-agi-2`, `334/334`). Evidence: `evidence/mxfp8_23fam_pass3.json`.
+- **Key findings:**
+  1. **Flagged regression on `armF2-probe-armF` `ifbench` (`n=80`):** fell `73.75% → 70.00%` (`−3.75 pp [−13.75, +6.25]`, `6W/9L`, tokens `−57.9%`). Reproduces BOTH Arm D signature copy/format losses (`ifbench:63|0` literal-copy repeat, `496 → 13,234` tok; `ifbench:76|0` fence wrapper `loose=1.0, strict=0.0`), plus loses a second repeat prompt (`ifbench:60|0`) and an early-stop count prompt (`ifbench:51|0`, `0.39×` length). Matches the probe's un-hysteresis'd 86.7% clean-response false-fire rate.
+  2. **`armF1-v1` `genomeqa` (`n=80`):** gained `16.25% → 23.75%` (`+7.50 pp [−2.50, +17.50]`, `12W/6L`, loops `76.2% → 63.7%`, tokens `−22.8%`), with `4` non-length-stop empty finals — consistent with `loop-sae`'s L46 1.53× norm-shock / `thresh=0` bug fixed in F1 v2a/v2b.
+  3. **5th sealed MXFP8+DSpark Arm D cell (`arc-agi-2`, `334/334`, 167 puzzles):** official recorded score (`pass@2`) improved **`3.89% → 5.69%` (`+1.81 pp`)**; paired trial-weighted mean `2.78% → 3.26%` (`+0.49 pp [−0.88, +1.89]`, `5W/3L`, `p=0.73`). `#115` runaway loops fell **`63.2% → 36.2%`** (`−26.9 pp`), length stops fell `62.9% → 37.7%`, tokens `−19.3%`, and all 3 losses were clean wrong answers (`0` loop losses, `0` `#110` artifacts).
+- **Item 3 (400-prompt legitimate-copy protection suite) launched (`08a`, `BATCH`, BF16 vLLM `FULL_AND_PIECEWISE` CUDA graphs ON, all 8 roots registered in `job-watchdog/registry.yaml`):**
+  - **Zero-GPU server reuse (`concurrency=16`):** `/benfeuer/loopregress-copy-{armF2-probe-armD,armF2-probe-armF,armF1-v1,armF1-v2b,armF1-v2a}-v2`
+  - **Dedicated 16× GB200 (`concurrency=64`):** `/benfeuer/loopregress-copy-{arm0,armC,armD}-v2` (`mochi-sft2-step404731`, `mochi-hook-armC`, `mochi-hook-armD`).
+  - Outputs: `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/copy_suite/<arm>_seed20261229.json` (paired comparator `scripts/compare_copy_suite.py` ready to run as soon as `arm0` + edited arms finish).
 

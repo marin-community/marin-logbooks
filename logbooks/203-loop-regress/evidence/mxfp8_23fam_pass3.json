@@ -1,0 +1,478 @@
+{
+  "elapsed_sec": 181.12,
+  "n_sealed_audited": 5,
+  "n_in_progress": 18,
+  "n_missing": 0,
+  "in_progress": {
+    "tb2": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-tb2-1fdba6d9f848a7ac3ebbddd6f4fcd6c4-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": true,
+      "n_scored": 35,
+      "n_attempted": 60,
+      "n_expected": 267,
+      "coverage_vs_expected": 0.1311
+    },
+    "swebench-pro-hard": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-swebench-pro-hard-999dc6d2133614d4cc33081a1e5cea7f-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": true,
+      "n_scored": 14,
+      "n_attempted": 14,
+      "n_expected": 51,
+      "coverage_vs_expected": 0.2745
+    },
+    "swebench-science": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-swebench-science-b054fa35b3d82a3e12954f4230978d81-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 118,
+      "coverage_vs_expected": 0.0
+    },
+    "supergpqa-2500": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-supergpqa-2500-abe7511efa6f158f1cf5b2cee66a1f00-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 2500,
+      "coverage_vs_expected": 0.0
+    },
+    "genomeqa": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-genomeqa-7440e07c8b54891042281f85695d7a6f-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": true,
+      "n_scored": 25,
+      "n_attempted": 25,
+      "n_expected": 5200,
+      "coverage_vs_expected": 0.0048
+    },
+    "pdbthink": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-pdbthink-b047c5adb21a83913a9fe17111b774da-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 264,
+      "coverage_vs_expected": 0.0
+    },
+    "frontierscience-olympiad": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-frontierscience-olympiad-21227a7604c312ef1767b7d12c7721a4-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 100,
+      "coverage_vs_expected": 0.0
+    },
+    "frontierscience-research": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-frontierscience-research-85ae32689a401b086340dd004659ca2a-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 60,
+      "coverage_vs_expected": 0.0
+    },
+    "imo-proofbench": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-imo-proofbench-d73ad738fe339ac3a99266e760a09d40-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": true,
+      "n_scored": 71,
+      "n_attempted": 71,
+      "n_expected": 240,
+      "coverage_vs_expected": 0.2958
+    },
+    "mrcr": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-mrcr-560ae10874642a4bd7686a30e42cb664-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 1196,
+      "coverage_vs_expected": 0.0
+    },
+    "swebench-multilingual": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-swebench-multilingual-a7ced8cfe17713d2fff150f86ad73b4d-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": true,
+      "n_scored": 61,
+      "n_attempted": 64,
+      "n_expected": 100,
+      "coverage_vs_expected": 0.61
+    },
+    "ot-tblite": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-ot-tblite-959eda1944443570ce819747006ae2f7-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": true,
+      "n_scored": 87,
+      "n_attempted": 90,
+      "n_expected": 300,
+      "coverage_vs_expected": 0.29
+    },
+    "multichallenge": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-multichallenge-793be05959e1dd7a0c20320b9e527c78-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 266,
+      "coverage_vs_expected": 0.0
+    },
+    "longbench-v2": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-longbench-v2-90603663da9767a5ee5f4cc36333dd9f-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 503,
+      "coverage_vs_expected": 0.0
+    },
+    "ifbench": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-ifbench-0214ec8f33e82a517eb3860a4c42e6cf-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 300,
+      "coverage_vs_expected": 0.0
+    },
+    "physics-verified": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-physics-verified-9b009f6d2fda1df21faed3d3046b2f9e-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 602,
+      "coverage_vs_expected": 0.0
+    },
+    "livecodebench": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-livecodebench-5f126e439ca6339e364567d71767a200-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": false,
+      "n_scored": 0,
+      "n_attempted": 0,
+      "n_expected": 1055,
+      "coverage_vs_expected": 0.0
+    },
+    "imo-answerbench": {
+      "run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-imo-answerbench-a37c8bb411c04608a95df30f455ded82-e632da7a9361-a1",
+      "status": "unknown",
+      "has_record": false,
+      "has_results": true,
+      "n_scored": 70,
+      "n_attempted": 70,
+      "n_expected": 1596,
+      "coverage_vs_expected": 0.0439
+    }
+  },
+  "missing": [],
+  "families": {
+    "gpqa-diamond": {
+      "category": "chat",
+      "flagged_9": "no",
+      "primary_metric": "accuracy",
+      "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-gpqa-diamond-872499e7f1c74598771473f46be9ae31-0b1608ff3a59-a1",
+      "edit_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-gpqa-diamond-c7f765a7b70ef0ea6acfee3b5edf35df-e632da7a9361-a1",
+      "edit_status": "succeeded",
+      "base_coverage": "594/594",
+      "edit_coverage": "594/594",
+      "base_recorded_score": 0.74747,
+      "edit_recorded_score": 0.79125,
+      "n_paired": 594,
+      "n_clusters": 198,
+      "paired_boot": {
+        "base": 0.74747,
+        "edit": 0.79125,
+        "delta": 0.04377,
+        "ci_lo": 0.01515,
+        "ci_hi": 0.07407
+      },
+      "is_regression": false,
+      "paired_flips": {
+        "both_pass": 417,
+        "both_fail": 97,
+        "wins": 53,
+        "losses": 27,
+        "net": 26,
+        "mcnemar_p": 0.00487
+      },
+      "loops_and_stops": {
+        "base_runaway_strict": 0.0,
+        "edit_runaway_strict": 0.0,
+        "base_cheap_115": 0.18519,
+        "edit_cheap_115": 0.11279,
+        "base_jais_4copy": 0.00842,
+        "edit_jais_4copy": 0.00505,
+        "base_length_stop": 0.18687,
+        "edit_length_stop": 0.11279,
+        "base_tool_timeout": 0.0,
+        "edit_tool_timeout": 0.0
+      },
+      "tokens": {
+        "base_total": 17112841,
+        "edit_total": 12690673,
+        "delta_pct": -25.84
+      },
+      "extraction_110": {
+        "base_merged_110": 0,
+        "edit_merged_110": 0,
+        "edit_empty_nonlen": 0
+      },
+      "loss_categories": {
+        "edited_length_stop_truncation": 13,
+        "edited_clean_wrong_answer": 10,
+        "edited_early_stop_or_short": 4
+      },
+      "format_near_misses": {}
+    },
+    "arc-agi-2": {
+      "category": "chat",
+      "flagged_9": "no",
+      "primary_metric": "accuracy",
+      "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-arc-agi-2-dc67f0bb54a1d2cd5db90dac75d4e0e9-0b1608ff3a59-a1",
+      "edit_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-arc-agi-2-0fba3a2503010947336f0bf2793d7834-e632da7a9361-a1",
+      "edit_status": "succeeded",
+      "base_coverage": "334/334",
+      "edit_coverage": "334/334",
+      "base_recorded_score": 0.03889,
+      "edit_recorded_score": 0.05694,
+      "n_paired": 334,
+      "n_clusters": 167,
+      "paired_boot": {
+        "base": 0.02778,
+        "edit": 0.03264,
+        "delta": 0.00486,
+        "ci_lo": -0.00875,
+        "ci_hi": 0.01891
+      },
+      "is_regression": false,
+      "paired_flips": {
+        "both_pass": 5,
+        "both_fail": 321,
+        "wins": 5,
+        "losses": 3,
+        "net": 2,
+        "mcnemar_p": 0.72656
+      },
+      "loops_and_stops": {
+        "base_runaway_strict": 0.0,
+        "edit_runaway_strict": 0.0,
+        "base_cheap_115": 0.63174,
+        "edit_cheap_115": 0.36228,
+        "base_jais_4copy": 0.85629,
+        "edit_jais_4copy": 0.88922,
+        "base_length_stop": 0.62874,
+        "edit_length_stop": 0.37725,
+        "base_tool_timeout": 0.0,
+        "edit_tool_timeout": 0.0
+      },
+      "tokens": {
+        "base_total": 32033705,
+        "edit_total": 25838372,
+        "delta_pct": -19.34
+      },
+      "extraction_110": {
+        "base_merged_110": 0,
+        "edit_merged_110": 0,
+        "edit_empty_nonlen": 1
+      },
+      "loss_categories": {
+        "edited_clean_wrong_answer": 3
+      },
+      "format_near_misses": {}
+    },
+    "facts-grounding-v2": {
+      "category": "chat",
+      "flagged_9": "no",
+      "primary_metric": "factuality",
+      "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-facts-grounding-v2-0f6dc6d756d3aa4e21a430b28c16e648-0b1608ff3a59-a1",
+      "edit_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-facts-grounding-v2-9506ffe3b871a8141491ed9ceb25f7c1-e632da7a9361-a1",
+      "edit_status": "succeeded",
+      "base_coverage": "856/856",
+      "edit_coverage": "856/856",
+      "base_recorded_score": 0.39019,
+      "edit_recorded_score": 0.40187,
+      "n_paired": 856,
+      "n_clusters": 856,
+      "paired_boot": {
+        "base": 0.39019,
+        "edit": 0.40187,
+        "delta": 0.01168,
+        "ci_lo": -0.02336,
+        "ci_hi": 0.04673
+      },
+      "is_regression": false,
+      "paired_flips": {
+        "both_pass": 221,
+        "both_fail": 399,
+        "wins": 123,
+        "losses": 113,
+        "net": 10,
+        "mcnemar_p": 0.55807
+      },
+      "loops_and_stops": {
+        "base_runaway_strict": 0.0,
+        "edit_runaway_strict": 0.0,
+        "base_cheap_115": 0.06893,
+        "edit_cheap_115": 0.01869,
+        "base_jais_4copy": 0.02103,
+        "edit_jais_4copy": 0.00467,
+        "base_length_stop": 0.07827,
+        "edit_length_stop": 0.02687,
+        "base_tool_timeout": 0.0,
+        "edit_tool_timeout": 0.0
+      },
+      "tokens": {
+        "base_total": 2775759,
+        "edit_total": 2144363,
+        "delta_pct": -22.75
+      },
+      "extraction_110": {
+        "base_merged_110": 0,
+        "edit_merged_110": 0,
+        "edit_empty_nonlen": 8
+      },
+      "loss_categories": {
+        "edited_clean_wrong_answer": 99,
+        "edited_early_stop_or_short": 9,
+        "edited_length_stop_truncation": 4,
+        "edited_empty_final_content": 1
+      },
+      "format_near_misses": {}
+    },
+    "simpleqa-verified": {
+      "category": "chat",
+      "flagged_9": "no",
+      "primary_metric": "accuracy",
+      "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-simpleqa-verified-b72fa12f61d7e00b466e242d4ab09abb-0b1608ff3a59-a1",
+      "edit_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-simpleqa-verified-7872ff14d210bd88edf62753d69d1039-e632da7a9361-a1",
+      "edit_status": "succeeded",
+      "base_coverage": "1000/1000",
+      "edit_coverage": "1000/1000",
+      "base_recorded_score": 0.179,
+      "edit_recorded_score": 0.189,
+      "n_paired": 1000,
+      "n_clusters": 1000,
+      "paired_boot": {
+        "base": 0.179,
+        "edit": 0.189,
+        "delta": 0.01,
+        "ci_lo": -0.012,
+        "ci_hi": 0.031
+      },
+      "is_regression": false,
+      "paired_flips": {
+        "both_pass": 126,
+        "both_fail": 758,
+        "wins": 63,
+        "losses": 53,
+        "net": 10,
+        "mcnemar_p": 0.40347
+      },
+      "loops_and_stops": {
+        "base_runaway_strict": 0.0,
+        "edit_runaway_strict": 0.0,
+        "base_cheap_115": 0.005,
+        "edit_cheap_115": 0.003,
+        "base_jais_4copy": 0.002,
+        "edit_jais_4copy": 0.002,
+        "base_length_stop": 0.011,
+        "edit_length_stop": 0.004,
+        "base_tool_timeout": 0.0,
+        "edit_tool_timeout": 0.0
+      },
+      "tokens": {
+        "base_total": 393966,
+        "edit_total": 304407,
+        "delta_pct": -22.73
+      },
+      "extraction_110": {
+        "base_merged_110": 0,
+        "edit_merged_110": 0,
+        "edit_empty_nonlen": 0
+      },
+      "loss_categories": {
+        "edited_clean_wrong_answer": 48,
+        "edited_early_stop_or_short": 5
+      },
+      "format_near_misses": {}
+    },
+    "ds-1000": {
+      "category": "agent",
+      "flagged_9": "yes",
+      "primary_metric": "reward",
+      "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ds-1000-5d3000623850db643449a83b95a3424c-0b1608ff3a59-a1",
+      "edit_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-ds-1000-5c7045f4f7b109b20e50efa877afb251-e632da7a9361-a1",
+      "edit_status": "unknown",
+      "base_coverage": "200/200",
+      "edit_coverage": "198/199",
+      "base_recorded_score": 0.66,
+      "edit_recorded_score": 0.66162,
+      "n_paired": 198,
+      "n_clusters": 198,
+      "paired_boot": {
+        "base": 0.66667,
+        "edit": 0.66162,
+        "delta": -0.00505,
+        "ci_lo": -0.06566,
+        "ci_hi": 0.05556
+      },
+      "is_regression": true,
+      "paired_flips": {
+        "both_pass": 114,
+        "both_fail": 49,
+        "wins": 17,
+        "losses": 18,
+        "net": -1,
+        "mcnemar_p": 1.0
+      },
+      "loops_and_stops": {
+        "base_runaway_strict": 0.0,
+        "edit_runaway_strict": 0.0,
+        "base_cheap_115": 0.0,
+        "edit_cheap_115": 0.0,
+        "base_jais_4copy": 0.0,
+        "edit_jais_4copy": 0.0,
+        "base_length_stop": 0.0101,
+        "edit_length_stop": 0.0,
+        "base_tool_timeout": 0.0,
+        "edit_tool_timeout": 0.0
+      },
+      "tokens": {
+        "base_total": 2053636,
+        "edit_total": 1296247,
+        "delta_pct": -36.88
+      },
+      "extraction_110": {
+        "base_merged_110": 0,
+        "edit_merged_110": 0,
+        "edit_empty_nonlen": 0
+      },
+      "loss_categories": {
+        "edited_clean_wrong_answer": 15,
+        "edited_early_stop_or_short": 3
+      },
+      "format_near_misses": {}
+    }
+  }
+}
