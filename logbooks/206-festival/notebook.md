@@ -100,3 +100,9 @@ PYTHONPATH=. uv run python logbooks/206-festival/replay.py "$ARCHIVE" --workers 
 | Separate applications | 12 | 56 |
 
 The script knows the correspondence between the teacher clauses and the desired operations. This verifies that the allowed tools expose enough information to complete the actions. It leaves open how well a learned policy interprets the same clauses.
+
+### 2026-12-29 20:46 UTC — Retry after preemption during worker startup
+
+Iris access was restored. Attempt `a30b752584af` waited about 4 hours 44 minutes for admission. The scheduler preempted one worker within 24 seconds of startup and stopped the other four. The coordinator exited, with no policy export to evaluate.
+
+Repeated the same [four-update practice run](https://github.com/marin-community/marin-logbooks/blob/60d6349b70fb17e06e4e5d9d0738d0efc8fa80fe/experiments/post_training/snowball_rl.py) once under attempt `ad74e0a81f78` with the same training selection, output location and 40 batch H100s. The workers are waiting for admission. The comparison still uses the original 212 cases and matched decoding settings.
