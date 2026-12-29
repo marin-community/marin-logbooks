@@ -117,6 +117,18 @@ def seal_proposals(name: str, root: StoragePath, samples: list[dict], seeds: lis
     )
 
 
+def seal_screened_proposals(name: str, root: StoragePath, references: StoragePath) -> None:
+    """Seal an existing render using the merged L1 evidence for its exact inputs."""
+    samples = json.loads((root / "rendered-sample.json").read_bytes())
+    seeds = json.loads((root / "seed-screen-input.json").read_bytes())
+    receipt = json.loads((root / "seed-decon-encoder-cpu.json").read_bytes())
+    flags = set(receipt["flagged_seed_ids"])
+    if receipt["families"][name]["submitted"] != len(seeds) or not flags <= {seed["id"] for seed in seeds}:
+        raise ValueError(f"The merged {name} screen does not cover its rendered inputs")
+    retrieval(str(root), str(references))
+    seal_proposals(name, root, samples, seeds, flags)
+
+
 def reuse_screen(previous: StoragePath, seeds: list[dict]) -> set[str]:
     """Reuse a writer scan only for exact tested texts from the same family."""
     prior = json.loads((previous / "seed-screen-input.json").read_text())

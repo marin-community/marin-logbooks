@@ -5,13 +5,11 @@
 
 import argparse
 import hashlib
-import json
 import random
 import re
 
-from decon_variants import retrieval
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
-from p1_specialized import REFERENCES, admit, render_proposals, seal_proposals
+from p1_specialized import REFERENCES, admit, render_proposals, seal_screened_proposals
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
@@ -113,13 +111,7 @@ def main():
     args = parser.parse_args()
     output = args.output / "mrcr"
     if args.stage == "seal":
-        samples = json.loads((output / "rendered-sample.json").read_bytes())
-        seeds = json.loads((output / "seed-screen-input.json").read_bytes())
-        receipt = json.loads((output / "seed-decon-encoder-cpu.json").read_bytes())
-        if receipt["families"]["mrcr"]["submitted"] != len(seeds):
-            raise ValueError("The merged MRCR screen does not cover the rendered transcript inputs")
-        retrieval(str(output), str(REFERENCES))
-        seal_proposals("mrcr", output, samples, seeds, set(receipt["flagged_seed_ids"]))
+        seal_screened_proposals("mrcr", output, REFERENCES)
         return
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER)
     candidate_rows = records(qualified_seed_rows(args.seed_manifest, "mrcr"), tokenizer)
