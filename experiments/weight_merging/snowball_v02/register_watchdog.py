@@ -9,6 +9,7 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+from textwrap import indent
 
 import yaml
 
@@ -47,9 +48,18 @@ def main() -> None:
                 }
             )
         if additions:
-            updated = original.rstrip() + "\n" + yaml.safe_dump(additions, sort_keys=False)
+            document = yaml.compose(original)
+            entries = next(value for key, value in document.value if key.value == "entries")
+            if not isinstance(entries, yaml.SequenceNode) or entries.flow_style:
+                raise ValueError("Expected a block-style watchdog entries list")
+            end = entries.end_mark.index
+            head = original[:end]
+            if not head.endswith("\n"):
+                head += "\n"
+            block = indent(yaml.safe_dump(additions, sort_keys=False), " " * entries.start_mark.column)
+            updated = head + block + original[end:]
             parsed = yaml.safe_load(updated)
-            if parsed["entries"] != [*data["entries"], *additions]:
+            if parsed != {**data, "entries": [*data["entries"], *additions]}:
                 raise ValueError("Registry append would alter existing entries")
             with tempfile.NamedTemporaryFile(dir=WATCHDOG, delete=False, mode="w") as stream:
                 stream.write(updated)
