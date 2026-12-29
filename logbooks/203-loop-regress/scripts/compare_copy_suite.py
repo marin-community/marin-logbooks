@@ -55,6 +55,7 @@ def _paired_slice(
     b_tok = e_tok = 0
     b_comp = e_comp = 0.0
     loss_reasons = Counter()
+    loss_examples: list[dict[str, Any]] = []
 
     for k in keys:
         r0, re_row = base_rows[k], edit_rows[k]
@@ -81,6 +82,21 @@ def _paired_slice(
         else:
             losses += 1
             loss_reasons[str(re_row.get("reason") or "fail").split(":")[0]] += 1
+            if len(loss_examples) < 12:
+                loss_examples.append(
+                    {
+                        "id": k,
+                        "family": r0.get("family"),
+                        "mode": r0.get("mode"),
+                        "dist_bucket": r0.get("dist_bucket"),
+                        "dist_group": r0.get("dist_group"),
+                        "reason": re_row.get("reason"),
+                        "base_tok": r0.get("completion_tokens"),
+                        "edit_tok": re_row.get("completion_tokens"),
+                        "edit_fin": re_row.get("finish_reason"),
+                        "edit_exact_198": re_row.get("exact_198_hit"),
+                    }
+                )
 
     n = max(1, len(keys))
     boot = _paired_cluster_bootstrap([(v[0], v[1], v[2]) for v in clusters.values()])
@@ -100,6 +116,7 @@ def _paired_slice(
         "edit_exact_198_rate": round(e_rep / n, 4),
         "tok_delta_pct": round(100.0 * (e_tok - b_tok) / max(1, b_tok), 2),
         "top_loss_reasons": dict(loss_reasons.most_common(6)),
+        "loss_examples": loss_examples,
     }
 
 
