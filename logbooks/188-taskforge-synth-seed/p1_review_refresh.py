@@ -8,10 +8,9 @@ import json
 from base64 import b64decode
 from collections import Counter
 from hashlib import sha256
-from math import isfinite
 
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, task_text, write
-from p1_grader_probes import checked_controls, judge_review_probes
+from p1_grader_probes import checked_controls, checked_judge_probes, judge_review_probes
 from p1_quality import VERIFYIT_MODES, WITHIN_FAMILY_FAMILIES, quality_profile
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
@@ -22,7 +21,7 @@ from taskcompendium.models import TaskSpec, VerifyitGrader, verifyit_spec
 from taskforge.lowering import SCRIPT_JUSTIFICATION
 from taskforge.model.workpiece import WORKPIECE
 from taskforge.stages.quality_contract import grader_contract_findings
-from taskforge.stages.quality_replay import JUDGE_RETRACTION, NONZERO_TOLERANCE, GraderProbe, ProbeExpectation
+from taskforge.stages.quality_replay import JUDGE_RETRACTION
 from verifyit.spec import MODE_DESCRIPTORS, Mode, spec_from_table
 
 RUBRIC_FIELDS = (
@@ -76,34 +75,6 @@ def checked_cohort(prefix: StoragePath):
         raise ValueError(f"Incomplete holdout coverage in {prefix.parent.name}")
     hashes = {name: sha256(blob).hexdigest() for name, blob in raw.items()}
     return seeds, flags, verdicts, l2, hashes
-
-
-def checked_judge_probes(
-    receipt: dict, final_digest: str, author_role: str, expected: tuple[GraderProbe, ...]
-) -> list[dict]:
-    """Require scored, exact-reply evidence for each offline judge control."""
-    rows = receipt["probes"]
-    if (receipt["submission_sha256"], receipt["author_role"], len(rows)) != (final_digest, author_role, len(expected)):
-        raise ValueError("Judge control evidence is for a different submission or probe set")
-    for row, probe in zip(rows, expected, strict=True):
-        if (
-            row["probe"] != probe.name
-            or row["expected"] != probe.expectation.value
-            or row["reply_sha256"] != sha256(probe.reply.encode()).hexdigest()
-            or row["status"] != Outcome.GRADED
-            or not isinstance(row["reward"], (int, float))
-            or not isfinite(row["reward"])
-        ):
-            raise ValueError(f"Missing matching measured judge control: {probe.name}")
-        if probe.expectation is ProbeExpectation.STRICT_ZERO and row["reward"] > 0.0:
-            raise ValueError(f"Judge credited a rejected control: {probe.name}")
-        if probe.expectation is ProbeExpectation.ZERO and row["reward"] > NONZERO_TOLERANCE:
-            raise ValueError(f"Judge credited a rejected control: {probe.name}")
-        if probe.expectation is ProbeExpectation.LESS_THAN_FULL and row["reward"] >= 1.0 - NONZERO_TOLERANCE:
-            raise ValueError(f"Judge gave full credit to a negative control: {probe.name}")
-        if probe.expectation is ProbeExpectation.FULL and row["reward"] < 1.0 - NONZERO_TOLERANCE:
-            raise ValueError(f"Judge did not award full credit to the reference control: {probe.name}")
-    return rows
 
 
 def bound_controls(final_digest: str, controls: list[dict], judge_probes: list[dict] | None = None) -> dict:
@@ -171,7 +142,41 @@ def reproducible_verifier(summary: dict, grader: VerifyitGrader) -> None:
         raise ValueError("A packet judge requires its VerifyIt judge rubric")
 
 
-def selections(p1: StoragePath, additional: list[StoragePath], replacement_families: frozenset[str]):
+def additional_cohorts(additional: list[StoragePath], family_cohorts: dict[str, StoragePath]):
+    """Choose exact inputs where a reviewed slice is superseded by the full family."""
+    if set(family_cohorts.values()) - set(additional):
+        raise ValueError("An authoritative family cohort must be among the additional inputs")
+    covered = set()
+    for prefix in additional:
+        rows = [
+            row
+            for row in read(prefix / "accepted-index.json")
+            if family_cohorts.get(row["family"], prefix) == prefix
+        ]
+        if any(row["family"] in WITHIN_FAMILY_FAMILIES for row in rows):
+            seal = prefix / "within-family-receipt.json"
+            if not seal.exists():
+                raise ValueError("Math and Physics candidates require a within-family overlap receipt")
+            within = read(seal)
+            rows = [
+                row
+                for row in rows
+                if row["family"] not in WITHIN_FAMILY_FAMILIES
+                or within["retained"].get(row["workpiece"]) == row["final_digest"]
+            ]
+        covered.update(row["family"] for row in rows)
+        if rows:
+            yield prefix, rows, "additional", len(rows)
+    if family_cohorts.keys() - covered:
+        raise ValueError("An authoritative family cohort has no selected tasks")
+
+
+def selections(
+    p1: StoragePath,
+    additional: list[StoragePath],
+    replacement_families: frozenset[str],
+    family_cohorts: dict[str, StoragePath],
+):
     physics = p1 / "physics-repair-v1/pre-release"
     physics_rows = [
         {**row, "family": "physics-verified"}
@@ -197,24 +202,11 @@ def selections(p1: StoragePath, additional: list[StoragePath], replacement_famil
         if retained:
             selected.append((prefix, retained, cohort, len(retained)))
 
-    covered = set()
-    for prefix in additional:
-        rows = read(prefix / "accepted-index.json")
-        if any(row["family"] in WITHIN_FAMILY_FAMILIES for row in rows):
-            seal = prefix / "within-family-receipt.json"
-            if not seal.exists():
-                raise ValueError("Math and Physics candidates require a within-family overlap receipt")
-            within = read(seal)
-            rows = [
-                row
-                for row in rows
-                if row["family"] not in WITHIN_FAMILY_FAMILIES
-                or within["retained"].get(row["workpiece"]) == row["final_digest"]
-            ]
-        covered.update(row["family"] for row in rows)
-        selected.append((prefix, rows, "additional", len(rows)))
+    current = list(additional_cohorts(additional, family_cohorts))
+    covered = {row["family"] for _, rows, _, _ in current for row in rows}
     if replacement_families - covered:
         raise ValueError("Missing verified replacement cohorts")
+    selected.extend(current)
     return selected
 
 
@@ -226,7 +218,9 @@ def render(args):
     used_workpieces = set()
     full_evidence = args.version >= 4
     file_limit = None if full_evidence else FILE_LIMIT
-    for prefix, entries, cohort, count in selections(args.p1, args.additional, args.replacement_families):
+    for prefix, entries, cohort, count in selections(
+        args.p1, args.additional, args.replacement_families, args.family_cohorts
+    ):
         if len(entries) != count:
             raise ValueError(f"Unexpected selected count for {cohort}")
         seeds, flags, verdicts, l2, hashes = checked_cohort(prefix)
@@ -398,9 +392,16 @@ def main():
     parser.add_argument("--additional", nargs="*", type=StoragePath, default=[])
     parser.add_argument("--replace-family", action="append", default=[])
     parser.add_argument("--judge-receipts", type=StoragePath)
+    parser.add_argument(
+        "--family-cohort", action="append", nargs=2, default=[], metavar=("FAMILY", "COHORT"),
+        help="Select this family only from the given additional screening cohort",
+    )
     args = parser.parse_args()
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)
+    args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}
+    if len(args.family_cohorts) != len(args.family_cohort):
+        parser.error("An authoritative cohort may be selected once per family")
     target = args.p1 / "human-audit"
     bundle = target / f"review-bundle-v{args.version}.json"
     index = target / f"review-unblinding-key-v{args.version}.json"

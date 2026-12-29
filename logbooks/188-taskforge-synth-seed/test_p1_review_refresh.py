@@ -7,14 +7,15 @@ from hashlib import sha256
 import pytest
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened, read, write
 from p1_driver import groups
-from p1_grader_probes import judge_review_probes
+from p1_grader_audit import seal
+from p1_grader_probes import checked_judge_probes, judge_review_probes
 from p1_quality import choice_verifier
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
 from p1_review_bundle_v2 import resource_contents, resource_maps
 from p1_review_refresh import (
+    additional_cohorts,
     bound_controls,
     checked_cohort,
-    checked_judge_probes,
     reproducible_verifier,
     verify_presentation,
 )
@@ -23,6 +24,7 @@ from p1_seed_tiers import source_tier
 from rigging.filesystem.storage_path import StoragePath
 from shellbox.machine import CommandSemantics
 from taskcompendium.grader import verifyit_package
+from taskcompendium.grading_result import GradeResult, Outcome
 from taskcompendium.models import (
     AnswerType,
     ConversationInput,
@@ -35,7 +37,9 @@ from taskcompendium.models import (
     TextMessage,
 )
 from taskcompendium.runtime.resources import inline_resource
+from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityProfile
+from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Workpiece
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
@@ -374,3 +378,82 @@ def test_packet_rejects_judge_controls_with_invalid_rewards(probe: GraderProbe, 
     }
     with pytest.raises(ValueError, match=error):
         checked_judge_probes(receipt, "first", "deepseek", (probe,))
+
+
+@pytest.mark.parametrize("tampered", [False, True])
+def test_measured_control_screen_retains_only_the_passing_replacement(tmp_path, tampered: bool) -> None:
+    root = StoragePath(str(tmp_path))
+    receipts = root / "controls"
+    index = root / "final" / "accepted-index.json"
+    reference = "The net force on the cart is zero."
+    entries = []
+    for task_id in ("original", "replacement"):
+        task = TaskSpec(
+            id=task_id,
+            source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
+            context=ConversationInput(events=(TextMessage(role="user", content="What is the net force on the cart?"),)),
+            environment_requirements=EnvironmentRequirements(),
+            answer_type=AnswerType.TEXT,
+            answer_format=PlainText(),
+            grader=verifyit_package(JudgeSpec(references=(reference,), question="What is the net force?")).grader,
+        )
+        control = Control(Candidate(reference), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE)
+        submission = Submission(task, (control,), "")
+        evidence = ValidationResult(
+            submission.digest, (), (ControlResult(0, GradeResult(Outcome.GRADED, 1.0), True, None),), ()
+        )
+        workpiece = Workpiece(task_id, Repaired(submission), submission=submission, evidence=(evidence,))
+        path = root / f"{task_id}.json"
+        path.write_bytes(WORKPIECE.dump_json(workpiece))
+        entry = {
+            "workpiece": str(path),
+            "proposal": "multichallenge/qualified.proposal.json",
+            "final_digest": submission.digest,
+            "author_role": "deepseek",
+            "family": "multichallenge",
+        }
+        entries.append(entry)
+        measured = [
+            {
+                "probe": probe.name,
+                "expected": probe.expectation.value,
+                "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+                "status": "graded",
+                "reward": float(task_id == "original" and probe.name == "judge_hedge"),
+            }
+            for probe in judge_review_probes(task, reference, QualityProfile.DEFAULT)
+        ]
+        if tampered and task_id == "original":
+            measured[-1]["reply_sha256"] = "0" * 64
+        write(
+            receipts / "deepseek" / f"{submission.digest}.json",
+            {"submission_sha256": submission.digest, "author_role": "deepseek", "probes": measured},
+        )
+
+    if tampered:
+        with pytest.raises(ValueError, match="Missing matching measured judge control"):
+            seal(entries, receipts, index)
+        assert not index.exists()
+        return
+
+    seal(entries, receipts, index)
+    assert read(index) == [entries[1]]
+    receipt = read(index.parent / "judge-control-screen.json")
+    assert receipt["withheld"] == [{**entries[0], "probe": "judge_hedge", "reward": 1.0}]
+
+
+def test_authoritative_family_replaces_a_partial_slice_without_dropping_neighboring_families(tmp_path) -> None:
+    early = StoragePath(str(tmp_path / "early"))
+    complete = StoragePath(str(tmp_path / "complete"))
+    math = {"family": "imo-answerbench", "workpiece": "math-first", "final_digest": "a"}
+    new_math = {"family": "imo-answerbench", "workpiece": "math-second", "final_digest": "b"}
+    physics = {"family": "physics-verified", "workpiece": "physics", "final_digest": "c"}
+    write(early / "accepted-index.json", [math, physics])
+    write(early / "within-family-receipt.json", {"retained": {"physics": "c"}})
+    write(complete / "accepted-index.json", [math, new_math])
+    write(complete / "within-family-receipt.json", {"retained": {"math-first": "a", "math-second": "b"}})
+
+    partitions = list(additional_cohorts([early, complete], {"imo-answerbench": complete}))
+    assert [(prefix, rows) for prefix, rows, _, _ in partitions] == [(early, [physics]), (complete, [math, new_math])]
+    with pytest.raises(ValueError, match="no selected tasks"):
+        list(additional_cohorts([early, complete], {"physics-verified": complete}))

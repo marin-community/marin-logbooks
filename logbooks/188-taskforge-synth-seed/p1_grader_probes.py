@@ -5,8 +5,11 @@
 
 import re
 from dataclasses import asdict, dataclass
+from hashlib import sha256
+from math import isfinite
 
 from p1_quality import quality_profile
+from taskcompendium.grading_result import Outcome
 from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, verifyit_spec
 from taskforge.model.controls import Candidate, ControlKind
 from taskforge.model.quality import QualityProfile
@@ -20,6 +23,7 @@ from taskforge.stages.quality_replay import (
     FIELD_NEGATION_PROBE,
     JUDGE_HEDGE,
     JUDGE_NEGATION,
+    NONZERO_TOLERANCE,
     GraderProbe,
     ProbeExpectation,
     contract_probes,
@@ -158,3 +162,41 @@ def checked_controls(piece: Workpiece, entry: dict) -> tuple[list[dict], Candida
     if not passing or len(controls) != len(submission.controls) or any(not row["met"] for row in controls):
         raise ValueError("The screened digest is missing a passing final control set")
     return controls, passing[0]
+
+
+class UnexpectedProbeReward(ValueError):
+    """A complete and digest-bound measurement missed its expected reward."""
+
+    def __init__(self, probe: str, reward: float, message: str):
+        super().__init__(f"{message}: {probe}")
+        self.probe = probe
+        self.reward = reward
+
+
+def checked_judge_probes(
+    receipt: dict, final_digest: str, author_role: str, expected: tuple[GraderProbe, ...]
+) -> list[dict]:
+    """Require scored, exact-reply evidence for each offline judge control."""
+    rows = receipt["probes"]
+    if (receipt["submission_sha256"], receipt["author_role"], len(rows)) != (final_digest, author_role, len(expected)):
+        raise ValueError("Judge control evidence is for a different submission or probe set")
+    for row, probe in zip(rows, expected, strict=True):
+        if (
+            row["probe"] != probe.name
+            or row["expected"] != probe.expectation.value
+            or row["reply_sha256"] != sha256(probe.reply.encode()).hexdigest()
+            or row["status"] != Outcome.GRADED
+            or not isinstance(row["reward"], (int, float))
+            or not isfinite(row["reward"])
+        ):
+            raise ValueError(f"Missing matching measured judge control: {probe.name}")
+    for row, probe in zip(rows, expected, strict=True):
+        if probe.expectation is ProbeExpectation.STRICT_ZERO and row["reward"] > 0.0:
+            raise UnexpectedProbeReward(probe.name, row["reward"], "Judge credited a rejected control")
+        if probe.expectation is ProbeExpectation.ZERO and row["reward"] > NONZERO_TOLERANCE:
+            raise UnexpectedProbeReward(probe.name, row["reward"], "Judge credited a rejected control")
+        if probe.expectation is ProbeExpectation.LESS_THAN_FULL and row["reward"] >= 1.0 - NONZERO_TOLERANCE:
+            raise UnexpectedProbeReward(probe.name, row["reward"], "Judge gave full credit to a negative control")
+        if probe.expectation is ProbeExpectation.FULL and row["reward"] < 1.0 - NONZERO_TOLERANCE:
+            raise UnexpectedProbeReward(probe.name, row["reward"], "Judge did not award full credit to the reference control")
+    return rows

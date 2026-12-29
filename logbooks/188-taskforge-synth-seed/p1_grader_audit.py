@@ -12,7 +12,7 @@ from pathlib import Path
 
 from iris.cluster.client.job_info import get_job_info
 from p1_decon import ROUTES, read, write
-from p1_grader_probes import checked_controls, judge_review_probes
+from p1_grader_probes import UnexpectedProbeReward, checked_controls, checked_judge_probes, judge_review_probes
 from p1_quality import quality_profile
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret
@@ -64,24 +64,57 @@ async def measure(entry, piece, probe_specs, config, resources, path):
     print("P1_JUDGE_CONTROL_MEASURED", entry["family"], len(records), flush=True)
 
 
-async def audit(args):
+def judge_entry(entry):
+    piece = WORKPIECE.validate_json(StoragePath(entry["workpiece"]).read_bytes())
+    if piece.submission is None or piece.submission.digest != entry["final_digest"]:
+        raise ValueError("The judge audit received a different task version")
+    task = piece.submission.task
+    if not isinstance(task.grader, VerifyitGrader) or task.grader.mode != Mode.JUDGE:
+        return piece, ()
+    _, reference = checked_controls(piece, entry)
+    return piece, judge_review_probes(task, reference.reply, quality_profile(entry["family"]))
+
+
+def seal(entries, receipts: StoragePath, destination: StoragePath) -> None:
+    """Index only workpieces with complete passing offline JudgeSpec controls."""
+    retained, withheld = [], []
+    for entry in entries:
+        _, probes = judge_entry(entry)
+        if probes:
+            role, digest = entry["author_role"], entry["final_digest"]
+            try:
+                checked_judge_probes(read(receipts / role / f"{digest}.json"), digest, role, probes)
+            except UnexpectedProbeReward as error:
+                withheld.append({**entry, "probe": error.probe, "reward": error.reward})
+                continue
+        retained.append(entry)
+    if len({entry["proposal"] for entry in retained}) != len(retained):
+        raise ValueError("The screened judge index has duplicate proposals")
+    files = {
+        destination: retained,
+        destination.parent / "judge-control-screen.json": {
+            "submitted": len(entries),
+            "retained": dict(Counter(entry["family"] for entry in retained)),
+            "withheld": withheld,
+        },
+    }
+    for file, contents in files.items():
+        if file.exists() and read(file) != contents:
+            raise ValueError("The screened judge index is immutable")
+    for file, contents in files.items():
+        write(file, contents)
+    print("P1_JUDGE_CONTROL_SCREEN", len(entries), len(retained), len(withheld), flush=True)
+
+
+async def audit(args, entries):
     job = get_job_info()
     if job is None:
         raise RuntimeError("Packet JudgeSpec controls require in-region Iris")
-    entries = [entry for index in args.index for entry in read(index)]
-    if len(entries) != len({entry["workpiece"] for entry in entries}):
-        raise ValueError("The judge audit requires a distinct accepted workpiece list")
     selected = {"deepseek": [], "mistral": []}
     for entry in entries:
-        piece = WORKPIECE.validate_json(StoragePath(entry["workpiece"]).read_bytes())
-        if piece.submission is None or piece.submission.digest != entry["final_digest"]:
-            raise ValueError("The judge audit received a different task version")
-        grader = piece.submission.task.grader
-        if not isinstance(grader, VerifyitGrader) or grader.mode != Mode.JUDGE:
-            continue
-        _, reference = checked_controls(piece, entry)
-        probes = judge_review_probes(piece.submission.task, reference.reply, quality_profile(entry["family"]))
-        selected[entry["author_role"]].append((entry, piece, probes))
+        piece, probes = judge_entry(entry)
+        if probes:
+            selected[entry["author_role"]].append((entry, piece, probes))
     if args.limit is not None:
         selected = {role: rows[: args.limit] for role, rows in selected.items()}
     counts = Counter()
@@ -112,7 +145,17 @@ def main():
     parser.add_argument("--output", type=StoragePath, required=True)
     parser.add_argument("--overlays", type=Path, default=OVERLAYS)
     parser.add_argument("--limit", type=int, help="Judge tasks per author role for a canary")
-    asyncio.run(audit(parser.parse_args()))
+    parser.add_argument("--seal-index", type=StoragePath, help="Screen existing measurements into an exact index")
+    args = parser.parse_args()
+    entries = [entry for index in args.index for entry in read(index)]
+    if not entries or len(entries) != len({entry["workpiece"] for entry in entries}):
+        raise ValueError("The judge audit requires a nonempty, distinct accepted workpiece list")
+    if args.seal_index is not None:
+        if get_job_info() is None:
+            raise RuntimeError("Judge control index sealing requires in-region Iris")
+        seal(entries, args.output, args.seal_index)
+    else:
+        asyncio.run(audit(args, entries))
 
 
 if __name__ == "__main__":
