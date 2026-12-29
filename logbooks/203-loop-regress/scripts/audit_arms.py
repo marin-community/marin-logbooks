@@ -827,7 +827,11 @@ def _enrichment_table(
     return out
 
 
-def _compare_group(tok: Any, group_cfg: dict[str, Any]) -> dict[str, Any]:
+def _compare_group(
+    tok: Any,
+    group_cfg: dict[str, Any],
+    scan_cache: dict[tuple[str, str], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     base_arm = group_cfg["baseline_arm"]
     edit_arms: list[str] = list(group_cfg["edited_arms"])
     all_arms = [base_arm, *edit_arms]
@@ -840,7 +844,14 @@ def _compare_group(tok: Any, group_cfg: dict[str, Any]) -> dict[str, Any]:
             url = bcfg["runs"].get(arm)
             if not url:
                 continue
-            scanned[arm][bench] = _scan_run(tok, url, bench, cap)
+            ck = (url, bench)
+            if scan_cache is not None and ck in scan_cache:
+                scanned[arm][bench] = scan_cache[ck]
+            else:
+                res = _scan_run(tok, url, bench, cap)
+                if scan_cache is not None:
+                    scan_cache[ck] = res
+                scanned[arm][bench] = res
 
     per_arm_results: dict[str, Any] = {}
     loss_keys_by_arm: dict[str, set[str]] = {}

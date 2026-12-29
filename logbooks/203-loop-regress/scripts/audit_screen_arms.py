@@ -146,6 +146,7 @@ def main() -> int:
             ready_arms[disp_tag] = ok_benches
 
     comparisons_out: list[dict[str, Any]] = []
+    scan_cache: dict[tuple[str, str], dict[str, Any]] = {}
     for tag, ok_benches in ready_arms.items():
         benches_cfg = {}
         for bench, url in ok_benches.items():
@@ -164,7 +165,7 @@ def main() -> int:
             "edited_arms": edited_list,
             "benchmarks": benches_cfg,
         }
-        comparisons_out.append(_compare_group(tok, g_cfg))
+        comparisons_out.append(_compare_group(tok, g_cfg, scan_cache=scan_cache))
 
     report = {
         "elapsed_sec": round(time.monotonic() - t0, 2),
