@@ -51,8 +51,10 @@ status: active
 | `facts-grounding-v2` *(full MXFP8)* | **Arm D MXFP8** | `factuality` | 39.02% | 40.19% | +1.17 pp [−2.34, +4.67] | 856 (856) | Neutral/gain (123W/113L, `p=0.56`) | `#115` `6.9% → 1.9%`, len `7.8% → 2.7%`, tok `−22.8%`. Watch: 8 non-len empty finals on Arm D (1 was base-pass loss). |
 | `simpleqa-verified` *(full MXFP8)* | **Arm D MXFP8** | `accuracy` | 17.90% | 18.90% | +1.00 pp [−1.20, +3.10] | 1000 (1000) | Neutral/gain (63W/53L, `p=0.40`) | `#115` `0.5% → 0.3%`, len `1.1% → 0.4%`, tok `−22.7%`. 53L: 48 clean wrong, 5 short. 0 `#110`. |
 | **`ds-1000`**\* *(full MXFP8 agent)* | **Arm D MXFP8** | `reward` | 66.67% *(rec 66.00%)* | **66.16%** | **−0.51 pp** [−6.57, +5.56] | 198 (198) | Flat / slight neg (17W/18L, `p=1.0`) | Official recorded score `+0.16 pp` (`66.00% → 66.16%`, 200 vs 198/199); paired `n=198` noise (`−0.51 pp`); len `1.0% → 0.0%`, tok **`−36.9%`**. |
+| `item3-copy-suite` *(400-prompt, BF16)* | **Arm C** (3-head) | `overall` (`copy` / `prog`) | 99.25% *(99.5 / 99.0)* | **100.00%** *(100 / 100)* | **+0.75 pp** [+0.00, +1.75] | 400 (200 pairs) | **PASSES ALL BOUNDS (3W/0L, `p=0.25`)** | **400/400 flawless** across all 5 families (`tables`, `derivations`, `code_edits`, `extraction`, `tool_retries` all 100%) and all look-back distances (`<2,048` +0.50pp, `2,048–4,096` +0.00pp, `>4,096` +2.00pp). `worst_family_ci_lo = 0.00pp`. |
+| **`item3-copy-suite`** *(400-prompt, BF16)* | **Arm D** (6-head) | `overall` (`copy` / `prog`) | 99.25% *(99.5 / 99.0)* | **99.00%** *(98.5 / 99.5)* | **−0.25 pp** [−1.50, +1.00] | 400 (200 pairs) | **SELECTIVE `code_edits` COPY REGRESSION** (`3W/4L`) | Passes overall (`ci_lo=−1.50pp`), **FAILS per-family bound (`worst_family_ci_lo=−8.75pp`)**: `code_edits` `copy_req` fell **`100.0% → 92.5%` (`−7.50 pp`, 3/40 `fn_ok=5/6`)**, concentrated at **`2,048–4,096` sliding-window crossing (`copy_req −4.00 pp`)**. `tables`/`derivations`/`tool_retries` 100%, `>4,096` 100% (+2.00pp). |
 
-*Remaining 18/23 MXFP8+DSpark cells, remaining `#203` screen arm cells (incl. F1 v2a/v2b), and Item 3 400-prompt legitimate-copy suite rows will be appended as they complete.*
+*Remaining 18/23 MXFP8+DSpark cells, remaining `#203` screen arm cells (incl. F1 v2a/v2b), and Item 3 copy-suite rows for F1 v1 / F1 v2a / F1 v2b / F2 arms will be appended as they complete.*
 
 ## Entries
 
@@ -190,4 +192,30 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - **Zero-GPU server reuse (`concurrency=16`):** `/benfeuer/loopregress-copy-{armF2-probe-armD,armF2-probe-armF,armF1-v1,armF1-v2b,armF1-v2a}-v2`
   - **Dedicated 16× GB200 (`concurrency=64`):** `/benfeuer/loopregress-copy-{arm0,armC,armD}-v2` (`mochi-sft2-step404731`, `mochi-hook-armC`, `mochi-hook-armD`).
   - Outputs: `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/copy_suite/<arm>_seed20261229.json` (paired comparator `scripts/compare_copy_suite.py` ready to run as soon as `arm0` + edited arms finish).
+
+### 2026-12-29 - Milestone 4: Item 3 (400-Prompt Legitimate-Copy Suite) — Arm C (`100.0%`) vs. Arm D (`−7.50 pp` `code_edits` exact-copy regression at `2,048–4,096`)
+
+- **Jobs (all `succeeded`, `cw-us-east-08a`, `BATCH`, BF16 vLLM `FULL_AND_PIECEWISE` CUDA graphs ON, `400/400`, `0` API errors):**
+  - `/benfeuer/loopregress-copy-arm0-v2` (unmodified SFT2 `step-404731`, `wall=380s`) -> `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/copy_suite/arm0_seed20261229.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fcopy_suite%2Farm0_seed20261229.json))
+  - `/benfeuer/loopregress-copy-armC-v2` (3-head `mochi-hook-armC`, `wall=344.2s`, `1,085.7 tok/s`) -> `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/copy_suite/armC_seed20261229.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fcopy_suite%2FarmC_seed20261229.json))
+  - `/benfeuer/loopregress-copy-armD-v2` (6-head `mochi-hook-armD`, `wall=332.1s`, `1,125.4 tok/s`) -> `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/copy_suite/armD_seed20261229.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fcopy_suite%2FarmD_seed20261229.json))
+  - `/benfeuer/loopregress-copy-compare-pass1` (50s paired statistical comparison) -> `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/copy_suite_paired_report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fcopy_suite_paired_report.json)), summary `evidence/copy_suite_paired_pass1.json`.
+
+#### Paired Item 3 breakdown vs. unmodified SFT2 (`arm0`)
+
+| Slice | SFT2 (`arm0`) | Arm C (3-head) | Δ Arm C [95% CI] | Arm D (6-head) | Δ Arm D [95% CI] |
+|---|---:|---:|---:|---:|---:|
+| **Overall (`n=400`)** | 99.25% | **100.00%** | **+0.75 pp** [+0.00, +1.75] | 99.00% | −0.25 pp [−1.50, +1.00] |
+| — `copy_req` exact-copy (`n=200`) | 99.50% | **100.00%** | +0.50 pp [+0.00, +1.50] | 98.50% | −1.00 pp [−3.00, +1.00] |
+| — `progress_req` (`n=200`) | 99.00% | **100.00%** | +1.00 pp [+0.00, +2.50] | 99.50% | +0.50 pp [−1.00, +2.50] |
+| `scientific_tables` (`n=80`) | 98.75% *(100/97.5)* | **100.00%** *(100/100)* | +1.25 pp [+0.00, +3.75] | **100.00%** *(100/100)* | +1.25 pp [+0.00, +3.75] |
+| `derivations` (`n=80`) | 100.00% *(100/100)* | **100.00%** *(100/100)* | +0.00 pp [+0.00, +0.00] | **100.00%** *(100/100)* | +0.00 pp [+0.00, +0.00] |
+| **`code_edits`** (`n=80`) | 100.00% *(100/100)* | **100.00%** *(100/100)* | +0.00 pp [+0.00, +0.00] | **96.25%** *(**92.5**/100)* | **−3.75 pp [−8.75, +0.00]** *(copy **−7.50 pp**)* |
+| `structured_extraction` (`n=80`) | 98.75% *(97.5/100)* | **100.00%** *(100/100)* | +1.25 pp [+0.00, +3.75] | 98.75% *(100/97.5)* | +0.00 pp [−3.75, +3.75] |
+| `tool_retries` (`n=80`) | 98.75% *(100/97.5)* | **100.00%** *(100/100)* | +1.25 pp [+0.00, +3.75] | **100.00%** *(100/100)* | +1.25 pp [+0.00, +3.75] |
+| Dist `<2,048` (`n=200`) | 99.50% *(99.0/100)* | **100.00%** *(100/100)* | +0.50 pp [+0.00, +1.50] | 99.00% *(99.0/99.0)* | −0.50 pp [−2.50, +1.00] |
+| **Dist `2,048–4,096`** (`n=100`) | 100.00% *(100/100)* | **100.00%** *(100/100)* | +0.00 pp [+0.00, +0.00] | **98.00%** *(**96.0**/100)* | **−2.00 pp [−5.00, +0.00]** *(copy **−4.00 pp**)* |
+| Dist `>4,096` (`n=100`) | 98.00% *(100/96.0)* | **100.00%** *(100/100)* | +2.00 pp [+0.00, +5.00] | **100.00%** *(100/100)* | +2.00 pp [+0.00, +5.00] |
+
+- **Mechanistic verdict:** Boosting ONLY the 3 loop-inhibitor heads (**Arm C**, `L35 H1 + L46 H0/H1`) preserves **100.00% (400/400)** exact-copy fidelity and progress-despite-repeat across every family and distance (`worst_family_ci_lo = 0.00 pp`). Adding the 3 global-head suppressions in **Arm D** (`L43 H0 + L46 H2/H3 ×0.5`) selectively degrades `code_edits` exact-copy fidelity (**`100.0% → 92.5%`, `−7.50 pp`, 3/40 missed verbatim function copy `fn_ok=5/6`**), concentrated right across the sliding-window boundary (`2,048–4,096`, `copy_req −4.00 pp`), violating the pre-registered per-family confirmation bound (`ci_lo = −8.75 pp < −3.0 pp`). Directly confirms the `#198` `ifbench:63|0` / `pdbthink` mechanistic hypothesis and provides a clean benchmark bar for Arms F1 v2 and F2.
 
