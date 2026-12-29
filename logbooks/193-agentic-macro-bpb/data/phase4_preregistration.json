@@ -1,0 +1,202 @@
+{
+  "version": "v4_phase4_preregistration",
+  "issue": "https://github.com/marin-community/marin-logbooks/issues/193",
+  "directive": "COORD-1820: Resolving close RL checkpoints (quantify paired C10 vs paired December eval policy per GPU-hour, then test 2a continuous margins, 2b IRT discriminative item selection, 2c bigger bank + power analysis, 2d on-policy RL contexts)",
+  "frozen_at": "2026-12-29T23:10:00Z",
+  "pre_analysis_guarantee": "All checkpoint pairs, scoring formulas, IRT holdout splits, bigger-bank specs, on-policy rollout sources, and power/GPU-hour comparison formulas in this file were committed BEFORE running any Phase 4 paired analysis or GPU scoring job.",
+  "checkpoint_sequences": {
+    "snowball_existing_v2": [
+      "snowball-0921-sft",
+      "snowball-1005-sft",
+      "snowball-v0.1",
+      "snowball-arm-a",
+      "snowball-v0.2",
+      "snowball-v0.2-repeat"
+    ],
+    "snowball_close_merges_v2": [
+      "snowball-m1-b",
+      "snowball-m1-c",
+      "snowball-m1-d",
+      "snowball-m1-ties"
+    ],
+    "mochi_existing_v2": [
+      "mochi-sft-400407",
+      "mochi-launch28",
+      "mochi-105-treatment",
+      "mochi-115-treatment",
+      "mochi-105-control",
+      "mochi-launch27",
+      "mochi-sft2-404731"
+    ],
+    "mochi_heldout_multistep_new": [
+      {
+        "id": "big-mochi-rl-step105",
+        "step": 105,
+        "cluster": "cw-us-east-08a",
+        "weights": "s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-171a75fe8f-in-5e29b6e4-resume-step-55/2026.11.25/checkpoint-scores/a6eaaeccd1e5/exports/global_step_105/policy",
+        "eval_token": "mochi-sft-step400407-big-mochi-rl-step105"
+      },
+      {
+        "id": "big-mochi-rl-step150",
+        "step": 150,
+        "cluster": "cw-us-east-08a",
+        "weights": "s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-45664051f3-in-3483c47d-resume-step-110/2026.11.25/checkpoint-scores/a54ddc2b553f/exports/global_step_150/policy",
+        "eval_token": "mochi-sft-step400407-big-mochi-rl-step150"
+      },
+      {
+        "id": "big-mochi-rl-step200",
+        "step": 200,
+        "cluster": "cw-us-east-08a",
+        "weights": "s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-b0b13b7b6d-in-59542a09-resume-step-160/2026.11.25/exports/global_step_200/policy",
+        "eval_token": "mochi-sft-step400407-big-mochi-rl-step200"
+      }
+    ]
+  },
+  "primary_adjacent_and_close_pairs": {
+    "snowball_adjacent": [
+      ["snowball-0921-sft", "snowball-1005-sft"],
+      ["snowball-1005-sft", "snowball-v0.1"],
+      ["snowball-v0.1", "snowball-arm-a"],
+      ["snowball-arm-a", "snowball-v0.2"]
+    ],
+    "snowball_null_control": [
+      ["snowball-v0.2", "snowball-v0.2-repeat"]
+    ],
+    "mochi_sft_to_rl": [
+      ["mochi-sft-400407", "mochi-launch28"],
+      ["mochi-sft-400407", "mochi-105-treatment"],
+      ["mochi-sft-400407", "mochi-115-treatment"],
+      ["mochi-sft-400407", "mochi-105-control"],
+      ["mochi-sft-400407", "mochi-launch27"]
+    ],
+    "mochi_close_rl_vs_rl": [
+      ["mochi-launch28", "mochi-105-control"],
+      ["mochi-launch28", "mochi-115-treatment"],
+      ["mochi-launch28", "mochi-launch27"],
+      ["mochi-105-treatment", "mochi-105-control"],
+      ["mochi-115-treatment", "mochi-launch27"],
+      ["mochi-105-control", "mochi-launch27"],
+      ["mochi-105-treatment", "mochi-115-treatment"],
+      ["mochi-105-treatment", "mochi-launch28"],
+      ["mochi-105-control", "mochi-115-treatment"]
+    ],
+    "mochi_heldout_multistep_adjacent": [
+      ["mochi-sft-400407", "big-mochi-rl-step105"],
+      ["big-mochi-rl-step105", "big-mochi-rl-step150"],
+      ["big-mochi-rl-step150", "big-mochi-rl-step200"],
+      ["mochi-sft-400407", "big-mochi-rl-step150"],
+      ["mochi-sft-400407", "big-mochi-rl-step200"],
+      ["big-mochi-rl-step105", "big-mochi-rl-step200"]
+    ]
+  },
+  "step1_quantification": {
+    "paired_c10_bootstrap_resamples": 10000,
+    "paired_eval_bootstrap_resamples": 10000,
+    "eval_policy": "marin-2026-12-10",
+    "eval_agent6_benchmarks": [
+      "tb2",
+      "ds-1000",
+      "ot-tblite",
+      "swebench-multilingual",
+      "swebench-pro-hard",
+      "swebench-science"
+    ],
+    "eval_records_root": "s3://marin-us-east-02a/marin/evals",
+    "eval_trial_clustering": "Average multiple trials within each task_id first, then resample tasks with replacement paired across (A, B) within each benchmark, and average the 6 benchmark deltas equally.",
+    "fair_bar_metrics": [
+      "paired_delta_and_paired_se",
+      "paired_z_score",
+      "variance_reduction_ratio_unpaired_over_paired_se",
+      "mdd_80pct_pp = 2.8016 * SE_paired / |slope_per_pp|",
+      "gpu_hours_per_pair_for_1pp_and_2pp_at_80pct_power",
+      "fisher_info_per_gpu_hour = z_paired^2 / gpu_hours_pair"
+    ]
+  },
+  "step2_fixes": {
+    "fix_2a_paired_continuous_margins": {
+      "description": "Zero-GPU-cost continuous per-item margin scorers evaluated on existing v2/scores/ 16-choice logprobs (827 mid+late 5-domain Qs + 1,500 all-steps 5-domain Qs), plus held-out big-mochi-rl-step105/150/200.",
+      "variants": [
+        {"id": "M0_c10_zbits", "k": 6, "pool": "hard_only", "turns": ["mid", "late"], "formula": "-zbits_norm (baseline C10, sign-aligned positive=better)"},
+        {"id": "M1_margin_hardest_k6_raw", "k": 6, "pool": "hard_only", "turns": ["mid", "late"], "formula": "ll_gold - max(ll_distractor_k6)"},
+        {"id": "M2_margin_hardest_k6_byte", "k": 6, "pool": "hard_only", "turns": ["mid", "late"], "formula": "(ll_gold/b_gold - max(ll_j/b_j)) * log2(e) [bits/byte margin vs hardest distractor]"},
+        {"id": "M3_margin_hardest_k6_zscore", "k": 6, "pool": "hard_only", "turns": ["mid", "late"], "formula": "z_gold - max(z_distractor_k6) on byte-normalized LL"},
+        {"id": "M4_lse_margin_k6_byte", "k": 6, "pool": "hard_only", "turns": ["mid", "late"], "formula": "(ll_gold/b_gold - logsumexp(ll_j/b_j for j!=gold)) * log2(e)"},
+        {"id": "M5_margin_hardest_k16_byte", "k": 16, "pool": "all", "turns": ["mid", "late"], "formula": "(ll_gold/b_gold - max(ll_j/b_j)) * log2(e) across all 16 choices"},
+        {"id": "M6_zbits_k16", "k": 16, "pool": "all", "turns": ["mid", "late"], "formula": "-zbits_norm across all 16 choices"},
+        {"id": "M7_acc_k6", "k": 6, "pool": "hard_only", "turns": ["mid", "late"], "formula": "binary pick accuracy acc_norm (negative control)"},
+        {"id": "M8_margin_allsteps_1500", "k": 6, "pool": "hard_only", "turns": ["early", "mid", "late"], "formula": "M2 byte-LL margin on all 1,500 decisive 5-domain Qs"},
+        {"id": "M9_zbits_allsteps_1500", "k": 6, "pool": "hard_only", "turns": ["early", "mid", "late"], "formula": "-zbits_norm on all 1,500 decisive 5-domain Qs"}
+      ]
+    },
+    "fix_2b_irt_discriminative_item_selection": {
+      "description": "Fit IRT-style item discrimination strictly on disjoint training checkpoints, test zero-shot on held-out adjacent RL pairs.",
+      "protocols": [
+        {
+          "id": "2b_cross_family_snowball_to_mochi",
+          "fit_checkpoints": ["snowball-0921-sft", "snowball-1005-sft", "snowball-v0.1", "snowball-arm-a", "snowball-v0.2"],
+          "eval_pairs": "all Mochi RL pairs (mochi_sft_to_rl + mochi_close_rl_vs_rl + mochi_heldout_multistep_adjacent)"
+        },
+        {
+          "id": "2b_within_mochi_to_bigmochi",
+          "fit_checkpoints": ["mochi-sft-400407", "mochi-launch28", "mochi-105-treatment", "mochi-115-treatment", "mochi-105-control", "mochi-launch27", "mochi-sft2-404731"],
+          "eval_pairs": "mochi_heldout_multistep_adjacent (step 0 -> 105 -> 150 -> 200)"
+        },
+        {
+          "id": "2b_mochi_leave_one_arm_out",
+          "description": "Leave-one-RL-checkpoint-out CV across the 6 Mochi SFT/RL checkpoints"
+        }
+      ],
+      "selectors": [
+        "IRT_slope_top50: keep top 50% items by positive OLS slope a_i = Cov(m_i, Ag6)/Var(Ag6) on fit checkpoints",
+        "IRT_slope_top25: keep top 25% items by positive a_i on fit checkpoints",
+        "IRT_fisher_weighted: non-negative inverse-variance weights w_i = max(0, a_i) / (resid_var_i + median(resid_var))",
+        "Magnitude_top25_ablation: keep top 25% items by |Delta m_i| variance without direction sign (control for pure noise-amplification)"
+      ],
+      "null_control": "Verify every selector on snowball-v0.2 vs snowball-v0.2-repeat (z must stay near 0; no false-positive inflation)."
+    },
+    "fix_2c_bigger_bank_and_power": {
+      "power_targets_pp": [0.5, 1.0, 2.0, 3.0],
+      "power": 0.80,
+      "alpha_two_sided": 0.05,
+      "empirical_bigbank_target_questions": 3200,
+      "empirical_bigbank_source": "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222-agentic-v2 (all available passed Muse-Spark-Open rollouts across the 5 real-env domains, mid+late decisive turns, K=6 hard, 13-gram decontaminated against marin-2026-12-10)",
+      "empirical_bigbank_s3_root": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/bigbank",
+      "empirical_bigbank_checkpoints": [
+        "snowball-v0.1",
+        "snowball-arm-a",
+        "snowball-v0.2",
+        "snowball-v0.2-repeat",
+        "mochi-sft-400407",
+        "mochi-launch28",
+        "mochi-105-control",
+        "mochi-launch27",
+        "big-mochi-rl-step105",
+        "big-mochi-rl-step150",
+        "big-mochi-rl-step200"
+      ]
+    },
+    "fix_2d_onpolicy_rl_contexts": {
+      "description": "Build a 13-gram decontaminated on-policy choice bank directly from Mochi RL's own training rollouts (exports/run-records rollout_conversations + rollout_attempts), strictly disjoint from December Agent-6 eval benchmarks.",
+      "rollout_sources": [
+        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/run-records",
+        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/run-records",
+        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/run-records"
+      ],
+      "target_questions": 1000,
+      "subvariants": [
+        "2d_onpolicy_choice: mid+late decisive actions from passed Mochi RL training rollouts with K=6 hard distractors (near_miss + same_trace + hard_domain), scored with zbits and winning 2a continuous margin",
+        "2d_onpolicy_group_contrast: where the same RL training prompt produced both a passing and failing rollout, contrast the passing vs failing continuation on the shared on-policy prefix"
+      ],
+      "s3_root": "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy",
+      "checkpoints": [
+        "mochi-sft-400407",
+        "mochi-launch28",
+        "mochi-105-control",
+        "mochi-launch27",
+        "big-mochi-rl-step105",
+        "big-mochi-rl-step150",
+        "big-mochi-rl-step200"
+      ]
+    }
+  }
+}
