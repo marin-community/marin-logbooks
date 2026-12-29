@@ -549,7 +549,9 @@ def _scan_run(tok: Any, run_dir: str, bench: str, cap: int) -> dict[str, Any]:
     reader = ReadView(rec.results_path or f"{run_dir}/results")
     attempts = terminal_attempts(reader)
     scores_map = benchmark_scores(reader, include_trials=True)
-    primary_metric, bench_score = max(scores_map.items(), key=lambda kv: kv[1].coverage.n_scored)
+    _, bench_score = max(scores_map.items(), key=lambda kv: kv[1].coverage.n_scored)
+    primary_metric = str(bench_score.protocol.primary_metric)
+    primary_score_recorded = float(bench_score.metrics.get(primary_metric, 0.0))
     primary_trials = bench_score.primary_trials or {}
     samples_by_key = {(r["trial_id"], r["doc_id"]): r for r in logical_samples(reader)}
 
@@ -679,7 +681,7 @@ def _scan_run(tok: Any, run_dir: str, bench: str, cap: int) -> dict[str, Any]:
     return {
         "run_dir": run_dir,
         "primary_metric": primary_metric,
-        "primary_score_recorded": round(float(bench_score.score), 5),
+        "primary_score_recorded": round(primary_score_recorded, 5),
         "n_total": n_total,
         "n_scored": len(scored_keys),
         "n_infra_error": n_infra,
