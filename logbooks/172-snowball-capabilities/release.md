@@ -1023,3 +1023,24 @@ Use the [collector](../../experiments/post_training/capabilities172/release_prac
 The examples had no normalized template overlap with the training or practice questions. All 768 prompts rendered locally with three reasoning spans for algebra and none for GSM8K. Lengths ranged from 237 to 1,044 tokens. The preview checked distinct requests against all five earlier training collections. Lint, type checks and 42 focused tests passed.
 
 Require complete claims and first replies, both native usage windows and matching local and server prompt lengths. Use the [native audit](../../experiments/post_training/capabilities172/release_native.py) with `--collection examples`. The seen and unseen strata indicate membership in the math-only fit only. Require correct final answers, clean boundaries, complete turns and the same repetition and training length checks. Strip the demonstrations from every training row. For a standalone fit require the shortest 48 usable algebra and 24 usable GSM8K solutions per question-length quartile with a combined mean at most 158 generated tokens. Record failures and reasoning cost separately. No evaluation replies enter training.
+
+### 2026-12-29 The release supplied 288 short training solutions
+
+The coordinator succeeded with 768 distinct claims and first replies. Both usage windows reconciled with the native token counters after excluding one warmup token. Every local prompt length matched the server. The reasoning counter for the full algebra collection includes incomplete replies and cannot establish a clean reasoning average.
+
+| Training split | Replies | Generated tokens | Recorded reasoning tokens | Usable by question length quartile | Selected | Selected generated | Selected reasoning |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| Algebra | 512 | 259,718 | 254,794 | 124, 124, 121, 106 | 192 | 38,692 | 36,910 |
+| GSM8K | 256 | 16,999 | 0 | 55, 50, 42, 42 | 96 | 3,877 | 0 |
+
+Algebra exclusions were 21 cutoffs, one boundary failure, 11 repetitions, two incorrect answers and two overlength turns. GSM8K exclusions were 65 incorrect answers and two boundary failures. Among questions used in the earlier math-only fit, 253 of 256 algebra and 104 of 128 GSM8K replies qualified. Among the remaining questions, 222 of 256 and 85 of 128 qualified. The selection included 137 algebra and 62 GSM8K questions from that earlier fit. These counts describe question overlap. The original release supplied every reply.
+
+The selection passed all eight quotas and averaged 147.8 generated tokens per reply against the limit of 158. Selection favors easy questions within each quartile. Its token cost does not predict the held-out compression ratio.
+
+### 2026-12-29 Fit the original release on its shortest qualifying replies
+
+Test whether native reasoning and answer boundaries improve completion while retaining the short style without demonstrations at inference. Start from the pinned release to avoid carrying forward the math-only fit's boundary errors. Use [native_sft](../../experiments/post_training/capabilities172/native_sft.py) with `prepare PRACTICE MATH_ONLY OUTPUT --collection examples`, then `train-examples DIGEST --run`. The math-only inputs identify prior question overlap. The initializer is the original release.
+
+Use one pass, nine updates, batch size 32 and peak learning rate 2e-6. Use the existing unpacked assistant-only recipe on four preemptible Reno nodes at batch priority. The input SHA-256 is `c4e50163212bd5732f046d1b74657f69361b05ce6271f2a6d15c2e18c22b353f`. The dry run, lint, type checks and 42 tests passed. All 288 distinct training conversations contained one user turn and one assistant turn. The longest rendered example had 1,124 tokens. The supervised spans contained exactly 42,569 tokens in total.
+
+Require coordinator and all four trainers to succeed, nine finite steps and a verified step-8 export. Compare against the release on the unchanged practice panel. Require at least 244 correct of 256, at most 40,700 generated and 30,704 reasoning tokens and complete accounting before advancing. The release decision still requires the full matched 23-task comparison.
