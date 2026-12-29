@@ -21,7 +21,7 @@ from taskcompendium.models import TaskSpec, VerifyitGrader, verifyit_spec
 from taskforge.lowering import SCRIPT_JUSTIFICATION
 from taskforge.model.workpiece import WORKPIECE
 from taskforge.stages.quality_contract import grader_contract_findings
-from taskforge.stages.quality_replay import NONZERO_TOLERANCE, GraderProbe, ProbeExpectation
+from taskforge.stages.quality_replay import JUDGE_RETRACTION, NONZERO_TOLERANCE, GraderProbe, ProbeExpectation
 from verifyit.spec import MODE_DESCRIPTORS, Mode, spec_from_table
 
 RUBRIC_FIELDS = (
@@ -125,8 +125,8 @@ def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False)
         probes = receipt.get("judge_probes")
         if require_judge_probes and row["grader_summary"]["checker"] == Mode.JUDGE:
             measured = {probe["probe"] for probe in probes or () if probe["status"] == Outcome.GRADED}
-            if not {"blind_template", "judge_hedge", "judge_negation"} <= measured:
-                raise ValueError("A judge item lacks measured blind, hedge or negation controls")
+            if not {"blind_template", "judge_hedge", "judge_negation", JUDGE_RETRACTION} <= measured:
+                raise ValueError("A judge item lacks measured blind, hedge, negation or retraction controls")
         expected = bound_controls(digest, receipt["controls"], probes)
         if receipt != expected or control_digests.setdefault(receipt["sha256"], digest) != digest:
             raise ValueError("A control receipt is not bound to its task version")

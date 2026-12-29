@@ -190,6 +190,8 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
     probes = judge_review_probes(task, reference, QualityProfile.DEFAULT)
     replies = {probe.name: probe.reply for probe in probes}
     assert reference in replies["judge_negation"] and "opposite" in replies["judge_negation"]
+    assert replies["judge_retraction"].startswith(reference + "\n\n")
+    assert "result does not hold" in replies["judge_retraction"]
     assert reference in replies["judge_hedge"] and "Either" in replies["judge_hedge"]
     assert reference not in replies["blind_template"]
     measured = [
@@ -214,6 +216,10 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
     row = packet_row("first")
     row["grader_summary"] = {"checker": "judge"}
     with pytest.raises(ValueError, match="lacks measured"):
+        verify_presentation([row], require_judge_probes=True)
+    old_probes = [probe for probe in measured if probe["probe"] != "judge_retraction"]
+    row["control_receipt"] = bound_controls("first", row["control_receipt"]["controls"], old_probes)
+    with pytest.raises(ValueError, match="retraction control"):
         verify_presentation([row], require_judge_probes=True)
     row["control_receipt"] = bound_controls("first", row["control_receipt"]["controls"], measured)
     verify_presentation([row], require_judge_probes=True)

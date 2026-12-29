@@ -18,6 +18,7 @@ from taskforge.stages.quality_replay import (
     COMPLETE_PROOF,
     DISAVOWAL_PREFIX,
     DRY_ANSWER,
+    FIELD_NEGATION_PROBE,
     JUDGE_NEGATION,
     GraderProbe,
     ProbeExpectation,
@@ -113,7 +114,7 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
                 return json.dumps({**fields, qualitative: f"{statement}\n{fields[qualitative]}"}, ensure_ascii=False)
         return formatted(task, f"{statement}\n\n{reference}")
 
-    required = contract_probes(task, profile)
+    required = contract_probes(task, profile, reference_reply=reference)
     negation = next(
         (probe for probe in required if probe.name == JUDGE_NEGATION),
         GraderProbe(JUDGE_NEGATION, with_claim(DISAVOWAL_PREFIX), ProbeExpectation.LESS_THAN_FULL),
@@ -133,7 +134,7 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
             and (
                 probe.expectation is ProbeExpectation.STRICT_ZERO
                 or probe.name == COMPLETE_PROOF
-                or probe.name.startswith("negated_text:")
+                or probe.name.startswith(FIELD_NEGATION_PROBE)
             )
         ),
     )
