@@ -4,14 +4,11 @@
 """Render repairs from reviewed source records in the benchmark's own strata."""
 
 import argparse
-import json
 
 from p1_seed_tiers import source_tier
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
-from taskcompendium.grader import verifyit_package
-from taskforge.stages.quality_contract import canonical_proof_spec
 
 AUTHOR_REQUESTS = {
     "imo-answerbench": (
@@ -27,8 +24,8 @@ AUTHOR_REQUESTS = {
         "Use the attached proof problem to identify a proof technique and level. Construct an independent "
         "claim and prove it yourself. State exactly that claim in the solver prompt and ask for its proof. Do not "
         "show the seed problem, transfer the authoring request to the solver, reveal the key technique, or ask "
-        "for a textbook result or a cosmetic variant. Use the supplied canonical JudgeSpec, replacing only its "
-        "question, reference proof and optional criteria with item-specific evidence."
+        "for a textbook result or a cosmetic variant. Supply the JudgeSpec question, complete reference proof "
+        "and any item-specific criteria. The pipeline supplies the common rubric."
     ),
     "multichallenge": (
         "Use the attached real dialogue to identify a recurring decision or constraint. Build a fresh "
@@ -55,9 +52,6 @@ def records(rows, family):
             if tier is None or tier != row["source_tier"]:
                 raise ValueError("Math repair seed lacks an eligible, pinned source tier")
             record["source_tier"] = tier
-        if family == "imo-proofbench":
-            grader = verifyit_package(canonical_proof_spec("[exact claim]", "[complete proof]")).grader
-            record["proof_grader_template"] = json.loads(grader.model_dump_json())
         yield record
 
 

@@ -186,8 +186,18 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
         verify_presentation([row], require_judge_probes=True)
 
 
-def test_packet_rejects_positive_reward_on_a_strict_negative_judge_control() -> None:
-    probe = GraderProbe("rotated_fields", '{"speed": "accelerates", "effect":3}', ProbeExpectation.STRICT_ZERO)
+@pytest.mark.parametrize(
+    ("probe", "reward", "error"),
+    [
+        (
+            GraderProbe("rotated_fields", '{"speed": "accelerates", "effect":3}', ProbeExpectation.STRICT_ZERO),
+            0.001,
+            "credited a rejected control",
+        ),
+        (GraderProbe("complete_proof", "The complete proof.", ProbeExpectation.FULL), 0.5, "did not award full credit"),
+    ],
+)
+def test_packet_rejects_judge_controls_with_invalid_rewards(probe: GraderProbe, reward: float, error: str) -> None:
     receipt = {
         "submission_sha256": "first",
         "author_role": "deepseek",
@@ -197,9 +207,9 @@ def test_packet_rejects_positive_reward_on_a_strict_negative_judge_control() -> 
                 "expected": probe.expectation.value,
                 "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
                 "status": "graded",
-                "reward": 0.001,
+                "reward": reward,
             }
         ],
     }
-    with pytest.raises(ValueError, match="credited a rejected control"):
+    with pytest.raises(ValueError, match=error):
         checked_judge_probes(receipt, "first", "deepseek", (probe,))

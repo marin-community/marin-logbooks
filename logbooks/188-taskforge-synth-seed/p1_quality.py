@@ -103,8 +103,9 @@ def verifier_instructions(family: str) -> str:
         )
     if family == "imo-proofbench":
         instructions += (
-            " Use the canonical proof JudgeSpec with positive_label_requires_true set to conclusion_reached. "
-            "An argument cut to its first third must score zero even if the opening approach is sound."
+            " Submit a VerifyIt JudgeSpec with the exact claim in question, one complete proof in references, "
+            "and any task-specific criteria. Taskforge supplies the canonical labels and judge instructions. "
+            "The complete proof must receive full credit, and its first third must score zero."
         )
     if "stdio" in allowed:
         instructions += (

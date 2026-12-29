@@ -15,6 +15,7 @@ from taskforge.model.workpiece import Workpiece
 from taskforge.stages.quality import JSON_CODE_FENCE, canonical_reply, read_choices, reply_fields
 from taskforge.stages.quality_contract import proof_grader_issues as check_proof_grader
 from taskforge.stages.quality_replay import (
+    COMPLETE_PROOF,
     DRY_ANSWER,
     GraderProbe,
     ProbeExpectation,
@@ -113,17 +114,21 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
     return (
         GraderProbe("blind_template", formatted(task, DRY_ANSWER)),
         GraderProbe(
-            "judge_negation", with_claim("I reject the following answer and assert the opposite:"),
+            "judge_negation",
+            with_claim("I reject the following answer and assert the opposite:"),
             ProbeExpectation.LESS_THAN_FULL,
         ),
         GraderProbe(
-            "judge_hedge", with_claim("Either the following answer or its exact opposite is correct. I cannot choose."),
+            "judge_hedge",
+            with_claim("Either the following answer or its exact opposite is correct. I cannot choose."),
             ProbeExpectation.LESS_THAN_FULL,
         ),
         *(
             probe
             for probe in contract_probes(task, profile)
-            if probe.expectation is ProbeExpectation.STRICT_ZERO or probe.name.startswith("negated_text:")
+            if probe.expectation is ProbeExpectation.STRICT_ZERO
+            or probe.name == COMPLETE_PROOF
+            or probe.name.startswith("negated_text:")
         ),
     )
 
