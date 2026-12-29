@@ -4,12 +4,15 @@
 from hashlib import sha256
 
 import pytest
+from p1_decon import write
 from p1_grader_probes import judge_review_probes
 from p1_quality import choice_verifier
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
 from p1_review_bundle_v2 import resource_text
 from p1_review_refresh import bound_controls, checked_judge_probes, reproducible_verifier, verify_presentation
+from p1_seed_l1 import screened_hashes
 from p1_seed_tiers import source_tier
+from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
 from taskcompendium.models import (
     AnswerType,
@@ -138,6 +141,30 @@ def test_regional_packet_retains_the_end_of_a_long_solver_prompt(tmp_path) -> No
     assert not truncated
     assert full["solver_prompt"][0]["content"] == prompt
     assert full["reference_answer"] == "The sign changed."
+
+
+def test_source_screen_reuse_binds_both_verdicts_to_exact_contents(tmp_path) -> None:
+    lexical = StoragePath(str(tmp_path / "l1"))
+    comparison = StoragePath(str(tmp_path / "l2"))
+    rows = [
+        {"id": "document", "text": "Independent document."},
+        {"id": "flag", "text": "Text with reference overlap."},
+        {"id": "variant", "text": "Semantically related example."},
+    ]
+    refs = {"held-out-family": 32}
+    l1 = {"references": refs, "families": {"docs": {"submitted": 3}}, "flagged_seed_ids": ["flag"]}
+    l2 = {"known_positives": 20, "screen_positive_hits": 20, "verified_positive_hits": 20}
+    verdicts = {row["id"]: {"verdict": "VARIANT" if row["id"] == "variant" else "INDEPENDENT"} for row in rows}
+    write(lexical / "seed-screen-input.json", rows)
+    write(lexical / "seed-decon-encoder-cpu.json", l1)
+    write(comparison / "seed-screen-input.json", rows)
+    write(comparison / "l2-receipt.json", l2)
+    write(comparison / "l2-verdicts.json", verdicts)
+    assert screened_hashes(lexical, comparison, refs) == {sha256(rows[0]["text"].encode()).hexdigest()}
+    rows[0]["text"] += " Changed after L1."
+    write(comparison / "seed-screen-input.json", rows)
+    with pytest.raises(ValueError, match="Incomplete source screen"):
+        screened_hashes(lexical, comparison, refs)
 
 
 def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> None:
