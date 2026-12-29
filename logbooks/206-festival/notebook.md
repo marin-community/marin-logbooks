@@ -86,3 +86,17 @@ The four-update coordinator submitted attempt `a30b752584af` with [the practice 
 ```bash
 PYTHONPATH=. uv run python logbooks/206-festival/replay.py "$ARCHIVE" --workers 5
 ```
+
+### 2026-12-29 18:20 UTC — Replay the frozen release
+
+[The repeat check](https://github.com/marin-community/marin-logbooks/blob/29c2f11b187413e3d2d77b94927392d5b5c11c5b/logbooks/206-festival/replay.py) passed on all 6,584 cases and 33,130 requests with the same archive and five CPU workers. The counts below include the final turn of each episode.
+
+| Split | Successful episodes | HTTP requests |
+| --- | ---: | ---: |
+| Train | 2,651 | 13,255 |
+| Unseen application | 2,581 | 12,905 |
+| Unseen family | 702 | 3,622 |
+| Both | 638 | 3,292 |
+| Separate applications | 12 | 56 |
+
+The script knows the correspondence between the teacher clauses and the desired operations. This verifies that the allowed tools expose enough information to complete the actions. It leaves open how well a learned policy interprets the same clauses.
