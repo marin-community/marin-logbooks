@@ -49,18 +49,20 @@ ARMD_HEAD_SCALES: dict[int, dict[int, float]] = {
 
 
 class HookController:
-    """Switchable Megatron forward hooks for exact F1 SAE clamping & Arm D static head scaling."""
+    """Switchable Megatron forward hooks for F1 SAE clamping, F2 probe gating, and static head scaling."""
 
     def __init__(self, model: torch.nn.Module, device: torch.device) -> None:
         self.model = model
         self.device = device
         self.mode: str = "none"  # "none" | "f1" | "armD"
         self.f1_cfg: dict[int, dict[str, Any]] = {}
+        self.f2_cfg: dict[int, dict[str, Any]] = {}
+        self.static_cfg: dict[int, torch.Tensor] = {}
+        self._last_layer_in: dict[int, torch.Tensor] = {}
         self.clamp_mode: str = "hard"
         self.armd_scales: dict[int, torch.Tensor] = {}
 
         layers = model.decoder.layers
-        # Inspect num_heads from layer 46 linear_proj
         n_heads = int(getattr(layers[46].self_attention.config, "num_attention_heads", 48))
         for L, hmap in ARMD_HEAD_SCALES.items():
             vec = torch.ones((1, 1, n_heads, 1), dtype=torch.float32, device=device)
@@ -68,11 +70,61 @@ class HookController:
                 vec[0, 0, h_idx, 0] = sc
             self.armd_scales[L] = vec
 
-        # Register layer-output hooks for F1 on layers 34..46 and pre-o_proj hooks for Arm D
+        # Register hooks on layers 34..46 for static head scaling, F2 probe gating, and F1 SAE clamping
         for L in range(34, 47):
+            self._reg_layer_pre_hook(L, layers[L])
+            self._reg_attn_pre_hook(L, layers[L], n_heads)
             self._reg_f1_hook(L, layers[L])
-        for L in ARMD_HEAD_SCALES:
-            self._reg_armd_hook(L, layers[L], n_heads)
+
+    def _reg_layer_pre_hook(self, layer_idx: int, layer: torch.nn.Module) -> None:
+        ctrl = self
+
+        def pre_hook(_module, args, kwargs):
+            if ctrl.mode != "f1" or layer_idx not in ctrl.f2_cfg:
+                return None
+            h = args[0] if len(args) > 0 else kwargs.get("hidden_states")
+            if h is not None:
+                ctrl._last_layer_in[layer_idx] = h
+            return None
+
+        layer.register_forward_pre_hook(pre_hook, with_kwargs=True)
+
+    def _reg_attn_pre_hook(self, layer_idx: int, layer: torch.nn.Module, n_heads: int) -> None:
+        ctrl = self
+
+        def pre_hook(_module, inputs):
+            if ctrl.mode == "armD":
+                if layer_idx not in ctrl.armd_scales:
+                    return inputs
+                x = inputs[0]
+                s_len, b_sz, hdim = x.shape
+                dh = hdim // n_heads
+                sc = ctrl.armd_scales[layer_idx].to(x.dtype)
+                return ((x.view(s_len, b_sz, n_heads, dh) * sc).reshape(s_len, b_sz, hdim), *inputs[1:])
+
+            if ctrl.mode != "f1":
+                return inputs
+            has_st = layer_idx in ctrl.static_cfg
+            has_f2 = layer_idx in ctrl.f2_cfg
+            if not has_st and not has_f2:
+                return inputs
+
+            x = inputs[0]  # [S, B, H * Dh]
+            s_len, b_sz, hdim = x.shape
+            dh = hdim // n_heads
+            eff_scale: torch.Tensor = ctrl.static_cfg[layer_idx] if has_st else torch.ones(
+                (1, 1, n_heads, 1), dtype=torch.float32, device=x.device
+            )
+            if has_f2:
+                f2 = ctrl.f2_cfg[layer_idx]
+                h_in = ctrl._last_layer_in.pop(layer_idx)
+                logit = F.linear(h_in.float(), f2["w"], f2["b"])  # [S, B, 1]
+                gp = torch.sigmoid(logit * f2["sharp"]).unsqueeze(-1)  # [S, B, 1, 1]
+                eff_scale = eff_scale + gp * f2["delta"]  # [S, B, H, 1]
+            x_scaled = (x.view(s_len, b_sz, n_heads, dh) * eff_scale.to(x.dtype)).reshape(s_len, b_sz, hdim)
+            return (x_scaled, *inputs[1:])
+
+        layer.self_attention.linear_proj.register_forward_pre_hook(pre_hook)
 
     def _reg_f1_hook(self, layer_idx: int, layer: torch.nn.Module) -> None:
         ctrl = self
@@ -99,34 +151,41 @@ class HookController:
 
         layer.register_forward_hook(hook)
 
-    def _reg_armd_hook(self, layer_idx: int, layer: torch.nn.Module, n_heads: int) -> None:
-        ctrl = self
-
-        def pre_hook(_module, inputs):
-            if ctrl.mode != "armD" or layer_idx not in ctrl.armd_scales:
-                return inputs
-            x = inputs[0]  # [S, B, H * Dh]
-            s_len, b_sz, hdim = x.shape
-            dh = hdim // n_heads
-            sc = ctrl.armd_scales[layer_idx].to(x.dtype)
-            x_scaled = (x.view(s_len, b_sz, n_heads, dh) * sc).reshape(s_len, b_sz, hdim)
-            return (x_scaled, *inputs[1:])
-
-        layer.self_attention.linear_proj.register_forward_pre_hook(pre_hook)
-
     def set_none(self) -> None:
         self.mode = "none"
         self.f1_cfg = {}
+        self.f2_cfg = {}
+        self.static_cfg = {}
+        self._last_layer_in.clear()
 
     def set_armd(self) -> None:
         self.mode = "armD"
         self.f1_cfg = {}
+        self.f2_cfg = {}
+        self.static_cfg = {}
+        self._last_layer_in.clear()
 
     def load_f1_npz(self, npz_path: Path, alpha_mult: float = 1.0, clamp_mode_override: str | None = None) -> None:
         self.f1_cfg = {}
+        self.f2_cfg = {}
+        self.static_cfg = {}
+        self._last_layer_in.clear()
         with np.load(npz_path, allow_pickle=False) as d:
             spec = json.loads(str(d["spec_json"].item()))
             self.clamp_mode = clamp_mode_override or str(spec.get("f1_clamp_mode", "hard"))
+            for L in spec.get("static_layers", []):
+                L = int(L)
+                sc = torch.as_tensor(d[f"static_L{L}_scale"], dtype=torch.float32, device=self.device)
+                self.static_cfg[L] = sc.view(1, 1, -1, 1)
+            for L in spec.get("f2_layers", []):
+                L = int(L)
+                pfx = f"f2_L{L}_"
+                self.f2_cfg[L] = {
+                    "w": torch.as_tensor(d[pfx + "w"], dtype=torch.float32, device=self.device),
+                    "b": torch.as_tensor(d[pfx + "b"], dtype=torch.float32, device=self.device),
+                    "sharp": torch.as_tensor(d[pfx + "sharpness"], dtype=torch.float32, device=self.device),
+                    "delta": torch.as_tensor(d[pfx + "delta_scale"], dtype=torch.float32, device=self.device).view(1, 1, -1, 1),
+                }
             for L in spec.get("f1_layers", []):
                 L = int(L)
                 pfx = f"f1_L{L}_"

@@ -94,7 +94,7 @@ class JumpReLUSAE(nn.Module):
     @torch.no_grad()
     def normalize_decoder(self) -> None:
         self.w_dec.data = F.normalize(self.w_dec.data, dim=0)
-        self.log_theta.data.clamp_(min=-6.0, max=3.5)
+        self.log_theta.data.clamp_(min=-6.0, max=4.5)
 
     def threshold(self) -> torch.Tensor:
         return torch.exp(self.log_theta)
@@ -164,7 +164,7 @@ def main() -> int:
     parser.add_argument("--theta-lr-mult", type=float, default=10.0)
     parser.add_argument("--init-l0-coeff", type=float, default=1e-2)
     parser.add_argument("--aux-coeff", type=float, default=0.03)
-    parser.add_argument("--norm-mode", choices=("rms", "per_channel"), default="rms")
+    parser.add_argument("--norm-mode", choices=("rms", "median_rms", "per_channel"), default="rms")
     parser.add_argument("--loss-mode", choices=("mse", "rel_mse"), default="mse")
     parser.add_argument("--top-k-export", type=int, default=32)
     parser.add_argument("--max-dec-cos", type=float, default=0.65)
@@ -202,6 +202,9 @@ def main() -> int:
 
     if args.norm_mode == "rms":
         scale_vec = torch.full((d_in,), float(X_tr_raw.pow(2).mean().sqrt().item()), device=device, dtype=torch.float32)
+    elif args.norm_mode == "median_rms":
+        med_rms = float((torch.quantile(X_tr_raw.norm(dim=-1), 0.50) / math.sqrt(d_in)).clamp_min(1e-3).item())
+        scale_vec = torch.full((d_in,), med_rms, device=device, dtype=torch.float32)
     else:
         # Per-channel RMS standardization (fixes outlier-channel collapse on penultimate layers like L46)
         # Note: fold 1/scale into w_enc and scale into w_dec at export (decoder cols no longer unit-norm
@@ -211,6 +214,9 @@ def main() -> int:
 
     X_tr_t = X_tr_raw / scale_vec
     X_va_t = X_va_raw / scale_vec
+    del X_tr_raw, X_va_raw
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
     mean_tr = X_tr_t.mean(dim=0)
     tr_norms = X_tr_t.norm(dim=-1)
     norm_floor = float(torch.quantile(tr_norms, 0.50).item())
@@ -266,8 +272,10 @@ def main() -> int:
                     z_inf = torch.where(m_sub, z_sub, torch.full_like(z_sub, 1e9))
                     mins = z_inf.min(dim=0).values
                     has_act = counts >= 3
-                    init_thetas[chunk_s:chunk_e] = torch.where(has_act, mins.clamp_min(0.05), init_thetas[chunk_s:chunk_e])
-                sae.log_theta.data.copy_(torch.log(init_thetas.clamp(min=0.05, max=25.0)))
+                    init_thetas[chunk_s:chunk_e] = torch.where(
+                        has_act, mins.clamp_min(max(0.05, 0.5 * global_cut)), init_thetas[chunk_s:chunk_e]
+                    )
+                sae.log_theta.data.copy_(torch.log(init_thetas.clamp(min=0.05, max=60.0)))
                 test_l0 = float((zp_cal > sae.threshold()).float().sum(dim=-1).mean().item())
                 print(
                     f"[jrelu_sae] Transition TopK->JumpReLU at ep {ep}: global_cut={global_cut:.3f} init_L0={test_l0:.1f}",
@@ -339,7 +347,7 @@ def main() -> int:
                 last_fired[fired] = step
                 if not use_topk and ep < args.epochs - 2:
                     rel_err = max(-1.0, min(1.0, (float(l0.item()) - args.target_l0) / max(args.target_l0, 1.0)))
-                    l0_coeff = float(max(1e-5, min(5.0, l0_coeff * math.exp(0.025 * rel_err))))
+                    l0_coeff = float(max(1e-5, min(25.0, l0_coeff * math.exp(0.03 * rel_err))))
 
             ep_mse += float(mse.item())
             ep_l0 += float(l0.item())
@@ -371,23 +379,6 @@ def main() -> int:
                     flush=True,
                 )
 
-    # Encode full train & val in normalized space (exact JumpReLU z and pre-activation z_pre)
-    @torch.no_grad()
-    def _encode_all(X_sub: torch.Tensor) -> tuple[np.ndarray, np.ndarray]:
-        z_list, zp_list = [], []
-        theta = sae.threshold()
-        for s in range(0, X_sub.shape[0], 4096):
-            xb = X_sub[s : s + 4096]
-            zp = sae.encode_pre(xb)
-            z = torch.where(zp > theta, zp, torch.zeros_like(zp))
-            z_list.append(z.cpu().numpy().astype(np.float32))
-            zp_list.append(zp.cpu().numpy().astype(np.float32))
-        return np.concatenate(z_list, axis=0), np.concatenate(zp_list, axis=0)
-
-    Z_tr, Zpre_tr = _encode_all(X_tr_t)
-    Z_va, Zpre_va = _encode_all(X_va_t)
-    theta_norm = sae.threshold().detach().cpu().numpy().astype(np.float32)
-
     tr_role, tr_win, tr_per = role_id[tr_mask], win_id[tr_mask], period[tr_mask]
     va_role, va_win, va_per = role_id[va_mask], win_id[va_mask], period[va_mask]
 
@@ -406,12 +397,47 @@ def main() -> int:
     va_gt2k = (va_role == 1) & np.isin(va_win, [4, 5]) & (va_per > 2048)
     va_ramb = va_role == 2
 
-    # Compute Cohen's d on JumpReLU Z_tr (train only!) against all_ctrl (clean + copy)
-    mu_pos = Z_tr[tr_pos].mean(axis=0)
-    mu_ctrl = Z_tr[tr_all_ctrl].mean(axis=0)
-    sd = np.sqrt(0.5 * (Z_tr[tr_pos].var(axis=0) + Z_tr[tr_all_ctrl].var(axis=0)) + 1e-8)
+    # Pass 1 (streaming on GPU, <2 MB RAM): exact Cohen's d on JumpReLU Z_tr across all d_sae features
+    theta_t = sae.threshold().detach()
+    theta_norm = theta_t.cpu().numpy().astype(np.float32)
+    sum_pos = torch.zeros(args.d_sae, device=device, dtype=torch.float64)
+    sq_pos = torch.zeros(args.d_sae, device=device, dtype=torch.float64)
+    sum_ctrl = torch.zeros(args.d_sae, device=device, dtype=torch.float64)
+    sq_ctrl = torch.zeros(args.d_sae, device=device, dtype=torch.float64)
+    sum_gt2k = torch.zeros(args.d_sae, device=device, dtype=torch.float64)
+    n_pos_tr = int(tr_pos.sum())
+    n_ctrl_tr = int(tr_all_ctrl.sum())
+    n_gt2k_tr = int(tr_gt2k.sum())
+    tr_pos_t = torch.from_numpy(tr_pos).to(device)
+    tr_ctrl_t = torch.from_numpy(tr_all_ctrl).to(device)
+    tr_gt2k_t = torch.from_numpy(tr_gt2k).to(device)
+    with torch.no_grad():
+        for s in range(0, n_tr, 4096):
+            e = min(n_tr, s + 4096)
+            xb = X_tr_t[s:e]
+            zp = sae.encode_pre(xb)
+            z = torch.where(zp > theta_t, zp, torch.zeros_like(zp)).to(torch.float64)
+            mp = tr_pos_t[s:e]
+            if bool(mp.any()):
+                zp_sub = z[mp]
+                sum_pos += zp_sub.sum(dim=0)
+                sq_pos += (zp_sub * zp_sub).sum(dim=0)
+            mc = tr_ctrl_t[s:e]
+            if bool(mc.any()):
+                zc_sub = z[mc]
+                sum_ctrl += zc_sub.sum(dim=0)
+                sq_ctrl += (zc_sub * zc_sub).sum(dim=0)
+            m2 = tr_gt2k_t[s:e]
+            if bool(m2.any()):
+                sum_gt2k += z[m2].sum(dim=0)
+
+    mu_pos = (sum_pos / max(n_pos_tr, 1)).cpu().numpy()
+    var_pos = np.maximum((sq_pos / max(n_pos_tr, 1)).cpu().numpy() - mu_pos * mu_pos, 0.0)
+    mu_ctrl = (sum_ctrl / max(n_ctrl_tr, 1)).cpu().numpy()
+    var_ctrl = np.maximum((sq_ctrl / max(n_ctrl_tr, 1)).cpu().numpy() - mu_ctrl * mu_ctrl, 0.0)
+    sd = np.sqrt(0.5 * (var_pos + var_ctrl) + 1e-8)
     cohen_d = (mu_pos - mu_ctrl) / sd
-    mu_gt2k = Z_tr[tr_gt2k].mean(axis=0) if tr_gt2k.any() else np.zeros(args.d_sae)
+    mu_gt2k = (sum_gt2k / max(n_gt2k_tr, 1)).cpu().numpy() if n_gt2k_tr > 0 else np.zeros(args.d_sae)
     cohen_d_2k = (mu_gt2k - mu_ctrl) / sd
 
     # Candidate pool selected strictly on TRAIN
@@ -420,10 +446,28 @@ def main() -> int:
     cand_neg = np.argsort(cohen_d)[:15].tolist()
     cand_ids = sorted(set(cand_top + cand_2k + cand_neg))
 
+    # Pass 2 (streaming on GPU for cand_ids only, ~300 MB CPU RAM instead of 80+ GB!)
+    cand_idx_t = torch.tensor(cand_ids, device=device, dtype=torch.long)
+    w_enc_cand = sae.w_enc.detach()[cand_idx_t]
+    b_enc_cand = sae.b_enc.detach()[cand_idx_t]
+    b_dec_det = sae.b_dec.detach()
+
+    @torch.no_grad()
+    def _encode_cand(X_sub: torch.Tensor) -> np.ndarray:
+        out = np.empty((X_sub.shape[0], len(cand_ids)), dtype=np.float32)
+        for s in range(0, X_sub.shape[0], 8192):
+            e = min(X_sub.shape[0], s + 8192)
+            zp = F.linear(X_sub[s:e] - b_dec_det, w_enc_cand, b_enc_cand)
+            out[s:e] = zp.cpu().numpy()
+        return out
+
+    Zpre_tr_c = _encode_cand(X_tr_t)
+    Zpre_va_c = _encode_cand(X_va_t)
+
     # Calibrate EXACT z_pre thresholds on TRAIN controls (max of learned theta and empirical z_pre quantile!)
     # Because mochi_loop_hook.py evaluates z_pre > thresh directly, these quantiles are 100% exact!
-    zp_tr_ctrl = Zpre_tr[tr_all_ctrl][:, cand_ids]
-    zp_tr_copy = Zpre_tr[tr_copy][:, cand_ids] if tr_copy.any() else None
+    zp_tr_ctrl = Zpre_tr_c[tr_all_ctrl]
+    zp_tr_copy = Zpre_tr_c[tr_copy] if tr_copy.any() else None
     t_learn_c = theta_norm[cand_ids]
     t_p99_c = np.maximum(t_learn_c, np.percentile(zp_tr_ctrl, 99.0, axis=0))
     t_p995_c = np.maximum(t_learn_c, np.percentile(zp_tr_ctrl, 99.5, axis=0))
@@ -436,15 +480,15 @@ def main() -> int:
     # Evaluate candidates on HELD-OUT VAL (using z_pre > calibrated thresholds!)
     va_eval_m = va_pos | va_all_ctrl
     y_va = va_pos[va_eval_m]
-    va_aucs = _auroc_vec(y_va.astype(np.int32), Zpre_va[va_eval_m][:, cand_ids])
+    va_aucs = _auroc_vec(y_va.astype(np.int32), Zpre_va_c[va_eval_m])
     va_2k_m = va_gt2k | va_all_ctrl
     va_2k_aucs = (
-        _auroc_vec(va_gt2k[va_2k_m].astype(np.int32), Zpre_va[va_2k_m][:, cand_ids])
+        _auroc_vec(va_gt2k[va_2k_m].astype(np.int32), Zpre_va_c[va_2k_m])
         if va_gt2k.any()
         else np.full(len(cand_ids), np.nan)
     )
     va_pre_m = va_pre | va_all_ctrl
-    va_pre_aucs = _auroc_vec(va_pre[va_pre_m].astype(np.int32), Zpre_va[va_pre_m][:, cand_ids])
+    va_pre_aucs = _auroc_vec(va_pre[va_pre_m].astype(np.int32), Zpre_va_c[va_pre_m])
 
     # Fold scale_vec cleanly into raw-residual space:
     # x_norm = x_raw / scale_vec; (x_norm - b_dec) @ W_enc^T = (x_raw - b_dec * scale_vec) @ (W_enc / scale_vec)^T
@@ -466,8 +510,8 @@ def main() -> int:
 
     feat_rows: list[dict[str, Any]] = []
     for idx_c, fid in enumerate(cand_ids):
-        zp_va_j = Zpre_va[:, fid]
-        zp_tr_j = Zpre_tr[:, fid]
+        zp_va_j = Zpre_va_c[:, idx_c]
+        zp_tr_j = Zpre_tr_c[:, idx_c]
         lead_p99 = {}
         for wi, wname in enumerate(WINDOW_NAMES):
             if wname == "uniform_bg":

@@ -62,9 +62,51 @@ Key mechanistic conclusions:
 2. **Hard JumpReLU at `p999` strictly dominates continuous excess clamping (`relu(z_pre - p99)`)** on both `legit_copy_KL` (`0.00004` vs `0.00492`) and loop-breaking power (`+0.1190` vs `+0.0345`).
 3. **Probe-gated `L45` JumpReLU (`α=4..8`)** slashes clean KL **`11×` below Arm D (`0.00043`, `0.62%` flip)** while boosting in-loop entropy **`126×–300×` above Arm D** (`6.1%–12.5%` single-step top-1 flip off the copied token!).
 
+### 2026-12-29 - Expanded 626k-Token `v2` JumpReLU SAEs (`d=16,384` + `L45 d=32,768`) & Definitive `L46` Exclusion
+
+Collected `625,977` single-token Mochi SFT2 residuals across `1,447` traces (`16.5M` tokens: `696` strict loops incl. `138` `P>2048`, `452` clean controls, and `267` hard legitimate-copy / benign-ARC controls from `loop-collect/v1`, `item5`, and `item3`, with strict benchmark-family held-out validation holding out `gpqa-diamond`, `ifbench`, `imo-proofbench`, `livecodebench`, `pdbthink`, plus held-out copy families and benign ARC; `/benfeuer/loopsae-build-panel-v2` + `/benfeuer/loopsae-collect-v2`).
+
+Fixed post-training CPU OOM on 626k tokens by replacing full `[N, d_sae]` CPU materialization with streaming GPU Cohen's-d + candidate-only encoding (`scripts/train_jumprelu_sae.py`, dropping peak CPU RAM from `>110 GB` to `~0.3 GB`), and trained all 7 `v2` JumpReLU SAEs (`/benfeuer/loopsae-jrelu-v2-*-r3`, [sae_jrelu_v2_reports.json](sae_jrelu_v2_reports.json)):
+
+| Layer & Config | Dict (`d`) | Val `L0` | Val $R^2$ | Val Cos | Dead Frac | Selected | Top Held-Out Features (`va_auc` / `P>2k` / `p99` P, R, FPR, Copy-FPR / `p999` P, R) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `L35` (`rms/mse`) | 16,384 | 67.4 | 0.689 | 0.877 | 0.25% | 26 | `f2363`: `0.694` / `0.688` (`P=0.82, R=0.15, fpr=0.65%, copy=0.33%` \| `p999 P=0.95`); `f479`: `P>2k 0.768`, `copy=0.77%` |
+| `L39` (`rms/mse`) | 16,384 | 69.8 | 0.634 | 0.868 | 0.19% | 25 | `f10830`: `0.787` / **`0.874`** (`P=0.87, R=0.20, fpr=0.59%, copy=0.47%` \| `p999 P=0.96`) |
+| `L43` (`rms/mse`) | 16,384 | 73.3 | 0.645 | 0.879 | 0.09% | 25 | `f13966`: `0.803` / **`0.855`** (`P=0.95, R=0.22, fpr=0.21%, copy=0.77%` \| `p999 P=0.99`) |
+| `L44` (`rms/mse`) | 16,384 | 73.1 | 0.708 | 0.907 | 0.15% | 24 | `f12615`: `0.800` / **`0.844`** (`P=0.94, R=0.27, fpr=0.32%, copy=0.89%` \| `p999 P=0.99`) |
+| `L45` (`rms/mse`) | 16,384 | 73.7 | 0.708 | 0.906 | 0.27% | 29 | `f8587`: `0.778` / `0.843` (`P=0.97, R=0.30, fpr=0.20%, copy=0.15%` \| `p999 P=0.99, R=0.26`); `f13708`: `0.817`, `onset=0.364` |
+| **`L45` (`d=32,768`)** | **32,768** | **74.4** | **0.709** | **0.906** | **0.39%** | **32** | **`f3856`: `0.865` / `0.893` (`P=0.979, R=0.324, fpr=0.13%, copy=0.76%` \| `p999 P=0.995`); `f17820`: `p999 P=0.997, R=0.164, copy=0.54%`** |
+| `L46` (`per_channel/rel_mse`) | 16,384 | 2120.6 | 0.942 | 0.863 | 31.6% | 12 | `f8009`: `0.800` (`P=0.69, R=0.15`) — **definitively excluded**; `L46` 13.2× token-norm outliers prevent sparse JumpReLU convergence |
+
+Scaling `L45` dictionary width `16,384 -> 32,768` sharply improved held-out monosemanticity (`va_auc 0.817 -> 0.865`, `P>2k AUC 0.843 -> 0.893`, `p99` precision `97.9%` at `0.13%` FPR, `p999` precision `99.7%`), while confirming `L35, L39, L43, L44, L45` as the clean 5-layer SAE stack.
+
+### 2026-12-29 - Causal Sweep v2 (`/benfeuer/loopsae-causal-sweep-v2`) & Early Live Snapshot 1
+
+Ran a 195s 16× GB200 Causal Sweep v2 ([causal_sweep_v2.json](causal_sweep_v2.json)) comparing `v2` JumpReLU 5L (`d=16k` & `L45 d=32k`, pure and F2-gated) head-to-head against Arm D and our live Round-1 F1 v2a/v2b hooks on the 55 held-out traces:
+
+| Variant | Clean KL | Clean Flip | Legit-Copy KL | Copy Flip | In-Loop (`≤2k`) $\Delta H$ (Off-Copy) | In-Loop (`>2k`) $\Delta H$ (Off-Copy) | Onset $\Delta H$ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Arm D (6-head static) | `0.00481` | `2.38%` | `0.00354` | `0.18%` | `+0.0013` (`0.00%`) | `-0.0002` (`0.00%`) | `+0.0103` |
+| F1 v1 live (buggy) | `0.00756` | `2.57%` | `0.14281` | `2.93%` | `+0.0487` | `+0.0067` (`0.15%`) | `+0.0390` |
+| F1 v1-SAE 5L `p999, α=6` (live v2a) | `0.00214` | `1.60%` | `0.00004` | `0.00%` | `+0.0253` (`0.26%`) | `+0.1190` (`1.93%`) | `+0.0444` |
+| F1 v1-SAE `L45` F2g `p99, α=5` (live v2b) | `0.00041` | `0.75%` | `0.00125` | `0.05%` | `+0.2232` (`8.14%`) | `+0.0808` (`3.12%`) | `+0.1171` |
+| **Pure `v2` 5L `d16k` `p999, α=6`** | **`0.00060`** | `0.85%` | **`0.00001`** | **`0.00%`** | `+0.0994` (`0.52%`) | `+0.1877` (`3.12%`) | `+0.0588` |
+| **Pure `v2` 5L `d16k` `p999, α=9`** | **`0.00144`** | **`0.81%`** | **`0.00002`** | `0.05%` | **`+0.2716` (`2.80%`)** | **`+0.5035` (`8.04%`)** | **`+0.2347`** |
+| **`v2` `L45 d32k` F2g `p99, α=5`** | `0.00060` | `0.65%` | `0.00001` | `0.00%` | `+0.1374` (`2.67%`) | `+0.0563` (`1.04%`) | `+0.0546` |
+| **`v2` `L45 d32k` F2g `p99, α=8`** | **`0.00062`** | **`0.85%`** | **`0.00001`** | **`0.00%`** | **`+0.4360` (`9.31%`)** | **`+0.5910` (`8.78%`)** | **`+0.1611`** |
+
+Early in-progress live Snapshot 1 (`/benfeuer/loopsae-score-live-snap1`, [live_score_snap1.json](live_score_snap1.json); caveat: shorter non-looping items finish first, not yet sealed):
+- **`armF1-v2b-L45-f2g-a5`:** `ifbench` (`n=72/80`, 90% complete) at **`79.17%` (`+2.78pp` vs Arm 0, `W/L=8/6`, `0.0%` strict/runaway loops, `7/0` fixed/new, mean tokens `3,931` vs Arm 0 `18,520`)** — compared to `armF2-probe-armD` `58.75%` (`-15.00pp`, `13.8%` loops) and `armF1-v1` `73.75%` (`8.8%` loops). `gpqa-diamond` (`n=98/240`) at `84.69%` (`+5.10pp`, `W/L=7/2`, `0.0%` loops, `12/0` fixed/new). `0` `P=1` collapses and `0` empty finals across `195` completed trials.
+- **`armF1-v2a-5L-p999-a6` (pure zero-probe 5L):** `genomeqa` (`n=27/80`) `+33.33pp` (`W/L=10/1`, `16/0` fixed/new), `pdbthink` (`n=24/240`) `+12.50pp` (`W/L=6/3`, `3/0`), `0` `P=1` collapses and `0` empty finals across `113` completed trials.
+- **`armF1-v1` (inherited buggy TopK->JumpReLU):** confirmed our audit (`genomeqa` `n=80` sealed `23.75%` / `63.7%` loops / 4 empty finals; `arc-agi-2` `n=104` `-7.69pp`, `0/8` W/L; `gpqa` `n=207` `run_clean/new = 14/12`). Agreed with `mochi-loop-v2` to cancel `armF1-v1` to free 16× GB200s for Round-2 stratified evals.
+
+### Round-2 Stratified Launch (2×2 Factorial on `evaluations_stratified_screen.yaml`, `seed=20261229`)
+
+Published both Round-2 Arm F1 flagship hooks (`/benfeuer/loopsae-publish-hooks-r2`) and launched matched stratified 6-benchmark BF16 vLLM screens (`FULL_AND_PIECEWISE` CUDA graphs ON, `evals/strat_v1`) complementing `mochi-loop-v2`'s `arm0-strat-s0`, `armH1-armC-f2v2-s0` (heads only), and `armH2-armC-f2v2-jrelu-s0` (heads + SAE hybrid):
+1. `/benfeuer/loopsae-eval-armF1-v2-pure-5L-p999-a9-s0` — pure zero-probe `v2` 5L `d=16k` JumpReLU (`p999, α=9.0`, zero head edits).
+2. `/benfeuer/loopsae-eval-armF1-v2-f2v2g-L45d32k-a8-s0` — `F2 v2 @p995` hard-negative probe (`0.00%` copy FPR, `0.01%` benign ARC FPR) gating `L45 d=32,768` JumpReLU (`p99, α=8.0`, zero head edits).
+
 ### Next Steps
 
-- Launching full 6-benchmark BF16 vLLM evals (`FULL_AND_PIECEWISE` CUDA graphs ON) for both Pareto winners:
-  1. `armF1-jrelu-5L-p999-a6` (pure 5-layer JumpReLU SAE, zero probe)
-  2. `armF1-jrelu-L45-f2g-a5` (F2-probe-gated `L45` JumpReLU SAE with `+0.5` logit shift for benign-grid safety)
-- Waiting for `loop-collect` `loop-corpus/v1/` to merge, then collecting expanded `v2` SFT2 activations (adding `loop-collect` SFT2 real/benign + `item5` clean + `item3` copy oracles) and retraining `v2` JumpReLU SAEs.
+- Wait for Round-1 (`v2a`, `v2b`) and Round-2 stratified (`pure-5L-p999-a9`, `f2v2g-L45d32k-a8`) cells to seal; score strict + R9+G1 LLM-judge loop rates, core + held-out accuracy, exact `tok/s` overhead (`record.inference_metrics.generation_tokens_per_second`), and hand every sealed directory + regression item to `loop-regress` (and coordinate Item 3 copy-suite server reuse).
+- Compare the complete 2×2 (`Arm 0`, `Arm D`, `Pure F1`, `F2v2-gated F1`, `H1`, `H2`) and deliver the final evidence-backed go/no-go decision for Arm F1.

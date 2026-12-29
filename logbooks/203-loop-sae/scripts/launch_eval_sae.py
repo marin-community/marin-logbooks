@@ -36,7 +36,7 @@ from experiments.evaluation.launch import (
 )
 
 DEFAULT_MODEL_YAML = Path(__file__).resolve().parents[2] / "203-mochi-loop-v2" / "configs" / "Mochi-SFT2-step404731.yaml"
-DEFAULT_EVAL_YAML = Path("experiments/evaluation/policy/versions/marin_2026_12_10/evaluations.yaml")
+DEFAULT_EVAL_YAML = Path(__file__).resolve().parent.parent / "configs" / "evaluations_stratified_screen.yaml"
 DEFAULT_CHECKPOINT_S3 = "s3://marin-us-east-08a/marin/models/mochi-sft2/ricardo-lean-repair-books/step-404731/hf"
 DEFAULT_RECORDS_PREFIX = "s3://marin-us-east-08a/marin/experiments/loop-sae/evals/v1"
 DEFAULT_ISSUE_URL = "https://github.com/marin-community/marin-logbooks/issues/203"
@@ -51,7 +51,7 @@ def main() -> int:
         default="genomeqa,arc-agi-2,ifbench,gpqa-diamond,livecodebench,pdbthink",
         help="Comma-separated benchmark names",
     )
-    parser.add_argument("--limit", type=int, default=80)
+    parser.add_argument("--limit", type=int, default=None, help="Optional max items override (omit for stratified YAML)")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--run-tag", default="s0")
     parser.add_argument("--max-concurrent", type=int, default=6)
