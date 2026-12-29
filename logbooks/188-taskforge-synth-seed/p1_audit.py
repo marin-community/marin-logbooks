@@ -120,10 +120,15 @@ def main():
     parser.add_argument("--replay-receipt", action="append", default=[], help="Re-adjudication receipt to reconcile")
     parser.add_argument("--cohort-prefix", help="Read the driver indices for one named wave")
     parser.add_argument("--automation-only", action="store_true", help="Publish the index without human-review packets")
+    parser.add_argument("--snapshot-output", type=StoragePath, help="Freeze a partial automated index for screening")
     args = parser.parse_args()
     if args.automation_only and (args.replay_receipt or args.ready_only):
         parser.error("The automation-only index requires a completed original wave")
     root, runs = StoragePath(args.root), StoragePath(args.runs)
+    if args.snapshot_output is not None and (
+        not args.automation_only or args.snapshot_output == runs / "pre-release"
+    ):
+        parser.error("A partial snapshot needs a separate automation-only output")
     outcomes = Counter()
     accepted = defaultdict(list)
     scheduled = Counter()
@@ -184,7 +189,9 @@ def main():
                     },
                 )
             )
-    if not args.ready_only and (len(indexed) != args.expected or outcomes["nonterminal"]):
+    if not args.ready_only and (
+        len(indexed) != args.expected or (args.snapshot_output is None and outcomes["nonterminal"])
+    ):
         raise ValueError(f"Audit expects {args.expected} completed slots; {len(indexed)} scheduled, {outcomes}")
     if args.automation_only:
         outcome = {
@@ -201,8 +208,15 @@ def main():
         release = [entry for pairs in accepted.values() for _, entry in pairs]
         if len(release) != outcomes["accepted"]:
             raise ValueError("Accepted index differs from the terminal receipts")
-        write(runs / "pre-release" / "accepted-index.json", release)
-        write(runs / "pre-release" / "outcomes.json", outcome)
+        output = args.snapshot_output or runs / "pre-release"
+        artifacts = {"accepted-index.json": release, "outcomes.json": outcome}
+        if args.snapshot_output is not None and any(
+            (output / name).exists() and json.loads((output / name).read_text()) != value
+            for name, value in artifacts.items()
+        ):
+            raise ValueError("A partial index snapshot is immutable")
+        for name, value in artifacts.items():
+            write(output / name, value)
         print("P1_AUTOMATION_OUTCOMES", json.dumps(outcome, sort_keys=True), flush=True)
         return
     ready = {family for family, count in scheduled.items() if count == terminal_by_family[family] == 50}

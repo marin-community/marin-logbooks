@@ -1,11 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import sys
 from base64 import b64decode
 from dataclasses import replace
 from hashlib import sha256
 
 import pytest
+from p1_audit import main as audit_index
 from p1_closed_form import packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened, read, write
 from p1_difficulty import DifficultyFeedback
@@ -55,7 +57,7 @@ from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityCheck, QualityProfile, QualityResult, QualityStatus, TaskQuality
 from taskforge.model.review import ControlResult, ValidationResult
-from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Workpiece
+from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Terminal, Workpiece
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS
 from taskforge.stages.quality_replay import GraderProbe, ProbeExpectation
@@ -814,6 +816,55 @@ def test_workspace_packet_keeps_the_mount_and_complete_artifact_transfer() -> No
     assert layout["staged_inputs"]["app/data.txt"]["mounted_at"] == "/app/data.txt"
     with pytest.raises(ValueError, match="missing a staged"):
         workspace_replay_layout(task, {})
+
+
+def test_automation_snapshot_freezes_only_completed_slots(tmp_path, monkeypatch) -> None:
+    root = StoragePath(str(tmp_path))
+    runs = root / "runs"
+    output = root / "snapshot" / "pre-release"
+    cohort = "repair-tb2-deepseek-01"
+    accepted, pending = "tb2/accepted.proposal.json", "tb2/pending.proposal.json"
+    write(
+        root / "p1/driver-inputs/agentic" / cohort / "sample.json",
+        {"sample": [{"proposal": accepted}, {"proposal": pending}]},
+    )
+    completed = runs / cohort / "tb2/accepted"
+    unfinished = runs / cohort / "tb2/pending"
+    submission = Submission(workspace_packet_task(), (), "")
+    piece = Workpiece("accepted", Repaired(submission), submission=submission, terminal=Terminal.ACCEPTED)
+    (completed / "workpiece.json").write_bytes(WORKPIECE.dump_json(piece))
+    write(completed / "status.json", {"terminal": "accepted"})
+    write(unfinished / "status.json", {"terminal": None})
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "p1_audit.py",
+            "--root",
+            str(root),
+            "--runs",
+            str(runs),
+            "--phase",
+            "agentic",
+            "--expected",
+            "2",
+            "--cohort-prefix",
+            "repair",
+            "--automation-only",
+            "--snapshot-output",
+            str(output),
+        ],
+    )
+
+    audit_index()
+
+    assert [row["proposal"] for row in read(output / "accepted-index.json")] == [accepted]
+    assert read(output / "outcomes.json")["outcomes"] == {"accepted": 1, "nonterminal": 1}
+    assert not (runs / "pre-release" / "accepted-index.json").exists()
+
+    write(unfinished / "status.json", {"terminal": "abandoned"})
+    with pytest.raises(ValueError, match="snapshot is immutable"):
+        audit_index()
 
 
 def test_workspace_control_seal_withholds_noop_credit(tmp_path) -> None:
