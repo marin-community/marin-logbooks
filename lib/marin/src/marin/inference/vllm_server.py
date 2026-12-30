@@ -1407,7 +1407,9 @@ def _guard_vllm_eager_args(extra_cli_args: list[str] | None) -> list[str]:
     return args
 
 
-def _maybe_stage_mochi_loop_hook(extra_cli_args: list[str], dest_dir: str) -> str | None:
+def _maybe_stage_mochi_loop_hook(
+    extra_cli_args: list[str], dest_dir: str, *, model_name_or_path: str = ""
+) -> str | None:
     """In-region S3 staging for logbooks#203 Arms F1/F2 runtime hook .npz (no-op for other models)."""
     served_name = None
     for idx, arg in enumerate(extra_cli_args):
@@ -1426,11 +1428,15 @@ def _maybe_stage_mochi_loop_hook(extra_cli_args: list[str], dest_dir: str) -> st
         "mochi-hook-",
         "mochi-rl200-hook-",
     )
-    if not served_name or not any(served_name.startswith(p) for p in hook_prefixes):
+    matches_served = bool(served_name and any(served_name.startswith(p) for p in hook_prefixes))
+    is_posgate_path = "mochi-sft2-step404731-posgate128-mxfp8" in model_name_or_path
+    if not matches_served and not is_posgate_path:
         return None
     import rigging.filesystem.factory as fs_factory
 
-    if served_name.startswith("mochi-sft2-step404731-posgate128"):
+    if (served_name and served_name.startswith("mochi-sft2-step404731-posgate128")) or (
+        not matches_served and is_posgate_path
+    ):
         export_hook_s3 = (
             "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/"
             "exports/mochi-sft2-step404731-posgate128-mxfp8/hf/h3_orth_runtime_hook.npz"
@@ -1494,7 +1500,7 @@ def _start_vllm_native_process(
     )
     logger.info("vLLM runtime: %s", launcher.cache_identity())
     log_dir = tempfile.mkdtemp(prefix=log_prefix)
-    hook_file = _maybe_stage_mochi_loop_hook(extra_cli_args, log_dir)
+    hook_file = _maybe_stage_mochi_loop_hook(extra_cli_args, log_dir, model_name_or_path=model_name_or_path)
     eff_cache_mode = VllmCompilationCacheMode.CALLER_MANAGED if hook_file is not None else compilation_cache_mode
     cache, native_env = _prepare_vllm_compilation_cache(
         model_name_or_path=model_name_or_path,

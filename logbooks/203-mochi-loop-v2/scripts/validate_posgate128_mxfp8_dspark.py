@@ -285,6 +285,7 @@ def main() -> None:
         accel,
         env_vars={},
         priority=job_pb2.PRIORITY_BAND_INTERACTIVE,
+        api_model=bf16_model.name,
         secret_refs=("secret/tasks/users/me/hf",),
     )
     mxfp8_cfg = inference_config_for_model(
@@ -292,6 +293,7 @@ def main() -> None:
         accel,
         env_vars={},
         priority=job_pb2.PRIORITY_BAND_INTERACTIVE,
+        api_model=mxfp8_model.name,
         secret_refs=("secret/tasks/users/me/hf",),
     )
 
@@ -307,6 +309,8 @@ def main() -> None:
         cand_url = mxfp8_sess.model.endpoint.base_url.removesuffix("/v1")
         ref_id = bf16_sess.model.endpoint.model
         cand_id = mxfp8_sess.model.endpoint.model
+        assert ref_id == "mochi-sft2-step404731-posgate128-bf16", f"Unexpected ref_id={ref_id!r}"
+        assert cand_id == "mochi-sft2-step404731-posgate128-mxfp8", f"Unexpected cand_id={cand_id!r}"
         print(f"READY: BF16={ref_url} ({ref_id}), MXFP8={cand_url} ({cand_id})", flush=True)
 
         print("Collecting Arm D 12-prompt FIXED_PROMPTS + 4 long-context (>300 tok, pos_gate=1.0) outputs...", flush=True)
