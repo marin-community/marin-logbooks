@@ -850,11 +850,7 @@ def upload_private_datasets_and_collection(
     col = api.create_collection(
         title=collection_title,
         namespace=namespace,
-        description=(
-            "Private diagnostic collection for marin-community/marin-logbooks#203 (DIRECTIVE-1230-0715): "
-            "paired Arm H3-orth vs canonical BF16 SFT2 step-404731 rollouts for SimpleQA-Verified (+24% tokens) "
-            "and DS-1000 (+42% tokens)."
-        ),
+        description="Logbooks #203 (DIRECTIVE-1230-0715): paired Arm H3-orth vs BF16 SFT2 rollouts for SimpleQA (+24% tok) & DS-1000 (+42% tok).",
         private=True,
         exists_ok=True,
     )
