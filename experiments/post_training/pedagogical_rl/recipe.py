@@ -15,6 +15,7 @@ class Run:
     steps: int
     thinking_budget: int
     method: str = "teacher"
+    screen: str | None = None
     prompts: int = 2
     samples: int = 6
     rank: int = 16

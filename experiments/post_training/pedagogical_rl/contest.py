@@ -3,17 +3,20 @@
 """Pinned MATH training problems and the four held-out contests in Table 2a."""
 
 import io
+import json
 import random
+import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
+import fsspec
 import pyarrow.parquet as pq
 import requests
 from verifyit.modes.extract import extract_boxed
 from verifyit.modes.grade_math import grade_math_candidate
 from verifyit.spec import MathProfile, MathSpec
 
-from experiments.post_training.pedagogical_rl.regression import visible
+from experiments.post_training.pedagogical_rl.regression import END_THINK, EOT, THINK, visible
 
 TRAIN_REVISION = "21a5633873b6a120296cce3e2df9d5550074f4a3"
 TOPICS = (
@@ -36,6 +39,15 @@ MAX_TOKENS = 16384
 
 
 @dataclass(frozen=True)
+class MathLesson:
+    reasoning: str
+    answer: str
+
+    def target(self) -> str:
+        return f"{THINK}{self.reasoning}{END_THINK}\\boxed{{{self.answer}}}{EOT}"
+
+
+@dataclass(frozen=True)
 class Problem:
     id: str
     problem: str
@@ -43,6 +55,29 @@ class Problem:
 
     def student(self) -> str:
         return self.problem + "\n\nSolve the problem and put your final answer inside \\boxed{}."
+
+    def teacher(self) -> str:
+        return f"""Teach a student how to solve the problem. The student cannot see the final answer.
+First work privately to justify the answer and find a path a student could follow.
+Next write exactly two parts. In <student_thinking>...</student_thinking> reason in the
+student's voice, deriving the result without referring to the teacher or any supplied answer.
+After the block write #### followed only by the final answer.
+
+Problem:
+{self.problem}
+
+The correct final answer is {self.answer}."""
+
+    def lesson(self, text: str, finish: str) -> MathLesson | None:
+        match = re.fullmatch(
+            r"\s*<student_thinking>(.+?)</student_thinking>\s*####\s*([^\n]+?)\s*", visible(text), re.DOTALL
+        )
+        if finish != "stop" or not match or "<|" in match[0] or match[0].count("student_thinking") != 2:
+            return None
+        reasoning, answer = (x.strip() for x in match.groups())
+        if not reasoning or not answer:
+            return None
+        return MathLesson(reasoning, extract_boxed(answer) or answer)
 
     def correct(self, text: str, finish: str) -> bool:
         candidate = extract_boxed(visible(text))
@@ -82,3 +117,26 @@ def problems() -> tuple[list[Problem], list[Problem]]:
     unique = {p.problem: p for p in train}
     assert not unique.keys() & {p.problem for p in test}
     return random.Random(224).sample(list(unique.values()), 512), test
+
+
+def unsolved(screen: str) -> list[Problem]:
+    """Reconstruct the predeclared set of problems missed on every attempt."""
+    fs, path = fsspec.core.url_to_fs(screen)
+    manifest = json.loads(fs.cat_file(f"{path}/complete.json"))
+    if manifest["split"] != "train" or manifest["draws"] != 8:
+        raise ValueError("Expected training screen with eight draws per question")
+    train, _ = problems()
+    scores = json.loads(fs.cat_file(f"{path}/scores.json"))
+    if set(scores) != {x.id for x in train}:
+        raise ValueError("Screening set differs from training data")
+    retained = []
+    for index, problem in enumerate(train):
+        samples = scores[problem.id]
+        seed = manifest["seed"] + index * 8
+        if sorted(r["seed"] for r in samples) != list(range(seed, seed + 8)):
+            raise ValueError(f"Missing or repeated draws for {problem.id}")
+        if not any(r["correct"] for r in samples):
+            retained.append(problem)
+    if not retained:
+        raise ValueError("No hard problems")
+    return retained[:300]

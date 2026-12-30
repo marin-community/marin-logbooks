@@ -1,6 +1,6 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Assimilate successful regression demonstrations with per-token surprisal gating."""
+"""Assimilate successful demonstrations with per-token surprisal gating."""
 
 import argparse
 import json
@@ -19,6 +19,7 @@ from safetensors.torch import load_file, save_file
 from transformers import AutoTokenizer
 
 from experiments.post_training.pedagogical_rl.adapters import merged_projections
+from experiments.post_training.pedagogical_rl.contest import unsolved
 from experiments.post_training.pedagogical_rl.experts import ExpertProjection, StudentExperts
 from experiments.post_training.pedagogical_rl.objective import completion_logprobs, imitation_loss
 from experiments.post_training.pedagogical_rl.policy import load_policy
@@ -44,9 +45,32 @@ class Demonstration:
 
 def demonstrations(root: str, tokenizer) -> list[Demonstration]:
     """Require one complete teacher pass over the training split. Regrade the actual tokens."""
-    train, _ = dataset()
     fs, path = fsspec.core.url_to_fs(root)
     manifest = json.loads(fs.cat_file(f"{path}/complete.json"))
+    if manifest.get("split") == "teacher":
+        train_math = unsolved(manifest["screen"])
+        if manifest["draws"] != 1:
+            raise ValueError("Expected a single demonstration per math question")
+        files = [f"{path}/{r.id}-{manifest['seed']+i}.json" for i, r in enumerate(train_math)]
+        objects = fs.cat(files)
+        retained = []
+        for problem, key in zip(train_math, files, strict=True):
+            row = json.loads(objects[key])
+            text = tokenizer.decode(row["ids"], skip_special_tokens=False, clean_up_tokenization_spaces=False)
+            math_demo = problem.lesson(text, row["finish"])
+            correct = math_demo is not None and problem.correct(math_demo.target(), row["finish"])
+            if row["id"] != problem.id or row["correct"] != correct:
+                raise ValueError("Math demonstration failed regrading")
+            if correct and math_demo:
+                retained.append(
+                    Demonstration(
+                        problem.id,
+                        prompt(tokenizer, problem.student()),
+                        tokenizer.encode(math_demo.target(), add_special_tokens=False),
+                    )
+                )
+        return retained
+    train, _ = dataset()
     if manifest["count"] != len(train) or len(manifest["budgets"]) != 1:
         raise ValueError("Expected one teacher sample per training example")
     budget = manifest["budgets"][0]
@@ -65,8 +89,6 @@ def demonstrations(root: str, tokenizer) -> list[Demonstration]:
             continue
         response = tokenizer.encode(demo.target(), add_special_tokens=False)
         accepted.append(Demonstration(example.id, prompt(tokenizer, example.student()), response))
-    if not accepted:
-        raise ValueError("No qualifying lessons")
     return accepted
 
 
@@ -100,6 +122,8 @@ def fit(input_uri: str, output: str, directory: Path, seed: int, objective: str)
     stage_artifact_model(MODEL, MODEL_REVISION, str(base))
     tokenizer = AutoTokenizer.from_pretrained(base)
     examples = demonstrations(input_uri, tokenizer)
+    if not examples:
+        raise ValueError("No qualifying lessons")
     LOG.info("Retained %d demonstrations", len(examples))
     model = load_policy(base, list(range(8)), RANK)
     for layer in model.model.layers:

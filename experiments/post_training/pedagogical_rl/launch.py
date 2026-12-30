@@ -21,6 +21,7 @@ from marin.rl.cli import rl_build_options
 from marin.rl.skyrl import IrisSkyRLExecution
 from rigging.timing import Duration
 
+from experiments.post_training.pedagogical_rl.contest import TRAIN_REVISION
 from experiments.post_training.pedagogical_rl.recipe import Run
 from experiments.post_training.pedagogical_rl.regression import DATA_REVISION
 from experiments.post_training.pedagogical_rl.snowball import MODEL, MODEL_REVISION
@@ -86,11 +87,12 @@ def run_skyrl(directory: Path, module: str, *args: str) -> None:
 
 @click.command()
 @click.option("--seed", required=True, type=int)
+@click.option("--screen", type=str, help="Completed MATH training screen for hard math.")
 @click.option("--method", type=click.Choice(["teacher", "direct"]), default="teacher")
 @click.option("--steps", required=True, type=click.IntRange(1, 75))
 @click.option("--thinking-budget", required=True, type=click.IntRange(1, 12288))
 @rl_build_options
-def main(seed: int, steps: int, thinking_budget: int, method: str) -> ArtifactStep:
+def main(seed: int, steps: int, thinking_budget: int, method: str, screen: str | None) -> ArtifactStep:
     """Build the model and teacher artifacts. Use one step for a training smoke."""
     model = ArtifactStep.adopt(
         "models/snowball-datakit-sft-" + MODEL_REVISION,
@@ -104,14 +106,16 @@ def main(seed: int, steps: int, thinking_budget: int, method: str) -> ArtifactSt
             ctx.output_path,
             ctx.artifact_path(model),
             MODEL_REVISION,
-            DATA_REVISION,
+            TRAIN_REVISION if screen else DATA_REVISION,
             seed,
             steps,
             thinking_budget,
             method,
+            screen,
         )
 
-    name = f"experiments/prl224/{method}-{seed}-{steps}"
+    task = "math-" if screen else ""
+    name = f"experiments/prl224/{task}{method}-{seed}-{steps}"
     return ArtifactStep(
         name=name,
         version=resolve_version(name, None),

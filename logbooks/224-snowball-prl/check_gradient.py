@@ -12,6 +12,7 @@ from experiments.post_training.pedagogical_rl.objective import (
     completion_logprobs,
     group_advantages,
     imitation_loss,
+    jump_score,
     teacher_loss,
 )
 
@@ -54,6 +55,10 @@ def main() -> None:
     assert len(projections) == 7 * config.num_hidden_layers
     original.load_state_dict(projections, strict=False)
     torch.testing.assert_close(completion_logprobs(original, prompt, response), updated)
+    updated_reference = original(input_ids=ids).logits.log_softmax(dim=-1)[0, 2:6]
+    gaps = updated_reference.amax(dim=-1) - updated_reference[torch.arange(4), response]
+    target = torch.exp(1.5 * gaps).mean().pow(-1 / 1.5).item()
+    assert math.isclose(jump_score(original, prompt, response, 1.5), target, rel_tol=1e-6)
     lp = torch.tensor([-1.0, -1.0 - math.log(3)], requires_grad=True)
     loss = imitation_loss(lp, slope=1, threshold=-1)
     loss.backward()

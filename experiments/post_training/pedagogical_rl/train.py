@@ -21,7 +21,13 @@ from transformers import AutoTokenizer
 from vllm import LLM, SamplingParams
 
 from experiments.post_training.pedagogical_rl.adapters import merged_projections
-from experiments.post_training.pedagogical_rl.objective import completion_logprobs, group_advantages, teacher_loss
+from experiments.post_training.pedagogical_rl.contest import MAX_TOKENS, TRAIN_REVISION, Problem, unsolved
+from experiments.post_training.pedagogical_rl.objective import (
+    completion_logprobs,
+    group_advantages,
+    jump_score,
+    teacher_loss,
+)
 from experiments.post_training.pedagogical_rl.policy import frozen_student, load_policy
 from experiments.post_training.pedagogical_rl.recipe import Run
 from experiments.post_training.pedagogical_rl.regression import (
@@ -71,11 +77,12 @@ def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: in
         requests = [{"prompt_token_ids": ids} for ids in tokens]
         return [r.outputs[0] for r in engine.generate(requests, params, use_tqdm=False)]
 
+    limit = MAX_TOKENS if config.screen else MAX_NEW
     start = tokenizer.convert_tokens_to_ids(THINK)
     end = tokenizer.convert_tokens_to_ids(END_THINK)
     first = sample(prefixes, [config.thinking_budget] * len(prefixes), 0)
     rows = [Rollout("", list(item.token_ids), None, item.finish_reason) for item in first]
-    pending = [i for i, row in enumerate(rows) if row.finish == "length" and len(row.actions) < MAX_NEW - 1]
+    pending = [i for i, row in enumerate(rows) if row.finish == "length" and len(row.actions) < limit - 1]
     for i in pending:
         row = rows[i]
         if start in row.actions and end not in row.actions:
@@ -84,7 +91,7 @@ def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: in
     if pending:
         rest = sample(
             [prefixes[i] + rows[i].actions for i in pending],
-            [MAX_NEW - len(rows[i].actions) for i in pending],
+            [limit - len(rows[i].actions) for i in pending],
             len(rows),
         )
         for i, output in zip(pending, rest, strict=True):
@@ -93,8 +100,24 @@ def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: in
     return rows
 
 
-def score(model, tokenizer, example: Example, row: Rollout) -> None:
+def score(model, tokenizer, example: Example | Problem, row: Rollout, direct: bool) -> None:
     text = tokenizer.decode(row.actions, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+    if direct:
+        row.reachability = 1.0
+        if isinstance(example, Problem):
+            row.accuracy = float(example.correct(text, row.finish))
+        else:
+            estimate = prediction(text, row.finish)
+            row.accuracy = 0.0 if estimate is None else 1 - abs(estimate - example.score) / 10
+        return
+    if isinstance(example, Problem):
+        math_demo = example.lesson(text, row.finish)
+        if math_demo and example.correct(math_demo.target(), row.finish):
+            tokens = tokenizer.encode(math_demo.reasoning, add_special_tokens=False)
+            prefix = prompt(tokenizer, example.student()) + tokenizer.encode(THINK, add_special_tokens=False)
+            row.accuracy = 1.0
+            row.reachability = jump_score(model, prefix, tokens, beta=1.5)
+        return
     demo = lesson(text, row.finish)
     if demo is None:
         return
@@ -120,12 +143,12 @@ def sync(engine, model, directory: Path) -> None:
 
 
 def run(config: Run, directory: Path) -> None:
-    if config.data_revision != DATA_REVISION:
-        raise ValueError("Unexpected regression revision")
-    train, _ = dataset()
+    configure_coreweave_s3()
+    if config.data_revision != (TRAIN_REVISION if config.screen else DATA_REVISION):
+        raise ValueError("Unexpected data revision")
+    train = unsolved(config.screen) if config.screen else dataset()[0]
     randomizer = random.Random(config.seed)
     torch.manual_seed(config.seed)
-    configure_coreweave_s3()
     fs, output = fsspec.core.url_to_fs(config.output)
     path = directory / "model"
     LOG.info("Staging %s", config.model)
@@ -161,13 +184,7 @@ def run(config: Run, directory: Path) -> None:
         with frozen_student(model):
             for example, row in zip(examples, rows, strict=True):
                 row.id = example.id
-                if direct:
-                    text = tokenizer.decode(row.actions, skip_special_tokens=False, clean_up_tokenization_spaces=False)
-                    estimate = prediction(text, row.finish)
-                    row.accuracy = 0.0 if estimate is None else 1 - abs(estimate - example.score) / 10
-                    row.reachability = 1.0
-                else:
-                    score(model, tokenizer, example, row)
+                score(model, tokenizer, example, row, direct)
         LOG.info("step=%d sampled_tokens=%d", step, sum(len(r.actions) - int(r.forced is not None) for r in rows))
         fs.pipe_file(f"{output}/rollouts/{step}.json", json.dumps([asdict(r) for r in rows]).encode())
         optimizer.zero_grad(set_to_none=True)

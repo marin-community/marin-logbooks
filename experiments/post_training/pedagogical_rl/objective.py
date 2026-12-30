@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Single-update policy gradient and student imitation objectives for PRL."""
 
+import math
 from collections.abc import Sequence
 from statistics import fmean
 
@@ -23,8 +24,8 @@ def _selected_logprobs(head: nn.Module, hidden: torch.Tensor, labels: torch.Tens
     return -F.cross_entropy(head(hidden).float(), labels, reduction="none")
 
 
-def completion_logprobs(model: nn.Module, prompt: list[int], response: list[int]) -> torch.Tensor:
-    """Score exactly the generated tokens, rematerializing vocabulary logits chunk by chunk."""
+def completion_states(model: nn.Module, prompt: list[int], response: list[int]) -> tuple[torch.Tensor, torch.Tensor]:
+    """Pair each response token with the hidden state immediately before it."""
     if not prompt or not response:
         raise ValueError("Both prompt and response need at least one token")
     device = model.get_input_embeddings().weight.device
@@ -32,6 +33,24 @@ def completion_logprobs(model: nn.Module, prompt: list[int], response: list[int]
     hidden = model.model(input_ids=ids[:-1].unsqueeze(0)).last_hidden_state[0, len(prompt) - 1 :]
     hidden = hidden.to(model.lm_head.weight.device)
     labels = ids[len(prompt) :].to(hidden.device)
+    return hidden, labels
+
+
+@torch.no_grad()
+def jump_score(model: nn.Module, prompt: list[int], response: list[int], beta: float) -> float:
+    """Equation 1 with lambda=1. The softmax normalizer cancels in the log probability gap."""
+    hidden, labels = completion_states(model, prompt, response)
+    gaps = []
+    for h, y in zip(hidden.split(VOCAB_CHUNK), labels.split(VOCAB_CHUNK), strict=True):
+        logits = model.lm_head(h)
+        gaps.append(logits.amax(dim=-1).float() - logits.gather(1, y[:, None]).squeeze(1).float())
+    log_mean = torch.logsumexp(beta * torch.cat(gaps), dim=0).item() - math.log(len(response))
+    return math.exp(-max(0.0, log_mean) / beta)
+
+
+def completion_logprobs(model: nn.Module, prompt: list[int], response: list[int]) -> torch.Tensor:
+    """Score exactly the generated tokens, rematerializing vocabulary logits chunk by chunk."""
+    hidden, labels = completion_states(model, prompt, response)
     return torch.cat(
         [
             checkpoint(_selected_logprobs, model.lm_head, h, y, use_reentrant=False)

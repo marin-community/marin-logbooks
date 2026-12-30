@@ -205,3 +205,37 @@ The direct comparison uses [9c41ea1](https://github.com/marin-community/marin-lo
 The same revision runs `prl224-math-train-01` and `prl224-math-test-01` on separate
 eight-H100 Reno hosts. Use `python -m experiments.post_training.pedagogical_rl.screen --split train --seed 22401 --output <fresh-prefix>`
 and repeat with `--split test` for the holdout.
+
+### 2026-12-30 05:50 UTC — Lower error but weaker concordance after ordinary SFT
+
+Reno job `prl224-student-control-02` at [1d7195c](https://github.com/marin-community/marin-logbooks/commit/1d7195c56efca583b159829adfd8fc6841bc2923)
+succeeded. Its fit manifest reports 31 examples and 12 updates.
+The evaluation manifest, logged IDs and object inventory cover all 500 examples.
+
+| Model | CCC | NMSE | Invalid | Forced closes | Sampled tokens | Mean score | Score SD | Pearson r |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | 0.2562 | 2.0416 | 62 | 500 | 1,726,116 | 2.679 | 2.518 | 0.347 |
+| SFT on seed 22401 | 0.2022 | 1.6943 | 31 | 68 | 750,575 | 3.536 | 2.319 | 0.230 |
+
+Both models produced 500 closed thinking blocks including any inserted markers.
+Neither triggered the reference heuristic. SFT moved the mean closer to the gold mean
+of 4.791 but the association with the gold scores weakened. The first seed does not
+meet the joint improvement criterion. Paired 95% intervals for SFT minus base were
+[−0.149, 0.045] for CCC and [−0.639, −0.066] for NMSE.
+Reproduce with `PYTHONPATH=. uv run python logbooks/224-snowball-prl/paired.py --reference BASE_LOG --treatment SFT_LOG`.
+
+The first teacher step sampled 78,369 tokens over 12 rollouts. Three received positive
+reward. The gradient norm before clipping was 118.64803. The worker validated every
+transferred projection against its merged tensor before starting the next step. The second
+seed for both RL methods and SFT uses [f77758b](https://github.com/marin-community/marin-logbooks/commit/f77758bf63b4a54934fd0a9c2ebcb0d8dc2ef2dc),
+seed 22402, the same schedules and `prl224-student-control-03` for the untrained SFT control.
+
+### 2026-12-30 05:50 UTC — Hard-math transfer choices
+
+Use Equation 1 on the student-facing reasoning only, with beta 1.5 and lambda 1 from
+Table 5. The implementation uses logit differences because the two log probabilities have
+the same normalizer. A tiny-model check against full log probabilities passed.
+Keep the teacher's four-hash answer delimiter from Table 6 and render the generated answer
+as a box for the student. Regrade that box before imitation. Use the regression schedule
+as a starting point since Appendix C does not give the hard-math optimizer schedule.
+Use temperature 0.9 for policy updates and 0.6 for demonstration sampling and evaluation.

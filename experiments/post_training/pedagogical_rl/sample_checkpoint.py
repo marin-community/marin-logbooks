@@ -11,6 +11,8 @@ import fsspec
 import yaml
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
+from experiments.post_training.pedagogical_rl import screen
+from experiments.post_training.pedagogical_rl.contest import TRAIN_REVISION
 from experiments.post_training.pedagogical_rl.launch import run_skyrl
 from experiments.post_training.pedagogical_rl.probe import run
 from experiments.post_training.pedagogical_rl.recipe import Run
@@ -28,11 +30,16 @@ def main() -> None:
     configure_coreweave_s3()
     with fsspec.open(f"{args.input}/recipe.yaml", "rt") as fp:
         config = Run(**yaml.safe_load(fp))
-    if (config.model, config.model_revision, config.data_revision) != (MODEL, MODEL_REVISION, DATA_REVISION):
-        raise ValueError("Model or regression version mismatch")
+    revision = TRAIN_REVISION if config.screen else DATA_REVISION
+    if (config.model, config.model_revision, config.data_revision) != (MODEL, MODEL_REVISION, revision):
+        raise ValueError("Model or dataset revision mismatch")
     with TemporaryDirectory() as directory:
         checkpoint = f"{args.input}/step-{args.step}"
         run_skyrl(Path(directory), "restore", checkpoint, directory, str(config.rank))
+        if config.screen:
+            split = "teacher" if config.method == "teacher" else "test"
+            screen.run(args.output, split, config.seed, weights=str(Path(directory) / "merged"), screen=config.screen)
+            return
         mode = "trained" if config.method == "teacher" else "direct"
         run(args.output, mode, config.seed, config.thinking_budget, weights=str(Path(directory) / "merged"))
 

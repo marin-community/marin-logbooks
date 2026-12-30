@@ -5,7 +5,7 @@
 import json
 import sys
 from pathlib import Path
-from statistics import fmean
+from statistics import correlation, fmean, pstdev
 
 from experiments.post_training.pedagogical_rl.regression import dataset, metrics
 
@@ -41,7 +41,13 @@ def main(log: Path, inventory: Path) -> None:
             "valid_mae": fmean(abs(r["score"] - r["gold"]) for r in valid) if valid else None,
         }
         if role == "student":
-            report.update(metrics([r["gold"] for r in rows], [r["score"] for r in rows]))
+            gold = [r["gold"] for r in rows]
+            predictions = [r["score"] for r in rows]
+            report.update(metrics(gold, predictions))
+            y = [x if x is not None else 0.0 for x in predictions]
+            report.update(
+                gold_mean=fmean(gold), mean=fmean(y), sd=pstdev(y), pearson=correlation(gold, y) if pstdev(y) else None
+            )
         else:
             report["within_one"] = sum(abs(r["score"] - r["gold"]) <= 1 for r in lessons)
             report["mean_reachability"] = fmean(r["reachability"] for r in lessons) if lessons else None

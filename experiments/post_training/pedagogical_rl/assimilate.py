@@ -3,6 +3,7 @@
 """Fit a fresh Snowball student and evaluate the merged model on the same GPU host."""
 
 import argparse
+import json
 import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,6 +11,7 @@ from tempfile import TemporaryDirectory
 import fsspec
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
+from experiments.post_training.pedagogical_rl import screen
 from experiments.post_training.pedagogical_rl.launch import run_skyrl
 from experiments.post_training.pedagogical_rl.probe import run
 
@@ -41,7 +43,13 @@ def main() -> None:
             "--objective",
             args.objective,
         )
-        run(f"{args.output}/eval", "student", args.seed, 2048, weights=str(Path(directory) / "merged"))
+        weights = str(Path(directory) / "merged")
+        with fsspec.open(f"{args.input}/complete.json", "rt") as fp:
+            source = json.load(fp)
+        if source.get("split") == "teacher":
+            screen.run(f"{args.output}/eval", "test", args.seed, weights=weights)
+        else:
+            run(f"{args.output}/eval", "student", args.seed, 2048, weights=weights)
 
 
 if __name__ == "__main__":
