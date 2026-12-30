@@ -4,8 +4,10 @@
 
 import hashlib
 import json
+import logging
 import re
 import time
+from collections import defaultdict
 from dataclasses import dataclass
 
 import fsspec
@@ -108,3 +110,59 @@ def hard(screen: str, split: str) -> list[Program]:
             if not any(scores):
                 selected.append(problem)
     return selected[: 200 if split == "train" else 100]
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    mode: str
+    seed: int
+    draws: int
+    pool: str
+    problems: list[str]
+    digests: list[str]
+
+
+def summarize(fs, path: str, evaluation: Evaluation) -> None:
+    """Verify and aggregate asynchronously generated submissions after grading."""
+    seed, draws, digests = evaluation.seed, evaluation.draws, evaluation.digests
+    scores = defaultdict(dict)
+    stats = defaultdict(lambda: defaultdict(int))
+    for i, digest in enumerate(digests):
+        data = fs.cat_file(f"{path}/requests/{i}.json")
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("Submitted answers changed after generation")
+        records = json.loads(data)
+        passed = verdicts(fs, path, i, digest)
+        for record, ok in zip(records, passed, strict=True):
+            key = record["id"]
+            if record["seed"] in scores[key]:
+                raise ValueError("Duplicate submission")
+            scores[key][record["seed"]] = ok
+            group = stats[key.split("-")[0]]
+            for column in ("tokens", "truncated", "forced", "leak"):
+                group[column] += record[column]
+            group["correct"] += ok
+    if set(scores) != set(evaluation.problems):
+        raise ValueError("Missing code problems")
+    for i, key in enumerate(evaluation.problems):
+        values = scores[key]
+        if sorted(values) != list(range(seed + i * draws, seed + (i + 1) * draws)):
+            raise ValueError("Incomplete samples")
+        group = stats[key.split("-")[0]]
+        group["problems"] += 1
+        group["solved"] += any(values.values())
+    for split in ("apps-train", "apps-test", "live"):
+        logging.info(
+            "%s unsolved %d", split, sum(k.startswith(split + "-") and not any(v.values()) for k, v in scores.items())
+        )
+    summary = dict(
+        mode=evaluation.mode,
+        seed=seed,
+        draws=draws,
+        pool=evaluation.pool,
+        stats=stats,
+        digests=digests,
+        scores={key: [v[i] for i in sorted(v)] for key, v in scores.items()},
+    )
+    logging.info("Code results %s", json.dumps(stats))
+    fs.pipe_file(f"{path}/complete.json", json.dumps(summary).encode())

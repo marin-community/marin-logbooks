@@ -788,3 +788,31 @@ Use `reaction_audit.py --source <teacher-artifact>` on a regional CPU worker
 with RDKit 2025.9.6 to classify each attempt and check stored accuracy. Phase one
 imitation and the untrained teacher use [fedddd0](https://github.com/marin-community/marin-logbooks/commit/fedddd0cfae1436ca02b744d15d0d6dc21765493).
 Storage was 202,895,777,521 bytes under the experiment prefix at 08:40 UTC.
+
+### 2026-12-30 09:11 UTC — Why the ORD teacher stopped earning reward
+
+The [reaction audit](https://github.com/marin-community/marin-logbooks/blob/df574f830caf1b025c98c957e39e8104832448a5/logbooks/224-snowball-prl/reaction_audit.py)
+reproduced all 3,520 stored accuracy values. Count completed responses without the
+required lesson structure as format failures. Check product accuracy only for parsed
+lessons. The last two columns count accepted lessons and the subset whose student
+reasoning matched a heuristic for references to the supplied product.
+
+| Batches | Truncated | Format | Incorrect | Too short | Accepted | Reference matches |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1–25 | 421 | 272 | 4 | 0 | 103 | 38 |
+| 26–50 | 63 | 345 | 53 | 1 | 338 | 59 |
+| 51–75 | 420 | 369 | 6 | 0 | 5 | 0 |
+| 76–100 | 248 | 550 | 0 | 0 | 2 | 0 |
+| 101–110 | 66 | 253 | 0 | 0 | 1 | 0 |
+
+Only 14 responses cleared the format and length checks in the final 60 batches.
+The first student regraded and retained 449 demonstrations, then made 171 updates.
+Carry all qualifying lessons forward without an additional post hoc filter.
+
+The step-25 coding student and SFT control used [fedddd0](https://github.com/marin-community/marin-logbooks/commit/fedddd0cfae1436ca02b744d15d0d6dc21765493).
+Both finished generation before grading finished. For remaining coding evaluations,
+let the generator publish the expected submission hashes, problem IDs and seeds.
+Release its GPUs and require the CPU worker to verify all batches before writing
+the score manifest. The grader and per-program limits stay fixed. A test verifies
+aggregation in seed order and rejection of altered records. Eleven tests passed,
+and Pyrefly reported zero errors with the optional dependencies available.

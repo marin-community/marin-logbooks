@@ -6,8 +6,8 @@ import argparse
 import json
 import logging
 import re
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict
 
 import fsspec
 from rigging.filesystem.s3_compat import configure_coreweave_s3
@@ -81,43 +81,9 @@ def run(source: str, output: str, mode: str, seed: int, *, weights: str = MODEL)
                 digests.append(programs.submit(fs, path, len(digests), batch))
                 batch = []
                 LOG.info("Sent %d/%d", i, total)
+    evaluation = programs.Evaluation(mode, seed, draws, source, [row.id for row in rows], digests)
+    fs.pipe_file(f"{path}/evaluation.json", json.dumps(asdict(evaluation)).encode())
     fs.pipe_file(f"{path}/sent.json", json.dumps(len(digests)).encode())
-    scores = defaultdict(dict)
-    stats = defaultdict(lambda: defaultdict(int))
-    for i, digest in enumerate(digests):
-        records = json.loads(fs.cat_file(f"{path}/requests/{i}.json"))
-        passed = programs.verdicts(fs, path, i, digest)
-        for record, ok in zip(records, passed, strict=True):
-            key = record["id"]
-            scores[key][record["seed"]] = ok
-            group = stats[key.split("-")[0]]
-            for column in ("tokens", "truncated", "forced", "leak"):
-                group[column] += record[column]
-            group["correct"] += ok
-    if set(scores) != {r.id for r in rows}:
-        raise ValueError("Missing code problems")
-    for i, row in enumerate(rows):
-        values = scores[row.id]
-        if sorted(values) != list(range(seed + i * draws, seed + (i + 1) * draws)):
-            raise ValueError("Incomplete samples")
-        group = stats[row.id.split("-")[0]]
-        group["problems"] += 1
-        group["solved"] += any(values.values())
-    for split in ("apps-train", "apps-test", "live"):
-        LOG.info(
-            "%s unsolved %d", split, sum(k.startswith(split + "-") and not any(v.values()) for k, v in scores.items())
-        )
-    summary = dict(
-        mode=mode,
-        seed=seed,
-        draws=draws,
-        pool=source,
-        stats=stats,
-        digests=digests,
-        scores={key: [v[i] for i in sorted(v)] for key, v in scores.items()},
-    )
-    LOG.info("Code results %s", json.dumps(stats))
-    fs.pipe_file(f"{path}/complete.json", json.dumps(summary).encode())
 
 
 if __name__ == "__main__":

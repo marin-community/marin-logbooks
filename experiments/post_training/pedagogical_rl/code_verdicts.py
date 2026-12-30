@@ -17,7 +17,7 @@ import fsspec
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
 from experiments.post_training.pedagogical_rl.judge import check, grade, grader_factory
-from experiments.post_training.pedagogical_rl.programs import problems
+from experiments.post_training.pedagogical_rl.programs import Evaluation, problems, summarize
 
 LOG = logging.getLogger(__name__)
 
@@ -36,6 +36,14 @@ async def serve(pool: str, output: str, directory: Path) -> None:
         verdict = f"{path}/verdicts/{index}.json"
         if not fs.exists(request):
             if fs.exists(f"{path}/sent.json") and json.loads(fs.cat_file(f"{path}/sent.json")) == index:
+                # Training consumes verdicts synchronously. Standalone evaluations leave
+                # their manifest for this CPU worker so the generator can release its GPUs.
+                manifest = f"{path}/evaluation.json"
+                if fs.exists(manifest):
+                    evaluation = Evaluation(**json.loads(fs.cat_file(manifest)))
+                    if len(evaluation.digests) != index:
+                        raise ValueError("Expected a verdict for each evaluation batch")
+                    summarize(fs, path, evaluation)
                 LOG.info("Completed %d batches", index)
                 return
             await asyncio.sleep(2)
