@@ -53,13 +53,14 @@ class Arm(StrEnum):
     SINGLE_MODE = "singlemode"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
+    INLINE_BOX = "inlinebox"
     GSM_WORK = "gsmwork"
     SHORT_WORK = "shortwork"
     TERSE_PAIRS = "tersepairs"
     FRAMED = "framed"
 
 
-BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD)
+BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX)
 DISTINCT_MATH = (Arm.SINGLE_MODE, *BOX_ARMS)
 PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
@@ -144,10 +145,12 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
     if not row["chat_template_kwargs"]["enable_thinking"]:
         return row
     question, reply = row["messages"]
-    if arm in BOX_ARMS:
+    if arm == Arm.INLINE_BOX:
+        cue = " The answer is " + reply["content"] + "."
+    elif arm == Arm.BOX_PERIOD:
+        cue = "\n" + reply["content"] + "."
+    elif arm == Arm.INNER_BOX:
         cue = "\n" + reply["content"]
-        if arm == Arm.BOX_PERIOD:
-            cue += "."
     elif arm == Arm.FINAL_CUE:
         cue = FINAL_CUE
     else:

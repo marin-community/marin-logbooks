@@ -1204,3 +1204,35 @@ Verify uploaded bytes under `boxperiod/$sha/`. Use the Reno batch command with n
 The Reno coordinator and all four trainer tasks succeeded without failures or preemptions. Finelog recorded 17 finite losses in a single execution, from 0.761021 to 0.277422. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `c26f988a85a86e5cfcffc70c165fe97fc6164b82952dc2012857d45402e6d2f6`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the extra box control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. Compare replies with extra opening markers on algebra and stray closings on GSM8K against 14 and nine respectively for the control. Check for open spans in both groups. Compare long algebra replies against the control’s nine replies above 512 tokens using 11,994 tokens. Retain the release accuracy and token thresholds. Use job name `ih172-release28-practice-boxperiod-e433717881`.
+
+### 2026-12-30 Punctuation reduced extra openings but missed the practice thresholds
+
+The coordinator completed both groups. All 256 saved first replies matched their claims, request hashes, model identities and release prompt lengths. Both usage windows reconciled after excluding the warmup token and its cutoff. No panel answer reached the generation cap or left reasoning open.
+
+| Group | Correct, release → punctuation | Gained / lost | Generated, release → punctuation | Malformed, punctuation |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 125 | 0 / 3 | 95,366 → 34,576 | 8 |
+| GSM8K | 116 → 118 | 6 / 4 | 26,736 → 12,448 | 9 |
+| Total | 244 → 243 | 6 / 7 | 122,102 → 47,024 | 17 |
+
+Generated tokens fell 2.60× overall and 2.63× on the 237 shared successes (116,035 → 44,093). Fifteen shared successes contained malformed markers. Neither group has a reliable reasoning total. Reject this checkpoint for the full suite. It missed the practice thresholds by one answer and 6,324 generated tokens.
+
+Compared with the extra box control, the punctuation fit gained six answers and lost five. Algebra replies with extra opening markers fell from fourteen to eight. GSM8K stayed at nine stray closings. All nine immediately preceded a boxed answer and six also followed an earlier box. Algebra used 1,471 more tokens and GSM8K used 1,371 fewer. Both fits had nine algebra replies above 512 tokens. Their cost rose from 11,994 to 13,945 tokens. The longest used 5,152 tokens, so eliminating even that entire reply would leave 41,872 tokens.
+
+### 2026-12-30 Place the inner answer in a sentence
+
+All eight extra algebra openings in the punctuation fit followed a newline and occurred after an earlier boxed expression. None occurred in the nine longest algebra replies. The extra box control also produced all 15 extra openings after a newline. These observations on a reused practice panel motivate a separate check of boundary errors and long replies.
+
+Replace the newline immediately before the inner box with a space, the words “The answer is” and a space. Keep the period after the inner box and preserve the outer answer. Test whether a different transition from work to answer in the two modes reduces marker errors. This changes both wording and whitespace. Keep prompts and decoding unchanged and charge all extra tokens.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=0ba823a03bfe1a5cfdb09902e736c8ab2f04e11b9059d9efb795e779c6fd21c0
+uv run --no-sync python -m "$module" prepare "$singlemode" "$inlinebox" --arm inlinebox
+echo "$sha  $inlinebox/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm inlinebox
+```
+
+Verified original order, 272 unchanged direct rows and only the intended transition change on each of the 272 thinking rows against the punctuation fit. The longest example has 944 tokens. Supervised tokens rose from 53,381 to 54,114. Lint, type checks, 47 tests and the dry run passed.
+
+Verify uploaded bytes under `inlinebox/$sha/`. Use the Reno batch command with name `ih172-release28-inlinebox-0ba823a03bfe` and arguments `train "$sha" --arm inlinebox --run`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require successful coordinator and four trainers, 17 finite losses from one execution and a verified step-16 export. Compare extra openings after newlines, stray closings, unclosed spans and the cost of algebra replies over 512 tokens against the punctuation fit. Require complete accounting, at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens before the matched 23-task comparison.

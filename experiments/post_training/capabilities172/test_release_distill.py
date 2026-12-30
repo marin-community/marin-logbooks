@@ -192,8 +192,11 @@ def test_single_mode_selects_once_per_prompt_and_balances_within_length_groups()
         assign_modes(pool * 2, 16, lambda text: list(text.encode()), random.Random(23))
 
 
-@pytest.mark.parametrize(("arm", "suffix"), [(Arm.INNER_BOX, ""), (Arm.BOX_PERIOD, ".")])
-def test_inner_box_adds_the_complete_answer_only_inside_thinking(arm: Arm, suffix: str):
+@pytest.mark.parametrize(
+    ("arm", "prefix", "suffix"),
+    [(Arm.INNER_BOX, "\n", ""), (Arm.BOX_PERIOD, "\n", "."), (Arm.INLINE_BOX, " The answer is ", ".")],
+)
+def test_inner_box_adds_the_complete_answer_only_inside_thinking(arm: Arm, prefix: str, suffix: str):
     question = {"role": "user", "content": "Half of a third?"}
     work = "1/2 * 1/3 = 1/6"
     box = r"\boxed{\frac{1}{6}}"
@@ -202,6 +205,6 @@ def test_inner_box_adds_the_complete_answer_only_inside_thinking(arm: Arm, suffi
     assert pair is not None
     thinking, direct = pair
     changed = with_final_cue(thinking, arm)
-    assert changed["messages"] == [question, dict(reply, reasoning_content=work + "\n" + box + suffix)]
+    assert changed["messages"] == [question, dict(reply, reasoning_content=work + prefix + box + suffix)]
     assert reply["reasoning_content"] == work
     assert with_final_cue(direct, arm)["messages"][1]["content"] == work + "\n" + box
