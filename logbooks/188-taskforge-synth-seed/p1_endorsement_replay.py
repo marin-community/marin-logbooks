@@ -56,7 +56,11 @@ def main() -> None:
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("wave")
     parser.add_argument("--resume-held", action="store_true", help="Resume the original replay checkpoints")
+    parser.add_argument("--cohort", help="Resume one registered family and teacher cohort")
+    parser.add_argument("--chat-concurrency", type=int, default=8)
     args = parser.parse_args()
+    if args.chat_concurrency < 1 or (args.cohort and not args.resume_held):
+        parser.error("Use positive concurrency and scope to a cohort only when resuming")
     entries, groups = stage(args.root, args.output)
     os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
     with TemporaryDirectory() as work:
@@ -69,14 +73,15 @@ def main() -> None:
                 "chat",
                 False,
                 args.resume_held,
-                None,
+                args.cohort,
                 False,
                 stage="p1",
                 wave=args.wave,
-                chat_concurrency=8,
+                chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True,
                 preserve_driver_index=args.resume_held,
+                max_modify_rounds=0,
             )
         )
     readout(args.output, args.wave, groups, entries)
