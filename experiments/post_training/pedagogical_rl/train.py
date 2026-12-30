@@ -109,9 +109,9 @@ def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: in
     return rows
 
 
-def score(model, tokenizer, example: Example | Problem | reactions.Reaction, row: Rollout, direct: bool) -> None:
+def score(model, tokenizer, example: Example | Problem | reactions.Reaction, row: Rollout, method: str) -> None:
     text = tokenizer.decode(row.actions, skip_special_tokens=False, clean_up_tokenization_spaces=False)
-    if direct:
+    if method == "direct":
         row.reachability = 1.0
         if isinstance(example, (Problem, reactions.Reaction)):
             row.accuracy = float(example.correct(text, row.finish))
@@ -145,7 +145,7 @@ def score(model, tokenizer, example: Example | Problem | reactions.Reaction, row
             row.accuracy = 1.0
             row.reachability = jump_score(model, prefix, tokens, beta=1.5)
         return
-    demo = lesson(text, row.finish)
+    demo = lesson(text, row.finish, method=method)
     if demo is None:
         return
     tokens = tokenizer.encode(demo.reasoning, add_special_tokens=False)
@@ -256,7 +256,10 @@ def run(config: Run, directory: Path) -> None:
     for step in range(1, config.steps + 1):
         group = randomizer.sample(train, config.prompts)
         examples = [example for example in group for _ in range(config.samples)]
-        prefixes = [prompt(tokenizer, example.student() if direct else example.teacher()) for example in examples]
+        if config.method == "privileged":
+            prefixes = [prompt(tokenizer, example.privileged()) for example in examples]
+        else:
+            prefixes = [prompt(tokenizer, example.student() if direct else example.teacher()) for example in examples]
         LOG.info("Generating step %d", step)
         rows = generate(engine, tokenizer, prefixes, config, config.seed + 1000 * step)
         with frozen_student(model, student) as scorer:
@@ -265,7 +268,7 @@ def run(config: Run, directory: Path) -> None:
             else:
                 for example, row in zip(examples, rows, strict=True):
                     row.id = example.id
-                    score(scorer, tokenizer, example, row, direct)
+                    score(scorer, tokenizer, example, row, config.method)
         LOG.info("step=%d sampled_tokens=%d", step, sum(len(r.actions) - int(r.forced is not None) for r in rows))
         fs.pipe_file(f"{output}/rollouts/{step}.json", json.dumps([asdict(r) for r in rows]).encode())
         optimizer.zero_grad(set_to_none=True)

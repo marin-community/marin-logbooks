@@ -37,3 +37,13 @@ def test_final_reasoning_window_can_dominate_reachability():
     assert reachability(plain, [-1.0] * 17) == pytest.approx(math.exp(-0.6))
     assert reachability([-1.0] * 17, plain) == 1
     assert reachability([-30.0] * 10, [-1.0] * 10) == pytest.approx(math.exp(-3))
+
+
+def test_privileged_baseline_exposes_all_reasoning_to_the_student():
+    answer = "<feedback>Count again</feedback><score>2</score>"
+    text = "<|start_think|>I saw the reference score.<|end_think|>" + answer
+    demo = lesson(text, "stop", method="privileged")
+    assert demo is not None
+    assert demo.reasoning == "I saw the reference score."
+    assert lesson(text, "stop") is None
+    assert lesson(text + text, "stop", method="privileged") is None

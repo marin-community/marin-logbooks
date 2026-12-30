@@ -147,7 +147,7 @@ def demonstrations(root: str, tokenizer) -> list[Demonstration]:
         if row["id"] != example.id or row["gold"] != example.score or row["role"] != "teacher":
             raise ValueError(f"Unexpected teacher row for {example.id}")
         text = tokenizer.decode(row["ids"], skip_special_tokens=False, clean_up_tokenization_spaces=False)
-        demo = lesson(text, row["finish"])
+        demo = lesson(text, row["finish"], method=manifest["mode"])
         if demo is None or abs(demo.score - example.score) > MAX_ERROR:
             continue
         if len(tokenizer.encode(demo.reasoning, add_special_tokens=False)) < WINDOW:

@@ -82,9 +82,10 @@ def decode(
     return ids, text, forced, finish
 
 
-def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: int) -> dict:
+def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: int, method: str) -> dict:
     teacher = role == "teacher"
-    prefix = prompt(tokenizer, example.teacher() if teacher else example.student(), thinking=budget != 0)
+    task = example.privileged() if method == "privileged" else example.teacher() if teacher else example.student()
+    prefix = prompt(tokenizer, task, thinking=budget != 0)
     ids, text, forced, finish = decode(url, tokenizer, prefix, seed, budget, MAX_NEW, 0.9 if teacher else 0.0)
     close = tokenizer.convert_tokens_to_ids(END_THINK)
     result = {
@@ -102,7 +103,7 @@ def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: 
         "score": prediction(text, finish),
         "leak": bool(LEAK.search(text)),
     }
-    demo = lesson(text, finish) if teacher else None
+    demo = lesson(text, finish, method=method) if teacher else None
     if demo:
         tokens = tokenizer.encode(demo.reasoning, add_special_tokens=False)
         result["reasoning_tokens"] = len(tokens)
@@ -166,7 +167,7 @@ def run(output: str, mode: str, seed: int, thinking_budget: int, *, weights: str
         server.wait_until_ready()
         with ThreadPoolExecutor(max_workers=256) as pool:
             futures = [
-                pool.submit(sample, server.server_url, tokenizer, row, role, seed + i, budget)
+                pool.submit(sample, server.server_url, tokenizer, row, role, seed + i, budget, mode)
                 for budget in budgets
                 for i, (row, role) in enumerate(tasks)
             ]
@@ -187,7 +188,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, force=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--mode", choices=["budget", "probe", "base", "untrained"], required=True)
+    parser.add_argument("--mode", choices=["budget", "probe", "base", "untrained", "privileged"], required=True)
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--thinking-budget", type=int, default=MAX_NEW)
     args = parser.parse_args()

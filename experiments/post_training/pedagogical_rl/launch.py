@@ -94,7 +94,7 @@ def run_skyrl(directory: Path, module: str, *args: str, products: bool = False) 
 @click.option("--coding", is_flag=True, help="Use the APPS hard split and the CPU grader.")
 @click.option("--prior-student", type=str, help="ORD phase-one student artifact for the second phase.")
 @click.option("--products", is_flag=True, help="Predict ORD products with the mixed reachability reward.")
-@click.option("--method", type=click.Choice(["teacher", "direct"]), default="teacher")
+@click.option("--method", type=click.Choice(["teacher", "direct", "privileged"]), default="teacher")
 @click.option("--steps", required=True, type=click.IntRange(1, 170))
 @click.option("--thinking-budget", required=True, type=click.IntRange(1, 12288))
 @rl_build_options
@@ -109,6 +109,8 @@ def main(
     prior_student: str | None,
 ) -> ArtifactStep:
     """Build the model and teacher artifacts. Use one step for a training smoke."""
+    if method == "privileged" and (products or screen):
+        raise click.UsageError("The plain privileged prompt is a regression ablation")
     if coding and (not screen or thinking_budget >= 8192):
         raise click.UsageError("Coding requires an APPS screen and a thinking budget below 8192")
     if prior_student and (not products or method != "teacher"):

@@ -60,7 +60,7 @@ def main() -> None:
                 teacher_draws=args.teacher_draws,
             )
             return
-        mode = "trained" if config.method == "teacher" else "direct"
+        mode = "trained" if config.method == "teacher" else config.method
         run(args.output, mode, config.seed, config.thinking_budget, weights=str(Path(directory) / "merged"))
 
 

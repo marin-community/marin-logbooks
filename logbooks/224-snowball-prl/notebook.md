@@ -584,3 +584,28 @@ Only two trajectories per prompt searched, with three total calls by the base
 student and 31 by the privileged teacher. Five privileged outputs triggered the
 early-answer heuristic. Keep the search protocol fixed to test whether the teacher
 learns to search instead of simply avoiding the early-answer penalty.
+
+### 2026-12-30 07:14 UTC — Search baseline and extended math control
+
+At [bdaeb12](https://github.com/marin-community/marin-logbooks/commit/bdaeb1215f33c6af96835c976639888593e633ff)
+the baseline search run produced 150 distinct trajectories. Mean gold-document recall was
+2.744%. The model issued 181 searches on 30 questions, triggered the early-answer
+heuristic once and reached a turn or token cap on 144 questions. It sampled 66,803 tokens.
+Both search training arms use [8d3e0da](https://github.com/marin-community/marin-logbooks/commit/8d3e0dadc268147eaa64a504ec9aea631de2670b).
+A concurrency check counted one CPU grader separately from seven GPU jobs before
+the eighth GPU job started. The CPU grader uses no accelerator.
+
+The untrained math teacher at [2d91eda](https://github.com/marin-community/marin-logbooks/commit/2d91eda476a4bc70117cf8bd80a8348b252dfa8c)
+provided 21 correct lessons for five of the 17 hard problems. Of those, 15 came from
+one geometry problem. The run truncated 185 of 272 attempts. The inventory included
+all attempts and the two expected manifests.
+
+### 2026-12-30 07:14 UTC — Regression ablation
+
+For the comparison without Pedagogical Thinking use the regression teacher command
+with `--method privileged` and both seeds. Give the model the task and reference
+score and use its full native reasoning for reachability and imitation. Keep the
+same budget, optimizer, checkpoints, feedback format and one-point accuracy cutoff.
+This exposes any reasoning about the supplied score to the student. Use
+`probe --mode privileged` for the corresponding untrained teacher. Preserve the
+original teacher's separate private plan in the main experiment.

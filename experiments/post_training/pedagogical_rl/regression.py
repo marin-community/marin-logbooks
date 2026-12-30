@@ -99,8 +99,16 @@ class Lesson:
         return f"{THINK}{self.reasoning}{END_THINK}{self.answer}{EOT}"
 
 
-def lesson(text: str, finish: str) -> Lesson | None:
+def lesson(text: str, finish: str, *, method: str = "teacher") -> Lesson | None:
     """Isolate a public demonstration before rendering the student's own thinking channel."""
+    if method == "privileged":
+        if text.count(THINK) != 1 or text.count(END_THINK) != 1:
+            return None
+        pre, _, rest = text.partition(THINK)
+        reasoning, _, answer = rest.partition(END_THINK)
+        if pre.strip() or not reasoning.strip() or "<|" in reasoning:
+            return None
+        text = f"<student_thinking>{reasoning}</student_thinking>{answer}"
     match = LESSON.fullmatch(visible(text))
     if not match or "<|" in match[0] or match[0].count("<student_thinking>") != 1:
         return None
