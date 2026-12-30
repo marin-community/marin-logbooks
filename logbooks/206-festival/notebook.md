@@ -357,3 +357,28 @@ The changes allow matching standalone receipts to sum to the requested refund wh
 The brief release selects verbatim whole sentences from the earlier GLM candidate pool. It uses the pinned API specs and local schemas as the selection criteria, retaining effects, units and direct constraints while dropping lookup instructions and financial formulas. This reduces the 21 descriptions from 1,065 to 445 words. Sixteen tools use the original candidate and five use an alternative GLM candidate. A separate generator for new alternatives was queued for batch capacity and supplies no text to this run. Across 216 CPU rollouts all 36 references passed and all 180 negative controls failed.
 
 Private brief task archive SHA-256 `7f15533797ca9a4624221dca62c41ec9e6129ed09c91af5ea172dc6f9daf83e9`. Selection SHA-256 `e68913b8f2fc044dd736c5ce37d12692caf56c1ba37e091b06ec03a01aeed413`.
+
+### Short description comparison results
+
+2026-12-30 UTC. With the v1.3 grader frozen before sampling, release Snowball passed **3/12 with brief descriptions, 1/12 with schemas alone and 5/12 with full descriptions**. The brief condition gained three and lost one versus schemas alone. It gained one and lost three versus full descriptions. The brief and full conditions shared two successes.
+
+| Condition | Passes | Extra first-turn tokens | Rejected calls | Completion tokens | Generation limit | Turn limit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Schema only | 1/12 | 0 | 52/130 | 55,953 | 2 | 3 |
+| Brief descriptions | 3/12 | 512 | 22/95 | 52,948 | 2 | 1 |
+| Full descriptions | 5/12 | 1,353 | 15/83 | 63,255 | 3 | 0 |
+
+[Launch code](https://github.com/marin-community/marin-logbooks/tree/ddc80eeab0e6a1bd91258967f510cdc9edfe6e15/experiments/post_training/office) and [replay instructions](../../experiments/post_training/README.md#compare-brief-and-full-descriptions). One US East worker with four batch H100s ran all three conditions sequentially in one serving session. No training. All 36 attempts reproduced on CPU. Browser checks covered all three traces on all twelve requests. The regression suite passed 362 tests with four deselected.
+
+**Audit.** [Frozen population](https://github.com/marin-community/marin-logbooks/issues/206#issuecomment-8235133228) of 30 unique request and final-state pairs from the 36 attempts. Two fresh GPT-6 Codex reviewers in a shared workspace with instructed isolation used different orders (seeds 206 and 207), with scores and conditions hidden. Their leans agreed on all 30 (κ = 1). They marked the same four outcomes ambiguous. The grader disagreed on 1/26 definite outcomes (3.8%) and 3/30 including ambiguous leans (10%). Approximate 95% stratified bootstrap intervals are 0–22.1% and 0–29.2% respectively, using 100,000 draws, seed 206, stratification by frozen verdict and a conservative exact upper bound for the zero-error pass stratum. Reused requests and shared reviewer biases limit inference.
+
+One full-description failure was a clear false negative. A separate CPU replay allowing an applicable optional reason on rental adjustments changed only that verdict, giving 6/12 on that arm. All 216 reference and negative checks still held. Wrong reasons and one-cent errors failed targeted tests. Two brief-description attempts completed the requested changes but also added relevant tags. Both reviewers leaned toward accepting those extras. That interpretation gives 5/12 on the brief arm. They leaned against losing existing tags or changing an unrelated status. Keep these sensitivity analyses separate from the original scores. The browser and published comparison keep v1.3 frozen.
+
+**Takeaway.** Trimming cut extra input tokens by 62%. The same full condition previously passed 8/12 under v1.3 and passed 5/12 here. The two-task gap between brief and full in this run is smaller than that run-to-run difference. This small reused panel with one attempt per condition and fixed ordering cannot establish an advantage or measure transfer.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Schema report | `ae2cd19709c9a8a9e9dc43099b1d22e7dd0ccd9df7206df62e3adbc8faef7f62` |
+| Brief report | `c4da16b5a9b203560fe8330b5756a39789fbeaebc077ab9c06835590bba18af7` |
+| Full report | `fa6b5613c6b1443a224712ee806ed0519d1cc28c615ddae76c2f58b909167adf` |
+| Replay and review archive | `d779541a6881d9c566d037123e29b0f0dcdef8cf70b3dd19136f07880892c60d` |
