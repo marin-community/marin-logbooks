@@ -175,6 +175,40 @@ def rewrite(plan: Plan, case: Case, item: str | int | list[str], attempt: int) -
     )
 
 
+def workplace_request(plan: Plan, case: Case, item: str | int | list[str], attempt: int) -> str:
+    """Keep source labels out of the message and supply the actual business object."""
+    contexts = {
+        "travel": "traveler, conference and destination city",
+        "clients": "primary contact, client company and scheduled meeting",
+        "onboarding": "employee, department and position",
+        "procurement": "supplier representative, supplier and product",
+        "orders": "buyer, store and product",
+    }
+    style = ("collegial and brief", "a quick request to a coworker", "concise and direct")[
+        (int(plan.key[-2:], 16) + attempt) % 3
+    ]
+    required = [case.contact, case.subject]
+    required.extend(sorted({recipient(step, case) for step in plan.steps} - {""}))
+    changes = []
+    for name in plan.steps:
+        area, _ = OPERATIONS[name]
+        details = [name.replace("_", " ")]
+        if name in DETAILS:
+            details.append(DETAILS[name])
+        if staff := recipient(name, case):
+            details.append("recipient = " + staff)
+        changes.append([area, *details])
+    return (
+        f"Tone: {style}. {contexts[plan.suite]}: {case.contact}, {case.subject}, {item}.\n"
+        f"Requested work: {json.dumps(changes)}\n"
+        f"Write a few short sentences. Mention {item} naturally and use the following exact names in full: "
+        f"{', '.join(required)}. These are people and organizations the work concerns. Do not address them. "
+        "Describe what needs doing directly, using everyday words. Skip all greetings, introductions, "
+        "signatures, headings, field labels, lists, department names other than the ones given, and generic filler. "
+        "Return ONLY the message."
+    )
+
+
 def brief(plan: Plan, attempt: int) -> str:
     state, key = plan.fixture()
     case = state.cases[key]
@@ -187,10 +221,14 @@ def brief(plan: Plan, attempt: int) -> str:
     }
     app, field = context[plan.suite]
     item = state.records[case.links[app]][field]
+    if attempt >= 4:
+        return workplace_request(plan, case, item, attempt)
     if attempt:
         return rewrite(plan, case, item, attempt)
     style = STYLES[(int(plan.key[-2:], 16) + attempt) % len(STYLES)]
     changes = "\n".join(description(step, case) for step in plan.steps)
+    # The initial named batch used a shorter statement of the quote term.
+    changes = changes.replace("make the new validity period exactly 30 days", "30 days")
     return f"{style}. {CONTEXT[plan.suite]}: {case.contact} / {case.subject}. Context: {item}.\nChanges:\n{changes}"
 
 
@@ -272,6 +310,13 @@ def grounded(plan: Plan, message: str) -> str:
         return "duration"
     if "extend_meeting_to_hour" in plan.steps and re.search(r"\bby (?:an? |one )?hour", message, re.I):
         return "duration"
+    if re.search(
+        r"\bcase\b|internal operations|operations desk|none supplied|the following (?:updates|changes)"
+        r"|requires several updates|case lookup|first service|second service|please make these updates",
+        message,
+        re.I,
+    ):
+        return "boilerplate"
     if re.match(re.escape(case.contact) + r"[,!]", message):
         return "addressee"
     for name in plan.steps:
@@ -336,7 +381,7 @@ async def generate(output: StoragePath, base_url: str, model: str, population: l
                     raise ValueError("Different population at output path")
             else:
                 chosen = {p.key: prior[p.key] for p in batch if p.key in prior}
-                for attempt in range(1, 4):
+                for attempt in range(4, 6):
                     pending = [p for p in batch if p.key not in chosen or chosen[p.key]["verdict"] != "pass"]
                     if not pending:
                         break

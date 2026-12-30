@@ -26,6 +26,15 @@ class Office(BaseModel):
     cases: dict[str, Case]
     records: dict[str, Record]
 
+    def canonical(self) -> dict:
+        """Preserve chronological histories and ignore insertion order in collections of options."""
+        state = self.model_dump(mode="json")
+        for record in state["records"].values():
+            for name, value in record.items():
+                if isinstance(value, list) and name != "history":
+                    value.sort()
+        return state
+
 
 @dataclass(frozen=True)
 class Input:

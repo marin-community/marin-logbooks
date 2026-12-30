@@ -74,3 +74,15 @@ def test_generalization_splits_and_identity_controls():
         state, key = plan.fixture()
         cases.append((plan, state.cases[key].contact + " " + state.cases[key].subject))
     exercise(tuple(cases))
+
+
+def test_gift_options_can_be_added_in_either_order():
+    plan = Plan("orders", "gift_order", ("add_gift_wrap", "omit_packing_slip", "issue_gift_receipt"))
+    state, key = plan.fixture()
+    c = state.cases[key]
+    task = task_for(plan, c.contact + " " + c.subject)
+    steps = [dict(name=step, arguments=dict(record_id=c.links[OPERATIONS[step][0]])) for step in reversed(plan.steps)]
+    with client_for(task) as client:
+        route = f"/api/tasks/{task.id}"
+        assert client.post(route, json={"actions": steps, "check": True}).json()["passed"]
+        assert not client.post(route, json={"actions": steps[:2], "check": True}).json()["passed"]

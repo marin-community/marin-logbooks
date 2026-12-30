@@ -11,7 +11,10 @@ const safe = (value) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const pretty = (s) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll("_", " ");
+const pretty = (s) =>
+  (s.charAt(0).toUpperCase() + s.slice(1).replaceAll("_", " ")).replace(/\b(crm|sku|id|usd)\b/gi, (x) =>
+    x.toUpperCase(),
+  );
 const splitNames = {
   train: "Train",
   application: "Unseen app",
@@ -367,7 +370,7 @@ function officeIndex() {
 }
 
 function casePicker() {
-  return `<div class="case-picker" aria-label="Linked cases">${Array.from(cases, ([id, c]) => `<button data-case="${safe(id)}" aria-pressed="${selectedCase === id}"><b>${safe(c.contact)}</b><span>${safe(c.subject)}</span><small>${safe(c.date)} · ${safe(id)}</small></button>`).join("")}</div>`;
+  return `<p class="case-tip">Choose a case by matching both the name and the organization or event.</p><div class="case-picker" aria-label="Linked cases">${Array.from(cases, ([id, c]) => `<button data-case="${safe(id)}" aria-pressed="${selectedCase === id}"><b>${safe(c.contact)}</b><span>${safe(c.subject)}</span><small>${safe(c.date)} · ${safe(id)}</small></button>`).join("")}</div>`;
 }
 
 function currentRecord(id) {

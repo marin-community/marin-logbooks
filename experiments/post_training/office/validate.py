@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from hashlib import sha256
 from itertools import batched
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -38,7 +38,7 @@ def task_for(plan: Plan, message: str) -> TaskSpec:
         INTERFACE,
         OfficeProvider(),
         initial.model_dump(),
-        goal.model_dump(),
+        goal.canonical(),
         labels,
         dataset="office",
         version=VERSION,
@@ -150,7 +150,7 @@ def validate(rows: list[tuple[Plan, dict]], dest: Path, workers: int):
     path = dest / f"{VERSION}.zip"
     with ZipFile(path, "x", compression=ZIP_DEFLATED) as release:
         for item in sorted(directory.iterdir()):
-            release.writestr(item.name, item.read_bytes())
+            release.writestr(ZipInfo(item.name), item.read_bytes(), compress_type=ZIP_DEFLATED)
     print(summary, sha256(path.read_bytes()).hexdigest(), flush=True)
 
 

@@ -105,6 +105,7 @@ FAMILY_CATEGORIES = MappingProxyType(
         "if_calendar": "format",
         "ifeval": "format",
         "math_tir": "scientific_reasoning",
+        "office": "agents",
         "polaris": "scientific_reasoning",
         "reasoning_gym": "scientific_reasoning",
         "stem": "scientific_reasoning",

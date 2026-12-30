@@ -185,3 +185,16 @@ uv run python -m experiments.post_training.office.validate --sources "$LOCAL_REV
 ```
 
 Use two batch H100s for generation, with the same pinned GLM model. All validation runs on CPU. The pass criterion checks complete state across every linked case.
+
+## 2026-12-30 04:19 UTC · Review wording and order sensitivity
+
+The reread and recipient checks from `d822b0bb5ce1ae517d9389fb9c20cddeb2372c89` improved agreement. Reviewing the output also showed frequent generic lookup headers. Exclude these even when the reader recovered the intended action names. Send only rejected workflows through up to two new GLM requests with object details and a fresh catalog read. Use the same two batch H100s after the previous pass terminates.
+
+A separate grading check found that changing the insertion order of independent options could cause a false negative. Canonicalize option collections on both sides of the comparison. Preserve the order of chronological history. Regression tests exercise a valid reversed sequence and its incomplete counterpart. Seven controls now run through the host engine per task. Separate checks compare operation sets and symbolic record changes.
+
+```bash
+python -m experiments.post_training.office.language --prior "$REVISED_SHARDS" --output "$FINAL_SHARDS"
+uv run python -m experiments.post_training.office.validate --sources "$LOCAL_FINAL" --dest "$RELEASE" --workers 12
+```
+
+The separate reader uses the same GLM model. The scripted reference has structured intent and resolves records through visible observations. Neither establishes a transfer score.

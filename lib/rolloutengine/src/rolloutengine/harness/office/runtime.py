@@ -133,7 +133,7 @@ class OfficeSession:
             return ToolCallResult(json.dumps({"error": str(exc)}))
 
     def snapshot(self) -> StateSubmission:
-        return StateSubmission(self.state.model_dump(mode="json"))
+        return StateSubmission(self.state.canonical())
 
     async def close(self) -> None:
         self.index.clear()
