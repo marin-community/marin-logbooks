@@ -13,20 +13,25 @@ from pathlib import Path
 from iris.cluster.client.job_info import get_job_info
 from p1_decon import ROUTES, read, write
 from p1_grader_probes import (
+    PACKET_JUDGE_EFFORT,
+    PACKET_JUDGE_MODEL,
+    PACKET_JUDGE_URL,
     WORKSPACE_CONTROL_REWARDS,
     UnexpectedProbeReward,
     checked_controls,
     checked_judge_probes,
     checked_workspace_probes,
     judge_review_probes,
+    packet_judge_pin,
 )
 from p1_quality import quality_profile
 from p1_reference_verification import closed_form_spec, comparable_answer, reference_verdict, reported_answer, solve_messages
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
-from rigging.secrets import get_secret
-from taskcompendium.grading_result import Outcome
-from taskcompendium.models import VerifyitGrader
+from rigging.secrets import get_secret, require_secret
+from taskcompendium.grading import grade_remote_judge_answer
+from taskcompendium.grading_result import GradeResult, Outcome
+from taskcompendium.models import ConversationTrace, GradingAttempt, TextMessage, VerifyitGrader, judge_spec
 from taskforge.driver import source_settings
 from taskforge.effects.context import Context
 from taskforge.effects.log import EventLog
@@ -39,14 +44,41 @@ from taskforge.policy import GRADER_BASE_IMAGE, load_policy, parse_overlay
 from taskforge.resources.grading import GradeCandidate
 from taskforge.stages.validate import graded
 from taskforge.wiring import endpoint_source, install, runtime
-from verifyit.spec import Mode
+from verifyit.modes.grade_judge import JudgeConnection
+from verifyit.spec import JudgeSpec, Mode
 
 DEFAULTS = Path("lib/taskforge/src/taskforge/policy/defaults")
 OVERLAYS = Path(__file__).with_name("overlays")
 CONCURRENCY = 3
 
 
-async def measure(entry, piece, probe_specs, config, resources, path, *, workspace=False):
+def packet_judge_connection():
+    return JudgeConnection(
+        PACKET_JUDGE_URL,
+        require_secret("TOGETHER_API_KEY"),
+        default_model=PACKET_JUDGE_MODEL,
+        extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
+    )
+
+
+async def packet_judge_grade(task, reply, connection):
+    spec = judge_spec(task.grader)
+    if spec is None or spec.model not in ("", PACKET_JUDGE_MODEL):
+        raise ValueError("The submitted JudgeSpec cannot use the packet's pinned verifier")
+    conversation = ConversationTrace(events=(*task.context.events, TextMessage(role="assistant", content=reply)))
+    result = await asyncio.to_thread(grade_remote_judge_answer, task, GradingAttempt(conversation), connection)
+    if result.status is Outcome.INFRA_ERROR:
+        report_transport_failure(spec, result)
+    return result
+
+
+def report_transport_failure(spec: JudgeSpec, result: GradeResult) -> None:
+    attempts = (result.detail or {}).get("transport_attempts", ())
+    last = attempts[-1] if attempts else {}
+    print("P1_PACKET_JUDGE_TRANSPORT", spec.api, last.get("status"), last.get("reason"), flush=True)
+
+
+async def measure_workspace(entry, piece, config, resources, path):
     context = Context(log=EventLog())
     async with context.scope("packet-verifier-controls"):
         install(context, resources)
@@ -54,33 +86,45 @@ async def measure(entry, piece, probe_specs, config, resources, path, *, workspa
         settings = lowering_settings(config.policy.overlaid(source_settings(piece)))
         spec = lower(task, settings, resources.machines, engine=resources.verifiers.engine)
         records = []
-        if workspace:
-            for control in WORKSPACE_CONTROL_REWARDS:
-                result = await graded(
-                    context,
-                    GradeCandidate(spec, Candidate(""), fresh_verifier=True, workspace_control=control),
-                )
-                records.append({
-                    "probe": control.value,
-                    "status": result.status.value,
-                    "reward": result.reward,
-                    "verifier_fresh": result.diagnostics.get("verifier_fresh") is True,
-                })
-        for probe in probe_specs:
-            result = await graded(context, GradeCandidate(spec, Candidate(probe.reply), fresh_verifier=True))
-            if result.status is not Outcome.GRADED or result.reward is None or not isfinite(result.reward):
-                raise ValueError(f"Judge did not score {entry['family']} {probe.name}: {result.status}")
+        for control in WORKSPACE_CONTROL_REWARDS:
+            result = await graded(
+                context, GradeCandidate(spec, Candidate(""), fresh_verifier=True, workspace_control=control)
+            )
             records.append({
-                "probe": probe.name,
-                "expected": probe.expectation.value,
+                "probe": control.value,
                 "status": result.status.value,
                 "reward": result.reward,
-                "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+                "verifier_fresh": result.diagnostics.get("verifier_fresh") is True,
             })
     await context.drain()
     write(
         path,
         {"submission_sha256": entry["final_digest"], "author_role": entry["author_role"], "probes": records},
+    )
+    print("P1_VERIFIER_CONTROL_MEASURED", entry["family"], len(records), flush=True)
+
+
+async def measure_judge(entry, piece, probes, connection, path):
+    records = []
+    for probe in probes:
+        result = await packet_judge_grade(piece.submission.task, probe.reply, connection)
+        if result.status is not Outcome.GRADED or result.reward is None or not isfinite(result.reward):
+            raise ValueError(f"Judge did not score {entry['family']} {probe.name}: {result.status}")
+        records.append({
+            "probe": probe.name,
+            "expected": probe.expectation.value,
+            "status": result.status.value,
+            "reward": result.reward,
+            "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+        })
+    write(
+        path,
+        {
+            "submission_sha256": entry["final_digest"],
+            "author_role": entry["author_role"],
+            "judge_connection": packet_judge_pin(),
+            "probes": records,
+        },
     )
     print("P1_VERIFIER_CONTROL_MEASURED", entry["family"], len(records), flush=True)
 
@@ -105,7 +149,7 @@ async def blind_solve(role, policy, task, count):
     return model, [reply.content for reply in replies]
 
 
-async def measure_reference(entry, piece, check, config, resources, path):
+async def measure_reference(entry, piece, check, config, resources, path, connection):
     task = piece.submission.task
     evidence = piece.evidence_for(piece.submission)
     if evidence is None or evidence.difficulty is None:
@@ -121,13 +165,16 @@ async def measure_reference(entry, piece, check, config, resources, path):
         counterpart_model, answers = await blind_solve(counterpart, config.policy, task, evidence.difficulty.measured_trials)
         counterpart_origin = "fresh_replay"
     independent_model, (reply,) = await blind_solve(author, config.policy, task, 1)
-    context = Context(log=EventLog())
-    async with context.scope("independent-reference"):
-        install(context, resources)
-        settings = lowering_settings(config.policy.overlaid(source_settings(piece)))
-        spec = lower(task, settings, resources.machines, engine=resources.verifiers.engine)
-        grade = await graded(context, GradeCandidate(spec, Candidate(reply), fresh_verifier=True))
-    await context.drain()
+    if isinstance(check, JudgeSpec):
+        grade = await packet_judge_grade(task, reply, connection)
+    else:
+        context = Context(log=EventLog())
+        async with context.scope("independent-reference"):
+            install(context, resources)
+            settings = lowering_settings(config.policy.overlaid(source_settings(piece)))
+            spec = lower(task, settings, resources.machines, engine=resources.verifiers.engine)
+            grade = await graded(context, GradeCandidate(spec, Candidate(reply), fresh_verifier=True))
+        await context.drain()
     if grade.status is not Outcome.GRADED or grade.reward is None:
         raise ValueError(f"Independent reference verification did not grade: {grade.status}")
     verdict = reference_verdict(
@@ -144,6 +191,7 @@ async def measure_reference(entry, piece, check, config, resources, path):
             "independent_answer": reported_answer(check, reply),
             "independent_reward": grade.reward,
             "verdict": verdict,
+            **({"judge_connection": packet_judge_pin()} if isinstance(check, JudgeSpec) else {}),
         },
     )
     print("P1_REFERENCE_VERIFICATION", entry["family"], verdict, flush=True)
@@ -189,7 +237,7 @@ def seal(entries, receipts: StoragePath, destination: StoragePath, *, workspace:
                 if workspace:
                     checked_workspace_probes(receipt, digest, role)
                 else:
-                    checked_judge_probes(receipt, digest, role, probes)
+                    checked_judge_probes(receipt, digest, role, probes, require_pin=True)
             except UnexpectedProbeReward as error:
                 withheld.append({**entry, "probe": error.probe, "reward": error.reward})
                 continue
@@ -233,11 +281,28 @@ async def audit(args, entries):
         selected[entry["author_role"]].append((entry, piece, probes))
     if args.limit is not None:
         selected = {role: rows[: args.limit] for role, rows in selected.items()}
+    connection = (
+        packet_judge_connection()
+        if not args.workspace and (
+            not args.reference or any(isinstance(check, JudgeSpec) for rows in selected.values() for _, _, check in rows)
+        )
+        else None
+    )
     counts = Counter()
     defaults = load_policy(DEFAULTS)
     for role, rows in selected.items():
         shard = rows[job.task_index :: job.num_tasks]
         if not shard:
+            continue
+        if not (args.workspace or args.reference):
+            for start in range(0, len(shard), CONCURRENCY):
+                jobs = []
+                for entry, piece, probes in shard[start : start + CONCURRENCY]:
+                    path = args.output / role / f"{entry['final_digest']}.json"
+                    if not path.exists():
+                        jobs.append(measure_judge(entry, piece, probes, connection, path))
+                    counts[entry["family"]] += 1
+                await asyncio.gather(*jobs)
             continue
         overlay = parse_overlay((args.overlays / f"{role}-author.json").read_text())
         images = (GRADER_BASE_IMAGE,)
@@ -249,7 +314,15 @@ async def audit(args, entries):
                     - {GRADER_BASE_IMAGE, None}
                 ),
             )
-        policy = defaults.overlaid({**overlay, "adversary.roster": [], "sandbox.task_images": images})
+        policy = defaults.overlaid(
+            {
+                **overlay,
+                "judge.model": "",
+                "judge.relay_job": "",
+                "adversary.roster": [],
+                "sandbox.task_images": images,
+            }
+        )
         route, model, _ = ROUTES[role]
         endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
         async with runtime(policy, "S", endpoint, "") as (config, resources):
@@ -259,9 +332,9 @@ async def audit(args, entries):
                     path = args.output / role / f"{entry['final_digest']}.json"
                     if not path.exists():
                         if args.reference:
-                            jobs.append(measure_reference(entry, piece, probes, config, resources, path))
+                            jobs.append(measure_reference(entry, piece, probes, config, resources, path, connection))
                         else:
-                            jobs.append(measure(entry, piece, probes, config, resources, path, workspace=args.workspace))
+                            jobs.append(measure_workspace(entry, piece, config, resources, path))
                     counts[entry["family"]] += 1
                 await asyncio.gather(*jobs)
     print("P1_JUDGE_CONTROL_COUNTS", dict(counts), flush=True)

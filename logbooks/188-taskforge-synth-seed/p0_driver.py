@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 from iris.client.client import iris_ctx
 from iris.cluster.client.job_info import get_job_info
 from iris.resources.state import JobState
+from p0_compare_judges import HOSTED, HOSTED_SECRET, HOSTED_URL
 from p1_difficulty import author_difficulty_brief
 from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_instructions
 from pydantic import TypeAdapter
@@ -235,6 +236,17 @@ async def drive(
         if stage == "p1":
             target_difficulty = target_existing or all(path.endswith(".proposal.json") for path in proposals)
             policy["band.use"] = "target" if target_difficulty else "measurement"
+            policy.update(
+                {
+                    "judge.model": HOSTED if "judge" in VERIFYIT_MODES[family] else "",
+                    "judge.hosted_base_url": HOSTED_URL,
+                    "judge.hosted_secret_name": HOSTED_SECRET,
+                    "judge.model_slots": 0,
+                    "judge.metrics_url": "",
+                    "judge.reasoning_effort_placement": "top_level",
+                    "judge.relay_job": "",
+                }
+            )
             if family in {"gpqa-diamond", "longbench-v2"}:
                 policy["band.low"] = 0.5
         if phase == "chat" and not image:

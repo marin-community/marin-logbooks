@@ -15,7 +15,13 @@ from p1_decon import CONTROL_COUNT, L1_RECEIPT, exact_review_dispositions, read,
 from p1_difficulty import reconcile_replays
 from p1_document_registry import LONG_CONTEXT_FAMILIES, PacketDocuments, document_fingerprint, shares_document
 from p1_factual_sources import uniqueness_receipt
-from p1_grader_probes import checked_controls, checked_judge_probes, checked_workspace_probes, judge_review_probes
+from p1_grader_probes import (
+    checked_controls,
+    checked_judge_probes,
+    checked_workspace_probes,
+    judge_review_probes,
+    packet_judge_pin,
+)
 from p1_quality import (
     LEGACY_WITHIN_FAMILY,
     ROUND_TWO_TEMPLATE_SHARES,
@@ -38,7 +44,7 @@ from taskforge.model.workpiece import WORKPIECE, Workpiece
 from taskforge.stages.quality import canonical_reply, visible_text
 from taskforge.stages.quality_contract import grader_contract_findings
 from taskforge.stages.quality_replay import JUDGE_RETRACTION, RECALL_PROBES
-from verifyit.spec import MODE_DESCRIPTORS, Mode, WorkspaceStateSpec, spec_from_table
+from verifyit.spec import MODE_DESCRIPTORS, JudgeSpec, Mode, WorkspaceStateSpec, spec_from_table
 
 RUBRIC_FIELDS = (
     "well_posed",
@@ -100,6 +106,7 @@ def bound_controls(
     judge_probes: list[dict] | None = None,
     closed_form_probes: list[dict] | None = None,
     workspace_probes: list[dict] | None = None,
+    judge_connection: dict[str, str] | None = None,
 ) -> dict:
     payload = [final_digest, controls]
     result = {"submission_sha256": final_digest, "digest_verified": True, "controls": controls}
@@ -112,6 +119,9 @@ def bound_controls(
     if workspace_probes is not None:
         payload.append(workspace_probes)
         result["workspace_probes"] = workspace_probes
+    if judge_connection is not None:
+        payload.append(judge_connection)
+        result["judge_connection"] = judge_connection
     return {"sha256": sha256(encoded(payload)).hexdigest(), **result}
 
 
@@ -130,7 +140,9 @@ def verify_file_contents(contents: str | dict) -> None:
         raise ValueError("A binary review file changed after encoding")
 
 
-def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False) -> None:
+def verify_presentation(
+    rows: list[dict], *, require_judge_probes: bool = False, require_judge_pin: bool = False
+) -> None:
     control_digests = {}
     for row in rows:
         if set(row["solver_visible_resources"]) != row["solver_files"].keys():
@@ -150,12 +162,20 @@ def verify_presentation(rows: list[dict], *, require_judge_probes: bool = False)
         receipt = row["control_receipt"]
         digest = receipt["submission_sha256"]
         probes = receipt.get("judge_probes")
+        connection = receipt.get("judge_connection")
         if require_judge_probes and row["grader_summary"]["checker"] == Mode.JUDGE:
             measured = {probe["probe"] for probe in probes or () if probe["status"] == Outcome.GRADED}
             if not {"blind_template", "judge_hedge", "judge_negation", JUDGE_RETRACTION} <= measured:
                 raise ValueError("A judge item lacks measured blind, hedge, negation or retraction controls")
+            if require_judge_pin and connection != packet_judge_pin():
+                raise ValueError("A judge item's measured controls lack the packet's verifier pin")
         expected = bound_controls(
-            digest, receipt["controls"], probes, receipt.get("closed_form_probes"), receipt.get("workspace_probes")
+            digest,
+            receipt["controls"],
+            probes,
+            receipt.get("closed_form_probes"),
+            receipt.get("workspace_probes"),
+            connection,
         )
         if receipt != expected or control_digests.setdefault(receipt["sha256"], digest) != digest:
             raise ValueError("A control receipt is not bound to its task version")
@@ -518,6 +538,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     row["reference_files"][scrub(resource.path)] = value
                     cut |= file_cut
             judge_probes = None
+            judge_connection = None
             task: TaskSpec = piece.submission.task
             if args.version >= 6 and family == "mrcr":
                 evidence = piece.evidence_for(piece.submission)
@@ -539,6 +560,10 @@ def render(args, difficulty_replay: StoragePath | None = None):
                         raise ValueError("The packet requires independent zero-pass reference receipts")
                     digest = entry["final_digest"]
                     reference_receipt = read(args.reference_receipts / entry["author_role"] / f"{digest}.json")
+                    if isinstance(verifyit_spec(task.grader), JudgeSpec) and (
+                        reference_receipt.get("judge_connection") != packet_judge_pin()
+                    ):
+                        raise ValueError("A zero-pass judge reference lacks the packet's verifier pin")
                     row["reference_verification"] = checked_reference_receipt(
                         reference_receipt, digest, difficulty.measured_trials
                     )
@@ -583,8 +608,14 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 expected_probes = judge_review_probes(task, reference.reply, quality_profile(family))
                 role = entry["author_role"]
                 judge_probes = checked_judge_probes(
-                    read(args.judge_receipts / role / f"{digest}.json"), digest, role, expected_probes
+                    read(args.judge_receipts / role / f"{digest}.json"),
+                    digest,
+                    role,
+                    expected_probes,
+                    require_pin=args.version >= 6,
                 )
+                if args.version >= 6:
+                    judge_connection = packet_judge_pin()
             closed_form_probes = (
                 packet_closed_form_controls(task, row["grader_summary"], canonical_reply(task) or reference.reply)
                 if args.version >= 5 and task.grader.mode in {Mode.MATH, Mode.NUMERIC, Mode.MCQ}
@@ -599,7 +630,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     read(args.workspace_receipts / role / f"{digest}.json"), digest, role
                 )
             row["control_receipt"] = bound_controls(
-                entry["final_digest"], controls, judge_probes, closed_form_probes, workspace_probes
+                entry["final_digest"], controls, judge_probes, closed_form_probes, workspace_probes, judge_connection
             )
             difficulty = piece.difficulty
             if not full_evidence and difficulty is None:
@@ -639,7 +670,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
             rows.append(row)
             dispositions[cohort] += 1
     rows.sort(key=lambda row: (row["family"], row["blinded_id"]))
-    verify_presentation(rows, require_judge_probes=args.version >= 4)
+    verify_presentation(rows, require_judge_probes=args.version >= 4, require_judge_pin=args.version >= 6)
     payload = encoded(rows)
     counts = Counter(row["family"] for row in rows)
     if any(counts[family] < count for family, count in EXPECTED.items() if family not in args.replacement_families) or (

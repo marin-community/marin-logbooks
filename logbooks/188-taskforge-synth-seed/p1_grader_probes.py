@@ -43,6 +43,17 @@ NUMERIC = frozenset({"genomeqa", "pdbthink", "physics-verified", "frontierscienc
 PROOF = frozenset({"imo-proofbench"})
 NUMBER = re.compile(r"(?<!\w)[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?!\w)")
 KEY = re.compile(r"(?i)\s*(?:ANSWER:\s*)?([A-J])\s*")
+PACKET_JUDGE_MODEL = "zai-org/GLM-5.3-Flash"
+PACKET_JUDGE_URL = "https://api.together.ai/v1"
+PACKET_JUDGE_EFFORT = "high"
+
+
+def packet_judge_pin() -> dict[str, str]:
+    return {
+        "model": PACKET_JUDGE_MODEL,
+        "base_url": PACKET_JUDGE_URL,
+        "reasoning_effort": PACKET_JUDGE_EFFORT,
+    }
 
 
 @dataclass(frozen=True)
@@ -189,9 +200,16 @@ class UnexpectedProbeReward(ValueError):
 
 
 def checked_judge_probes(
-    receipt: dict, final_digest: str, author_role: str, expected: tuple[GraderProbe, ...]
+    receipt: dict,
+    final_digest: str,
+    author_role: str,
+    expected: tuple[GraderProbe, ...],
+    *,
+    require_pin: bool = False,
 ) -> list[dict]:
-    """Require scored, exact-reply evidence for each offline judge control."""
+    """Require scored, exact-reply evidence for each judge control."""
+    if require_pin and receipt.get("judge_connection") != packet_judge_pin():
+        raise ValueError("Judge controls must be measured with the packet's pinned verifier")
     rows = receipt["probes"]
     if (receipt["submission_sha256"], receipt["author_role"], len(rows)) != (final_digest, author_role, len(expected)):
         raise ValueError("Judge control evidence is for a different submission or probe set")

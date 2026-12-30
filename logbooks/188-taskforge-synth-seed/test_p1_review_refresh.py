@@ -13,7 +13,7 @@ from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened,
 from p1_difficulty import DifficultyFeedback
 from p1_driver import groups
 from p1_grader_audit import seal
-from p1_grader_probes import checked_judge_probes, checked_workspace_probes, judge_review_probes
+from p1_grader_probes import checked_judge_probes, checked_workspace_probes, judge_review_probes, packet_judge_pin
 from p1_quality import choice_verifier, require_judge_commitment
 from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
 from p1_review_bundle_v2 import resource_contents, resource_maps
@@ -554,6 +554,10 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
     ]
     receipt = {"submission_sha256": "first", "author_role": "deepseek", "probes": measured}
     assert checked_judge_probes(receipt, "first", "deepseek", probes) == measured
+    with pytest.raises(ValueError, match="pinned verifier"):
+        checked_judge_probes(receipt, "first", "deepseek", probes, require_pin=True)
+    receipt["judge_connection"] = packet_judge_pin()
+    assert checked_judge_probes(receipt, "first", "deepseek", probes, require_pin=True) == measured
     with pytest.raises(ValueError, match="different submission"):
         checked_judge_probes(receipt, "second", "deepseek", probes)
     with pytest.raises(ValueError, match="different submission"):
@@ -571,6 +575,12 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
         verify_presentation([row], require_judge_probes=True)
     row["control_receipt"] = bound_controls("first", row["control_receipt"]["controls"], measured)
     verify_presentation([row], require_judge_probes=True)
+    with pytest.raises(ValueError, match="verifier pin"):
+        verify_presentation([row], require_judge_probes=True, require_judge_pin=True)
+    row["control_receipt"] = bound_controls(
+        "first", row["control_receipt"]["controls"], measured, judge_connection=packet_judge_pin()
+    )
+    verify_presentation([row], require_judge_probes=True, require_judge_pin=True)
     measured[0]["reward"] = 0.5
     with pytest.raises(ValueError, match="control receipt"):
         verify_presentation([row], require_judge_probes=True)
@@ -635,10 +645,10 @@ def test_measured_control_screen_retains_only_the_passing_replacement(tmp_path, 
         path.write_bytes(WORKPIECE.dump_json(workpiece))
         entry = {
             "workpiece": str(path),
-            "proposal": "multichallenge/qualified.proposal.json",
+            "proposal": "fixture/qualified.proposal.json",
             "final_digest": submission.digest,
             "author_role": "deepseek",
-            "family": "multichallenge",
+            "family": "fixture",
         }
         entries.append(entry)
         measured = [
@@ -655,7 +665,12 @@ def test_measured_control_screen_retains_only_the_passing_replacement(tmp_path, 
             measured[-1]["reply_sha256"] = "0" * 64
         write(
             receipts / "deepseek" / f"{submission.digest}.json",
-            {"submission_sha256": submission.digest, "author_role": "deepseek", "probes": measured},
+            {
+                "submission_sha256": submission.digest,
+                "author_role": "deepseek",
+                "judge_connection": packet_judge_pin(),
+                "probes": measured,
+            },
         )
 
     if tampered:

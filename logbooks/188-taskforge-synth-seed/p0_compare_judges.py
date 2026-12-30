@@ -24,6 +24,8 @@ from verifyit.modes.grade_judge import JudgeConnection
 
 SERVED = "teacher-mistral-5-flash-preview"
 HOSTED = "mistralai/mistral-5-flash"
+HOSTED_URL = "https://openrouter.ai/api/v1"
+HOSTED_SECRET = "OPENROUTER_API_KEY"
 ROUTE = "/serve/teacher-mistral-west-188"
 TARGET = 50
 
@@ -110,8 +112,8 @@ def served_judge():
 
 def hosted_judge():
     return JudgeConnection(
-        "https://openrouter.ai/api/v1",
-        require_secret("OPENROUTER_API_KEY"),
+        HOSTED_URL,
+        require_secret(HOSTED_SECRET),
         default_model=HOSTED,
         extra_body={"provider": {"only": ["mistral", "together"], "allow_fallbacks": False}},
     )
