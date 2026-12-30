@@ -82,13 +82,16 @@ def trial(directory, devices, stem, dtype, seeds):
     misses = report(f"{stem} weighted", FIELDS, weighted_samples)
     full_misses = report(f"{stem} full", FIELDS, full_samples)
     print(stem, "outside by case, weighted vs full", misses, full_misses)
-    return full_misses if stem == "bf16-global" else misses
+    return full_misses if stem in ("bf16-global", "bf16-wide") else misses
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--backend", choices=("cpu", "gpu", "tpu"), required=True)
+    parser.add_argument(
+        "--global-result", choices=("bf16", "f32"), required=True, help="Round the global weight gradient or keep FP32"
+    )
     parser.add_argument("--seed-start", type=int, default=0)
     parser.add_argument("--seeds", type=int, default=SEEDS)
     args = parser.parse_args()
@@ -102,7 +105,8 @@ def main():
     with jax.set_mesh(jax.make_mesh((1,), ("d",), axis_types=(AxisType.Explicit,), devices=devices[:1])):
         failures = trial(args.directory, devices, "f32-replicas", jnp.float32, seeds)
         failures += trial(args.directory, devices, "bf16-replicas", jnp.bfloat16, seeds)
-        failures += trial(args.directory, devices, "bf16-global", jnp.bfloat16, seeds)
+        stem = "bf16-global" if args.global_result == "bf16" else "bf16-wide"
+        failures += trial(args.directory, devices, stem, jnp.bfloat16, seeds)
     raise SystemExit(int(failures > 0))
 
 
