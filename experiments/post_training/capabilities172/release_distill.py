@@ -38,6 +38,7 @@ MODES_SHA = "ecc34b13c0c2ee61c5a675dd564df0628abef71a33705d6c1a4d547cbe16ab4a"
 TERSE_PAIRS_SHA = "7598821abca72d06ee862e7178589d0bb8536912331bc7bb6d47751f737cb629"
 FINAL_CUE = "\nReady to give the final answer."
 DIRECT_START = "Solution:\n"
+BOX_PERIOD_SHA = "885975a5d65c370d2e1b515373f94734f08f988f3e42086ff6b412474544db3b"
 SINGLE_SHA = "8074099e5e6fede19edccc7244d59477cacfac188c1296030dba295bcac360fc"
 SINGLE_COUNTS = {"algebra": 384, "gsm": 160}
 MODE_COUNTS = {"algebra": 256, "gsm": 128, "general": 64}
@@ -55,6 +56,7 @@ class Arm(StrEnum):
     DIRECT_ONLY = "directonly"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
+    BOX_MID = "boxmid"
     BOX_PEAK = "boxpeak"
     INLINE_BOX = "inlinebox"
     GSM_WORK = "gsmwork"
@@ -65,10 +67,12 @@ class Arm(StrEnum):
 
 BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX)
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY)
-DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS, Arm.BOX_PEAK)
+BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
+DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
 RATE_CONTROLS = {
     Arm.MODES_2X: (Arm.MODES, MODES_SHA, 2e-6),
-    Arm.BOX_PEAK: (Arm.BOX_PERIOD, "885975a5d65c370d2e1b515373f94734f08f988f3e42086ff6b412474544db3b", 3e-6),
+    Arm.BOX_MID: (Arm.BOX_PERIOD, BOX_PERIOD_SHA, 2.5e-6),
+    Arm.BOX_PEAK: (Arm.BOX_PERIOD, BOX_PERIOD_SHA, 3e-6),
 }
 PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
@@ -176,7 +180,7 @@ def with_direct_start(row: dict) -> dict:
 
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
-    if arm == Arm.BOX_PEAK:
+    if arm in BOX_RATE_ARMS:
         arm = Arm.BOX_PERIOD
     if arm in MODE_ARMS:
         return single_mode_rows(directory, tok, arm)

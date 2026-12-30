@@ -1351,3 +1351,36 @@ Verify the existing bytes under `boxperiod/$sha/` before using `train "$sha" --a
 The Reno coordinator and all four trainer tasks succeeded. Iris recorded four trainer preemptions before attempt 5 completed the run. Finelog recorded 17 finite losses in a single execution, from 0.761021 to 0.252122. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `bf73766e56a9c949f9ef93824f976358e5c901e616bf46210ac2e8f9683f585b`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the 2e-6 punctuation control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. The control produced eight extra algebra openings, nine stray GSM8K closings and zero unclosed spans. Check these counts and whether all 128 algebra responses still include reasoning with thinking enabled. Keep thinking disabled for GSM8K. Compare long algebra replies against the control’s nine replies above 512 tokens using 13,945 tokens. Require at least 244 correct replies, at most 40,700 generated tokens and 30,704 reasoning tokens, and no malformed replies before evaluating all 23 tasks. Use job name `ih172-release28-practice-boxpeak-e433717881`.
+
+### 2026-12-30 The higher peak cleared the generation budget and lost accuracy
+
+The 3e-6 checkpoint used 29.6% as many generated tokens as release (3.37× shorter) on the practice panel. It missed the accuracy threshold by 12 answers. Eleven GSM8K replies had unmatched closing markers, so the combined reasoning count is unknown. Reject this checkpoint for the full suite.
+
+Both usage windows passed verification. All 256 first replies matched their claims, request hashes, identities and release prompt lengths. No panel reply hit the cutoff. The one-token warmup is excluded.
+
+| Practice group | Correct, release → 3e-6 | Gains / losses | Generated tokens | Reasoning tokens |
+| --- | --- | --- | --- | --- |
+| Algebra | 128 → 121 | 0 / 7 | 95,366 → 23,583 | 92,114 → 22,400 |
+| GSM8K | 116 → 111 | 5 / 10 | 26,736 → 12,599 | 0 → unknown |
+| Total | 244 → 232 | 5 / 17 | 122,102 → 36,182 | 92,114 → unknown |
+
+On the 227 questions both answered correctly, generated tokens fell from 98,751 to 29,978 (3.29×). Seven of those replies had malformed markers. On the 121 shared algebra successes, reasoning tokens fell from 74,728 to 19,297. Across algebra, the eight extra openings at 2e-6 disappeared at 3e-6, but one span remained open with no final answer. GSM8K stray closings rose from nine to eleven. Each preceded a boxed answer and nine followed an earlier box.
+
+Compared with 2e-6, accuracy fell from 243 to 232, with five gains and 16 losses. The nine algebra questions that took over 512 tokens at 2e-6 used 13,945 tokens then and 4,569 at 3e-6. They accounted for 9,376 of the 10,842 tokens saved and two of the 16 losses. The other 119 algebra questions cost 20,631 → 19,014 tokens and had two gains and four losses. GSM8K cost 12,448 → 12,599 tokens and had three gains and ten losses. Only one of those ten losses had a stray closing marker.
+
+### 2026-12-30 Test the midpoint on the same 544 examples
+
+Test whether a peak of 2.5e-6 keeps the savings on the nine longest control replies while retaining more of the shorter answers. Compare both endpoints on the same questions and separately count unclosed spans, extra openings and stray closings. Repeated use of this development panel makes the matched 23-task comparison essential.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=885975a5d65c370d2e1b515373f94734f08f988f3e42086ff6b412474544db3b
+uv run --no-sync python -m "$module" prepare "$singlemode" "$boxmid" --arm boxmid
+echo "$sha  $boxmid/verified.jsonl" | sha256sum -c -
+cmp "$boxperiod/verified.jsonl" "$boxmid/verified.jsonl"
+uv run --no-sync python -m "$module" train "$sha" --arm boxmid
+```
+
+All 544 rendered examples matched the punctuation control byte for byte. The longest had 944 tokens and supervision covered 53,381 tokens. The source and staged dataset paths and fingerprints matched. Only the run name and peak learning rate changed in the recipe. The midpoint configuration rejected an incorrect input digest. Lint, type checks, 47 tests and the preview passed.
+
+Verify the existing bytes under `boxperiod/$sha/` before using `train "$sha" --arm boxmid --run` as `ih172-release28-boxmid-885975a5d65c` in the Reno batch queue. Start from release with batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. The practice thresholds remain complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens.
