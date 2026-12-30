@@ -5,7 +5,9 @@
 
 import json
 import logging
+import threading
 import uuid
+import weakref
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
@@ -58,6 +60,34 @@ CURATED_IMAGE_BACKENDS = (Backend.DAYTONA, Backend.DOCKER, Backend.LOCAL)
 
 PI_THINKING_FORMAT = "thinking_format"
 MINI_SWE_MODEL_FORMAT = "model_format"
+
+_SESSION_CONTEXT_LOCK = threading.Lock()
+_SESSION_CONTEXT_CACHE: weakref.WeakKeyDictionary[RemoteInferenceSession, dict[tuple[str, str], int]] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _served_context_window(model: ModelConfig, session: RemoteInferenceSession) -> int:
+    """Query or return the cached max_model_len for a serving session."""
+    endpoint = session.model.endpoint
+    cache_key = (endpoint.base_url, endpoint.model)
+    if isinstance(session, RemoteInferenceSession):
+        with _SESSION_CONTEXT_LOCK:
+            cached = _SESSION_CONTEXT_CACHE.get(session, {}).get(cache_key)
+        if cached is not None:
+            return cached
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+    timeout = max(600.0, float(model.evaluation_request_timeout))
+    with OpenAI(base_url=endpoint.base_url, api_key=endpoint.api_key or "local-endpoint", timeout=timeout) as client:
+        served = next(entry for entry in client.models.list().data if entry.id == endpoint.model)
+    context = (served.model_extra or {}).get("max_model_len")
+    if not isinstance(context, int) or context < 2:
+        raise ValueError(f"Server {endpoint.model} did not report a usable max_model_len")
+    if isinstance(session, RemoteInferenceSession):
+        with _SESSION_CONTEXT_LOCK:
+            _SESSION_CONTEXT_CACHE.setdefault(session, {})[cache_key] = context
+    return context
 TERMINUS_INTERLEAVED_THINKING = "interleaved_thinking"
 AGENT_BOOLEANS = {"true": True, "false": False}
 AGENT_EXTRA_BODY = "extra_body"
@@ -114,13 +144,7 @@ def runtime_config(
 ) -> EvaluationRunConfig:
     """Read the running server's context limit before admitting any evaluation rows."""
     endpoint = session.model.endpoint
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    logging.getLogger("httpcore").setLevel(logging.WARNING)
-    with OpenAI(base_url=endpoint.base_url, api_key=endpoint.api_key or "local-endpoint") as client:
-        served = next(model for model in client.models.list().data if model.id == endpoint.model)
-    context = (served.model_extra or {}).get("max_model_len")
-    if not isinstance(context, int) or context < 2:
-        raise ValueError(f"Server {endpoint.model} did not report a usable max_model_len")
+    context = _served_context_window(model, session)
     assert model.effective_tokenizer_revision is not None
     return EvaluationRunConfig(
         model=ModelIdentity(
