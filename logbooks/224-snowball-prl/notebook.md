@@ -50,3 +50,24 @@ Generate 300 demonstrations each at steps 10 and 25, giving 900 training rollout
 Keep the frozen student's two scoring passes on identical reasoning tokens. Exclude final scores
 from the ten-token windows. Use greedy student evaluation with 12,288 new tokens and
 assign zero to invalid or truncated predictions.
+
+### 2026-12-30 05:07 UTC — All 40 responses ran out of tokens
+
+[Source](https://github.com/marin-community/marin-logbooks/commit/7e92b45cab52d650430f529ee68f1d9cbad2dbe1).
+Reno job `prl224-probe-01` could not fit a host and was cancelled before execution.
+`prl224-probe-02` succeeded on eight H100s with 32 CPUs and 320 GB RAM.
+Run `python -m experiments.post_training.pedagogical_rl.probe --mode probe --seed 22401 --output <fresh-prefix>`
+in the marin-core environment on Iris. The run used the regional September 21 SFT mirror,
+eight-way data and expert parallelism and the Marin vLLM fork.
+
+Every fifteenth training example received one teacher and one student completion.
+All 20 teachers and 20 students exhausted 12,288 tokens without closing a thinking block.
+The completion manifest, 40 distinct row objects and 40 log summaries agree.
+No teacher lesson could be scored and no student answer parsed. These are training-set
+diagnostics, not held-out results. An update on all-zero rewards would have zero gradient.
+
+Next compare the same prompts and seeds in no-thinking mode and with 2,048 or 8,192 tokens
+reserved for private work. Close an unfinished block at that boundary and let the model use
+the balance of the original budget. Count any injected marker separately from sampled actions.
+This changes the decoding policy relative to the paper. Check teacher format, reachability
+and valid student predictions before choosing a setting.

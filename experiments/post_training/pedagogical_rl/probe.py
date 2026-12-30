@@ -28,11 +28,8 @@ from experiments.post_training.pedagogical_rl.regression import (
     prediction,
     reachability,
 )
+from experiments.post_training.pedagogical_rl.snowball import CONTEXT, MAX_NEW, MODEL, NAME, prompt
 
-MODEL = "s3://marin-rno2a/models/open-athena--Grug-67B-A2B-Datakit-SFT-262K-2026.09.21"
-NAME = "snowball"
-MAX_NEW = 12288
-CONTEXT = 24576
 LOG = logging.getLogger(__name__)
 
 
@@ -42,13 +39,6 @@ def tokenizer_for(weights: str):
         for name in ("config.json", "tokenizer_config.json", "tokenizer.json"):
             fs.get_file(f"{root}/{name}", str(Path(directory) / name))
         return AutoTokenizer.from_pretrained(directory)
-
-
-def prompt(tokenizer, text: str) -> list[int]:
-    rendered = tokenizer.apply_chat_template(
-        [{"role": "user", "content": text}], tokenize=False, add_generation_prompt=True, enable_thinking=True
-    )
-    return tokenizer.encode(rendered, add_special_tokens=False)
 
 
 def completion(url: str, tokens: list[int], **options) -> dict:
@@ -66,26 +56,36 @@ def logprobs(url: str, prefix: list[int], tokens: list[int]) -> list[float]:
     return [row[str(token)]["logprob"] for token, row in zip(tokens, positions, strict=True)]
 
 
-def sample(url: str, tokenizer, example: Example, role: str, seed: int) -> dict:
+def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: int) -> dict:
     teacher = role == "teacher"
-    prefix = prompt(tokenizer, example.teacher() if teacher else example.student())
+    prefix = prompt(tokenizer, example.teacher() if teacher else example.student(), thinking=budget != 0)
     assert len(prefix) + MAX_NEW <= CONTEXT
-    choice = completion(
-        url,
-        prefix,
+    options = dict(
         temperature=0.9 if teacher else 0.0,
         top_p=0.95 if teacher else 1.0,
         seed=seed,
-        max_tokens=MAX_NEW,
         stop_token_ids=[128001, 128009],
         skip_special_tokens=False,
     )
+    choice = completion(url, prefix, max_tokens=budget or MAX_NEW, **options)
     ids = choice["token_ids"]
+    forced = False
+    close = tokenizer.convert_tokens_to_ids(END_THINK)
+    if 0 < budget < MAX_NEW and choice["finish_reason"] == "length":
+        if tokenizer.convert_tokens_to_ids(THINK) in ids and close not in ids:
+            forced = True
+            ids.append(close)
+        choice = completion(url, prefix + ids, max_tokens=MAX_NEW - len(ids), **options)
+        ids.extend(choice["token_ids"])
     text = tokenizer.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
     finish = choice["finish_reason"]
     result = {
         "id": example.id,
         "role": role,
+        "budget": budget,
+        "forced": forced,
+        "end_think": ids.index(close) if close in ids else None,
+        "lesson_tags": "<student_thinking>" in text.rpartition(END_THINK)[2],
         "seed": seed,
         "finish": finish,
         "tokens": len(ids),
@@ -113,12 +113,13 @@ def run(output: str, mode: str, seed: int) -> None:
     configure_coreweave_s3()
     train, test = dataset()
     tokenizer = tokenizer_for(MODEL)
-    if mode == "probe":
+    if mode in ("probe", "budget"):
         tasks = [(train[i], role) for i in range(0, 300, 15) for role in ("teacher", "student")]
     elif mode == "base":
         tasks = [(row, "student") for row in test]
     else:
         tasks = [(row, "teacher") for row in train]
+    budgets = [0, 2048, 8192] if mode == "budget" else [MAX_NEW]
     backend = VllmBackend(
         VllmEngineConfig(
             launcher=VllmLauncherType.CUDA,
@@ -153,22 +154,25 @@ def run(output: str, mode: str, seed: int) -> None:
         server.wait_until_ready()
         with ThreadPoolExecutor(max_workers=256) as pool:
             futures = [
-                pool.submit(sample, server.server_url, tokenizer, row, role, seed + i)
+                pool.submit(sample, server.server_url, tokenizer, row, role, seed + i, budget)
+                for budget in budgets
                 for i, (row, role) in enumerate(tasks)
             ]
             for i, future in enumerate(as_completed(futures), 1):
                 record = future.result()
-                fs.pipe_file(f"{root}/{record['role']}-{record['id']}.json", json.dumps(record).encode())
+                fs.pipe_file(
+                    f"{root}/{record['budget']}-{record['role']}-{record['id']}.json", json.dumps(record).encode()
+                )
                 if i % 20 == 0:
-                    LOG.info("Stored %d/%d", i, len(tasks))
-    fs.pipe_file(f"{root}/complete.json", json.dumps({"mode": mode, "count": len(tasks), "seed": seed}).encode())
+                    LOG.info("Stored %d/%d", i, len(futures))
+    fs.pipe_file(f"{root}/complete.json", json.dumps({"mode": mode, "count": len(futures), "seed": seed}).encode())
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, force=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--mode", choices=["probe", "base", "untrained"], required=True)
+    parser.add_argument("--mode", choices=["budget", "probe", "base", "untrained"], required=True)
     parser.add_argument("--seed", type=int, required=True)
     args = parser.parse_args()
     run(args.output, args.mode, args.seed)
