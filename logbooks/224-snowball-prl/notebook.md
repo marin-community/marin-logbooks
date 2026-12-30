@@ -726,3 +726,35 @@ early answer rate, recall through 1, 5 and 10 calls, calls, distinct documents a
 limit rate in that order. Verify the full recall against the held-out gold IDs.
 A six-call fixture with one repeated result set recovered 50% through call five and
 100% by call ten. All ten experiment tests passed.
+
+### 2026-12-30 08:33 UTC — Direct math comparison
+
+The direct math policy completed 28 batches of 12 rollouts. It used 3,942,745
+training tokens and made 12 nonzero updates from 15 positive rewards. This compares
+336 direct rollouts to 300 teacher rollouts and 34 demonstration draws. The
+[direct evaluation](https://github.com/marin-community/marin-logbooks/commit/4ca99e4bdc08fbb8b4abd2ad54435c46c8f0ab66)
+used `sample_checkpoint --input <math-direct-22401-28> --step 28` with the complete
+version 3 artifact. There were 328 truncations and no reference matches in
+8,111,230 tokens. Each row below covers the same 190 problems with four draws each.
+
+| Model | AIME / 30 | BeyondAIME / 100 | Feb / 30 | Nov / 30 | Mean pass@4 | Change from base in points [95% interval] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | 20 | 39 | 20 | 17 | 57.25% | — |
+| Direct | 17 | 28 | 13 | 13 | 42.83% | −14.42 [−21.75, −7.25] |
+| Untrained teacher, SFT | 18 | 39 | 15 | 18 | 52.25% | −5.00 [−11.25, +1.08] |
+| Final teacher, gated | 20 | 42 | 17 | 18 | 56.33% | −0.92 [−5.92, +4.00] |
+
+Run [paired_tasks.py](https://github.com/marin-community/marin-logbooks/blob/4d886829fa54a1d9ec92f4c39e177b958723a2d9/logbooks/224-snowball-prl/paired_tasks.py)
+with the base and then direct outputs as references. The final PRL student beat
+direct by 13.50 points [5.75, 21.17]. Ordinary imitation also beat direct by 9.42
+points [1.92, 16.75]. Both students learned from one demonstration. The main
+difference is the decline under direct RL. Intervals quantify variation across
+test problems for these fixed policies and draws, excluding variation across training runs.
+
+The earlier APPS teacher produced eight passing lessons, with 27 truncations,
+162 forced closes and 141 reference matches over 774,567 tokens. The two lesson
+passes and teacher training used 2,750,619 tokens in total. Use
+`assimilate --input <lessons> --seed 22401 --objective gated` for both checkpoints
+and `--objective sft` on untrained lessons. Use those settings also for the
+extended math students at [4d88682](https://github.com/marin-community/marin-logbooks/commit/4d886829fa54a1d9ec92f4c39e177b958723a2d9).
+The extended math run spends more rollouts than the direct comparison.
