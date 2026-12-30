@@ -52,6 +52,7 @@ class Arm(StrEnum):
     DIRECT_START = "directstart"
     SINGLE_MODE = "singlemode"
     SUBJECT_MODE = "subjectmode"
+    DIRECT_ONLY = "directonly"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
     INLINE_BOX = "inlinebox"
@@ -62,7 +63,8 @@ class Arm(StrEnum):
 
 
 BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX)
-DISTINCT_MATH = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, *BOX_ARMS)
+MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY)
+DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS)
 PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
 
@@ -169,7 +171,7 @@ def with_direct_start(row: dict) -> dict:
 
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
-    if arm in (Arm.SINGLE_MODE, Arm.SUBJECT_MODE):
+    if arm in MODE_ARMS:
         return single_mode_rows(directory, tok, arm)
     if arm in BOX_ARMS:
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
@@ -408,9 +410,11 @@ def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[s
     counts = {}
     for family, count in SINGLE_COUNTS.items():
         candidates = (item for collection in collections for item in collection[family])
-        assignment = ModeAssignment.BALANCED
-        if arm == Arm.SUBJECT_MODE:
-            assignment = {"algebra": ModeAssignment.THINKING, "gsm": ModeAssignment.DIRECT}[family]
+        assignment = {
+            Arm.SINGLE_MODE: ModeAssignment.BALANCED,
+            Arm.SUBJECT_MODE: {"algebra": ModeAssignment.THINKING, "gsm": ModeAssignment.DIRECT}[family],
+            Arm.DIRECT_ONLY: ModeAssignment.DIRECT,
+        }[arm]
         rows.extend(
             assign_modes(candidates, count, lambda text: tok.encode(text, add_special_tokens=False), rng, assignment)
         )
