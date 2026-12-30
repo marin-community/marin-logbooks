@@ -3,6 +3,7 @@
 """Snowball checkpoint and prompt conventions."""
 
 MODEL = "s3://marin-rno2a/models/open-athena--Grug-67B-A2B-Datakit-SFT-262K-2026.09.21"
+MODEL_REVISION = "fe666478454e79fe6027a0bab0388d9abd68f51a"
 NAME = "snowball"
 MAX_NEW = 12288
 CONTEXT = 24576

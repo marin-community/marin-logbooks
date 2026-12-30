@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run a synchronous Snowball teacher experiment on one H100 host."""
 
+import os
 import subprocess
 from dataclasses import asdict
 from pathlib import Path
@@ -15,15 +16,15 @@ from marin.execution.artifact import Artifact
 from marin.execution.build_context import resolve_version
 from marin.execution.lazy import ArtifactStep, StepContext
 from marin.execution.remote import remote
+from marin.inference.vllm_server import _CUDA_EXEC, _CUDA_NVCC_BOOTSTRAP
 from marin.rl.cli import rl_build_options
 from marin.rl.skyrl import IrisSkyRLExecution
 from rigging.timing import Duration
 
 from experiments.post_training.pedagogical_rl.recipe import Run
 from experiments.post_training.pedagogical_rl.regression import DATA_REVISION
-from experiments.post_training.pedagogical_rl.snowball import MODEL
+from experiments.post_training.pedagogical_rl.snowball import MODEL, MODEL_REVISION
 from experiments.post_training.rl_compose import cluster_config_path
-from experiments.post_training.snowball_rl import MODEL_REVISION
 
 REGION = "cw-rno2a"
 EXECUTION = IrisSkyRLExecution(
@@ -56,22 +57,31 @@ def run_teacher(config: Run) -> None:
     with TemporaryDirectory() as directory:
         path = Path(directory) / "recipe.yaml"
         path.write_text(document)
-        subprocess.run(
-            [
-                "uv",
-                "run",
-                "--project",
-                "vendor/skyrl",
-                "--frozen",
-                "--extra",
-                "vllm",
-                "python",
-                "-m",
-                "experiments.post_training.pedagogical_rl.train",
-                str(path),
-            ],
-            check=True,
-        )
+        run_skyrl(Path(directory), "train", str(path))
+
+
+def run_skyrl(directory: Path, module: str, *args: str) -> None:
+    """Run a GPU stage with nvcc available and preserve the coordinator environment."""
+    subprocess.run(
+        [
+            "uv",
+            "run",
+            "--project",
+            "vendor/skyrl",
+            "--frozen",
+            "--extra",
+            "vllm",
+            "python",
+            "-c",
+            _CUDA_NVCC_BOOTSTRAP + _CUDA_EXEC,
+            "python",
+            "-m",
+            f"experiments.post_training.pedagogical_rl.{module}",
+            *args,
+        ],
+        env={**os.environ, "UV_PROJECT_ENVIRONMENT": str(directory / "skyrl-env")},
+        check=True,
+    )
 
 
 @click.command()
