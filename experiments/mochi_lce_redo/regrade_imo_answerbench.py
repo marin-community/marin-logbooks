@@ -104,8 +104,13 @@ def publish_imo_corpus(records_prefix: str) -> tuple[tuple[str, ...], tuple[str,
     return datasets, dataset_keys
 
 
-def summarize_regraded_archive(results_path: str, expected_source_root: str) -> dict[str, object]:
-    """Verify 100% scored coverage (graded + submission_failure, zero infra_error) and response reuse."""
+def summarize_regraded_archive(
+    results_path: str,
+    expected_source_root: str,
+    *,
+    max_infra_failure_fraction: float = 0.0,
+) -> dict[str, object]:
+    """Verify scored coverage within ``max_infra_failure_fraction`` and response reuse."""
     reader = ReadView(results_path)
     run_blob = reader.read_blob(RUN_OBJECT)
     if run_blob is None:
@@ -164,24 +169,27 @@ def summarize_regraded_archive(results_path: str, expected_source_root: str) -> 
             scores.append(float(score))
 
     n_scored_outcomes = sum(outcomes.get(o, 0) for o in SCORED_OUTCOMES)
+    n_infra_error = outcomes.get("infra_error", 0)
     n_scored = len(scores)
     n_correct = sum(1 for s in scores if s == 1.0)
     accuracy = n_correct / n_scored if n_scored else 0.0
     if (
         n_attempted == 0
         or n_total != n_attempted
-        or n_scored_outcomes != n_attempted
-        or n_scored != n_attempted
-        or outcomes.get("infra_error", 0) != 0
+        or n_scored_outcomes + n_infra_error != n_attempted
+        or n_scored != n_scored_outcomes
+        or n_infra_error / n_attempted > max_infra_failure_fraction
     ):
         raise RuntimeError(
             f"Incomplete IMO-AnswerBench regrade at {results_path}: n_attempted={n_attempted}, "
-            f"n_total={n_total}, outcomes={outcomes}, n_scored={n_scored}"
+            f"n_total={n_total}, outcomes={outcomes}, n_scored={n_scored}, "
+            f"max_infra_failure_fraction={max_infra_failure_fraction}"
         )
     return {
         "n_attempted": n_attempted,
         "n_total": n_total,
         "n_scored": n_scored,
+        "n_infra_error": n_infra_error,
         "n_correct": n_correct,
         "accuracy": accuracy,
         "outcomes": outcomes,
@@ -198,6 +206,8 @@ def regrade_one(
     judge: JudgeConnection,
     *,
     force: bool = False,
+    max_attempts: int = 5,
+    max_infra_failure_fraction: float = 0.0,
 ) -> dict[str, object]:
     """Regrade a single arm's saved IMO-AnswerBench responses and publish its SUCCEEDED record."""
     old_rpath = record_path(records_prefix, old_run_id)
@@ -209,7 +219,11 @@ def regrade_one(
     if not force and StoragePath(new_rpath).exists():
         existing = read_record(new_rpath)
         if existing.status == RunStatus.SUCCEEDED:
-            stats = summarize_regraded_archive(existing.results_path, old_record.results_path)
+            stats = summarize_regraded_archive(
+                existing.results_path,
+                old_record.results_path,
+                max_infra_failure_fraction=max_infra_failure_fraction,
+            )
             logger.info("Already completed %s: %s", new_run_id, stats)
             return {
                 "old_run_id": old_run_id,
@@ -227,10 +241,12 @@ def regrade_one(
     run_config = EvaluationRunConfig.model_validate(old_run["config"])
 
     logger.info(
-        "Regrading %s -> %s (responses_from=%s)",
+        "Regrading %s -> %s (responses_from=%s, max_attempts=%d, max_infra_failure_fraction=%.4f)",
         old_run_id,
         new_run_id,
         old_record.results_path,
+        max_attempts,
+        max_infra_failure_fraction,
     )
     execute_with_retries(
         datasets=datasets,
@@ -239,12 +255,16 @@ def regrade_one(
         endpoint=UNUSED_SOLVER_ENDPOINT,
         api_key="unused-regrade-only",
         judge_connection=judge,
-        max_attempts=5,
+        max_attempts=max_attempts,
         responses_from=old_record.results_path,
-        max_infra_failure_fraction=0.0,
+        max_infra_failure_fraction=max_infra_failure_fraction,
     )
 
-    stats = summarize_regraded_archive(new_results_path, old_record.results_path)
+    stats = summarize_regraded_archive(
+        new_results_path,
+        old_record.results_path,
+        max_infra_failure_fraction=max_infra_failure_fraction,
+    )
 
     ctx = get_iris_ctx()
     jobs = dict(old_record.jobs)
@@ -298,6 +318,13 @@ def main() -> None:
         help="Arm(s) to regrade (defaults to all 4 arms)",
     )
     parser.add_argument("--force", action="store_true", help="Re-run even if SUCCEEDED regraded record already exists")
+    parser.add_argument("--max-attempts", type=int, default=5, help="Maximum retry passes for execute_with_retries")
+    parser.add_argument(
+        "--max-infra-failure-fraction",
+        type=float,
+        default=0.0,
+        help="Allowed infra_error fraction on final pass (e.g. 0.02 matching marin_2026_12_10 policy)",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -319,6 +346,8 @@ def main() -> None:
                 args.records_prefix,
                 judge,
                 force=args.force,
+                max_attempts=args.max_attempts,
+                max_infra_failure_fraction=args.max_infra_failure_fraction,
             )
         )
 
