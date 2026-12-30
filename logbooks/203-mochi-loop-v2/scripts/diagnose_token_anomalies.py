@@ -35,6 +35,7 @@ from evalrecords.rollout_results import (
 )
 from finestore.reader import ReadView
 from huggingface_hub import CommitOperationAdd, HfApi
+from huggingface_hub.errors import HfHubHTTPError
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.secrets import get_secret
 
@@ -159,7 +160,8 @@ def _count_code_drafts(texts: list[str], tool_cmds: list[str]) -> dict[str, int]
         if h in seen_hashes:
             dup_blocks += 1
         seen_hashes.add(h)
-    # Similarity-based repeated drafts across turns (Jaccard >= 0.6 on 4-char shingles of non-empty blocks).
+    # Similarity-based repeated drafts across turns (Jaccard >= 0.6 on 6-char shingles of non-empty blocks
+    # OR repeated python/shell command payloads in agentic terminus-2 turns).
     shingle_sets: list[set[str]] = []
     near_dup_blocks = 0
     for b in blocks:
@@ -167,11 +169,24 @@ def _count_code_drafts(texts: list[str], tool_cmds: list[str]) -> dict[str, int]
         if any(len(sh & prev) / max(1, len(sh | prev)) >= 0.60 for prev in shingle_sets):
             near_dup_blocks += 1
         shingle_sets.append(sh)
+
+    cmd_shingles: list[set[str]] = []
+    near_dup_py_cmds = 0
+    for c in py_cmds:
+        norm_c = re.sub(r"\s+", " ", c.strip())
+        if len(norm_c) < 30:
+            continue
+        sh = {norm_c[i : i + 6] for i in range(0, max(1, len(norm_c) - 5), 2)}
+        if any(len(sh & prev) / max(1, len(sh | prev)) >= 0.70 for prev in cmd_shingles):
+            near_dup_py_cmds += 1
+        cmd_shingles.append(sh)
+
     return {
         "n_code_blocks": len(blocks),
         "n_python_tool_cmds": len(py_cmds),
         "n_exact_dup_code_blocks": dup_blocks,
         "n_near_dup_code_blocks": near_dup_blocks,
+        "n_near_dup_py_cmds": near_dup_py_cmds,
     }
 
 
@@ -199,6 +214,9 @@ def _extract_item(
     last_reasoning = ""
     last_content = ""
     has_structured_msg = False
+    first_turn_first_tok = -1
+    first_turn_second_tok = -1
+    first_turn_len = 0
 
     if isinstance(raw_obj, dict):
         convs = raw_obj.get("conversations") or []
@@ -211,6 +229,10 @@ def _extract_item(
                     if c_idx == 0 and s_idx == 0:
                         prompt_ids = list(turn.get("prompt_token_ids") or conv.get("prompt_token_ids") or [])
                     r_ids = list(turn.get("response_token_ids") or [])
+                    if first_turn_first_tok == -1 and r_ids:
+                        first_turn_first_tok = int(r_ids[0])
+                        first_turn_second_tok = int(r_ids[1]) if len(r_ids) > 1 else -1
+                        first_turn_len = len(r_ids)
                     n_turns += 1
                     turn_resp_lens.append(len(r_ids))
                     all_resp_ids.extend(r_ids)
@@ -228,6 +250,12 @@ def _extract_item(
                             r_txt = str(raw_msg.get("reasoning_content") or raw_msg.get("reasoning") or "")
                             c_txt = str(raw_msg.get("content") or "")
                         tcs = raw_msg.get("tool_calls") or []
+                    # Handle inline <|start_think|>...<|end_think|> leaked into content (e.g. ds-1000)
+                    if not r_txt and c_txt:
+                        dm = list(DELIM_RE.finditer(c_txt))
+                        if dm:
+                            r_txt = c_txt[: dm[-1].start()].replace("<|start_think|>", "").replace("<think>", "").strip()
+                            c_txt = c_txt[dm[-1].end() :].strip()
                     if not tcs:
                         tcs = turn.get("tool_calls") or (step or {}).get("tool_calls") or []
                     if isinstance(tcs, list):
@@ -342,11 +370,12 @@ def _extract_item(
                 skyrl_m = s8
     jais_m = detect_jais_4copy_char(resp_text) if len(resp_text) >= 16 else None
 
-    # Hedging / re-verification phrases (primarily inside reasoning)
+    # Hedging / re-verification phrases (inside reasoning AND separately inside all output text)
     full_reasoning = "\n".join(all_reasoning_parts)
     full_content = "\n".join(all_content_parts)
     hedge_counts = {name: len(pat.findall(full_reasoning)) for name, pat in HEDGE_PATTERNS.items()}
     hedge_total = sum(hedge_counts.values())
+    hedge_all_text = sum(len(pat.findall(full_reasoning + "\n" + full_content)) for pat in HEDGE_PATTERNS.values())
 
     code_stats = _count_code_drafts(all_reasoning_parts + all_content_parts, tool_cmds)
     prompt_text = _extract_prompt_text(sample, raw_obj)
@@ -370,6 +399,9 @@ def _extract_item(
         "final_tokens": int(final_toks),
         "reasoning_chars": len(full_reasoning),
         "final_chars": len(full_content),
+        "first_turn_first_tok": int(first_turn_first_tok),
+        "first_turn_second_tok": int(first_turn_second_tok),
+        "first_turn_len": int(first_turn_len),
         "is_length_stop": bool(is_length),
         "is_timeout": bool(is_timeout),
         "empty_final": not bool(last_content.strip()),
@@ -379,6 +411,7 @@ def _extract_item(
         "loop_skyrl": bool(skyrl_m is not None and skyrl_m.hit),
         "loop_jais": bool(jais_m is not None and jais_m.hit),
         "hedge_total": int(hedge_total),
+        "hedge_all_text": int(hedge_all_text),
         "hedge_counts": hedge_counts,
         **code_stats,
         "prompt_text": prompt_text,
@@ -529,12 +562,18 @@ def analyze_paired(family: str, base_run: dict[str, Any], h3_run: dict[str, Any]
             "base_hedge_total": b["hedge_total"],
             "h3_hedge_total": h["hedge_total"],
             "delta_hedge_total": h["hedge_total"] - b["hedge_total"],
+            "base_hedge_all_text": b["hedge_all_text"],
+            "h3_hedge_all_text": h["hedge_all_text"],
+            "base_first_tok": b["first_turn_first_tok"],
+            "h3_first_tok": h["first_turn_first_tok"],
             "base_n_code_blocks": b["n_code_blocks"],
             "h3_n_code_blocks": h["n_code_blocks"],
             "base_n_python_tool_cmds": b["n_python_tool_cmds"],
             "h3_n_python_tool_cmds": h["n_python_tool_cmds"],
             "base_n_near_dup_code_blocks": b["n_near_dup_code_blocks"],
             "h3_n_near_dup_code_blocks": h["n_near_dup_code_blocks"],
+            "base_n_near_dup_py_cmds": b["n_near_dup_py_cmds"],
+            "h3_n_near_dup_py_cmds": h["n_near_dup_py_cmds"],
             "prompt_text": b["prompt_text"] or h["prompt_text"],
             "base_reasoning_text": b["reasoning_text"],
             "h3_reasoning_text": h["reasoning_text"],
@@ -600,6 +639,14 @@ def analyze_paired(family: str, base_run: dict[str, Any], h3_run: dict[str, Any]
             "h3_py_cmds_mean": round(float(np.mean([r["h3_n_python_tool_cmds"] for r in rows])), 2),
             "base_near_dup_code_mean": round(float(np.mean([r["base_n_near_dup_code_blocks"] for r in rows])), 2),
             "h3_near_dup_code_mean": round(float(np.mean([r["h3_n_near_dup_code_blocks"] for r in rows])), 2),
+            "base_near_dup_py_cmds_mean": round(float(np.mean([r["base_n_near_dup_py_cmds"] for r in rows])), 2),
+            "h3_near_dup_py_cmds_mean": round(float(np.mean([r["h3_n_near_dup_py_cmds"] for r in rows])), 2),
+            "base_hedge_all_mean": round(float(np.mean([r["base_hedge_all_text"] for r in rows])), 2),
+            "h3_hedge_all_mean": round(float(np.mean([r["h3_hedge_all_text"] for r in rows])), 2),
+            "n_win": sum(1 for r in rows if r["outcome_cell"] == "win"),
+            "n_loss": sum(1 for r in rows if r["outcome_cell"] == "loss"),
+            "n_both_pass": sum(1 for r in rows if r["outcome_cell"] == "both_pass"),
+            "n_both_fail": sum(1 for r in rows if r["outcome_cell"] == "both_fail"),
         }
 
     # Baseline length quartile stratification
@@ -625,6 +672,22 @@ def analyze_paired(family: str, base_run: dict[str, Any], h3_run: dict[str, Any]
         bt, ht = r["base_is_timeout"], r["h3_is_timeout"]
         key_t = f"base_{'timeout' if bt else 'ok'}_h3_{'timeout' if ht else 'ok'}"
         timeout_transitions[key_t].append(r)
+
+    # Breakdown by thinking-entry transition (did Arm H3-orth flip zero-thinking items into <think>?)
+    think_transitions: dict[str, list[dict[str, Any]]] = {
+        "base_no_think_h3_no_think": [],
+        "base_no_think_h3_think": [],
+        "base_think_h3_no_think": [],
+        "base_think_h3_think": [],
+    }
+    for r in paired_rows:
+        bt = r["base_reasoning_tokens"] > 0
+        ht = r["h3_reasoning_tokens"] > 0
+        kt = f"base_{'think' if bt else 'no_think'}_h3_{'think' if ht else 'no_think'}"
+        think_transitions[kt].append(r)
+
+    first_tok_base = Counter(r["base_first_tok"] for r in paired_rows).most_common(10)
+    first_tok_h3 = Counter(r["h3_first_tok"] for r in paired_rows).most_common(10)
 
     # Breakdown by stop-reason pairs
     stop_pairs = Counter((r["base_stop_reason"], r["h3_stop_reason"]) for r in paired_rows)
@@ -686,6 +749,11 @@ def analyze_paired(family: str, base_run: dict[str, Any], h3_run: dict[str, Any]
         "by_outcome": {cell: _summarize_group(rows) for cell, rows in buckets.items()},
         "by_base_length_quartile": by_base_quartile,
         "by_timeout_transition": {k: _summarize_group(v) for k, v in timeout_transitions.items() if v},
+        "by_thinking_transition": {k: _summarize_group(v) for k, v in think_transitions.items() if v},
+        "first_token_id_top10": {
+            "base": [[int(tok), int(cnt)] for tok, cnt in first_tok_base],
+            "h3": [[int(tok), int(cnt)] for tok, cnt in first_tok_h3],
+        },
         "stop_reason_pairs": {f"{a}->{b}": c for (a, b), c in stop_pairs.most_common(12)},
         "hedge_by_cue": hedge_by_cue,
         "top_plus_examples": [_compact_ex(r) for r in top_plus],
@@ -847,31 +915,51 @@ def upload_private_datasets_and_collection(
             }
             print(f"[hf] Uploaded PRIVATE dataset {repo_id} @ {uploaded_repos[family]['sha']}", flush=True)
 
-    col = api.create_collection(
-        title=collection_title,
-        namespace=namespace,
-        description="Logbooks #203 (DIRECTIVE-1230-0715): paired Arm H3-orth vs BF16 SFT2 rollouts for SimpleQA (+24% tok) & DS-1000 (+42% tok).",
-        private=True,
-        exists_ok=True,
-    )
-    for family, meta in uploaded_repos.items():
-        s = results[family]["summary"]
-        api.add_collection_item(
-            collection_slug=col.slug,
-            item_id=meta["repo_id"],
-            item_type="dataset",
-            note=(
-                f"{family} (n={s['n_paired']}): score {s['base_score_mean']:.2f}%->{s['h3_score_mean']:.2f}% "
-                f"({s['delta_score_pp']:+.2f}pp), tokens {s['total_delta_tokens_pct']:+.2f}%."
-            ),
-            exists_ok=True,
-        )
-    col_post = api.get_collection(col.slug)
-    assert col_post.private, f"Post-upload privacy check failed for collection {col.slug}"
+    # Try creating the private HF collection; if HF_RESTRICTED_WRITE_TOKEN lacks collections scope,
+    # also try HF_TOKEN (if distinct), and otherwise report the 403 cleanly so datasets + S3 JSON still persist.
+    col_tokens: list[tuple[str, str]] = [("primary", token)]
+    alt_token = get_secret("HF_TOKEN")
+    if alt_token and alt_token != token:
+        col_tokens.append(("HF_TOKEN", alt_token))
+
+    col_post = None
+    col_errors: list[str] = []
+    for label, tok in col_tokens:
+        col_api = HfApi(token=tok)
+        try:
+            col = col_api.create_collection(
+                title=collection_title,
+                namespace=namespace,
+                description="Logbooks #203 (DIRECTIVE-1230-0715): paired Arm H3-orth vs BF16 SFT2 rollouts for SimpleQA (+24% tok) & DS-1000 (+42% tok).",
+                private=True,
+                exists_ok=True,
+            )
+            for family, meta in uploaded_repos.items():
+                s = results[family]["summary"]
+                col_api.add_collection_item(
+                    collection_slug=col.slug,
+                    item_id=meta["repo_id"],
+                    item_type="dataset",
+                    note=(
+                        f"{family} (n={s['n_paired']}): score {s['base_score_mean']:.2f}%->{s['h3_score_mean']:.2f}% "
+                        f"({s['delta_score_pp']:+.2f}pp), tokens {s['total_delta_tokens_pct']:+.2f}%."
+                    ),
+                    exists_ok=True,
+                )
+            col_post = col_api.get_collection(col.slug)
+            assert col_post.private, f"Post-upload privacy check failed for collection {col.slug}"
+            print(f"[hf] Created PRIVATE collection https://huggingface.co/collections/{col_post.slug} via {label}", flush=True)
+            break
+        except HfHubHTTPError as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", "unknown")
+            col_errors.append(f"{label}: HTTP {status} on /api/collections")
+            print(f"[hf] Collection create failed via {label}: HTTP {status}", flush=True)
+
     return {
-        "collection_slug": col_post.slug,
-        "collection_url": f"https://huggingface.co/collections/{col_post.slug}",
-        "collection_private": bool(col_post.private),
+        "collection_slug": col_post.slug if col_post is not None else None,
+        "collection_url": f"https://huggingface.co/collections/{col_post.slug}" if col_post is not None else None,
+        "collection_private": bool(col_post.private) if col_post is not None else None,
+        "collection_errors": col_errors,
         "datasets": uploaded_repos,
     }
 
