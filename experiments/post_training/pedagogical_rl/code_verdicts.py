@@ -9,6 +9,7 @@ import json
 import logging
 import time
 import zlib
+from functools import partial
 from itertools import batched
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,7 +17,7 @@ from tempfile import TemporaryDirectory
 import fsspec
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.post_training.pedagogical_rl.judge import check, grade, grader_factory
+from experiments.post_training.pedagogical_rl.judge import LIMIT, check, grade, grader_factory
 from experiments.post_training.pedagogical_rl.programs import Evaluation, problems, summarize
 
 LOG = logging.getLogger(__name__)
@@ -62,13 +63,26 @@ async def serve(pool: str, output: str, directory: Path) -> None:
                 raise ValueError("Unexpected problem ID")
             if key not in cases:
                 cases[key] = json.loads(zlib.decompress(store.cat_file(f"{source}/cases/{key}.zlib")))
+        # A guest may hit its deadline and then fail to close. Preserve the observed
+        # timeout across worker failures, bound to the exact request and row.
+        deadlines = f"{path}/deadlines/{LIMIT}/{index}/{digest}"
+        expired = {int(key.rsplit("/", 1)[1]) for key in fs.glob(f"{deadlines}/*")}
         results = []
-        for batch in batched(rows, 16):
+        for batch in batched(enumerate(rows), 16):
             results.extend(
                 await asyncio.gather(
                     *(
-                        grade(factory, cases[r["id"]], r["code"]) if r["code"] else asyncio.sleep(0, result=False)
-                        for r in batch
+                        (
+                            grade(
+                                factory,
+                                cases[r["id"]],
+                                r["code"],
+                                on_deadline=partial(fs.pipe_file, f"{deadlines}/{position}", str(LIMIT).encode()),
+                            )
+                            if r["code"] and position not in expired
+                            else asyncio.sleep(0, result=False)
+                        )
+                        for position, r in batch
                     )
                 )
             )

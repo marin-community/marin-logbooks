@@ -893,3 +893,15 @@ in 222 and “reference solution” in 65. These counts can overlap. Assigning z
 credit to every flagged attempt leaves 306/4,000 correct (7.65%) and 125/500
 solved (25.0%). Base scores stay unchanged. The second seed of the regression
 ablation also uses this revision.
+
+### 2026-12-30 09:44 UTC — The early code student's grader stopped during teardown
+
+The generator finished all 1,600 test submissions. The original CPU worker and
+its first retry both stopped during guest cleanup after logging a 60-second
+candidate deadline. Batch zero already had verdicts. Persist subsequent deadline
+failures before guest teardown, using the grading limit, batch, request hash
+and position as the key. A fresh grading worker can honor the recorded failure
+if teardown raises, while continuing to check the remaining submissions with
+the same sandbox and limits. Keep the original generated outputs. The second
+attempt at phase-two ORD training and sampling the first regression ablation
+checkpoint use [bd4fae8](https://github.com/marin-community/marin-logbooks/commit/bd4fae862cdfafce531b2b9010a8c575cf13d6fb).

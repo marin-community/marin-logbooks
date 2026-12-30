@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -24,7 +25,9 @@ def grader_factory(directory: Path) -> LocalMachineFactory:
     return LocalMachineFactory(read_only=(env.root,), bin_dirs=(env.bin_dir,))
 
 
-async def grade(factory: LocalMachineFactory, cases: dict | list, answer: str) -> bool:
+async def grade(
+    factory: LocalMachineFactory, cases: dict | list, answer: str, *, on_deadline: Callable[[], None] | None = None
+) -> bool:
     """Use fresh namespaces, no egress and one minute total per candidate."""
     files = [("/app/answer.txt", answer.encode())]
     if isinstance(cases, list):
@@ -57,6 +60,8 @@ async def grade(factory: LocalMachineFactory, cases: dict | list, answer: str) -
         result = await guest.run(Command(("python3", "/tests/grade.py"), timeout=LIMIT, output_limit_bytes=1024))
         if result.reason == ExitReason.TIMED_OUT:
             LOG.warning("Candidate reached the total grading deadline")
+            if on_deadline:
+                on_deadline()
             return False
         if result.exit_code != 0 or result.stdout.strip() not in (b"1.0", b"0.0"):
             raise RuntimeError(f"Grader failed with {result.exit_code} ({result.reason})")
