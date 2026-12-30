@@ -1,0 +1,36 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+import pytest
+
+from experiments.post_training.instructions233 import compare, confirmation, rank, screen
+
+
+def test_release_choice_weights_domains_equally_and_excludes_resolved_prompts():
+    scores = {
+        screen.Prompt.ORACLE: rank.Score(240, 64, 240, 64, 1),
+        screen.Prompt.NATIVE: rank.Score(230, 32, 240, 64, 1),
+        screen.Prompt.DECIDE: rank.Score(150, 56, 240, 64, 20),
+        screen.Prompt.REVIEW: rank.Score(120, 64, 240, 64, 19),
+    }
+    assert rank.select(scores) == screen.Prompt.REVIEW
+
+
+def test_relative_error_boundary_includes_regressions_and_unfinished_responses():
+    yes = confirmation.Outcome(True, True, True, False, 100)
+    no = confirmation.Outcome(False, False, False, True, 100)
+    before, after = {}, {}
+    for domain in confirmation.Domain:
+        for skill in screen.Skill:
+            for i in range(10):
+                key = (domain, skill, i)
+                before[key] = compare.Problem(yes, no if i < 5 else yes, yes)
+                after[key] = compare.Problem(no if i in (3, 4, 5) else yes, yes, yes)
+    report = compare.comparison(before, after)
+    assert report["wins"] == 72 and report["losses"] == 24
+    assert report["relative_error_reduction"] == pytest.approx(0.4)
+    assert report["panel_gates"]["failure_reduction"]
+    assert not report["panel_gates"]["joint"]
+    assert report["joint_delta_interval"][0] > 0
+    after[next(iter(after))] = compare.Problem(yes, no, yes)
+    assert not compare.comparison(before, after)["panel_gates"]["failure_reduction"]
