@@ -177,3 +177,70 @@ On December 30 I repeated the build, single-device comparison, first 4,096-seed 
 Keep native JAX as the trainer. Preserve the fork as an independent way to test a small graph and numerical policies. The [next experiment](https://github.com/marin-community/marin-logbooks/issues/230) should measure one real compile bottleneck against optimized JAX and check accelerator results before committing more than a small engineering budget. No Marin contribution PR and no change to production. The reference loader still uses jaxlib, and [StableHLO’s compatibility guarantees](https://openxla.org/stablehlo/compatibility) apply to portable artifacts. This prototype emits version-pinned text.
 
 No GPU, TPU, Metal, multi-host, expert routing, general scan transpose, random-state replay or end-to-end throughput claim follows from these results.
+
+## Erythro
+
+### 2026-12-30 • Can a fresh implementation train the entire small decoder?
+
+[Erythro](https://github.com/hammer/erythro/blob/24571a440e1c411d6be10a34f9435e77fe156f0b/README.md) started with `blood new`. The new code has no shared history or source with blax. The earlier fork motivated the question. This experiment tests whether a separate Blood implementation can reproduce a complete Levanter update, and how much confidence to place in isolated BF16 checks.
+
+The [first revision](https://github.com/hammer/erythro/tree/2ea34a552db1895e528d59950a899e25586b2211) introduces typed tracing, reverse-mode differentiation, a second transpose for Jacobian-vector products, batching and StableHLO lowering. [The comparison scripts](https://github.com/hammer/erythro/tree/9a58149b4a4e2dab918963e914d13f914e3091f3) use [Marin's native Llama](https://github.com/marin-community/marin/blob/a9e370a0e9b5387d62db5ef94c296e5eff354b26/lib/levanter/src/levanter/models/llama_native.py#L428-L534), packed examples, Grug attention, a Snowball expert bank, Mochi's sampled policy objective and Grug Muon. No production code changed. All models and batches are synthetic. Python supplies a CPU client and buffer management via JAX and jaxlib. XLA is common to both sides.
+
+### Revisions and negative results
+
+* The first `comparisons.py` run passed the strict BF16 forward attention check. In the same fixture 1,654 query and 949 key gradient elements differed. [Preserving the group axis](https://github.com/hammer/erythro/tree/c85aa21748f76da35556d598c4efc3fcd8972a86) cleared this fixture. `precision.py --start 31 --count 16` still found two differences per rounding mode.
+* [Changing contraction order](https://github.com/hammer/erythro/tree/dfa522683d894815fdfbc1f9e7426366c51f3ee0) and [implementing general transposes](https://github.com/hammer/erythro/tree/2fd6bd13ed8a3b9a3368df12f82f00732e8b6834) left 81 and 78 unequal elements per mode respectively on `precision.py --start 500 --count 128`. [Changing softmax normalization and its derivative](https://github.com/hammer/erythro/tree/2c2012cf79be180636cd5fddbd0f94137607eaaa) gave zero differences on 512 fresh batches with FP32 softmax.
+* [The first timing driver](https://github.com/hammer/erythro/tree/d515aedf8b2a4cc407a8984a4ac3ae4e50845e51) could not compile the JAX module because the client received an invalid layout. [Enabling SPMD and Shardy for both programs](https://github.com/hammer/erythro/tree/47c963d0356d2cff3a306937c9c54d3c45f07ce0) resolved that failure. Four preliminary processes gave median hot calls of 395 µs and 522 µs. The final timings below use the updated decoder.
+* [The first mixed decoder](https://github.com/hammer/erythro/tree/4c9cc7c7fe3ebdb7e9713a05d3e42b6fa93dc24b) failed on all 32 development initializations with strict BF16 scores. [Direct BF16 division](https://github.com/hammer/erythro/tree/3435ffb7f04775bc1732bb0ca31f09e3c09485d3) removed all 7,532 forward logit mismatches. [One reduction over all broadcast axes](https://github.com/hammer/erythro/tree/be47b559064ad4563053e4e571f3a153298c339c) cut unequal gradient elements from 1,773 to 465, now confined to seed 122. Use `mixed.py --start 100 --count 32` on these three revisions.
+
+### Fresh inputs and controls
+
+[The paired comparisons](https://github.com/hammer/erythro/tree/be47b559064ad4563053e4e571f3a153298c339c) used unchanged reference code from the Marin base in this notebook. All 32 FP32 examples with grouped or multi-head attention passed, including the logits, packed masks, losses and 672 named gradients. The maximum absolute gradient difference was 4.77 × 10⁻⁶. All 168 gradient tensors in eight additional sharded cases passed on four logical CPU devices. For FP32 the threshold is `1e-5 + 1e-5 × abs(reference)` per element.
+
+The 26-step fixed-batch comparison against Levanter and Optax had relative L2 loss error of 6.57 × 10⁻⁸ over the last 20 observations. All 64 state arrays matched exactly between individual Erythro calls and the compiled loop, including the separate test of six disabled positions with NaN loss weights and an in-memory restart. No disk checkpoint was involved. The [other workloads](https://github.com/hammer/erythro/blob/24571a440e1c411d6be10a34f9435e77fe156f0b/RESULTS.md#other-marin-workloads) passed their paired checks. The [extreme common-offset example](https://github.com/hammer/erythro/blob/24571a440e1c411d6be10a34f9435e77fe156f0b/RESULTS.md#two-controls-narrow-down-the-difference) intentionally exposes a disagreement in cross-entropy arithmetic.
+
+Both softmax policies gave zero unequal attention values or gradients on seeds 1000–1511 under default and strict XLA settings. Each setting tests the same 6,291,456 elements. The full decoder behaved differently on seeds 2000–2127. Strict rounding (`xla_allow_excess_precision=False`) with BF16 scores gave identical logits and 123 of 128 models with identical gradients. The default setting gave 44,275 unequal logits and zero exact gradient matches. Under strict rounding with upcast queries and keys, four models still had a gradient difference.
+
+[Diagnostic controls](https://github.com/hammer/erythro/tree/4b332ba130b721ff8e49b5909fa80c40909a89c5) changed only the JAX side. For BF16 scores, unrolling Levanter's layers removed the default forward disagreement. Median gradient error fell from 1.091% to 0.0661%. Replacing the loss head reduced 1,427 unequal gradient elements to four under strict rounding. Jointly these changes still left four unequal elements under strict rounding. These tests indicate sensitivity to layer scheduling and the loss head without isolating a compiler pass.
+
+In four fresh CPU processes, median generation of the AdamW module took 3.39 ms in Blood, 246.56 ms with fresh JAX lowering, 15.47 ms when reusing the JAX function. Median compile and load times were 391 ms and 664 ms. Median synchronized calls on resident buffers took 396 µs and 550 µs. [The protocol](https://github.com/hammer/erythro/blob/24571a440e1c411d6be10a34f9435e77fe156f0b/RESULTS.md#timing) alternates compile order between processes and execution order within a process. This flat parameter interface makes the JAX program rebuild the stacked model. The two programs differ in layout and layer scheduling.
+
+### Do differences accumulate?
+
+[The changing-batch experiment](https://github.com/hammer/erythro/tree/b5bd928c2f52b9bf1381da447cd0b6f248e2d747) returns the pre-update loss and AdamW state together. Each implementation runs independently through 26 batches from identical initial weights. Use the L2 norm of the final parameter difference divided by the L2 norm of the native change since initialization. Across eight fresh seeds (3000–3007), median ratios were 0.000088% in FP32, 0.000011% with strict BF16 and 2.29% with default BF16 scores and rounding. Respectively eight, six and zero final states met the same elementwise threshold across all weights, moments and the clock. With strict rounding and FP32 scores, seven passed. The [full table](https://github.com/hammer/erythro/blob/24571a440e1c411d6be10a34f9435e77fe156f0b/RESULTS.md#what-happens-after-26-updates) includes worst cases and the second attention policy.
+
+Seed 2027 is a separate stress case selected because it had the largest relative single-step gradient error with strict BF16 scores. Weight differences reached 4.19% of the first update and 2.19% of the final change with that policy. This case warrants a trace of the gradient and AdamW denominator before making a platform decision. No model quality or accelerator speed claim follows from a CPU test of two 16-wide layers.
+
+### Reproduction and decision
+
+Use [the pinned setup and commands](https://github.com/hammer/erythro/blob/24571a440e1c411d6be10a34f9435e77fe156f0b/REPRODUCE.md). Linux x86-64, AMD EPYC 9554P VM, Clang 18.1.3, [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) Linux archive SHA-256 `6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b`, Python 3.12.3 and JAX/jaxlib 0.11.1. The import environment includes [the tested Python dependencies](https://github.com/hammer/erythro/blob/24571a440e1c411d6be10a34f9435e77fe156f0b/marin-requirements.txt). No live infrastructure, credentials or external datasets are needed.
+
+Starting in Erythro with `MARIN` pointing to the Marin checkout at `a9e370a0e9b5387d62db5ef94c296e5eff354b26` and a populated Python environment, the commands are as follows.
+
+```bash
+export PYTHONPATH="$MARIN:$(printf '%s:' "$MARIN"/lib/*/src)"
+export JAX_PLATFORMS=cpu
+unset XLA_FLAGS JAX_NUM_CPU_DEVICES
+run=(uv run --no-project --python .venv/bin/python python)
+blood check && blood lint && blood test && blood test --engine native && blood build --release
+"${run[@]}" -m unittest -v test_core
+"${run[@]}" comparisons.py
+"${run[@]}" decoder.py
+JAX_NUM_CPU_DEVICES=4 "${run[@]}" mesh.py
+for softmax in fp32 bf16; do
+  "${run[@]}" precision.py --start 1000 --count 512 --softmax "$softmax"
+done
+for variant in native unrolled centered both; do
+  "${run[@]}" mixed.py --start 2000 --count 128 --reference "$variant"
+done
+for order in blood,jax jax,blood blood,jax jax,blood; do
+  "${run[@]}" timing.py --order "$order"
+done
+for program in step step-bf16 step-upcast; do
+  "${run[@]}" trajectory.py "$program"
+done
+```
+
+A fresh public clone reproduced the decoder, mesh, component and isolated attention checks at `be47b55`. After updating the clone to `b5bd928`, the VM and native Blood tests and four standalone Python tests passed. Every JSON record matched across two runs of all 54 changing-batch trajectories. The AdamW, scan, FP32 and mixed decoder modules emitted identical bytes before and after adding that driver.
+
+Keep Levanter on JAX. Use Erythro as a numerical comparison tool. Measure a real code change with the same loss and layer schedule on both sides before budgeting accelerator work. GPU and TPU execution, multi-host expert dispatch, checkpoint recovery, random-state replay and differentiation through the lowered loop remain open.
