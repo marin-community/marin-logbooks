@@ -969,3 +969,40 @@ out-of-domain code benchmark. The broad claim of superiority over all controls
 on both benchmarks in [Table 3](https://oasys-lab.org/papers/pedagogical-rl.pdf#page=9)
 did not transfer to this Snowball run. No adjustment for multiple comparisons
 was applied. The intervals describe held-out problem variation for one training seed.
+
+### 2026-12-30 10:33 UTC — Gating alone and the plain privileged teacher
+
+Using [1fa710f](https://github.com/marin-community/marin-logbooks/commit/1fa710f7df825f765482b4ed062f796dd76c0d62),
+gated imitation of the 138 untrained ORD lessons reached 180/1,600 on validation
+and **470/4,000 (11.75%)** on test. It solved 147/500 (29.4%) with 1,650,737
+sampled tokens, 309 forced closes and four truncations. It took the same 54
+updates as ordinary SFT. Of 131 reference matches, 110 mentioned a reference
+product. Counting all matches as failures leaves 459 correct and 146 solved.
+PRL phase one minus gated imitation changed pass@1 by −1.775 points [−3.48, −0.07]
+and pass@8 by −1.4 [−5.2, 2.4]. These exploratory results favor the simpler
+teacher on the first measure. The validation ordering differs from the test ordering.
+
+Both plain privileged regression teachers completed 25 batches. Use
+`launch --method privileged --steps 25 --thinking-budget 2048` and the same
+seed-specific commands as for the main regression experiment. Each checkpoint
+has 300 fresh attempts. “Kept” counts complete lessons with at least ten reasoning
+tokens and predicted score within one point of the target.
+
+| Seed | Updates | Positive / 300 | Training tokens | Step 10 kept | Step 10 tokens | Step 25 kept | Step 25 tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 22401 | 23 | 199 | 450,621 | 65 | 361,923 | 70 | 122,997 |
+| 22402 | 10 | 34 | 998,371 | 12 | 868,782 | 1 | 446,385 |
+
+Use [61b798b](https://github.com/marin-community/marin-logbooks/commit/61b798bb10f12da0c8dffe699b901c8687b24346)
+for sampling the early checkpoint on seed 22402 and
+[59823a1](https://github.com/marin-community/marin-logbooks/commit/59823a1a1043fd62cacf316be20c2b6ca193793e)
+for its final checkpoint, plain untrained sampling, the final seed 22401
+student, early seed 22402 student, first plain SFT student and direct ORD
+step-110 evaluation. The first untrained plain teacher yielded eight qualifying
+lessons on seed 22401.
+
+The seed 22401 early student scored 0.339 CCC and 1.397 NMSE with two invalid
+scores. Its changes from base were +0.082 [−0.026, +0.186] and −0.645 [−0.964, −0.334].
+The final student scored −0.040 CCC and 1.285 NMSE with five invalid scores.
+It predicted exactly five on 431/500 problems, up from 113/500 at the earlier
+checkpoint. Lower error here coexists with worse discrimination.
