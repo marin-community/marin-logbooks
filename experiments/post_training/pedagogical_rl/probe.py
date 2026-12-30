@@ -56,29 +56,37 @@ def logprobs(url: str, prefix: list[int], tokens: list[int]) -> list[float]:
     return [row[str(token)]["logprob"] for token, row in zip(tokens, positions, strict=True)]
 
 
-def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: int) -> dict:
-    teacher = role == "teacher"
-    prefix = prompt(tokenizer, example.teacher() if teacher else example.student(), thinking=budget != 0)
-    assert len(prefix) + MAX_NEW <= CONTEXT
+def decode(
+    url: str, tokenizer, prefix: list[int], seed: int, budget: int, limit: int, temperature: float
+) -> tuple[list[int], str, bool, str]:
+    assert len(prefix) + limit <= CONTEXT
     options = dict(
-        temperature=0.9 if teacher else 0.0,
-        top_p=0.95 if teacher else 1.0,
+        temperature=temperature,
+        top_p=0.95 if temperature else 1.0,
         seed=seed,
         stop_token_ids=[128001, 128009],
         skip_special_tokens=False,
     )
-    choice = completion(url, prefix, max_tokens=budget or MAX_NEW, **options)
+    choice = completion(url, prefix, max_tokens=budget or limit, **options)
     ids = choice["token_ids"]
     forced = False
     close = tokenizer.convert_tokens_to_ids(END_THINK)
-    if 0 < budget < MAX_NEW and choice["finish_reason"] == "length":
+    if 0 < budget < limit and choice["finish_reason"] == "length":
         if tokenizer.convert_tokens_to_ids(THINK) in ids and close not in ids:
             forced = True
             ids.append(close)
-        choice = completion(url, prefix + ids, max_tokens=MAX_NEW - len(ids), **options)
+        choice = completion(url, prefix + ids, max_tokens=limit - len(ids), **options)
         ids.extend(choice["token_ids"])
     text = tokenizer.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
     finish = choice["finish_reason"]
+    return ids, text, forced, finish
+
+
+def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: int) -> dict:
+    teacher = role == "teacher"
+    prefix = prompt(tokenizer, example.teacher() if teacher else example.student(), thinking=budget != 0)
+    ids, text, forced, finish = decode(url, tokenizer, prefix, seed, budget, MAX_NEW, 0.9 if teacher else 0.0)
+    close = tokenizer.convert_tokens_to_ids(END_THINK)
     result = {
         "id": example.id,
         "role": role,
@@ -109,17 +117,7 @@ def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: 
     return {**result, "ids": ids}
 
 
-def run(output: str, mode: str, seed: int, thinking_budget: int, *, weights: str = MODEL) -> None:
-    configure_coreweave_s3()
-    train, test = dataset()
-    tokenizer = tokenizer_for(weights)
-    if mode in ("probe", "budget"):
-        tasks = [(train[i], role) for i in range(0, 300, 15) for role in ("teacher", "student")]
-    elif mode in ("base", "direct", "student"):
-        tasks = [(row, "student") for row in test]
-    else:
-        tasks = [(row, "teacher") for row in train]
-    budgets = [0, 2048, 8192] if mode == "budget" else [thinking_budget]
+def serve(weights: str, tokenizer):
     backend = VllmBackend(
         VllmEngineConfig(
             launcher=VllmLauncherType.CUDA,
@@ -147,10 +145,24 @@ def run(output: str, mode: str, seed: int, thinking_budget: int, *, weights: str
         max_model_len=CONTEXT,
         chat_template_content=tokenizer.chat_template,
     )
+    return backend.start(spec)
+
+
+def run(output: str, mode: str, seed: int, thinking_budget: int, *, weights: str = MODEL) -> None:
+    configure_coreweave_s3()
+    train, test = dataset()
+    tokenizer = tokenizer_for(weights)
+    if mode in ("probe", "budget"):
+        tasks = [(train[i], role) for i in range(0, 300, 15) for role in ("teacher", "student")]
+    elif mode in ("base", "direct", "student"):
+        tasks = [(row, "student") for row in test]
+    else:
+        tasks = [(row, "teacher") for row in train]
+    budgets = [0, 2048, 8192] if mode == "budget" else [thinking_budget]
     fs, root = fsspec.core.url_to_fs(output)
     if fs.exists(root):
         raise FileExistsError(output)
-    with backend.start(spec) as server:
+    with serve(weights, tokenizer) as server:
         server.wait_until_ready()
         with ThreadPoolExecutor(max_workers=256) as pool:
             futures = [

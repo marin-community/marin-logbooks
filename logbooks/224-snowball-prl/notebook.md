@@ -152,3 +152,40 @@ uv run python -m experiments.post_training.pedagogical_rl.launch --version 2026.
   --steps 1 --seed 22401 --thinking-budget 2048 --tracking-gh-issue marin-community/marin-logbooks#224 \
   --description "Check one Snowball teacher update and merged-weight transfer in Reno" --run
 ```
+
+### 2026-12-30 05:40 UTC — Grouped attention and the matched comparison
+
+At [7d08943](https://github.com/marin-community/marin-logbooks/commit/7d08943097c880c185e3168d3e15e607102d6b19),
+`prl224-student-control-01` regraded 31 qualifying lessons but failed on the first attention
+call. The GPU kernel expected equal query and key head counts. Teacher smoke version 2 passed
+kernel warmup and CUDA graph capture but shared the same learner bug. Stopped that run before
+its first update. Expanded the five key and value heads to match the 20 query heads as Grug
+does in its reference path. Both retries and second-seed untrained sampling use
+[1d7195c](https://github.com/marin-community/marin-logbooks/commit/1d7195c56efca583b159829adfd8fc6841bc2923).
+
+* `prl224-student-control-02` reached update 12 with a gradient norm of 0.96818.
+  Use one Reno host with eight H100s, 40 CPUs, 512 GB memory and 512 GB disk.
+  Run `python -m experiments.post_training.pedagogical_rl.assimilate --seed 22401 --objective sft --input <untrained-01> --output <student-control-02>`
+  with the private regional prefixes. Only adapters persist after local export.
+* `prl224-untrained-02` repeats the untrained probe with seed 22402.
+* Use the same teacher launch command with version `2026.12.30.3` and 25 steps.
+  The first update tests the transfer. At each checkpoint run `sample_checkpoint` with the
+  artifact prefix as `--input`, the checkpoint number as `--step` and a fresh `--output`.
+  Sampling separately allows all checkpoints to use the controls' eight-way serving setup.
+* Direct training uses the same seeds, prompts without the reference, sampler and LoRA settings,
+  with `--method direct --steps 75`. Use one on-policy update per batch, normalized within
+  prompts by population standard deviation plus 0.0001, mean token loss and no KL term.
+  Report checkpoints after 300 and 900 rollouts. The latter matches the teacher plus
+  demonstration budget. These optimizer details are replication choices.
+
+### 2026-12-30 05:40 UTC — Hard math protocol
+
+Use 512 unique level-five MATH training questions sampled with seed 224 after removing
+Asymptote diagrams and solutions without a boxed answer. Screen each with eight samples.
+Use the first 300 with no correct samples, or all qualifying problems if fewer survive.
+Evaluate pass@4 independently on AIME 2025 (30), BeyondAIME (100), February HMMT (30)
+and November HMMT (30), then take the unweighted mean of the four percentages.
+All 702 boxed references passed VerifyIt's math comparison against themselves. No exact
+problem strings overlap across splits. The paper does not give the hard-math screening
+threshold or sampling parameters. Use temperature 0.6, top-p 0.95, a 16,384-token limit
+and a forced close at 8,192 if still thinking. Count truncated and unboxed responses as wrong.
