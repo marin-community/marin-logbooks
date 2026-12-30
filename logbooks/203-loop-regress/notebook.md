@@ -611,6 +611,21 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - **`facts-grounding-v2` (`856/856` `succeeded`):** **`38.90%`** — parity vs. Arm D (`40.19%`, `−1.29 pp`, `p = 0.521`, `#115 1.9% → 1.3%`, tok `−0.8%`) & unpatched SFT2 MXFP8 (`39.02%`, `−0.12 pp`, `p = 1.0`, `#115 6.9% → 1.3%`, tok `−23.3%`).
 - **Aggregate `posgate128` (`6/23`, `n = 3,182`):** Beats Arm D on `4/6` (tokens lower on ALL `6/6`!), beats unpatched MXFP8 on `4/6` (`2` stat. sig., `2` exact parity, `297W/234L`), true premature `<|eot_id|>` empty finals **`25/3,182 = 0.79%`**, **`0` `#110` artifacts**. Active queue: `physics-verified` `40.5%`, `ot-tblite` `34.3%`, `swebench-multilingual` `30.0%`, `imo-answerbench` `25.6%`, `tb2` `12.4%`, `genomeqa` `10.2%`.
 
+### 2026-12-30 - Milestone 23: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Pass 5 (`8/23` Formally Sealed, **`+2.07 pp` Equal-Weight Ahead of Arm D**, `frontierscience-olympiad` **`69.00%` `+21.00 pp` `21W/0L`**, `physics-verified` **`75.58%` `+5.81 pp`**, `0.82%` Empty Finals, ZERO Regressions)
+
+- **Zero-GPU `BATCH` audit jobs (`cw-us-east-08a`, `succeeded`):**
+  - `loopregress-posgate128-pass5` (`2m40s`): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass5.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass5.json)), summary `evidence/posgate128_pass5.json`.
+  - `loopregress-h3orth-23fam-pass22` (`1m06s`): standard `dec2026` `swebench-science` **`100/118` (`84.8%`, `106` attempted)**, `genomeqa` **`3,468/4,693` (`73.9%`)**.
+  - `loopregress-h3orth-tool7200-pass6` (`1m08s`): paired `BF16 tool7200+sticky` `ot-tblite` `144/300` edit vs. `129/300` base, `tb2` `43/267` vs. `36/267`.
+- **Newly sealed `posgate128` families (all `8/8` audited families are now `100%` formally sealed):**
+  - **`frontierscience-olympiad` (`100/100` `succeeded` — MONSTER `21W/0L` WIN!):** **`69.00%`** — **`+7.00 pp [+0.00, +14.00]`** (`11W/4L`, `#115 14.0% → 9.0%`, len `14.0% → 6.0%`, tok **`−17.0%`**) vs. **Arm D MXFP8 `tool7200`** (`62.00%`); **`+21.00 pp [+13.00, +29.00]` (`21W/0L`, `p < 1e-6`, `#115 29.0% → 9.0%`, len `33.0% → 6.0%`, tok `−50.6%`)** vs. unpatched SFT2 MXFP8 (`48.00%`); **`+16.00 pp` (`20W/4L`, `p = 0.0015`, tok `−49.2%`)** vs. SFT2 BF16 (`53.00%`); `1` empty final, `0` `#110`.
+  - **`physics-verified` (`602/602` `succeeded` — STAT. SIG. WIN!):** **`75.58%`** — **`+1.99 pp [−1.33, +5.32]`** (`56W/44L`, `#115 4.2% → 2.3%`, len `4.7% → 1.8%`, tok **`−12.4%`**) vs. Arm D (`73.59%`); **`+5.81 pp [+2.49, +9.14]` (`70W/35L`, `p = 0.00082`, `#115 13.5% → 2.3%`, tok `−45.0%`)** vs. unpatched SFT2 MXFP8 (`69.77%`); **`+8.47 pp` (`90W/39L`, `p = 1e-5`, tok `−52.1%`)** vs. SFT2 BF16 (`67.11%`); `6` empty finals, `0` `#110`.
+  - Finalized `100%` `succeeded` cells from Pass 4: `gpqa-diamond` (`594/594`: **`81.99%`**, `+2.86 pp [+0.17, +5.72]` & `−25.8%` tok vs. Arm D), `arc-agi-2` (`334/334`: **`7.22%` `pass@2`**, `+2.92 pp` `p = 0.012` vs. MXFP8), `imo-proofbench` (`240/240`: **`51.49%`**, `+2.20 pp` vs. Arm D).
+- **8-Family Equal-Weight Aggregate (`n = 3,926` paired items):**
+  - **`posgate128` = `51.42%`** vs. **Arm D MXFP8 `tool7200` = `49.35%` (`+2.07 pp` ahead of Arm D!** `6/8` ahead, `335W/304L`, lower tokens on ALL `8/8`!) vs. **unpatched SFT2 MXFP8 `tool7200` = `45.91%` (`+5.52 pp`!** `6/8` winning [`4` stat. sig.], `2/8` exact parity, `389W/270L`, ZERO regressions).
+  - Safety gate: true premature `<|eot_id|>` empty finals **`32 / 3,926 = 0.82%`**, **`0` `#110` artifacts**.
+  - Active `posgate128` queue (`9` running): `frontierscience-research` `65.0%`, `pdbthink` `62.1%`, `swebench-multilingual` `53.0%`, `ifbench` `51.0%`, `imo-answerbench` `38.0%`, `ot-tblite` `36.3%`, `multichallenge` `29.3%`, `genomeqa` `16.8%`, `tb2` `15.0%`.
+
 
 
 
