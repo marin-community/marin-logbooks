@@ -36,6 +36,8 @@ def audit(uri: str, tokenizer) -> None:
     assert len(paths) == expected
     counts = Counter()
     seen = set()
+    phrases = Counter()
+    unflagged_hits = set()
     for batch in batched(paths, 64):
         for raw in fs.cat(list(batch)).values():
             row = json.loads(raw)
@@ -44,13 +46,20 @@ def audit(uri: str, tokenizer) -> None:
             if bool(LEAK.search(text)) != row["leak"]:
                 raise ValueError("Original heuristic disagrees with stored labels")
             counts["original"] += row["leak"]
-            counts["expanded"] += bool(REFERENCE.search(text))
+            matched = {m[0].lower() for m in REFERENCE.finditer(text)}
+            counts["expanded"] += bool(matched)
+            phrases.update(matched)
+            if row.get("correct") and not matched:
+                unflagged_hits.add(row["id"])
+                counts["unflagged_correct"] += 1
             counts["forced"] += row["forced"]
             single = text.count(THINK) == text.count(END_THINK) == 1 and text.index(THINK) < text.index(END_THINK)
             counts["single_block"] += single
             counts["natural_block"] += single and not row["forced"]
     assert len(seen) == expected
-    LOG.info("responses %s %d %s", uri, expected, dict(counts))
+    if summary.get("split") == "test":
+        counts["unflagged_solved"] = len(unflagged_hits)
+    LOG.info("responses %s %d %s phrases=%s", uri, expected, dict(counts), dict(phrases))
 
 
 if __name__ == "__main__":

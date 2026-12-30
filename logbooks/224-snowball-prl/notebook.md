@@ -856,3 +856,22 @@ in Reno. Reproduce the original reference flags and expand the score-oriented pa
 to include references to supplied products, solutions and answers. Count a natural
 thinking block only when exactly one pair of delimiters appears in order with no
 injected closing token. This check uses archived tokens and leaves scores unchanged.
+
+### 2026-12-30 09:30 UTC — Reference wording matters on reaction prediction
+
+[Replaying the student outputs](https://github.com/marin-community/marin-logbooks/blob/25565a3be15ef74128e85f2751311013c37ee093/logbooks/224-snowball-prl/response_audit.py)
+reproduced the original flags. The broader pattern matched **1,146/4,000 (28.65%)**
+phase-one test responses and 1/4,000 base responses. The six phase-one matches
+reported above substantially undercount relevant wording. Use the expanded rate
+for ORD. A response can refer to an imaginary reference without having seen any
+privileged information. The starting model produced a single complete thinking
+block without intervention twice in 4,000 attempts. The student did so 3,965 times.
+
+On math, the broader heuristic flagged 6 base, 0 direct, 3 SFT and 4 PRL responses
+out of 760 each. It flagged 4, 2 and 4 respectively for extended SFT, early PRL
+and final PRL. Counts of naturally completed single blocks were 165, 198, 165
+and 171 in the main comparison, then 224, 220 and 242 in the extended comparison.
+
+Next count which fixed expressions triggered the reaction flags. As a conservative
+sensitivity check, count every flagged answer as incorrect while retaining all
+attempts in the denominator. Compare this with the primary exact-match score.
