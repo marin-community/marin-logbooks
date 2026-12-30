@@ -5,9 +5,11 @@
 from contextlib import contextmanager
 from pathlib import Path
 
+import fsspec
 import torch
-from accelerate import load_checkpoint_and_dispatch
+from accelerate import dispatch_model, load_checkpoint_and_dispatch
 from peft.tuners.lora import Linear
+from safetensors.torch import load_file
 from skyrl_train.models.grug_moe import (
     GrugMoeAttention,
     GrugMoeConfig,
@@ -17,6 +19,7 @@ from skyrl_train.models.grug_moe import (
 from torch.nn.attention.varlen import varlen_attn
 
 from experiments.post_training.pedagogical_rl.adapters import add_adapters
+from experiments.post_training.pedagogical_rl.experts import StudentExperts
 
 
 class UnpaddedAttention(GrugMoeAttention):
@@ -41,9 +44,7 @@ class UnpaddedAttention(GrugMoeAttention):
         return output.unsqueeze(0), value
 
 
-def load_policy(path: Path, devices: list[int], rank: int, dropout: float = 0.0) -> GrugMoeForCausalLM:
-    """Shard complete decoder layers over the learner GPUs. Frozen router offsets stay in fp32."""
-    config = GrugMoeConfig.from_pretrained(path)
+def empty_model(config: GrugMoeConfig, devices: list[int]) -> tuple[GrugMoeForCausalLM, dict[str, int]]:
     with torch.device("meta"):
         model = GrugMoeForCausalLM(config)
         for layer in model.model.layers:
@@ -61,6 +62,12 @@ def load_policy(path: Path, devices: list[int], rank: int, dropout: float = 0.0)
     model.bfloat16()
     for layer in model.model.layers:
         layer.mlp.router.bias = layer.mlp.router.bias.float()
+    return model, placement
+
+
+def load_policy(path: Path, devices: list[int], rank: int, dropout: float = 0.0) -> GrugMoeForCausalLM:
+    """Shard complete decoder layers over the learner GPUs. Frozen router offsets stay in fp32."""
+    model, placement = empty_model(GrugMoeConfig.from_pretrained(path), devices)
     load_checkpoint_and_dispatch(
         model,
         str(path),
@@ -75,16 +82,51 @@ def load_policy(path: Path, devices: list[int], rank: int, dropout: float = 0.0)
     return model
 
 
+def add_routed_adapters(model: GrugMoeForCausalLM, rank: int) -> None:
+    for layer in model.model.layers:
+        layer.mlp.experts = StudentExperts(layer.mlp.experts, rank)
+
+
+def restore_adapters(model: GrugMoeForCausalLM, uri: str, local: Path) -> None:
+    fs, path = fsspec.core.url_to_fs(uri)
+    fs.get_file(path, str(local))
+    adapters = load_file(str(local))
+    expected = {name for name, p in model.named_parameters() if p.requires_grad}
+    if set(adapters) != expected:
+        raise ValueError("Unexpected checkpoint projection set")
+    model.load_state_dict(adapters, strict=False)
+
+
+def student_replica(teacher: GrugMoeForCausalLM, devices: list[int], rank: int) -> GrugMoeForCausalLM:
+    """Share the immutable base with a second set of adapters for phase-two scoring."""
+    model, placement = empty_model(teacher.config, devices)
+    tensors = {
+        name.replace(".base_layer.", "."): tensor
+        for name, tensor in teacher.state_dict().items()
+        if ".lora_" not in name
+    }
+    model.load_state_dict(tensors, strict=True, assign=True)
+    dispatch_model(model, device_map=placement)
+    enable_grug_grouped_mm(model)
+    add_adapters(model, rank)
+    add_routed_adapters(model, rank)
+    return model.eval()
+
+
 @contextmanager
-def frozen_student(model: GrugMoeForCausalLM):
+def frozen_student(model: GrugMoeForCausalLM, student: GrugMoeForCausalLM | None = None):
     """Temporarily remove all teacher deltas to score against the original policy."""
+    if student is not None:
+        with torch.no_grad():
+            yield student
+        return
     adapters = [m for m in model.modules() if isinstance(m, Linear)]
     model.eval()
     try:
         for adapter in adapters:
             adapter.enable_adapters(False)
         with torch.no_grad():
-            yield
+            yield model
     finally:
         for adapter in adapters:
             adapter.enable_adapters(True)

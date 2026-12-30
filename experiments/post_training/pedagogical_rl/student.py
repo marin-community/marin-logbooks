@@ -13,16 +13,18 @@ from pathlib import Path
 
 import fsspec
 import torch
+import yaml
 from cloud.iris.hf_model_cache import stage_artifact_model
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from safetensors.torch import load_file, save_file
 from transformers import AutoTokenizer
 
+from experiments.post_training.pedagogical_rl import reactions
 from experiments.post_training.pedagogical_rl.adapters import merged_projections
 from experiments.post_training.pedagogical_rl.contest import unsolved
-from experiments.post_training.pedagogical_rl.experts import ExpertProjection, StudentExperts
+from experiments.post_training.pedagogical_rl.experts import ExpertProjection
 from experiments.post_training.pedagogical_rl.objective import completion_logprobs, imitation_loss
-from experiments.post_training.pedagogical_rl.policy import load_policy
+from experiments.post_training.pedagogical_rl.policy import add_routed_adapters, load_policy, restore_adapters
 from experiments.post_training.pedagogical_rl.regression import WINDOW, dataset, lesson
 from experiments.post_training.pedagogical_rl.snowball import MODEL, MODEL_REVISION, prompt
 
@@ -43,10 +45,41 @@ class Demonstration:
     response: list[int]
 
 
+def reaction_demonstrations(root: str, tokenizer) -> list[Demonstration]:
+    """Regrade correct teacher rollouts and favor problem coverage when limiting to 1,000."""
+    fs, path = fsspec.core.url_to_fs(root)
+    config = yaml.safe_load(fs.cat_file(f"{path}/recipe.yaml"))
+    if config["data_revision"] != reactions.REVISION or config["method"] != "teacher":
+        raise ValueError("Expected an ORD teacher")
+    train = {r.id: r for r in reactions.splits()[0]}
+    hits: dict[str, list[Demonstration]] = {}
+    for step in range(1, config["steps"] + 1):
+        rollouts = json.loads(fs.cat_file(f"{path}/rollouts/{step}.json"))
+        if len(rollouts) != config["prompts"] * config["samples"]:
+            raise ValueError("Incomplete rollout batch")
+        for row in rollouts:
+            if row["accuracy"] != 1:
+                continue
+            example = train[row["id"]]
+            text = tokenizer.decode(row["actions"], skip_special_tokens=False, clean_up_tokenization_spaces=False)
+            demo = example.lesson(text, row["finish"])
+            if not demo or not example.correct(demo.target(), row["finish"]):
+                raise ValueError(f"Regrading failed for {example.id}")
+            target = tokenizer.encode(demo.target(), add_special_tokens=False)
+            hits.setdefault(example.id, []).append(
+                Demonstration(example.id, prompt(tokenizer, example.student()), target)
+            )
+    LOG.info("Correct demonstrations for %d of %d reactions", len(hits), len(train))
+    rounds = max(map(len, hits.values()), default=0)
+    return [group[i] for i in range(rounds) for group in hits.values() if i < len(group)][:1000]
+
+
 def demonstrations(root: str, tokenizer) -> list[Demonstration]:
     """Require one complete teacher pass over the training split. Regrade the actual tokens."""
     fs, path = fsspec.core.url_to_fs(root)
     manifest = json.loads(fs.cat_file(f"{path}/complete.json"))
+    if "steps" in manifest:
+        return reaction_demonstrations(root, tokenizer)
     if manifest.get("split") == "teacher":
         train_math = unsolved(manifest["screen"])
         if manifest["draws"] != 1:
@@ -126,8 +159,12 @@ def fit(input_uri: str, output: str, directory: Path, seed: int, objective: str)
         raise ValueError("No qualifying lessons")
     LOG.info("Retained %d demonstrations", len(examples))
     model = load_policy(base, list(range(8)), RANK)
-    for layer in model.model.layers:
-        layer.mlp.experts = StudentExperts(layer.mlp.experts, RANK)
+    add_routed_adapters(model, RANK)
+    fs_in, source_path = fsspec.core.url_to_fs(input_uri)
+    if "steps" in json.loads(fs_in.cat_file(f"{source_path}/complete.json")):
+        prior = yaml.safe_load(fs_in.cat_file(f"{source_path}/recipe.yaml")).get("prior_student")
+        if prior:
+            restore_adapters(model, f"{prior}/student.safetensors", directory / "previous.safetensors")
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=LR, fused=True)
     updates = 0
@@ -155,6 +192,7 @@ def fit(input_uri: str, output: str, directory: Path, seed: int, objective: str)
     summary = {
         "updates": updates,
         "examples": len(examples),
+        "coverage": len({x.id for x in examples}),
         "source": input_uri,
         "seed": seed,
         "objective": objective,

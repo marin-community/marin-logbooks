@@ -29,7 +29,12 @@ from experiments.post_training.pedagogical_rl.objective import (
     jump_score,
     teacher_loss,
 )
-from experiments.post_training.pedagogical_rl.policy import frozen_student, load_policy
+from experiments.post_training.pedagogical_rl.policy import (
+    frozen_student,
+    load_policy,
+    restore_adapters,
+    student_replica,
+)
 from experiments.post_training.pedagogical_rl.recipe import Run
 from experiments.post_training.pedagogical_rl.regression import (
     DATA_REVISION,
@@ -195,6 +200,21 @@ def run(config: Run, directory: Path) -> None:
     )
     devices = list(range(config.generator_devices, config.generator_devices + config.learner_devices))
     model = load_policy(path, devices, config.rank, config.dropout)
+    student = None
+    if config.prior_student:
+        with fsspec.open(f"{config.prior_student}/fit.json", "rt") as fp:
+            fit = json.load(fp)
+        source = fit["source"]
+        with fsspec.open(f"{source}/recipe.yaml", "rt") as fp:
+            previous = Run(**yaml.safe_load(fp))
+        if previous.data_revision != reactions.REVISION or previous.model_revision != config.model_revision:
+            raise ValueError("Unexpected first-phase recipe")
+        checkpoint = f"{source}/step-{previous.steps}/adapters.safetensors"
+        restore_adapters(model, checkpoint, directory / "prior-teacher.safetensors")
+        sync(engine, model, directory)
+        student = student_replica(model, devices, fit["rank"])
+        restore_adapters(student, f"{config.prior_student}/student.safetensors", directory / "prior-student.safetensors")
+        student.requires_grad_(False)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=config.learning_rate)
     direct = config.method == "direct"
@@ -205,10 +225,10 @@ def run(config: Run, directory: Path) -> None:
         prefixes = [prompt(tokenizer, example.student() if direct else example.teacher()) for example in examples]
         LOG.info("Generating step %d", step)
         rows = generate(engine, tokenizer, prefixes, config, config.seed + 1000 * step)
-        with frozen_student(model):
+        with frozen_student(model, student) as scorer:
             for example, row in zip(examples, rows, strict=True):
                 row.id = example.id
-                score(model, tokenizer, example, row, direct)
+                score(scorer, tokenizer, example, row, direct)
         LOG.info("step=%d sampled_tokens=%d", step, sum(len(r.actions) - int(r.forced is not None) for r in rows))
         fs.pipe_file(f"{output}/rollouts/{step}.json", json.dumps([asdict(r) for r in rows]).encode())
         optimizer.zero_grad(set_to_none=True)

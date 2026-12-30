@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import fsspec
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.post_training.pedagogical_rl import screen
+from experiments.post_training.pedagogical_rl import products, screen
 from experiments.post_training.pedagogical_rl.launch import run_skyrl
 from experiments.post_training.pedagogical_rl.probe import run
 
@@ -28,6 +28,8 @@ def main() -> None:
     fs, path = fsspec.core.url_to_fs(args.output)
     if fs.exists(path):
         raise FileExistsError(args.output)
+    with fsspec.open(f"{args.input}/complete.json", "rt") as fp:
+        source = json.load(fp)
     with TemporaryDirectory() as directory:
         run_skyrl(
             Path(directory),
@@ -42,11 +44,13 @@ def main() -> None:
             directory,
             "--objective",
             args.objective,
+            products="steps" in source,
         )
         weights = str(Path(directory) / "merged")
-        with fsspec.open(f"{args.input}/complete.json", "rt") as fp:
-            source = json.load(fp)
-        if source.get("split") == "teacher":
+        if "steps" in source:
+            for split in ("validation", "test"):
+                products.evaluate(f"{args.output}/{split}", split, args.seed, weights=weights)
+        elif source.get("split") == "teacher":
             screen.run(f"{args.output}/eval", "test", args.seed, weights=weights)
         else:
             run(f"{args.output}/eval", "student", args.seed, 2048, weights=weights)

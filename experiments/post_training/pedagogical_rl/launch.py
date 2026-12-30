@@ -90,13 +90,24 @@ def run_skyrl(directory: Path, module: str, *args: str, products: bool = False) 
 @click.command()
 @click.option("--seed", required=True, type=int)
 @click.option("--screen", type=str, help="Completed MATH training screen for hard math.")
+@click.option("--prior-student", type=str, help="ORD phase-one student artifact for the second phase.")
 @click.option("--products", is_flag=True, help="Predict ORD products with the mixed reachability reward.")
 @click.option("--method", type=click.Choice(["teacher", "direct"]), default="teacher")
 @click.option("--steps", required=True, type=click.IntRange(1, 110))
 @click.option("--thinking-budget", required=True, type=click.IntRange(1, 12288))
 @rl_build_options
-def main(seed: int, steps: int, thinking_budget: int, method: str, screen: str | None, products: bool) -> ArtifactStep:
+def main(
+    seed: int,
+    steps: int,
+    thinking_budget: int,
+    method: str,
+    screen: str | None,
+    products: bool,
+    prior_student: str | None,
+) -> ArtifactStep:
     """Build the model and teacher artifacts. Use one step for a training smoke."""
+    if prior_student and (not products or method != "teacher"):
+        raise click.UsageError("Phase two requires a reaction teacher")
     if products and (screen or thinking_budget >= 8192):
         raise click.UsageError("Products require their own dataset and a thinking budget under 8192")
     model = ArtifactStep.adopt(
@@ -117,6 +128,7 @@ def main(seed: int, steps: int, thinking_budget: int, method: str, screen: str |
             thinking_budget,
             method,
             screen,
+            prior_student,
         )
 
         if products:
