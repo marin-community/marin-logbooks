@@ -1,0 +1,434 @@
+{
+  "elapsed_sec": 9.54,
+  "n_audited": 1,
+  "n_in_progress": 1,
+  "n_pending": 4,
+  "in_progress": {
+    "tb2": {
+      "edit": {
+        "status": "in_progress",
+        "n_scored": 14,
+        "n_attempted": 18,
+        "coverage": 0.0524
+      },
+      "base": {
+        "status": "in_progress",
+        "n_scored": 10,
+        "n_attempted": 18,
+        "coverage": 0.0375
+      },
+      "n_expected": 267
+    }
+  },
+  "pending": [
+    "ot-tblite",
+    "swebench-multilingual",
+    "swebench-pro-hard",
+    "swebench-science"
+  ],
+  "families": {
+    "ds-1000": {
+      "category": "agent_tool7200_sticky",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10_tool7200/loopv2-armH3-orth-tool7200-ds-1000",
+      "base_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10_tool7200/loopv2-sft2-bf16-tool7200-ds-1000",
+      "edit_status": "in_progress",
+      "base_status": "in_progress",
+      "edit_coverage": "190/190",
+      "base_coverage": "194/195",
+      "n_expected": 200,
+      "primary_metric": "reward",
+      "base_recorded_score": 0.6701,
+      "edit_recorded_score": 0.67895,
+      "vs_bf16_tool7200_sticky": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10_tool7200/loopv2-sft2-bf16-tool7200-ds-1000",
+        "base_coverage": "194/195",
+        "base_recorded_score": 0.6701,
+        "edit_recorded_score": 0.67895,
+        "n_paired": 186,
+        "n_clusters": 186,
+        "paired_boot": {
+          "base": 0.6828,
+          "edit": 0.6828,
+          "delta": 0.0,
+          "ci_lo": -0.06452,
+          "ci_hi": 0.05914
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 110,
+          "both_fail": 42,
+          "wins": 17,
+          "losses": 17,
+          "net": 0,
+          "mcnemar_p": 1.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.00538,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.0,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 186
+          },
+          "edit_stop_reasons": {
+            "stop": 186
+          }
+        },
+        "tokens": {
+          "base_total": 1157095,
+          "edit_total": 652412,
+          "delta_pct": -43.62
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_early_stop_or_short": 4,
+          "edited_clean_wrong_answer": 13
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/104.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 34873,
+            "edit_tok": 8553,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/112.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1641,
+            "edit_tok": 2552,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/127.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 40329,
+            "edit_tok": 9841,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/238.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2986,
+            "edit_tok": 1836,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/370.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2102,
+            "edit_tok": 1382,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/388.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 34383,
+            "edit_tok": 2602,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/566.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1137,
+            "edit_tok": 1390,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/570.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1169,
+            "edit_tok": 1011,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/610.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 938,
+            "edit_tok": 2206,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/665.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1681,
+            "edit_tok": 1667,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/671.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1181,
+            "edit_tok": 1427,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/677.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2289,
+            "edit_tok": 1952,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ds-1000-5d3000623850db643449a83b95a3424c-0b1608ff3a59-a1",
+        "base_coverage": "200/200",
+        "base_recorded_score": 0.66,
+        "edit_recorded_score": 0.67895,
+        "n_paired": 190,
+        "n_clusters": 190,
+        "paired_boot": {
+          "base": 0.67368,
+          "edit": 0.67895,
+          "delta": 0.00526,
+          "ci_lo": -0.05263,
+          "ci_hi": 0.06316
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 114,
+          "both_fail": 47,
+          "wins": 15,
+          "losses": 14,
+          "net": 1,
+          "mcnemar_p": 1.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.0,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 190
+          },
+          "edit_stop_reasons": {
+            "stop": 190
+          }
+        },
+        "tokens": {
+          "base_total": 1486239,
+          "edit_total": 734134,
+          "delta_pct": -50.6
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_early_stop_or_short": 2,
+          "edited_clean_wrong_answer": 12
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/104.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 66984,
+            "edit_tok": 8553,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/112.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 34040,
+            "edit_tok": 2552,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/127.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3588,
+            "edit_tok": 9841,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/3.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1510,
+            "edit_tok": 1615,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/388.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2744,
+            "edit_tok": 2602,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/408.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 68372,
+            "edit_tok": 35280,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/566.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1766,
+            "edit_tok": 1390,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/610.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1397,
+            "edit_tok": 2206,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/665.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1406,
+            "edit_tok": 1667,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/671.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2396,
+            "edit_tok": 1427,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/747.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 36113,
+            "edit_tok": 37373,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/863.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1873,
+            "edit_tok": 1682,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    }
+  }
+}
