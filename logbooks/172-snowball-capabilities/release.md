@@ -1314,3 +1314,34 @@ Verify the uploaded bytes under `directonly/$sha/` before running `train "$sha" 
 The Reno coordinator and all four trainer tasks succeeded without failures or preemptions. Finelog recorded 17 finite losses in a single execution, from 0.736780 to 0.281348. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `2d86b831d8c92d81b97173cc555726529c2ed38d20191fd91fcd7b63c9d4ecb7`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the distinct prompt control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. The control produced zero extra algebra openings, 30 stray GSM8K closings and zero unclosed spans. Check these counts and whether all 128 algebra responses still include reasoning with thinking enabled. Keep thinking disabled for GSM8K. Compare long algebra replies against the control’s nine replies above 512 tokens using 15,306 tokens. Require at least 244 correct replies, at most 40,700 generated tokens and 30,704 reasoning tokens, and no malformed replies before evaluating all 23 tasks. Use job name `ih172-release28-practice-directonly-e433717881`.
+
+### 2026-12-30 Direct training left ten algebra replies open
+
+The coordinator verified both groups before the serving worker stopped. All 256 saved first replies matched their claims, request hashes, model identities and release prompt lengths. Both usage windows reconciled after excluding the one-token warmup and its cutoff. No practice reply hit the cap.
+
+| Group | Correct, release → direct training | Gained / lost | Generated, release → direct training | Malformed, direct training |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 116 | 0 / 12 | 95,366 → 62,972 | 13 |
+| GSM8K | 116 → 115 | 4 / 5 | 26,736 → 14,020 | 2 |
+| Total | 244 → 231 | 4 / 17 | 122,102 → 76,992 | 15 |
+
+Generated tokens fell 1.59× overall and 1.57× on the 227 shared successes (101,989 → 65,007). Fourteen shared successes had malformed markers. Neither group has a reliable reasoning total. All 128 algebra replies began reasoning. Ten left the span open without a final answer. A separate 13 replies had 14 extra openings, all after newlines. Reject this checkpoint for the full suite. It fell 13 answers short and exceeded the generation budget by 36,292 tokens.
+
+Against the distinct prompt control, direct training gained four answers and lost fifteen. GSM8K replies with stray closings fell from 30 to two. Algebra replies over 512 tokens rose from nine to 27 and their cost rose from 15,306 to 38,339 tokens. Removing thinking supervision did little to shorten direct generation (14,745 → 14,020) and increased algebra generation by 27,348 tokens.
+
+### 2026-12-30 Raise the peak on the punctuation data
+
+The punctuation fit came within one answer of release accuracy. Its nine algebra replies over 512 tokens accounted for 13,945 of 47,024 generated tokens. The earlier [paired learning rate comparison](#2026-12-29-doubling-the-peak-shortened-algebra-and-lost-six-gsm8k-answers-on-net) shortened algebra but increased unmatched markers on GSM8K. Test a smaller relative increase on the punctuation data, from 2e-6 to 3e-6. Track both errors and lengths on the same practice questions. The panel has informed repeated choices and cannot establish the release rank.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=885975a5d65c370d2e1b515373f94734f08f988f3e42086ff6b412474544db3b
+uv run --no-sync python -m "$module" prepare "$singlemode" "$boxpeak" --arm boxpeak
+echo "$sha  $boxpeak/verified.jsonl" | sha256sum -c -
+cmp "$boxperiod/verified.jsonl" "$boxpeak/verified.jsonl"
+uv run --no-sync python -m "$module" train "$sha" --arm boxpeak
+```
+
+All 544 rendered examples matched the punctuation control byte for byte. The longest had 944 tokens and supervision covered 53,381 tokens. The source and staged dataset paths and fingerprints matched. Only the run name and peak learning rate changed in the recipe. Both learning rate comparisons rejected an incorrect input digest. Lint, type checks, 47 tests and the preview passed.
+
+Verify the existing bytes under `boxperiod/$sha/` before using `train "$sha" --arm boxpeak --run` as `ih172-release28-boxpeak-885975a5d65c` in the Reno batch queue. Initialize from release, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses from one execution and a verified step-16 export. Compare the control’s eight extra algebra openings, nine GSM8K stray closings, zero open spans and long algebra cost. Keep the practice thresholds of complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task comparison.

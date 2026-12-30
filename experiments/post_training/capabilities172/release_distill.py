@@ -55,6 +55,7 @@ class Arm(StrEnum):
     DIRECT_ONLY = "directonly"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
+    BOX_PEAK = "boxpeak"
     INLINE_BOX = "inlinebox"
     GSM_WORK = "gsmwork"
     SHORT_WORK = "shortwork"
@@ -64,7 +65,11 @@ class Arm(StrEnum):
 
 BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX)
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY)
-DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS)
+DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS, Arm.BOX_PEAK)
+RATE_CONTROLS = {
+    Arm.MODES_2X: (Arm.MODES, MODES_SHA, 2e-6),
+    Arm.BOX_PEAK: (Arm.BOX_PERIOD, "885975a5d65c370d2e1b515373f94734f08f988f3e42086ff6b412474544db3b", 3e-6),
+}
 PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
 
@@ -171,6 +176,8 @@ def with_direct_start(row: dict) -> dict:
 
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
+    if arm == Arm.BOX_PEAK:
+        arm = Arm.BOX_PERIOD
     if arm in MODE_ARMS:
         return single_mode_rows(directory, tok, arm)
     if arm in BOX_ARMS:
@@ -437,10 +444,14 @@ def training_size(arm: Arm) -> int:
 def preset(digest: str, arm: Arm) -> SFTPreset[SFTSpec]:
     if not re.fullmatch("[a-f0-9]{64}", digest) or training_size(arm) % compact_sft.BATCH:
         raise ValueError("Expected a SHA-256 digest and complete batches")
-    if arm == Arm.MODES_2X and digest != MODES_SHA:
-        raise ValueError("The learning rate comparison requires the original paired examples")
+    if arm in RATE_CONTROLS:
+        source_arm, expected, learning_rate = RATE_CONTROLS[arm]
+        if digest != expected:
+            raise ValueError(f"The learning rate comparison requires the frozen {source_arm} examples")
+    else:
+        source_arm = arm
+        learning_rate = 2 * PEAK if arm in (*PAIRED_MATH, *DISTINCT_MATH, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK
     name = f"ih172/release28-{arm}/{digest}"
-    source_arm = Arm.MODES if arm == Arm.MODES_2X else arm
     data_name = f"ih172/release28-{source_arm}/{digest}"
     source = ArtifactStep.adopt(f"inputs/{data_name}", VERSION, source=f"{source_arm}/{digest}", read_only=True)
     data = apply(
@@ -453,9 +464,7 @@ def preset(digest: str, arm: Arm) -> SFTPreset[SFTSpec]:
         version=VERSION,
         seq_len=release_worked.SEQUENCE_LENGTH,
         updates=training_size(arm) // compact_sft.BATCH,
-        learning_rate=(
-            2 * PEAK if arm in (Arm.MODES_2X, *PAIRED_MATH, *DISTINCT_MATH, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK
-        ),
+        learning_rate=learning_rate,
     )
 
 
