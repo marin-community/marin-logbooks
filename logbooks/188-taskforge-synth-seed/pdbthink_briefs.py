@@ -28,10 +28,30 @@ STRUCTURE_REVISION = "5f7bef174ba09e47658961bf37a70115c7d487df"
 STRUCTURE_FILENAME = "structure.cif"
 STRUCTURE_TOOL = "gemmi==0.7.5"
 STRUCTURE_PADDING = 16
-PROTEIN_RESIDUES = frozenset({
-    "ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE",
-    "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL",
-})
+PROTEIN_RESIDUES = frozenset(
+    {
+        "ALA",
+        "ARG",
+        "ASN",
+        "ASP",
+        "CYS",
+        "GLN",
+        "GLU",
+        "GLY",
+        "HIS",
+        "ILE",
+        "LEU",
+        "LYS",
+        "MET",
+        "PHE",
+        "PRO",
+        "SER",
+        "THR",
+        "TRP",
+        "TYR",
+        "VAL",
+    }
+)
 STRUCTURE_QUERIES = {
     "contact-graph": (
         "Count the distinct aromatic residues participating in a non-local aromatic C-alpha contact. "
@@ -101,7 +121,11 @@ def structure_excerpt(row: dict, source: gemmi.Structure) -> gemmi.Structure:
             start, end = windows[chain.name]
             new_chain = gemmi.Chain(chain.name)
             for residue in chain:
-                if residue.name in PROTEIN_RESIDUES and start <= residue.seqid.num <= end and not residue.seqid.icode.strip():
+                if (
+                    residue.name in PROTEIN_RESIDUES
+                    and start <= residue.seqid.num <= end
+                    and not residue.seqid.icode.strip()
+                ):
                     new_chain.add_residue(residue.clone())
             if len(new_chain):
                 kept.add_chain(new_chain)
@@ -125,6 +149,27 @@ def structure_sites(model: gemmi.Model) -> dict:
     return sites
 
 
+def structure_models(text: str) -> list[dict]:
+    """Read the deposited C-alpha positions from the exact staged mmCIF bytes."""
+    return [
+        structure_sites(model) for model in gemmi.make_structure_from_block(gemmi.cif.read_string(text).sole_block())
+    ]
+
+
+def model_contacts(models: list[dict], kind: str, cutoff: float, identities: list) -> list[set]:
+    return [
+        set(
+            structural_contacts(
+                [model[key] for key in identities],
+                cutoff,
+                interchain=kind == "chain-interface",
+                aromatic=kind == "contact-graph",
+            )
+        )
+        for model in models
+    ]
+
+
 def staged_structure_record(row: dict, source: gemmi.Structure) -> dict | None:
     """Compute the answer from the actual mmCIF excerpt made visible to the solver."""
     excerpt = structure_excerpt(row, source)
@@ -132,23 +177,19 @@ def staged_structure_record(row: dict, source: gemmi.Structure) -> dict | None:
     if len(excerpt) != (2 if kind == "conformation-change" else 1):
         return None
     text = excerpt.make_mmcif_document().as_string()
-    models = [structure_sites(model) for model in gemmi.make_structure_from_block(gemmi.cif.read_string(text).sole_block())]
+    models = structure_models(text)
     identities = sorted(set.intersection(*(set(model) for model in models)))
     if len(identities) < 20:
         return None
     for cutoff in (8.0, 7.0, 9.0, 6.0, 10.0, 11.0):
         try:
-            contacts = [
-                set(structural_contacts(
-                    [model[key] for key in identities], cutoff,
-                    interchain=kind == "chain-interface", aromatic=kind == "contact-graph",
-                ))
-                for model in models
-            ]
+            contacts = model_contacts(models, kind, cutoff, identities)
         except ContactMarginError:
             continue
         answer = (
-            len(contacts[0] ^ contacts[1]) if len(contacts) == 2 else len({site for edge in contacts[0] for site in edge})
+            len(contacts[0] ^ contacts[1])
+            if len(contacts) == 2
+            else len({site for edge in contacts[0] for site in edge})
         )
         if answer:
             return {
@@ -285,14 +326,13 @@ def main():
     if args.reuse_screen and args.reuse_writer_screen:
         parser.error("Choose one existing seed screen")
     rows = qualified_seed_rows(args.seed_manifest, "pdbthink")
-    if args.seed_manifest_sha256 and (
-        not rows or rows[0]["seed_qualification"]["sha256"] != args.seed_manifest_sha256
-    ):
+    if args.seed_manifest_sha256 and (not rows or rows[0]["seed_qualification"]["sha256"] != args.seed_manifest_sha256):
         raise ValueError("The PDBThink seed manifest differs from its pinned digest")
     instruction = (
         "Use the exact structural query, contact cutoff and private reference_value in seed/evidence.json. "
         "Stage the original bytes of seed/structure.cif as worker resource workspace/structure.cif in the pinned "
-        "Python worker, and set the worker working directory to /workspace. Ask the solver to parse /workspace/structure.cif "
+        "Python worker, and set the worker working directory to /workspace. "
+        "Ask the solver to parse /workspace/structure.cif "
         "and give one integer. Use deposited residue and chain identifiers. Only use C-alpha atoms, selecting the "
         "highest occupancy and then the smallest alternate-location character on ties. Do not copy coordinates into "
         "the prompt or expose computed contacts. Include the tool pin and computation in the private worked reference. "
@@ -303,9 +343,7 @@ def main():
         screens = [(lexical, comparison)]
         eligible = source_screen_hashes(REFERENCES, screens)
         eligible_rows = screened_windows(rows, eligible)
-        render_proposals(
-            "pdbthink", structure_records(eligible_rows[: args.limit]), instruction, output=args.output
-        )
+        render_proposals("pdbthink", structure_records(eligible_rows[: args.limit]), instruction, output=args.output)
         if not args.render_only:
             seal_from_source_screens("pdbthink", args.output / "pdbthink", REFERENCES, screens)
         return

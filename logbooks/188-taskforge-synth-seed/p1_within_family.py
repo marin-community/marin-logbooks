@@ -80,7 +80,7 @@ def normalize_problem(entry: dict) -> dict:
         "family": family,
         "prompt": question,
         "answer": answer_key(reference or ""),
-        "template": evidence.get("template_key", ""),
+        "template": evidence.get("task_template_key", evidence.get("template_key", "")),
         "capability": capability,
     }
 

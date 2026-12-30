@@ -1,0 +1,44 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+from hashlib import sha256
+
+from p1_pdbthink_verified import queries, verified_task
+from p1_review_refresh import checked_structure_evidence
+from taskcompendium.models import verifyit_spec
+from taskforge.policy import GRADER_BASE_IMAGE
+from verifyit.candidate import grade_candidate
+
+
+def test_conformation_queries_distinguish_gained_and_lost_contacts() -> None:
+    a, b, c = ("A", 1), ("A", 5), ("A", 9)
+    variants = queries([{}, {}], "conformation-change", [{(a, b), (b, c)}, {(a, c)}])
+    assert {variant.name: variant.answer for variant in variants} == {
+        "gained-contacts": 1,
+        "lost-contacts": 2,
+        "changed-residues": 3,
+        "largest-degree-change": 2,
+    }
+
+
+def test_structural_writer_embeds_the_pinned_file_and_strict_numeric_answer() -> None:
+    cif = "data_fixture\n_entry.id fixture\n"
+    source = {
+        "capability_category": "contact-graph",
+        "cutoff_angstroms": 8.0,
+        "query": "How many aromatic contact pairs are present?",
+        "reference_value": "3",
+        "structure_sha256": sha256(cif.encode()).hexdigest(),
+        "structure_tool": "gemmi==0.7.5",
+        "source_revision": "fixture",
+        "seed_id": "example",
+        "solver_image": GRADER_BASE_IMAGE,
+        "oracle_positions": 20,
+        "oracle_contact_counts": [3],
+        "staged_files": {"seed/structure.cif": cif},
+    }
+    task, controls = verified_task("1", source)
+    assert checked_structure_evidence(task, source)["structure_sha256"] == source["structure_sha256"]
+    spec = verifyit_spec(task.grader)
+    assert [grade_candidate(spec, control.candidate.reply, {}).reward for control in controls] == [1.0, 0.0]
+    assert grade_candidate(spec, "4\n3", {}).reward == 0.0
