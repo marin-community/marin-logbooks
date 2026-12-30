@@ -242,3 +242,38 @@ def test_answer_line_labels_only_the_direct_final_box():
     assert changed["messages"] == [question, {"role": "assistant", "content": work + "\nAnswer: " + box}]
     assert direct["messages"][1]["content"] == work + "\n" + box
     assert with_final_cue(thinking, Arm.ANSWER_LINE) == with_final_cue(thinking, Arm.BOX_PERIOD)
+
+
+def test_quarter_thinking_keeps_control_selection_and_shuffle_in_each_quartile():
+    pool = [
+        Assessment(
+            i,
+            "usable",
+            {
+                "messages": [
+                    {"role": "user", "content": f"question {i}"},
+                    {"role": "assistant", "reasoning_content": f"{i} + 1", "content": rf"\boxed{{{i+1}}}"},
+                ]
+            },
+        )
+        for i in range(32)
+    ]
+
+    def select(assignment: ModeAssignment) -> list[dict]:
+        rng = random.Random(23)
+        rows = assign_modes(pool, 32, lambda text: list(text.encode()), rng, assignment)
+        rng.shuffle(rows)
+        return rows
+
+    control = select(ModeAssignment.BALANCED)
+    direct = select(ModeAssignment.DIRECT)
+    quarter = select(ModeAssignment.QUARTER)
+    counts = [0] * 4
+    for row, original, plain in zip(quarter, control, direct, strict=True):
+        if row["chat_template_kwargs"]["enable_thinking"]:
+            assert row == original
+            index = int(row["messages"][0]["content"].split()[-1])
+            counts[index // 8] += 1
+        else:
+            assert row == plain
+    assert counts == [2, 2, 2, 2]

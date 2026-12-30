@@ -1474,3 +1474,35 @@ Verify uploaded bytes under `answerline/$sha/`. Use Reno batch job `ih172-releas
 The Reno coordinator and all four trainer tasks succeeded. Iris recorded no preemptions or failures. Finelog recorded 17 finite losses in a single execution, from 0.753237 to 0.277426. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `322626f3cff2f16f0820f5b0fa3a3ad887fff2681d1a3280f50bf9ebf97bbb7c`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the 2e-6 punctuation control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. The control produced eight extra algebra openings, nine stray GSM8K closings and zero unclosed spans. Six stray closings followed an earlier box. Count replies with the new label immediately before a box in each group. Check marker counts and whether all 128 algebra responses still include reasoning with thinking enabled. Keep thinking disabled for GSM8K. Compare the same nine algebra questions that required more than 512 tokens each in the control (13,945 tokens combined) and report the remaining 119 separately. Require at least 244 correct replies, at most 40,700 generated tokens and 30,704 reasoning tokens, and no malformed replies before evaluating all 23 tasks. Use job name `ih172-release28-practice-answerline-e433717881`.
+
+### 2026-12-30 Labeling direct answers increased marker errors in both groups
+
+The first serving attempt failed to bind a port before any question was claimed. Iris restarted the worker in the same job. The coordinator verified both usage windows and succeeded. All 256 first replies matched their claims, request hashes, model identities and release prompt lengths. After excluding the one-token startup probe, no reply hit the cap or left reasoning open.
+
+| Group | Correct, release → label | Gained / lost | Generated tokens, release → label | Malformed with label |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 124 | 0 / 4 | 95,366 → 40,408 | 15 |
+| GSM8K | 116 → 117 | 4 / 3 | 26,736 → 12,997 | 21 |
+| Total | 244 → 241 | 4 / 7 | 122,102 → 53,405 | 36 |
+
+Generation shortened 2.29× overall and 2.34× on the 237 shared successes (106,582 → 45,541 tokens). Of those successes, 29 had malformed markers. Reasoning totals are unreliable. Reject this checkpoint for the full suite. It missed by three answers and 12,705 generated tokens.
+
+Against the punctuation control, five answers improved and seven regressed. On the same nine long algebra questions, generation rose from 13,945 to 14,082 tokens with one loss. On the other 119, generation rose from 20,631 to 26,326 with three gains and three losses. All 128 algebra replies contained reasoning. The number with a label before a box rose from one to 38. Replies with extra openings rose from eight to 15, with 18 extra openings after newlines.
+
+On GSM8K, 92 replies used the label before a box, up from zero. Stray closings rose from nine to 21. Fifteen followed an earlier box, up from six. The label also appeared in thinking mode and failed to separate the two formats.
+
+### 2026-12-30 Keep one thinking solution per four questions
+
+Direct-only training produced two stray GSM8K closings but left ten algebra replies open. The balanced punctuation control produced nine stray closings and zero open spans. Test whether retaining one thinking example in four preserves closure while reducing stray markers. Within each subject and question length quartile, retain the control's thinking target in every other pair ordered by solution length. Use the existing direct version for both questions in the intervening pairs.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=82ceac364b191df22bbbcc237af32f951b45a6fd09dd0f7bd6e2a0fc537e386e
+uv run --no-sync python -m "$module" prepare "$practice" "$quarterbox" --arm quarterbox
+echo "$sha  $quarterbox/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm quarterbox
+```
+
+All 544 questions matched the punctuation control in order. The 136 retained thinking targets and 272 original direct targets matched byte for byte. The remaining 136 matched the direct-only control. The longest example had 944 tokens and supervision covered 52,285 tokens. Lint, type checks, 50 tests and the dry run passed.
+
+Verify uploaded bytes under `quarterbox/$sha/`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Use `train "$sha" --arm quarterbox --run` as Reno batch job `ih172-release28-quarterbox-82ceac364b19`. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. Compare reasoning coverage, marker counts, open spans and the same nine long algebra questions against the punctuation control. Require complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task evaluation.

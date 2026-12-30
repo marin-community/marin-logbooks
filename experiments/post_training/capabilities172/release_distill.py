@@ -54,6 +54,7 @@ class Arm(StrEnum):
     SINGLE_MODE = "singlemode"
     SUBJECT_MODE = "subjectmode"
     DIRECT_ONLY = "directonly"
+    QUARTER_BOX = "quarterbox"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
     MATH_SPAN = "mathspan"
@@ -68,7 +69,7 @@ class Arm(StrEnum):
 
 
 BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN, Arm.ANSWER_LINE)
-MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY)
+MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY, Arm.QUARTER_BOX)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
 DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
 RATE_CONTROLS = {
@@ -371,6 +372,7 @@ def alternate_solutions(directory: Path, tok) -> Iterable[dict]:
 
 class ModeAssignment(StrEnum):
     BALANCED = "balanced"
+    QUARTER = "quarter"
     THINKING = "thinking"
     DIRECT = "direct"
 
@@ -386,6 +388,8 @@ def assign_modes(
     quota, remainder = divmod(count, release_direct.GROUPS)
     if remainder or quota % 2:
         raise ValueError("Each question length group needs an even number of solutions")
+    if assignment == ModeAssignment.QUARTER and quota % 4:
+        raise ValueError("Quarter thinking requires groups divisible by four")
     shortest: dict[str, tuple[int, int, tuple[dict, dict]]] = {}
     for item in candidates:
         if item.row is None:
@@ -415,10 +419,11 @@ def assign_modes(
             # Consume the same draws in each arm to preserve the final shuffle.
             first = rng.randrange(2)
             left, right = selected[index][2], selected[index + 1][2]
-            if assignment == ModeAssignment.BALANCED:
+            # Retain the control's thinking example in every other pair for the quarter mix.
+            if assignment == ModeAssignment.BALANCED or (assignment == ModeAssignment.QUARTER and index % 4 == 0):
                 rows.extend((left[first], right[1 - first]))
             else:
-                mode = {ModeAssignment.THINKING: 0, ModeAssignment.DIRECT: 1}[assignment]
+                mode = 0 if assignment == ModeAssignment.THINKING else 1
                 rows.extend((left[mode], right[mode]))
     return rows
 
@@ -435,6 +440,7 @@ def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[s
             Arm.SINGLE_MODE: ModeAssignment.BALANCED,
             Arm.SUBJECT_MODE: {"algebra": ModeAssignment.THINKING, "gsm": ModeAssignment.DIRECT}[family],
             Arm.DIRECT_ONLY: ModeAssignment.DIRECT,
+            Arm.QUARTER_BOX: ModeAssignment.QUARTER,
         }[arm]
         rows.extend(
             assign_modes(candidates, count, lambda text: tok.encode(text, add_special_tokens=False), rng, assignment)
@@ -446,6 +452,8 @@ def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[s
     if len(prompts) != len(rows) or any(release_worked.pattern(item["question"]) in patterns for item in held):
         raise ValueError("Duplicate question or held-out template in single-mode training")
     rng.shuffle(rows)
+    if arm == Arm.QUARTER_BOX:
+        rows = [with_final_cue(row, Arm.BOX_PERIOD) for row in rows]
     return rows, counts
 
 
