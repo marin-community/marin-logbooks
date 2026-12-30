@@ -11,15 +11,30 @@ from taskcompendium.models import FunctionDefinition, ProviderRequirement, State
 from rolloutengine.harness.shell import StateToolProvider, ToolCallResult, ToolContext
 
 from . import calendar_api, payments, support
-from .desk_api import ROUTES, ApiError, Store
+from .desk_api import ROUTES, ApiError, Body, Store
 
-INTERFACE = "desk/v1"
+INTERFACE = "desk/v2"
 SERVICES = {payments.__name__: "Stripe", support.__name__: "Zendesk", calendar_api.__name__: "Google Calendar"}
 
 
+class CreditContext(Body):
+    """Optional details that correctly describe a particular invoice credit."""
+
+    invoice: str
+    reason: payments.CreditReason
+    line: str
+
+
+class DeskSetup(Body):
+    records: Store
+    credit_context: CreditContext | None = None
+
+
 class DeskSession:
-    def __init__(self, state: Store):
-        self.state = state
+    def __init__(self, setup: DeskSetup):
+        self.state = setup.records
+        self.credit_context = setup.credit_context
+        self.previous_notes = len(self.state.credit_notes)
 
     def transact(self, name: str, arguments: dict[str, JsonValue]) -> dict:
         endpoint = ROUTES.get(name)
@@ -38,7 +53,19 @@ class DeskSession:
         return ToolCallResult(json.dumps(result))
 
     def snapshot(self) -> StateSubmission:
-        return StateSubmission(self.state.canonical())
+        # Only compare equivalent annotations on newly issued notes. Preserve the ledger as entered.
+        state = self.state.canonical()
+        context = self.credit_context
+        if context is not None:
+            for note in state["credit_notes"][self.previous_notes :]:
+                if note["invoice"] != context.invoice:
+                    continue
+                if note["reason"] == context.reason:
+                    note["reason"] = None
+                lines = note["lines"]["data"]
+                if lines == [{"invoice_line_item": context.line, "amount": note["amount"]}]:
+                    lines.clear()
+        return StateSubmission(state)
 
     async def close(self) -> None:
         for name in Store.model_fields:
@@ -50,4 +77,4 @@ class DeskProvider(StateToolProvider):
         return tuple(endpoint.definition for endpoint in ROUTES.values())
 
     async def open(self, context: ToolContext) -> DeskSession:
-        return DeskSession(Store.model_validate(context.requirement.initial_state).model_copy(deep=True))
+        return DeskSession(DeskSetup.model_validate(context.requirement.initial_state).model_copy(deep=True))

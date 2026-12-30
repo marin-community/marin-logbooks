@@ -28,7 +28,7 @@ Use both private releases to open the [Studio desk](http://127.0.0.1:8765/desk.h
 
 ```bash
 uv run python -m experiments.post_training.festival.browser \
-  --archive outputs/office/office-v1.zip --desk outputs/office/desk-v1.parquet
+  --archive outputs/office/office-v1.zip --desk outputs/office/desk-v1.1.parquet
 ```
 
 Choose a request, select a ticket, then switch among the three services. The API
@@ -62,14 +62,14 @@ To check the request shapes, save the official [Stripe OpenAPI JSON](https://raw
 as `stripe.json`, `zendesk.yaml` and `calendar.json` under `$SPEC_DIR`.
 The [checker](office/check_contracts.py) pins the reviewed file digests. Review
 upstream changes before updating a digest. To rebuild the release, extract the
-private `desk-validation.zip` at the repository root first. It contains the studio
+private `desk-validation-v1.1.zip` at the repository root first. It contains the studio
 fixtures, validator and expected outcomes. Keep it on the trusted host. The second
 command runs the reference and negative controls through the rollout engine.
 
 ```bash
 uv run python -m experiments.post_training.office.check_contracts "$SPEC_DIR"
 uv run python -m experiments.post_training.office.desk_checks \
-  outputs/office/desk-teacher.jsonl outputs/office/desk-v1.parquet
+  outputs/office/desk-teacher.jsonl outputs/office/desk-v1.1.parquet
 ```
 
 ## Office workflows

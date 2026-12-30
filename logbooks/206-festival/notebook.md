@@ -263,3 +263,16 @@ The browser replay used scripted edits. The pilot used no training or policy inf
 | desk-v1.parquet | `f7b4bc30a2c23218fdb82ccbaedd45364236ffde863482dacefbccfdb558e4e3` |
 | desk-teacher.jsonl | `cfad3b27e14909baf2206fb017fa7c7cc6a807992be4bc98777a7e6bd8f9031c` |
 | desk-validation.zip | `0da89c8fa2e2bb0ae04afa9cff551d6dd5b87b2905acb41fd7edc9446f9faaa2` |
+
+### Service desk grading correction
+
+Exact comparison rejected accurate optional details on a credit note. Desk v1.1 uses a private per-task context to compare equivalent annotations on newly issued notes. The service still returns the submitted fields. The task IDs, requests, tool schemas, initial records and financial targets match the original release.
+
+The CPU replay accepted 12/12 references and rejected 60/60 controls. A focused regression accepted four valid variations and rejected three incorrect ones. Chromium also accepted the reported variation. This check covers one workflow and gives no estimate of the overall grader error rate.
+
+The [reproduction instructions](../../experiments/post_training/README.md#studio-service-desk) use the original teacher file and two updated private artifacts. Readback matched both files.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| desk-v1.1.parquet | `6fc8d8688f8f6af4598ab105dd6a63ab4341bdac0eea508cdc1835d3fdf6dd75` |
+| desk-validation-v1.1.zip | `36bc646f2f425b8d21449c08dea740b2cbe0e31bc75fdbbfd9fcbd75325b9e74` |

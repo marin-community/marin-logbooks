@@ -33,7 +33,7 @@ from .panel import Observation, compare
 
 DEFAULT_ARCHIVE = Path("outputs/office/office-v1.zip")
 OFFICE_DIGEST = "61d26f6da993baa8ff6c4e8ead3f133b1f50263b68e6a24933c17ca987d3db51"
-DESK_DIGEST = "f7b4bc30a2c23218fdb82ccbaedd45364236ffde863482dacefbccfdb558e4e3"
+DESK_DIGEST = "6fc8d8688f8f6af4598ab105dd6a63ab4341bdac0eea508cdc1835d3fdf6dd75"
 WEB = Path(__file__).with_name("web")
 
 
