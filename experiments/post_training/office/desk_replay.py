@@ -79,14 +79,19 @@ def public_trace(row: dict) -> dict:
     return dict(calls=calls, passed=row["reward"] == 1, turns=len(row["turns"]), stop=row["stop"])
 
 
-async def verify(
-    tasks: dict[str, TaskSpec], report: dict, folder: Path, digest: str, original: dict[str, TaskSpec] | None = None
-):
+async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, digest: str, original_path: Path | None = None):
     """Freeze the entire population in two independent review orders."""
+    original = None
+    source_digest = digest
+    if original_path:
+        source_digest = sha256(original_path.read_bytes()).hexdigest()
+        if source_digest != ORIGINAL_DIGEST:
+            source_digest = desk_digest(original_path)
+        original = desk_catalog(original_path, source_digest)
     expected = dict(
         model=MODEL,
         revision=REVISION,
-        archive=ORIGINAL_DIGEST if original else digest,
+        archive=source_digest,
         sampling=SAMPLING,
         context=CONTEXT,
         completion=COMPLETION,
@@ -100,7 +105,7 @@ async def verify(
         source = original[task.id] if original else task
         frozen = await replay(source, row)
         observed = frozen["observations"]
-        if original and row["stop"] == "max_turns":
+        if source_digest == ORIGINAL_DIGEST and row["stop"] == "max_turns":
             # The v1.1 report retained only responses seen by the next model call.
             observed = observed[: len(observed) - len(row["turns"][-1]["calls"])]
         if dict(frozen, observations=observed) != row:
@@ -134,12 +139,11 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("report", type=Path)
     parser.add_argument("folder", type=Path)
-    parser.add_argument(
-        "--original", type=Path, help="Reproduce a frozen v1.1 run before rescoring on the current release"
-    )
+    parser.add_argument("--original", type=Path, help="Reproduce a frozen run before rescoring on the current release")
     args = parser.parse_args()
-    original = desk_catalog(args.original, ORIGINAL_DIGEST) if args.original else None
     digest = desk_digest(args.archive)
     asyncio.run(
-        verify(desk_catalog(args.archive, digest), json.loads(args.report.read_text()), args.folder, digest, original)
+        verify(
+            desk_catalog(args.archive, digest), json.loads(args.report.read_text()), args.folder, digest, args.original
+        )
     )

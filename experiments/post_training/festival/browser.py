@@ -35,6 +35,9 @@ DEFAULT_ARCHIVE = Path("outputs/office/office-v1.zip")
 OFFICE_DIGEST = "61d26f6da993baa8ff6c4e8ead3f133b1f50263b68e6a24933c17ca987d3db51"
 DESK_DIGEST = "4b2c8904f110e29d5dc87f058dab4e15eb339f2618eb1d77602422bb5e05368d"
 GUIDED_DIGEST = "c018a7340961b34a0a4120c4103e7835cbd13b7cea4c963fa28517d0675a0b24"
+REVIEWED_DIGEST = "bba1cc8d0b5648e294e63a31b28357da0dc33f93bec051a5403f37ff8139fcc9"
+REVIEWED_GUIDED_DIGEST = "a6d98572d21fb96a098d258b566c6a4d45064577db9cc4d9f7696733dc0bdf91"
+DESK_PAIRS = {DESK_DIGEST: GUIDED_DIGEST, REVIEWED_DIGEST: REVIEWED_GUIDED_DIGEST}
 WEB = Path(__file__).with_name("web")
 
 
@@ -176,7 +179,7 @@ def inspections(task: TaskSpec) -> list[Action]:
 
 def desk_digest(path: Path) -> str:
     digest = sha256(path.read_bytes()).hexdigest()
-    if digest not in (DESK_DIGEST, GUIDED_DIGEST):
+    if digest not in DESK_PAIRS and digest not in DESK_PAIRS.values():
         raise ValueError("Unexpected service desk release")
     return digest
 
@@ -396,12 +399,7 @@ def main():
             raise ValueError("Desk results do not match the release")
     if args.desk_control:
         control = json.loads(args.desk_control.read_text())
-        if (
-            not results
-            or digest != GUIDED_DIGEST
-            or control["archive"] != DESK_DIGEST
-            or set(control["results"]) != set(results)
-        ):
+        if not results or DESK_PAIRS.get(control["archive"]) != digest or set(control["results"]) != set(results):
             raise ValueError("A comparison needs matched guided and original results")
         for key, result in results.items():
             result["control"] = control["results"][key]

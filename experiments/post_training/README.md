@@ -28,7 +28,7 @@ Use both private releases to open the [Studio desk](http://127.0.0.1:8765/desk.h
 
 ```bash
 uv run python -m experiments.post_training.festival.browser \
-  --archive outputs/office/office-v1.zip --desk outputs/office/desk-v1.2.parquet
+  --archive outputs/office/office-v1.zip --desk outputs/office/desk-v1.3.parquet
 ```
 
 Choose a request, select a ticket, then switch among the three services. The API
@@ -62,14 +62,14 @@ To check the request shapes, save the official [Stripe OpenAPI JSON](https://raw
 as `stripe.json`, `zendesk.yaml` and `calendar.json` under `$SPEC_DIR`.
 The [checker](office/check_contracts.py) pins the reviewed file digests. Review
 upstream changes before updating a digest. To rebuild the release, extract the
-private `desk-validation-v1.2.zip` at the repository root first. It contains the studio
+private `desk-validation-v1.3.zip` at the repository root first. It contains the studio
 fixtures, validator and expected outcomes. Keep it on the trusted host. The second
 command runs the reference and negative controls through the rollout engine.
 
 ```bash
 uv run python -m experiments.post_training.office.check_contracts "$SPEC_DIR"
 uv run python -m experiments.post_training.office.desk_checks \
-  outputs/office/desk-teacher.jsonl outputs/office/desk-v1.2.parquet
+  outputs/office/desk-teacher.jsonl outputs/office/desk-v1.3.parquet
 ```
 
 ### Release Snowball on the desk
@@ -94,15 +94,57 @@ from edits in the interactive workspace.
 
 ```bash
 uv run python -m experiments.post_training.office.desk_replay \
-  outputs/office/desk-v1.2.parquet "$LOCAL_REPORT" outputs/office/review
+  outputs/office/desk-v1.3.parquet "$LOCAL_REPORT" outputs/office/review
 uv run python -m experiments.post_training.festival.browser \
-  --desk outputs/office/desk-v1.2.parquet --desk-results outputs/office/review-results.json
+  --desk outputs/office/desk-v1.3.parquet --desk-results outputs/office/review-results.json
 ```
 
 To rescore the frozen v1.1 report, append `--original outputs/office/desk-v1.1.parquet`
 to the replay command. The replay first reproduces the old verdicts and then
 checks that the new grade uses the same request, tool definitions, actions,
 responses and stop condition. The browser marks changed grades.
+
+### Compare API guidance
+
+Build the guided release on the trusted host with the private GLM selections.
+The [builder](office/desk_guidance.py) attaches one description to each operation
+and checks that the parameter schemas match. Copy the resulting file to
+`$PRIVATE_GUIDED` in the same private store as the control release. Run both
+on the same four-H100 batch worker with fresh private output paths.
+
+```bash
+uv run python -m experiments.post_training.office.desk_guidance \
+  outputs/office/desk-v1.3.parquet outputs/office/desk-api-glm.jsonl outputs/office/desk-guided-v1.3.parquet
+uv run python -m experiments.post_training.office.desk_eval \
+  --control "$PRIVATE_DESK" --control-output "$CONTROL_REPORT" \
+  --archive "$PRIVATE_GUIDED" --output "$GUIDED_REPORT"
+```
+
+Download both reports to the trusted host and replay them against their
+respective releases. Open the Snowball comparison under each request to see
+the two call histories. The explorer shows the same descriptions the guided
+model received. Exploring the records leaves the recorded attempts unchanged.
+
+```bash
+uv run python -m experiments.post_training.office.desk_replay \
+  outputs/office/desk-v1.3.parquet "$LOCAL_CONTROL" outputs/office/review-control
+uv run python -m experiments.post_training.office.desk_replay \
+  outputs/office/desk-guided-v1.3.parquet "$LOCAL_GUIDED" outputs/office/review-guided
+uv run python -m experiments.post_training.festival.browser \
+  --desk outputs/office/desk-guided-v1.3.parquet \
+  --desk-results outputs/office/review-guided-results.json \
+  --desk-control outputs/office/review-control-results.json
+```
+
+For a paired report collected with the earlier grader, append
+`--original outputs/office/desk-v1.2.parquet` to the control replay and
+`--original outputs/office/desk-guided.parquet` to the guided replay.
+Use fresh replay directories. The comparison keeps the original grades and
+marks any that changed. The revised grader can combine matching standalone
+refunds on the requested charge when only the total matters, accept a
+permitted reason on a line credit and ignore a change between spaced dot
+and bullet separators in the requested event title. It preserves the
+original receipts, notes and titles in the activity view.
 
 ## Office workflows
 

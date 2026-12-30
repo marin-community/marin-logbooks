@@ -278,7 +278,7 @@ function attempt(label, result) {
   return (
     `<summary>${label} · ${verdict(result)} · ${result.turns} turns · ${calls.length} calls</summary>
     <div class="dim">Recorded attempt · ${safe(result.stop)} · Independent of your changes</div>
-    ${result.original_passed !== result.passed ? "<p>Grade corrected after review. The recorded calls are unchanged.</p>" : ""}` +
+    ${result.original_passed !== result.passed ? `<p>Original grade · ${result.original_passed ? "Passed" : "Failed"}. Grade corrected after review. The recorded calls are unchanged.</p>` : ""}` +
     (calls.join("") || "<p>No tool calls.</p>")
   );
 }
@@ -302,6 +302,21 @@ async function start() {
   if (!tasks.length) {
     $("request").textContent = "Start the local browser with the private desk release.";
     return;
+  }
+  if (tasks.every((t) => t.result?.control)) {
+    const count = (select) => tasks.filter((t) => select(t.result)).length + "/" + tasks.length;
+    const totals = document.createElement("p");
+    totals.className = "dim";
+    totals.id = "paired-scores";
+    totals.textContent = `Snowball v0.25 across all requests · Schema only ${count((r) => r.control.passed)} · With API guidance ${count((r) => r.passed)}`;
+    if (
+      tasks.some(
+        ({ result: r }) => r.passed !== r.original_passed || r.control.passed !== r.control.original_passed,
+      )
+    ) {
+      totals.textContent += ` · Before grader review ${count((r) => r.control.original_passed)} and ${count((r) => r.original_passed)}`;
+    }
+    $("model-run").before(totals);
   }
   tasks.forEach((t, n) => $("goal").add(new Option(n + 1 + " · " + t.apps.replaceAll(",", " / "), t.id)));
   $("goal").onchange = () => {

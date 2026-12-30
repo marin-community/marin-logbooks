@@ -320,3 +320,32 @@ Reproduce with the [desk instructions](../../experiments/post_training/README.md
 2026-12-30 UTC. Pair the existing 12 desk requests under the v1.2 grader. Run the schema-only control first and then the same tasks with descriptions on one unchanged release v0.25 server. Use the prior greedy decoding and turn limits. Count both gains and losses. The small reused panel tests how documentation affects these workflows. It cannot establish transfer.
 
 GLM-4.7-Flash generated six alternatives per operation from the local schemas, handlers and constraints on two batch H100s. No requests, grades or prior trajectories went to the teacher. Select one complete generation per operation for accuracy against the local API. Preserve the 21 selections and raw generations privately. Guided archive SHA-256 `c018a7340961b34a0a4120c4103e7835cbd13b7cea4c963fa28517d0675a0b24`. Removing the descriptions reproduced all twelve original TaskSpecs. Across both arms all 24 CPU references succeeded and all 120 negative controls failed. The solver received only public messages and tool definitions.
+
+### Paired desk guidance results
+
+2026-12-30 UTC. Release Snowball v0.25 completed 8 of 12 workflows with GLM descriptions and 2 of 12 with schemas alone under the reviewed rules. The original grader undercounted three guided successes. The earlier independent schema-only run remained at 3/12 under the revised grader. The two schema-only runs succeeded on disjoint sets of workflows.
+
+| Grader | Schema only | With descriptions | Gains | Losses | Both passed | Both failed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Frozen v1.2 | 2/12 | 5/12 | 4 | 1 | 1 | 6 |
+| Reviewed v1.3 | 2/12 | 8/12 | 6 | 0 | 2 | 4 |
+
+**Run.** [Paired runner at launch](https://github.com/marin-community/marin-logbooks/tree/b68adf180b3becf3934ad710dc9ad236b8b9b83c/experiments/post_training/office) on four Reno batch H100s, one startup preemption, both arms on the same server. Greedy decoding, one attempt per request per arm, original revision and limits. Calls fell from 112 to 102 and rejections from 35 to 16. Completion tokens rose from 52,979 to 77,538. Four guided attempts hit a generation length limit. On replay, one guided failure reached the requested state before a later write undid the success. All 24 trajectories reproduced exactly on CPU. There was no training.
+
+**Grader audit.** Two independent runs of GPT-6 Codex reviewed all 22 distinct request and record pairs in different orders (seeds 206 and 207). The reviewers had fresh contexts, instructed isolation in a shared workspace, and no scores or arm labels. They agreed on all 22 with no ambiguous labels (κ = 1). Two pairs occurred in both arms. Sorted unique ID list SHA-256 `dcf092d176f48c85be564e5a8efb43bd03e7b7e2b4b2bc205bb29c34278587e3`.
+
+The frozen grader disagreed with consensus on 3/22 distinct pairs (3/24 attempts), all false negatives. The replacement agreed on all 22. The paired error reduction was 13.6 percentage points across unique pairs (95% bootstrap interval 0–27.3 points, 100,000 resamples, seed 206). The exact two-sided 95% upper bound for zero errors in 22 independent cases would be 15.4%. This is an in-sample audit. We designed the corrections from the reviewed cases, the two reviewers can share blind spots, and the requests repeat across runs. The case list was frozen locally before review and recorded here afterward.
+
+The changes allow matching standalone receipts to sum to the requested refund when count is unrestricted, a permitted optional reason on a line credit, and a typographic separator variation on a targeted event. Preserve every receipt and annotation in the actual records. Regression checks cover mismatched reasons, other charges, wrong totals, missing lines, changed titles and unrelated events. Replaying v1.3 reproduced the same before and after records and all observations. All 144 CPU reference and control checks passed, plus 362 regression tests with four deselected. [Reproduce and inspect the comparison](../../experiments/post_training/README.md#compare-api-guidance).
+
+**Interpretation.** Descriptions look useful on this small panel. The two schema-only runs differ even with greedy decoding. The fixed run order, reused requests and retrospective scoring changes limit inference. Freeze the guidance and grading contract before testing new workflows. Do not treat this as evidence of improved transfer from training.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Selected GLM descriptions | `fcf56e05bc93956806084bd99f1ad911c8d6c0f9be1dbcbbb2662decc516556c` |
+| Schema-only report | `9484b966feac9e845b9fc576be62d557e492361a52cfdf938e1e2c56ae5d1190` |
+| Guided report | `20ccbd074144d66274026457ff85f1eb9ee7f75cdbfb61630004a2035ff7ae08` |
+| desk-v1.3.parquet | `bba1cc8d0b5648e294e63a31b28357da0dc33f93bec051a5403f37ff8139fcc9` |
+| desk-guided-v1.3.parquet | `a6d98572d21fb96a098d258b566c6a4d45064577db9cc4d9f7696733dc0bdf91` |
+| desk-validation-v1.3.zip | `5fadfbe3174869c1c176a2c16d3b27b19dc595034f3abe380d4e3ebae15dd30e` |
+| desk-api-review.zip | `a3fe336e284e351ef45b9d8c59303145f663acce87da850e1f7454c3ef737186` |

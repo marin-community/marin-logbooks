@@ -13,7 +13,7 @@ import pyarrow.parquet as pq
 from rolloutengine.harness.office.desk import DeskProvider, DeskSetup
 from taskcompendium.models import TaskSpec
 
-from experiments.post_training.festival.browser import desk_catalog
+from experiments.post_training.festival.browser import desk_catalog, desk_digest
 
 from .language import MODEL, REVISION
 
@@ -38,7 +38,7 @@ def guided(task: TaskSpec, texts: dict[str, str]) -> TaskSpec:
     if setup.descriptions is not None:
         raise ValueError("Input already includes descriptions")
     setup.descriptions = texts
-    requirement = requirement.model_copy(update={"initial_state": setup.model_dump(mode="json")})
+    requirement = requirement.model_copy(update={"initial_state": setup.model_dump(mode="json", exclude_unset=True)})
     tools = DeskProvider().tools(requirement)
     if tuple(t.model_copy(update={"description": None}) for t in tools) != task.interaction_tools:
         raise ValueError("Desk tool schemas changed")
@@ -48,7 +48,7 @@ def guided(task: TaskSpec, texts: dict[str, str]) -> TaskSpec:
 
 def build(archive: Path, teacher: Path, output: Path):
     texts = descriptions(teacher)
-    tasks = [guided(t, texts).model_dump_json() for t in desk_catalog(archive).values()]
+    tasks = [guided(t, texts).model_dump_json() for t in desk_catalog(archive, desk_digest(archive)).values()]
     with output.open("xb") as stream:
         pq.write_table(pa.table({"task_spec": tasks}), stream, compression="zstd")
     print(len(tasks), "tasks", len(texts), "descriptions", sha256(output.read_bytes()).hexdigest())

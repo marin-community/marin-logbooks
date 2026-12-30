@@ -22,7 +22,7 @@ from taskcompendium.grading_result import Outcome
 from taskcompendium.identity import canonical_sha256
 from taskcompendium.models import TaskSpec
 
-from experiments.post_training.festival.browser import DESK_DIGEST, GUIDED_DIGEST, desk_catalog, desk_digest
+from experiments.post_training.festival.browser import DESK_PAIRS, desk_catalog, desk_digest
 from experiments.post_training.festival.corpus import engine, rollout
 
 MODEL = "open-athena/Marin-Snowball-67B-A2B-v0.25"
@@ -115,7 +115,7 @@ def main():
             path.write_bytes(archive.read_bytes())
             digest = desk_digest(path)
             runs.append((digest, list(desk_catalog(path, digest).values()), dest))
-    if args.control and [run[0] for run in runs] != [DESK_DIGEST, GUIDED_DIGEST]:
+    if args.control and DESK_PAIRS.get(runs[0][0]) != runs[1][0]:
         raise ValueError("Expected original control and guided treatment")
     config = ServedModelConfig(
         weights=MODEL, revision=REVISION, api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT

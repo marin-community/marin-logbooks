@@ -22,7 +22,7 @@ class CreditContext(Body):
 
     invoice: str
     reason: payments.CreditReason
-    line: str
+    line: str | None = None
 
 
 class DeskSetup(Body):
@@ -30,6 +30,8 @@ class DeskSetup(Body):
     credit_context: CreditContext | None = None
     optional_refund_reason: payments.RefundReason | None = None
     descriptions: dict[str, str] | None = None
+    aggregate_refunds_for: str | None = None
+    flexible_separator_event: str | None = None
 
 
 class DeskSession:
@@ -39,6 +41,10 @@ class DeskSession:
         self.previous_notes = len(self.state.credit_notes)
         self.optional_refund_reason = setup.optional_refund_reason
         self.previous_refunds = len(self.state.refunds)
+        self.aggregate_refunds_for = setup.aggregate_refunds_for
+        self.flexible_separator_event = setup.flexible_separator_event
+        if self.flexible_separator_event:
+            self.initial_summary = self.state.calendars["primary"][self.flexible_separator_event]["summary"]
 
     def transact(self, name: str, arguments: dict[str, JsonValue]) -> dict:
         endpoint = ROUTES.get(name)
@@ -57,8 +63,21 @@ class DeskSession:
         return ToolCallResult(json.dumps(result))
 
     def snapshot(self) -> StateSubmission:
-        # Normalize optional annotations only on new entries. Preserve the ledger as entered.
+        # Compare only the permitted equivalents on a copy. Keep all original receipts.
         state = self.state.canonical()
+        if event_id := self.flexible_separator_event:
+            event = state["calendars"]["primary"][event_id]
+            if event["summary"].replace(" • ", " · ") == self.initial_summary.replace(" • ", " · "):
+                event["summary"] = self.initial_summary
+        if charge := self.aggregate_refunds_for:
+            receipts = state["refunds"][self.previous_refunds :]
+            if len(receipts) > 1 and len(state["credit_notes"]) == self.previous_notes:
+                first = receipts[0]
+                if first["charge"] == charge and all(
+                    row == dict(first, id=row["id"], amount=row["amount"]) for row in receipts
+                ):
+                    first["amount"] = sum(row["amount"] for row in receipts)
+                    del state["refunds"][self.previous_refunds + 1 :]
         if self.optional_refund_reason is not None:
             for refund in state["refunds"][self.previous_refunds :]:
                 if refund["reason"] == self.optional_refund_reason:
@@ -71,7 +90,7 @@ class DeskSession:
                 if note["reason"] == context.reason:
                     note["reason"] = None
                 lines = note["lines"]["data"]
-                if lines == [{"invoice_line_item": context.line, "amount": note["amount"]}]:
+                if context.line and lines == [{"invoice_line_item": context.line, "amount": note["amount"]}]:
                     lines.clear()
         return StateSubmission(state)
 
