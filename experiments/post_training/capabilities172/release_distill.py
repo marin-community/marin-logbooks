@@ -62,6 +62,7 @@ class Arm(StrEnum):
     BOX_PERIOD = "boxperiod"
     MATH_SPAN = "mathspan"
     ANSWER_LINE = "answerline"
+    PLAIN_ANSWER = "plainanswer"
     BOX_MID = "boxmid"
     BOX_PEAK = "boxpeak"
     INLINE_BOX = "inlinebox"
@@ -71,7 +72,7 @@ class Arm(StrEnum):
     FRAMED = "framed"
 
 
-BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN, Arm.ANSWER_LINE)
+BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN, Arm.ANSWER_LINE, Arm.PLAIN_ANSWER)
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY, Arm.QUARTER_BOX)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
 EXCLUDED_MARKERS = {
@@ -166,10 +167,16 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
     """Set the transition from a screened derivation to the final answer in each mode."""
     question, reply = row["messages"]
     if not row["chat_template_kwargs"]["enable_thinking"]:
-        if arm != Arm.ANSWER_LINE:
+        if arm not in (Arm.ANSWER_LINE, Arm.PLAIN_ANSWER):
             return row
-        work, answer = reply["content"].rsplit("\n" + BOXED, 1)
-        return dict(row, messages=[question, dict(reply, content=work + "\nAnswer: " + BOXED + answer)])
+        work, suffix = reply["content"].rsplit("\n" + BOXED, 1)
+        answer = BOXED + suffix
+        if arm == Arm.PLAIN_ANSWER:
+            value = extract_boxed(answer)
+            if not value or answer != BOXED + value + "}":
+                raise ValueError("Expected one complete final box")
+            answer = value
+        return dict(row, messages=[question, dict(reply, content=work + "\nAnswer: " + answer)])
     if arm == Arm.INLINE_BOX:
         cue = " The answer is " + reply["content"] + "."
     elif arm == Arm.MATH_SPAN:
@@ -177,7 +184,7 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
         if not answer:
             raise ValueError("Missing screened answer")
         cue = "\n" + rf"\({answer}\)."
-    elif arm in (Arm.BOX_PERIOD, Arm.ANSWER_LINE):
+    elif arm in (Arm.BOX_PERIOD, Arm.ANSWER_LINE, Arm.PLAIN_ANSWER):
         cue = "\n" + reply["content"] + "."
     elif arm == Arm.INNER_BOX:
         cue = "\n" + reply["content"]

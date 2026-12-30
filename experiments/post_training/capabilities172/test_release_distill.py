@@ -235,7 +235,11 @@ def test_thinking_transition_preserves_the_final_box_and_direct_solution(arm: Ar
     assert with_final_cue(direct, arm)["messages"][1]["content"] == work + "\n" + box
 
 
-def test_answer_line_labels_only_the_direct_final_box():
+@pytest.mark.parametrize(
+    ("arm", "answer"),
+    [(Arm.ANSWER_LINE, r"\boxed{\frac{1}{6}}"), (Arm.PLAIN_ANSWER, r"\frac{1}{6}")],
+)
+def test_direct_answer_label_preserves_nested_braces_and_thinking_targets(arm: Arm, answer: str):
     question = {"role": "user", "content": "Half of a third?"}
     work = "1/2 * 1/3\n= 1/6"
     box = r"\boxed{\frac{1}{6}}"
@@ -243,10 +247,10 @@ def test_answer_line_labels_only_the_direct_final_box():
     pair = mode_pair({"messages": [question, reply]})
     assert pair is not None
     thinking, direct = pair
-    changed = with_final_cue(direct, Arm.ANSWER_LINE)
-    assert changed["messages"] == [question, {"role": "assistant", "content": work + "\nAnswer: " + box}]
+    changed = with_final_cue(direct, arm)
+    assert changed["messages"] == [question, {"role": "assistant", "content": work + "\nAnswer: " + answer}]
     assert direct["messages"][1]["content"] == work + "\n" + box
-    assert with_final_cue(thinking, Arm.ANSWER_LINE) == with_final_cue(thinking, Arm.BOX_PERIOD)
+    assert with_final_cue(thinking, arm) == with_final_cue(thinking, Arm.BOX_PERIOD)
 
 
 def test_quarter_thinking_keeps_control_selection_and_shuffle_in_each_quartile():
