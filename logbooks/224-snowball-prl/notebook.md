@@ -905,3 +905,31 @@ if teardown raises, while continuing to check the remaining submissions with
 the same sandbox and limits. Keep the original generated outputs. The second
 attempt at phase-two ORD training and sampling the first regression ablation
 checkpoint use [bd4fae8](https://github.com/marin-community/marin-logbooks/commit/bd4fae862cdfafce531b2b9010a8c575cf13d6fb).
+
+### 2026-12-30 10:06 UTC — The ORD imitation control also improves
+
+The untrained-teacher SFT model made 54 updates. On validation it scored 174/1,600
+exact and solved 60/200 reactions. On test it scored **429/4,000 (10.725%)**
+and solved **144/500 (28.8%)**, with 2,185,912 tokens, 482 forced closes and seven
+truncations. The expanded pattern matched 1,139 responses, including 1,116 with
+“reference product”. Giving flagged samples zero credit leaves 340/4,000 and 133/500.
+In the primary comparison phase-one PRL minus SFT was −0.75 points [−2.38, +0.93]
+at pass@1 and −0.80 [−4.60, +3.00] at pass@8. These results do not establish a
+benefit from training the teacher. The loss-control student, first plain privileged
+student and later checkpoint samples use [1fa710f](https://github.com/marin-community/marin-logbooks/commit/1fa710f7df825f765482b4ed062f796dd76c0d62).
+
+The repeated phase-two ORD teacher made an update within the first seven batches,
+despite starting from the same weights and seed as the failed launch. Treat it
+as a separate run. Fixed seeds do not guarantee identical generation here.
+
+The direct search policy averaged 11.76% training recall across steps 126–150
+and 4.45% over steps 151–174. The teacher averaged 73.52% over steps 51–75
+with access to the gold documents. These are training measurements. Keep both
+final 500-step evaluations and the PRL step-350 comparison. Add an exploratory
+comparison to account for deterioration late in training. For each student policy,
+run `select_search.py <full-training-log>` to choose the end of the 25-step block
+with the highest training recall, using the earlier checkpoint for ties. This
+compares 20 blocks of 800 trajectories per policy. Use no held-out scores for
+selection. Reuse already evaluated checkpoints. The evaluation command for all
+intermediate steps is now `search_train --stage checkpoint --source <run>/step-<n>`,
+including step 350 for matched rollouts. The selector correctly rejected a partial log.
