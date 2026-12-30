@@ -276,3 +276,9 @@ The [reproduction instructions](../../experiments/post_training/README.md#studio
 | --- | --- |
 | desk-v1.1.parquet | `6fc8d8688f8f6af4598ab105dd6a63ab4341bdac0eea508cdc1835d3fdf6dd75` |
 | desk-validation-v1.1.zip | `36bc646f2f425b8d21449c08dea740b2cbe0e31bc75fdbbfd9fcbd75325b9e74` |
+
+### Release Snowball evaluation design
+
+Use the [public v0.25 BF16 release](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.25/tree/2f41ab13f4180c9c96819c95b4fb222aa2d84e31) on four batch H100s. The earlier Festival Datakit SFT comparison used a different policy and corpus. Use all twelve desk v1.1 tasks in their original order. Score one greedy rollout per task, with the model's thinking template, native stop IDs, Grug reasoning parser, Hermes tools, 131,072 context tokens, 8,192 completion tokens per turn, 16 turns and 524,288 cumulative tokens including repeated prefixes.
+
+The [runner](../../experiments/post_training/office/desk_eval.py) passed 12 references and rejected all 60 controls in a CPU check of its attempt path. Save only private calls, observations, token counts, stops and verdicts. Replay calls on CPU and inspect final records against each request. A valid alternative rejected by exact comparison warrants a correction. A tool error alone does not imply a wrong final state. Report ambiguity separately and keep the initial score frozen.

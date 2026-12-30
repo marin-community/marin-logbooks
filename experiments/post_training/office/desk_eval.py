@@ -1,0 +1,129 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""One greedy attempt per private desk task with the public Snowball release."""
+
+import argparse
+import asyncio
+import json
+import logging
+from dataclasses import asdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from marin.inference.config import ServedModelConfig, VllmEngineConfig, VllmLauncherType, VllmSource
+from marin.inference.serve import local_inference
+from openai import AsyncOpenAI
+from rigging.filesystem.s3_compat import configure_coreweave_s3
+from rigging.filesystem.storage_path import StoragePath
+from rolloutengine.chat import ChatModel
+from rolloutengine.models import Model, TraceMode
+from taskcompendium.grading_result import Outcome
+from taskcompendium.identity import canonical_sha256
+from taskcompendium.models import TaskSpec
+
+from experiments.post_training.festival.browser import DESK_DIGEST, desk_catalog
+from experiments.post_training.festival.corpus import engine, rollout
+
+MODEL = "open-athena/Marin-Snowball-67B-A2B-v0.25"
+REVISION = "2f41ab13f4180c9c96819c95b4fb222aa2d84e31"
+CONTEXT = 131072
+COMPLETION = 8192
+SAMPLING = {
+    "temperature": 0,
+    "stop_token_ids": [128001, 128008, 128009],
+    "chat_template_kwargs": {"enable_thinking": True},
+}
+CHIPS = 4
+SERVER = VllmEngineConfig(
+    launcher=VllmLauncherType.CUDA,
+    source=VllmSource.MARIN_FORK,
+    max_num_seqs=32,
+    max_num_batched_tokens=7168,
+    extra_args=(
+        "--data-parallel-size",
+        str(CHIPS),
+        "--enable-expert-parallel",
+        "--reasoning-parser",
+        "grug",
+        "--enable-auto-tool-choice",
+        "--tool-call-parser",
+        "hermes",
+        "--generation-config",
+        "vllm",
+    ),
+)
+
+
+def episode(task: TaskSpec):
+    spec = rollout(task, TraceMode.MESSAGES)
+    # Charge repeated prefixes separately from the context window for one model call.
+    limits = spec.limits.model_copy(update=dict(max_total_tokens=524288, model_turn_timeout=480, attempt_timeout=1800))
+    return spec.model_copy(update=dict(limits=limits))
+
+
+async def attempt(task: TaskSpec, policy: Model) -> dict:
+    """Retain replayable actions, token usage and observations without reasoning text."""
+    result = await engine().run_task(episode(task), policy)
+    if result.rollout.failure or result.grade.status != Outcome.GRADED or result.grade.reward is None:
+        raise RuntimeError((task.id, result.rollout.stop_reason, result.grade.status, result.rollout.failure))
+    (conversation,) = result.rollout.conversations
+    turns = []
+    for step in conversation.steps:
+        turn = step.turn
+        assert turn.usage is not None
+        turns.append(dict(calls=turn.message.get("tool_calls", []), stop=turn.stop_reason, usage=asdict(turn.usage)))
+    observations = [msg for msg in conversation.messages if msg["role"] == "tool"]
+    return dict(
+        id=task.id,
+        digest=canonical_sha256(task.model_dump(mode="json")),
+        reward=result.grade.reward,
+        stop=result.rollout.stop_reason,
+        turns=turns,
+        observations=observations,
+    )
+
+
+async def evaluate(tasks: list[TaskSpec], base_url: str, model: str):
+    async with AsyncOpenAI(base_url=base_url, api_key="local", max_retries=0) as client:
+        policy = ChatModel(client, model, COMPLETION, SAMPLING, CONTEXT)
+        async with asyncio.TaskGroup() as batch:
+            runs = [batch.create_task(attempt(task, policy)) for task in tasks]
+        return [run.result() for run in runs]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=StoragePath, required=True)
+    parser.add_argument("--output", type=StoragePath, required=True)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
+    configure_coreweave_s3()
+    if args.output.exists():
+        raise FileExistsError(args.output)
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "tasks.parquet"
+        path.write_bytes(args.archive.read_bytes())
+        tasks = list(desk_catalog(path).values())
+    config = ServedModelConfig(
+        weights=MODEL, revision=REVISION, api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT
+    )
+    with local_inference(config, SERVER, num_chips=CHIPS) as session:
+        endpoint = session.model.endpoint
+        rows = asyncio.run(evaluate(tasks, endpoint.base_url, endpoint.model))
+        report = dict(
+            model=MODEL,
+            revision=REVISION,
+            archive=DESK_DIGEST,
+            sampling=SAMPLING,
+            context=CONTEXT,
+            completion=COMPLETION,
+            limits=episode(tasks[0]).limits.model_dump(),
+            rows=rows,
+        )
+        args.output.write_text(json.dumps(report, sort_keys=True))
+        logging.info("Saved %d graded attempts", len(rows))
+
+
+if __name__ == "__main__":
+    main()
