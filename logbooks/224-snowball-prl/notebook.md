@@ -239,3 +239,24 @@ Keep the teacher's four-hash answer delimiter from Table 6 and render the genera
 as a box for the student. Regrade that box before imitation. Use the regression schedule
 as a starting point since Appendix C does not give the hard-math optimizer schedule.
 Use temperature 0.9 for policy updates and 0.6 for demonstration sampling and evaluation.
+
+### 2026-12-30 05:56 UTC — ORD reaction split
+
+The public [ether0 benchmark](https://huggingface.co/datasets/futurehouse/ether0-benchmark)
+contains too few reaction problems to recreate Appendix B. Reconstruct the prediction task
+from the first shard of this [ORD mirror](https://huggingface.co/datasets/smitathkr1/ord-reactions/tree/108a359d1efaa800991062ea83a44c76b1d7c367).
+This is a new split. The available input list combines reactants, reagents and solvents.
+Restrict to one recorded product and at least two distinct inputs. Remove atom maps and
+deduplicate by canonical input set and nonempty Bemis–Murcko product scaffold.
+RDKit 2025.09.6 accepted all 1,200 isomeric reference products on round trip.
+SHA-256 digests of newline-joined reaction IDs in order are below.
+
+| Split | Count | Digest |
+| --- | ---: | --- |
+| Train | 500 | `8964277c8d55f9484b3197e06cac9b34581154ecc1c5b0abb363e08fc737a39a` |
+| Validation | 200 | `3cda7def39da93ecf64d5123c9ae22d98e75b28e4121cf4b6bf7e52d7724e49a` |
+| Test | 500 | `622db5e0fd967e5d0939b10a010a477e502a4a62862c59cbe8552aaf98e68c58` |
+
+Use eight samples per problem, temperature 0.9, top-p 0.95, 2,048 private tokens
+and an 8,192-token limit. Require exactly one answer with matching isomeric SMILES.
+Report total hits divided by attempts and questions with any hit divided by questions.
