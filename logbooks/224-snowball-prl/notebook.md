@@ -933,3 +933,39 @@ compares 20 blocks of 800 trajectories per policy. Use no held-out scores for
 selection. Reuse already evaluated checkpoints. The evaluation command for all
 intermediate steps is now `search_train --stage checkpoint --source <run>/step-<n>`,
 including step 350 for matched rollouts. The selector correctly rejected a partial log.
+
+### 2026-12-30 10:11 UTC — PRL transferred better to LiveCodeBench than APPS
+
+All five code policies have 25 verified batches of 64 attempts apiece. The
+step-10 grader retried four times. With [1fa710f](https://github.com/marin-community/marin-logbooks/commit/1fa710f7df825f765482b4ed062f796dd76c0d62),
+the second and third retries each persisted one deadline failure in batch one
+before a teardown timeout. The fourth resumed from these records and finished
+with the original submissions, hidden cases and grading limits.
+
+| Policy | APPS pass@8 | LiveCodeBench pass@8 | APPS attempts passed | Live attempts passed |
+| --- | ---: | ---: | ---: | ---: |
+| Base | 5% | 21% | 6 | 81 |
+| Direct | 19% | 12% | 86 | 43 |
+| Untrained teacher, SFT | 36% | 21% | 67 | 75 |
+| PRL step 10 | 23% | 29% | 34 | 95 |
+| PRL step 25 | 18% | 29% | 22 | 86 |
+
+| PRL checkpoint minus comparison | APPS points [95% interval] | LiveCodeBench points [95% interval] |
+| --- | ---: | ---: |
+| Step 10 minus base | +18 [9, 28] | +8 [1, 15] |
+| Step 25 minus base | +13 [4, 22] | +8 [0, 16] |
+| Step 10 minus direct | +4 [−5, 13] | +17 [9, 25] |
+| Step 25 minus direct | −1 [−10, 8] | +17 [10, 25] |
+| Step 10 minus SFT | −13 [−23, −3] | +8 [1, 16] |
+| Step 25 minus SFT | −18 [−28, −8] | +8 [2, 15] |
+
+Each benchmark has 100 problems and 800 attempts per model. Direct RL produced
+more passing APPS submissions than SFT but solved fewer distinct problems.
+The step-10 and direct students sampled 7,100,280 and 5,086,273 evaluation tokens,
+with 472 and 49 truncations, 1,455 and 1,592 forced closes, and 18 and 14 reference
+matches respectively. Use [61b798b](https://github.com/marin-community/marin-logbooks/commit/61b798bb10f12da0c8dffe699b901c8687b24346)
+for the final paired comparisons. Both PRL students outperformed direct RL on the
+out-of-domain code benchmark. The broad claim of superiority over all controls
+on both benchmarks in [Table 3](https://oasys-lab.org/papers/pedagogical-rl.pdf#page=9)
+did not transfer to this Snowball run. No adjustment for multiple comparisons
+was applied. The intervals describe held-out problem variation for one training seed.
