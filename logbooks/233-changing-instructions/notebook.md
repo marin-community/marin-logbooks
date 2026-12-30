@@ -92,3 +92,50 @@ uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a
 
 Use a fresh suffix for a new deployment and create the local output directory with restricted
 permissions. Replace collect with report to recheck the recorded requests offline.
+
+### 2026-12-30 23:07 UTC — Check complete file contents
+
+[The configuration panel](https://github.com/marin-community/marin-logbooks/commit/bb03d5435d9c6f7a1c5bc135014c96b737c3163a)
+tests a second domain on fixed histories. Each TOML file needs two uncontested edits and a
+third decision controlled by a lock, revocation, quotation or delegation. The main check requires
+the complete file, with one optional final newline. Parse TOML separately to diagnose formatting
+losses. On all 512 prompts the opposite file failed the target check and retained the other
+settings. Both hand-worked tests passed. This panel evaluates returned file text. Live tool use
+and verification still require an independent agent evaluation.
+
+```bash
+mod=experiments.post_training.instructions233.edits
+uv run --no-sync python -m "$mod" snowball ih233-pilot-a scratch/233/pilot-a-edits.jsonl --mode collect
+uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a-edits.jsonl --mode collect
+```
+
+### 2026-12-30 23:11 UTC — Match the supervision across two training arms
+
+Does exposure to opposing decisions transfer when both training arms produce the same answers?
+[The event study](https://github.com/marin-community/marin-logbooks/commit/142f9a5631c14d71e4ff3246962d44b82b50c785)
+changes the room of an event while the customer independently revises the day and capacity.
+Direct states the effective room. Contrast requires resolving a restriction, quotation, reversal,
+condition or committee role. One sixth of each arm shares ordinary cases. Both arms use four
+output styles, the same ordering and the same assistant targets. These are programmatically
+generated examples in a single domain. The first comparison is exploratory.
+
+The repository template omits the reasoning header by default. Set thinking explicitly and
+check every training prefix against the actual release prompt. The local tokenizer audit gave
+1,536 distinct conversations and identical sequences of 85,004 supervised tokens per arm.
+Direct used 331,756 total tokens with a maximum length of 246. Contrast used 342,155 with a
+maximum of 256. Both pad to 512. This checks the source rows before the training loader.
+
+```bash
+d=experiments/post_training/instructions233
+uv run --no-sync python -m experiments.post_training.instructions233.audit
+bash "$d/train.sh" direct cw-us-east-02a preview
+bash "$d/train.sh" contrast cw-us-west-01a preview
+bash "$d/train.sh" contrast cw-us-west-01a submit
+```
+
+Both previews resolved the same pinned release and separate data and checkpoint steps.
+Iris accepted the contrast coordinator as `/dlwh/ih233-events-contrast-20261230-1` at 23:11 UTC.
+The recipe requests four eight-H100 nodes at batch priority, 24 updates with batch size 64,
+a peak learning rate of 0.000001 and no periodic saves. Use the final checkpoint and export.
+Defer the control submission until the shared weight mirror is available. At 23:12 UTC the
+two release endpoints were still waiting for admission. No model results are available yet.
