@@ -369,6 +369,22 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - **`livecodebench` (`1,055/1,055` FULL, formally sealed):** **MASSIVE STAT. SIG. GAIN `82.37% → 87.39%` (`+5.02 pp [+2.94, +7.11]`, `89W/36L`, `p < 1e-5`)** — completely reverses the `−3.75 pp` easy-head `limit=80` flag! `#115` loops cut `3.0×` (`10.0% → 3.4%`), length stops cut `2.1×` (`12.1% → 5.7%`), tokens **`−26.4%`** (`27.85M → 20.49M`), `0` empty finals, `0` `#110` artifacts.
   - **`swebench-pro-hard` (`51/51`, finalized):** **`31.37% → 41.18%` (`+9.80 pp [−1.96, +21.57]`, `7W/2L`, `p=0.18`, `0` clean wrong losses)**, length stops `56.9% → 45.1%`, tokens `−27.9%`.
   - Next closest remaining 7/23 MXFP8 cells: `longbench-v2` `434/503` (86.3%), `ot-tblite` `259/300` (86.3%), `imo-answerbench` `1,208/1,596` (75.7%), `tb2` `106/267` (39.7%), `supergpqa-2500` `755/2,500` (30.2%), `genomeqa` `1,345/5,200` (25.9%), `swebench-science` `27/118` (22.9%).
+- **Early Full-Policy `Arm H3-orth` Safety & Regression Diagnostic (`/benfeuer/loopregress-h3orth-23fam-diag3`, `cw-us-east-08a`, `succeeded`, **IN-PROGRESS** across `11/23` active families, `n=2,069` paired vs. canonical BF16 `marin-2026-12-10`):**
+  - Output: `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/h3orth_23fam_diag3.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fh3orth_23fam_diag3.json)), summary `evidence/h3orth_23fam_diag3.json`. Added `source_row|trial_num` fallback pairing in `audit_h3_orth_23fam.py` to handle Zephyr corpus-hash changes between December `02a` baselines and newly built `08a` corpora.
+  - **ZERO regressions across all `11/11` active full-policy families (`10` positive, `1` exact tie, `265W/143L`, `net +122`):**
+    - `genomeqa` (`164/4,693`): **`18.29% → 48.17%` (`+29.88 pp [+21.95, +37.80]`, `54W/5L`, `p<1e-10`)**, `#115` `73.2% → 31.7%`, tok `−52.6%`.
+    - `imo-proofbench` (`126/240`): **`69.50% → 81.41%` (`+11.91 pp [+5.30, +19.47]`, `18W/2L`, `p=0.0004`)**, `#115` `13.5% → 0.8%`, len `17.5% → 2.4%`, tok `−25.1%`.
+    - `gpqa-diamond` (`220/594`): **`80.00% → 89.09%` (`+9.09 pp [+4.11, +14.49]`, `27W/7L`, `p=0.0008`)**, `#115` `14.1% → 0.9%`, len `14.1% → 0.5%`, tok **`−61.3%`**.
+    - `imo-answerbench` (`115/1,596`): `73.04% → 80.87%` (`+7.83 pp`, `17W/8L`), `#115` `12.2% → 0.9%`, tok `−14.1%`.
+    - `tb2` (`83/267` agent): `25.93% → 32.10%` (`+6.17 pp`, `9W/4L`) vs BF16 (`tto 61.7% → 61.7%`, tok `−12.6%`).
+    - `ds-1000` (`200/200` sealed): `59.00% → 64.00%` (`+5.00 pp`, `21W/11L`, `tto 16.5% → 6.5%`).
+    - `arc-agi-2` (`120/334`): `5.24% → 8.18%` (`+2.94 pp`, `7W/3L`), `#115` `66.7% → 23.3%`, tok `−30.8%`.
+    - `pdbthink` (`165/264`): `53.42% → 56.16%` (`+2.74 pp`, `23W/18L`), `#115` `20.6% → 3.0%`, tok `−22.7%`, **`0` format near-misses**.
+    - `ot-tblite` (`96/300` agent): `48.98% → 51.29%` (`+2.31 pp`, `12W/10L`) vs BF16 (`tto 47.9% → 54.2%`).
+    - `simpleqa-verified` (`448/1,000`): `17.19% → 17.63%` (`+0.45 pp`, `26W/24L`, `0` empty finals; watch: tok `+32.2%`).
+    - `facts-grounding-v2` (`334/856`): `41.02% → 41.02%` (`+0.00 pp`, `51W/51L`), `#115` `6.3% → 0.9%`, tok `−19.2%`.
+  - **Rank-9 exit-subspace orthogonalization holds at full-policy scale:** True premature `<|eot_id|>` empty finals (excluding len stops and turn timeouts) are **`21/2,069 = 1.01%`** (vs `0.19%` on unmodified SFT2 BF16, `5.56%` on `H3_base`, `13.9%` on `F1 v2b`), with **only `1` empty-final baseline-pass loss across all `2,069` paired trials (`0.05%`)** and **`0` `#110` artifacts**.
+
 
 
 

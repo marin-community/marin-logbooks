@@ -93,6 +93,7 @@ def _unpack_base_item(ik: str, vals: list[Any], fam: str) -> dict[str, Any]:
         "empty_final_content": bool(vals[11]),
         "prompt_tokens": 0,
         "prompt_text": "",
+        "final_text": "",
     }
 
 
@@ -105,9 +106,32 @@ def _pair_vs_baseline(
 ) -> dict[str, Any]:
     b_items_raw = b_meta["items"]
     e_items = e_run["items"]
-    keys = sorted(set(b_items_raw) & set(e_items))
-    if not keys:
-        return {"n_paired": 0}
+    exact_keys = sorted(set(b_items_raw) & set(e_items))
+    key_mode = "exact"
+    pair_list: list[tuple[str, str, str]] = [(k, k, k) for k in exact_keys]
+
+    # When Zephyr rebuilds an evaluation corpus, the leading `dataset` hash in
+    # `dataset|source_row|trial_num` can change even though `source_row|trial_num` is identical.
+    min_side = min(len(b_items_raw), len(e_items))
+    if min_side > 0 and len(exact_keys) < 0.5 * min_side:
+        b_by_suf: dict[str, list[str]] = defaultdict(list)
+        e_by_suf: dict[str, list[str]] = defaultdict(list)
+        for k in b_items_raw:
+            suf = k.split("|", 1)[1] if "|" in k else k
+            b_by_suf[suf].append(k)
+        for k in e_items:
+            suf = k.split("|", 1)[1] if "|" in k else k
+            e_by_suf[suf].append(k)
+        suf_pairs: list[tuple[str, str, str]] = []
+        for suf in sorted(set(b_by_suf) & set(e_by_suf)):
+            if len(b_by_suf[suf]) == 1 and len(e_by_suf[suf]) == 1:
+                suf_pairs.append((suf, b_by_suf[suf][0], e_by_suf[suf][0]))
+        if len(suf_pairs) > len(pair_list):
+            pair_list = suf_pairs
+            key_mode = "source_row_trial_fallback"
+
+    if not pair_list:
+        return {"n_paired": 0, "key_mode": key_mode}
 
     clusters_p: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
     wins = losses = both_pass = both_fail = 0
@@ -120,9 +144,9 @@ def _pair_vs_baseline(
     near_misses = Counter()
     loss_examples: list[dict[str, Any]] = []
 
-    for k in keys:
-        r0 = _unpack_base_item(k, b_items_raw[k], fam)
-        re_row = e_items[k]
+    for disp_k, bk, ek in pair_list:
+        r0 = _unpack_base_item(bk, b_items_raw[bk], fam)
+        re_row = e_items[ek]
         ck = r0["cluster_key"]
         w = r0["weight"]
         clusters_p[ck][0] += r0["score"] * w
@@ -175,7 +199,7 @@ def _pair_vs_baseline(
             if len(loss_examples) < max_examples:
                 loss_examples.append(
                     {
-                        "item_key": k,
+                        "item_key": disp_k,
                         "cat": cat,
                         "near_miss": nm,
                         "base_tok": r0["n_tokens"],
@@ -188,13 +212,14 @@ def _pair_vs_baseline(
                 )
 
     boot = _paired_cluster_bootstrap([(v[0], v[1], v[2]) for v in clusters_p.values()])
-    n_p = max(1, len(keys))
+    n_p = max(1, len(pair_list))
     return {
+        "key_mode": key_mode,
         "base_run_dir": b_meta["run_dir"],
         "base_coverage": f"{b_meta['n_scored']}/{b_meta['n_total']}",
         "base_recorded_score": b_meta["primary_score_recorded"],
         "edit_recorded_score": e_run["primary_score_recorded"],
-        "n_paired": len(keys),
+        "n_paired": len(pair_list),
         "n_clusters": len(clusters_p),
         "paired_boot": boot,
         "is_regression": boot["delta"] < 0.0,

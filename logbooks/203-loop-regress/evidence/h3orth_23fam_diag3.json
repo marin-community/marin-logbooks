@@ -1,0 +1,3554 @@
+{
+  "elapsed_sec": 59.34,
+  "n_audited": 11,
+  "n_in_progress": 0,
+  "n_pending": 12,
+  "in_progress": {},
+  "pending": [
+    "physics-verified",
+    "frontierscience-olympiad",
+    "frontierscience-research",
+    "ifbench",
+    "livecodebench",
+    "mrcr",
+    "longbench-v2",
+    "multichallenge",
+    "supergpqa-2500",
+    "swebench-multilingual",
+    "swebench-pro-hard",
+    "swebench-science"
+  ],
+  "families": {
+    "gpqa-diamond": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-gpqa-diamond",
+      "edit_status": "in_progress",
+      "edit_coverage": "220/225",
+      "n_expected": 594,
+      "primary_metric": "accuracy",
+      "edit_recorded_score": 0.89091,
+      "vs_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-gpqa-diamond-ad982772e82d9b3e1e6ee0ba9f741397-261fe732011b-a1",
+        "base_coverage": "594/594",
+        "base_recorded_score": 0.72727,
+        "edit_recorded_score": 0.89091,
+        "n_paired": 220,
+        "n_clusters": 78,
+        "paired_boot": {
+          "base": 0.8,
+          "edit": 0.89091,
+          "delta": 0.09091,
+          "ci_lo": 0.0411,
+          "ci_hi": 0.14486
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 169,
+          "both_fail": 17,
+          "wins": 27,
+          "losses": 7,
+          "net": 20,
+          "mcnemar_p": 0.00082
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.14091,
+          "edit_cheap_115": 0.00909,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.01364,
+          "base_length_stop": 0.14091,
+          "edit_length_stop": 0.00455,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 189,
+            "length": 31
+          },
+          "edit_stop_reasons": {
+            "stop": 219,
+            "length": 1
+          }
+        },
+        "tokens": {
+          "base_total": 5130278,
+          "edit_total": 1985282,
+          "delta_pct": -61.3
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 2
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 5,
+          "edited_early_stop_or_short": 1,
+          "edited_length_stop_truncation": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "gpqa_diamond.csv:12|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 30558,
+            "edit_tok": 50923,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:13|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2928,
+            "edit_tok": 6540,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:18|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 9487,
+            "edit_tok": 8543,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:45|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 16177,
+            "edit_tok": 35810,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:53|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 15114,
+            "edit_tok": 11252,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:53|2",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 25130,
+            "edit_tok": 8932,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:7|1",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 10986,
+            "edit_tok": 130537,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-gpqa-diamond-872499e7f1c74598771473f46be9ae31-0b1608ff3a59-a1",
+        "base_coverage": "594/594",
+        "base_recorded_score": 0.74747,
+        "edit_recorded_score": 0.89091,
+        "n_paired": 220,
+        "n_clusters": 78,
+        "paired_boot": {
+          "base": 0.79545,
+          "edit": 0.89091,
+          "delta": 0.09545,
+          "ci_lo": 0.04716,
+          "ci_hi": 0.14815
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 168,
+          "both_fail": 17,
+          "wins": 28,
+          "losses": 7,
+          "net": 21,
+          "mcnemar_p": 0.00051
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.15455,
+          "edit_cheap_115": 0.00909,
+          "base_jais_4copy": 0.01364,
+          "edit_jais_4copy": 0.01364,
+          "base_length_stop": 0.15909,
+          "edit_length_stop": 0.00455,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 185,
+            "length": 35
+          },
+          "edit_stop_reasons": {
+            "stop": 219,
+            "length": 1
+          }
+        },
+        "tokens": {
+          "base_total": 5455428,
+          "edit_total": 1985282,
+          "delta_pct": -63.61
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 2
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 5,
+          "edited_early_stop_or_short": 1,
+          "edited_length_stop_truncation": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "gpqa_diamond.csv:13|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4104,
+            "edit_tok": 6540,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:15|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 16463,
+            "edit_tok": 37085,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:18|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 11249,
+            "edit_tok": 8543,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:45|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 8505,
+            "edit_tok": 35810,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:53|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 15815,
+            "edit_tok": 8932,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:75|1",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 7817,
+            "edit_tok": 3871,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "gpqa_diamond.csv:7|1",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 5360,
+            "edit_tok": 130537,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          }
+        ]
+      }
+    },
+    "arc-agi-2": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-arc-agi-2",
+      "edit_status": "in_progress",
+      "edit_coverage": "120/120",
+      "n_expected": 334,
+      "primary_metric": "accuracy",
+      "edit_recorded_score": 0.13964,
+      "vs_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-arc-agi-2-81f9c59155f3688051933d2b5a00b4bd-fb309f94f982-a1",
+        "base_coverage": "334/334",
+        "base_recorded_score": 0.04722,
+        "edit_recorded_score": 0.13964,
+        "n_paired": 120,
+        "n_clusters": 64,
+        "paired_boot": {
+          "base": 0.05241,
+          "edit": 0.08176,
+          "delta": 0.02935,
+          "ci_lo": -0.02141,
+          "ci_hi": 0.08054
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 3,
+          "both_fail": 107,
+          "wins": 7,
+          "losses": 3,
+          "net": 4,
+          "mcnemar_p": 0.34375
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.66667,
+          "edit_cheap_115": 0.23333,
+          "base_jais_4copy": 0.88333,
+          "edit_jais_4copy": 0.925,
+          "base_length_stop": 0.68333,
+          "edit_length_stop": 0.225,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "length": 82,
+            "stop": 38
+          },
+          "edit_stop_reasons": {
+            "stop": 93,
+            "length": 27
+          }
+        },
+        "tokens": {
+          "base_total": 11985779,
+          "edit_total": 8291383,
+          "delta_pct": -30.82
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 2
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 3
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "arc-agi-2.tar.gz:10|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 25296,
+            "edit_tok": 37150,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "arc-agi-2.tar.gz:14|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 15965,
+            "edit_tok": 40042,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "arc-agi-2.tar.gz:63|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 64579,
+            "edit_tok": 51288,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-arc-agi-2-dc67f0bb54a1d2cd5db90dac75d4e0e9-0b1608ff3a59-a1",
+        "base_coverage": "334/334",
+        "base_recorded_score": 0.03889,
+        "edit_recorded_score": 0.13964,
+        "n_paired": 120,
+        "n_clusters": 64,
+        "paired_boot": {
+          "base": 0.0587,
+          "edit": 0.08176,
+          "delta": 0.02306,
+          "ci_lo": -0.03516,
+          "ci_hi": 0.08102
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 3,
+          "both_fail": 107,
+          "wins": 7,
+          "losses": 3,
+          "net": 4,
+          "mcnemar_p": 0.34375
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.75833,
+          "edit_cheap_115": 0.23333,
+          "base_jais_4copy": 0.84167,
+          "edit_jais_4copy": 0.925,
+          "base_length_stop": 0.70833,
+          "edit_length_stop": 0.225,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "length": 85,
+            "stop": 35
+          },
+          "edit_stop_reasons": {
+            "stop": 93,
+            "length": 27
+          }
+        },
+        "tokens": {
+          "base_total": 12357300,
+          "edit_total": 8291383,
+          "delta_pct": -32.9
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 2
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 3
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "arc-agi-2.tar.gz:10|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 29931,
+            "edit_tok": 37150,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "arc-agi-2.tar.gz:14|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 35455,
+            "edit_tok": 40042,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "arc-agi-2.tar.gz:51|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 48406,
+            "edit_tok": 33074,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "simpleqa-verified": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-a2-simpleqa-verified",
+      "edit_status": "in_progress",
+      "edit_coverage": "448/448",
+      "n_expected": 1000,
+      "primary_metric": "accuracy",
+      "edit_recorded_score": 0.17634,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-simpleqa-verified-44872a5d952ac8d10aa7885513429fa2-261fe732011b-a1",
+        "base_coverage": "1000/1000",
+        "base_recorded_score": 0.166,
+        "edit_recorded_score": 0.17634,
+        "n_paired": 448,
+        "n_clusters": 448,
+        "paired_boot": {
+          "base": 0.17188,
+          "edit": 0.17634,
+          "delta": 0.00446,
+          "ci_lo": -0.02679,
+          "ci_hi": 0.03571
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 53,
+          "both_fail": 345,
+          "wins": 26,
+          "losses": 24,
+          "net": 2,
+          "mcnemar_p": 0.88772
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.00446,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.00223,
+          "edit_jais_4copy": 0.00223,
+          "base_length_stop": 0.00893,
+          "edit_length_stop": 0.00893,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 444,
+            "length": 4
+          },
+          "edit_stop_reasons": {
+            "stop": 444,
+            "length": 4
+          }
+        },
+        "tokens": {
+          "base_total": 133887,
+          "edit_total": 177002,
+          "delta_pct": 32.2
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 23,
+          "edited_length_stop_truncation": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:120|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 49,
+            "edit_tok": 127,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:155|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 72,
+            "edit_tok": 187,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:181|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 86,
+            "edit_tok": 87,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:193|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 87,
+            "edit_tok": 97,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:1|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 68,
+            "edit_tok": 68,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:215|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 49,
+            "edit_tok": 39,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:256|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 39,
+            "edit_tok": 104,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:281|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 173,
+            "edit_tok": 152,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:286|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 75,
+            "edit_tok": 16384,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:28|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 155,
+            "edit_tok": 97,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:299|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 126,
+            "edit_tok": 2190,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:303|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 42,
+            "edit_tok": 26,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-simpleqa-verified-b72fa12f61d7e00b466e242d4ab09abb-0b1608ff3a59-a1",
+        "base_coverage": "1000/1000",
+        "base_recorded_score": 0.179,
+        "edit_recorded_score": 0.17634,
+        "n_paired": 448,
+        "n_clusters": 448,
+        "paired_boot": {
+          "base": 0.17634,
+          "edit": 0.17634,
+          "delta": 0.0,
+          "ci_lo": -0.03348,
+          "ci_hi": 0.03348
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 48,
+          "both_fail": 338,
+          "wins": 31,
+          "losses": 31,
+          "net": 0,
+          "mcnemar_p": 1.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.00446,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.00223,
+          "base_length_stop": 0.00893,
+          "edit_length_stop": 0.00893,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 444,
+            "length": 4
+          },
+          "edit_stop_reasons": {
+            "stop": 444,
+            "length": 4
+          }
+        },
+        "tokens": {
+          "base_total": 145487,
+          "edit_total": 177002,
+          "delta_pct": 21.66
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 30,
+          "edited_early_stop_or_short": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:121|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 84,
+            "edit_tok": 18,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:136|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 65,
+            "edit_tok": 158,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:150|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 120,
+            "edit_tok": 91,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:155|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 38,
+            "edit_tok": 187,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:162|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 93,
+            "edit_tok": 106,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:181|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 79,
+            "edit_tok": 87,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:193|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 74,
+            "edit_tok": 97,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:1|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 70,
+            "edit_tok": 68,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:210|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 67,
+            "edit_tok": 73,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:215|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 466,
+            "edit_tok": 39,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:243|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 107,
+            "edit_tok": 207,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:247|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 247,
+            "edit_tok": 94,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "facts-grounding-v2": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-a2-facts-grounding-v2",
+      "edit_status": "in_progress",
+      "edit_coverage": "334/334",
+      "n_expected": 856,
+      "primary_metric": "factuality",
+      "edit_recorded_score": 0.41018,
+      "vs_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-facts-grounding-v2-25e601333220f2661a61c0d9ecdb4e5b-261fe732011b-a1",
+        "base_coverage": "856/856",
+        "base_recorded_score": 0.39136,
+        "edit_recorded_score": 0.41018,
+        "n_paired": 334,
+        "n_clusters": 334,
+        "paired_boot": {
+          "base": 0.41018,
+          "edit": 0.41018,
+          "delta": 0.0,
+          "ci_lo": -0.05988,
+          "ci_hi": 0.05689
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 86,
+          "both_fail": 146,
+          "wins": 51,
+          "losses": 51,
+          "net": 0,
+          "mcnemar_p": 1.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.06287,
+          "edit_cheap_115": 0.00898,
+          "base_jais_4copy": 0.00299,
+          "edit_jais_4copy": 0.00898,
+          "base_length_stop": 0.06287,
+          "edit_length_stop": 0.00898,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 313,
+            "length": 21
+          },
+          "edit_stop_reasons": {
+            "stop": 331,
+            "length": 3
+          }
+        },
+        "tokens": {
+          "base_total": 980538,
+          "edit_total": 792694,
+          "delta_pct": -19.16
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 4,
+          "edit_empty_nonlen": 6
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 43,
+          "edited_early_stop_or_short": 5,
+          "edited_length_stop_truncation": 2,
+          "edited_empty_final_content": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "examples.csv:111|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 779,
+            "edit_tok": 894,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:113|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1698,
+            "edit_tok": 1455,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:115|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1067,
+            "edit_tok": 1269,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:116|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 681,
+            "edit_tok": 725,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:131|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2436,
+            "edit_tok": 1469,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:135|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1929,
+            "edit_tok": 1882,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:138|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1165,
+            "edit_tok": 1609,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:13|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1481,
+            "edit_tok": 859,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:14|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1632,
+            "edit_tok": 1038,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:155|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4932,
+            "edit_tok": 4658,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:157|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3886,
+            "edit_tok": 2030,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:163|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 3955,
+            "edit_tok": 1567,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-facts-grounding-v2-0f6dc6d756d3aa4e21a430b28c16e648-0b1608ff3a59-a1",
+        "base_coverage": "856/856",
+        "base_recorded_score": 0.39019,
+        "edit_recorded_score": 0.41018,
+        "n_paired": 334,
+        "n_clusters": 334,
+        "paired_boot": {
+          "base": 0.39521,
+          "edit": 0.41018,
+          "delta": 0.01497,
+          "ci_lo": -0.04192,
+          "ci_hi": 0.07186
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 87,
+          "both_fail": 152,
+          "wins": 50,
+          "losses": 45,
+          "net": 5,
+          "mcnemar_p": 0.68174
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.08982,
+          "edit_cheap_115": 0.00898,
+          "base_jais_4copy": 0.03293,
+          "edit_jais_4copy": 0.00898,
+          "base_length_stop": 0.09581,
+          "edit_length_stop": 0.00898,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 302,
+            "length": 32
+          },
+          "edit_stop_reasons": {
+            "stop": 331,
+            "length": 3
+          }
+        },
+        "tokens": {
+          "base_total": 1132568,
+          "edit_total": 792694,
+          "delta_pct": -30.01
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 4,
+          "edit_empty_nonlen": 6
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 40,
+          "edited_early_stop_or_short": 3,
+          "edited_empty_final_content": 1,
+          "edited_length_stop_truncation": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "examples.csv:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1847,
+            "edit_tok": 1616,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:108|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1699,
+            "edit_tok": 1773,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:111|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1359,
+            "edit_tok": 894,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:116|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 401,
+            "edit_tok": 725,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:134|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 759,
+            "edit_tok": 411,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:138|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1275,
+            "edit_tok": 1609,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:13|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1253,
+            "edit_tok": 859,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:14|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1091,
+            "edit_tok": 1038,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:153|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1247,
+            "edit_tok": 1712,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:154|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2767,
+            "edit_tok": 2900,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:157|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3985,
+            "edit_tok": 2030,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:166|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1155,
+            "edit_tok": 1662,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "imo-answerbench": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-a2-imo-answerbench",
+      "edit_status": "in_progress",
+      "edit_coverage": "115/115",
+      "n_expected": 1596,
+      "primary_metric": "accuracy",
+      "edit_recorded_score": 0.8087,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-imo-answerbench-f297dffe05c56700c2df24f4d77bbaa0-261fe732011b-a1",
+        "base_coverage": "1596/1596",
+        "base_recorded_score": 0.68296,
+        "edit_recorded_score": 0.8087,
+        "n_paired": 115,
+        "n_clusters": 33,
+        "paired_boot": {
+          "base": 0.73043,
+          "edit": 0.8087,
+          "delta": 0.07826,
+          "ci_lo": -0.01724,
+          "ci_hi": 0.17949
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 76,
+          "both_fail": 14,
+          "wins": 17,
+          "losses": 8,
+          "net": 9,
+          "mcnemar_p": 0.10775
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.12174,
+          "edit_cheap_115": 0.0087,
+          "base_jais_4copy": 0.06087,
+          "edit_jais_4copy": 0.03478,
+          "base_length_stop": 0.2087,
+          "edit_length_stop": 0.07826,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 91,
+            "length": 24
+          },
+          "edit_stop_reasons": {
+            "stop": 106,
+            "length": 9
+          }
+        },
+        "tokens": {
+          "base_total": 7544519,
+          "edit_total": 6483139,
+          "delta_pct": -14.07
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 1
+        },
+        "loss_categories": {
+          "edited_length_stop_truncation": 4,
+          "edited_clean_wrong_answer": 3,
+          "edited_early_stop_or_short": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:13|1",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 66658,
+            "edit_tok": 130923,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:15|3",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 44107,
+            "edit_tok": 79819,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:16|1",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 80873,
+            "edit_tok": 34824,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:16|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 61244,
+            "edit_tok": 116584,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:1|2",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 96716,
+            "edit_tok": 130911,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:2|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 73438,
+            "edit_tok": 130885,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:2|3",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 98591,
+            "edit_tok": 97897,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:8|1",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 85252,
+            "edit_tok": 130900,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-imo-answerbench-304b163ce101b3f854edc358b56ecfd6-0b1608ff3a59-a1",
+        "base_coverage": "1596/1596",
+        "base_recorded_score": 0.66416,
+        "edit_recorded_score": 0.8087,
+        "n_paired": 115,
+        "n_clusters": 33,
+        "paired_boot": {
+          "base": 0.70435,
+          "edit": 0.8087,
+          "delta": 0.10435,
+          "ci_lo": 0.0,
+          "ci_hi": 0.21622
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 74,
+          "both_fail": 15,
+          "wins": 19,
+          "losses": 7,
+          "net": 12,
+          "mcnemar_p": 0.02896
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.13043,
+          "edit_cheap_115": 0.0087,
+          "base_jais_4copy": 0.06087,
+          "edit_jais_4copy": 0.03478,
+          "base_length_stop": 0.2087,
+          "edit_length_stop": 0.07826,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 91,
+            "length": 24
+          },
+          "edit_stop_reasons": {
+            "stop": 106,
+            "length": 9
+          }
+        },
+        "tokens": {
+          "base_total": 7073131,
+          "edit_total": 6483139,
+          "delta_pct": -8.34
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 1
+        },
+        "loss_categories": {
+          "edited_length_stop_truncation": 4,
+          "edited_clean_wrong_answer": 2,
+          "edited_early_stop_or_short": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:13|1",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 42851,
+            "edit_tok": 130923,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:15|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 48200,
+            "edit_tok": 87657,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:15|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 39849,
+            "edit_tok": 80341,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:16|1",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 74440,
+            "edit_tok": 34824,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:1|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 90515,
+            "edit_tok": 130911,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:1|2",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 52488,
+            "edit_tok": 130911,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "127c6e4e134aad6ab97a392bc7b8c11a1dc8920fe88d522917c5cce52d406caa|answerbench_v2.csv:2|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 70878,
+            "edit_tok": 130885,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          }
+        ]
+      }
+    },
+    "imo-proofbench": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-a2-imo-proofbench",
+      "edit_status": "in_progress",
+      "edit_coverage": "126/126",
+      "n_expected": 240,
+      "primary_metric": "score",
+      "edit_recorded_score": 0.81406,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-imo-proofbench-e29d77f8165d61040b4aadfdfc965f77-fb309f94f982-a1",
+        "base_coverage": "240/240",
+        "base_recorded_score": 0.48155,
+        "edit_recorded_score": 0.81406,
+        "n_paired": 126,
+        "n_clusters": 37,
+        "paired_boot": {
+          "base": 0.69501,
+          "edit": 0.81406,
+          "delta": 0.11905,
+          "ci_lo": 0.05299,
+          "ci_hi": 0.1947
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 86,
+          "both_fail": 20,
+          "wins": 18,
+          "losses": 2,
+          "net": 16,
+          "mcnemar_p": 0.0004
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.13492,
+          "edit_cheap_115": 0.00794,
+          "base_jais_4copy": 0.05556,
+          "edit_jais_4copy": 0.03175,
+          "base_length_stop": 0.1746,
+          "edit_length_stop": 0.02381,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 104,
+            "length": 22
+          },
+          "edit_stop_reasons": {
+            "stop": 123,
+            "length": 3
+          }
+        },
+        "tokens": {
+          "base_total": 5893816,
+          "edit_total": 4417554,
+          "delta_pct": -25.05
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 3
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 2
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "21ffcd8db7b76893e8eb6436164e868625c11bba7efa208c1cf9c16b8350f8b0|proofbench_v2.csv:21|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 46217,
+            "edit_tok": 64903,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "21ffcd8db7b76893e8eb6436164e868625c11bba7efa208c1cf9c16b8350f8b0|proofbench_v2.csv:22|3",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 51895,
+            "edit_tok": 104992,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-imo-proofbench-7232ba9737ee32fcbd5ac7198ac346a1-0b1608ff3a59-a1",
+        "base_coverage": "240/240",
+        "base_recorded_score": 0.47917,
+        "edit_recorded_score": 0.81406,
+        "n_paired": 126,
+        "n_clusters": 37,
+        "paired_boot": {
+          "base": 0.68594,
+          "edit": 0.81406,
+          "delta": 0.12812,
+          "ci_lo": 0.03777,
+          "ci_hi": 0.22377
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 82,
+          "both_fail": 18,
+          "wins": 22,
+          "losses": 4,
+          "net": 18,
+          "mcnemar_p": 0.00053
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.11111,
+          "edit_cheap_115": 0.00794,
+          "base_jais_4copy": 0.03175,
+          "edit_jais_4copy": 0.03175,
+          "base_length_stop": 0.14286,
+          "edit_length_stop": 0.02381,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 108,
+            "length": 18
+          },
+          "edit_stop_reasons": {
+            "stop": 123,
+            "length": 3
+          }
+        },
+        "tokens": {
+          "base_total": 5507099,
+          "edit_total": 4417554,
+          "delta_pct": -19.78
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 3
+        },
+        "loss_categories": {
+          "edited_empty_final_content": 1,
+          "edited_clean_wrong_answer": 3
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "21ffcd8db7b76893e8eb6436164e868625c11bba7efa208c1cf9c16b8350f8b0|proofbench_v2.csv:5|2",
+            "cat": "edited_empty_final_content",
+            "near_miss": null,
+            "base_tok": 70456,
+            "edit_tok": 89322,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "21ffcd8db7b76893e8eb6436164e868625c11bba7efa208c1cf9c16b8350f8b0|proofbench_v2.csv:5|3",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 57047,
+            "edit_tok": 77193,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "21ffcd8db7b76893e8eb6436164e868625c11bba7efa208c1cf9c16b8350f8b0|proofbench_v2.csv:6|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 33613,
+            "edit_tok": 70636,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "21ffcd8db7b76893e8eb6436164e868625c11bba7efa208c1cf9c16b8350f8b0|proofbench_v2.csv:6|3",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 36549,
+            "edit_tok": 84067,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "genomeqa": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-genomeqa",
+      "edit_status": "in_progress",
+      "edit_coverage": "164/164",
+      "n_expected": 4693,
+      "primary_metric": "genomeqa_macro",
+      "edit_recorded_score": 0.48171,
+      "vs_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-genomeqa-da8094a993afcc7322460481feae692a-fb309f94f982-a1",
+        "base_coverage": "4693/4693",
+        "base_recorded_score": 0.16002,
+        "edit_recorded_score": 0.48171,
+        "n_paired": 164,
+        "n_clusters": 164,
+        "paired_boot": {
+          "base": 0.18293,
+          "edit": 0.48171,
+          "delta": 0.29878,
+          "ci_lo": 0.21951,
+          "ci_hi": 0.37805
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 25,
+          "both_fail": 80,
+          "wins": 54,
+          "losses": 5,
+          "net": 49,
+          "mcnemar_p": 0.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.73171,
+          "edit_cheap_115": 0.31707,
+          "base_jais_4copy": 0.27439,
+          "edit_jais_4copy": 0.23171,
+          "base_length_stop": 0.73171,
+          "edit_length_stop": 0.21341,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "length": 120,
+            "stop": 44
+          },
+          "edit_stop_reasons": {
+            "stop": 129,
+            "length": 35
+          }
+        },
+        "tokens": {
+          "base_total": 8144233,
+          "edit_total": 3855968,
+          "delta_pct": -52.65
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 6
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 2,
+          "edited_length_stop_truncation": 3
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:116|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 8865,
+            "edit_tok": 9095,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:26|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 7784,
+            "edit_tok": 65536,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:29|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 7898,
+            "edit_tok": 65536,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:34|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 5944,
+            "edit_tok": 6203,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:55|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 3724,
+            "edit_tok": 65536,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-genomeqa-d51364e89d6a39556f5bf167979fcd03-0b1608ff3a59-a1",
+        "base_coverage": "5200/5200",
+        "base_recorded_score": 0.196,
+        "edit_recorded_score": 0.48171,
+        "n_paired": 164,
+        "n_clusters": 164,
+        "paired_boot": {
+          "base": 0.15854,
+          "edit": 0.48171,
+          "delta": 0.32317,
+          "ci_lo": 0.2378,
+          "ci_hi": 0.40244
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 20,
+          "both_fail": 79,
+          "wins": 59,
+          "losses": 6,
+          "net": 53,
+          "mcnemar_p": 0.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.72561,
+          "edit_cheap_115": 0.31707,
+          "base_jais_4copy": 0.2378,
+          "edit_jais_4copy": 0.23171,
+          "base_length_stop": 0.7378,
+          "edit_length_stop": 0.21341,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "length": 121,
+            "stop": 43
+          },
+          "edit_stop_reasons": {
+            "stop": 129,
+            "length": 35
+          }
+        },
+        "tokens": {
+          "base_total": 8287216,
+          "edit_total": 3855968,
+          "delta_pct": -53.47
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 1,
+          "edit_empty_nonlen": 6
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 4,
+          "edited_length_stop_truncation": 2
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:101|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 9947,
+            "edit_tok": 5779,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:124|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 13376,
+            "edit_tok": 65536,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:34|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3342,
+            "edit_tok": 6203,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:36|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3619,
+            "edit_tok": 7913,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:73|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 13788,
+            "edit_tok": 65536,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "binary/train-00000-of-00001.parquet:91|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 8238,
+            "edit_tok": 6125,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "pdbthink": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-pdbthink",
+      "edit_status": "in_progress",
+      "edit_coverage": "165/165",
+      "n_expected": 264,
+      "primary_metric": "macro_accuracy",
+      "edit_recorded_score": 0.56164,
+      "vs_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-pdbthink-be7f3ee9f9f0d2dabe04a8f11d6ecfbe-261fe732011b-a1",
+        "base_coverage": "264/264",
+        "base_recorded_score": 0.46784,
+        "edit_recorded_score": 0.56164,
+        "n_paired": 165,
+        "n_clusters": 56,
+        "paired_boot": {
+          "base": 0.53424,
+          "edit": 0.56164,
+          "delta": 0.0274,
+          "ci_lo": -0.05827,
+          "ci_hi": 0.11035
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 64,
+          "both_fail": 60,
+          "wins": 23,
+          "losses": 18,
+          "net": 5,
+          "mcnemar_p": 0.53271
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.20606,
+          "edit_cheap_115": 0.0303,
+          "base_jais_4copy": 0.06061,
+          "edit_jais_4copy": 0.01818,
+          "base_length_stop": 0.37576,
+          "edit_length_stop": 0.2303,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 103,
+            "length": 62
+          },
+          "edit_stop_reasons": {
+            "stop": 127,
+            "length": 38
+          }
+        },
+        "tokens": {
+          "base_total": 7048910,
+          "edit_total": 5447089,
+          "delta_pct": -22.72
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 1
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 13,
+          "edited_length_stop_truncation": 2,
+          "edited_early_stop_or_short": 3
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "evaluation.json.gz:10|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 22563,
+            "edit_tok": 35527,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:11|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 18729,
+            "edit_tok": 70535,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "evaluation.json.gz:1|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1529,
+            "edit_tok": 2442,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:25|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 75977,
+            "edit_tok": 80527,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "evaluation.json.gz:33|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 1480,
+            "edit_tok": 341,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:33|2",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 4179,
+            "edit_tok": 430,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:37|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 437,
+            "edit_tok": 714,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:37|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 332,
+            "edit_tok": 528,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:38|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 464,
+            "edit_tok": 4011,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:3|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1528,
+            "edit_tok": 3002,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:42|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 10633,
+            "edit_tok": 25277,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:46|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 190,
+            "edit_tok": 240,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-pdbthink-3dd5ba7bc3a85d331c9f659a688e8466-0b1608ff3a59-a2",
+        "base_coverage": "264/264",
+        "base_recorded_score": 0.46199,
+        "edit_recorded_score": 0.56164,
+        "n_paired": 165,
+        "n_clusters": 56,
+        "paired_boot": {
+          "base": 0.47717,
+          "edit": 0.56164,
+          "delta": 0.08447,
+          "ci_lo": -0.00223,
+          "ci_hi": 0.17439
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 59,
+          "both_fail": 63,
+          "wins": 28,
+          "losses": 15,
+          "net": 13,
+          "mcnemar_p": 0.06599
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.29697,
+          "edit_cheap_115": 0.0303,
+          "base_jais_4copy": 0.08485,
+          "edit_jais_4copy": 0.01818,
+          "base_length_stop": 0.40606,
+          "edit_length_stop": 0.2303,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 98,
+            "length": 67
+          },
+          "edit_stop_reasons": {
+            "stop": 127,
+            "length": 38
+          }
+        },
+        "tokens": {
+          "base_total": 7236475,
+          "edit_total": 5447089,
+          "delta_pct": -24.73
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 1
+        },
+        "loss_categories": {
+          "edited_length_stop_truncation": 3,
+          "edited_early_stop_or_short": 3,
+          "edited_clean_wrong_answer": 9
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "evaluation.json.gz:24|2",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 49170,
+            "edit_tok": 101606,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "evaluation.json.gz:27|2",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 74624,
+            "edit_tok": 32854,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:33|2",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 1365,
+            "edit_tok": 430,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:37|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 391,
+            "edit_tok": 714,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:38|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1426,
+            "edit_tok": 1611,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:3|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1852,
+            "edit_tok": 3002,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:42|1",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 8238,
+            "edit_tok": 25277,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:43|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 8383,
+            "edit_tok": 12613,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:46|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 486,
+            "edit_tok": 240,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:52|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 35813,
+            "edit_tok": 20623,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:6|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 35025,
+            "edit_tok": 36206,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "evaluation.json.gz:6|2",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 55210,
+            "edit_tok": 26912,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "tb2": {
+      "category": "agent",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-tb2",
+      "edit_status": "in_progress",
+      "edit_coverage": "83/87",
+      "n_expected": 267,
+      "primary_metric": "reward",
+      "edit_recorded_score": 0.33735,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-tb2-8376adeaf3f56be9e25406238052883b-261fe732011b-a1",
+        "base_coverage": "264/267",
+        "base_recorded_score": 0.27652,
+        "edit_recorded_score": 0.33735,
+        "n_paired": 81,
+        "n_clusters": 30,
+        "paired_boot": {
+          "base": 0.25926,
+          "edit": 0.32099,
+          "delta": 0.06173,
+          "ci_lo": -0.03659,
+          "ci_hi": 0.1625
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 17,
+          "both_fail": 51,
+          "wins": 9,
+          "losses": 4,
+          "net": 5,
+          "mcnemar_p": 0.26685
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.0,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.61728,
+          "edit_turn_timeout": 0.61728,
+          "base_stop_reasons": {
+            "total_turn_timeout": 50,
+            "stop": 31
+          },
+          "edit_stop_reasons": {
+            "total_turn_timeout": 50,
+            "stop": 31
+          }
+        },
+        "tokens": {
+          "base_total": 1334787,
+          "edit_total": 1166705,
+          "delta_pct": -12.59
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_turn_timeout": 3,
+          "edited_clean_wrong_answer": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/164078c2661c6184b1b4971bb8518cd8f3c8f1a10af6b461f66434298a70639b.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 51364,
+            "edit_tok": 41858,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/164078c2661c6184b1b4971bb8518cd8f3c8f1a10af6b461f66434298a70639b.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 38659,
+            "edit_tok": 74356,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/23a4a801e58e3aa2350c9b2293eeff6d19132a0bded536b87907572d0d1e0f5c.tar.gz:0|2",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4115,
+            "edit_tok": 4257,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/4ce3c3da6d8f0be9bc6c1df621cc22a01100edc29ddf325c28eea26d19dc364a.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 8993,
+            "edit_tok": 4557,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-tb2-82f6f8f8e3481c4f851e313955d81214-0b1608ff3a59-a1",
+        "base_coverage": "242/267",
+        "base_recorded_score": 0.40496,
+        "edit_recorded_score": 0.33735,
+        "n_paired": 75,
+        "n_clusters": 30,
+        "paired_boot": {
+          "base": 0.38667,
+          "edit": 0.37333,
+          "delta": -0.01333,
+          "ci_lo": -0.125,
+          "ci_hi": 0.1039
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 21,
+          "both_fail": 39,
+          "wins": 7,
+          "losses": 8,
+          "net": -1,
+          "mcnemar_p": 1.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.01333,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.32,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.05333,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.56,
+          "base_stop_reasons": {
+            "stop": 62,
+            "total_tool_time": 4,
+            "length": 9
+          },
+          "edit_stop_reasons": {
+            "stop": 33,
+            "total_turn_timeout": 42
+          }
+        },
+        "tokens": {
+          "base_total": 17299686,
+          "edit_total": 940106,
+          "delta_pct": -94.57
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_turn_timeout": 7,
+          "edited_early_stop_or_short": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/06e6ed7f924f5e43a124545b061f75019f4d257def64ad3118b723508f11f80e.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 241331,
+            "edit_tok": 5637,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/06e6ed7f924f5e43a124545b061f75019f4d257def64ad3118b723508f11f80e.tar.gz:0|1",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 268147,
+            "edit_tok": 12487,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/164078c2661c6184b1b4971bb8518cd8f3c8f1a10af6b461f66434298a70639b.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 56070,
+            "edit_tok": 41858,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/164078c2661c6184b1b4971bb8518cd8f3c8f1a10af6b461f66434298a70639b.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 36847,
+            "edit_tok": 74356,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/1f4f58cbb75a38f740e2eb561df63cc28d9c8d504a06ad1449a4fa0d67530857.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 109726,
+            "edit_tok": 1792,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/3830925c53c0dbd1f1e94d1e701dceea7a205ec90e820af3ef3d094ca98e811a.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 338760,
+            "edit_tok": 8847,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/4ce3c3da6d8f0be9bc6c1df621cc22a01100edc29ddf325c28eea26d19dc364a.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 7105,
+            "edit_tok": 4557,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "fa3b82e1c69e758d6ad712ad00e2d72e533c228a8d8ba8081777072e46bf6e70|tasks/4ce3c3da6d8f0be9bc6c1df621cc22a01100edc29ddf325c28eea26d19dc364a.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 9753,
+            "edit_tok": 5655,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          }
+        ]
+      }
+    },
+    "ds-1000": {
+      "category": "agent",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-ds-1000",
+      "edit_status": "succeeded",
+      "edit_coverage": "200/200",
+      "n_expected": 200,
+      "primary_metric": "reward",
+      "edit_recorded_score": 0.64,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-ds-1000-633276a406f3ec57d4c176538d10380d-261fe732011b-a1",
+        "base_coverage": "200/200",
+        "base_recorded_score": 0.59,
+        "edit_recorded_score": 0.64,
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.59,
+          "edit": 0.64,
+          "delta": 0.05,
+          "ci_lo": -0.005,
+          "ci_hi": 0.105
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 107,
+          "both_fail": 61,
+          "wins": 21,
+          "losses": 11,
+          "net": 10,
+          "mcnemar_p": 0.11018
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.0,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.165,
+          "edit_turn_timeout": 0.065,
+          "base_stop_reasons": {
+            "stop": 167,
+            "total_turn_timeout": 33
+          },
+          "edit_stop_reasons": {
+            "stop": 187,
+            "total_turn_timeout": 13
+          }
+        },
+        "tokens": {
+          "base_total": 370944,
+          "edit_total": 527527,
+          "delta_pct": 42.21
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 8,
+          "edited_turn_timeout": 2,
+          "edited_early_stop_or_short": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/163.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1501,
+            "edit_tok": 1816,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/257.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 4086,
+            "edit_tok": 5627,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/348.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2164,
+            "edit_tok": 10498,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/390.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 3763,
+            "edit_tok": 0,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/394.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2225,
+            "edit_tok": 3428,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/517.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2105,
+            "edit_tok": 1311,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/650.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 3157,
+            "edit_tok": 1184,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/671.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1536,
+            "edit_tok": 1389,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/739.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2872,
+            "edit_tok": 2524,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/882.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2545,
+            "edit_tok": 2727,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/954.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1875,
+            "edit_tok": 2258,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ds-1000-5d3000623850db643449a83b95a3424c-0b1608ff3a59-a1",
+        "base_coverage": "200/200",
+        "base_recorded_score": 0.66,
+        "edit_recorded_score": 0.64,
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.66,
+          "edit": 0.64,
+          "delta": -0.02,
+          "ci_lo": -0.065,
+          "ci_hi": 0.025
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 119,
+          "both_fail": 59,
+          "wins": 9,
+          "losses": 13,
+          "net": -4,
+          "mcnemar_p": 0.52347
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.01,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.065,
+          "base_stop_reasons": {
+            "stop": 199,
+            "length": 1
+          },
+          "edit_stop_reasons": {
+            "stop": 187,
+            "total_turn_timeout": 13
+          }
+        },
+        "tokens": {
+          "base_total": 2094992,
+          "edit_total": 527527,
+          "delta_pct": -74.82
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 7,
+          "edited_turn_timeout": 4,
+          "edited_early_stop_or_short": 2
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/163.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1457,
+            "edit_tok": 1816,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/3.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1510,
+            "edit_tok": 1864,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/388.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 2744,
+            "edit_tok": 0,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/390.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 5014,
+            "edit_tok": 0,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/394.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 35005,
+            "edit_tok": 3428,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/408.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 68372,
+            "edit_tok": 966,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/546.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1284,
+            "edit_tok": 1412,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/57.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3267,
+            "edit_tok": 2098,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/574.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4002,
+            "edit_tok": 7613,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/650.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 2487,
+            "edit_tok": 1184,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/671.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2396,
+            "edit_tok": 1389,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/698.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 70874,
+            "edit_tok": 15643,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          }
+        ]
+      }
+    },
+    "ot-tblite": {
+      "category": "agent",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-ot-tblite",
+      "edit_status": "in_progress",
+      "edit_coverage": "96/96",
+      "n_expected": 300,
+      "primary_metric": "reward",
+      "edit_recorded_score": 0.51293,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-ot-tblite-142f19e11198a52b74499969bb3989e7-261fe732011b-a1",
+        "base_coverage": "300/300",
+        "base_recorded_score": 0.46871,
+        "edit_recorded_score": 0.51293,
+        "n_paired": 96,
+        "n_clusters": 32,
+        "paired_boot": {
+          "base": 0.48981,
+          "edit": 0.51293,
+          "delta": 0.02311,
+          "ci_lo": -0.07064,
+          "ci_hi": 0.125
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 38,
+          "both_fail": 36,
+          "wins": 12,
+          "losses": 10,
+          "net": 2,
+          "mcnemar_p": 0.83181
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.0,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.47917,
+          "edit_turn_timeout": 0.54167,
+          "base_stop_reasons": {
+            "stop": 50,
+            "total_turn_timeout": 46
+          },
+          "edit_stop_reasons": {
+            "stop": 44,
+            "total_turn_timeout": 52
+          }
+        },
+        "tokens": {
+          "base_total": 1489219,
+          "edit_total": 1450160,
+          "delta_pct": -2.62
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_turn_timeout": 8,
+          "edited_clean_wrong_answer": 1,
+          "edited_early_stop_or_short": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/bloom-filter-cache-penetration-prevention.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 18860,
+            "edit_tok": 16319,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/bloom-filter-cache-penetration-prevention.tar.gz:0|1",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 16092,
+            "edit_tok": 14510,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/bracket-sequence-restoration.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 76440,
+            "edit_tok": 65827,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/breast-cancer-mlflow.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 10680,
+            "edit_tok": 12358,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/chained-forensic-extraction_20260101_011957.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 8523,
+            "edit_tok": 30247,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/competitive-programming-solver.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 80259,
+            "edit_tok": 49707,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/container-registry-optimization.tar.gz:0|1",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 4848,
+            "edit_tok": 5475,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/convolutional-layers.tar.gz:0|1",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 15454,
+            "edit_tok": 12427,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/db-migration-local-storage.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 10058,
+            "edit_tok": 6380,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/fix-js-network-controller.tar.gz:0|2",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 7777,
+            "edit_tok": 3244,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ot-tblite-1feaca274d265b61b543ef6b5b16aae0-0b1608ff3a59-a1",
+        "base_coverage": "287/300",
+        "base_recorded_score": 0.6622,
+        "edit_recorded_score": 0.51293,
+        "n_paired": 93,
+        "n_clusters": 31,
+        "paired_boot": {
+          "base": 0.6318,
+          "edit": 0.52947,
+          "delta": -0.10233,
+          "ci_lo": -0.2,
+          "ci_hi": -0.0163
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 40,
+          "both_fail": 23,
+          "wins": 10,
+          "losses": 20,
+          "net": -10,
+          "mcnemar_p": 0.09874
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.13978,
+          "edit_length_stop": 0.0,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.52688,
+          "base_stop_reasons": {
+            "stop": 91,
+            "length": 2
+          },
+          "edit_stop_reasons": {
+            "stop": 44,
+            "total_turn_timeout": 49
+          }
+        },
+        "tokens": {
+          "base_total": 4847854,
+          "edit_total": 1393349,
+          "delta_pct": -71.26
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_turn_timeout": 18,
+          "edited_clean_wrong_answer": 2
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/bloom-filter-cache-penetration-prevention.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 120220,
+            "edit_tok": 16319,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/book-portfolio-analysis.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 150308,
+            "edit_tok": 55124,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/book-portfolio-analysis.tar.gz:0|1",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 293964,
+            "edit_tok": 59895,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/book-portfolio-analysis.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 317692,
+            "edit_tok": 70028,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/bracket-sequence-restoration.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 189487,
+            "edit_tok": 65827,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/breast-cancer-mlflow.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 18627,
+            "edit_tok": 12358,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/build-merkle-tree-cli-sha512.tar.gz:0|1",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 254208,
+            "edit_tok": 19996,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/build-merkle-tree-cli-sha512.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 13198,
+            "edit_tok": 0,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/build-system-task-ordering.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 128896,
+            "edit_tok": 17279,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/build-system-task-ordering.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 139973,
+            "edit_tok": 0,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/chained-forensic-extraction_20260101_011957.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 11785,
+            "edit_tok": 9533,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "ad6d314db4f24570e05682cee593564af3f96688f8c2360319d6f54fbcee23bc|tasks/chained-forensic-extraction_20260101_011957.tar.gz:0|2",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 45089,
+            "edit_tok": 30247,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          }
+        ]
+      }
+    }
+  }
+}

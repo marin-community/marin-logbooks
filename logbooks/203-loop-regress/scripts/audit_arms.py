@@ -470,8 +470,9 @@ def _detect_format_near_miss(bench: str, r0: dict[str, Any], re_row: dict[str, A
         if g.get("strict_prompt_accuracy") == 0.0 and g.get("loose_prompt_accuracy") == 1.0:
             return "ifbench_loose_pass_strict_fail_wrapper"
     if bench == "pdbthink":
-        n0, _, _ = _normalize_pdb_answer(r0["final_text"])
-        ne, had_final, had_3aa = _normalize_pdb_answer(re_row["final_text"])
+        ref_txt = str(r0.get("final_text") or (re_row.get("grading_parsed") or {}).get("expected") or "")
+        n0, _, _ = _normalize_pdb_answer(ref_txt)
+        ne, had_final, had_3aa = _normalize_pdb_answer(str(re_row.get("final_text") or ""))
         if n0 and ne and n0.lower() == ne.lower():
             reasons = []
             if not had_final:
