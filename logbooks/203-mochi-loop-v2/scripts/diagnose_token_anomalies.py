@@ -352,10 +352,10 @@ def _extract_item(
     prompt_text = _extract_prompt_text(sample, raw_obj)
 
     return {
-        "item_key": f"{key[0]}:{key[1]}:{key[2]}",
-        "dataset": key[0],
-        "source_row": int(key[1]),
-        "trial_num": int(key[2]),
+        "item_key": f"{key[0]}|{key[1]}|{key[2]}",
+        "dataset": str(key[0]),
+        "source_row": str(key[1]),
+        "trial_num": str(key[2]),
         "task_id": str(attempt.get("task_id") or ""),
         "score": float(score),
         "outcome": attempt_outcome,
