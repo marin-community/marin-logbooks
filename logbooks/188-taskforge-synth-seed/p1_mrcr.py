@@ -1,131 +1,230 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Build long target-specific recall transcripts from qualified natural documents."""
+"""Build long recall conversations from original creative responses."""
 
 import argparse
-import hashlib
-import random
-import re
+import asyncio
+import json
+from hashlib import sha256
+from random import Random
+from pathlib import Path
 
+from iris.cluster.client.job_info import get_job_info
+from p1_decon import ROUTES
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import REFERENCES, admit, render_proposals, seal_screened_proposals
+from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import get_secret
+from taskforge.llm.client import ModelUnavailable
+from taskforge.llm.glm_client import GlmClient
+from taskforge.llm.policy import LLMPolicy, LLMProviderConfig
+from taskforge.policy import load_policy
+from taskforge.wiring import endpoint_source
 from transformers import AutoTokenizer
 
 BANDS = (32_768, 65_536, 131_072)
 NEEDLES = (2, 4, 8)
 TOKENIZER = "marin-community/marin-tokenizer"
-RECALL_REQUEST = "Please retain this passage for later reference."
-MAX_CONTEXT_FACTOR = 1.02
+MAX_CONTEXT_FACTOR = 1.08
+FORMATS = ("field journal", "short story", "travel diary", "exhibit note", "oral history", "letter")
+TOPICS = ("lighthouses", "river ferries", "community gardens", "small observatories", "seaside markets",
+          "railway stations", "woodworking workshops", "mountain shelters", "pottery studios", "island libraries")
+PERSPECTIVES = ("a first visit", "a routine inspection", "an unexpected delay", "a winter morning",
+                "a handover between staff", "a small improvement", "an annual gathering", "a change in weather")
 
 
-def archive_request(excerpt_number: int, filing_id: str) -> str:
-    """Ask for the exact archived excerpt with its filing identifier."""
-    return (
-        f"Please send me the original wording of excerpt {excerpt_number} from the passages you kept for me. "
-        f"I'm filing it under {filing_id}. For the archive import, put {filing_id} directly before the excerpt "
-        "with no space or other text between them."
-    )
+async def new_dialogue(rank, tokenizer, clients):
+    """Generate distinct original replies to nearby creative requests."""
+    format_name = FORMATS[rank % len(FORMATS)]
+    topic = TOPICS[(rank // len(FORMATS)) % len(TOPICS)]
+    count = NEEDLES[(rank // len(BANDS)) % len(NEEDLES)]
+    target = BANDS[rank % len(BANDS)]
+    gen_policy = LLMPolicy(max_tokens=3000, max_continuations=0, temperature=0.8)
+
+    async def turn(form, subject, brief, role):
+        messages = [
+            {"role": "system", "content": "Write original creative English prose. Use invented details and ordinary settings."},
+            {"role": "user", "content": f"Write a {form} about {subject}. {brief}"},
+        ]
+        try:
+            result = await clients[role].complete(messages, gen_policy, {"tools": []})
+        except ModelUnavailable:
+            result = await clients[1 - role].complete(messages, gen_policy, {"tools": []})
+        if not result.content.strip():
+            raise ValueError("The dialogue author returned an empty reply")
+        return {"format": form, "topic": subject, "brief": brief, "reply": result.content.strip()}
+
+    needles = list(await asyncio.gather(*(
+        turn(format_name, topic, f"Write about {feature} in roughly 150 words.", index % 2)
+        for index, feature in enumerate(PERSPECTIVES[:count])
+    )))
+    total = sum(len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in needles)
+    distractors = []
+    index = 0
+    while total < target + 600:
+        requests = []
+        for _ in range(4):
+            form = FORMATS[(rank + index + 1) % len(FORMATS)] if index % 2 else format_name
+            if index % 2 and form == format_name:
+                form = FORMATS[(FORMATS.index(form) + 1) % len(FORMATS)]
+            subject = (
+                topic if index % 2 else TOPICS[(TOPICS.index(topic) + 1 + index // 2 % (len(TOPICS) - 1)) % len(TOPICS)]
+            )
+            perspective = PERSPECTIVES[(rank + index) % len(PERSPECTIVES)]
+            brief = (
+                f"Use the perspective of {perspective}. Write an original piece of about 1000 words. "
+                f"Give its setting an invented local name and use a viewpoint distinctive to this request."
+            )
+            requests.append(turn(form, subject, brief, index % 2))
+            index += 1
+        batch = await asyncio.gather(*requests)
+        distractors.extend(batch)
+        total += sum(len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in batch)
+    return {"format": format_name, "topic": topic, "turns": [*needles, *distractors]}
 
 
-def transcript(row, rank, tokenizer, rng):
-    """Build one long transcript with separately held-out target passages from the same source."""
-    target_size = max((band for band in BANDS if band <= row["token_count"]), default=0)
-    if not target_size:
-        return None
-    needle_count = NEEDLES[(rank // len(BANDS)) % len(NEEDLES)]
-    paragraphs = re.split(r"\n\s*\n", row["text"])
-    suitable = [
-        (index, paragraph.strip()) for index, paragraph in enumerate(paragraphs) if 15 <= len(paragraph.split()) <= 120
-    ]
-    unique = {}
-    for index, passage in suitable:
-        unique.setdefault(passage, index)
-    if len(unique) < needle_count:
-        return None
-    selected = rng.sample(sorted(unique), needle_count)
-    removed = {unique[passage] for passage in selected}
-    body = "\n\n".join(paragraph for index, paragraph in enumerate(paragraphs) if index not in removed)
-    filler_tokens = tokenizer.encode(body, add_special_tokens=False)
-    target = rng.randrange(needle_count)
-    nonce = hashlib.sha256(f"mrcr-final:{row['seed_id']}".encode()).hexdigest()[:12]
-    request = archive_request(target + 1, nonce)
-    scaffold = "\n".join(
-        [request, *(["Continue with the document."] * 32), *([RECALL_REQUEST] * needle_count), *selected]
-    )
-    scaffold_tokens = len(tokenizer.encode(scaffold, add_special_tokens=False))
-    filler_size = target_size - scaffold_tokens + 256
-    if len(filler_tokens) < filler_size:
-        return None
-    filler_tokens = filler_tokens[:filler_size]
-    slots = sorted(rng.sample(range(1, 33), needle_count))
-    positioned = dict(zip(slots, selected, strict=True))
-    events = []
-    for turn in range(33):
-        if turn in positioned:
-            events.append({"role": "user", "content": RECALL_REQUEST})
-            events.append({"role": "assistant", "content": positioned[turn]})
-        if turn == 32:
-            continue
-        start = turn * len(filler_tokens) // 32
-        end = (turn + 1) * len(filler_tokens) // 32
-        events.append({"role": "user", "content": "Continue with the document."})
-        events.append(
-            {"role": "assistant", "content": tokenizer.decode(filler_tokens[start:end], skip_special_tokens=True)}
+async def build_dialogues(rows, output, tokenizer, *, start=0, limit=None):
+    job = get_job_info()
+    if job is None:
+        raise RuntimeError("MRCR dialogue generation runs on the regional teacher routes")
+    policy = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
+    settings = {
+        key.removeprefix("provider."): value
+        for key, value in policy.entries.items()
+        if key.startswith("provider.") and key not in {"provider.unavailable_wait", "provider.pool"}
+    }
+    clients = []
+    for route, model, effort in ROUTES.values():
+        provider = TypeAdapter(LLMProviderConfig).validate_python(
+            {**settings, "model": model, "max_attempts": 1, "hold_timeout": 0}
         )
-    events.append(
-        {
-            "role": "user",
-            "content": request,
-        }
+        endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
+        clients.append(GlmClient(endpoint, provider, limit_output=False, effort=effort))
+    stop = len(rows) if limit is None else min(len(rows), start + limit)
+    async with clients[0], clients[1]:
+        for rank in range(start + job.task_index, stop, job.num_tasks):
+            identity = rows[rank]["seed_id"]
+            path = output / f"{identity}.json"
+            if not path.exists():
+                record = await new_dialogue(rank, tokenizer, clients)
+                path.write_text(json.dumps(record, ensure_ascii=False))
+            print("P1_MRCR_ORIGINAL_DIALOGUE", rank, identity, flush=True)
+
+
+def prior_turns(turns: list[dict]) -> list[dict]:
+    """Render each original reply as an ordinary user request and assistant turn."""
+    return [
+        event
+        for turn in turns
+        for event in (
+            {
+                "role": "user",
+                "content": f"Write a {turn['format']} about {turn['topic']}.\n{turn['brief']}",
+            },
+            {"role": "assistant", "content": turn["reply"]},
+        )
+    ]
+
+
+def transcript(row, rank, tokenizer, rng, dialogue):
+    """Interleave related original replies with length-matched distractor turns."""
+    target_size = BANDS[rank % len(BANDS)]
+    needle_count = NEEDLES[(rank // len(BANDS)) % len(NEEDLES)]
+    topic, format_name = dialogue["topic"], dialogue["format"]
+    target_key = (format_name, topic)
+    needles = [
+        turn for turn in dialogue["turns"] if (turn["format"], turn["topic"]) == target_key
+    ][:needle_count]
+    distractors = [
+        turn
+        for turn in dialogue["turns"]
+        if (turn["format"] == format_name) != (turn["topic"] == topic)
+    ]
+    if len(needles) != needle_count or not distractors:
+        return None
+    signatures = {" ".join(turn["reply"].casefold().split()) for turn in needles}
+    if len(signatures) != needle_count or "" in signatures:
+        return None
+    target = rng.randrange(needle_count)
+    nonce = sha256(f"mrcr-recall-v2:{row['seed_id']}".encode()).hexdigest()[:12]
+    request = (
+        f"Prepend {nonce} directly to response {target + 1} among the {format_name} requests about {topic}. "
+        "Reproduce that response verbatim and output nothing else."
     )
+    def tokens(text):
+        return len(tokenizer.encode(text, add_special_tokens=False))
+
+    fixed = tokens(request) + sum(tokens(turn["content"]) for turn in prior_turns(needles))
+    selected = []
+    total = fixed
+    for turn in distractors:
+        selected.append(turn)
+        total += sum(tokens(event["content"]) for event in prior_turns([turn]))
+        if total >= target_size + 128:
+            break
+    if not selected:
+        return None
+    slots = dict(zip(sorted(rng.sample(range(len(selected) + needle_count), needle_count)), needles, strict=True))
+    filler = iter(selected)
+    turns = [slots[index] if index in slots else next(filler) for index in range(len(selected) + needle_count)]
+    events = [*prior_turns(turns), {"role": "user", "content": request}]
     screen = "\n".join(message["content"] for message in events)
-    measured = len(tokenizer.encode(screen, add_special_tokens=False))
+    measured = tokens(screen)
     if measured < target_size or measured > target_size * MAX_CONTEXT_FACTOR:
         return None
     return {
         **authoring_record(row),
         "transcript": events,
         "context_tokens": measured,
-        "answer": nonce + selected[target],
+        "answer": nonce + needles[target]["reply"],
         "nonce": nonce,
         "needles": needle_count,
-        "wrong_needle": nonce + selected[(target + 1) % needle_count],
-        "missing_nonce": selected[target],
-        "blind_template": nonce + "I retained the passage for later reference.",
-        "transcript_sha256": hashlib.sha256(screen.encode()).hexdigest(),
+        "wrong_needle": nonce + needles[(target + 1) % needle_count]["reply"],
+        "missing_nonce": needles[target]["reply"],
+        "blind_template": nonce + "I recall the earlier response.",
+        "transcript_sha256": sha256(screen.encode()).hexdigest(),
         "screen": screen,
     }
 
 
-def records(rows, tokenizer):
-    rng = random.Random(1881432)
-    rank = 0
-    for row in rows:
-        record = transcript(row, rank, tokenizer, rng)
-        if record is not None:
-            yield record
-            rank += 1
+def records(rows, tokenizer, dialogues):
+    rng = Random(1881432)
+    for rank, row in enumerate(rows):
+        if dialogue := dialogues.get(row["seed_id"]):
+            record = transcript(row, rank, tokenizer, rng, dialogue)
+            if record is not None:
+                yield record
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
+    parser.add_argument("--dialogues", type=StoragePath)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
-    parser.add_argument("--stage", choices=("all", "render", "seal"), default="all")
+    parser.add_argument("--stage", choices=("all", "generate", "render", "seal"), default="all")
+    parser.add_argument("--start", type=int, default=0)
+    parser.add_argument("--limit", type=int)
     args = parser.parse_args()
     output = args.output / "mrcr"
     if args.stage == "seal":
         seal_screened_proposals("mrcr", output, REFERENCES)
         return
+    if args.dialogues is None:
+        parser.error("rendering recall proposals requires original dialogue inputs")
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER)
-    candidate_rows = records(qualified_seed_rows(args.seed_manifest, "mrcr"), tokenizer)
+    rows = qualified_seed_rows(args.seed_manifest, "mrcr")
+    if args.stage == "generate":
+        asyncio.run(build_dialogues(rows, args.dialogues, tokenizer, start=args.start, limit=args.limit))
+        return
+    dialogues = {path.name.removesuffix(".json"): json.loads(path.read_bytes()) for path in (args.dialogues / "*.json").glob()}
+    candidate_rows = records(rows, tokenizer, dialogues)
     instruction = (
-        "Use the exact supplied prior turns and the supplied final request. Use Verifyit exact equality for the "
-        "recorded nonce and target passage as the authored oracle reply. Boundary whitespace may be trimmed. "
-        "A different needle with the correct nonce, the correct needle without the nonce, and a nonce or template "
-        "without the passage must score zero."
+        "Preserve every supplied turn, including the last user request, and use PlainText. "
+        "Use VerifyIt exact with expected containing the recorded full answer and required_prefix "
+        "set to the recorded nonce. Keep the hash and reference together, with no inserted spaces. "
+        "Accept the recorded answer and grade the other matching response and missing hash at zero."
     )
     if args.stage == "render":
         render_proposals("mrcr", candidate_rows, instruction, output=args.output)

@@ -17,6 +17,7 @@ from p1_simpleqa_wikidata import TOPIC_PROPERTIES
 from pyarrow import parquet as pq
 from rigging.filesystem.factory import url_to_fs
 from rigging.filesystem.storage_path import StoragePath
+from taskforge.stages.quality_contract import factual_answer_tokens
 
 PROPERTY_TOPIC = {prop: topic for topic, properties in TOPIC_PROPERTIES.items() for prop in properties}
 SHORTLIST_SIZE = 220
@@ -83,8 +84,11 @@ def fact_value(row: dict, titles: dict[str, str]) -> tuple[str, str] | None:
     return None
 
 
-def source_facts(subject: str, rows, titles: dict[str, str]):
+def source_facts(subject: str, rows, titles: dict[str, str], title_counts: Counter):
     if not (title := titles.get(subject)) or title.startswith(("List of ", "Category:", "Template:")):
+        return
+    same_label_candidates = title_counts[factual_answer_tokens(title)]
+    if same_label_candidates != 1:
         return
     by_property = defaultdict(list)
     for row in rows:
@@ -109,6 +113,8 @@ def source_facts(subject: str, rows, titles: dict[str, str]):
             "answer": answer,
             "reference_urls": sorted(urls),
             "statement_ids": sorted(row["statement_id"] for row in related),
+            "same_label_candidates": same_label_candidates,
+            "relation_candidates": len(values),
             "text": f"{title} | {category} | {prop} | {answer}",
         }
 
@@ -117,9 +123,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--receipt-name", default="census")
     args = parser.parse_args()
     inventory = {row["source"]: row for row in json.loads((args.output / "source-inventory.json").read_text())}
     titles = page_titles(inventory[RELEASE_WIKI])
+    title_counts = Counter(factual_answer_tokens(title) for title in titles.values())
     seen = sorted(
         (args.output / "scoped-claims/*.json").glob(),
         key=lambda path: int(path.name.split("-")[1]),
@@ -138,7 +146,7 @@ def main():
     uniq_by_prop = defaultdict(Counter)
     rng = Random(1881432)
     for subject, rows in groupby(claims(paths), key=lambda row: row["id"]):
-        facts = list(source_facts(subject, rows, titles))
+        facts = list(source_facts(subject, rows, titles, title_counts))
         if not facts:
             continue
         fact = min(facts, key=lambda row: sha256(("188-simpleqa:" + row["id"]).encode()).digest())
@@ -161,7 +169,7 @@ def main():
         "subject_pages": len(titles),
         "near_duplicate": duplicate_report,
     }
-    prefix = args.output / ("smoke-census" if args.smoke else "census")
+    prefix = args.output / ("smoke-census" if args.smoke else args.receipt_name)
     (prefix / "receipt.json").write_text(json.dumps(receipt, sort_keys=True))
     (prefix / "uniform-sample.json").write_text(json.dumps(population.sample, ensure_ascii=False))
     (prefix / "shortlist.json").write_text(json.dumps(shortlist, ensure_ascii=False))

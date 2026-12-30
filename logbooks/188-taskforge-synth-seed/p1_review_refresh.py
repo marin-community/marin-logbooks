@@ -13,6 +13,8 @@ from pathlib import PurePosixPath
 from p1_closed_form import packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, exact_review_dispositions, read, task_text, write
 from p1_difficulty import reconcile_replays
+from p1_document_registry import LONG_CONTEXT_FAMILIES, PacketDocuments, document_fingerprint, shares_document
+from p1_factual_sources import uniqueness_receipt
 from p1_grader_probes import checked_controls, checked_judge_probes, checked_workspace_probes, judge_review_probes
 from p1_quality import (
     LEGACY_WITHIN_FAMILY,
@@ -21,6 +23,7 @@ from p1_quality import (
     WITHIN_FAMILY_FAMILIES,
     quality_profile,
 )
+from p1_reference_verification import checked_reference_receipt, closed_form_spec
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
@@ -32,7 +35,7 @@ from taskforge.lowering import SCRIPT_JUSTIFICATION
 from taskforge.model.quality import QualityCheck, QualityProfile, QualityStatus
 from taskforge.model.review import Accept, Difficulty
 from taskforge.model.workpiece import WORKPIECE, Workpiece
-from taskforge.stages.quality import canonical_reply
+from taskforge.stages.quality import canonical_reply, visible_text
 from taskforge.stages.quality_contract import grader_contract_findings
 from taskforge.stages.quality_replay import JUDGE_RETRACTION
 from verifyit.spec import MODE_DESCRIPTORS, Mode, WorkspaceStateSpec, spec_from_table
@@ -420,6 +423,7 @@ def difficulty_yield(rows: list[dict], qualified: set[str], key: dict) -> dict:
 
 def render(args, difficulty_replay: StoragePath | None = None):
     rows = []
+    packet_documents = PacketDocuments()
     key = {}
     dispositions = Counter()
     holdout_exclusions = Counter()
@@ -427,6 +431,10 @@ def render(args, difficulty_replay: StoragePath | None = None):
     withheld_digests, withheld_proposals = (
         exact_review_dispositions(args.p1, args.review_dispositions) if args.version >= 5 else (set(), set())
     )
+    if args.version >= 6:
+        prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_three_dispositions, 5)
+        withheld_digests.update(prior_digests)
+        withheld_proposals.update(prior_proposals)
     used_workpieces = set()
     qualified_workpieces = set()
     full_evidence = args.version >= 4
@@ -511,6 +519,48 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     cut |= file_cut
             judge_probes = None
             task: TaskSpec = piece.submission.task
+            if args.version >= 6 and closed_form_spec(task) is not None:
+                difficulty = piece.difficulty
+                if difficulty is not None and difficulty.counterpart_pass_rate == 0:
+                    if args.reference_receipts is None:
+                        raise ValueError("The packet requires independent zero-pass reference receipts")
+                    digest = entry["final_digest"]
+                    reference_receipt = read(args.reference_receipts / entry["author_role"] / f"{digest}.json")
+                    row["reference_verification"] = checked_reference_receipt(
+                        reference_receipt, digest, difficulty.measured_trials
+                    )
+            if args.version >= 6 and family == "simpleqa-verified":
+                seed_resource = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
+                row["source_uniqueness"] = uniqueness_receipt(read(StoragePath(seed_resource)))
+            if args.version >= 6 and family == "pdbthink":
+                seed_resource = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
+                source_record = read(StoragePath(seed_resource))
+                mounted = [
+                    resource for resource in (*task.resources.all, *task.resources.worker)
+                    if PurePosixPath(resource.path).suffix.lower() in {".cif", ".mmcif", ".pdb"}
+                ]
+                if len(mounted) != 1 or sha256(resource_bytes(mounted[0])).hexdigest() != source_record["structure_sha256"]:
+                    raise ValueError(f"PDBThink structure file is missing or changed for {blinded_id}")
+                row["structure_replay"] = {
+                    "solver_file": mounted[0].path,
+                    "query_type": source_record["capability_category"],
+                    "tool": source_record["structure_tool"],
+                    "deciding_distance_margin_angstroms": 0.1,
+                }
+            if args.version >= 6 and family in LONG_CONTEXT_FAMILIES:
+                solver_context = "\n".join(value for _, value in visible_text(task))
+                source, domain = "", ""
+                if family != "mrcr":
+                    seed_path = StoragePath(entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+                    source_record = read(seed_path)
+                    fingerprint = document_fingerprint(source_record["document"])
+                    if source_record["document_sha256"] != fingerprint.digest or not shares_document(
+                        fingerprint, document_fingerprint(solver_context)
+                    ):
+                        raise ValueError(f"Packet context does not match the licensed document for {blinded_id}")
+                    source = source_record["ref"]
+                    domain = source_record["document_domain"]
+                row["document_provenance"] = packet_documents.add(family, blinded_id, source, solver_context, domain)
             if args.version >= 4 and isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE:
                 if args.judge_receipts is None:
                     raise ValueError("The packet requires measured JudgeSpec receipts")
@@ -613,6 +663,13 @@ def render(args, difficulty_replay: StoragePath | None = None):
             **({"capability_coverage": checked_template_coverage(rows)} if args.version >= 5 else {}),
             **({"workspace_spread_by_family": workspace_spread(rows)} if args.version >= 5 else {}),
             **({"difficulty_hardening_by_family": yield_by_family} if args.version >= 5 else {}),
+            **({"document_source_domains": dict(packet_documents.domains)} if args.version >= 6 else {}),
+            **(
+                {"pdbthink_structure_query_types": dict(Counter(
+                    row["structure_replay"]["query_type"] for row in rows if "structure_replay" in row
+                ))}
+                if args.version >= 6 else {}
+            ),
             **(
                 {
                     "binary_solver_files_by_family": {
@@ -645,8 +702,10 @@ def main():
     parser.add_argument("--additional", nargs="*", type=StoragePath, default=[])
     parser.add_argument("--replace-family", action="append", default=[])
     parser.add_argument("--judge-receipts", type=StoragePath)
+    parser.add_argument("--reference-receipts", type=StoragePath)
     parser.add_argument("--workspace-receipts", type=StoragePath)
     parser.add_argument("--review-dispositions", type=StoragePath)
+    parser.add_argument("--round-three-dispositions", type=StoragePath)
     parser.add_argument("--difficulty-replay", type=StoragePath, help="Apply the independently screened TARGET replay")
     parser.add_argument(
         "--family-cohort",
@@ -659,6 +718,8 @@ def main():
     args = parser.parse_args()
     if args.version >= 5 and args.review_dispositions is None:
         parser.error("V5 and later require exact V4 reviewer dispositions")
+    if args.version >= 6 and args.round_three_dispositions is None:
+        parser.error("V6 and later require exact V5 reviewer dispositions")
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)
     args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}

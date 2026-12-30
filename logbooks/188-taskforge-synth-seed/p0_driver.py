@@ -237,7 +237,7 @@ async def drive(
             policy["band.use"] = "target" if target_difficulty else "measurement"
             if family in {"gpqa-diamond", "longbench-v2"}:
                 policy["band.low"] = 0.5
-        if phase == "chat":
+        if phase == "chat" and not image:
             prompts = Path("lib/taskforge/src/taskforge/policy/defaults")
             author_prompt = load_policy(prompts).prompt("author.user").template
             policy["author.user"] = (

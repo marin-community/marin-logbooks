@@ -81,7 +81,7 @@ def groups(
         if qualified_proposals is not None and pending:
             quality_policies.append(family_quality_inputs(family, [row for _, row in pending]))
         for rank, row in pending:
-            image = None
+            image = row.get("solver_image")
             if phase == "agentic":
                 resource = StoragePath(row["proposal"].removesuffix(".proposal.json") + ".resources") / "seed/env.json"
                 image = json.loads(resource.read_text())["docker_image"]
@@ -154,7 +154,7 @@ def main():
     write_adversary_policy(root)
     with TemporaryDirectory(prefix="taskforge-188-p1-") as directory:
         work = Path(directory)
-        if args.phase == "agentic" and not args.prepare:
+        if any(image for _, _, image in cohorts) and not args.prepare:
             setup_pi(work)
         os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
         asyncio.run(

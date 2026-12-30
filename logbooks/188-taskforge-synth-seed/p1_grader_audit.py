@@ -21,6 +21,8 @@ from p1_grader_probes import (
     judge_review_probes,
 )
 from p1_quality import quality_profile
+from p1_reference_verification import closed_form_spec, comparable_answer, reference_verdict, solve_messages
+from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret
 from taskcompendium.grading_result import Outcome
@@ -29,6 +31,8 @@ from taskforge.driver import source_settings
 from taskforge.effects.context import Context
 from taskforge.effects.log import EventLog
 from taskforge.lowering import lower, lowering_settings
+from taskforge.llm.glm_client import GlmClient
+from taskforge.llm.policy import LLMPolicy, LLMProviderConfig
 from taskforge.model.controls import Candidate
 from taskforge.model.workpiece import WORKPIECE
 from taskforge.policy import GRADER_BASE_IMAGE, load_policy, parse_overlay
@@ -79,6 +83,67 @@ async def measure(entry, piece, probe_specs, config, resources, path, *, workspa
         {"submission_sha256": entry["final_digest"], "author_role": entry["author_role"], "probes": records},
     )
     print("P1_VERIFIER_CONTROL_MEASURED", entry["family"], len(records), flush=True)
+
+
+async def blind_solve(role, policy, task, count):
+    route, model, effort = ROUTES[role]
+    endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
+    settings = {
+        key.removeprefix("provider."): value
+        for key, value in policy.entries.items()
+        if key.startswith("provider.") and key not in ("provider.unavailable_wait", "provider.pool")
+    }
+    provider = TypeAdapter(LLMProviderConfig).validate_python(
+        {**settings, "model": model, "max_attempts": 1, "hold_timeout": 0}
+    )
+    messages = solve_messages(task)
+    async with GlmClient(endpoint, provider, limit_output=False, effort=effort) as client:
+        replies = await asyncio.gather(*(
+            client.complete(messages, LLMPolicy(max_tokens=8192, max_continuations=0, temperature=0.3), {"tools": []})
+            for _ in range(count)
+        ))
+    return model, [reply.content for reply in replies]
+
+
+async def measure_reference(entry, piece, check, config, resources, path):
+    task = piece.submission.task
+    evidence = piece.evidence_for(piece.submission)
+    if evidence is None or evidence.difficulty is None:
+        raise ValueError("Independent reference verification requires final-version counterpart evidence")
+    author = entry["author_role"]
+    counterpart = "mistral" if author == "deepseek" else "deepseek"
+    trials = [trial for trial in evidence.solver if trial.grade is not None and trial.grade.status is Outcome.GRADED]
+    answers = [trial.final_reply for trial in trials]
+    if len(answers) == evidence.difficulty.measured_trials and all(answers):
+        counterpart_model = ROUTES[counterpart][1]
+    else:
+        counterpart_model, answers = await blind_solve(counterpart, config.policy, task, evidence.difficulty.measured_trials)
+    independent_model, (reply,) = await blind_solve(author, config.policy, task, 1)
+    context = Context(log=EventLog())
+    async with context.scope("independent-reference"):
+        install(context, resources)
+        settings = lowering_settings(config.policy.overlaid(source_settings(piece)))
+        spec = lower(task, settings, resources.machines, engine=resources.verifiers.engine)
+        grade = await graded(context, GradeCandidate(spec, Candidate(reply), fresh_verifier=True))
+    await context.drain()
+    if grade.status is not Outcome.GRADED or grade.reward is None:
+        raise ValueError(f"Independent reference verification did not grade: {grade.status}")
+    verdict = reference_verdict(
+        tuple(comparable_answer(check, answer) for answer in answers), comparable_answer(check, reply), grade.reward
+    )
+    write(
+        path,
+        {
+            "submission_sha256": entry["final_digest"],
+            "counterpart_model": counterpart_model,
+            "counterpart_answers": answers,
+            "independent_model": independent_model,
+            "independent_answer": reply,
+            "independent_reward": grade.reward,
+            "verdict": verdict,
+        },
+    )
+    print("P1_REFERENCE_VERIFICATION", entry["family"], verdict, flush=True)
 
 
 def current_workpiece(entry):
@@ -151,7 +216,12 @@ async def audit(args, entries):
         raise RuntimeError("Packet JudgeSpec controls require in-region Iris")
     selected = {"deepseek": [], "mistral": []}
     for entry in entries:
-        if args.workspace:
+        if args.reference:
+            piece = current_workpiece(entry)
+            probes = closed_form_spec(piece.submission.task)
+            if probes is None or piece.difficulty is None or piece.difficulty.counterpart_pass_rate != 0:
+                continue
+        elif args.workspace:
             piece, probes = workspace_entry(entry), ()
         else:
             piece, probes = judge_entry(entry)
@@ -185,7 +255,10 @@ async def audit(args, entries):
                 for entry, piece, probes in shard[start : start + CONCURRENCY]:
                     path = args.output / role / f"{entry['final_digest']}.json"
                     if not path.exists():
-                        jobs.append(measure(entry, piece, probes, config, resources, path, workspace=args.workspace))
+                        if args.reference:
+                            jobs.append(measure_reference(entry, piece, probes, config, resources, path))
+                        else:
+                            jobs.append(measure(entry, piece, probes, config, resources, path, workspace=args.workspace))
                     counts[entry["family"]] += 1
                 await asyncio.gather(*jobs)
     print("P1_JUDGE_CONTROL_COUNTS", dict(counts), flush=True)
@@ -197,9 +270,12 @@ def main():
     parser.add_argument("--output", type=StoragePath, required=True)
     parser.add_argument("--overlays", type=Path, default=OVERLAYS)
     parser.add_argument("--workspace", action="store_true", help="Run fresh workspace oracle and no-op controls")
+    parser.add_argument("--reference", action="store_true", help="Verify zero-pass closed-form references independently")
     parser.add_argument("--limit", type=int, help="Judge tasks per author role for a canary")
     parser.add_argument("--seal-index", type=StoragePath, help="Screen existing measurements into an exact index")
     args = parser.parse_args()
+    if args.reference and (args.workspace or args.seal_index):
+        parser.error("Reference verification runs independently of workspace and judge control sealing")
     entries = [entry for index in args.index for entry in read(index)]
     if not entries or len(entries) != len({entry["workpiece"] for entry in entries}):
         raise ValueError("The judge audit requires a nonempty, distinct accepted workpiece list")

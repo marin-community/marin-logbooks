@@ -1,0 +1,58 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+from random import Random
+
+import p1_mrcr
+from rolloutengine.test_support import arithmetic_task
+from taskcompendium.models import TextMessage
+from taskforge.stages.recall import recall_reference
+
+
+class WordTokenizer:
+    def encode(self, text, *, add_special_tokens):
+        return text.split()
+
+
+def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(monkeypatch) -> None:
+    monkeypatch.setattr(p1_mrcr, "BANDS", (4096,))
+    row = {
+        "source_url": "https://example.com/pinned",
+        "source_revision": "v1",
+        "seed_id": "test-seed",
+        "title": "Topic seed",
+        "license": "cc0-1.0",
+        "license_receipt": "test license",
+        "category": "dialogue",
+        "seed_qualification": {"sha256": "demo"},
+        "text": "topic cue",
+    }
+    needles = [
+        {"format": "short story", "topic": "railway stations", "brief": brief, "reply": reply}
+        for brief, reply in (
+            ("Set it at night.", "A quiet train passed the station."),
+            ("Set it at noon.", "The ticket clerk opened the shutters."),
+        )
+    ]
+    distractors = [
+        {"format": form, "topic": topic, "brief": "Describe a morning.", "reply": (word + " ") * 1400}
+        for form, topic, word in (
+            ("travel diary", "railway stations", "station"),
+            ("short story", "ferries", "river"),
+            ("letter", "railway stations", "train"),
+        )
+    ]
+    dialogue = {"topic": "railway stations", "format": "short story", "turns": [*needles, *distractors]}
+    record = p1_mrcr.transcript(row, 0, WordTokenizer(), Random(5), dialogue)
+    assert record is not None
+    assert len(record["transcript"]) == 11
+    assert record["answer"] != record["wrong_needle"]
+    assert record["answer"] == record["nonce"] + record["missing_nonce"]
+    assert record["transcript"][-1]["content"].endswith("output nothing else.")
+    base = arithmetic_task()
+    turns = tuple(TextMessage.model_validate(message) for message in record["transcript"])
+    task = base.model_copy(update={"context": base.context.model_copy(update={"events": turns})})
+    reference = recall_reference(task)
+    assert reference is not None
+    assert reference.prefix + reference.reply == record["answer"]
+    assert reference.prefix + reference.other_reply == record["wrong_needle"]

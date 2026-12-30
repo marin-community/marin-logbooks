@@ -7,6 +7,7 @@ import argparse
 import json
 from hashlib import sha256
 
+from p1_document_registry import document_assignments, document_fingerprint
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
@@ -60,6 +61,8 @@ def document_records(rows: list[dict], family: str):
         yield {
             **authoring_record(row),
             "document": row["text"],
+            "document_sha256": document_fingerprint(row["text"]).digest,
+            "document_domain": row.get("document_domain", row.get("source", "")),
             "document_tokens": row["token_count"],
             "task_type": row["task_type"],
         }
@@ -88,11 +91,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("family", choices=tuple(DOCUMENT_INSTRUCTIONS))
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
+    parser.add_argument("--other-family-manifest", type=StoragePath)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--sealed-source-screen", type=StoragePath)
     parser.add_argument("--render-only", action="store_true")
     args = parser.parse_args()
     rows = qualified_seed_rows(args.seed_manifest, args.family)
+    if args.other_family_manifest is not None:
+        other_family = next(family for family in DOCUMENT_INSTRUCTIONS if family != args.family)
+        pools = {args.family: rows, other_family: qualified_seed_rows(args.other_family_manifest, other_family)}
+        rows = document_assignments(pools).get(args.family, [])
     if args.family == "longbench-v2" and any(row["token_count"] < 32_768 for row in rows):
         raise ValueError("Each LongBench document must cover at least 32,768 source tokens")
     screened = None

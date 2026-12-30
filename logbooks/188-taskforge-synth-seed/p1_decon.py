@@ -469,12 +469,12 @@ def project_screened(
     )
 
 
-def exact_review_dispositions(p1: StoragePath, path: StoragePath) -> tuple[set[str], set[str]]:
+def exact_review_dispositions(p1: StoragePath, path: StoragePath, packet_version: int = 4) -> tuple[set[str], set[str]]:
     """Drop exact reviewer-disposed tasks and verifier-only versions of the same proposal."""
     document = read(path)
-    prior = read(p1 / "human-audit/review-bundle-v4-receipt.json")
+    prior = read(p1 / f"human-audit/review-bundle-v{packet_version}-receipt.json")
     if document["packet_sha256"] != prior["sha256"]:
-        raise ValueError("Reviewer dispositions must cover the published V4 packet")
+        raise ValueError(f"Reviewer dispositions must cover the published V{packet_version} packet")
     withheld = document["withheld"]
     digests = {row["final_digest"] for row in withheld}
     proposals = {row["proposal"] for row in withheld}

@@ -5,6 +5,7 @@
 
 import argparse
 
+from p1_factual_sources import uniqueness_receipt
 from p1_seed_tiers import source_tier
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
@@ -13,6 +14,12 @@ from taskforge.stages.quality_contract import IFBENCH_NAMESPACES
 from verifyit.modes.ifeval import CONSTRAINTS
 
 AUTHOR_REQUESTS = {
+    "simpleqa-verified": (
+        "Ask for precisely the one sourced relation and answer recorded in the seed. Preserve identifying "
+        "qualifiers that disambiguate the subject or collection. Use a precisely documented event for a date "
+        "question, such as completion, inauguration or legal establishment. Check every candidate and alias. "
+        "Do not include the answer, any alias, or its disambiguated base label in the question."
+    ),
     "imo-answerbench": (
         "Use the attached competition problem as seed evidence for the skill only. Create an independent "
         "olympiad-level problem with distinct mathematical content and independently derive its exact answer. "
@@ -53,6 +60,8 @@ AUTHOR_REQUESTS = {
 def records(rows, family):
     for index, row in enumerate(rows):
         record = {**authoring_record(row), "source_prompt": row["text"]}
+        if family == "simpleqa-verified":
+            record.update(uniqueness_receipt(row))
         if family in {"imo-answerbench", "imo-proofbench"}:
             tier = source_tier(row["source"])
             if tier is None or tier != row["source_tier"]:

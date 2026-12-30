@@ -18,22 +18,25 @@ from taskforge.resources.grading import WorkspaceControl
 from taskforge.stages.quality import canonical_reply, read_choices
 from taskforge.stages.quality_contract import proof_grader_issues as check_proof_grader
 from taskforge.stages.quality_replay import (
+    BINARY_NEGATIVE_PROBES,
     COMPLETE_PROOF,
     DISAVOWAL_PREFIX,
     DRY_ANSWER,
+    ENDORSEMENT_PROBES,
     FIELD_NEGATION_PROBE,
     JUDGE_HEDGE,
     JUDGE_NEGATION,
     NONZERO_TOLERANCE,
     REFERENCE_SENTENCE,
     RESEARCH_PROMPT_ONLY,
+    ROUNDED_NUMERIC_FIELDS,
     GraderProbe,
     ProbeExpectation,
     contract_probes,
     formatted,
     judge_claim_reply,
 )
-from verifyit.spec import McqExtraction, McqSpec
+from verifyit.spec import JudgeSpec, McqExtraction, McqSpec
 
 MULTIPLE_CHOICE = frozenset({"genomeqa", "gpqa-diamond", "longbench-v2", "supergpqa-2500"})
 NUMERIC = frozenset({"genomeqa", "pdbthink", "physics-verified", "frontierscience-olympiad", "imo-answerbench"})
@@ -114,6 +117,15 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
     if not reference.strip():
         raise ValueError("Judge review needs a nonempty passing reference reply")
     required = contract_probes(task, profile, reference_reply=reference)
+    required_names = set(BINARY_NEGATIVE_PROBES.get(profile, ()))
+    if profile in {QualityProfile.PROOF, QualityProfile.RESEARCH_CHECKLIST}:
+        required_names.update(ENDORSEMENT_PROBES)
+    spec = verifyit_spec(task.grader) if isinstance(task.grader, VerifyitGrader) else None
+    if isinstance(spec, JudgeSpec) and any(field.expected for field in spec.answer_fields):
+        required_names.add(ROUNDED_NUMERIC_FIELDS)
+    missing = required_names - {probe.name for probe in required}
+    if missing:
+        raise ValueError(f"Required judge controls missing: {sorted(missing)}")
     negation = next(
         (probe for probe in required if probe.name == JUDGE_NEGATION),
         GraderProbe(
@@ -131,7 +143,7 @@ def judge_review_probes(task: TaskSpec, reference: str, profile: QualityProfile)
             if probe.name not in {JUDGE_NEGATION, JUDGE_HEDGE}
             and (
                 probe.expectation is ProbeExpectation.STRICT_ZERO
-                or probe.name in {COMPLETE_PROOF, REFERENCE_SENTENCE, RESEARCH_PROMPT_ONLY}
+                or probe.name in {COMPLETE_PROOF, REFERENCE_SENTENCE, RESEARCH_PROMPT_ONLY, ROUNDED_NUMERIC_FIELDS}
                 or probe.name.startswith(FIELD_NEGATION_PROBE)
             )
         ),

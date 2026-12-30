@@ -23,7 +23,7 @@ HARDER_BRIEFS = {
     "pdbthink": (
         "Require reasoning across several residues or multiple logical steps in the assigned structural capability. "
         "Use a path constraint, an interface comparison or a change between matched conformers. Avoid single-distance "
-        "substitution. Keep every input coordinate and the precise contact rule available to the solver."
+        "substitution. Keep the structure file and exact contact rule available to the solver."
     ),
     "tb2": (
         "Use two or more dependent offline workspace operations in the assigned task type. Include realistic input "

@@ -5,15 +5,175 @@
 
 import argparse
 import math
+import re
+from hashlib import sha256
 from itertools import combinations, zip_longest
 
+import gemmi
+from huggingface_hub import hf_hub_download
 from p1_seed_l1 import seal_from_source_screens, source_screen_hashes
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import REFERENCES, admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
+from taskforge.policy import GRADER_BASE_IMAGE
 
 CAPABILITIES = ("contact-graph", "chain-interface", "conformation-change")
 MINIMUM_WINDOW_RESIDUES = 12
+CUTOFF_MARGIN = 0.1
+ACIDIC = frozenset({"ASP", "GLU"})
+BASIC = frozenset({"ARG", "LYS"})
+AROMATIC = frozenset({"PHE", "TYR", "TRP"})
+STRUCTURE_REPO = "LiteFold/PDB"
+STRUCTURE_REVISION = "5f7bef174ba09e47658961bf37a70115c7d487df"
+STRUCTURE_FILENAME = "structure.cif"
+STRUCTURE_TOOL = "gemmi==0.7.5"
+STRUCTURE_PADDING = 16
+PROTEIN_RESIDUES = frozenset({
+    "ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE",
+    "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL",
+})
+STRUCTURE_QUERIES = {
+    "contact-graph": (
+        "Count the distinct aromatic residues participating in a non-local aromatic C-alpha contact. "
+        "PHE, TYR and TRP are aromatic. Within a chain, ignore pairs less than 4 sequence positions apart."
+    ),
+    "chain-interface": (
+        "Count the distinct residues participating in interchain acid-base C-alpha contacts. "
+        "Use ASP and GLU as acids and ARG and LYS as bases. Ignore same-chain pairs."
+    ),
+    "conformation-change": (
+        "Count the non-local C-alpha residue pairs that change contact status between the two models. "
+        "Use only residues mapped in both models and discard same-chain pairs less than 4 sequence positions apart."
+    ),
+}
+
+
+class ContactMarginError(ValueError):
+    """A distance near the cutoff makes the proposed answer unstable."""
+
+
+def clear_cutoff(distance: float, cutoff: float) -> bool:
+    """Use only decisions with enough margin for structure-file coordinate precision."""
+    if abs(distance - cutoff) < CUTOFF_MARGIN:
+        raise ContactMarginError("A deciding distance lies within 0.1 Å of the contact cutoff")
+    return distance <= cutoff
+
+
+def structural_contacts(residues, cutoff: float, *, interchain: bool = False, aromatic: bool = False):
+    """Count chemistry-specific contacts using C-alpha atoms in the staged structure."""
+    for first, second in combinations(residues, 2):
+        chain_a, seq_a, name_a, point_a = first
+        chain_b, seq_b, name_b, point_b = second
+        if interchain and chain_a == chain_b:
+            continue
+        if not interchain and chain_a == chain_b and abs(seq_a - seq_b) < 4:
+            continue
+        if interchain:
+            if not ((name_a in ACIDIC and name_b in BASIC) or (name_a in BASIC and name_b in ACIDIC)):
+                continue
+        elif aromatic and not (name_a in AROMATIC and name_b in AROMATIC):
+            continue
+        if clear_cutoff(math.dist(point_a, point_b), cutoff):
+            yield (chain_a, seq_a), (chain_b, seq_b)
+
+
+def structure_excerpt(row: dict, source: gemmi.Structure) -> gemmi.Structure:
+    """Keep the indicated deposited models and a larger version of each audited chain window."""
+    annotations = row["structural_annotations"]
+    model_ids = {int(annotations[key]) for key in ("primary_model", "comparison_model") if key in annotations}
+    if not model_ids:
+        model_ids = {source[0].num}
+    windows = {}
+    for window in row["window"]:
+        start, end = (int(re.search(r"-?\d+", str(window[key]))[0]) for key in ("start_residue", "end_residue"))
+        windows[window["chain"]] = (start - STRUCTURE_PADDING, end + STRUCTURE_PADDING)
+    excerpt = gemmi.Structure()
+    excerpt.name = row["structure_id"]
+    excerpt.cell = source.cell
+    excerpt.spacegroup_hm = source.spacegroup_hm
+    for model in source:
+        if model.num not in model_ids:
+            continue
+        kept = gemmi.Model(model.num)
+        for chain in model:
+            if chain.name not in windows:
+                continue
+            start, end = windows[chain.name]
+            new_chain = gemmi.Chain(chain.name)
+            for residue in chain:
+                if residue.name in PROTEIN_RESIDUES and start <= residue.seqid.num <= end and not residue.seqid.icode.strip():
+                    new_chain.add_residue(residue.clone())
+            if len(new_chain):
+                kept.add_chain(new_chain)
+        if len(kept):
+            excerpt.add_model(kept)
+    return excerpt
+
+
+def structure_sites(model: gemmi.Model) -> dict:
+    sites = {}
+    for chain in model:
+        for residue in chain:
+            atom = max(
+                (atom for atom in residue if atom.name == "CA"),
+                key=lambda atom: (atom.occ, -ord(atom.altloc)),
+                default=None,
+            )
+            if atom is not None:
+                key = (chain.name, residue.seqid.num)
+                sites[key] = (*key, residue.name, (atom.pos.x, atom.pos.y, atom.pos.z))
+    return sites
+
+
+def staged_structure_record(row: dict, source: gemmi.Structure) -> dict | None:
+    """Compute the answer from the actual mmCIF excerpt made visible to the solver."""
+    excerpt = structure_excerpt(row, source)
+    kind = row["category"]
+    if len(excerpt) != (2 if kind == "conformation-change" else 1):
+        return None
+    text = excerpt.make_mmcif_document().as_string()
+    models = [structure_sites(model) for model in gemmi.make_structure_from_block(gemmi.cif.read_string(text).sole_block())]
+    identities = sorted(set.intersection(*(set(model) for model in models)))
+    if len(identities) < 20:
+        return None
+    for cutoff in (8.0, 7.0, 9.0, 6.0, 10.0, 11.0):
+        try:
+            contacts = [
+                set(structural_contacts(
+                    [model[key] for key in identities], cutoff,
+                    interchain=kind == "chain-interface", aromatic=kind == "contact-graph",
+                ))
+                for model in models
+            ]
+        except ContactMarginError:
+            continue
+        answer = (
+            len(contacts[0] ^ contacts[1]) if len(contacts) == 2 else len({site for edge in contacts[0] for site in edge})
+        )
+        if answer:
+            return {
+                **authoring_record(row),
+                "structure_id": row["structure_id"],
+                "capability_category": kind,
+                "reference_value": str(answer),
+                "structure_sha256": sha256(text.encode()).hexdigest(),
+                "structure_tool": STRUCTURE_TOOL,
+                "query": STRUCTURE_QUERIES[kind],
+                "cutoff_angstroms": cutoff,
+                "solver_image": GRADER_BASE_IMAGE,
+                "staged_files": {f"seed/{STRUCTURE_FILENAME}": text},
+            }
+    return None
+
+
+def structure_records(rows):
+    """Read only the qualified structures selected for this regional writer."""
+    for row in rows:
+        path = hf_hub_download(
+            STRUCTURE_REPO, row["mmcif_path"], repo_type="dataset", revision=STRUCTURE_REVISION, token=False
+        )
+        if record := staged_structure_record(row, gemmi.read_structure(path)):
+            yield record
 
 
 def coordinates(atoms: list[dict]) -> dict[str, tuple[str, tuple[float, ...]]]:
@@ -119,6 +279,8 @@ def main():
     parser.add_argument("--reuse-writer-screen", type=StoragePath)
     parser.add_argument("--reuse-screen", nargs=2, type=StoragePath, metavar=("L1", "L2"))
     parser.add_argument("--seed-manifest-sha256")
+    parser.add_argument("--render-only", action="store_true")
+    parser.add_argument("--limit", type=int)
     args = parser.parse_args()
     if args.reuse_screen and args.reuse_writer_screen:
         parser.error("Choose one existing seed screen")
@@ -128,27 +290,31 @@ def main():
     ):
         raise ValueError("The PDBThink seed manifest differs from its pinned digest")
     instruction = (
-        "Create a structural reasoning problem from the attached residue windows and annotated capability. "
-        "Build around a meaningful feature of the assigned capability. For contact graphs, consider paths, "
-        "bridges, components or contact neighborhoods. For interfaces, compare cross-chain neighborhoods "
-        "or count contacts satisfying multiple geometric constraints. For conformer comparisons, reason "
-        "about preserved, gained or lost neighborhoods across mapped conformers. The seed's reference_value "
-        "checks a baseline measurement. For a new question, derive and independently check its scalar result. "
-        "Show the necessary numbered residue coordinates, chain identifiers and contact rule in the prompt or "
-        "solver-visible files. Keep computed contacts, paths and the reference count private. "
-        "Set the capability_category task label to the assigned capability and grade the one integer result "
-        "with VerifyIt numeric in strict single-answer mode."
+        "Use the exact structural query, contact cutoff and private reference_value in seed/evidence.json. "
+        "Stage the original bytes of seed/structure.cif as worker resource workspace/structure.cif in the pinned "
+        "Python worker, and set the worker working directory to /workspace. Ask the solver to parse /workspace/structure.cif "
+        "and give one integer. Use deposited residue and chain identifiers. Only use C-alpha atoms, selecting the "
+        "highest occupancy and then the smallest alternate-location character on ties. Do not copy coordinates into "
+        "the prompt or expose computed contacts. Include the tool pin and computation in the private worked reference. "
+        "Set capability_category to the assigned structural query and use strict VerifyIt numeric grading."
     )
     if args.reuse_screen:
         lexical, comparison = args.reuse_screen
         screens = [(lexical, comparison)]
         eligible = source_screen_hashes(REFERENCES, screens)
-        render_proposals("pdbthink", records(screened_windows(rows, eligible)), instruction, output=args.output)
-        seal_from_source_screens("pdbthink", args.output / "pdbthink", REFERENCES, screens)
+        eligible_rows = screened_windows(rows, eligible)
+        render_proposals(
+            "pdbthink", structure_records(eligible_rows[: args.limit]), instruction, output=args.output
+        )
+        if not args.render_only:
+            seal_from_source_screens("pdbthink", args.output / "pdbthink", REFERENCES, screens)
+        return
+    if args.render_only:
+        render_proposals("pdbthink", structure_records(rows[: args.limit]), instruction, output=args.output)
         return
     admit(
         "pdbthink",
-        records(rows),
+        structure_records(rows),
         instruction,
         output=args.output,
         screened_writer=args.reuse_writer_screen,

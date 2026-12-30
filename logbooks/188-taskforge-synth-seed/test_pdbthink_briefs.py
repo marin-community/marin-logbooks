@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pytest
-from pdbthink_briefs import CAPABILITIES, screened_windows, structural_measurement
+from pdbthink_briefs import CAPABILITIES, clear_cutoff, screened_windows, structural_measurement
 
 
 def residue(number: int, chain: str, x: float, y: float = 0) -> dict:
@@ -46,3 +46,9 @@ def test_screened_windows_cover_all_capabilities_in_the_primary_wave() -> None:
     selected = screened_windows(rows, eligible)
     assert [row["category"] for row in selected[:50]] == [CAPABILITIES[index % 3] for index in range(50)]
     assert {row["text_sha256"] for row in selected} == eligible
+def test_deciding_contacts_need_a_tenth_angstrom_of_clearance() -> None:
+    assert clear_cutoff(7.85, 8.0)
+    assert not clear_cutoff(8.15, 8.0)
+    for distance in (7.996, 8.004):
+        with pytest.raises(ValueError, match="within 0.1 Å"):
+            clear_cutoff(distance, 8.0)

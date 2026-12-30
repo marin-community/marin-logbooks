@@ -109,11 +109,29 @@ def verifier_instructions(family: str) -> str:
             "be required by the visible question or entailed by a complete correct answer. Accept equivalent "
             "supporting observations or reasoning when the question allows alternatives."
         )
+    if family in {"multichallenge", "facts-grounding-v2"}:
+        instructions += (
+            " Supply one complete private reference and an explicit criteria array tied to the visible request. "
+            "Taskforge supplies the binary VerifyIt judge instructions, labels and scores."
+        )
+    if family == "multichallenge":
+        instructions += (
+            " Make the final user request require a change to the last assistant reply while retaining at least one "
+            "earlier requirement. Include a private oracle file solution/broken-constraint.txt with one plausible "
+            "answer that violates exactly one retained requirement and otherwise follows the final request."
+        )
+    if family == "facts-grounding-v2":
+        instructions += (
+            " The reply must address the full request, with all factual claims supported by the visible document. "
+            "Its first third alone must leave part of the request unanswered."
+        )
     if family == "physics-verified":
         instructions += (
             " Multipart JudgeSpecs use the checklist rubric with answer_fields and no separate criteria. "
             "Require exactly the declared JSON object keys in a plain-text or stated-format reply. Each "
             "numeric field specifies its name, expected scalar and tolerance_abs or tolerance_rel. Each "
+            "numeric field must have a solver-visible line naming the field and its required precision in "
+            "decimal places or significant digits. Use one precision per field or specify it for all numeric fields. "
             "qualitative field specifies its name and criterion, including the required polarity. Use at "
             "least two fields and keep the response's expected values distinct. Grade a field swap, a list of "
             "possible numbers, and a negated qualitative claim at zero."
@@ -136,7 +154,10 @@ def verifier_instructions(family: str) -> str:
             " Give constraints as an array of objects. Each object has a registered constraint name in the name "
             "field and an optional params object. Match the assigned IFBench namespace in the seed evidence "
             "and include that value in the task label capability_category. Verify every constraint with a passing "
-            "reply and a targeted failure. Use all-or-nothing grading and preserve the complete reply."
+            "reply and a targeted failure. Use all-or-nothing grading and preserve the complete reply. "
+            "Ask for ordinary composition and state every constraint parameter literally, including each numeric "
+            "value, required word and letter. Create complexity by combining registered instructions. Do not require "
+            "an ungraded calculation, factual claim, conclusion, or puzzle to discover a parameter."
         )
     if "numeric" in allowed or "mcq" in allowed:
         instructions += " For numeric and mcq, set require_single_answer to true in the verifier parameters."
@@ -188,6 +209,9 @@ def quality_profile(family: str) -> QualityProfile:
         "frontierscience-olympiad": QualityProfile.SCIENCE_SCALAR,
         "frontierscience-research": QualityProfile.RESEARCH_CHECKLIST,
         "simpleqa-verified": QualityProfile.SHORT_ANSWER,
+        "multichallenge": QualityProfile.MULTICHALLENGE,
+        "facts-grounding-v2": QualityProfile.FACTS_GROUNDING,
+        "mrcr": QualityProfile.MRCR,
         "ifbench": QualityProfile.IFBENCH,
         "tb2": QualityProfile.WORKSPACE_STATE,
         "ot-tblite": QualityProfile.WORKSPACE_STATE,

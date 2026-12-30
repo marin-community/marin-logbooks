@@ -15,7 +15,7 @@ from p1_quality import AUTHORING_CHECKS, WITHIN_FAMILY_FAMILIES
 from p1_seeds import ROOT
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.model.content_hash import digest
-from taskforge.model.proposal import Grounding, parse, render
+from taskforge.model.proposal import Environment, Grounding, parse, render
 
 REFERENCES = ROOT / "t6/writer-references-v1"
 OUTPUT = ROOT / "p1/chat-specialized-v1"
@@ -39,6 +39,8 @@ def render_proposals(name, records, instruction, *, output: StoragePath) -> tupl
     rng = Random(1881432)
     positions = []
     for rank, record in enumerate(records, 401):
+        staged_files = record.get("staged_files", {})
+        image = record.get("solver_image")
         if name in MC_OPTION_COUNTS:
             size = MC_OPTION_COUNTS[name]
             if not positions:
@@ -50,7 +52,8 @@ def render_proposals(name, records, instruction, *, output: StoragePath) -> tupl
             original.header,
             source=replace(original.header.source, ref=record["ref"], hash=digest(record)),
             grounding=Grounding.GROUNDED,
-            resources=("seed/evidence.json",),
+            environment=Environment.CONTAINER if image else original.header.environment,
+            resources=("seed/evidence.json", *sorted(staged_files)),
             null_reason=None,
         )
         sections = (
@@ -72,8 +75,15 @@ def render_proposals(name, records, instruction, *, output: StoragePath) -> tupl
         stem = f"slot-{rank:03d}"
         path = root / f"{stem}.proposal.json"
         path.write_text(document)
-        (root / f"{stem}.resources/seed/evidence.json").write_text(json.dumps(record, sort_keys=True))
+        resource_root = root / f"{stem}.resources"
+        (resource_root / "seed/evidence.json").write_text(
+            json.dumps({key: value for key, value in record.items() if key != "staged_files"}, sort_keys=True)
+        )
+        for filename, contents in staged_files.items():
+            (resource_root / filename).write_text(contents)
         sample = {"rank": rank, "proposal": str(path)}
+        if image:
+            sample["solver_image"] = image
         if "seed_qualification" in record:
             sample.update(seed_id=record["seed_id"], seed_qualification=record["seed_qualification"])
         if capability := record.get("capability_category"):
