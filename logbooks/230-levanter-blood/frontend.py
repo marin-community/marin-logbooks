@@ -23,17 +23,21 @@ def main():
     args = parser.parse_args()
     rows = [list(map(int, row.split())) for row in args.blood_times.read_text().splitlines()]
     assert len(rows) == BUILDS
-    timings = []
+    cold, fresh, cached = [], [], []
     device = jax.devices("cpu")[0]
     with jax.set_mesh(jax.make_mesh((1,), ("d",), axis_types=(AxisType.Explicit,), devices=[device])):
         sample = jax.device_put(masked_inputs(1, STEPS), device)
-        for _ in range(BUILDS):
-            jax.clear_caches()
-            start = perf_counter_ns()
-            lowered = jax.jit(lambda *xs: train(*xs, dtype=jnp.bfloat16)).lower(*sample)
-            text = lowered.as_text("stablehlo")
-            timings.append((perf_counter_ns() - start, len(text.encode())))
-    for label, values in (("Blood", rows), ("JAX", timings)):
+        for values in (cold, fresh, cached):
+            run = jax.jit(lambda *xs: train(*xs, dtype=jnp.bfloat16))
+            for _ in range(BUILDS):
+                if values is cold:
+                    jax.clear_caches()
+                start = perf_counter_ns()
+                if values is not cached:
+                    run = jax.jit(lambda *xs: train(*xs, dtype=jnp.bfloat16))
+                text = run.lower(*sample).as_text("stablehlo")
+                values.append((perf_counter_ns() - start, len(text.encode())))
+    for label, values in (("Blood", rows), ("JAX-clear", cold), ("JAX-fresh", fresh), ("JAX-reuse", cached)):
         measured = [duration / 1e6 for duration, _ in values[WARMUPS:]]
         print(label, "median ms", median(measured), "range ms", min(measured), max(measured), "bytes", values[-1][1])
 
