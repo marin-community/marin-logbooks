@@ -544,6 +544,44 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
 - **Only `2/23` standard-protocol families remain:** `genomeqa` (`2,682/4,693 = 57.2%`) and `swebench-science` (`59/118 = 50.0%`).
 - **Finalized `BF16 tool7200+sticky` `ds-1000` (`200/200` both sides sealed):** **`66.50% → 66.00%` (`−0.50 pp [−6.50, +5.50]`, `18W/19L`, `p = 1.0`)** vs. matched unpatched BF16 `tool7200+sticky`, and exact tie **`66.00% → 66.00%` (`16W/16L`, `p = 1.0`)** vs. canonical `mxfp8_tool7200`; `0` turn timeouts, `0%` `#115` loops, `0` empty finals, `0` `#110` (watch: `+29.1%` tokens from the final 10 multi-turn stragglers). `ot-tblite` (`24/300` edit vs `43/300` base) & `tb2` (`27/267` edit vs `19/267` base) active.
 
+### 2026-12-30 - Milestone 20 (`COORD-1110`): Verified Arm D MXFP8+DSpark 23-Family Mean & Full Canonical `marin-2026-12-10` Baseline Ranking
+
+- **In-region verification job (`cw-us-east-02a`, `BATCH`, zero GPU, `3m09s`, `succeeded`):**
+  - `/benfeuer/loopregress-coord1110-rank-02a-v6` (`scripts/rank_dec2026_baselines_02a.py`): column-projected FineStore scoring (`evalrecords.rollout_results` `summarize_trials` + `metric_trial_reduction`) across all `21` priority models (`14/14` `docs/evaluations/models` canonical baselines + `7` Mochi/Snowball/Arm D runs, `483/483` cells scored).
+  - Archive: `s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/coord_1110_dec2026_ranking.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fcoord_1110_dec2026_ranking.json)), local copy `evidence/coord_1110_dec2026_ranking.json`.
+- **Arm D MXFP8+DSpark (`tool7200`) 23-Family Mean Verification:**
+  - **Live FineStore verified mean:** **`49.01%`** (`49.0134%`) equal-weighted across all 23 families (`chat-17 = 49.22%` [`17/17` formally `succeeded`], `agent-6 = 48.42%` [`3/6` formally `succeeded`: `ds-1000` `66.00%`, `swebench-multilingual` `57.00%`, `swebench-pro-hard` `41.18%`; `3/6` high-coverage `infra_failed` partials: `tb2` `101/228 = 44.30%` live as `tb2-retry` resumes into the same FineStore root, `ot-tblite` `288/300 = 61.46%`, `swebench-science` `22/107 = 20.56%`]).
+  - **Exact reconciliation with coordinator's `49.05%` (`49.0498%`):** The `−0.04 pp` difference is 100% accounted for by 8 newly scored items across the 3 partial agent cells since the earlier snapshot: `tb2` (`100/224 = 44.64% → 101/228 = 44.30%`, `−0.34 pp`), `ot-tblite` (`285/300 = 61.75% → 288/300 = 61.46%`, `−0.30 pp`), and `swebench-science` (`22/106 = 20.75% → 22/107 = 20.56%`, `−0.19 pp`; note `swebench-science` ended `infra_failed` at `107/118`, not `118/118` sealed).
+  - **Hard `tb2` completion bounds (`39` tasks remaining of `267`):** Even if `tb2` scores `0/39` (`37.83%`) or `39/39` (`52.43%`), Arm D's 23-family mean is strictly bounded to **`[48.73%, 49.37%]`**, locking in its exact rank (**`#11 / 21`** overall, **`#11 / 15`** vs. the 14 `docs/evaluations/models` baselines).
+- **Protocol Difference (`tool7200` vs. standard turn clock):**
+  - `tool7200` affects **only the 6 agent families**; **`chat-17` is 100% clock-invariant**.
+  - On unpatched SFT2, switching from standard BF16 (`42.44%`, `chat-17 = 44.03%`, `agent-6 = 37.94%`) to `MXFP8 tool7200` (`44.46%`, `chat-17 = 44.31%`, `agent-6 = 44.88%`) lifts `agent-6` by `+6.94 pp` (`+1.81 pp` on the 23-family mean) while `chat-17` moves only `+0.28 pp`.
+  - **Rank invariance check:** On the clock-invariant `chat-17` mean alone, Arm D STILL lands at **`#11 / 21`** (`49.22%` — beating `Mochi RL 200` `48.79%`, unpatched `SFT2 MXFP8` `44.31%` by `+4.91 pp`, `SFT2 BF16` `44.03%` by `+5.19 pp`, and 4 of 14 `docs/evaluations/models` baselines, closing within `0.82 pp` of `#10` `k2-horizon-375b-a23b` `50.04%`). Even subtracting the entire `tool7200` agent lift (`42.44% + (49.01% − 44.46%) ≈ 46.99%`), Arm D STILL places **`#11 / 21`** between `#10` `k2-horizon-375b-a23b` (`52.24%`) and `#12` `Mochi RL 200` (`45.54%`).
+
+| Rank | Model | Protocol | 23-Family Mean | Chat-17 Mean | Agent-6 Mean | Coverage Notes |
+|---:|---|---|---:|---:|---:|---|
+| 1 | `deepseek-v4.1-flash-1017` | standard | 73.26% | 71.67% | 77.76% | 23/23 succeeded (`docs/evaluations/models`) |
+| 2 | `inkling-2-small` | standard | 68.54% | 66.76% | 73.60% | 23/23 succeeded (`docs/evaluations/models`) |
+| 3 | `mistral-large-4-1t-a52b` | standard | 64.16% | 63.30% | 66.63% | 23/23 succeeded (`docs/evaluations/models`) |
+| 4 | `beam-1.0-501b-a23b-nvfp4` | standard | 63.49% | 63.15% | 64.42% | 23/23 succeeded (`docs/evaluations/models`) |
+| 5 | `qwen3.8-27b` | standard | 63.20% | 63.84% | 61.40% | 23/23 succeeded (`docs/evaluations/models`) |
+| 6 | `glm-5.3-flash` | standard | 62.73% | 59.50% | 71.89% | 23/23 succeeded (`docs/evaluations/models`) |
+| 7 | `muse-glimmer-30b` | standard | 57.07% | 57.68% | 55.33% | 23/23 succeeded (`docs/evaluations/models`) |
+| 8 | `nvidia-nemotron-3.5-super-vl-120b-a12b-bf16` | standard | 53.63% | 53.48% | 54.08% | 23/23 succeeded (`docs/evaluations/models`) |
+| 9 | `gemma-4-31b-it` | standard | 53.36% | 56.46% | 44.57% | 23/23 succeeded (`docs/evaluations/models`) |
+| 10 | `k2-horizon-375b-a23b` | standard | 52.24% | 50.04% | 58.47% | 23/23 succeeded (`docs/evaluations/models`) |
+| **11** | **`mochi-sft2-step404731-loopfix-armd-mxfp8` (Arm D)** | **`tool7200`** | **49.01%** | **49.22%** | **48.42%** | **20/23 succeeded + 3 partial `infra_failed`: `tb2` 228/267 (44.30%, retry live), `ot-tblite` 288/300 (61.46%), `swebench-science` 107/118 (20.56%)** |
+| 12 | `mochi-sft-step400407-big-mochi-rl-step200` (Mochi RL 200) | standard | 45.54% | 48.79% | 36.33% | 23/23 succeeded (internal Mochi RL) |
+| 13 | `mochi-sft-step400407-big-mochi-rl-step150` (Mochi RL 150) | standard | 45.53% | 47.78% | 39.13% | 23/23 succeeded (internal Mochi RL) |
+| 14 | `mochi-sft2-step404731-mxfp8` (unpatched SFT2 MXFP8) | `tool7200` | 44.46% | 44.31% | 44.88% | 21/23 succeeded + 2 partial: `tb2` 242/267 (`infra_failed`, 40.50%), `ot-tblite` 287/300 (`failed`, 66.22%) |
+| 15 | `mochi-sft-step400407-big-mochi-rl-step105` (Mochi RL 105) | standard | 43.51% | 46.48% | 35.09% | 23/23 succeeded (internal Mochi RL) |
+| 16 | `mochi-sft2-step404731` (unpatched SFT2 BF16) | standard | 42.44% | 44.03% | 37.94% | 23/23 succeeded (internal Mochi SFT2) |
+| 17 | `granite-4.2-30b` | standard | 40.62% | 42.76% | 34.56% | 23/23 succeeded (`docs/evaluations/models`) |
+| 18 | `trinity-large-thinking` | standard | 39.81% | 43.90% | 28.22% | 23/23 succeeded (`docs/evaluations/models`) |
+| 19 | `mochi-sft-step400407` (Mochi SFT1 BF16) | standard | 37.35% | 40.24% | 29.16% | 23/23 succeeded (internal Mochi SFT1) |
+| 20 | `command-a-plus-05-2026-bf16` | standard | 37.04% | 41.99% | 23.02% | 23/23 succeeded (`docs/evaluations/models`) |
+| 21 | `marin-snowball-67b-a2b-v0.1` | standard | 30.80% | 35.52% | 17.40% | 23/23 succeeded (`docs/evaluations/models`) |
+
 
 
 
