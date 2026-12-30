@@ -1620,3 +1620,13 @@ uv run --no-sync python -m "$module" train "$sha" --arm plainanswer
 All 272 thinking examples matched the labeled control byte for byte. The 272 direct examples preserved all text except the outer box command and braces, including nested braces in the answer. Supervision covers 53,144 tokens and the longest example has 943 tokens. Lint, type checks, 53 tests and the dry run passed.
 
 Verify uploaded bytes under `plainanswer/$sha/`. Use Reno batch job `ih172-release28-plainanswer-8317941f0b32` with `train "$sha" --arm plainanswer --run`. Initialize from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. Compare with release, the punctuation control and the labeled direct answer control. Check label use, boxes in final answers, marker errors, unclosed replies and the same nine long algebra questions. Require complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task evaluation.
+
+### 2026-12-30 Unboxed direct answers remain diagnostic after a native save failure
+
+The trainer and coordinator failed after six preemptions. Attempt 3 recorded all 17 finite losses in one execution, from 0.768339 to 0.283595, and saved step 16 before preemption during export. We excluded the other training attempts and the zero values from the final hooks on attempts 4 and 6.
+
+On attempt 6, all four workers loaded that native checkpoint and ran only the final hooks. Each finished the Hugging Face export before failing on trainer exit while waiting for the asynchronous native write. TensorStore expected Zarr chunk sizes of 2,560 or 256 and found 80 or 8, respectively. The rewritten native checkpoint is unverified.
+
+The inference export matched the punctuation and labeled controls on config and index hashes and all 79 shard sizes (268,315,593,568 bytes total). The headers covered the indexed keys with contiguous offsets through each file boundary. All 502 tensor descriptors matched the labeled control. These checks cover layout only. The diagnostic manifest has SHA-256 `285aaafe966b931733e8d47905f90929f5cd9b5b5d7949167c21b2f9ff015b75`. There is no successful training receipt.
+
+Use the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) for one Reno batch diagnostic, `ih172-release28-practice-plainanswer-e433717881`. The preview verified the pinned evaluator, tokenizer and 256 distinct requests. All three controls matched their saved receipts. Apply the comparisons and thresholds above. A passing diagnostic still requires a successful training run before the 23-task evaluation.
