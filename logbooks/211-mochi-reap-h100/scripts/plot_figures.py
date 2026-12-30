@@ -450,6 +450,67 @@ def strategies() -> None:
     save(figure, "4-held-out-loss.png")
 
 
+def compression() -> None:
+    """Held-out loss against model size: one step of quantization, then REAP levels."""
+    table = rows("held_out_loss.csv")
+    size = {row["model"]: float(row["weights_gb"]) for row in rows("model_sizes.csv")}
+    loss = {name: bootstrap([np.array([float(row[name]) for row in table])])[0] for name in size if name in table[0]}
+    percent = {name: float(name.split("-")[1]) for name in loss if name.startswith("reap-")}
+    figure = canvas(
+        12.6, 7.4, "MXFP8 halves the model with almost no rise in loss; pruning raises it faster and faster",
+        f"Mean next-token loss on {len(table)} held-out SFT conversations against the size of the model's weights. Lower is better.\n"
+        "Every REAP model is also MXFP8. Its percentage is the share of routed experts removed.",
+    )  # fmt: skip
+    axes = panel(figure, 1.05, 0.95, 11.1, 5.2)
+    axes.grid(axis="y", color=GRID, linewidth=1)
+    axes.yaxis.set_major_locator(mpl.ticker.AutoLocator())
+    if "unquantized" in loss:
+        pair = ("unquantized", REFERENCE)
+        axes.plot([size[n] for n in pair], [loss[n] for n in pair], color=MODELS["unquantized"][1], linewidth=2.4)
+    for kind, color in (("average", "#e0591a"), ("total", "#257de0")):
+        names = [REFERENCE, *sorted((n for n in percent if n.endswith(kind)), key=percent.get)]
+        axes.plot([size[n] for n in names], [loss[n] for n in names], color=color, linewidth=2.4, zorder=3)
+        for name in names[1:]:
+            axes.plot(
+                size[name],
+                loss[name],
+                "o",
+                markersize=9,
+                color=color,
+                markeredgecolor="white",
+                markeredgewidth=1.5,
+                zorder=4,
+            )
+            above = kind == "average"
+            axes.annotate(f"{percent[name]:g}%  {loss[name]:.3f}", (size[name], loss[name]), (-9, 7) if above else (9, -5),
+                          textcoords="offset points", ha="right" if above else "left", va="bottom" if above else "top", size=11.5)  # fmt: skip
+    for name in ("unquantized", REFERENCE):
+        if name in loss:
+            axes.plot(
+                size[name],
+                loss[name],
+                "o",
+                markersize=11,
+                color=MODELS["unquantized"][1],
+                markeredgecolor="white",
+                markeredgewidth=1.5,
+                zorder=5,
+            )
+            axes.annotate(f"{MODELS[name][0]}\n{loss[name]:.3f}, {size[name]:,.0f} GB", (size[name], loss[name]), (0, -13),
+                          textcoords="offset points", ha="center", va="top", size=12, weight="bold", bbox=CLEAR)  # fmt: skip
+    low, high = min(loss.values()), max(loss.values())
+    axes.set(xlim=(1130, min(size[n] for n in loss) - 95), ylim=(low - 0.17 * (high - low), high + 0.08 * (high - low)))
+    axes.set_xlabel("Size of the weights, GB (smaller to the right)", color=MUTED, size=12)
+    axes.set_ylabel("Held-out loss, nats per token", color=MUTED, size=12)
+    handles = [
+        Line2D([], [], color=MODELS["unquantized"][1], linewidth=2.4, label="Quantization: BF16 to MXFP8 experts"),
+        Line2D([], [], color="#257de0", linewidth=2.4, marker="o", label="REAP by total contribution"),
+        Line2D([], [], color="#e0591a", linewidth=2.4, marker="o", label="REAP by average contribution"),
+    ]
+    axes.legend(handles=handles, loc="upper left", facecolor="white", edgecolor="none", framealpha=1, fontsize=12)
+    save(figure, "8-loss-by-model-size.png")
+
+
 def factual_recall() -> None:
     """Outcomes of the larger SimpleQA and GenomeQA reruns."""
     table = rows("factual_recall_items.csv")
@@ -564,3 +625,4 @@ if __name__ == "__main__":
     factual_recall()
     memory()
     quantization()
+    compression()

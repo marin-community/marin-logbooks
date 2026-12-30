@@ -248,14 +248,54 @@ calibration text are in temporary internal storage and are not published. The ra
 
 ![Change from unquantized to MXFP8 on each benchmark](figures/7-unquantized-or-mxfp8.png)
 
+### 2026-12-30 19:10 UTC - Held-out loss against model size
+
+- Question: how does the loss change as quantization and then pruning shrink the model?
+- Method: the unquantized checkpoint, on 16 GB200 GPUs, and four more REAP levels by total contribution, on 8, scored on
+  the same 255 held-out conversations as before. Size is the total of the weights in each checkpoint
+  ([`model_sizes.csv`](evidence/model_sizes.csv)).
+
+| Model | Weights, GB | Loss | Minus full MXFP8 (95% interval) |
+| --- | ---: | ---: | ---: |
+| Full, unquantized | 1,071 | 0.4937 | -0.0016 (-0.0038 to -0.0003) |
+| Full, MXFP8 | 565 | 0.4953 | |
+| REAP 12.5% | 498 | 0.5004 | +0.005 (+0.002 to +0.009) |
+| REAP 25% | 431 | 0.5169 | +0.022 (+0.013 to +0.031) |
+| REAP 37.5% | 364 | 0.5480 | +0.053 (+0.036 to +0.072) |
+| REAP 50% | 296 | 0.6015 | +0.106 (+0.076 to +0.140) |
+| REAP 62.5% | 229 | 0.6957 | +0.201 (+0.152 to +0.254) |
+| REAP 75% | 162 | 0.8743 | +0.379 (+0.306 to +0.460) |
+
+- Interpretation: quantization removes 506 GB for a rise of 0.0016. Every pruning step costs more than the one before.
+- Limit: a small rise in this loss does not mean a small change in quality. REAP 25% adds 0.022, but its SimpleQA score
+  falls from 22.6% to 4.9%. The four new levels were not run on benchmarks.
+
+![Held-out loss against model size](figures/8-loss-by-model-size.png)
+
+### 2026-12-30 19:15 UTC - Real MXFP8 weights on two H100 nodes
+
+- Correction: the earlier H100 runs used random weights, and 131,072 tokens of context did not start at 0.90 memory use.
+  The real weights start at 131,072 with 0.93 memory use, on two 8x H100 nodes with CUDA graphs on.
+
+| Per GPU | All experts | Layers 0-2 emptied |
+| --- | ---: | ---: |
+| Weights | 57.01 GiB | 54.81 GiB |
+| KV cache | 10.66 GiB | 12.88 GiB |
+| KV cache, tokens | 135,463 | 164,011 |
+
+- 16 of 16 prompts of 130,000 tokens completed in both. With layers 0-2 emptied, a context of 160,000 also started and
+  16 of 16 prompts of 158,928 tokens completed. With 64 requests, output was 1,377 and 1,416 tokens/s (means of three;
+  the ranges overlap).
+- Running: benchmarks for all experts on H100, and for layers 0-2 emptied on GB200.
+
 ## Final decision
 
 - Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. REAP 50% fits on one
   node but loses 13.6 points on chat. REAP 25% loses most closed-book factual recall and is not expected to fit on one
-  node. To serve Mochi on H100 without that loss, use the unpruned MXFP8 model on two 8x H100 nodes. That layout was tested with
-  random weights and a context of up to 98,304 tokens.
+  node. To serve Mochi on H100 without that loss, use the unpruned MXFP8 model on two 8x H100 nodes. That layout runs
+  the real weights with a context of 131,072 tokens.
 - What worked: ranking by total contribution instead of average contribution, and emptying layers 0-2. On held-out loss,
-  emptying them costs nothing measurable. It has not been run on the benchmarks.
+  emptying them costs nothing measurable. Its benchmark runs are in progress.
 - Rejected alternatives and why: average contribution as the ranking (higher held-out loss at both sizes; its benchmark runs
   are in progress).
 - Marin contribution PRs: [vllm#158](https://github.com/marin-community/vllm/pull/158) for empty layers, open. The work

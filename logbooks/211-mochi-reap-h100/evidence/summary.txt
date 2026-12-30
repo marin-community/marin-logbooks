@@ -8,6 +8,11 @@ Held-out loss, 255 sequences
   mxfp8-layers-0-11-empty: 0.5296, minus mxfp8 +0.0343 [+0.0272, +0.0429] {'chat_safety': 0.045, 'code': 0.022, 'instruction_following': 0.02, 'math': 0.016, 'plain_text': 0.243, 'science_multilingual': 0.021, 'swe_agentic': 0.021, 'tool_use': 0.038}
   reap-25-total-layers-0-2-empty: 0.5106, minus mxfp8 +0.0153 [+0.0089, +0.0223] {'chat_safety': 0.02, 'code': 0.003, 'instruction_following': 0.015, 'math': 0.002, 'plain_text': 0.235, 'science_multilingual': 0.007, 'swe_agentic': 0.003, 'tool_use': 0.004}
   reap-50-total-layers-0-2-empty: 0.5893, minus mxfp8 +0.0940 [+0.0663, +0.1247] {'chat_safety': 0.243, 'code': 0.011, 'instruction_following': 0.136, 'math': 0.023, 'plain_text': 0.974, 'science_multilingual': 0.057, 'swe_agentic': 0.01, 'tool_use': 0.036}
+  unquantized: 0.4937, minus mxfp8 -0.0016 [-0.0038, -0.0003] {'chat_safety': -0.01, 'code': -0.0, 'instruction_following': -0.0, 'math': -0.0, 'plain_text': -0.002, 'science_multilingual': -0.0, 'swe_agentic': -0.0, 'tool_use': -0.001}
+  reap-12.5-total: 0.5004, minus mxfp8 +0.0052 [+0.0018, +0.0085] {'chat_safety': 0.002, 'code': -0.0, 'instruction_following': 0.004, 'math': 0.001, 'plain_text': 0.097, 'science_multilingual': 0.003, 'swe_agentic': 0.0, 'tool_use': 0.003}
+  reap-37.5-total: 0.5480, minus mxfp8 +0.0527 [+0.0356, +0.0716] {'chat_safety': 0.113, 'code': 0.008, 'instruction_following': 0.061, 'math': 0.023, 'plain_text': 0.623, 'science_multilingual': 0.039, 'swe_agentic': 0.005, 'tool_use': 0.015}
+  reap-62.5-total: 0.6957, minus mxfp8 +0.2005 [+0.1520, +0.2538] {'chat_safety': 0.499, 'code': 0.038, 'instruction_following': 0.305, 'math': 0.042, 'plain_text': 1.754, 'science_multilingual': 0.138, 'swe_agentic': 0.034, 'tool_use': 0.138}
+  reap-75-total: 0.8743, minus mxfp8 +0.3790 [+0.3055, +0.4600] {'chat_safety': 0.895, 'code': 0.115, 'instruction_following': 0.552, 'math': 0.107, 'plain_text': 2.61, 'science_multilingual': 0.262, 'swe_agentic': 0.097, 'tool_use': 0.37}
   reap-25-total minus reap-25-average: -0.0088 [-0.0154, -0.0024]
   reap-50-total minus reap-50-average: -0.0272 [-0.0482, -0.0062]
   reap-25-total-layers-0-2-empty minus reap-25-total: -0.0063 [-0.0095, -0.0035]

@@ -1,0 +1,11 @@
+model,weights_gb
+unquantized,1071.0
+mxfp8,565.4
+reap-25-total,430.8
+reap-50-total,296.2
+reap-25-average,430.8
+reap-50-average,296.2
+reap-12.5-total,498.1
+reap-37.5-total,363.5
+reap-62.5-total,228.9
+reap-75-total,161.6
