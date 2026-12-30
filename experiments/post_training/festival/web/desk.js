@@ -265,6 +265,22 @@ function run(preview) {
   replay([...actions, { name: preview ? "preview_credit_note" : op().name, arguments: args }]);
 }
 
+function modelRun(result) {
+  const panel = $("model-run");
+  panel.hidden = !result;
+  if (!result) return;
+  panel.open = false;
+  const calls = result.calls.map((step, i) => {
+    const label = !step.response ? "Not executed" : step.response.error ? "Rejected" : "OK";
+    const details = { request: step.arguments, response: step.response };
+    return `<details><summary>${i + 1}. ${safe(step.name)} · ${label}</summary><pre>${safe(JSON.stringify(details, null, 2))}</pre></details>`;
+  });
+  panel.innerHTML =
+    `<summary>Snowball v0.25 · ${result.passed ? "Passed" : "Failed"} · ${result.turns} turns · ${calls.length} calls</summary>
+    <div class="dim">Recorded attempt · ${safe(result.stop)} · Independent of your changes</div>` +
+    (calls.join("") || "<p>No tool calls.</p>");
+}
+
 async function start() {
   ({ tasks, tools } = await (await fetch("api/desk")).json());
   if (!tasks.length) {
@@ -304,6 +320,7 @@ async function start() {
     if (busy) return;
     current = task;
     $("request").textContent = current.message;
+    modelRun(current.result);
     replay([], false, true);
   };
   window.onhashchange = load;

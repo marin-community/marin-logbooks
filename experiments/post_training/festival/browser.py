@@ -182,7 +182,7 @@ def desk_catalog(path: Path) -> dict[str, TaskSpec]:
     return {task.id: task for task in tasks}
 
 
-def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None) -> FastAPI:
+def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: dict[str, dict] | None = None) -> FastAPI:
     """Expose the catalog and stateless tool replays on loopback only."""
     app = FastAPI(openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -248,7 +248,14 @@ def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None) -> FastAPI:
         for task in (desk or {}).values():
             event = task.context.events[0]
             assert isinstance(event, TextMessage)
-            tasks.append(dict(id=task.id, message=event.content, apps=task.labels["apps"]))
+            tasks.append(
+                dict(
+                    id=task.id,
+                    message=event.content,
+                    apps=task.labels["apps"],
+                    result=results[task.id] if results else None,
+                )
+            )
         return {
             "tasks": tasks,
             "tools": [
@@ -366,10 +373,21 @@ def main():
     parser.add_argument("--archive", type=Path, default=DEFAULT_ARCHIVE)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--desk", type=Path)
+    parser.add_argument("--desk-results", type=Path)
     args = parser.parse_args()
     desk = desk_catalog(args.desk) if args.desk else None
+    results = None
+    if args.desk_results:
+        artifact = json.loads(args.desk_results.read_text())
+        results = artifact["results"]
+        if not desk or artifact["archive"] != DESK_DIGEST or set(results) != set(desk):
+            raise ValueError("Desk results do not match the release")
     uvicorn.run(
-        browser(catalog(args.archive), desk), host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False
+        browser(catalog(args.archive), desk, results),
+        host="127.0.0.1",
+        port=args.port,
+        access_log=False,
+        proxy_headers=False,
     )
 
 

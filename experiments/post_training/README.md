@@ -72,6 +72,33 @@ uv run python -m experiments.post_training.office.desk_checks \
   outputs/office/desk-teacher.jsonl outputs/office/desk-v1.1.parquet
 ```
 
+### Release Snowball on the desk
+
+Run the [pinned release](office/desk_eval.py) on a single four-H100 batch worker
+with an unused private output path. Keep the task archive on the trusted host.
+Only public messages and tool definitions go to the model. The report contains
+private calls, observations, grades and token counts. Keep it outside the
+solver environment. Download the report to `$LOCAL_REPORT` for CPU replay.
+
+```bash
+uv run python -m experiments.post_training.office.desk_eval \
+  --archive "$PRIVATE_DESK" --output "$PRIVATE_REPORT"
+```
+
+The [replay](office/desk_replay.py) checks the task digests, release revision,
+decoding settings, stops, observations and grades. Use a fresh destination.
+Each case file contains the request and the complete records before and after
+the attempt. Review both in the order files without looking at scores first.
+The adjacent results file lets the browser show the recorded attempt separately
+from edits in the interactive workspace.
+
+```bash
+uv run python -m experiments.post_training.office.desk_replay \
+  outputs/office/desk-v1.1.parquet "$LOCAL_REPORT" outputs/office/review
+uv run python -m experiments.post_training.festival.browser \
+  --desk outputs/office/desk-v1.1.parquet --desk-results outputs/office/review-results.json
+```
+
 ## Office workflows
 
 Open the private Office release in the local [workflow browser](festival/browser.py).

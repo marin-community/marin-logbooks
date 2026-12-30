@@ -213,7 +213,8 @@
 #activity h3 {
   margin-bottom: 14px;
 }
-#activity details {
+#activity details,
+#model-run details {
   border-top: 1px solid var(--line);
   font-size: 12px;
   padding: 10px 0;
@@ -221,7 +222,8 @@
 #activity summary {
   overflow-wrap: anywhere;
 }
-#activity pre {
+#activity pre,
+#model-run pre {
   max-height: 320px;
   overflow: auto;
   white-space: pre-wrap;
@@ -281,4 +283,18 @@
   #view strong {
     font-size: 16px;
   }
+}
+
+#model-run {
+  margin-top: 12px;
+  padding: 12px 18px;
+  overflow-wrap: anywhere;
+}
+#model-run > summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--purple);
+}
+#model-run .dim {
+  margin: 10px 0;
 }
