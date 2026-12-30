@@ -33,6 +33,54 @@ stopped before teacher RL. Its student lost accuracy and stopped using the think
 Keep the teacher's private work separate from the reasoning it writes for the student.
 Measure whether the student continues to produce complete thinking blocks.
 
+## Summary
+
+Snowball learned useful behaviors from answer-informed lessons. Training the
+teacher improved transfer to LiveCodeBench. On APPS and reaction prediction,
+the highest scores came from imitating an untrained teacher. On hard math and
+regression, the main trained teacher rarely supplied useful, diverse lessons.
+
+| Held-out task | Base | Direct RL | Untrained teacher, ordinary SFT | PRL |
+| --- | ---: | ---: | ---: | ---: |
+| Regression CCC ↑ / NMSE ↓ | 0.256 / 2.042 | −0.046 / 2.919 | 0.223 / 1.820 | 0.072 / 1.032¹ |
+| Math mean pass@4 | 57.25% | 42.83% | 52.25% | 56.33% |
+| APPS hard pass@8 | 5% | 19% | 36% | 18% |
+| LiveCodeBench hard pass@8 | 21% | 12% | 21% | 29% |
+| Reaction pass@1 / pass@8 | 1.025% / 6.2% | 6.400% / 22.6% | 10.725% / 28.8% | 9.975% / 28.0% |
+| BrowseComp-Plus document recall | 2.74% | 17.08% | — | In progress |
+
+¹ Only one of two regression seeds yielded a fitted PRL student. The other seed
+gave no lessons at either checkpoint. Keeping the base policy for that seed
+would give 0.164 / 1.537 overall. Direct and SFT regression entries average
+both seeds. Other tasks used one seed. Report the final teacher checkpoints for
+math and programming and the validation-selected policies for reaction prediction.
+
+**What the controls show.** On the same untrained teacher samples, switching
+ordinary SFT to the paper's gated loss gave 0.272 / 1.643 on regression and
+11.750% / 29.4% on reactions. The reaction student also mentioned a reference
+less often than PRL, 3.28% versus 28.65% by the expanded heuristic. The control
+uses a different teacher and data yield from PRL. It tests the benefit of the
+whole teacher training procedure, without isolating an individual reward term.
+
+**Scope.** This is a Snowball transfer test of the main algorithm across five
+tasks. It uses the same open weights for teacher and student. Qwen3-Embedding-8B
+encodes search queries. Different base models, reconstructed splits, forced
+thinking boundaries, adapter targets and the one-update direct RL control limit
+numerical comparisons with the paper. No toy maze, full model-size sweep, OPSD,
+π-Distill or RLT runs are included. Paired intervals condition on these trained
+policies and draws. They do not account for training-seed variability.
+
+**Reproduction.** Start at the [experiment source](../../experiments/post_training/pedagogical_rl/)
+on this branch. [Objectives](../../experiments/post_training/pedagogical_rl/objective.py),
+[teacher training](../../experiments/post_training/pedagogical_rl/train.py),
+[student fitting](../../experiments/post_training/pedagogical_rl/student.py) and
+[search training](../../experiments/post_training/pedagogical_rl/search_train.py)
+implement the main loop. [Regression comparisons](paired.py) and
+[paired task comparisons](paired_tasks.py) implement the uncertainty estimates.
+Entries below give exact revisions, recipes, failure modes and data choices.
+Model access, Iris and the regional artifact store require Marin credentials.
+Raw questions, outputs and checkpoints stay in regional storage.
+
 ## Entries
 
 ### 2026-12-30 04:52 UTC — Regression split
@@ -1080,3 +1128,26 @@ The reaction result supports a gain over direct training and base. The untrained
 teacher supplied fewer examples and had the best test scores when using the same
 gated loss. The results give no evidence that training the teacher was necessary
 for the improvement on this split.
+
+### 2026-12-30 13:00 UTC — Direct search recovered after the decline
+
+The [direct policy](https://github.com/marin-community/marin-logbooks/commit/8d3e0dadc268147eaa64a504ec9aea631de2670b)
+completed 500 training batches (16,000 rollouts, 10,724,820 sampled tokens,
+263 nonzero updates). All 500 rollout files, 20 checkpoint directories and
+150 held-out episodes were present. Mean training recall fell from 11.76% in
+steps 126–150 to zero in steps 251–275, then rose to 15.24% in steps 476–500.
+The training-only selector picked the final checkpoint. Use
+[6d12b00](https://github.com/marin-community/marin-logbooks/commit/6d12b0061278c8e28b632b5a4e800276580febff)
+for the selector and paired comparison.
+
+| Policy | Searched | Calls | Distinct docs per question | Recall after 1 call | After 5 | After 10 | Full |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | 30/150 | 181 | 0.99 | 2.74% | 2.74% | 2.74% | 2.74% |
+| Direct | 150/150 | 2,132 | 4.53 | 9.94% | 17.08% | 17.08% | 17.08% |
+
+The direct student retrieved more evidence on its first search, gaining 7.20
+points [3.03, 11.60] over base when allowing at most one call. The full gain
+was 14.33 points [9.50, 19.53]. No additional gold IDs appeared after the
+fifth call. The direct student generated 107,564 evaluation tokens, never
+matched the early-answer heuristic and hit a limit on 65/150 questions.
+This is a retrieval metric. Answer correctness is outside the comparison.
