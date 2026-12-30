@@ -3,6 +3,7 @@
 
 """Model YAML validation and serving-option rendering."""
 
+import json
 import textwrap
 from dataclasses import replace
 
@@ -20,8 +21,18 @@ from marin.evaluation.model_config import (
     serve_config_vllm_args,
 )
 from marin.evaluation.serving_config import _serve_host_memory, inference_config_for_model
-from marin.inference.config import BrokerConfig, LevanterEngineConfig, VllmEngineConfig, VllmSource
+from marin.inference.config import (
+    BrokerConfig,
+    LevanterEngineConfig,
+    ResolvedModelLocator,
+    SpeculativeMethod,
+    SpeculativeServingConfig,
+    VllmEngineConfig,
+    VllmRouterConfig,
+    VllmSource,
+)
 from marin.inference.vllm_backend import vllm_launcher
+from marin.inference.vllm_gpu_releases import VLLM_GPU_RELEASE_20261212
 from transformers.utils.chat_template_utils import render_jinja_template
 
 from experiments.evaluation.fleet import MARIN_EVAL_HARDWARE
@@ -667,3 +678,39 @@ def test_explicit_multihost_tpu_uses_direct_gang_serving():
     assert config.broker is None
     assert config.iris.worker_resources.replicas == 4
     assert config.model.tensor_parallel_size == 16
+
+
+def test_dspark_speculative_and_session_router_lower_without_broker():
+    model = ModelConfig(
+        name="routed-dspark-model",
+        location="s3://bucket/model",
+        resource_hint=ResourceHint(gpu={"GB200": 4}, memory="880g"),
+        evaluation_request_timeout=20000,
+        serve=ServeConfig(
+            tensor_parallel_size=1,
+            data_parallel_size=4,
+            vllm_release=VLLM_GPU_RELEASE_20261212.release_tag,
+            router=VllmRouterConfig(),
+            speculative=SpeculativeServingConfig(
+                method=SpeculativeMethod.DSPARK,
+                model=ResolvedModelLocator(uri="s3://bucket/draft", identity="draft-v1"),
+                num_speculative_tokens=4,
+            ),
+            auto_overrides=False,
+        ),
+    )
+    choice = AcceleratorChoice(platform=Platform.GPU, gpu_type="GB200", gpu_count=4)
+    config = inference_config_for_model(model, choice, env_vars={}, priority=0)
+    assert isinstance(config.engine, VllmEngineConfig)
+    assert config.broker is None
+    assert config.engine.router is not None
+    assert config.engine.router.request_timeout_seconds == 20000
+    assert config.engine.speculative is not None
+    spec_payload = json.loads(config.engine.speculative.vllm_argument())
+    assert spec_payload == {
+        "method": "dspark",
+        "model": "s3://bucket/draft",
+        "num_speculative_tokens": 4,
+        "draft_sample_method": "probabilistic",
+        "rejection_sample_method": "standard",
+    }

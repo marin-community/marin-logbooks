@@ -158,6 +158,7 @@ def runtime_config(
         ),
         max_tokens=run_max_tokens(context, settings, model),
         agent_timeout=settings.agent_timeout,
+        agent_timeout_clock=settings.agent_timeout_clock,
         generation_extra_body={key: json.loads(value) for key, value in model.generation.extra_gen_kwargs.items()},
         chat_template_kwargs=dict(model.generation.chat_template_kwargs),
         thinking_off_template_kwargs=dict(model.generation.thinking_off_template_kwargs),
@@ -264,7 +265,7 @@ class DatasetEvaluator:
             ),
             egress_allow=config.deployment.egress(),
             container_profile=worker_container_profile(config.deployment),
-            timeout=Duration.from_seconds(WORKER_TIMEOUT),
+            timeout=None,
             max_retries_failure=0,
             tags=job_pb2.JobTags(category=JobCategory.EVALUATION),
         )

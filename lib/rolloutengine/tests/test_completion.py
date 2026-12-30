@@ -11,7 +11,7 @@ import pytest
 
 from rolloutengine.chat import ChatModel
 from rolloutengine.completion import CompletionModel
-from rolloutengine.models import ModelRequest, ModelResponseError, TokenUsage
+from rolloutengine.models import ModelRequest, ModelResponseError, TokenUsage, session_id_scope
 
 
 @pytest.mark.asyncio
@@ -20,7 +20,7 @@ async def test_completion_transport_sends_exact_input_without_chat_template(toke
     requests = []
 
     def serve(request):
-        requests.append((request.url.path, json.loads(request.content)))
+        requests.append((request.url.path, request.headers.get("x-session-id"), json.loads(request.content)))
         return httpx.Response(
             200,
             json={
@@ -41,10 +41,12 @@ async def test_completion_transport_sends_exact_input_without_chat_template(toke
         max_retries=0,
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(serve)),
     ) as client:
-        turn = await CompletionModel(client, "fixture")(request)
+        with session_id_scope("attempt-1"):
+            turn = await CompletionModel(client, "fixture")(request)
     assert requests == [
         (
             "/v1/completions",
+            "attempt-1",
             {
                 "model": "fixture",
                 "prompt": list(token_ids) if token_ids is not None else "  café\n\nAnswer:",

@@ -88,8 +88,8 @@ from shellbox.process_session import finish_owned, own_cleanup
 from shellbox.task import MachineFactory
 from shellbox.transfer import upload_resource_archive
 
-DEFAULT_SANDBOX_TTL_MINUTES = 360
-DEFAULT_AUTO_STOP_MINUTES = 30
+DEFAULT_SANDBOX_TTL_MINUTES = 720
+DEFAULT_AUTO_STOP_MINUTES = 180
 DEFAULT_OUTPUT_COLLECTION_TIMEOUT = 60
 logger = logging.getLogger(__name__)
 CONTROL_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
@@ -1205,7 +1205,7 @@ class DaytonaMachineFactory(MachineFactory):
                     **network,
                     ttl_minutes=self.ttl_minutes,
                     auto_stop_interval=self.auto_stop_interval,
-                    auto_delete_interval=0,
+                    auto_delete_interval=60,
                     labels=dict(self.labels),
                 )
                 snapshot_name = None

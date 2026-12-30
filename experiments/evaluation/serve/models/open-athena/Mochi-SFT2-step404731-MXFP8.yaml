@@ -1,0 +1,50 @@
+# Mochi SFT2 step 404731 (experts-only MXFP8 export) with DSpark speculative decoding, sticky session
+# routing, and --moe-backend=deep_gemm. Uses the exact 16x GB200 (TP1, DP16, EP16) serving geometry from
+# PR #13878's Mochi-SFT-step400407.yaml with FULL_AND_PIECEWISE CUDA graphs and compilation enabled.
+name: mochi-sft2-step404731-mxfp8
+location: s3://marin-us-east-08a/marin/models/mochi-sft2/ricardo-lean-repair-books/step-404731/hf-mxfp8
+tokenizer: marin-community/marin-tokenizer-tools
+tokenizer_revision: 3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09  # gitleaks:allow (public Hugging Face commit SHA)
+apply_chat_template: true
+resource_hint:
+  gpu:
+    GB200: 4
+  cpu: 100
+  memory: 880g
+  disk: 1t
+evaluation_request_timeout: 7200
+serve:
+  tensor_parallel_size: 1
+  data_parallel_size: 16
+  gpu_memory_utilization: 0.85
+  max_model_len: 131072
+  max_num_batched_tokens: 2048
+  max_num_seqs: 64
+  tool_call_parser: hermes
+  reasoning_parser: grug
+  vllm_use_nccl_symm_mem: true
+  # Carries marin-community/vllm#140 ShortConv verifier fixes required for Mochi DSpark speculative decoding.
+  vllm_release: marin-vllm-gpu-20261212-ea031fb0a6d6
+  # Pin multi-turn agent episodes to one DP rank via X-Session-ID so KV prefixes stay warm across turns.
+  router: {}
+  speculative:
+    method: dspark
+    model:
+      uri: s3://marin-us-east-08a/marin/checkpoints/dspark/mochi-live/809e2c4b/2026.12.22/hf
+      identity: mochi-live-809e2c4b-final
+    num_speculative_tokens: 4
+  auto_overrides: false
+  vllm_extra_args:
+  - --enable-expert-parallel
+  - --enable-prefix-caching
+  - --moe-backend=deep_gemm
+  - --model-loader-extra-config
+  - '{"distributed": true, "concurrency": 4, "memory_limit": 17179869184}'
+  - --compilation-config
+  - '{"cudagraph_mode": "FULL_AND_PIECEWISE", "splitting_ops": ["vllm::unified_attention_with_output", "vllm::unified_kv_cache_update", "vllm::grug_moe_short_conv"], "inductor_compile_config": {"enable_auto_functionalized_v2": false, "combo_kernels": true, "benchmark_combo_kernel": true}}'
+  - --default-chat-template-kwargs
+  - '{"enable_thinking": true}'
+agent:
+  agent_kwargs:
+    thinking_format: chat-template
+    interleaved_thinking: true

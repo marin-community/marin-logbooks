@@ -4,7 +4,9 @@
 """The core types: model requests and turns, rollout records and events, exceptions, and the task rollout spec."""
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol
@@ -31,6 +33,7 @@ REPETITION_STOP_REASON = "repetition"
 REPEAT_STALL_STOP_REASON = "repeat_stall"
 MAX_TURNS_STOP_REASON = "max_turns"
 TOTAL_TURN_TIMEOUT_STOP_REASON = "total_turn_timeout"
+TOTAL_TOOL_TIME_STOP_REASON = "total_tool_time"
 BUDGET_STOP_REASON = "budget_reached"
 
 
@@ -45,6 +48,31 @@ class Continuation:
     """The prompt and sampled response tokens of the earlier turns, as served."""
     assistant_message_index: int
     """Where the served tokens end in ``messages``: the last assistant message."""
+
+
+SESSION_ID_HEADER = "X-Session-ID"
+"""HTTP header carrying the attempt's stable routing key for session-aware DP servers."""
+
+_SESSION_ID: ContextVar[str | None] = ContextVar("rolloutengine_session_id", default=None)
+
+
+@contextmanager
+def session_id_scope(session_id: str) -> Iterator[None]:
+    """Bind ``session_id`` for all model requests issued within the current async task tree."""
+    token = _SESSION_ID.set(session_id)
+    try:
+        yield
+    finally:
+        _SESSION_ID.reset(token)
+
+
+def pop_request_extra_headers(options: dict[str, Any]) -> dict[str, str]:
+    """Pop ``extra_headers`` from ``options`` and attach ``X-Session-ID`` when a rollout session is active."""
+    headers: dict[str, str] = dict(options.pop("extra_headers", None) or {})
+    session_id = _SESSION_ID.get()
+    if session_id is not None:
+        headers[SESSION_ID_HEADER] = session_id
+    return headers
 
 
 @dataclass(frozen=True)
@@ -558,6 +586,8 @@ class RolloutLimits(BaseModel):
     model_turn_timeout: float | None = Field(gt=0)
     tool_turn_timeout: float | None = Field(gt=0)
     total_turn_timeout: float | None = Field(gt=0)
+    total_tool_time: float | None = Field(default=None, gt=0)
+    """Cumulative wall time spent in tool turns, excluding model inference time."""
     attempt_timeout: float | None = Field(gt=0)
     verifier_timeout: float | None = Field(gt=0)
     cleanup_timeout: float = Field(gt=0)

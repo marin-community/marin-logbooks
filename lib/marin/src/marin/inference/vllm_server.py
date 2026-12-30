@@ -186,9 +186,9 @@ _LINUX_PROC_ROOT = "/proc"
 _HOST_PLATFORM = sys.platform
 _LINUX_DEAD_PROCESS_STATES = frozenset({"X", "Z"})
 _VLLM_METRICS_SERVICE = "vllm"
-# The representative eight-engine standard contract contains 1,024 samples. Keep
-# optional additions bounded by the same post-selection envelope.
-_VLLM_METRIC_SAMPLE_LIMIT = 2048
+# A 16-engine DP server emits ~2,080 standard samples per scrape (~130 per engine).
+# 8,192 leaves headroom for up to 32+ DP engines plus speculative-decoding families.
+_VLLM_METRIC_SAMPLE_LIMIT = 8192
 
 
 class _ProcessGroupStatus(StrEnum):
@@ -1417,10 +1417,30 @@ def _maybe_stage_mochi_loop_hook(extra_cli_args: list[str], dest_dir: str) -> st
         if arg.startswith("--served-model-name="):
             served_name = arg.split("=", 1)[1]
             break
-    hook_prefixes = ("mochi-sft2-armF1", "mochi-sft2-armF2", "mochi-sft2-armH", "mochi-hook-", "mochi-rl200-hook-")
+    hook_prefixes = (
+        "mochi-sft2-armF1",
+        "mochi-sft2-armF2",
+        "mochi-sft2-armH",
+        "mochi-sft2-step404731-armH",
+        "mochi-hook-",
+        "mochi-rl200-hook-",
+    )
     if not served_name or not any(served_name.startswith(p) for p in hook_prefixes):
         return None
     import rigging.filesystem.factory as fs_factory
+
+    if served_name.startswith("mochi-sft2-step404731-armH3-orth"):
+        export_hook_s3 = (
+            "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/"
+            "exports/mochi-sft2-step404731-armH3-orth/hf/h3_orth_runtime_hook.npz"
+        )
+        fs, remote = fs_factory.url_to_fs(export_hook_s3)
+        if not fs.exists(remote):
+            raise FileNotFoundError(f"Expected baked-export runtime hook at {export_hook_s3}")
+        local = os.path.join(dest_dir, "h3_orth_runtime_hook.npz")
+        fs.get_file(remote, local)
+        logger.info("Staged baked-export mochi_loop_hook %s -> %s", export_hook_s3, local)
+        return local
 
     hooks_s3 = "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/hooks"
     fs, prefix = fs_factory.url_to_fs(hooks_s3)

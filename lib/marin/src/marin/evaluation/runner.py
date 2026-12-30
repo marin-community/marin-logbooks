@@ -620,6 +620,15 @@ def run_evaluation_step(
     return {"record_path": path}
 
 
+def _resolve_batch_secret(name: str, spec: SecretSpec) -> str | None:
+    if (value := get_secret(name)) is not None:
+        return value
+    try:
+        return resolve_secret_spec(spec).value
+    except SecretResolutionError:
+        return None
+
+
 def run_evaluation_steps(
     batch: EvaluationBatch,
     build_steps: Callable[[EvaluationStep], tuple[StepSpec, ...]],
@@ -636,16 +645,10 @@ def run_evaluation_steps(
 
     orchestrator_job_id = str(iris_ctx().job_id)
     runtime_env = env_vars_from_keys(EVAL_RUNTIME_ENV_KEYS)
-    resolved_secrets: dict[str, str] = {}
-    for name, spec in batch.secret_env.items():
-        if (value := get_secret(name)) is not None:
-            resolved_secrets[name] = value
-        else:
-            try:
-                resolved_secrets[name] = resolve_secret_spec(spec).value
-            except SecretResolutionError:
-                pass
-    evaluation_env = {**runtime_env, **resolved_secrets}
+    evaluation_env = {
+        **runtime_env,
+        **{name: value for name, spec in batch.secret_env.items() if (value := _resolve_batch_secret(name, spec))},
+    }
 
     # Start every pending step immediately so StepRunner acquires all StatusFile leases before
     # inference sessions open, while bounding concurrent evaluation work to batch.max_concurrent.

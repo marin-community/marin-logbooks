@@ -68,6 +68,8 @@ def main() -> int:
     parser.add_argument("--run-tag", default=None, help="Optional run tag suffix (e.g. s1 for seed 1)")
     parser.add_argument("--job-name", default=None, help="Optional explicit Iris job name (must start with loopv2-)")
     parser.add_argument("--served-model-name", default=None, help="Optional explicit served model name (for exact hook .npz lookup)")
+    parser.add_argument("--model-identity", default=None, help="Optional explicit model provenance identity (e.g. HF repo@rev)")
+    parser.add_argument("--priority", choices=("batch", "interactive"), default="batch", help="Iris priority band")
     parser.add_argument("--version", default="mochi-loop-v2", help="Evaluation cohort version label (e.g. marin-2026-12-10)")
     parser.add_argument("--max-infra-failure-fraction", type=float, default=None, help="Per-eval infra_error fraction cap (e.g. 0.02 for marin-2026-12-10)")
     parser.add_argument("--max-concurrent", type=int, default=5, help="Concurrent evals sharing the 16xGB200 server")
@@ -92,6 +94,7 @@ def main() -> int:
         base_model,
         name=served_name,
         location=args.checkpoint_s3.rstrip("/"),
+        identity=args.model_identity or base_model.identity,
     )
 
     configured = load_evaluations(args.eval_yaml)
@@ -110,6 +113,9 @@ def main() -> int:
         else {}
     )
 
+    priority_band = (
+        job_pb2.PRIORITY_BAND_INTERACTIVE if args.priority == "interactive" else job_pb2.PRIORITY_BAND_BATCH
+    )
     desc = args.description or f"mochi-loop-v2 {arm_slug} ({args.evals}, limit={args.limit}, seed={seed_val})"
     spec = LaunchSpec(
         model=arm_model,
@@ -124,7 +130,7 @@ def main() -> int:
         records_prefix=args.records_prefix,
         submission_cluster=EVALUATION_CONTROLLER_CLUSTER,
         federated_cluster="cw-us-east-08a",
-        priority_band=job_pb2.PRIORITY_BAND_BATCH,
+        priority_band=priority_band,
         version=args.version,
         description=desc,
         tags=JobTags(category="evaluation", gh_issue=DEFAULT_ISSUE_URL),
@@ -165,7 +171,7 @@ def main() -> int:
             constraints=constraints,
             egress_allow=batch.egress_allow,
             max_retries_failure=0,
-            priority_band=job_pb2.PRIORITY_BAND_BATCH,
+            priority_band=priority_band,
             tags=job_pb2.JobTags(
                 category=JobCategory.EVALUATION,
                 gh_issue=DEFAULT_ISSUE_URL,
