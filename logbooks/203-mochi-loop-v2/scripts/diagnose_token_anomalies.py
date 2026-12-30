@@ -294,13 +294,13 @@ def _extract_item(
         if all_resp_ids and (reasoning_toks + final_toks == 0):
             reasoning_toks, final_toks = _split_turn_tokens(all_resp_ids, last_reasoning, last_content)
 
-    # Top-level finish / stop / timeout signals
     attempt_outcome = str(attempt.get("outcome") or "")
     attempt_stop = str(
-        (raw_obj or {}).get("stop_reason")
+        attempt.get("stop_reason")
+        or (raw_obj or {}).get("stop_reason")
         or (raw_obj or {}).get("finish_reason")
         or (finish_reasons[-1] if finish_reasons else "")
-        or attempt.get("stop_reason")
+        or sample.get("finish_reason")
         or ""
     )
     is_length = (attempt_stop == "length") or ("length" in finish_reasons)
@@ -310,9 +310,36 @@ def _extract_item(
         or any("timeout" in f.lower() for f in finish_reasons)
     )
 
-    # #203 3-detector loop suite
-    strict_m = detect_strict_loop(all_resp_ids) if len(all_resp_ids) >= 16 else None
-    skyrl_m = detect_skyrl_suffix(all_resp_ids) if len(all_resp_ids) >= 16 else None
+    comp_tok_att = attempt.get("completion_tokens")
+    total_resp_tokens = int(comp_tok_att) if comp_tok_att is not None else len(all_resp_ids)
+    # Rescale reasoning/final tokens if completion_tokens differs slightly from sum(response_token_ids)
+    if total_resp_tokens > 0 and (reasoning_toks + final_toks) == 0:
+        reasoning_toks, final_toks = _split_turn_tokens(
+            [0] * total_resp_tokens, "\n".join(all_reasoning_parts), "\n".join(all_content_parts)
+        )
+    elif total_resp_tokens > 0 and (reasoning_toks + final_toks) != total_resp_tokens:
+        scale = total_resp_tokens / max(1, reasoning_toks + final_toks)
+        reasoning_toks = int(round(reasoning_toks * scale))
+        final_toks = max(0, total_resp_tokens - reasoning_toks)
+
+    # #203 3-detector loop suite (run per-turn and take strongest match so multi-turn boundaries don't split loops)
+    strict_m = None
+    skyrl_m = detect_skyrl_suffix([], minimum_occurrences=8)
+    for tr_len_i, step_ids in enumerate(
+        [
+            list(((s or {}).get("turn") or {}).get("response_token_ids") or [])
+            for conv in ((raw_obj or {}).get("conversations") or [])
+            for s in (conv.get("steps") or [])
+        ]
+        or ([all_resp_ids] if all_resp_ids else [])
+    ):
+        if len(step_ids) >= 16:
+            m_t = detect_strict_loop(step_ids)
+            if m_t is not None and (strict_m is None or m_t.run_len > strict_m.run_len):
+                strict_m = m_t
+            s8 = detect_skyrl_suffix(step_ids, minimum_occurrences=8)
+            if s8.hit and not skyrl_m.hit:
+                skyrl_m = s8
     jais_m = detect_jais_4copy_char(resp_text) if len(resp_text) >= 16 else None
 
     # Hedging / re-verification phrases (primarily inside reasoning)
@@ -338,7 +365,7 @@ def _extract_item(
         "n_turns": max(1, n_turns),
         "n_tool_calls": int(n_tool_calls),
         "prompt_tokens": len(prompt_ids),
-        "resp_tokens": len(all_resp_ids),
+        "resp_tokens": total_resp_tokens,
         "reasoning_tokens": int(reasoning_toks),
         "final_tokens": int(final_toks),
         "reasoning_chars": len(full_reasoning),
@@ -401,7 +428,11 @@ def scan_run(run_dir: str) -> dict[str, Any]:
                 raw_obj = json.loads(blobs[blob_name])
             except Exception:
                 raw_obj = None
-        score = float(primary_trials.get(k, sample.get("score", 0.0) or 0.0))
+        p_entry = primary_trials.get(k)
+        if p_entry is not None:
+            score = float(p_entry[0]) if isinstance(p_entry, (tuple, list)) else float(p_entry)
+        else:
+            score = float(sample.get("score", 0.0) or 0.0)
         rec_item = _extract_item(k, att, sample, raw_obj, score)
         items[rec_item["item_key"]] = rec_item
 
