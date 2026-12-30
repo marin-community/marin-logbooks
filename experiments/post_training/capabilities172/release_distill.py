@@ -51,6 +51,7 @@ class Arm(StrEnum):
     FINAL_CUE = "finalcue"
     DIRECT_START = "directstart"
     SINGLE_MODE = "singlemode"
+    SUBJECT_MODE = "subjectmode"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
     INLINE_BOX = "inlinebox"
@@ -61,7 +62,7 @@ class Arm(StrEnum):
 
 
 BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX)
-DISTINCT_MATH = (Arm.SINGLE_MODE, *BOX_ARMS)
+DISTINCT_MATH = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, *BOX_ARMS)
 PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
 
@@ -168,8 +169,8 @@ def with_direct_start(row: dict) -> dict:
 
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
-    if arm == Arm.SINGLE_MODE:
-        return single_mode_rows(directory, tok)
+    if arm in (Arm.SINGLE_MODE, Arm.SUBJECT_MODE):
+        return single_mode_rows(directory, tok, arm)
     if arm in BOX_ARMS:
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
         if hashlib.sha256(raw).hexdigest() != SINGLE_SHA:
@@ -345,10 +346,20 @@ def alternate_solutions(directory: Path, tok) -> Iterable[dict]:
                     yield item.row
 
 
+class ModeAssignment(StrEnum):
+    BALANCED = "balanced"
+    THINKING = "thinking"
+    DIRECT = "direct"
+
+
 def assign_modes(
-    candidates: Iterable[release_direct.Assessment], count: int, encode: Callable[[str], list[int]], rng: random.Random
+    candidates: Iterable[release_direct.Assessment],
+    count: int,
+    encode: Callable[[str], list[int]],
+    rng: random.Random,
+    assignment: ModeAssignment,
 ) -> list[dict]:
-    """Choose one short solution per question and split adjacent costs across modes within quartiles."""
+    """Select short unique solutions within prompt length groups and assign their response modes."""
     quota, remainder = divmod(count, release_direct.GROUPS)
     if remainder or quota % 2:
         raise ValueError("Each question length group needs an even number of solutions")
@@ -378,20 +389,31 @@ def assign_modes(
         end = (group + 1) * len(ordered) // release_direct.GROUPS
         selected = sorted(ordered[start:end], key=lambda entry: entry[1])[:quota]
         for index in range(0, quota, 2):
+            # Consume the same draws in each arm to preserve the final shuffle.
             first = rng.randrange(2)
-            rows.extend((selected[index][2][first], selected[index + 1][2][1 - first]))
+            left, right = selected[index][2], selected[index + 1][2]
+            if assignment == ModeAssignment.BALANCED:
+                rows.extend((left[first], right[1 - first]))
+            else:
+                mode = {ModeAssignment.THINKING: 0, ModeAssignment.DIRECT: 1}[assignment]
+                rows.extend((left[mode], right[mode]))
     return rows
 
 
-def single_mode_rows(directory: Path, tok) -> tuple[list[dict], dict[str, list[int]]]:
-    """Use disjoint prompts in the two modes, with equal mode counts for each math family."""
+def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
+    """Use disjoint prompts and the same solution selection and ordering across assignments."""
     collections = [release_direct.audit(directory, tok, source) for source in release_direct.Source]
     rng = random.Random("singlemode/172")
     rows = []
     counts = {}
     for family, count in SINGLE_COUNTS.items():
         candidates = (item for collection in collections for item in collection[family])
-        rows.extend(assign_modes(candidates, count, lambda text: tok.encode(text, add_special_tokens=False), rng))
+        assignment = ModeAssignment.BALANCED
+        if arm == Arm.SUBJECT_MODE:
+            assignment = {"algebra": ModeAssignment.THINKING, "gsm": ModeAssignment.DIRECT}[family]
+        rows.extend(
+            assign_modes(candidates, count, lambda text: tok.encode(text, add_special_tokens=False), rng, assignment)
+        )
         counts[family] = [count // release_direct.GROUPS] * release_direct.GROUPS
     prompts = {row["messages"][0]["content"] for row in rows}
     held = release_practice.prompts((directory / "practice.jsonl").read_bytes())

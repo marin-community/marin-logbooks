@@ -1242,3 +1242,33 @@ Verify uploaded bytes under `inlinebox/$sha/`. Use the Reno batch command with n
 The Reno coordinator and all four trainer tasks succeeded without failures or preemptions. Finelog recorded 17 finite losses in a single execution, from 0.741419 to 0.280608. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `4632d87a37efebf664c0e0df594bea18b5a8622011549c3b6903e17878d35e04`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the punctuation control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. Compare replies with extra opening markers after newlines on algebra and stray closings on GSM8K against eight and nine respectively for the control. Check for open spans in both groups. Compare long algebra replies against the control’s nine replies above 512 tokens using 13,945 tokens. Require at least 244 correct replies, at most 40,700 generated tokens and 30,704 reasoning tokens, and no malformed replies before evaluating all 23 tasks. Use job name `ih172-release28-practice-inlinebox-e433717881`.
+
+### 2026-12-30 The inline answer eliminated extra openings and increased generation
+
+The coordinator verified both groups before the inference worker stopped. All 256 first replies matched their claims, model identities, request hashes and release prompt lengths. The two usage windows reconciled after excluding one warmup token and its cutoff. No panel reply reached the generation cap. One algebra reply left reasoning open and had no final answer.
+
+| Group | Correct, release → inline | Gained / lost | Generated, release → inline | Malformed, inline |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 126 | 0 / 2 | 95,366 → 38,814 | 0 |
+| GSM8K | 116 → 117 | 5 / 4 | 26,736 → 15,971 | 22 |
+| Total | 244 → 243 | 5 / 6 | 122,102 → 54,785 | 22 |
+
+Generated tokens fell 2.23× overall and 2.32× on the 238 shared successes (116,826 → 50,386). Sixteen shared successes contained malformed markers. Algebra alone used 37,647 reasoning tokens. Stray closing markers on GSM8K prevent a reliable combined reasoning count. Reject this checkpoint for the full suite. It fell one answer short, exceeded the generated budget by 14,085 tokens and exceeded the reasoning budget by at least 6,943.
+
+Against the punctuation fit, seven answers improved and seven regressed. Extra algebra openings fell from eight to zero, but GSM8K replies with stray closings rose from nine to 22. Of those 22, thirteen had a box before the marker and another immediately after, eight had a box only immediately after and one had neither pattern. The nine algebra replies above 512 tokens cost 18,069 tokens, up from 13,945. Even the remaining 119 algebra replies plus GSM8K used 36,716 tokens, leaving just 3,984 for those nine replies.
+
+### 2026-12-30 Assign the training mode by subject
+
+Changing the transition into a boxed answer moved marker errors between modes. Test a different explanation. Mixing the two response formats within each subject may make the boundary harder to learn. Use the [distinct prompt fit](#2026-12-30-train-on-one-mode-per-question) as the control and use the same 544 solutions without adding answer cues. Train all 384 algebra replies with thinking enabled and all 160 GSM8K replies in direct mode. This also increases the share of thinking examples from half to 71%. It risks learning the subject as a shortcut for the requested mode. The reused practice panel cannot establish transfer to other tasks.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=2fec4519da6bd0f2e35c35a56f6fef403aa7365aa6ee7c6d027a6f8fb1c99120
+uv run --no-sync python -m "$module" prepare "$practice" "$subjectmode" --arm subjectmode
+echo "$sha  $subjectmode/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm subjectmode
+```
+
+Verified all 544 questions, derivations and final answers in the same order as the control. Exactly 272 examples changed mode. The longest example has 944 tokens and the supervised spans total 51,850 tokens. Lint, type checks, 47 tests and the dry run passed.
+
+Verify uploaded bytes under `subjectmode/$sha/`. Use the Reno batch command with name `ih172-release28-subjectmode-2fec4519da6b` and arguments `train "$sha" --arm subjectmode --run`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require a successful coordinator and four trainers, 17 finite losses from one execution and a verified step-16 export. Compare the control’s 30 stray GSM8K closings, zero extra algebra openings, zero open spans and nine algebra replies over 512 tokens costing 15,306 tokens. Require complete accounting, at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens before the matched 23-task comparison.

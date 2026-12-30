@@ -8,6 +8,7 @@ import pytest
 from .release_direct import Assessment
 from .release_distill import (
     Arm,
+    ModeAssignment,
     assign_modes,
     balanced,
     check_terse_coverage,
@@ -181,7 +182,21 @@ def test_single_mode_selects_once_per_prompt_and_balances_within_length_groups()
         "content": r"The total cost is six dollars after adding the two prices. \boxed{\$6}",
     }
     pool.append(Assessment(0, "usable", {"messages": [{"role": "user", "content": "currency"}, currency]}))
-    rows = assign_modes(pool, 8, lambda text: list(text.encode()), random.Random(23))
+    rows = assign_modes(pool, 8, lambda text: list(text.encode()), random.Random(23), ModeAssignment.BALANCED)
+    for assignment in (ModeAssignment.THINKING, ModeAssignment.DIRECT):
+        fixed = assign_modes(pool, 8, lambda text: list(text.encode()), random.Random(23), assignment)
+        for control, row in zip(rows, fixed, strict=True):
+            assert row["messages"][0] == control["messages"][0]
+            control_reply = control["messages"][1]
+            work = control_reply.get("reasoning_content", control_reply["content"].splitlines()[0])
+            reply = row["messages"][1]
+            if assignment == ModeAssignment.THINKING:
+                assert row["chat_template_kwargs"]["enable_thinking"]
+                assert reply["reasoning_content"] == work
+                assert reply["content"] == r"\boxed{6}"
+            else:
+                assert not row["chat_template_kwargs"]["enable_thinking"]
+                assert reply == {"role": "assistant", "content": work + "\n" + r"\boxed{6}"}
     prompts = {row["messages"][0]["content"] for row in rows}
     assert prompts == {f"question {i}" for i in (0, 1, 4, 5, 7, 8, 10, 11)}
     for i in range(0, 8, 2):
@@ -189,7 +204,7 @@ def test_single_mode_selects_once_per_prompt_and_balances_within_length_groups()
     first = rows[0]["messages"][1]
     assert first.get("reasoning_content", first["content"].splitlines()[0]) == "2+4=6"
     with pytest.raises(ValueError, match="unique usable solutions"):
-        assign_modes(pool * 2, 16, lambda text: list(text.encode()), random.Random(23))
+        assign_modes(pool * 2, 16, lambda text: list(text.encode()), random.Random(23), ModeAssignment.BALANCED)
 
 
 @pytest.mark.parametrize(
