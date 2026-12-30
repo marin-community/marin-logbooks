@@ -1,0 +1,1857 @@
+{
+  "elapsed_sec": 22.74,
+  "n_audited": 3,
+  "n_in_progress": 9,
+  "n_pending": 11,
+  "in_progress": {
+    "gpqa-diamond": {
+      "status": "in_progress",
+      "n_scored": 415,
+      "n_attempted": 415,
+      "n_expected": 594,
+      "coverage": 0.6987
+    },
+    "arc-agi-2": {
+      "status": "in_progress",
+      "n_scored": 215,
+      "n_attempted": 215,
+      "n_expected": 334,
+      "coverage": 0.6437
+    },
+    "imo-answerbench": {
+      "status": "in_progress",
+      "n_scored": 285,
+      "n_attempted": 285,
+      "n_expected": 1596,
+      "coverage": 0.1786
+    },
+    "imo-proofbench": {
+      "status": "in_progress",
+      "n_scored": 184,
+      "n_attempted": 184,
+      "n_expected": 240,
+      "coverage": 0.7667
+    },
+    "genomeqa": {
+      "status": "in_progress",
+      "n_scored": 317,
+      "n_attempted": 317,
+      "n_expected": 4693,
+      "coverage": 0.0675
+    },
+    "physics-verified": {
+      "status": "in_progress",
+      "n_scored": 13,
+      "n_attempted": 13,
+      "n_expected": 602,
+      "coverage": 0.0216
+    },
+    "tb2": {
+      "status": "in_progress",
+      "n_scored": 22,
+      "n_attempted": 22,
+      "n_expected": 267,
+      "coverage": 0.0824
+    },
+    "ot-tblite": {
+      "status": "in_progress",
+      "n_scored": 90,
+      "n_attempted": 90,
+      "n_expected": 300,
+      "coverage": 0.3
+    },
+    "swebench-multilingual": {
+      "status": "in_progress",
+      "n_scored": 12,
+      "n_attempted": 12,
+      "n_expected": 100,
+      "coverage": 0.12
+    }
+  },
+  "pending": [
+    "pdbthink",
+    "frontierscience-olympiad",
+    "frontierscience-research",
+    "ifbench",
+    "livecodebench",
+    "mrcr",
+    "longbench-v2",
+    "multichallenge",
+    "supergpqa-2500",
+    "swebench-pro-hard",
+    "swebench-science"
+  ],
+  "families": {
+    "simpleqa-verified": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/posgate128_armd_mxfp8_tool7200/loopv2-posgate128-armd-simpleqa-verified",
+      "edit_status": "succeeded",
+      "edit_coverage": "1000/1000",
+      "n_expected": 1000,
+      "primary_metric": "accuracy",
+      "edit_recorded_score": 0.177,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-simpleqa-verified-44872a5d952ac8d10aa7885513429fa2-261fe732011b-a1",
+        "base_coverage": "1000/1000",
+        "base_recorded_score": 0.166,
+        "edit_recorded_score": 0.177,
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.166,
+          "edit": 0.177,
+          "delta": 0.011,
+          "ci_lo": -0.009,
+          "ci_hi": 0.031
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 119,
+          "both_fail": 776,
+          "wins": 58,
+          "losses": 47,
+          "net": 11,
+          "mcnemar_p": 0.32914
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.004,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.001,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.011,
+          "edit_length_stop": 0.005,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 989,
+            "length": 11
+          },
+          "edit_stop_reasons": {
+            "stop": 995,
+            "length": 5
+          }
+        },
+        "tokens": {
+          "base_total": 332264,
+          "edit_total": 269018,
+          "delta_pct": -19.03
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 1
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 44,
+          "edited_early_stop_or_short": 3
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:120|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 49,
+            "edit_tok": 90,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:132|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 2215,
+            "edit_tok": 164,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:13|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 15,
+            "edit_tok": 18,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:181|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 86,
+            "edit_tok": 64,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:223|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 18,
+            "edit_tok": 102,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:256|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 39,
+            "edit_tok": 81,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:281|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 173,
+            "edit_tok": 81,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:286|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 75,
+            "edit_tok": 57,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:289|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 29,
+            "edit_tok": 97,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:28|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 155,
+            "edit_tok": 75,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:299|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 126,
+            "edit_tok": 163,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:303|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 42,
+            "edit_tok": 34,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-simpleqa-verified-b72fa12f61d7e00b466e242d4ab09abb-0b1608ff3a59-a1",
+        "base_coverage": "1000/1000",
+        "base_recorded_score": 0.179,
+        "edit_recorded_score": 0.177,
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.179,
+          "edit": 0.177,
+          "delta": -0.002,
+          "ci_lo": -0.024,
+          "ci_hi": 0.021
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 114,
+          "both_fail": 758,
+          "wins": 63,
+          "losses": 65,
+          "net": -2,
+          "mcnemar_p": 0.92961
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.005,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.002,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.011,
+          "edit_length_stop": 0.005,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 989,
+            "length": 11
+          },
+          "edit_stop_reasons": {
+            "stop": 995,
+            "length": 5
+          }
+        },
+        "tokens": {
+          "base_total": 393966,
+          "edit_total": 269018,
+          "delta_pct": -31.72
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 1
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 59,
+          "edited_length_stop_truncation": 1,
+          "edited_early_stop_or_short": 5
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:121|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 84,
+            "edit_tok": 77,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:136|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 65,
+            "edit_tok": 70,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:13|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 21,
+            "edit_tok": 18,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:150|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 120,
+            "edit_tok": 131,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:162|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 93,
+            "edit_tok": 130,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:181|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 79,
+            "edit_tok": 64,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:210|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 67,
+            "edit_tok": 98,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:223|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 9,
+            "edit_tok": 102,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:23|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 2238,
+            "edit_tok": 16384,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:243|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 107,
+            "edit_tok": 85,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:247|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 247,
+            "edit_tok": 242,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:289|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 60,
+            "edit_tok": 97,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_armd_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-simpleqa-verified-7872ff14d210bd88edf62753d69d1039-e632da7a9361-a1",
+        "base_coverage": "1000/1000",
+        "base_recorded_score": 0.189,
+        "edit_recorded_score": 0.177,
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.189,
+          "edit": 0.177,
+          "delta": -0.012,
+          "ci_lo": -0.034,
+          "ci_hi": 0.01
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 120,
+          "both_fail": 754,
+          "wins": 57,
+          "losses": 69,
+          "net": -12,
+          "mcnemar_p": 0.32712
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.003,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.002,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.004,
+          "edit_length_stop": 0.005,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 996,
+            "length": 4
+          },
+          "edit_stop_reasons": {
+            "stop": 995,
+            "length": 5
+          }
+        },
+        "tokens": {
+          "base_total": 304407,
+          "edit_total": 269018,
+          "delta_pct": -11.63
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 1
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 60,
+          "edited_length_stop_truncation": 1,
+          "edited_early_stop_or_short": 7,
+          "edited_empty_final_content": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:128|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 90,
+            "edit_tok": 109,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:12|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 56,
+            "edit_tok": 102,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:136|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 77,
+            "edit_tok": 70,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:13|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 35,
+            "edit_tok": 18,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:150|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 49,
+            "edit_tok": 131,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:162|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 90,
+            "edit_tok": 130,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:16|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 61,
+            "edit_tok": 83,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:210|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 36,
+            "edit_tok": 98,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:237|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 97,
+            "edit_tok": 87,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:23|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 7117,
+            "edit_tok": 16384,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:243|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 62,
+            "edit_tok": 85,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "07408c48208cb440366aac4eba25cdbd82b6293abca2bd44810c4c0e2aa07f6b|simpleqa_verified.csv:245|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 103,
+            "edit_tok": 213,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "facts-grounding-v2": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/posgate128_armd_mxfp8_tool7200/loopv2-posgate128-armd-facts-grounding-v2",
+      "edit_status": "succeeded",
+      "edit_coverage": "856/856",
+      "n_expected": 856,
+      "primary_metric": "factuality",
+      "edit_recorded_score": 0.38902,
+      "vs_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-facts-grounding-v2-25e601333220f2661a61c0d9ecdb4e5b-261fe732011b-a1",
+        "base_coverage": "856/856",
+        "base_recorded_score": 0.39136,
+        "edit_recorded_score": 0.38902,
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.39136,
+          "edit": 0.38902,
+          "delta": -0.00234,
+          "ci_lo": -0.03738,
+          "ci_hi": 0.03154
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 223,
+          "both_fail": 411,
+          "wins": 110,
+          "losses": 112,
+          "net": -2,
+          "mcnemar_p": 0.94651
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.06192,
+          "edit_cheap_115": 0.01285,
+          "base_jais_4copy": 0.00935,
+          "edit_jais_4copy": 0.00701,
+          "base_length_stop": 0.06308,
+          "edit_length_stop": 0.01986,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 802,
+            "length": 54
+          },
+          "edit_stop_reasons": {
+            "stop": 839,
+            "length": 17
+          }
+        },
+        "tokens": {
+          "base_total": 2583917,
+          "edit_total": 2128374,
+          "delta_pct": -17.63
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 6,
+          "edit_empty_nonlen": 8
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 96,
+          "edited_length_stop_truncation": 5,
+          "edited_early_stop_or_short": 9,
+          "edited_empty_final_content": 2
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "examples.csv:109|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1109,
+            "edit_tok": 1014,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:112|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 168,
+            "edit_tok": 16384,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "examples.csv:113|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1698,
+            "edit_tok": 1962,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:115|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1067,
+            "edit_tok": 1317,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:121|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2500,
+            "edit_tok": 2500,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:135|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1929,
+            "edit_tok": 1755,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:142|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1315,
+            "edit_tok": 981,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:14|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1632,
+            "edit_tok": 1465,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:150|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 885,
+            "edit_tok": 2739,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:157|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3886,
+            "edit_tok": 4085,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:170|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 5388,
+            "edit_tok": 4958,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:172|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4493,
+            "edit_tok": 5489,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-facts-grounding-v2-0f6dc6d756d3aa4e21a430b28c16e648-0b1608ff3a59-a1",
+        "base_coverage": "856/856",
+        "base_recorded_score": 0.39019,
+        "edit_recorded_score": 0.38902,
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.39019,
+          "edit": 0.38902,
+          "delta": -0.00117,
+          "ci_lo": -0.03621,
+          "ci_hi": 0.03388
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 217,
+          "both_fail": 406,
+          "wins": 116,
+          "losses": 117,
+          "net": -1,
+          "mcnemar_p": 1.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.06893,
+          "edit_cheap_115": 0.01285,
+          "base_jais_4copy": 0.02103,
+          "edit_jais_4copy": 0.00701,
+          "base_length_stop": 0.07827,
+          "edit_length_stop": 0.01986,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 789,
+            "length": 67
+          },
+          "edit_stop_reasons": {
+            "stop": 839,
+            "length": 17
+          }
+        },
+        "tokens": {
+          "base_total": 2775759,
+          "edit_total": 2128374,
+          "delta_pct": -23.32
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 9,
+          "edit_empty_nonlen": 8
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 107,
+          "edited_length_stop_truncation": 4,
+          "edited_early_stop_or_short": 6
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "examples.csv:108|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1699,
+            "edit_tok": 1286,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:109|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1649,
+            "edit_tok": 1014,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:112|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 832,
+            "edit_tok": 16384,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "examples.csv:121|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2198,
+            "edit_tok": 2500,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:134|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 759,
+            "edit_tok": 683,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:142|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1504,
+            "edit_tok": 981,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:14|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1091,
+            "edit_tok": 1465,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:152|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1402,
+            "edit_tok": 1211,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:153|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1247,
+            "edit_tok": 1458,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:154|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2767,
+            "edit_tok": 2741,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:157|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3985,
+            "edit_tok": 4085,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:166|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1155,
+            "edit_tok": 877,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_armd_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-facts-grounding-v2-9506ffe3b871a8141491ed9ceb25f7c1-e632da7a9361-a1",
+        "base_coverage": "856/856",
+        "base_recorded_score": 0.40187,
+        "edit_recorded_score": 0.38902,
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.40187,
+          "edit": 0.38902,
+          "delta": -0.01285,
+          "ci_lo": -0.0479,
+          "ci_hi": 0.02336
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 217,
+          "both_fail": 396,
+          "wins": 116,
+          "losses": 127,
+          "net": -11,
+          "mcnemar_p": 0.52128
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.01869,
+          "edit_cheap_115": 0.01285,
+          "base_jais_4copy": 0.00467,
+          "edit_jais_4copy": 0.00701,
+          "base_length_stop": 0.02687,
+          "edit_length_stop": 0.01986,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 833,
+            "length": 23
+          },
+          "edit_stop_reasons": {
+            "stop": 839,
+            "length": 17
+          }
+        },
+        "tokens": {
+          "base_total": 2144363,
+          "edit_total": 2128374,
+          "delta_pct": -0.75
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 8,
+          "edit_empty_nonlen": 8
+        },
+        "loss_categories": {
+          "edited_clean_wrong_answer": 113,
+          "edited_length_stop_truncation": 4,
+          "edited_early_stop_or_short": 9,
+          "edited_empty_final_content": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "examples.csv:109|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 808,
+            "edit_tok": 1014,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:112|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 275,
+            "edit_tok": 16384,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "examples.csv:115|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1324,
+            "edit_tok": 1317,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:126|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2851,
+            "edit_tok": 2260,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:134|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 689,
+            "edit_tok": 683,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:142|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1214,
+            "edit_tok": 981,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:146|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 12731,
+            "edit_tok": 15628,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:14|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2291,
+            "edit_tok": 1465,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:15|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1055,
+            "edit_tok": 888,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:166|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1253,
+            "edit_tok": 877,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:16|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2071,
+            "edit_tok": 2028,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "examples.csv:173|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 3745,
+            "edit_tok": 850,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    },
+    "ds-1000": {
+      "category": "agent",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/posgate128_armd_mxfp8_tool7200/loopv2-posgate128-armd-ds-1000",
+      "edit_status": "record_unreadable",
+      "edit_coverage": "200/200",
+      "n_expected": 200,
+      "primary_metric": "reward",
+      "edit_recorded_score": 0.695,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-ds-1000-633276a406f3ec57d4c176538d10380d-261fe732011b-a1",
+        "base_coverage": "200/200",
+        "base_recorded_score": 0.59,
+        "edit_recorded_score": 0.695,
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.59,
+          "edit": 0.695,
+          "delta": 0.105,
+          "ci_lo": 0.045,
+          "ci_hi": 0.165
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 108,
+          "both_fail": 51,
+          "wins": 31,
+          "losses": 10,
+          "net": 21,
+          "mcnemar_p": 0.00145
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.0,
+          "edit_length_stop": 0.01,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.165,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 167,
+            "total_turn_timeout": 33
+          },
+          "edit_stop_reasons": {
+            "stop": 200
+          }
+        },
+        "tokens": {
+          "base_total": 370944,
+          "edit_total": 1163182,
+          "delta_pct": 213.57
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_early_stop_or_short": 3,
+          "edited_clean_wrong_answer": 7
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/104.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 3794,
+            "edit_tok": 1466,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/112.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2012,
+            "edit_tok": 2367,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/161.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4380,
+            "edit_tok": 8547,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/196.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 8927,
+            "edit_tok": 4327,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/257.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4086,
+            "edit_tok": 2179,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/517.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 2105,
+            "edit_tok": 964,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/570.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1203,
+            "edit_tok": 947,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/671.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1536,
+            "edit_tok": 6655,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/739.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2872,
+            "edit_tok": 1921,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/882.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2545,
+            "edit_tok": 3452,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-ds-1000-5d3000623850db643449a83b95a3424c-0b1608ff3a59-a1",
+        "base_coverage": "200/200",
+        "base_recorded_score": 0.66,
+        "edit_recorded_score": 0.695,
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.66,
+          "edit": 0.695,
+          "delta": 0.035,
+          "ci_lo": -0.02,
+          "ci_hi": 0.09
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 121,
+          "both_fail": 50,
+          "wins": 18,
+          "losses": 11,
+          "net": 7,
+          "mcnemar_p": 0.26493
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.01,
+          "edit_length_stop": 0.01,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 199,
+            "length": 1
+          },
+          "edit_stop_reasons": {
+            "stop": 200
+          }
+        },
+        "tokens": {
+          "base_total": 2094992,
+          "edit_total": 1163182,
+          "delta_pct": -44.48
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_early_stop_or_short": 4,
+          "edited_clean_wrong_answer": 7
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/104.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 66984,
+            "edit_tok": 1466,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/112.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 34040,
+            "edit_tok": 2367,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/127.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3588,
+            "edit_tok": 12617,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/161.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 34581,
+            "edit_tok": 8547,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/281.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3923,
+            "edit_tok": 3264,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/3.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1510,
+            "edit_tok": 1757,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/408.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 68372,
+            "edit_tok": 24817,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/432.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2197,
+            "edit_tok": 2413,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/671.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2396,
+            "edit_tok": 6655,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/764.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4492,
+            "edit_tok": 3411,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/80.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4840,
+            "edit_tok": 8655,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_armd_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-loopfix-armd-mxfp8-ds-1000-5c7045f4f7b109b20e50efa877afb251-e632da7a9361-a1",
+        "base_coverage": "200/200",
+        "base_recorded_score": 0.66,
+        "edit_recorded_score": 0.695,
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.66,
+          "edit": 0.695,
+          "delta": 0.035,
+          "ci_lo": -0.02,
+          "ci_hi": 0.09
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 119,
+          "both_fail": 48,
+          "wins": 20,
+          "losses": 13,
+          "net": 7,
+          "mcnemar_p": 0.29621
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.0,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.0,
+          "edit_length_stop": 0.01,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 200
+          },
+          "edit_stop_reasons": {
+            "stop": 200
+          }
+        },
+        "tokens": {
+          "base_total": 1339700,
+          "edit_total": 1163182,
+          "delta_pct": -13.18
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_early_stop_or_short": 1,
+          "edited_clean_wrong_answer": 12
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/104.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 35193,
+            "edit_tok": 1466,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/112.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 4067,
+            "edit_tok": 2367,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/161.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1834,
+            "edit_tok": 8547,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/196.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2453,
+            "edit_tok": 4327,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/271.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3244,
+            "edit_tok": 2208,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/281.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3703,
+            "edit_tok": 3264,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/3.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1537,
+            "edit_tok": 1757,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/432.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2361,
+            "edit_tok": 2413,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/470.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3289,
+            "edit_tok": 2848,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/517.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1535,
+            "edit_tok": 964,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/565.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1475,
+            "edit_tok": 1607,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "938349a4603831da0226ca19ff5339efd0f0cc04f4581be49f169e389bb14d96|tasks/739.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1833,
+            "edit_tok": 1921,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    }
+  }
+}

@@ -598,6 +598,19 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - Active `posgate128` progress: `facts-grounding-v2` `698/856` (`81.5%`), `imo-proofbench` `105/240` (`43.8%`), `gpqa-diamond` `254/594` (`42.8%`), `arc-agi-2` `125/334` (`37.4%`), `ot-tblite` `82/300` (`27.3%`), `imo-answerbench` `8.7%`, `swebench-multilingual` `5.0%`, `tb2` `4.9%`, `genomeqa` `4.0%`.
 - **`DIRECTIVE-1230-0700` `BF16 tool7200+sticky` Pass 3:** `ds-1000` finalized (`200/200`, `66.50% → 66.00%`, `p = 1.0`), `ot-tblite` `71/300` edit vs `58/300` base, `tb2` `33/267` vs `24/267`.
 
+### 2026-12-30 - Milestone 22: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Pass 3 (`6/23` Audited, Beats Arm D on `4/6` Including Stat. Sig. `gpqa-diamond` **`82.94%`** `+3.24 pp` `p=0.032`, `0.79%` Empty Finals, ZERO Regressions)
+
+- **Zero-GPU `BATCH` audit jobs (`cw-us-east-08a`, `succeeded`):**
+  - `loopregress-posgate128-pass3` (`3m15s`): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass3.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass3.json)), summary `evidence/posgate128_pass3.json`.
+  - `loopregress-h3orth-23fam-pass20` (`1m08s`): `swebench-science` `96/118` (`81.4%`, `103` attempted), `genomeqa` `3,226/4,693` (`68.7%`).
+  - `loopregress-h3orth-tool7200-pass4` (`1m08s`): `ot-tblite` `105/300` edit vs. `90/300` base; `tb2` `34/267` edit vs. `29/267` base.
+- **Newly audited `posgate128` families (`6/23` total, `n = 3,182` paired items — ZERO regressions vs. Arm D, unpatched MXFP8, or SFT2 BF16):**
+  - **`gpqa-diamond` (`586/594 = 98.7%` — STAT. SIG. WIN OVER ARM D!):** **`82.94%`** — **`+3.24 pp [+0.51, +6.13]`** (`45W/26L`, `p = 0.0319`, `#115 10.9% → 5.1%`, len `10.9% → 3.9%`, tok **`−27.5%`**) vs. **Arm D MXFP8 `tool7200`** (`79.69%`); **`+7.51 pp [+4.43, +10.71]`** (`64W/20L`, `p < 1e-6`, tok **`−46.8%`**) vs. unpatched SFT2 MXFP8 (`75.43%`); **`+9.56 pp [+5.97, +13.21]`** (`82W/26L`, `p < 1e-7`, tok **`−50.4%`**) vs. SFT2 BF16 (`73.38%`); `7` empty finals (`1.19%`), `0` `#110`.
+  - **`arc-agi-2` (`303/334 = 90.7%` — STAT. SIG. WIN VS. UNPATCHED MXFP8!):** official `pass@2` **`7.37%`** (trial `6.08%`) — **`+2.69 pp [+0.00, +5.71]`** (`11W/4L`, `p = 0.118`, `#115 35.3% → 26.4%`, tok `−9.7%`) vs. Arm D (`3.39%` trial / `5.69%` `pass@2`); **`+3.00 pp [+0.80, +5.75]`** (`9W/1L`, `p = 0.0215`, `#115 62.4% → 26.4%`, tok **`−27.7%`**) vs. unpatched SFT2 MXFP8 (`3.08%` trial / `3.89%` `pass@2`); `6` empty finals, `0` `#110`.
+  - **`imo-proofbench` (`237/240 = 98.8%`):** **`52.14%`** — **`+2.23 pp [−2.11, +6.44]`** (`18W/14L`, `#115 5.9% → 3.4%`, len `18.1% → 9.7%`, tok `−8.1%`) vs. Arm D (`49.91%`); **`+3.62 pp`** (`27W/20L`, `#115 18.6% → 3.4%`, len `28.3% → 9.7%`, tok `−13.8%`) vs. unpatched SFT2 MXFP8 (`48.52%`); `3` empty finals, `0` `#110`.
+  - **`facts-grounding-v2` (`856/856` `succeeded`):** **`38.90%`** — parity vs. Arm D (`40.19%`, `−1.29 pp`, `p = 0.521`, `#115 1.9% → 1.3%`, tok `−0.8%`) & unpatched SFT2 MXFP8 (`39.02%`, `−0.12 pp`, `p = 1.0`, `#115 6.9% → 1.3%`, tok `−23.3%`).
+- **Aggregate `posgate128` (`6/23`, `n = 3,182`):** Beats Arm D on `4/6` (tokens lower on ALL `6/6`!), beats unpatched MXFP8 on `4/6` (`2` stat. sig., `2` exact parity, `297W/234L`), true premature `<|eot_id|>` empty finals **`25/3,182 = 0.79%`**, **`0` `#110` artifacts**. Active queue: `physics-verified` `40.5%`, `ot-tblite` `34.3%`, `swebench-multilingual` `30.0%`, `imo-answerbench` `25.6%`, `tb2` `12.4%`, `genomeqa` `10.2%`.
+
 
 
 
