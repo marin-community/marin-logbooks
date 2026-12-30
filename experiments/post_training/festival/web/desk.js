@@ -288,13 +288,26 @@ function modelRun(result) {
   panel.hidden = !result;
   if (!result) return;
   panel.open = false;
+  const runs = conditions(result);
   panel.innerHTML = result.control
-    ? `<summary>Snowball v0.25 · Schema only — ${verdict(result.control)} · With API guidance — ${verdict(result)}</summary>
+    ? `<summary>Snowball v0.25 · ${runs.map(([label, run]) => label + " — " + verdict(run)).join(" · ")}</summary>
        <div class="comparison">
-         <details open>${attempt("Schema only", result.control)}</details>
-         <details open>${attempt("With API guidance", result)}</details>
+         ${runs.map(([label, run]) => `<details open>${attempt(label, run)}</details>`).join("")}
        </div>`
     : attempt("Snowball v0.25", result);
+}
+
+function conditions(result) {
+  return result.full
+    ? [
+        ["Schema only", result.control],
+        ["Brief docs", result],
+        ["Full docs", result.full],
+      ]
+    : [
+        ["Schema only", result.control],
+        ["With API guidance", result],
+      ];
 }
 
 async function start() {
@@ -308,7 +321,10 @@ async function start() {
     const totals = document.createElement("p");
     totals.className = "dim";
     totals.id = "paired-scores";
-    totals.textContent = `Snowball v0.25 across all requests · Schema only ${count((r) => r.control.passed)} · With API guidance ${count((r) => r.passed)}`;
+    const scores = conditions(tasks[0].result).map(
+      ([label], i) => label + " " + count((r) => conditions(r)[i][1].passed),
+    );
+    totals.textContent = "Snowball v0.25 across all requests · " + scores.join(" · ");
     if (
       tasks.some(
         ({ result: r }) => r.passed !== r.original_passed || r.control.passed !== r.control.original_passed,

@@ -19,7 +19,7 @@ from .language import MODEL, REVISION
 
 
 def descriptions(path: Path) -> dict[str, str]:
-    """Read complete selected generations, retaining the exact teacher text."""
+    """Read selected GLM text, including verbatim sentence extracts."""
     result = {}
     for line in path.read_text().splitlines():
         row = json.loads(line)

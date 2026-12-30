@@ -22,7 +22,13 @@ from taskcompendium.grading_result import Outcome
 from taskcompendium.identity import canonical_sha256
 from taskcompendium.models import TaskSpec
 
-from experiments.post_training.festival.browser import DESK_PAIRS, desk_catalog, desk_digest
+from experiments.post_training.festival.browser import (
+    BRIEF_DIGEST,
+    DESK_PAIRS,
+    REVIEWED_DIGEST,
+    desk_catalog,
+    desk_digest,
+)
 from experiments.post_training.festival.corpus import engine, rollout
 
 MODEL = "open-athena/Marin-Snowball-67B-A2B-v0.25"
@@ -99,24 +105,31 @@ def main():
     parser.add_argument("--output", type=StoragePath, required=True)
     parser.add_argument("--control", type=StoragePath)
     parser.add_argument("--control-output", type=StoragePath)
+    parser.add_argument("--brief", type=StoragePath, nargs=2, metavar=("ARCHIVE", "OUTPUT"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     configure_coreweave_s3()
     if bool(args.control) != bool(args.control_output) or args.output == args.control_output:
         parser.error("Supply both control paths and use distinct output paths")
+    inputs = [(args.control, args.control_output)] if args.control else []
+    if args.brief:
+        if not args.control or args.brief[1] in (args.output, args.control_output):
+            parser.error("Brief descriptions require a control and a distinct output")
+        inputs.append(tuple(args.brief))
+    inputs.append((args.archive, args.output))
     runs = []
     with TemporaryDirectory() as folder:
         path = Path(folder) / "tasks.parquet"
-        for archive, dest in ((args.control, args.control_output), (args.archive, args.output)):
-            if archive is None:
-                continue
+        for archive, dest in inputs:
             if dest.exists():
                 raise FileExistsError(dest)
             path.write_bytes(archive.read_bytes())
             digest = desk_digest(path)
             runs.append((digest, list(desk_catalog(path, digest).values()), dest))
-    if args.control and DESK_PAIRS.get(runs[0][0]) != runs[1][0]:
+    if args.control and DESK_PAIRS.get(runs[0][0]) != runs[-1][0]:
         raise ValueError("Expected original control and guided treatment")
+    if args.brief and (runs[0][0], runs[1][0]) != (REVIEWED_DIGEST, BRIEF_DIGEST):
+        raise ValueError("Expected the reviewed control and brief descriptions")
     config = ServedModelConfig(
         weights=MODEL, revision=REVISION, api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT
     )

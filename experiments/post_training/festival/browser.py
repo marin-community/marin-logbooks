@@ -38,6 +38,7 @@ GUIDED_DIGEST = "c018a7340961b34a0a4120c4103e7835cbd13b7cea4c963fa28517d0675a0b2
 REVIEWED_DIGEST = "bba1cc8d0b5648e294e63a31b28357da0dc33f93bec051a5403f37ff8139fcc9"
 REVIEWED_GUIDED_DIGEST = "a6d98572d21fb96a098d258b566c6a4d45064577db9cc4d9f7696733dc0bdf91"
 DESK_PAIRS = {DESK_DIGEST: GUIDED_DIGEST, REVIEWED_DIGEST: REVIEWED_GUIDED_DIGEST}
+BRIEF_DIGEST = "7f15533797ca9a4624221dca62c41ec9e6129ed09c91af5ea172dc6f9daf83e9"
 WEB = Path(__file__).with_name("web")
 
 
@@ -179,7 +180,7 @@ def inspections(task: TaskSpec) -> list[Action]:
 
 def desk_digest(path: Path) -> str:
     digest = sha256(path.read_bytes()).hexdigest()
-    if digest not in DESK_PAIRS and digest not in DESK_PAIRS.values():
+    if digest != BRIEF_DIGEST and digest not in DESK_PAIRS and digest not in DESK_PAIRS.values():
         raise ValueError("Unexpected service desk release")
     return digest
 
@@ -388,6 +389,7 @@ def main():
     parser.add_argument("--desk", type=Path)
     parser.add_argument("--desk-results", type=Path)
     parser.add_argument("--desk-control", type=Path)
+    parser.add_argument("--desk-full", type=Path)
     args = parser.parse_args()
     digest = desk_digest(args.desk) if args.desk else None
     desk = desk_catalog(args.desk, digest) if digest else None
@@ -399,10 +401,23 @@ def main():
             raise ValueError("Desk results do not match the release")
     if args.desk_control:
         control = json.loads(args.desk_control.read_text())
-        if not results or DESK_PAIRS.get(control["archive"]) != digest or set(control["results"]) != set(results):
+        matching = REVIEWED_GUIDED_DIGEST if digest == BRIEF_DIGEST else digest
+        if not results or DESK_PAIRS.get(control["archive"]) != matching or set(control["results"]) != set(results):
             raise ValueError("A comparison needs matched guided and original results")
         for key, result in results.items():
             result["control"] = control["results"][key]
+    if args.desk_full:
+        full = json.loads(args.desk_full.read_text())
+        if (
+            not results
+            or not args.desk_control
+            or digest != BRIEF_DIGEST
+            or full["archive"] != REVIEWED_GUIDED_DIGEST
+            or set(full["results"]) != set(results)
+        ):
+            raise ValueError("Expected matching schema, brief and full results")
+        for key, result in results.items():
+            result["full"] = full["results"][key]
     uvicorn.run(
         browser(catalog(args.archive), desk, results),
         host="127.0.0.1",

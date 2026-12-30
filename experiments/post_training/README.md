@@ -146,6 +146,36 @@ permitted reason on a line credit and ignore a change between spaced dot
 and bullet separators in the requested event title. It preserves the
 original receipts, notes and titles in the activity view.
 
+### Compare brief and full descriptions
+
+Use the reviewed schema-only and full releases above. Build the brief release
+with the separate private GLM selections. The two descriptions for each
+operation use the same tool name and parameters. Place the three releases in
+the private store and choose three unused output paths.
+
+```bash
+uv run python -m experiments.post_training.office.desk_guidance \
+  outputs/office/desk-v1.3.parquet outputs/office/desk-brief-glm.jsonl outputs/office/desk-brief-v1.3.parquet
+uv run python -m experiments.post_training.office.desk_eval \
+  --control "$PRIVATE_DESK" --control-output "$CONTROL_REPORT" \
+  --brief "$PRIVATE_BRIEF" "$BRIEF_REPORT" \
+  --archive "$PRIVATE_GUIDED" --output "$GUIDED_REPORT"
+```
+
+The worker evaluates schemas alone, brief descriptions and full descriptions in
+that order. Download all three reports to the trusted host. Follow the paired
+replay instructions for the control and full releases with new destinations,
+then replay the brief report and supply all three verified results.
+
+```bash
+uv run python -m experiments.post_training.office.desk_replay \
+  outputs/office/desk-brief-v1.3.parquet "$LOCAL_BRIEF" outputs/office/short-brief
+uv run python -m experiments.post_training.festival.browser \
+  --desk outputs/office/desk-brief-v1.3.parquet \
+  --desk-results outputs/office/short-brief-results.json \
+  --desk-control "$CONTROL_RESULTS" --desk-full "$FULL_RESULTS"
+```
+
 ## Office workflows
 
 Open the private Office release in the local [workflow browser](festival/browser.py).

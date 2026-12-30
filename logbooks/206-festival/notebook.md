@@ -349,3 +349,11 @@ The changes allow matching standalone receipts to sum to the requested refund wh
 | desk-guided-v1.3.parquet | `a6d98572d21fb96a098d258b566c6a4d45064577db9cc4d9f7696733dc0bdf91` |
 | desk-validation-v1.3.zip | `5fadfbe3174869c1c176a2c16d3b27b19dc595034f3abe380d4e3ebae15dd30e` |
 | desk-api-review.zip | `a3fe336e284e351ef45b9d8c59303145f663acce87da850e1f7454c3ef737186` |
+
+### Short description comparison design
+
+2026-12-30 UTC. Freeze the reviewed v1.3 grader and all twelve requests before scoring. Compare schema only, brief descriptions and full descriptions in that order in one release Snowball v0.25 serving session at the existing settings. Measure pass counts, paired gains and losses, call errors and token usage. Report the frozen score even if subsequent audit suggests a revision. This panel informed prior grader decisions and cannot establish transfer.
+
+The brief release selects verbatim whole sentences from the earlier GLM candidate pool. It uses the pinned API specs and local schemas as the selection criteria, retaining effects, units and direct constraints while dropping lookup instructions and financial formulas. This reduces the 21 descriptions from 1,065 to 445 words. Sixteen tools use the original candidate and five use an alternative GLM candidate. A separate generator for new alternatives was queued for batch capacity and supplies no text to this run. Across 216 CPU rollouts all 36 references passed and all 180 negative controls failed.
+
+Private brief task archive SHA-256 `7f15533797ca9a4624221dca62c41ec9e6129ed09c91af5ea172dc6f9daf83e9`. Selection SHA-256 `e68913b8f2fc044dd736c5ce37d12692caf56c1ba37e091b06ec03a01aeed413`.
