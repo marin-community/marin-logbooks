@@ -115,7 +115,7 @@ def run(output: str, mode: str, seed: int, thinking_budget: int, *, weights: str
     tokenizer = tokenizer_for(weights)
     if mode in ("probe", "budget"):
         tasks = [(train[i], role) for i in range(0, 300, 15) for role in ("teacher", "student")]
-    elif mode == "base":
+    elif mode in ("base", "direct", "student"):
         tasks = [(row, "student") for row in test]
     else:
         tasks = [(row, "teacher") for row in train]

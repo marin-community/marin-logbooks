@@ -26,6 +26,8 @@ class UnpaddedAttention(GrugMoeAttention):
         assert attention_mask is None and query.shape[0] == 1
         length = query.shape[1]
         bounds = torch.tensor([0, length], dtype=torch.int32, device=query.device)
+        key = self._repeat_kv_heads(key)
+        value = self._repeat_kv_heads(value)
         output = varlen_attn(
             query[0],
             key[0],
@@ -36,7 +38,7 @@ class UnpaddedAttention(GrugMoeAttention):
             length,
             window_size=(-1 if is_long else self.config.sliding_window - 1, 0),
         )
-        return output.unsqueeze(0), self._repeat_kv_heads(value)
+        return output.unsqueeze(0), value
 
 
 def load_policy(path: Path, devices: list[int], rank: int) -> GrugMoeForCausalLM:

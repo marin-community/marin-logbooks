@@ -86,10 +86,11 @@ def run_skyrl(directory: Path, module: str, *args: str) -> None:
 
 @click.command()
 @click.option("--seed", required=True, type=int)
-@click.option("--steps", required=True, type=click.IntRange(1, 25))
+@click.option("--method", type=click.Choice(["teacher", "direct"]), default="teacher")
+@click.option("--steps", required=True, type=click.IntRange(1, 75))
 @click.option("--thinking-budget", required=True, type=click.IntRange(1, 12288))
 @rl_build_options
-def main(seed: int, steps: int, thinking_budget: int) -> ArtifactStep:
+def main(seed: int, steps: int, thinking_budget: int, method: str) -> ArtifactStep:
     """Build the model and teacher artifacts. Use one step for a training smoke."""
     model = ArtifactStep.adopt(
         "models/snowball-datakit-sft-" + MODEL_REVISION,
@@ -100,10 +101,17 @@ def main(seed: int, steps: int, thinking_budget: int) -> ArtifactStep:
 
     def build(ctx: StepContext) -> Run:
         return Run(
-            ctx.output_path, ctx.artifact_path(model), MODEL_REVISION, DATA_REVISION, seed, steps, thinking_budget
+            ctx.output_path,
+            ctx.artifact_path(model),
+            MODEL_REVISION,
+            DATA_REVISION,
+            seed,
+            steps,
+            thinking_budget,
+            method,
         )
 
-    name = f"experiments/prl224/teacher-{seed}-{steps}"
+    name = f"experiments/prl224/{method}-{seed}-{steps}"
     return ArtifactStep(
         name=name,
         version=resolve_version(name, None),

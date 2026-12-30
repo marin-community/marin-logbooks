@@ -41,7 +41,7 @@ def main() -> None:
             "--objective",
             args.objective,
         )
-        run(f"{args.output}/eval", "base", args.seed, 2048, weights=str(Path(directory) / "merged"))
+        run(f"{args.output}/eval", "student", args.seed, 2048, weights=str(Path(directory) / "merged"))
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ class Run:
     seed: int
     steps: int
     thinking_budget: int
+    method: str = "teacher"
     prompts: int = 2
     samples: int = 6
     rank: int = 16

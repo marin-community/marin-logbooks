@@ -8,6 +8,7 @@ import random
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from statistics import pstdev
 from tempfile import TemporaryDirectory
 
 import fsspec
@@ -31,6 +32,7 @@ from experiments.post_training.pedagogical_rl.regression import (
     Example,
     dataset,
     lesson,
+    prediction,
     reachability,
 )
 from experiments.post_training.pedagogical_rl.snowball import CONTEXT, MAX_NEW, prompt
@@ -148,16 +150,25 @@ def run(config: Run, directory: Path) -> None:
     model = load_policy(path, devices, config.rank)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=config.learning_rate)
+    direct = config.method == "direct"
     updates = 0
     for step in range(1, config.steps + 1):
         group = randomizer.sample(train, config.prompts)
         examples = [example for example in group for _ in range(config.samples)]
-        prefixes = [prompt(tokenizer, example.teacher()) for example in examples]
+        prefixes = [prompt(tokenizer, example.student() if direct else example.teacher()) for example in examples]
+        LOG.info("Generating step %d", step)
         rows = generate(engine, tokenizer, prefixes, config, config.seed + 1000 * step)
         with frozen_student(model):
             for example, row in zip(examples, rows, strict=True):
                 row.id = example.id
-                score(model, tokenizer, example, row)
+                if direct:
+                    text = tokenizer.decode(row.actions, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+                    estimate = prediction(text, row.finish)
+                    row.accuracy = 0.0 if estimate is None else 1 - abs(estimate - example.score) / 10
+                    row.reachability = 1.0
+                else:
+                    score(model, tokenizer, example, row)
+        LOG.info("step=%d sampled_tokens=%d", step, sum(len(r.actions) - int(r.forced is not None) for r in rows))
         fs.pipe_file(f"{output}/rollouts/{step}.json", json.dumps([asdict(r) for r in rows]).encode())
         optimizer.zero_grad(set_to_none=True)
         for offset in range(0, len(rows), config.samples):
@@ -170,6 +181,9 @@ def run(config: Run, directory: Path) -> None:
                 lp = completion_logprobs(model, prefixes[i], row.actions)
                 if row.forced is not None:
                     lp = torch.cat([lp[: row.forced], lp[row.forced + 1 :]])
+                # One on-policy GRPO update at unit ratio, without KL or replay.
+                if direct:
+                    advantage /= (pstdev(rewards) + 1e-4) * lp.numel()
                 (teacher_loss(lp, advantage) / len(rows)).backward()
         norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
         if norm.item() > 0:
@@ -177,7 +191,7 @@ def run(config: Run, directory: Path) -> None:
             sync(engine, model, directory)
             updates += 1
         LOG.info("step=%d grad_norm=%.5f updates=%d", step, norm.item(), updates)
-        if step in (10, config.steps):
+        if step in (25 if direct else 10, config.steps):
             if updates == 0:
                 raise RuntimeError("No nonzero update. Inspect the per-prompt rewards.")
             adapter_path = directory / "adapters.safetensors"
