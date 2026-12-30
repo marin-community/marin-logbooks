@@ -206,3 +206,7 @@ Before freezing the release, recompute the desired state on the original fixture
 ## 2026-12-30 04:29 UTC · Assignment ambiguity
 
 Inspecting a sample of GLM requests showed that matching action names could still miss an ambiguous recipient when one person had several new roles. Exclude indirect delegation, ambiguous buddy or mentor phrasing, and repeated assignments that name the assignee only once. This conservative filter also excludes some valid uses of pronouns. In the first 792 candidates, the stricter checks retained 498 requests. Freeze the criteria before full CPU validation using the previous command.
+
+## 2026-12-30 04:36 UTC · Resolve remaining object ambiguity
+
+Spot review found an event change described as a hotel move and requests for luggage space that did not identify a vehicle. Require the affected object or detail in those workflows and several related operations. Apply this release filter to the existing GLM outputs without editing any message. One batch preemption occurred during this last generation. Iris resumed the same job automatically and reused completed shards.

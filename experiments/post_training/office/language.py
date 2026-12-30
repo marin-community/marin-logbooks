@@ -241,6 +241,21 @@ def review(plan: Plan, message: str) -> str:
 
 # Require explicit details where otherwise a near-synonym could name a different tool.
 CUES = {
+    "switch_hotel": r"hotel",
+    "send_ride_receipt": r"ride|car|pick.?up|driver|taxi|van",
+    "return_deposit": r"deposit",
+    "attach_mileage_account": r"mileage|flyer|frequent|miles",
+    "request_weekend_delivery": r"weekend",
+    "record_signature": r"record|log|mark",
+    "issue_badge": r"badge",
+    "refund_items": r"refund|back to",
+    "charge_to_budget_code": r"budget code|cost.center",
+    "mark_onsite": r"on.site|onsite|in.office",
+    "add_technical_reviewer": r"review",
+    "set_supervisor": r"supervis",
+    "enable_video": r"video|remote",
+    "link_device_profile": r"email|e-mail",
+    "set_dispatch_contact": r"dispatch",
     "select_seat": r"aisle",
     "reserve_window_seat": r"window",
     "change_room": r"quiet",
@@ -326,6 +341,10 @@ def grounded(plan: Plan, message: str) -> str:
         re.I,
     ):
         return "delegation"
+    if "reserve_luggage_space" in plan.steps and not re.search(
+        r"ride|car|pick.?up|driver|taxi|vehicle|transport|van", message, re.I
+    ):
+        return "ambiguous_luggage"
     recipients = Counter(recipient(name, case) for name in plan.steps)
     for person, count in recipients.items():
         if person and len(re.findall(r"\b" + re.escape(person.split()[0]) + r"\b", message)) < count:
