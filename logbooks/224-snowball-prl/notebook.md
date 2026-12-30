@@ -875,3 +875,21 @@ and 171 in the main comparison, then 224, 220 and 242 in the extended comparison
 Next count which fixed expressions triggered the reaction flags. As a conservative
 sensitivity check, count every flagged answer as incorrect while retaining all
 attempts in the denominator. Compare this with the primary exact-match score.
+
+### 2026-12-30 09:38 UTC — Phase two stopped at the first checkpoint
+
+The [phase-two launch](https://github.com/marin-community/marin-logbooks/commit/91bc22ecc73f14beafef101aac2b63c1c5ba549b)
+stopped at batch ten. All 320 attempts scored zero in 925,576 sampled tokens.
+The initial smoke check required a nonzero update even though phase two starts
+from an already trained teacher. Keep the failed version 2026.12.30.4 separate.
+Rerun all 60 batches with the same seed and starting adapters under version
+2026.12.30.5. Log unchanged phase-one weights explicitly at checkpoints with
+zero updates. If no correct examples are available, report the failed phase and
+retain the first student. The affected test runner passed all 11 tests.
+
+The [second reference check](https://github.com/marin-community/marin-logbooks/commit/bb82bdf72ec53f23a70276d41aa52a61b6432c36)
+found “reference product” in 873 of 4,000 phase-one outputs, “reference answer”
+in 222 and “reference solution” in 65. These counts can overlap. Assigning zero
+credit to every flagged attempt leaves 306/4,000 correct (7.65%) and 125/500
+solved (25.0%). Base scores stay unchanged. The second seed of the regression
+ablation also uses this revision.

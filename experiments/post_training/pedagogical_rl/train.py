@@ -294,8 +294,10 @@ def run(config: Run, directory: Path) -> None:
         LOG.info("step=%d grad_norm=%.5f updates=%d", step, norm.item(), updates)
         interim = 110 if direct and config.data_revision == reactions.REVISION else 25 if direct else 10
         if step in (interim, config.steps):
-            if updates == 0:
+            if updates == 0 and not config.prior_student:
                 raise RuntimeError("No nonzero update. Inspect the per-prompt rewards.")
+            if updates == 0:
+                LOG.warning("Phase two still has the original phase-one teacher weights at step %d", step)
             adapter_path = directory / "adapters.safetensors"
             save_file(
                 {name: p.detach().cpu() for name, p in model.named_parameters() if p.requires_grad}, str(adapter_path)
