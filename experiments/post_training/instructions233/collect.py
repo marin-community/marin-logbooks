@@ -1,0 +1,89 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Run the work order development screen via the Iris proxy."""
+
+import asyncio
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+import aiohttp
+import click
+import yaml
+from rigging.auth import CfAccessTokenProvider
+
+from experiments.post_training.instructions233 import client, screen
+
+MODELS = {
+    "snowball": "open-athena/Marin-Snowball-67B-A2B-v0.25@e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2",
+    "qwen": "Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0",
+}
+BUDGET = client.Budget(4096, 12288, 16384)
+
+
+async def collect(tasks: list[client.Task], model: client.Binding, endpoint: str, path: Path, workers: int) -> dict:
+    """Store first answers locally without reasoning traces."""
+    hub = yaml.safe_load(Path("lib/iris/config/marin.yaml").read_text())["dashboard_url"].rstrip("/")
+    auth = CfAccessTokenProvider(hub)
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=520)) as session:
+        transport = client.iris_transport(session, hub, endpoint, auth.get_token)
+        return await client.run(tasks, model, BUDGET, endpoint, path, transport, workers=workers)
+
+
+def report(trials: list[screen.Trial], rows: dict) -> None:
+    """Score only a complete panel, including generation limits as failed answers."""
+    if len(rows) != len(trials):
+        raise ValueError(f"Received {len(rows)} of {len(trials)} expected answers")
+    click.echo("prompt skill pairs_pass pairs_total apply keep units total preserve unfinished generated_tokens")
+    for prompt in screen.Prompt:
+        for skill in [*screen.Skill, None]:
+            pairs = defaultdict(dict)
+            grades = []
+            tokens = []
+            for t in trials:
+                if t.prompt != prompt or (skill and t.skill != skill):
+                    continue
+                row = rows[t.task.id]
+                if any(value for key, value in row["flags"].items() if key.endswith("budget_exceeded")):
+                    raise ValueError(f"Token budget exceeded on {t.task.id}")
+                grade = screen.grade(t, row["answer"], row["finish_reason"], row["flags"]["unclosed_think"])
+                pairs[t.skill, t.pair][t.changed] = grade.correct
+                grades.append(grade)
+                tokens.append(row["usage"]["completion_tokens"])
+            joint = sum(p[True] and p[False] for p in pairs.values())
+            click.echo(
+                f"{prompt} {skill or 'all'} {joint} {len(pairs)} "
+                f"{sum(p[True] for p in pairs.values())} {sum(p[False] for p in pairs.values())} "
+                f"{sum(g.units for g in grades)} {sum(g.total for g in grades)} "
+                f"{sum(g.others for g in grades)} {sum(not g.complete for g in grades)} {mean(tokens):.2f}"
+            )
+
+
+@click.command()
+@click.argument("model", type=click.Choice(list(MODELS)))
+@click.argument("endpoint")
+@click.argument("output", type=click.Path(path_type=Path))
+@click.option("--size", type=click.IntRange(1, 40), default=40)
+@click.option("--workers", type=click.IntRange(1, 96), default=64)
+@click.option("--mode", type=click.Choice(["collect", "report", "preview"]), required=True)
+def main(model: str, endpoint: str, output: Path, size: int, workers: int, mode: str) -> None:
+    """Evaluate a pinned model on a fixed set of development inputs."""
+    trials = screen.panel(size)
+    tasks = [t.task for t in trials]
+    binding = client.Binding(MODELS[model], MODELS[model].split("@")[1])
+    if mode == "preview":
+        for skill in screen.Skill:
+            t = screen.trial(skill, 0, False, screen.Prompt.NATIVE)
+            click.echo((t.task.messages, t.separator.join(t.expected)))
+        click.echo(f"{len(tasks)} requests")
+        return
+    if mode == "collect":
+        rows = asyncio.run(collect(tasks, binding, endpoint, output, workers))
+    else:
+        rows = client.load_rows(output, tasks, binding, BUDGET, endpoint)
+    report(trials, rows)
+
+
+if __name__ == "__main__":
+    main()
