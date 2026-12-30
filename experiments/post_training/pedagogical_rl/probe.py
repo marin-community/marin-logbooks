@@ -1,0 +1,174 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+"""Check Snowball generations and paired scoring on regression training examples."""
+
+import argparse
+import json
+import logging
+import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+import fsspec
+import requests
+from marin.inference.backend import ModelSpec
+from marin.inference.config import VllmEngineConfig, VllmLauncherType, VllmSource
+from marin.inference.vllm_backend import VllmBackend
+from rigging.filesystem.s3_compat import configure_coreweave_s3
+from transformers import AutoTokenizer
+
+from experiments.post_training.pedagogical_rl.regression import (
+    END_THINK,
+    LEAK,
+    THINK,
+    WINDOW,
+    Example,
+    dataset,
+    lesson,
+    prediction,
+    reachability,
+)
+
+MODEL = "s3://marin-rno2a/models/open-athena--Grug-67B-A2B-Datakit-SFT-262K-2026.09.21"
+NAME = "snowball"
+MAX_NEW = 12288
+CONTEXT = 24576
+LOG = logging.getLogger(__name__)
+
+
+def tokenizer_for(weights: str):
+    fs, root = fsspec.core.url_to_fs(weights)
+    with tempfile.TemporaryDirectory() as directory:
+        for name in ("config.json", "tokenizer_config.json", "tokenizer.json"):
+            fs.get_file(f"{root}/{name}", str(Path(directory) / name))
+        return AutoTokenizer.from_pretrained(directory)
+
+
+def prompt(tokenizer, text: str) -> list[int]:
+    rendered = tokenizer.apply_chat_template(
+        [{"role": "user", "content": text}], tokenize=False, add_generation_prompt=True, enable_thinking=True
+    )
+    return tokenizer.encode(rendered, add_special_tokens=False)
+
+
+def completion(url: str, tokens: list[int], **options) -> dict:
+    request = dict(model=NAME, prompt=tokens, add_special_tokens=False, return_token_ids=True, **options)
+    response = requests.post(f"{url}/completions", json=request, timeout=(20, 5400))
+    if not response.ok:
+        raise RuntimeError(f"Completion failed with {response.status_code}: {response.text[:400]}")
+    (choice,) = response.json()["choices"]
+    return choice
+
+
+def logprobs(url: str, prefix: list[int], tokens: list[int]) -> list[float]:
+    choice = completion(url, prefix + tokens, max_tokens=1, temperature=0, prompt_logprobs=1)
+    positions = choice["prompt_logprobs"][len(prefix) :]
+    return [row[str(token)]["logprob"] for token, row in zip(tokens, positions, strict=True)]
+
+
+def sample(url: str, tokenizer, example: Example, role: str, seed: int) -> dict:
+    teacher = role == "teacher"
+    prefix = prompt(tokenizer, example.teacher() if teacher else example.student())
+    assert len(prefix) + MAX_NEW <= CONTEXT
+    choice = completion(
+        url,
+        prefix,
+        temperature=0.9 if teacher else 0.0,
+        top_p=0.95 if teacher else 1.0,
+        seed=seed,
+        max_tokens=MAX_NEW,
+        stop_token_ids=[128001, 128009],
+        skip_special_tokens=False,
+    )
+    ids = choice["token_ids"]
+    text = tokenizer.decode(ids, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+    finish = choice["finish_reason"]
+    result = {
+        "id": example.id,
+        "role": role,
+        "seed": seed,
+        "finish": finish,
+        "tokens": len(ids),
+        "complete_thinking": THINK in text and END_THINK in text,
+        "gold": example.score,
+        "score": prediction(text, finish),
+        "leak": bool(LEAK.search(text)),
+    }
+    demo = lesson(text, finish) if teacher else None
+    if demo:
+        tokens = tokenizer.encode(demo.reasoning, add_special_tokens=False)
+        result["reasoning_tokens"] = len(tokens)
+        if len(tokens) >= WINDOW:
+            start = tokenizer.encode(THINK, add_special_tokens=False)
+            plain, informed = [
+                logprobs(url, prompt(tokenizer, context) + start, tokens)
+                for context in (example.student(), example.privileged())
+            ]
+            result["reachability"] = reachability(plain, informed)
+    LOG.info("result %s", json.dumps(result))
+    return {**result, "ids": ids}
+
+
+def run(output: str, mode: str, seed: int) -> None:
+    configure_coreweave_s3()
+    train, test = dataset()
+    tokenizer = tokenizer_for(MODEL)
+    if mode == "probe":
+        tasks = [(train[i], role) for i in range(0, 300, 15) for role in ("teacher", "student")]
+    elif mode == "base":
+        tasks = [(row, "student") for row in test]
+    else:
+        tasks = [(row, "teacher") for row in train]
+    backend = VllmBackend(
+        VllmEngineConfig(
+            launcher=VllmLauncherType.CUDA,
+            source=VllmSource.MARIN_FORK,
+            max_num_batched_tokens=8192,
+            max_num_seqs=128,
+            startup_timeout_seconds=3600,
+            extra_args=(
+                "--data-parallel-size",
+                "8",
+                "--enable-expert-parallel",
+                "--attention-backend",
+                "FLASH_ATTN",
+                "--gpu-memory-utilization",
+                "0.75",
+            ),
+        )
+    )
+    spec = ModelSpec(
+        weights=MODEL,
+        api_model=NAME,
+        num_chips=8,
+        tensor_parallel_size=1,
+        dtype="bfloat16",
+        max_model_len=CONTEXT,
+        chat_template_content=tokenizer.chat_template,
+    )
+    fs, root = fsspec.core.url_to_fs(output)
+    if fs.exists(root):
+        raise FileExistsError(output)
+    with backend.start(spec) as server:
+        server.wait_until_ready()
+        with ThreadPoolExecutor(max_workers=256) as pool:
+            futures = [
+                pool.submit(sample, server.server_url, tokenizer, row, role, seed + i)
+                for i, (row, role) in enumerate(tasks)
+            ]
+            for i, future in enumerate(as_completed(futures), 1):
+                record = future.result()
+                fs.pipe_file(f"{root}/{record['role']}-{record['id']}.json", json.dumps(record).encode())
+                if i % 20 == 0:
+                    LOG.info("Stored %d/%d", i, len(tasks))
+    fs.pipe_file(f"{root}/complete.json", json.dumps({"mode": mode, "count": len(tasks), "seed": seed}).encode())
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, force=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--mode", choices=["probe", "base", "untrained"], required=True)
+    parser.add_argument("--seed", type=int, required=True)
+    args = parser.parse_args()
+    run(args.output, args.mode, args.seed)
