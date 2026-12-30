@@ -165,3 +165,46 @@ uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a
 At 23:19 UTC the contrast coordinator's release download had completed 23 of 49 tasks with
 eight workers active. Neither evaluation endpoint had registered. No training step or model
 score is reported here.
+
+### 2026-12-30 23:25 UTC — Reserve a confirmation set and start the training control
+
+[The confirmation generator](https://github.com/marin-community/marin-logbooks/commit/10ca2763d2f9e4da1b66af87b438df424965ced0)
+combines four reserved applications with six skills. The applications cover UTC conversion,
+photo cataloging, circular routes and bid selection. Every problem has an active change, a
+matched counterfactual and a direct control. On the control, the user states the correct setting
+and still needs the computation. Each application and skill combination has 50 generated base
+problems. Half require JSON and half require ordered fields. The longest histories contain
+300 unrelated archive entries. These are parameter draws within templates, so uncertainty over
+draws does not estimate generalization across all possible domains.
+
+Before seeing any model replies, reserve these exact draws for the final comparison. The generator
+uses a private random key. Each digest covers the ordered inputs and reference data. No prompts or
+outputs from the reserved panel are used to choose the method. All three sets passed the checks
+for unique inputs, paired requirements, acceptance of reference answers and rejection of stale
+answers. Hand-worked controls on a separate key passed for all four tasks. Use the following
+command with the private key to verify the commitments before scoring.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.freeze scratch/233/confirmation.key
+```
+
+| Prompt | Pairs | Direct | SHA-256 |
+| --- | ---: | ---: | --- |
+| Native | 1,200 | 1,200 | `406de398bcdf9b2679b9be7723f56a3ca6971cf2352845f33e89f11a779bdac2` |
+| Decide | 1,200 | 1,200 | `c05fad853a7e87c05e8f9365834660c489cc47a9a5b747b9d9750eceda36b601` |
+| Review | 1,200 | 1,200 | `3890d81d9bc3440dad1aac1b555af5d097d9b194ce38f8b15f55db012986e763` |
+
+Select the strongest release prompt by the equal-weight average of work order and exact TOML
+pair success on development. Break ties by fewer mean completion tokens. Exclude oracle prompts.
+Keep prompt choice fixed for the training comparison. Separately evaluate the effect of any
+deployable inference changes. Require improvement on the simultaneous application of both
+decisions. Report correctness on each branch, unchanged fields and total generated tokens.
+
+The release mirror recorded SUCCESS with 134,175,562 bytes. Four eight-H100 workers were running
+on the contrast job in US West. Submit the same 24-step budget for direct practice in US East.
+The control used the confirmation generator commit above with the same training code as contrast.
+Iris accepted `/dlwh/ih233-events-direct-20261230-1` at 23:25 UTC.
+
+```bash
+bash experiments/post_training/instructions233/train.sh direct cw-us-east-02a submit
+```
