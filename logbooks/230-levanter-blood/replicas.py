@@ -43,10 +43,10 @@ def oracle(scale, weight, xs, targets, masks, dtype):
     return (total, *weighted), (total, *full)
 
 
-def trial(directory, devices, tag, dtype):
+def trial(directory, devices, stem, dtype, seeds):
     opts = xla_client.CompileOptions()
     opts.num_replicas = 2
-    module = (directory / f"{tag}-replicas.mlir").read_text()
+    module = (directory / f"{stem}.mlir").read_text()
     exe = devices[0].client.compile_and_load(module, devices, opts)
     if list(exe.local_devices()) != devices:
         raise RuntimeError(f"Unexpected device order {exe.local_devices()}")
@@ -58,7 +58,7 @@ def trial(directory, devices, tag, dtype):
     for left, right in COUNTS:
         group = []
         masks = (np.arange(4)[None, :] < np.array([[left], [right]])).astype("f")[:, :, None]
-        for seed in range(SEEDS):
+        for seed in seeds:
             scale, weight, xs, targets = example(seed)
             xs, targets = xs[1:3], targets[1:3]
             args = [
@@ -78,25 +78,31 @@ def trial(directory, devices, tag, dtype):
             vs_full = errors(actual, full, FIELDS)
             full_samples.append(vs_full)
             group.append(vs_full[-1, 2])
-        print(f"{tag} rows {left}+{right} vs full batch dweight outside {int(sum(group))}/{SEEDS}")
-    misses = report(f"{tag} weighted", FIELDS, weighted_samples)
-    full_misses = report(f"{tag} full", FIELDS, full_samples)
-    print(tag, "outside by case, weighted vs full", misses, full_misses)
-    return misses
+        print(f"{stem} rows {left}+{right} vs full batch dweight outside {int(sum(group))}/{len(seeds)}")
+    misses = report(f"{stem} weighted", FIELDS, weighted_samples)
+    full_misses = report(f"{stem} full", FIELDS, full_samples)
+    print(stem, "outside by case, weighted vs full", misses, full_misses)
+    return full_misses if stem == "bf16-global" else misses
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--backend", choices=("cpu", "gpu", "tpu"), required=True)
+    parser.add_argument("--seed-start", type=int, default=0)
+    parser.add_argument("--seeds", type=int, default=SEEDS)
     args = parser.parse_args()
+    if args.seeds < 1 or args.seed_start < 0:
+        parser.error("Use a positive number of seeds and a nonnegative starting seed")
+    seeds = range(args.seed_start, args.seed_start + args.seeds)
     devices = jax.local_devices(backend=args.backend)[:2]
     if len(devices) != 2 or any(d.platform != args.backend for d in devices):
         raise RuntimeError(f"Need two local {args.backend} devices, got {devices}")
     print(jax.__version__, devices, [d.device_kind for d in devices])
     with jax.set_mesh(jax.make_mesh((1,), ("d",), axis_types=(AxisType.Explicit,), devices=devices[:1])):
-        failures = trial(args.directory, devices, "f32", jnp.float32)
-        failures += trial(args.directory, devices, "bf16", jnp.bfloat16)
+        failures = trial(args.directory, devices, "f32-replicas", jnp.float32, seeds)
+        failures += trial(args.directory, devices, "bf16-replicas", jnp.bfloat16, seeds)
+        failures += trial(args.directory, devices, "bf16-global", jnp.bfloat16, seeds)
     raise SystemExit(int(failures > 0))
 
 
