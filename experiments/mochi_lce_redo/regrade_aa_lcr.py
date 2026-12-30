@@ -38,6 +38,7 @@ from marin.rollouts.evaluation import EvaluationRunConfig
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.secrets import require_secret
+from taskcompendium.evaluation.corpus import evaluation_protocol
 from verifyit.modes.grade_judge import JudgeConnection
 from zephyr.context import ZephyrContext
 
@@ -50,8 +51,8 @@ logger = logging.getLogger(__name__)
 REGIONAL_PREFIX = "s3://marin-us-east-08a/marin"
 RECORDS_PREFIX = prefix_join(REGIONAL_PREFIX, "evals")
 JUDGE_ENDPOINT = "https://api.together.xyz/v1"
-FIX_GIT_SHA = "93d8d542b0eda4c834c9500578e88a479f024a56"
-REGRADE_SUFFIX = "regrade-93d8d542"
+FIX_GIT_SHA = "736700c8bc281b2985f153b63bc5bf891451e9e5"
+REGRADE_SUFFIX = "regrade-736700c8"
 UNUSED_SOLVER_ENDPOINT = "http://127.0.0.1:1/v1"
 
 DEFAULT_OLD_RUN_IDS: tuple[str, ...] = (
@@ -88,6 +89,14 @@ def publish_aa_lcr_corpus(records_prefix: str) -> tuple[tuple[str, ...], tuple[s
         StepRunner().run(lowered, max_concurrent=1)
 
     logger.info("Published fixed AA-LCR corpus: keys=%s paths=%s", dataset_keys, datasets)
+    for dpath in datasets:
+        prot, manifest = evaluation_protocol(dpath)
+        if prot.version != "2026.12.30" or manifest.importer_revision != "2026.12.30":
+            raise RuntimeError(
+                f"Published corpus {dpath} has unexpected version={prot.version!r} / "
+                f"importer_revision={manifest.importer_revision!r} (expected '2026.12.30')"
+            )
+    logger.info("Verified published AA-LCR corpus version=2026.12.30 (max_completion_tokens=8192)")
     return datasets, dataset_keys
 
 
