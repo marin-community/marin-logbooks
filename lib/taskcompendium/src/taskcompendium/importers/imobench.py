@@ -157,11 +157,12 @@ def answer_judge_spec(problem: str, answer: str) -> JudgeSpec:
         label_scan="whole",
         label_case="upper",
         strip_reasoning_blocks=True,
-        max_completion_tokens=8192,
-        completion_policy=JudgeCompletionPolicy.CONTENT,
-        request_timeout=300,
+        max_completion_tokens=32768,
+        incomplete_retry_tokens=65536,
+        completion_policy=JudgeCompletionPolicy.COMPLETED_TEXT,
+        request_timeout=600,
         transport_attempts=3,
-        transport_budget=900,
+        transport_budget=1200,
     )
 
 
