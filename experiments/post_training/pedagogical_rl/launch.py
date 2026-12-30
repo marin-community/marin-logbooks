@@ -22,6 +22,7 @@ from marin.rl.skyrl import IrisSkyRLExecution
 from rigging.timing import Duration
 
 from experiments.post_training.pedagogical_rl.contest import TRAIN_REVISION
+from experiments.post_training.pedagogical_rl.programs import APPS_REVISION
 from experiments.post_training.pedagogical_rl.reactions import REVISION as ORD_REVISION
 from experiments.post_training.pedagogical_rl.recipe import Run
 from experiments.post_training.pedagogical_rl.regression import DATA_REVISION
@@ -89,7 +90,8 @@ def run_skyrl(directory: Path, module: str, *args: str, products: bool = False) 
 
 @click.command()
 @click.option("--seed", required=True, type=int)
-@click.option("--screen", type=str, help="Completed MATH training screen for hard math.")
+@click.option("--screen", type=str, help="Completed training screen for MATH or coding.")
+@click.option("--coding", is_flag=True, help="Use the APPS hard split and the CPU grader.")
 @click.option("--prior-student", type=str, help="ORD phase-one student artifact for the second phase.")
 @click.option("--products", is_flag=True, help="Predict ORD products with the mixed reachability reward.")
 @click.option("--method", type=click.Choice(["teacher", "direct"]), default="teacher")
@@ -103,9 +105,12 @@ def main(
     method: str,
     screen: str | None,
     products: bool,
+    coding: bool,
     prior_student: str | None,
 ) -> ArtifactStep:
     """Build the model and teacher artifacts. Use one step for a training smoke."""
+    if coding and (not screen or thinking_budget >= 8192):
+        raise click.UsageError("Coding requires an APPS screen and a thinking budget below 8192")
     if prior_student and (not products or method != "teacher"):
         raise click.UsageError("Phase two requires a reaction teacher")
     if products and (screen or thinking_budget >= 8192):
@@ -131,11 +136,13 @@ def main(
             prior_student,
         )
 
+        if coding:
+            return replace(recipe, data_revision=APPS_REVISION)
         if products:
             return replace(recipe, data_revision=ORD_REVISION, prompts=8, samples=4, learning_rate=5e-5, dropout=0.05)
         return recipe
 
-    task = "products-" if products else "math-" if screen else ""
+    task = "code-" if coding else "products-" if products else "math-" if screen else ""
     name = f"experiments/prl224/{task}{method}-{seed}-{steps}"
     return ArtifactStep(
         name=name,

@@ -449,3 +449,34 @@ Use one eight-GPU host to screen the code pool with temperature 0.6, top-p 0.95,
 8,192 total tokens and a forced thinking close after 2,048. Use seed 22401 for
 screening and 52401 for evaluation. Use the separate CPU grader with 16 concurrent
 guests. Verify each verdict batch against the digest of the submitted batch.
+
+### 2026-12-30 06:50 UTC — Controls and second direct checkpoint
+
+`prl224-direct-22402-25` at [c4a6e0d](https://github.com/marin-community/marin-logbooks/commit/c4a6e0d4062617b3541cba84b1a5ed4944fe7ea4)
+evaluated the second direct policy after 25 updates, 236 positive rewards and 1,102,891
+sampled training tokens. All 500 predictions were present. The student had 69 invalid
+answers, 64 truncations, 493 forced closes and zero reference matches in 1,828,767 tokens.
+It scored 0.0608 CCC and 1.8941 NMSE. The mean across the two 300-rollout direct policies
+was 0.0390 CCC and 1.7771 NMSE. Paired differences versus base were −0.217
+[−0.309, −0.124] and −0.265 [−0.575, 0.021].
+
+At the same revision, `prl224-products-base-01` completed 4,000 attempts on the 500
+test reactions. Every problem had eight files and each expected seed occurred once.
+The student produced 41 exact matches on 31 problems (1.025% pass@1 and 6.2% pass@8).
+It used 23,272,177 sampled tokens, with 2,366 truncations, 3,998 forced closes and
+no reference matches. Run `uv run --no-sync --with rdkit==2025.9.6 python -m experiments.post_training.pedagogical_rl.products --seed 22401 --split test --output <products-base-01>`.
+
+The first math teacher checkpoint had two nonzero updates in ten batches.
+`prl224-math-teacher-22401-10` uses [0b1be69](https://github.com/marin-community/marin-logbooks/commit/0b1be6996811df104e34e19a25dbe8a2cb2e7836).
+Run the direct math control with the same screen and budget and `--method direct --steps 28`.
+That gives 336 rollouts versus 334 for the teacher including two passes over 17 examples.
+
+The APPS pool filled both targets with grader-verified references and retained 100
+LiveCodeBench questions. At [0b1be69](https://github.com/marin-community/marin-logbooks/commit/0b1be6996811df104e34e19a25dbe8a2cb2e7836)
+run `coding --mode screen --input <code-pool-01> --output <code-screen-01> --seed 22401`.
+Run `code_verdicts --pool <code-pool-01> --output <code-screen-01>` on a separate CPU
+worker. Both are modules under `experiments.post_training.pedagogical_rl`.
+For teacher RL use `--coding --screen <code-screen-01> --steps 25 --thinking-budget 2048`,
+the regression optimizer settings and Equation 1 with beta 0.5 on the lesson reasoning.
+Require a complete lesson and a passing program. The CPU grader follows each generator's
+output prefix. Sample once per hard training problem at steps 10 and 25.

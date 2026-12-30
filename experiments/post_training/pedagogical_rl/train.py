@@ -20,7 +20,7 @@ from safetensors.torch import save_file
 from transformers import AutoTokenizer
 from vllm import LLM, SamplingParams
 
-from experiments.post_training.pedagogical_rl import reactions
+from experiments.post_training.pedagogical_rl import programs, reactions
 from experiments.post_training.pedagogical_rl.adapters import merged_projections
 from experiments.post_training.pedagogical_rl.contest import MAX_TOKENS, TRAIN_REVISION, Problem, unsolved
 from experiments.post_training.pedagogical_rl.objective import (
@@ -46,6 +46,7 @@ from experiments.post_training.pedagogical_rl.regression import (
     lesson,
     prediction,
     reachability,
+    visible,
 )
 from experiments.post_training.pedagogical_rl.snowball import CONTEXT, MAX_NEW, prompt
 
@@ -84,6 +85,8 @@ def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: in
         return [r.outputs[0] for r in engine.generate(requests, params, use_tqdm=False)]
 
     limit = reactions.LIMIT if config.data_revision == reactions.REVISION else MAX_TOKENS if config.screen else MAX_NEW
+    if config.data_revision == programs.APPS_REVISION:
+        limit = programs.LIMIT
     start = tokenizer.convert_tokens_to_ids(THINK)
     end = tokenizer.convert_tokens_to_ids(END_THINK)
     first = sample(prefixes, [config.thinking_budget] * len(prefixes), 0)
@@ -157,6 +160,34 @@ def score(model, tokenizer, example: Example | Problem | reactions.Reaction, row
     row.accuracy = 1 - abs(demo.score - example.score) / 10
 
 
+def score_programs(
+    model, tokenizer, examples: list[programs.Program], rows: list[Rollout], direct: bool, fs, output: str, index: int
+) -> None:
+    """Reward passing submissions and apply the jump penalty only to demonstrated reasoning."""
+    requests = []
+    lessons = []
+    for example, row in zip(examples, rows, strict=True):
+        row.id = example.id
+        text = tokenizer.decode(row.actions, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+        lesson = example.lesson(text, row.finish)
+        lessons.append(lesson)
+        answer = visible(text) if direct else lesson.code if lesson else ""
+        requests.append(dict(id=example.id, code=answer if row.finish == "stop" else ""))
+    digest = programs.submit(fs, output, index, requests)
+    passed = programs.verdicts(fs, output, index, digest)
+    for example, row, demo, correct in zip(examples, rows, lessons, passed, strict=True):
+        if not correct:
+            continue
+        row.accuracy = 1.0
+        if direct:
+            row.reachability = 1.0
+        else:
+            assert demo
+            prefix = prompt(tokenizer, example.student()) + tokenizer.encode(THINK, add_special_tokens=False)
+            reasoning = tokenizer.encode(demo.reasoning, add_special_tokens=False)
+            row.reachability = jump_score(model, prefix, reasoning, beta=0.5)
+
+
 def sync(engine, model, directory: Path) -> None:
     weights = merged_projections(model)
     path = str(directory / "merged.safetensors")
@@ -168,7 +199,10 @@ def sync(engine, model, directory: Path) -> None:
 
 def run(config: Run, directory: Path) -> None:
     configure_coreweave_s3()
-    if config.data_revision == reactions.REVISION:
+    coding = config.data_revision == programs.APPS_REVISION
+    if coding and config.screen:
+        train = programs.hard(config.screen, "train")
+    elif config.data_revision == reactions.REVISION:
         train = reactions.splits()[0]
     elif config.screen and config.data_revision == TRAIN_REVISION:
         train = unsolved(config.screen)
@@ -226,9 +260,12 @@ def run(config: Run, directory: Path) -> None:
         LOG.info("Generating step %d", step)
         rows = generate(engine, tokenizer, prefixes, config, config.seed + 1000 * step)
         with frozen_student(model, student) as scorer:
-            for example, row in zip(examples, rows, strict=True):
-                row.id = example.id
-                score(scorer, tokenizer, example, row, direct)
+            if coding:
+                score_programs(scorer, tokenizer, examples, rows, direct, fs, output, step - 1)
+            else:
+                for example, row in zip(examples, rows, strict=True):
+                    row.id = example.id
+                    score(scorer, tokenizer, example, row, direct)
         LOG.info("step=%d sampled_tokens=%d", step, sum(len(r.actions) - int(r.forced is not None) for r in rows))
         fs.pipe_file(f"{output}/rollouts/{step}.json", json.dumps([asdict(r) for r in rows]).encode())
         optimizer.zero_grad(set_to_none=True)
@@ -260,6 +297,8 @@ def run(config: Run, directory: Path) -> None:
                 {name: p.detach().cpu() for name, p in model.named_parameters() if p.requires_grad}, str(adapter_path)
             )
             fs.put_file(str(adapter_path), f"{output}/step-{step}/adapters.safetensors")
+    if coding:
+        fs.pipe_file(f"{output}/sent.json", json.dumps(config.steps).encode())
     fs.pipe_file(f"{output}/complete.json", json.dumps({"steps": config.steps, "updates": updates}).encode())
 
 

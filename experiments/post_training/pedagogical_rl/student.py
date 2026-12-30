@@ -3,6 +3,7 @@
 """Assimilate successful demonstrations with per-token surprisal gating."""
 
 import argparse
+import hashlib
 import json
 import logging
 import random
@@ -19,7 +20,7 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from safetensors.torch import load_file, save_file
 from transformers import AutoTokenizer
 
-from experiments.post_training.pedagogical_rl import reactions
+from experiments.post_training.pedagogical_rl import programs, reactions
 from experiments.post_training.pedagogical_rl.adapters import merged_projections
 from experiments.post_training.pedagogical_rl.contest import unsolved
 from experiments.post_training.pedagogical_rl.experts import ExpertProjection
@@ -74,12 +75,42 @@ def reaction_demonstrations(root: str, tokenizer) -> list[Demonstration]:
     return [group[i] for i in range(rounds) for group in hits.values() if i < len(group)][:1000]
 
 
+def code_demonstrations(root: str, tokenizer, manifest: dict) -> list[Demonstration]:
+    """Check graded code against the exact teacher tokens before placing it in the student context."""
+    fs, path = fsspec.core.url_to_fs(root)
+    train = {row.id: row for row in programs.hard(manifest["pool"], "train")}
+    seen = set()
+    retained = []
+    for i, digest in enumerate(manifest["digests"]):
+        data = fs.cat_file(f"{path}/requests/{i}.json")
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("Changed submissions")
+        for row, correct in zip(json.loads(data), programs.verdicts(fs, path, i, digest), strict=True):
+            problem = train[row["id"]]
+            if problem.id in seen or manifest["scores"][problem.id] != [correct]:
+                raise ValueError("Unexpected verdicts")
+            seen.add(problem.id)
+            if not correct:
+                continue
+            text = tokenizer.decode(row["ids"], skip_special_tokens=False, clean_up_tokenization_spaces=False)
+            demo = problem.lesson(text, "length" if row["truncated"] else "stop")
+            if not demo or demo.code != row["code"]:
+                raise ValueError("Lesson differs from graded answer")
+            response = tokenizer.encode(demo.target(), add_special_tokens=False)
+            retained.append(Demonstration(problem.id, prompt(tokenizer, problem.student()), response))
+    if seen != set(train):
+        raise ValueError("Missing teacher submissions")
+    return retained
+
+
 def demonstrations(root: str, tokenizer) -> list[Demonstration]:
     """Require one complete teacher pass over the training split. Regrade the actual tokens."""
     fs, path = fsspec.core.url_to_fs(root)
     manifest = json.loads(fs.cat_file(f"{path}/complete.json"))
     if "steps" in manifest:
         return reaction_demonstrations(root, tokenizer)
+    if manifest.get("mode") == "teacher":
+        return code_demonstrations(root, tokenizer, manifest)
     if manifest.get("split") == "teacher":
         train_math = unsolved(manifest["screen"])
         if manifest["draws"] != 1:

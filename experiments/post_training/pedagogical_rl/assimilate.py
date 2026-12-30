@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import fsspec
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.post_training.pedagogical_rl import products, screen
+from experiments.post_training.pedagogical_rl import coding, products, screen
 from experiments.post_training.pedagogical_rl.launch import run_skyrl
 from experiments.post_training.pedagogical_rl.probe import run
 
@@ -50,6 +50,8 @@ def main() -> None:
         if "steps" in source:
             for split in ("validation", "test"):
                 products.evaluate(f"{args.output}/{split}", split, args.seed, weights=weights)
+        elif source.get("mode") == "teacher":
+            coding.run(source["pool"], f"{args.output}/eval", "test", 52401, weights=weights)
         elif source.get("split") == "teacher":
             screen.run(f"{args.output}/eval", "test", args.seed, weights=weights)
         else:
