@@ -1550,3 +1550,35 @@ Verify uploaded bytes under `maskmarkers/$sha/`. Start from release with peak 2e
 The Reno coordinator and all four trainer tasks succeeded. Iris recorded no preemptions or failures. Finelog recorded 17 finite losses in a single execution, from 0.764296 to 0.277242. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `97ba79743b3c73d46010ce14abec8dfb9f82a2a77d96c6c9c6f32679f782572b`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the 2e-6 punctuation control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. The control produced eight extra algebra openings, nine stray GSM8K closings and zero unclosed spans. Six stray closings followed an earlier box. Count unanswered replies from unclosed reasoning separately from malformed replies. Check marker counts and whether all 128 algebra responses still include reasoning with thinking enabled. Keep thinking disabled for GSM8K. Compare the same nine algebra questions that required more than 512 tokens each in the control (13,945 tokens combined) and report the remaining 119 separately. Require at least 244 correct replies, at most 40,700 generated tokens and 30,704 reasoning tokens, and no malformed replies before evaluating all 23 tasks. Use job name `ih172-release28-practice-maskmarkers-e433717881`.
+
+### 2026-12-30 Removing both marker losses suppressed algebra openings
+
+The coordinator verified both usage windows and succeeded. All 256 first replies matched their claims, request hashes, model identities and release prompt lengths. The counts exclude the one-token warmup and its cutoff. No practice reply reached the cap.
+
+| Group | Correct, release → both markers excluded | Gained / lost | Generated tokens, release → both markers excluded | Malformed with both excluded |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 122 | 0 / 6 | 95,366 → 32,888 | 65 |
+| GSM8K | 116 → 117 | 4 / 3 | 26,736 → 13,125 | 1 |
+| Total | 244 → 239 | 4 / 9 | 122,102 → 46,013 | 66 |
+
+Generation shortened 2.65× overall and 2.59× on the 235 shared successes (105,704 → 40,786 tokens). Of those shared successes, 65 had malformed markers. Neither group has a reliable reasoning total. Reject this checkpoint for the full suite. It fell five answers short and exceeded the generation budget by 5,313 tokens.
+
+Only 24 of 128 algebra replies opened a reasoning span. Of these, 22 closed it and two left it open with no final answer. Of the remaining 104, 39 emitted neither marker and 65 emitted only a closing marker. All 65 stray closings immediately preceded a box and 63 also followed an earlier box. On GSM8K, stray closings fell from nine in the punctuation control to one.
+
+Against the punctuation control, four answers improved and eight regressed. The same nine long algebra questions used 13,945 → 10,210 tokens with one loss. The other 119 used 20,631 → 22,678 with three gains and five losses. GSM8K used 12,448 → 13,125 with one gain and two losses.
+
+### 2026-12-30 Restore loss on the opening marker
+
+Test whether restoring supervision of the opening marker recovers reasoning coverage on algebra while retaining the reduction in stray GSM8K closings. Keep the closing marker in context and exclude only that position from loss. The model must still generate both markers when thinking is enabled. Track missing openings separately from stray openings, stray closings and unclosed spans.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=4a0bf751894dd7815bcda6e29f63a2d12995fc6285670fe2a8e4465351f659fa
+uv run --no-sync python -m "$module" prepare "$singlemode" "$maskclose" --arm maskclose
+echo "$sha  $maskclose/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm maskclose
+```
+
+All 544 examples matched the balanced punctuation control token for token. The training preprocessor verified that only the closing marker in each of 272 thinking replies changed loss eligibility. The direct loss masks, exported template and evaluation settings stay fixed. Supervision covers 53,109 tokens and the longest example has 944 tokens. Both training templates matched their respective rendered files. Lint, type checks, 52 tests and the dry run passed.
+
+Verify uploaded bytes under `maskclose/$sha/`. Use Reno batch job `ih172-release28-maskclose-4a0bf751894d` with `train "$sha" --arm maskclose --run`. Initialize from release at peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. Compare against release, the punctuation control and the trial excluding both markers. Track the same nine long algebra questions separately. Require complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task evaluation.

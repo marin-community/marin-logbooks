@@ -140,8 +140,18 @@ def preflight(directory: Path, tokenizer: str):
     click.echo(json.dumps(stats))
 
 
-def render_stats(spec: SFTSpec, rows: list[dict], directory: str, tokenizer: str, tok, digest: str, arm: str) -> dict:
-    """Check the entire supervised reply, including reasoning delimiters only in thinking mode."""
+def render_stats(
+    spec: SFTSpec,
+    rows: list[dict],
+    directory: str,
+    tokenizer: str,
+    tok,
+    digest: str,
+    arm: str,
+    *,
+    excluded_markers: tuple[str, ...] = (),
+) -> dict:
+    """Verify the rendered reply and any marker exclusions against the original assistant mask."""
     component = build_chat_data_config(spec, [directory], tokenizer).components["compact"]
     fmt = component.format
     assert isinstance(fmt, ChatLmDatasetFormat)
@@ -162,7 +172,7 @@ def render_stats(spec: SFTSpec, rows: list[dict], directory: str, tokenizer: str
         elif reply.get("reasoning_content"):
             raise ValueError(f"{arm} row {index} contains reasoning in nonthinking mode")
         mask = item["assistant_masks"]
-        if "chat_template" in row["chat_template_kwargs"]:
+        if excluded_markers:
             # Compare every token and loss position with the original chat template.
             (control,) = preprocess([dict(row, chat_template_kwargs={"enable_thinking": thinking})])
             if ids.tolist() != control["input_ids"].tolist():
@@ -171,7 +181,7 @@ def render_stats(spec: SFTSpec, rows: list[dict], directory: str, tokenizer: str
             if tok.decode(ids[supervised == 1].tolist()) != expected:
                 raise ValueError(f"{arm} row {index} has an unexpected control span")
             wanted = supervised.copy()
-            for marker in ("<|start_think|>", "<|end_think|>"):
+            for marker in excluded_markers:
                 (marker_id,) = tok.encode(marker, add_special_tokens=False)
                 positions = ids == marker_id
                 if int(positions.sum()) != int(thinking):

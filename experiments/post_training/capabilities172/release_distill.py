@@ -57,6 +57,7 @@ class Arm(StrEnum):
     DIRECT_ONLY = "directonly"
     QUARTER_BOX = "quarterbox"
     MASK_MARKERS = "maskmarkers"
+    MASK_CLOSE = "maskclose"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
     MATH_SPAN = "mathspan"
@@ -73,7 +74,11 @@ class Arm(StrEnum):
 BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN, Arm.ANSWER_LINE)
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY, Arm.QUARTER_BOX)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
-DISTINCT_MATH = (Arm.MASK_MARKERS, *MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
+EXCLUDED_MARKERS = {
+    Arm.MASK_MARKERS: ("<|start_think|>", "<|end_think|>"),
+    Arm.MASK_CLOSE: ("<|end_think|>",),
+}
+DISTINCT_MATH = (*EXCLUDED_MARKERS, *MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
 RATE_CONTROLS = {
     Arm.MODES_2X: (Arm.MODES, MODES_SHA, 2e-6),
     Arm.BOX_MID: (Arm.BOX_PERIOD, BOX_PERIOD_SHA, 2.5e-6),
@@ -191,8 +196,8 @@ def with_direct_start(row: dict) -> dict:
     return dict(row, messages=[question, dict(reply, content=DIRECT_START + reply["content"])])
 
 
-def marker_mask_template() -> str:
-    """Keep both reasoning markers as context while supervising only the work and final reply."""
+def marker_mask_template(arm: Arm) -> str:
+    """Place the generation span around the work and any supervised opening marker."""
     start = "{% generation %}"
     end = "{{- text(content) | trim -}}"
     if MARIN_CHAT_TEMPLATE.count(start) != 1 or MARIN_CHAT_TEMPLATE.count(end) != 1:
@@ -201,11 +206,17 @@ def marker_mask_template() -> str:
     reasoning, suffix = assistant.split(end)
     if "message.reasoning_content" not in reasoning:
         raise ValueError("Expected reasoning before the final answer")
+    opening = "{{- '<|start_think|>' -}}"
+    if "<|start_think|>" in EXCLUDED_MARKERS[arm]:
+        span_start = opening + "\n      " + start
+    else:
+        span_start = start + opening
     return (
         prefix
         + """{%- if message.get('reasoning_content') -%}
-      {{- '<|start_think|>' -}}
-      {% generation %}{{- message.reasoning_content -}}{% endgeneration %}
+      """
+        + span_start
+        + """{{- message.reasoning_content -}}{% endgeneration %}
       {{- '<|end_think|>' -}}
     {%- endif -%}
     {% generation %}"""
@@ -220,18 +231,18 @@ def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str,
         arm = Arm.BOX_PERIOD
     if arm in MODE_ARMS:
         return single_mode_rows(directory, tok, arm)
-    if arm in BOX_ARMS or arm == Arm.MASK_MARKERS:
+    if arm in BOX_ARMS or arm in EXCLUDED_MARKERS:
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
         if hashlib.sha256(raw).hexdigest() != SINGLE_SHA:
             raise ValueError("Expected the frozen single-mode training file")
         counts = {
             family: [size // release_direct.GROUPS] * release_direct.GROUPS for family, size in SINGLE_COUNTS.items()
         }
-        cue = Arm.BOX_PERIOD if arm == Arm.MASK_MARKERS else arm
+        cue = Arm.BOX_PERIOD if arm in EXCLUDED_MARKERS else arm
         rows = [with_final_cue(json.loads(line), cue) for line in raw.splitlines()]
-        if arm == Arm.MASK_MARKERS:
+        if arm in EXCLUDED_MARKERS:
             # A per-example override leaves the exported tokenizer template unchanged.
-            template = marker_mask_template()
+            template = marker_mask_template(arm)
             for row in rows:
                 row["chat_template_kwargs"]["chat_template"] = template
         return rows, counts
@@ -565,7 +576,16 @@ def prepare(directory: Path, output: Path, tokenizer: str, arm: str):
         raise ValueError("Training file does not match the one-pass update count")
     raw = "".join(json.dumps(row) + "\n" for row in rows).encode()
     digest = hashlib.sha256(raw).hexdigest()
-    stats = compact_sft.render_stats(preset(digest, recipe).recipe, rows, ".", tokenizer, tok, digest, recipe.value)
+    stats = compact_sft.render_stats(
+        preset(digest, recipe).recipe,
+        rows,
+        ".",
+        tokenizer,
+        tok,
+        digest,
+        recipe.value,
+        excluded_markers=EXCLUDED_MARKERS.get(recipe, ()),
+    )
     path = output / compact_sft.TRAIN_FILE
     if path.exists():
         if path.read_bytes() != raw:

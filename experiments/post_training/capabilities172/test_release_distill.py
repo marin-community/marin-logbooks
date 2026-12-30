@@ -284,7 +284,14 @@ def test_quarter_thinking_keeps_control_selection_and_shuffle_in_each_quartile()
     assert counts == [2, 2, 2, 2]
 
 
-def test_marker_mask_preserves_input_and_both_supervised_spans(tmp_path: Path):
+@pytest.mark.parametrize(
+    ("arm", "expected"),
+    [
+        (Arm.MASK_MARKERS, ["derive", "result", "<|eot_id|>"]),
+        (Arm.MASK_CLOSE, ["<|start_think|>", "derive", "result", "<|eot_id|>"]),
+    ],
+)
+def test_marker_mask_preserves_input_and_both_supervised_spans(tmp_path: Path, arm: Arm, expected: list[str]):
     vocab = {word: i for i, word in enumerate(["[UNK]", "derive", "result", "question"])}
     tokenizer = Tokenizer(models.WordLevel(vocab, unk_token="[UNK]"))
     tokenizer.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
@@ -295,12 +302,8 @@ def test_marker_mask_preserves_input_and_both_supervised_spans(tmp_path: Path):
     reply = {"role": "assistant", "content": "result"}
     turns = [[question, dict(reply, reasoning_content="derive")], [question, reply]]
     control = tok.apply_chat_template_with_masks(turns, chat_template=MARIN_CHAT_TEMPLATE)
-    masked = tok.apply_chat_template_with_masks(turns, chat_template=marker_mask_template())
+    masked = tok.apply_chat_template_with_masks(turns, chat_template=marker_mask_template(arm))
     assert masked["input_ids"] == control["input_ids"]
     assert masked["assistant_masks"][1] == control["assistant_masks"][1]
     ids = masked["input_ids"][0]
-    assert [tok.decode([i]) for i, flag in zip(ids, masked["assistant_masks"][0], strict=True) if flag] == [
-        "derive",
-        "result",
-        "<|eot_id|>",
-    ]
+    assert [tok.decode([i]) for i, flag in zip(ids, masked["assistant_masks"][0], strict=True) if flag] == expected
