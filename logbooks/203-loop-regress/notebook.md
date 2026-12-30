@@ -646,6 +646,22 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
 - **Standard `dec2026` BF16 `Arm H3-orth` (`22/23` audited, ZERO model regressions!):**
   - **`swebench-science` (`109/118 = 92.4%`, `113` attempted):** `17.43% → 13.76%` (`−3.67 pp [−11.01, +3.67]`, `6W/10L`, `p = 0.455`) vs. matched standard-clock BF16. Forensics confirm **`10/10` (`100%`) of all losses are `edited_turn_timeout`** (`82.6%` edit / `78.9%` base hit wall-clock timeout under the standard clock, vs. `0.0%` under `tool7200`), with **`0` clean-wrong losses, `0` empty finals, and `0` `#110`**. Only `genomeqa` (`3,591/4,693 = 76.5%`) remains!
 
+### 2026-12-30 - Milestone 25: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Pass 9 (`14/23` Audited, `swebench-multilingual` **`60.87%` `+15.22 pp` `p=0.0094`**, `mrcr` Parity vs. Unpatched SFT2 / `−3.33 pp` vs. Arm D, **`+1.58 pp` Ahead of Arm D** & **`+5.84 pp` Over MXFP8**, ZERO Regressions vs. Unpatched SFT2)
+
+- **Zero-GPU `BATCH` audit jobs (`cw-us-east-08a`, `succeeded`):**
+  - `loopregress-posgate128-pass7` (`1m37s`, finalized `pdbthink` `57.75%`, `ifbench` `53.33%`, `multichallenge` `43.61%` at `100%`): `evidence/posgate128_pass7.json`.
+  - `loopregress-posgate128-pass9` (`1m41s`, incremental on remaining families, merged with Pass 7): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass9.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass9.json)), merged summary `evidence/posgate128_pass9.json`.
+  - Noted `COORD-1825-USER-h3seal`: all 4 BF16 `Arm H3-orth` roots (`dec2026-chat17/agent6`, `tool7200-agent6/baseline`) were cancelled to free 64× GB200s and sealed on `#203`; all regression auditing is now focused on `posgate128` MXFP8+DSpark+`tool7200`.
+- **2 newly audited `posgate128` families (`14/23` total, `13/14` formally `succeeded`, `n = 6,104` paired items):**
+  - **`swebench-multilingual` (`92/100 = 92.0%`, `98` attempted — STAT. SIG. AGENT WIN!):** **`60.87%`** — **`+2.17 pp [−7.61, +11.96]`** (`12W/10L`, len `17.4% → 16.3%`) vs. **Arm D MXFP8 `tool7200`** (`58.70%`); **`+15.22 pp [+5.44, +26.09]` (`20W/6L`, `p = 0.00936`, len cut `2.4×` `39.1% → 16.3%`, tok `−44.7%`)** vs. unpatched SFT2 MXFP8 (`45.65%`); **`+15.22 pp [+4.35, +26.09]` (`22W/8L`, `p = 0.0161`)** vs. SFT2 BF16 (`45.65%`); `0` `#110`.
+  - **`mrcr` (`1,196/1,196` `succeeded` — PARITY VS. UNPATCHED SFT2, TRAILS ARM D):** **`38.44%`** — exact parity vs. unpatched SFT2 MXFP8 (`39.66%`, `−1.22 pp [−3.51, +1.09]`, `p = 0.323`, `−0.0%` tok) and SFT2 BF16 (`38.50%`, `−0.06 pp`, `p = 1.0`), `0` `#115`, `0` empty finals, `0` `#110`; trails Arm D (`41.77%`) by **`−3.33 pp [−5.49, −1.16]` (`84W/126L`, `p = 0.00455`, all `126/126` clean wrong)** because Arm D gained `+2.11 pp` on long-context needle retrieval whereas `posgate128` stayed at unpatched baseline parity.
+- **Cumulative `14/23` `posgate128` Paired Aggregate (`n = 6,104`):**
+  - **vs. Arm D MXFP8 `tool7200`:** paired equal-weight mean **`46.56% → 48.13%` (`+1.58 pp` ahead of Arm D! `10W/0T/4L`, `556W/551L`)**.
+  - **vs. unpatched SFT2 MXFP8 `tool7200`:** **`42.29% → 48.13%` (`+5.84 pp`! `10W/1T/3L`, `7` stat. sig. wins, `682W/498L`, ZERO regressions!)**.
+  - **vs. canonical SFT2 BF16:** **`41.67% → 48.13%` (`+6.46 pp`! `12W/0T/2L`, `733W/493L`, ZERO regressions!)**.
+  - Safety gate: premature `<|eot_id|>` empty finals **`65 / 6,104 = 1.06%`**, **`0` `#110` artifacts**.
+  - Active `posgate128` queue (`6` running, `3` pending): `imo-answerbench` **`82.1%`**, `livecodebench` **`73.7%`**, `ot-tblite` **`62.3%`**, `genomeqa` `31.2%`, `tb2` `24.0%`, `longbench-v2` just started (`supergpqa-2500`, `swebench-pro-hard`, `swebench-science` pending).
+
 
 
 
