@@ -1,0 +1,66 @@
+// Copyright The Marin Authors
+// SPDX-License-Identifier: Apache-2.0
+
+const paths = {
+  flights: "m2 13 8-4V4c0-3 4-3 4 0v5l8 4v3l-8-2v5l2 2v1l-4-1-4 1v-1l2-2v-5l-8 2z",
+  rides: "m3 11 3-7h12l3 7v8H3zM3 11h18M6 15h2m8 0h2M5 19v2m14-2v2",
+  registration: "M3 5h18v15H3zM8 3v4m8-4v4m-8 6 3 3 5-6",
+  warehouse: "M3 21V8l9-5 9 5v13zM7 21V11h10v10M7 14h10M7 17h10",
+  delivery:
+    "M2 17V5h12v12H7m7-9h4l4 5v4h-2M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  support: "M3 15V11a9 9 0 0 1 18 0v6q0 4-9 4M3 11h4v6H3zm14 0h4v6h-4z",
+  billing: "M2 5h20v14H2zM2 10h20M6 15h4",
+  crm: "M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a8 6 0 0 1 16 0m0-13h5m-2-2v5",
+  calendar: "M3 5h18v16H3zM8 3v4m8-4v4M3 10h18M7 15h3m4 0h3",
+  projects: "M3 5h7l2 3h9v12H3zM7 12h9M7 16h6",
+  proposals: "M5 2h10l4 4v15H5zM9 10h6m-6 4h5m-5 4h3",
+  suppliers: "M3 10h18l-3-7H6zM5 10v11h14V10m-9 11v-7h4v7",
+  requisitions: "M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6",
+  purchasing: "M2 4h3l3 12h11l3-9H6m4 13h1m6 0h1",
+  invoices: "M5 3h14v18l-4-2-3 2-3-2-4 2zM8 8h8m-8 4h4m3 0h1",
+  directory: "M4 3h16v18H4zm-2 5h4m-4 8h4m9-7a3 3 0 1 1-6 0 3 3 0 1 1 6 0m-7 8a4 3 0 0 1 8 0",
+  equipment: "M4 4h16v13H4zM2 20h20",
+  desks: "M2 10h20v3H2zM4 13v8m16-8v8M8 10V4h8v6",
+  learning: "m2 9 10-6 10 6-10 5zM6 12v5l6 3 6-3v-5m4-3v7",
+  layers: "m2 7 10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  chart: "M4 4v16h17M9 15v-4m5 4V5m5 10V9",
+  left: "m14 6-6 6 6 6",
+  right: "m10 6 6 6-6 6",
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  shuffle: "M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3",
+  search: "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Zm-2 5.5 5 5",
+  link: "m9 15 6-6m-3-3 2-2a4.3 4.3 0 0 1 6 6l-3 3m-5 5-2 2a4.3 4.3 0 0 1-6-6l3-3",
+  reset: "M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5",
+  undo: "M4 10h11a5 5 0 0 1 0 10h-3M9 5l-5 5 5 5",
+  check: "m4 12 5 5L20 6",
+  run: "M6 4v16l14-8z",
+  prompt: "M4 3h16v14H9l-5 4zM8 8h8m-8 4h5",
+  data: "M3 5q9-6 18 0v14q-9 6-18 0zM3 5q9 6 18 0M3 12q9 6 18 0",
+  activity: "M2 12h5l3-8 4 16 3-8h5",
+  tickets: "M2 6h20v4a2 2 0 0 0 0 4v4H2v-4a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2",
+  staff: "M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20q0-6 7-6t7 6m0-16a4 4 0 0 1 0 8m2 3q4 1 4 5",
+  classes: "m2 9 10-5 10 5-10 5zm4 3v5q6 5 12 0v-5m4-3v7",
+  hotel: "M3 20V4m18 16v-8q0-3-3-3h-6v6M3 15h18m-11-5a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  kitchen: "M6 14a5 5 0 0 1 1-10 6 6 0 0 1 10 0 5 5 0 0 1 1 10v7H6zm0 3h12",
+  transit: "M4 18V6q0-3 3-3h10q3 0 3 3v12zm0-6h16M6 18v3m12-3v3M7 15h1m8 0h1",
+  press: "M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zm11-3h1",
+  venue: "M2 20h20L12 4Zm6 0 4-7 4 7M12 7V2h6l-2 2",
+  audio: "M3 17v-6a9 9 0 1 1 18 0v6M3 13h5v7H5q-2 0-2-2zm18 0h-5v7h3q2 0 2-2z",
+  wardrobe: "M10 6a2 2 0 1 1 2 2v3L2 18v1h20v-1l-10-7",
+  water: "M12 2Q4 12 5 15a7 7 0 1 0 14 0Q20 12 12 2ZM9 15q0 2 2 3",
+  security: "M4 6 12 3l8 3v6q-1 6-8 10-7-4-8-10zM8 12l3 3 5-6",
+  lockers: "M5 10h14v11H5zm3 0V7a4 4 0 0 1 8 0v3m-4 4v3",
+  merch: "M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z",
+  parking: "M3 3h18v18H3zm7 14V7h3a3 3 0 1 1 0 6h-3",
+  media: "M3 6h12v12H3zm12 4 6-3v10l-6-3",
+  library: "M3 4v16m4-16v16m4-14v14m4-15 5 14",
+  board: "M3 4h18v16H3zm5 4v7m4-7v4m4-4v8",
+  playlist: "M9 17V6l11-3v12M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0m11-2a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+};
+
+export function icon(name) {
+  return `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="${paths[name]}"/></svg>`;
+}

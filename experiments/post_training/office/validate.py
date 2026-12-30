@@ -74,7 +74,7 @@ def accepted(sources: list[Path]) -> list[tuple[Plan, dict]]:
     rows = {}
     texts = set()
     for source in sources:
-        for path in sorted(source.glob("part-*.jsonl")):
+        for path in ([source] if source.is_file() else sorted(source.glob("part-*.jsonl"))):
             for line in path.read_text().splitlines():
                 row = json.loads(line)
                 p = population[row["key"]]
@@ -92,6 +92,15 @@ def accepted(sources: list[Path]) -> list[tuple[Plan, dict]]:
                 texts.add(message)
                 rows[p.key] = (p, row)
     return list(rows.values())
+
+
+def effects(plan: Plan) -> tuple:
+    """Compare changed application fields and symbolic values without names, IDs, action order or prose."""
+    changes = []
+    for name in plan.steps:
+        app, op = OPERATIONS[name]
+        changes.extend((app, key, repr(value)) for key, value in op.changes.items())
+    return tuple(sorted(changes))
 
 
 def validate(rows: list[tuple[Plan, dict]], dest: Path, workers: int):
@@ -121,6 +130,12 @@ def validate(rows: list[tuple[Plan, dict]], dest: Path, workers: int):
         counts={k: len(v) for k, v in splits.items()},
         workflows=len(rows),
         signatures=len({tuple(sorted(p.steps)) for p, _ in rows}),
+        distinct_effects=len({effects(p) for p, _ in rows}),
+        cross_application=sum(len(p.apps) > 1 for p, _ in rows),
+        dependent=sum(
+            any(any(v not in {"booked", "ticketed"} for v in OPERATIONS[s][1].requires.values()) for s in p.steps)
+            for p, _ in rows
+        ),
         families=Counter(p.family for p, _ in rows),
         apps=Counter(app for p, _ in rows for app in p.apps),
         lengths=Counter(len(p.steps) for p, _ in rows),
@@ -129,7 +144,7 @@ def validate(rows: list[tuple[Plan, dict]], dest: Path, workers: int):
         linked=sum(any(OPERATIONS[s][1].inputs or OPERATIONS[s][1].requires for s in p.steps) for p, _ in rows),
         files={path.name: sha256(path.read_bytes()).hexdigest() for path in sorted(directory.iterdir())},
     )
-    if summary["signatures"] != len(rows):
+    if summary["signatures"] != len(rows) or summary["distinct_effects"] != len(rows):
         raise ValueError("Duplicate signature")
     (directory / "validated.json").write_text(json.dumps(summary, indent=2) + "\n")
     path = dest / f"{VERSION}.zip"

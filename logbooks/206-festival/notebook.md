@@ -172,3 +172,16 @@ A small CPU check caught an overreach control that mixed up responses from two b
 ## 2026-12-30 03:58 UTC · Reject pilot requests
 
 A manual sample showed that recovering operation numbers alone could accept a reversed account transfer. Some staff fields appeared literally in requests. Discard the entire pilot from the release. The next generation uses named recipients, a fresh catalog read with action names, and extra checks on recipient names, transfer direction and leaked field notation. Use the same generation command as above with a fresh private prefix. The data remains synthetic. The new check still cannot prove every nuance or generalization to live work.
+
+## 2026-12-30 04:10 UTC · Verify named requests and tighten the release criteria
+
+Generation from `1224474c3c1f8ff2b2d56019e830dbb60a91a69f` often omitted the surname or addressed the contact directly. Retain only requests that pass additional identity, assignment, format and detail checks. For the rest, use fresh GLM generations with up to three attempts per workflow. Store the selected whole response unchanged. In particular a duration increment cannot specify a target duration.
+
+The fixture now pairs both names with both subjects, so counting duplicate fields cannot identify the target. A seventh rollout substitutes another legal edit in the same app. The validator checks for collisions in both the operation sets and symbolic field changes. Browser tests use the same engine. An interactive hotel move passed after four changes and failed after undoing one. The final browser digest is pending CPU validation.
+
+```bash
+python -m experiments.post_training.office.language --prior "$NAMED_SHARDS" --output "$REVISED_SHARDS"
+uv run python -m experiments.post_training.office.validate --sources "$LOCAL_REVISED" --dest "$RELEASE" --workers 12
+```
+
+Use two batch H100s for generation, with the same pinned GLM model. All validation runs on CPU. The pass criterion checks complete state across every linked case.

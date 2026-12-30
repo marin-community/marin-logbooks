@@ -22,7 +22,7 @@ def records(rng: Random, case: Case) -> dict[str, Record]:
             account_manager=case.directory["coordinator"],
             certificates=[],
             renewal=case.date,
-            dispatch_email=case.contact.lower().replace(" ", ".") + "@supply.example",
+            dispatch_email=case.contact.lower().replace(" ", ".") + "@" + case.subject.split()[0].lower() + ".example",
         ),
         "requisitions": dict(
             code=serial(rng, "REQ"),

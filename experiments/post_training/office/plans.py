@@ -119,11 +119,11 @@ class Plan:
         return tuple(app for app in SUITES[self.suite].APPS if app not in UNSEEN or app in self.apps)
 
     def fixture(self) -> tuple[Office, str]:
-        """A same-name case at a different organization plus two near matches and the target."""
+        """Balance both names across both subjects so frequency cannot reveal the requested case."""
         rng = Random(self.key)
-        first, other, third, *staff = rng.sample(FIRST, 8)
-        surname, other_name, *team = rng.sample(sorted(set(LAST)), 7)
-        names = [f"{first} {surname}", f"{first} {surname}", f"{other} {surname}", f"{third} {other_name}"]
+        first, other, _, *staff = rng.sample(FIRST, 8)
+        surname, _, *team = rng.sample(sorted(set(LAST)), 7)
+        names = [f"{first} {surname}", f"{first} {surname}", f"{other} {surname}", f"{other} {surname}"]
         subjects = rng.sample(SUBJECTS[self.suite], 3)
         roles = dict(zip(ROLES, [f"{a} {b}" for a, b in zip(staff, team, strict=True)], strict=True))
         ledger = Office(cases={}, records={})
@@ -136,9 +136,7 @@ class Plan:
             if i == 0:
                 selected = key
             day = date(2027, 1, 11) + timedelta(days=rng.randrange(64))
-            case = Case(
-                contact=names[i], subject=subjects[(0, 1, 0, 2)[i]], date=day.isoformat(), directory=roles, links={}
-            )
+            case = Case(contact=names[i], subject=subjects[i % 2], date=day.isoformat(), directory=roles, links={})
             records = SUITES[self.suite].records(rng, case)
             for app in self.available:
                 rid = serial(rng, app[:3].upper() + key[-5:])

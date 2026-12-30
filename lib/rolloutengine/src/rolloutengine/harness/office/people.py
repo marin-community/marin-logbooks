@@ -21,7 +21,7 @@ def records(rng: Random, case: Case) -> dict[str, Record]:
             work_mode="hybrid",
             status="active",
             groups=[],
-            work_email=case.contact.lower().replace(" ", ".") + "@office.example",
+            work_email=case.contact.lower().replace(" ", ".") + "@" + case.subject.split()[0].lower() + ".example",
         ),
         "equipment": dict(
             assignee=case.contact,

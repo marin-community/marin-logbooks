@@ -6,7 +6,7 @@
 import json
 from enum import StrEnum
 
-from rolloutengine.harness.office.registry import OPERATIONS
+from rolloutengine.harness.office.registry import APPS, OPERATIONS
 from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage
 
 from experiments.post_training.festival.validate import call
@@ -18,6 +18,7 @@ class Control(StrEnum):
     REFERENCE = "reference"
     NOOP = "noop"
     PARTIAL = "partial"
+    WRONG_EDIT = "wrong_edit"
     NAMESAKE = "namesake"
     OVERREACH = "overreach"
     OTHER_CONTACT = "other_contact"
@@ -34,8 +35,20 @@ class Policy:
         self.records = {}
         self.links = {}
         self.actions = plan.steps[:-1] if control == Control.PARTIAL else plan.steps
+        if control == Control.WRONG_EDIT:
+            app = OPERATIONS[plan.steps[-1]][0]
+            alternate = next(
+                op.name for op in APPS[app] if not op.requires and not op.inputs and op.name not in plan.steps
+            )
+            self.actions = (*plan.steps[:-1], alternate)
 
     def next_calls(self, request: ModelRequest) -> list[dict]:
+        if self.turn == 0:
+            payload = json.dumps([request.messages, request.options])
+            if any(key in payload for key in (self.plan.key, "initial_state", "structured_exact", "grader", "snapshot")):
+                raise ValueError("Private task metadata visible to policy")
+            if request.prompt_token_ids is not None:
+                raise ValueError("Unexpected pinned prompt")
         if self.control == Control.NOOP:
             return []
         if self.turn == 0:

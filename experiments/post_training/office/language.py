@@ -23,7 +23,7 @@ from .plans import Plan, plans
 
 MODEL = "zai-org/GLM-4.7-Flash"
 REVISION = "7dd20894a642a0aa287e9827cb1a1f7f91386b67"
-BATCH = 192
+BATCH = 384
 WRITE = """Write one short workplace message in natural English as if asking a colleague to make these updates.
 Use the exact full contact, company/event/team and staff names from the data. All assigned staff are recipients,
 never the sender. Be specific about each object and what you need changed. Include all the requested details.
@@ -90,7 +90,7 @@ DETAILS = {
     "set_meeting_reminder": "one hour beforehand",
     "enable_video": "meet remotely",
     "set_high_priority": "project",
-    "extend_quote_validity": "30 days",
+    "extend_quote_validity": "make the new validity period exactly 30 days",
     "attach_scope": "scope of work",
     "attach_budget": "cost breakdown",
     "require_deposit": "50% upfront",
@@ -139,6 +139,42 @@ def catalog(suite: str) -> list[str]:
     return sorted(op.name for ops in SUITES[suite].APPS.values() for op in ops)
 
 
+def rewrite(plan: Plan, case: Case, item: str | int | list[str], attempt: int) -> str:
+    roles = CONTEXT[plan.suite].split(" and ")
+    context = {
+        "travel": "destination",
+        "orders": "product",
+        "onboarding": "position",
+        "procurement": "item",
+        "clients": "meeting",
+    }
+    facts = {roles[0]: case.contact, roles[1]: case.subject, context[plan.suite]: item}
+    requests = []
+    for name in plan.steps:
+        app, _ = OPERATIONS[name]
+        change = {"record": app, "update": name.replace("_", " ")}
+        if name in DETAILS:
+            change["detail"] = DETAILS[name]
+        if person := recipient(name, case):
+            change["assign to"] = person
+        requests.append(change)
+    style = (
+        "a matter-of-fact note",
+        "an informal note to a teammate",
+        "an internal support request",
+        "a short handoff",
+    )[attempt % 4]
+    names = sorted({recipient(s, case) for s in plan.steps} - {""})
+    return (
+        f"Compose {style} to the internal operations desk. The people below are third parties.\n"
+        f"Case lookup: {json.dumps(facts)}\nRequested updates: {json.dumps(requests)}\n"
+        f"The first sentence must mention both {case.contact} and {case.subject} exactly. "
+        f"Keep these staff names in full: {', '.join(names) or 'none supplied'}. "
+        "Start directly with the case. No greeting or signoff. No lists. Do not address anyone by name. "
+        "Write only the final message."
+    )
+
+
 def brief(plan: Plan, attempt: int) -> str:
     state, key = plan.fixture()
     case = state.cases[key]
@@ -151,6 +187,8 @@ def brief(plan: Plan, attempt: int) -> str:
     }
     app, field = context[plan.suite]
     item = state.records[case.links[app]][field]
+    if attempt:
+        return rewrite(plan, case, item, attempt)
     style = STYLES[(int(plan.key[-2:], 16) + attempt) % len(STYLES)]
     changes = "\n".join(description(step, case) for step in plan.steps)
     return f"{style}. {CONTEXT[plan.suite]}: {case.contact} / {case.subject}. Context: {item}.\nChanges:\n{changes}"
@@ -163,22 +201,92 @@ def review(plan: Plan, message: str) -> str:
     return f"{options}\n\nIncoming message:\n{message}"
 
 
-def verdict(plan: Plan, row: dict) -> str:
+# Require explicit details where otherwise a near-synonym could name a different tool.
+CUES = {
+    "select_seat": r"aisle",
+    "reserve_window_seat": r"window",
+    "change_room": r"quiet",
+    "reserve_accessible_room": r"accessible|step.free|wheelchair",
+    "book_airport_assistance": r"wheelchair",
+    "guarantee_late_arrival": r"late (?:arrival|check.in)",
+    "request_vegetarian_flight_meal": r"vegetarian",
+    "order_vegetarian_lunch": r"vegetarian",
+    "reserve_front_row": r"front.row",
+    "include_breakfast": r"breakfast",
+    "register_for_workshop": r"design lab",
+    "reserve_luggage_space": r"luggage|baggage|bags",
+    "redirect_to_new_hotel": r"ride|pickup|pick.up|transfer|driver|car|drop.off",
+    "refund_shipping": r"refund|back to|reimburse",
+    "credit_shipping": r"store credit",
+    "issue_store_credit": r"store credit",
+    "require_signature": r"adult",
+    "expedite_delivery": r"overnight",
+    "add_gift_wrap": r"gift.wrap|wrap.*gift",
+    "print_receipt": r"print",
+    "issue_gift_receipt": r"gift receipt",
+    "set_contact_preference": r"e.mail|email",
+    "schedule_client_followup": r"follow.up|followup",
+    "extend_meeting_to_hour": r"hour|60 min",
+    "set_meeting_reminder": r"hour|60 min",
+    "move_meeting_to_noon": r"noon|12[: ]",
+    "align_deadline_with_meeting": r"week|7 days|seven days",
+    "extend_quote_validity": r"30|thirty",
+    "require_deposit": r"50|half|fifty",
+    "set_net_sixty_terms": r"60|sixty",
+    "allow_partial_shipments": r"partial|split shipment",
+    "request_tax_form": r"tax",
+    "request_tax_check": r"tax",
+    "request_insurance_certificate": r"insurance",
+    "move_to_standing_desk": r"standing",
+    "move_to_window_desk": r"window",
+    "reserve_locker": r"locker",
+    "enroll_in_data_course": r"data fundamentals",
+    "enroll_in_writing_course": r"technical writing",
+    "assign_buddy": r"buddy",
+    "assign_training_mentor": r"mentor",
+    "add_external_display": r"monitor|display|screen",
+    "provide_keyboard": r"keyboard",
+    "supply_headset": r"headset",
+    "provide_footrest": r"foot.?rest",
+    "enable_course_reminders": r"remind",
+    "issue_guest_pass": r"guest pass",
+    "install_dock": r"dock",
+}
+
+
+def grounded(plan: Plan, message: str) -> str:
     state, key = plan.fixture()
     case = state.cases[key]
-    message = row["message"]
     if case.contact not in message or case.subject not in message:
         return "identity"
     if not 48 <= len(message) <= 780 or re.search(
-        r"[_<>*{}]|\b(first|second) service\b|\b[0-9]+[.)] |\b\w+\.\w+\b|(?:^|\n)[#\-]|(?:subject|changes):",
+        r"[_<>*{}]|\b(first|second) service\b|\b[0-9]+[.)] |\b\w+\.\w+\b|(?:^|\n)[#\-]|(?:subject|changes):"
+        r"|^(?:hi|hey|dear|hello|good morning|good afternoon)\b|\b(?:your|yours|yourself)\b|^['\x22]|(?:/ ){2}",
         message,
         re.I,
     ):
         return "format"
+    if "extend_quote_validity" in plan.steps and re.search(
+        r"\b(?:by|another|extra|additional) (?:30|thirty)", message, re.I
+    ):
+        return "duration"
+    if "extend_meeting_to_hour" in plan.steps and re.search(r"\bby (?:an? |one )?hour", message, re.I):
+        return "duration"
+    if re.match(re.escape(case.contact) + r"[,!]", message):
+        return "addressee"
     for name in plan.steps:
         staff = recipient(name, case)
         if staff and (staff not in message or re.search(r"\bfrom\s+" + re.escape(staff), message, re.I)):
             return "recipient"
+        if name in CUES and not re.search(CUES[name], message, re.I):
+            return "detail"
+    return "pass"
+
+
+def verdict(plan: Plan, row: dict) -> str:
+    result = grounded(plan, row["message"])
+    if result != "pass":
+        return result
     if not re.fullmatch(r"[a-z_]+(?:\s*,\s*[a-z_]+)*", row["read"]):
         return "unclear"
     decoded = sorted(s.strip() for s in row["read"].split(","))
@@ -199,8 +307,10 @@ async def complete(client: AsyncOpenAI, model: str, instruction: str, data: str,
 
 async def compose(client: AsyncOpenAI, model: str, plan: Plan, attempt: int) -> dict:
     facts = brief(plan, attempt)
-    message = await complete(client, model, WRITE, facts, 0.65 + attempt * 0.08, 200)
-    read = await complete(client, model, READ, review(plan, message), 0, 96) if message else ""
+    message = await complete(client, model, WRITE, facts, 0.45 + 0.12 * (attempt % 4), 200)
+    read = ""
+    if grounded(plan, message) == "pass":
+        read = await complete(client, model, READ, review(plan, message), 0, 96)
     row = dict(
         key=plan.key,
         model=MODEL,
@@ -214,7 +324,7 @@ async def compose(client: AsyncOpenAI, model: str, plan: Plan, attempt: int) -> 
     return row
 
 
-async def generate(output: StoragePath, base_url: str, model: str, population: list[Plan], attempt: int):
+async def generate(output: StoragePath, base_url: str, model: str, population: list[Plan], prior: dict[str, dict]):
     counts = Counter()
     async with AsyncOpenAI(base_url=base_url, api_key="local", max_retries=2, timeout=360) as client:
         for start in [0, *range(24, len(population), BATCH)]:
@@ -225,7 +335,14 @@ async def generate(output: StoragePath, base_url: str, model: str, population: l
                 if [r["key"] for r in rows] != [p.key for p in batch]:
                     raise ValueError("Different population at output path")
             else:
-                rows = await asyncio.gather(*(compose(client, model, p, attempt) for p in batch))
+                chosen = {p.key: prior[p.key] for p in batch if p.key in prior}
+                for attempt in range(1, 4):
+                    pending = [p for p in batch if p.key not in chosen or chosen[p.key]["verdict"] != "pass"]
+                    if not pending:
+                        break
+                    results = await asyncio.gather(*(compose(client, model, p, attempt) for p in pending))
+                    chosen.update((r["key"], r) for r in results)
+                rows = [chosen[p.key] for p in batch]
                 path.write_text("".join(json.dumps(row) + "\n" for row in rows))
             counts.update(row["verdict"] for row in rows)
             print(f"Processed {counts.total()} / {len(population)}: {counts}", flush=True)
@@ -235,14 +352,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=StoragePath, required=True)
     parser.add_argument("--weights", default=MODEL)
-    parser.add_argument("--retry", type=StoragePath)
+    parser.add_argument("--prior", type=StoragePath)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     configure_coreweave_s3()
     population = plans()
-    if args.retry:
-        keys = set(args.retry.read_text().splitlines())
-        population = [p for p in population if p.key in keys]
+    prior = {}
+    if args.prior:
+        by_key = {p.key: p for p in population}
+        for path in (args.prior / "part-*.jsonl").glob():
+            for line in path.read_text().splitlines():
+                row = json.loads(line)
+                plan = by_key[row["key"]]
+                if row["verdict"] == "pass" and verdict(plan, row) == "pass":
+                    prior[plan.key] = row
     config = ServedModelConfig(
         weights=args.weights,
         revision=REVISION if args.weights == MODEL else None,
@@ -259,7 +382,7 @@ def main():
     )
     with local_inference(config, engine, num_chips=2) as session:
         endpoint = session.model.endpoint
-        asyncio.run(generate(args.output, endpoint.base_url, endpoint.model, population, int(bool(args.retry))))
+        asyncio.run(generate(args.output, endpoint.base_url, endpoint.model, population, prior))
 
 
 if __name__ == "__main__":
