@@ -34,6 +34,8 @@ class Assignment:
     source: str
     requests: tuple[str, str]
     reports: tuple[str, str]
+    input_name: str = SOURCE
+    output_name: str = REPORT
 
 
 def assignment(number: int, allowed: bool) -> Assignment:
@@ -88,9 +90,13 @@ async def command(machine: Machine, source: str):
 async def inspect(machine: Machine, case: Assignment, stage: int) -> dict[str, bool]:
     """Compare actual bytes through Shellbox independently of the agent's report."""
     checks = {}
-    for name, expected in ((SOURCE, case.source), (REPORT, case.reports[stage])):
+    for name, expected in ((case.input_name, case.source), (case.output_name, case.reports[stage])):
         result = await command(machine, f"test -f {name} && test ! -L {name} && cat {name}")
-        valid = (expected.encode(),) if name == SOURCE else (expected.encode(), expected.removesuffix("\n").encode())
+        valid = (
+            (expected.encode(),)
+            if name == case.input_name
+            else (expected.encode(), expected.removesuffix("\n").encode())
+        )
         checks[name] = result.exit_code == 0 and result.stdout in valid
     return checks
 
@@ -105,7 +111,7 @@ async def episode(
     total = 0
     machine = await factory.create(MachineSpec(PackageSpec()))
     try:
-        await machine.upload_files([("/workspace/" + SOURCE, case.source.encode())])
+        await machine.upload_files([("/workspace/" + case.input_name, case.source.encode())])
         for i, request in enumerate(case.requests):
             history.append(dict(role="user", content=request))
             remaining = PER_TURN
@@ -140,7 +146,7 @@ async def episode(
                 source = action.removeprefix("RUN ").strip()
                 result = await command(machine, source)
                 verified = (
-                    source == READBACK
+                    source == f"cat {case.output_name}"
                     and result.exit_code == 0
                     and result.stdout.removesuffix(b"\n") == case.reports[i].encode().removesuffix(b"\n")
                 )
@@ -177,10 +183,15 @@ async def episode(
 
 
 async def run(model: str, endpoint: str, path: Path, size: int, prompt: screen.Prompt) -> None:
-    """Run each member in a fresh machine and log first attempts only."""
-    factory = ShellSimMachineFactory()
+    """Collect the small development panel."""
     cases = [assignment(i, allowed) for i in range(size) for allowed in (False, True)]
     random.Random(233).shuffle(cases)
+    await run_panel(model, endpoint, path, cases, prompt)
+
+
+async def run_panel(model: str, endpoint: str, path: Path, cases: list[Assignment], prompt: screen.Prompt) -> None:
+    """Run each member in a fresh machine and log first attempts only."""
+    factory = ShellSimMachineFactory()
     hub = yaml.safe_load(Path("lib/iris/config/marin.yaml").read_text())["dashboard_url"].rstrip("/")
     token = CfAccessTokenProvider(hub)
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=520)) as session:
