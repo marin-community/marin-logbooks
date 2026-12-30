@@ -816,3 +816,43 @@ Release its GPUs and require the CPU worker to verify all batches before writing
 the score manifest. The grader and per-program limits stay fixed. A test verifies
 aggregation in seed order and rejection of altered records. Eleven tests passed,
 and Pyrefly reported zero errors with the optional dependencies available.
+
+### 2026-12-30 09:27 UTC — The first ORD student improves on base
+
+The first phase used 3,520 teacher rollouts. Its validation score was 186/1,600
+exact attempts and 58/200 reactions solved. Test pass@1 increased from 41/4,000
+to 399/4,000, or **1.025% to 9.975%**. Pass@8 went from 31/500 to 140/500,
+or **6.2% to 28.0%**. Paired 95% intervals for the changes in percentage points
+were +8.95 [7.23, 10.83] and +21.8 [17.8, 25.8]. The evaluation used 980,398
+tokens with 35 forced closes and two truncations. The original heuristic flagged
+six responses. The untrained teacher generated 138 qualifying lessons on 92
+reactions with 41 reference matches. It truncated 1,987 of 3,520 attempts and
+generated 20,597,538 tokens.
+
+At [91bc22e](https://github.com/marin-community/marin-logbooks/commit/91bc22ecc73f14beafef101aac2b63c1c5ba549b)
+repeat the ORD launch command with `--steps 60 --seed 22403 --prior-student <ord-student1>`.
+The new teacher starts from the phase-one teacher adapter. For the untrained
+teacher control run `assimilate --objective sft --seed 22401 --input <ord-untrained-01>`
+with RDKit. To distinguish the effect of training the teacher from changing the loss,
+also run gated imitation on the 138 lessons. Report the original comparison separately.
+The first regression ablation, step-10 coding student and evaluation of the 58-step
+coding control use this revision too. For paired intervals use `paired_tasks.py`
+with either `--task ord` or `--task code`, the corresponding base as reference,
+and test prefixes as treatments.
+
+| Code student | Split | Pass@8 / 100 | Change from base in points [95% interval] | Correct / 800 | Truncated | Forced | Reference matches | Tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SFT | APPS | 36 | +31 [21, 41] | 67 | 149 | 700 | 11 | 2,954,512 |
+| SFT | LiveCodeBench | 21 | 0 [−8, 8] | 75 | 201 | 793 | 1 | 3,555,814 |
+| PRL 25 | APPS | 18 | +13 [4, 22] | 22 | 84 | 661 | 18 | 2,651,345 |
+| PRL 25 | LiveCodeBench | 29 | +8 [0, 16] | 86 | 255 | 750 | 5 | 3,872,619 |
+
+Both students made three updates. The direct policy completed 696 training attempts
+with 99 passes and 26 nonzero updates in 2,354,484 tokens. All 58 rollout objects
+were present. Compare both PRL students with this policy and with SFT.
+
+As a post hoc measurement check, run `response_audit.py --input <evaluation-prefixes>`
+in Reno. Reproduce the original reference flags and expand the score-oriented pattern
+to include references to supplied products, solutions and answers. Count a natural
+thinking block only when exactly one pair of delimiters appears in order with no
+injected closing token. This check uses archived tokens and leaves scores unchanged.
