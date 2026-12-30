@@ -277,7 +277,8 @@ function modelRun(result) {
   });
   panel.innerHTML =
     `<summary>Snowball v0.25 · ${result.passed ? "Passed" : "Failed"} · ${result.turns} turns · ${calls.length} calls</summary>
-    <div class="dim">Recorded attempt · ${safe(result.stop)} · Independent of your changes</div>` +
+    <div class="dim">Recorded attempt · ${safe(result.stop)} · Independent of your changes</div>
+    ${result.original_passed !== result.passed ? "<p>Grade corrected after review. The recorded calls are unchanged.</p>" : ""}` +
     (calls.join("") || "<p>No tool calls.</p>");
 }
 

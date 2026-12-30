@@ -28,6 +28,7 @@ class CreditContext(Body):
 class DeskSetup(Body):
     records: Store
     credit_context: CreditContext | None = None
+    optional_refund_reason: payments.RefundReason | None = None
 
 
 class DeskSession:
@@ -35,6 +36,8 @@ class DeskSession:
         self.state = setup.records
         self.credit_context = setup.credit_context
         self.previous_notes = len(self.state.credit_notes)
+        self.optional_refund_reason = setup.optional_refund_reason
+        self.previous_refunds = len(self.state.refunds)
 
     def transact(self, name: str, arguments: dict[str, JsonValue]) -> dict:
         endpoint = ROUTES.get(name)
@@ -53,8 +56,12 @@ class DeskSession:
         return ToolCallResult(json.dumps(result))
 
     def snapshot(self) -> StateSubmission:
-        # Only compare equivalent annotations on newly issued notes. Preserve the ledger as entered.
+        # Normalize optional annotations only on new entries. Preserve the ledger as entered.
         state = self.state.canonical()
+        if self.optional_refund_reason is not None:
+            for refund in state["refunds"][self.previous_refunds :]:
+                if refund["reason"] == self.optional_refund_reason:
+                    refund["reason"] = None
         context = self.credit_context
         if context is not None:
             for note in state["credit_notes"][self.previous_notes :]:

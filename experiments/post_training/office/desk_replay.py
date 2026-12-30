@@ -18,9 +18,11 @@ from experiments.post_training.festival.browser import DESK_DIGEST, desk_catalog
 
 from .desk_eval import COMPLETION, CONTEXT, MODEL, REVISION, SAMPLING, attempt, episode
 
+ORIGINAL_DIGEST = "6fc8d8688f8f6af4598ab105dd6a63ab4341bdac0eea508cdc1835d3fdf6dd75"
+
 
 async def replay(task: TaskSpec, row: dict) -> dict:
-    """Verify exact replay, including dispatched calls, server errors, stop and reward."""
+    """Reissue a frozen sequence of model actions and charge its original token usage."""
     turns = iter(row["turns"])
 
     async def policy(request: ModelRequest) -> ModelTurn:
@@ -30,10 +32,11 @@ async def replay(task: TaskSpec, row: dict) -> dict:
             message["tool_calls"] = turn["calls"]
         return ModelTurn(message, (), (), None, turn["stop"], usage=TokenUsage(**turn["usage"]))
 
-    replayed = await attempt(task, policy)
-    if replayed != row:
-        raise ValueError((task.id, [k for k in replayed if replayed[k] != row[k]]))
-    # Reconstruct unnormalized business records, including optional annotations.
+    return await attempt(task, policy)
+
+
+async def records(task: TaskSpec, row: dict) -> dict:
+    """Reconstruct unnormalized business records, including optional annotations."""
     requirement = task.environment_requirements.tool_providers["festival"]
     desk = DeskSession(DeskSetup.model_validate(requirement.initial_state).model_copy(deep=True))
     before = desk.state.model_dump()
@@ -76,12 +79,12 @@ def public_trace(row: dict) -> dict:
     return dict(calls=calls, passed=row["reward"] == 1, turns=len(row["turns"]), stop=row["stop"])
 
 
-async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path):
+async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, original: dict[str, TaskSpec] | None = None):
     """Freeze the entire population in two independent review orders."""
     expected = dict(
         model=MODEL,
         revision=REVISION,
-        archive=DESK_DIGEST,
+        archive=ORIGINAL_DIGEST if original else DESK_DIGEST,
         sampling=SAMPLING,
         context=CONTEXT,
         completion=COMPLETION,
@@ -90,8 +93,25 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path):
     if any(report[k] != v for k, v in expected.items()) or list(tasks) != [r["id"] for r in report["rows"]]:
         raise ValueError("Unexpected run inputs")
     cases = {}
+    results = {}
     for task, row in zip(tasks.values(), report["rows"], strict=True):
-        case = await replay(task, row)
+        source = original[task.id] if original else task
+        frozen = await replay(source, row)
+        observed = frozen["observations"]
+        if original and row["stop"] == "max_turns":
+            # The v1.1 report retained only responses seen by the next model call.
+            observed = observed[: len(observed) - len(row["turns"][-1]["calls"])]
+        if dict(frozen, observations=observed) != row:
+            raise ValueError(("Original run failed to reproduce", task.id))
+        scored = frozen
+        if original:
+            if source.context != task.context or source.interaction_tools != task.interaction_tools:
+                raise ValueError(("Changed model inputs", task.id))
+            scored = await replay(task, row)
+            if dict(scored, digest=frozen["digest"], reward=frozen["reward"]) != frozen:
+                raise ValueError(("Changed trajectory", task.id))
+        results[task.id] = dict(public_trace(scored), original_passed=row["reward"] == 1)
+        case = await records(task, scored)
         raw = json.dumps(case, sort_keys=True, ensure_ascii=False)
         cases[sha256(raw.encode()).hexdigest()[:16]] = raw
     if len(cases) != len(tasks):
@@ -99,7 +119,6 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path):
     folder.mkdir(exist_ok=False)
     for key, raw in cases.items():
         (folder / f"{key}.json").write_text(raw)
-    results = {row["id"]: public_trace(row) for row in report["rows"]}
     (folder.parent / (folder.name + "-results.json")).write_text(json.dumps(dict(archive=DESK_DIGEST, results=results)))
     for seed in (206, 207):
         keys = list(cases)
@@ -113,5 +132,9 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("report", type=Path)
     parser.add_argument("folder", type=Path)
+    parser.add_argument(
+        "--original", type=Path, help="Reproduce a frozen v1.1 run before rescoring on the current release"
+    )
     args = parser.parse_args()
-    asyncio.run(verify(desk_catalog(args.archive), json.loads(args.report.read_text()), args.folder))
+    original = desk_catalog(args.original, ORIGINAL_DIGEST) if args.original else None
+    asyncio.run(verify(desk_catalog(args.archive), json.loads(args.report.read_text()), args.folder, original))

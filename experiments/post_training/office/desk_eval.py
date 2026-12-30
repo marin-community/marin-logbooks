@@ -73,7 +73,8 @@ async def attempt(task: TaskSpec, policy: Model) -> dict:
         turn = step.turn
         assert turn.usage is not None
         turns.append(dict(calls=turn.message.get("tool_calls", []), stop=turn.stop_reason, usage=asdict(turn.usage)))
-    observations = [msg for msg in conversation.messages if msg["role"] == "tool"]
+    # A call at the turn limit executes even though the model never sees its response.
+    observations = [msg for step in conversation.steps for msg in step.transition.observations]
     return dict(
         id=task.id,
         digest=canonical_sha256(task.model_dump(mode="json")),

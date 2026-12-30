@@ -288,3 +288,29 @@ The [runner](../../experiments/post_training/office/desk_eval.py) passed 12 refe
 The [pinned run](https://github.com/marin-community/marin-logbooks/blob/1296f7857f2a97b30c9d57940edd2f4832a9c923/experiments/post_training/office/desk_eval.py) completed on four Reno batch H100s with no retry. The 437.38-second worker duration amounts to 0.49 H100-hours. All twelve attempts reproduced their actions, observations, stop conditions and grades under [CPU replay](../../experiments/post_training/office/desk_replay.py).
 
 Freeze the entire population before comparison. The private report has SHA-256 `795ce74016850f6e513d4cde3ed9cd5eece489632ca1c2202065dfefe92b8146`. The ordered case IDs have SHA-256 `b9e5e2af6e397f6bf170f269234c2149cd7a4d10537f01df35f6f6200362f409`. Compare two reviews shuffled with seeds 206 and 207 using the requests and actual before/after records, without revealing automatic verdicts. Count consensus disagreements as potential grader errors and verify each against the original request before changing the checker. This is a census of one run, with no estimate of cross-model error.
+
+### Release Snowball results and grader review
+
+Desk v1.1 rejected one valid outcome in twelve trials. After the correction, [Snowball v0.25](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.25/tree/2f41ab13f4180c9c96819c95b4fb222aa2d84e31) completed **3/12 (25%)**, up from **2/12 (16.7%)** on the same recorded actions. This is a grading correction of 8.3 percentage points. The policy ran once.
+
+| Frozen termination | Attempts | Accepted v1.1 | Accepted v1.2 |
+| --- | ---: | ---: | ---: |
+| Normal stop | 7 | 2 | 3 |
+| Completion length | 2 | 0 | 0 |
+| Turn limit | 3 | 0 | 0 |
+
+Two separate runs of the same Codex model read all 12 requests and corresponding before/after records, in different orders, with no grader verdicts or policy identity. The runs used fresh context and instructed isolation in a shared workspace. Both classified three as complete and nine as incomplete. There were no ambiguous or disputed cases (Cohen's κ = 1). Both original passes were valid. One of ten original failures was a false negative. The complete set of recorded attempts was reviewed, so these counts are descriptive. The reviewers can share blind spots. The correction was developed on this sample and needs validation on new attempts.
+
+**Finding 1.** The checker required a missing optional refund reason even when a supplied reason was consistent with the request. V1.2 permits a specified equivalent reason on new refunds in eligible tasks. It retains the reason in the live ledger. Explicitly required reasons, amounts, charge IDs, routing and unrelated records remain checked. All 12 references passed and all 60 negative controls failed again. Additional tests covered omitted, applicable and incorrect reasons and a one-cent error.
+
+**Finding 2.** At the turn limit the last tool response is absent from the model's next input. Saving only the conversation missed three terminal observations. Reconstructing those from engine transitions recovered two reads and a rejected write. The full before/after case list hash was unchanged. The [runner](../../experiments/post_training/office/desk_eval.py) now saves all dispatched responses, and the [replay](../../experiments/post_training/office/desk_replay.py) checks the original evidence before showing a corrected score.
+
+**Limitations.** Across 132 turns the model made 123 tool calls. Of 38 rejections, 23 involved amount, line or allocation constraints. Repeated attempts count separately. The model saw the API parameter schemas but lacked the browser's billing guidance on cents and allocation. This result measures performance with the current tool descriptions. A useful follow-up is a paired evaluation with documented units and cross-field requirements on new workflows. No new training or additional model sampling took place.
+
+Reproduce with the [desk instructions](../../experiments/post_training/README.md#release-snowball-on-the-desk) and the original report. All private artifacts matched storage readback.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| desk-v1.2.parquet | `4b2c8904f110e29d5dc87f058dab4e15eb339f2618eb1d77602422bb5e05368d` |
+| desk-validation-v1.2.zip | `ea1fbc64316b2c148c3b72c7c82d8411b77044fc8cfd72953c729349a4655563` |
+| desk-v025-review.zip | `b7bb750e5c8f2d21ccbb02f83de157d06acd51d5f354aec4eddb79fabcbcf902` |

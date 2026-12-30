@@ -33,7 +33,7 @@ from .panel import Observation, compare
 
 DEFAULT_ARCHIVE = Path("outputs/office/office-v1.zip")
 OFFICE_DIGEST = "61d26f6da993baa8ff6c4e8ead3f133b1f50263b68e6a24933c17ca987d3db51"
-DESK_DIGEST = "6fc8d8688f8f6af4598ab105dd6a63ab4341bdac0eea508cdc1835d3fdf6dd75"
+DESK_DIGEST = "4b2c8904f110e29d5dc87f058dab4e15eb339f2618eb1d77602422bb5e05368d"
 WEB = Path(__file__).with_name("web")
 
 
@@ -173,9 +173,9 @@ def inspections(task: TaskSpec) -> list[Action]:
     return calls
 
 
-def desk_catalog(path: Path) -> dict[str, TaskSpec]:
+def desk_catalog(path: Path, digest: str = DESK_DIGEST) -> dict[str, TaskSpec]:
     raw = path.read_bytes()
-    if sha256(raw).hexdigest() != DESK_DIGEST:
+    if sha256(raw).hexdigest() != digest:
         raise ValueError("Unexpected service desk release")
     table = pq.read_table(io.BytesIO(raw), columns=["task_spec"])
     tasks = [TaskSpec.model_validate_json(row) for row in table["task_spec"].to_pylist()]
