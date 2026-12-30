@@ -34,8 +34,8 @@ status: completed
 ## Baseline
 
 - Date: 2026-12-28
-- Prior evidence: marin#5401 (success-trace BPB SNR about 5 at 300M, success and failure BPB nearly equal);
-  marin#4389 (loss and loss gap at most about 0.3 rank correlation with SWE-bench and TB); marin-logbooks#121
+- Prior evidence: marin#5401 (success-trace BPB SNR about 5 at 300M; on its CoderForge SWE-Rebench slice, success and failure BPB were nearly equal at 0.778 vs 0.768);
+  [marin#4389#issuecomment-4209804794](https://github.com/marin-community/marin/issues/4389#issuecomment-4209804794) (all-trajectory loss and the failure-minus-success loss gap reached rank correlation of at most ~0.3 across 25 Qwen3-8B fine-tunes evaluated on SWE-bench Verified; success-only loss was not tested there, and the main issue's earlier analysis covered MATH rather than Terminal-Bench); marin-logbooks#121
   (held-out SFT loss tracks Micro210 within SFT sweeps, not across training stages; its vLLM prompt-logprob scorer
   reproduced the trainer's loss within 0.001).
 
@@ -77,11 +77,13 @@ status: completed
 | `terminal` | `FACET-Terminal-Tasks-6k` | 400 (174 / 226) | 174 (60%) | 0 | 12.38M / 9.96M | 28.3k / 51.0k |
 | `browsing_search` | `Open-DeepResearch` + `DeepResearch-9K` | 400 (250 / 150) | 200 (55%) | 3 (`boolq`) | 11.79M / 11.79M | 26.3k / 55.5k |
 | `tool_schemas` | `TaskTrove:laion__toolscale-v4` | 400 (250 / 150) | 200 (60%) | 0 | 1.12M / 1.12M | 2.0k / 4.0k |
-| `math_code` | `math_tir` | 400 (250 / 150) | 200 (34%) | 6 (`1 imobench-answerbench`, `5 olympiadbench`) | 6.69M / 3.74M | 11.0k / 42.6k |
-| `long_context_retrieval` | `nemotron-gym-instruction-following-citation-v2` (prompt >= 4k chars) | 400 (250 / 150) | 200 (35%) | 0 | 1.97M / 1.03M | 4.0k / 6.7k |
+| `math_code` | `math_tir` | 400 (250 / 150) | 200 (34%) | 6 (`1 imobench-answerbench`, `5 olympiadbench`) | 6.69M / 3.22M | 11.0k / 42.6k |
+| `long_context_retrieval` | `nemotron-gym-instruction-following-citation-v2` (prompt >= 4k chars) | 400 (250 / 150) | 200 (35%) | 0 | 1.97M / 1.54M | 4.0k / 6.7k |
 
-- Interpretation and limitations: all 6 domains are temporally held out from every Snowball and Mochi checkpoint
-  (rollouts generated >= 2026-12-22). Two domains (`browsing_search`, `tool_schemas`) did not store separate reasoning
+- Interpretation and limitations: all 6 trace sets consist of newly generated reference-policy trajectories
+  (rollouts generated >= 2026-12-22, after all Snowball and Mochi checkpoints were trained) and are 13-gram
+  decontaminated against Marin's 45-eval December benchmark index; underlying public prompt pools (e.g., SWE-Rebench,
+  `math_tir`) were not scanned against private SFT training corpora. Two domains (`browsing_search`, `tool_schemas`) did not store separate reasoning
   text in `#155`, so Variant B2 (obs-only decisive BPB) differs from Variant B1 (in-trace decisive BPB) on the 4 domains
   with thinking (`swe_repair`, `terminal`, `math_code`, `long_context_retrieval`) and directly tests whether copying from
   reference thinking confounds decisive-token BPB.
@@ -177,7 +179,7 @@ Additional `all_full23` (n=12) targets for `action_choice_acc` / `action_choice_
 Per-domain & leave-one-domain-out findings:
 - **Raw BPB (`A`, `B1`, `B2`) fails in every single domain within both families**: all 6 domains have `-0.50` to `-0.70`
   within Snowball and `-0.64` to `-0.96` within Mochi. The `+0.51` combined correlation is pure Simpson's paradox across
-  the 32B Snowball vs 300B+ Mochi scale jump.
+  the Snowball (67B total / 2B active) vs Mochi (535B total / 23B active) scale jump.
 - **`tool_schemas` (`laion__toolscale-v4`) is an anti-correlated outlier for Variant C** (`all_full23` Ag6 `-0.788` on
   `C-acc`, `-0.759` on `C-accN`; Snowball mean `38.6%` > Mochi `27.9%`) because early Snowball SFT over-trained on
   short synthetic tool-schema calls. Dropping `tool_schemas` lifts `C-acc` to **`+0.951 [0.758, 1.000]`** (Mochi
@@ -358,20 +360,20 @@ Key ablation findings (consistent on both `dev` and `held_out`):
 | `t155-amazon-ergo-1.0` | `#155` | `6c3135eb` | `2.7330` | `0.7922` | — | — | `74.0% / 63.6%` | 35.39 H100-hr |
 | `oct-gpt-oss-20b` | Oct | `6cee5e81` | `2.7447` | `0.7869` | — | `28.1` | — | 0.84 H100-hr |
 | `gemma-4-31b-it` | Dec | `842da379` | `2.7505` | `0.7923` | `44.6` | — | — | 8.11 H100-hr |
-| `oct-qwen3.6-35b-a3b` | Oct | `3d26f4e1` | `2.7563` | `0.7927` | — | `49.5` | — | 3.42 H100-hr |
-| `oct-qwen3-next-80b` | Oct | `647b5539` | `2.7753` | `0.7863` | — | `12.7` | — | 5.16 H100-hr |
+| `oct-qwen3.6-35b-a3b` | Oct | `995ad96e` | `2.7563` | `0.7927` | — | `49.5` | — | 3.42 H100-hr |
+| `oct-qwen3-next-80b` | Oct | `9c7f2fbe` | `2.7753` | `0.7863` | — | `12.7` | — | 5.16 H100-hr |
 | `oct-nemotron-3.5-lightning-30b` | Oct | `a9904d24` | `2.7761` | `0.7935` | — | `38.2` | — | 1.95 H100-hr |
 | `nvidia-nemotron-3-super-120b-a12b-bf16` | Dec | `2dc98e2a` | `2.7778` | `0.7738` | `37.2` | — | — | 6.17 H100-hr |
-| `oct-qwen3-coder-30b` | Oct | `91722854` | `2.8197` | `0.7859` | — | `29.4` | — | 1.88 H100-hr |
+| `oct-qwen3-coder-30b` | Oct | `b2cff646` | `2.8197` | `0.7859` | — | `29.4` | — | 1.88 H100-hr |
 | `granite-4.2-30b` | Dec | `9e668ce1` | `2.8327` | `0.7914` | `34.6` | — | — | 6.47 H100-hr |
-| `oct-kimi-linear-48b` | Oct | `e59792be` | `2.8565` | `0.7833` | — | `22.2` | — | 2.56 H100-hr |
+| `oct-kimi-linear-48b` | Oct | `e1df551a` | `2.8565` | `0.7833` | — | `22.2` | — | 2.56 H100-hr |
 | `command-a-plus-05-2026-bf16` | Dec | `5fb6fde5` | `2.8603` | `0.7844` | `23.0` | — | — | 6.34 GB200-hr |
 | `oct-k2-horizon-mova-36b` | Oct | `7730b92d` | `2.8656` | `0.7796` | — | `46.9` | — | 2.70 H100-hr |
-| `oct-nemotron-3-nano-30b` | Oct | `c216e1fa` | `2.8659` | `0.7802` | — | `31.8` | — | 1.95 H100-hr |
+| `oct-nemotron-3-nano-30b` | Oct | `bf77c317` | `2.8659` | `0.7802` | — | `31.8` | — | 1.95 H100-hr |
 | `trinity-large-thinking` | Dec | `6d0ca021` | `2.8860` | `0.7791` | `28.2` | — | — | 14.95 GB200-hr |
-| `oct-gemma-4-26b-a4b` | Oct | `86e96707` | `2.9700` | `0.7637` | — | `42.5` | — | 2.30 H100-hr |
-| `oct-ling-lite-1.5` | Oct | `20f943c2` | `3.0138` | `0.7541` | — | `11.2` | — | 0.70 H100-hr |
-| `oct-trinity-mini` | Oct | `884b6a15` | `3.0851` | `0.7459` | — | `12.7` | — | 1.61 H100-hr |
+| `oct-gemma-4-26b-a4b` | Oct | `4d7ae498` | `2.9700` | `0.7637` | — | `42.5` | — | 2.30 H100-hr |
+| `oct-ling-lite-1.5` | Oct | `ef1ac33c` | `3.0138` | `0.7541` | — | `11.2` | — | 0.70 H100-hr |
+| `oct-trinity-mini` | Oct | `cdb81e81` | `3.0851` | `0.7459` | — | `12.7` | — | 1.61 H100-hr |
 
 - **Interpretation, mechanistic caveats, and cost**:
   1. **`C10_midlate_k6_hard_zbits` decisively beats `C12_midlate_k16_winrate` on unseen external frontier models**: across 13 December external models from 11 labs/tokenizers, `C10` achieves **`rho = +0.9231 [+0.648, +1.000]`** on `agent_6_mean` (`+0.813` to `+0.926` across all 6 individual agentic benchmarks, `+0.912` on `all_23_mean`, `iSNR = 1.94`) with clear macro-averaging synergy (single domains `+0.61–+0.81` -> 5-domain macro `+0.923`). By contrast, `C12` compresses into `0.78–0.805` on frontier models and falls to `+0.4231 [-0.303, +0.793]`.
@@ -492,7 +494,7 @@ Key ablation findings (consistent on both `dev` and `held_out`):
 | `pooled_all` (`38`) | `ot_tblite` | `+0.6722` `[+0.42, +0.83]` | **`+0.8033`** / `+0.7599` | `+0.2299` `[-0.08, +0.50]` | `+0.3781` `[+0.07, +0.64]` | `+0.4720` `[+0.18, +0.73]` | **`+0.6820`** `[+0.38, +0.91]` | `-0.1108` `[-0.42, +0.26]` | `-0.0115` `[-0.34, +0.36]` | `+0.2135` `[-0.23, +0.54]` | `+0.2513` `[-0.22, +0.58]` |
 
 Key Part 1 findings:
-1. **Paloma & Uncheatable invert within every Marin recipe**: `Snowball (n=5)` is **`-1.0000`** on both Paloma and Uncheatable (every SFT/RL step from `0921-sft` to `v0.2` degrades raw BPB while improving Agent-6 from `7.05` to `22.98` and `C10`/`C10_plain` at `+1.0000`). `Mochi (n=7)` is **`-0.7143`** on Paloma and **`-0.8571`** on Uncheatable (`all_23 -0.7857 / -0.8929`). The pooled Marin `+0.525 / +0.497` is pure Simpson's paradox across the 67B-vs-535B scale jump.
+1. **Paloma & Uncheatable invert within every Marin recipe**: on `data/december_scores.json` (`14.65%` for `snowball-1005-sft`; see the Ground-Truth Score Provenance table in `## Reproduce`), `Snowball (n=5)` is **`-1.0000`** on both Paloma and Uncheatable (every SFT/RL step from `0921-sft` to `v0.2` degrades raw BPB while improving Agent-6 from `7.05` to `22.98` and `C10`/`C10_plain` at `+1.0000`). `Mochi (n=7)` is **`-0.7143`** on Paloma and **`-0.8571`** on Uncheatable (`all_23 -0.7857 / -0.8929`). The pooled Marin `+0.525 / +0.497` is pure Simpson's paradox across the Snowball (67B total / 2B active) vs Mochi (535B total / 23B active) scale jump.
 2. **Forward partials confirm massive independent signal**: controlling for both Paloma and Uncheatable leaves `partial(C10 | Paloma + Uncheatable) = +0.9544 [+0.769, +1.000]` on Marin (`+0.9005` `all_23`), `+0.8843 [+0.551, +1.000]` on December external (`+0.8656` `all_23`), and `partial(C10_plain | both) = +0.8962 [+0.746, +0.962]` across `december_all_with_marin (n=25)`. Sensitivity check excluding `gemma-4-31b-it` (`n=12`) leaves December external nearly unchanged (`Paloma +0.385`, `Uncheatable +0.608`, `C10 +0.902`, `C10_plain +0.832`).
 3. **Reverse partials show Paloma & Uncheatable add little to nothing beyond `C10` on post-trained models**: on `december_external all_23`, `Paloma | C10 = +0.042` and `Uncheatable | C10 = -0.042`; on `december_all_with_marin (n=25)` and `pooled_all (n=38)`, every reverse partial CI crosses zero (`-0.316` to `+0.251`). Only on the 30B-to-1T `pooled_external_excl_qnext (n=25)` pool does `Uncheatable | C10 = +0.5036 [+0.041, +0.821]` retain modest positive scale signal (while `Paloma | C10 + Uncheatable = -0.160` adds nothing beyond Uncheatable).
 4. **Template-free `C10_plain` eliminates the Marin-vs-external template offset**: in Phase 2, Marin checkpoints used Marin's native chat template while external models used generic XML (`mean(C10_plain - C10) = +0.1224` on Marin vs `+0.0111` on December external). Scoring all models with uniform `C10_plain` lifts `december_all_with_marin (n=25)` from `+0.7577` to **`+0.9385 [+0.845, +0.972]`** (`ho +0.9269`, beating `SuperGPQA +0.9154` and `GPQA +0.8272`!), lifts `december_external all_23` to **`+0.9451 [+0.746, +0.994]`** (beating `C10 +0.9121`, `GPQA +0.8901`, `SuperGPQA +0.8626`), and lifts `pooled_all (n=38, ot-tblite)` from `+0.6722` to **`+0.8033 [+0.561, +0.939]`**. Trade-off: within closely-spaced Mochi RL checkpoints (`C10_plain` spread `0.009` bits), native-template `C10` (`+0.8571` Mochi, `+0.6000` Mochi RL) remains sharper than `C10_plain` (`+0.3929` Mochi, `0.0000` Mochi RL).
@@ -521,9 +523,11 @@ Key Part 1 findings:
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `pre2post_december` (`6`) | `post_agent_6_mean` | **`+0.7143`** (`+0.7143`) `[-0.23, +1.00]` | `+0.2571` `[-0.92, +1.00]` | **`+0.7143`** `[-0.23, +1.00]` | **`+0.9429`** `[+0.52, +1.00]` | **`+0.8390`** `[+0.40, +1.00]` | `+0.4167` `[-0.78, +1.00]` | `+0.8620` `[0.00, +1.00]` | `+0.4167` `[-1.00, +1.00]` |
 | `pre2post_december` (`6`) | `post_all_23_mean` | `+0.5429` (`+0.5429`) `[-0.64, +1.00]` | `+0.0857` `[-1.00, +1.00]` | **`+0.6000`** `[-0.80, +1.00]` | **`+0.8857`** `[+0.20, +1.00]` | `+0.7520` `[+0.10, +1.00]` | `+0.2041` `[-1.00, +1.00]` | `+0.7057` `[0.00, +1.00]` | `+0.3611` `[-1.00, +1.00]` |
-| `pre2post_october` (`8`) | `post_oct_agent_8_mean` | **`-0.0952`** (`-0.0476`) `[-0.95, +0.85]` | `+0.2143` `[-0.62, +0.93]` | **`+0.6429`** `[-0.14, +1.00]` | `+0.3810` `[-0.63, +0.86]` | `-0.1081` `[-0.93, +0.98]` | `-0.3566` `[-0.97, -0.06]` | `-0.7904` `[-1.00, 0.00]` | **`+0.6951`** `[+0.17, +1.00]` |
+| `pre2post_october` (`8`*) | `post_oct_agent_8_mean` | **`-0.0952`** (`-0.0476`) `[-0.95, +0.85]` | `+0.2143` `[-0.62, +0.93]` | **`+0.6429`** `[-0.14, +1.00]` | `+0.4524` `[-0.56, +0.92]` | `-0.1081` `[-0.93, +0.98]` | `-0.3566` `[-0.97, -0.06]` | `-0.7904` `[-1.00, 0.00]` | **`+0.6951`** `[+0.17, +1.00]` |
 | `pre2post_all` (`13`) | `post_ot_tblite` | `+0.6538` (`+0.6099`) `[+0.17, +0.93]` | `+0.6429` `[+0.19, +0.90]` | **`+0.8571`** `[+0.55, +0.98]` | `+0.8132` `[+0.40, +0.98]` | `+0.3332` `[-0.14, +0.92]` | **`-0.1098`** `[-0.55, +0.74]` | **`-0.0785`** `[-0.69, +0.82]` | **`+0.7363`** `[-0.32, +0.96]` |
 | `pre2post_all` (`13`) | `post_tb2` | `+0.6429` (`+0.6044`) `[+0.15, +0.92]` | `+0.6209` `[+0.15, +0.88]` | **`+0.8407`** `[+0.51, +0.97]` | `+0.7857` `[+0.33, +0.98]` | `+0.3367` `[-0.16, +0.94]` | **`-0.0975`** `[-0.51, +0.74]` | **`-0.0600`** `[-0.68, +0.85]` | **`+0.7105`** `[-0.38, +0.95]` |
+
+*\*Policy-specific Snowball mapping: `pre2post_december` and `pre2post_all` pair `marin-snowball-base` with `snowball-v0.2` (`C10_plain = 2.8728`); `pre2post_october` pairs `marin-snowball-base` with `snowball-v0.1` (`C10_plain = 2.9216`, `Oct8 = 24.7%`), matching both proxy and target to the October-evaluated checkpoint (`post_C10_plain = +0.4524 [-0.56, +0.92]`).*
 
 Key Part 2 findings (sharp pre-training vs post-training regime split):
 1. **Within-pair `base -> post` deltas are nearly universal and opposite in sign**:
@@ -532,7 +536,7 @@ Key Part 2 findings (sharp pre-training vs post-training regime split):
    - Inside Marin, `marin-snowball-base -> snowball-v0.2` improves `C10_plain` by `-0.2046` while degrading Paloma/Uncheatable (`+0.0282 / +0.0362`); `marin-mochi-base -> mochi-sft2-404731` improves `C10_plain` by `-0.0922` while degrading Paloma/Uncheatable (`+0.0136 / +0.0219`).
 2. **Negative/mixed pre→post result for `base_C10_plain` vs `base_Uncheatable` across cross-lab base models**:
    - At the **base (pre-SFT)** stage, **`base_Uncheatable_macro_bpb` (`+0.8571 [+0.55, +0.98]` on `post_ot_tblite`, `+0.8407` on `post_tb2`, `+0.6429` on October `n=8`, `+0.7143` on December `n=6`) is the strongest single predictor of post-trained agentic scores** — beating both `base_Paloma` (`+0.6429` all-13, `+0.2571` Dec) and `base_C10_plain` (`+0.6538` all-13, `-0.0952` Oct, `+0.7143` Dec).
-   - Across all 13 pairs, **`base_C10_plain` adds ZERO incremental rank signal beyond `base_Uncheatable`** (`partial(base_C10_plain | base_Uncheatable) = -0.1098 [-0.55, +0.74]`; `partial | both = -0.0785`), whereas `partial(base_Uncheatable | base_C10_plain) = +0.7363` (`+0.6951 [+0.17, +1.00]` on October!).
+   - Across all 13 pairs, **`base_C10_plain` provides no clear evidence of incremental rank signal beyond `base_Uncheatable`** (`partial(base_C10_plain | base_Uncheatable) = -0.1098`, 95% CI `[-0.55, +0.74]`; `partial | both = -0.0785`, `[-0.69, +0.82]`; the wide interval does not rule out a modest contribution), whereas `partial(base_Uncheatable | base_C10_plain) = +0.7363` (`+0.6951 [+0.17, +1.00]` on October).
    - Where `base_C10_plain` *does* add signal at base stage: on the 6 larger December lineages (`n=6`), `base_C10_plain` cleanly beats `base_Paloma` (`+0.7143` vs `+0.2571`, `partial(base_C10_plain | base_Paloma) = +0.8390 [+0.40, +1.00]` — ranking `base-nemotron-3.5-super-vl` #1 and `marin-mochi-base` cleanly above `marin-snowball-base`, whereas `base_Paloma` over-ranks `base-trinity-large` #2).
    - **Important confound & next test**: our 13 base→post pairs come from different labs with wildly different post-training investments (`ΔC10_plain` ranges from `-0.276` on `nemotron-3.5-lightning` to `-0.003` on `trinity-large` and `+0.020` on `ling-lite-1.5`). Once post-training happens, `post_C10_plain` jumps to `+0.9429` (Dec `n=6`) and `+0.8132` (all-13 `ot-tblite`) while `post_Uncheatable` collapses. Testing whether `base_C10_plain` adds signal over `base_Uncheatable` when **holding the SFT/RL recipe fixed** requires a controlled Marin base-model scaling ladder (same SFT recipe applied to multiple base checkpoints).
 
@@ -607,11 +611,11 @@ Key Phase 4 findings:
    - `MDD_80% = 2.0 pp`: `397–520 Qs` (`6.3–7.0 GB200-hr/pair`)
    - `MDD_80% = 1.0 pp`: `1,585–2,077 Qs` (`13.5–16.5 GB200-hr/pair`, vs **~11,000 GB200-hr/pair** required for December Agent-6 evals to reach `1.0 pp` MDD!)
    - `MDD_80% = 0.5 pp`: `6,338–8,306 Qs` (`42.4–54.3 GB200-hr/pair`)
-2. **Why `M0` (`neg_zbits`) beats unstandardized margins (`M4`, `M2`) in robustness**: although `M4_lse_margin_k6_byte` achieved the lowest `MDD` on `v2` (`1.03–1.05 pp`, `7/9` Mochi RL-vs-RL, `+0.927` all-10 Mochi), it showed `-2.39` repeat-serve drift on `v2` and **inverted sign (`rho=-0.643`) on `v4_bigbank`** (`3,200` Qs), whereas per-question z-standardized `neg_zbits` stayed monotone (`+0.929` on `v4_bigbank`, `+0.903` on `v2`) with clean null-control `z` (`-0.95`, `-0.72`). Per-question z-standardization is mandatory to cancel RL entropy-sharpening scale shifts.
-3. **Why Fix 2b (IRT discriminative selection) beats Fix 2c (naive bigger bank) per GPU-hour**: `v4_bigbank` empirically verified `1/sqrt(N)` SE scaling (`1.6x–3.4x` smaller SE across all 14 Marin pairs — median `1.95x` on held-out `big-mochi-rl` matching `sqrt(3200/827)=1.97x`, `2.4x–2.8x` on existing Mochi close RL & Snowball — with virtually zero multi-turn clustering penalty: `SE_cl = 0.00135` vs `SE_item = 0.00137`) and drove Snowball RLVR `MDD` down to **`0.30 pp`** (`z=+10.20` on `3.22 H100-hr/pair`), but expanding into easier `#155` tasks flattened the Mochi slope (`0.00205` vs `0.00661/pp`) at `3.7x` higher cost (`32.6` vs `8.9 GB200-hr/pair`). By contrast, fitting IRT slopes on prior checkpoints and shrinking to the top 50% (`413` Qs) or Fisher-weighting (`510` Qs) cut held-out `big-mochi-rl` `MDD_80%` to **`0.55–0.57 pp`** at **`6.39–6.98 GB200-hr/pair`** (`~10–12x` higher info/GB200-hr than baseline paired `C10`, **`~5,900–7,000x`** higher than December Agent-6 evals on Mochi GB200-hr; note `data/phase4_report.json` stores `gpu_hours_pair = 3.55 / 3.88` for IRT because `analyze_phase4.py` used the pooled Snowball+Mochi median timing there, whereas the table above uses Mochi's `16×GB200` `3.88 + 5.02*n/827` cost).
-4. **Why Fix 2d (on-policy RL contexts) failed — a sharp negative mechanistic finding**:
-   - Using Mochi RL's own passed training rollouts as gold choices (`v4_onpolicy_choice`) **inverted sign (`rho=-0.964`, `z=-1.10` to `-5.85` on `neg_zbits` and `-6.25` to `-7.44` on `lse_margin_byte` across held-out `big-mochi-rl`)**: as RL progresses (`step 0 -> 105 -> 150 -> 200`), KL drift away from the earlier rollout-generating policy dominates over capability gain, turning an on-policy choice bank into a KL-distance meter to the starting policy. Off-policy trajectories from a **stronger frontier teacher (`Muse-Spark-Open 816B`)** are essential so the target lies *ahead* of the RL policy, not *behind* it.
-   - Same-prompt GRPO pass-vs-fail contrasts (`v4_onpolicy_group`) cancel that KL drift (`rho=+0.857`, `3/3` SFT->RL, `5/6` `big-mochi-rl`) but suffer `6–12x` worse SNR (`MDD=10.1–19.5 pp`) because single-turn pass/fail divergence is subtle.
+2. **Why `M0` (`neg_zbits`) beats unstandardized margins (`M4`, `M2`) in robustness**: although `M4_lse_margin_k6_byte` achieved the lowest `MDD` on `v2` (`1.03–1.05 pp`, `7/9` Mochi RL-vs-RL, `+0.927` all-10 Mochi), it showed `-2.39` repeat-serve drift on `v2` and **inverted sign (`rho=-0.643`) on `v4_bigbank`** (`3,200` Qs), whereas per-question z-standardized `neg_zbits` stayed monotone (`+0.929` on `v4_bigbank`, `+0.903` on `v2`) with clean null-control `z` (`-0.95`, `-0.72`). Mechanistic hypothesis: per-question z-standardization cancels policy-level logit-scale/entropy shifts during RL that can otherwise flip unstandardized margins across banks.
+3. **Why Fix 2b (IRT discriminative selection) beats Fix 2c (naive bigger bank) per GPU-hour**: `v4_bigbank` empirically verified `1/sqrt(N)` SE scaling (`1.6x–3.4x` smaller SE across all 14 Marin pairs — median `1.95x` on held-out `big-mochi-rl` matching `sqrt(3200/827)=1.97x`, `2.4x–2.8x` on existing Mochi close RL & Snowball — with virtually zero multi-turn clustering penalty: `SE_cl = 0.00135` vs `SE_item = 0.00137`) and drove Snowball RLVR `MDD` down to **`0.30 pp`** (`z=+10.20` on measured `3.22 H100-hr/pair`), but expanding into easier `#155` tasks flattened the Mochi slope (`0.00205` vs `0.00661/pp`) at `3.7x` higher cost (measured `32.6` vs estimated `8.90 GB200-hr/pair`). By contrast, fitting IRT slopes on prior checkpoints and shrinking to the top 50% (`413` Qs) or Fisher-weighting (`510` Qs) cut held-out `big-mochi-rl` `MDD_80%` to **`0.55–0.57 pp`** at estimated **`6.39–6.98 GB200-hr/pair`** (conditional sampling-resolution estimates under a fixed OLS slope and proportional candidate-count cost scaling; **`~5,900–7,000x`** higher than December Agent-6 evals on Mochi GB200-hr; note `data/phase4_report.json` stores `gpu_hours_pair = 3.55 / 3.88` for IRT because `analyze_phase4.py` used the pooled Snowball+Mochi median timing there, whereas the table above uses Mochi's `16×GB200` `3.88 + 5.02*n/827` cost). Holdout scope note: `Mochi -> BigMochi` fits item slopes and the MDD conversion slope on the 7 existing Mochi checkpoints (which include `mochi-sft-400407`, endpoint `a` in 3 of the 6 held-out pairs); on the **3 wholly disjoint RL-vs-RL pairs** (`step105/150/200`, excluding `mochi-sft-400407`), held-out IRT `MDD_80%` is even tighter (`0.44 pp` `IRT_slope_top50`, `0.37 pp` `IRT_fisher_weighted`). For `Snowball -> Mochi`, item selection transfers cross-family zero-shot from 5 Snowball checkpoints while the MDD conversion slope uses the 7 existing Mochi checkpoints.
+4. **Why Fix 2d (on-policy RL contexts) failed — a sharp negative empirical finding**:
+   - Using Mochi RL's own passed training rollouts as gold choices (`v4_onpolicy_choice`) **inverted sign (`rho=-0.964`, `z=-1.10` to `-5.85` on `neg_zbits` and `-6.25` to `-7.44` on `lse_margin_byte` across held-out `big-mochi-rl`)**. Mechanistic hypothesis (consistent with the data, though KL distance was not directly regressed and bank domain mixes differ): as RL moves away from the earlier rollout-generating policy (`step 0 -> 105 -> 150 -> 200`), divergence from the source policy outweighs capability gains, whereas an off-policy stronger teacher (`Muse-Spark-Open 816B`) keeps gold actions ahead of the evolving RL policy.
+   - Same-prompt GRPO pass-vs-fail contrasts (`v4_onpolicy_group`, 549 Qs) restored positive ranking (`rho=+0.857`, `3/3` SFT->RL, `5/6` `big-mochi-rl`, consistent with same-prompt conditioning cancelling policy-drift offset) but suffered `6–12x` worse SNR (`MDD=10.1–19.5 pp`).
 
 ## Final decision
 
@@ -622,10 +626,11 @@ Key Phase 4 findings:
      - **Does paired `C10` beat the December Agent-6 eval suite per GPU-hour?** **YES by ~595x–648x in sampling Fisher information per GB200-hour** (and **`~5,900–7,000x` with held-out IRT `top50`/`fisher` weighting** on Mochi GB200-hr!). Always score **paired on shared items** (collapses SE `15–25x` on close RL pairs / `12–25x` on held-out for zero cost, bringing `C10` `MDD_80%` to `1.38–1.58 pp` vs eval's `4.30–4.71 pp` at `8.90` vs `596.2 GB200-hr/pair`) using **z-standardized `neg_zbits`** (unstandardized margins risk sign inversion) and **IRT top-50% / Fisher item selection** (`MDD_80% = 0.55–0.57 pp` zero-shot on held-out `big-mochi-rl` at `6.39–6.98 GB200-hr/pair`, clean repeat null `z = -0.21` to `+0.50`).
      - **Hard operational boundary (what `C10` CANNOT replace)**: paired `C10` + IRT is an ultra-cheap **fast RL screening / hill-climbing signal** for early/mid RL steps, **NOT a standalone early-stopping gate for late-RL over-optimization**. On `big-mochi-rl-step150 -> step200` (`-2.80 pp` live Agent-6 regression), EVERY single-step teacher-forced logprob proxy (`v2 C10`, `M4`, `IRT`, `v4_bigbank`, `v4_onpolicy_group`) kept rising (`z=+1.7` to `+6.1`). Pair fast IRT-weighted `C10` screening (~7 GB200-hr/pair) with periodic live Agent-6 checkpoints to catch late-RL multi-turn regressions.
 - Rejected alternatives and why:
-  - **Variant A (whole-trace assistant BPB)**, **Variant B (decisive-token BPB)**, **Paloma**, and **Uncheatable** *for post-training*: invert within Snowball (`-0.60` to `-1.00`) and Mochi (`-0.71` to `-0.93`) and degrade on `13/13` base->post transitions.
-  - **Variant D (failure-minus-success gap)**, **discrete pick-accuracy (`M7_acc_k6`, `3x` noisier)**, **unstandardized margins (`M1`, `M2`, `M4`, `M5`, `M8` — invert under RL entropy shift)**, **generic XML wrapping across heterogeneous families (`diag5 -0.500`)**, **256-token short-think (`+0.800 -> +0.500`)**, **direction-blind `Magnitude_top25` selection (`degrades MDD`)**, **naive bank expansion without item discrimination filtering (`3.7x` cost, flatter Mochi slope)**, and **on-policy RL choice banks (`v4_onpolicy_choice`, `rho=-0.964` due to KL drift from the rollout-generating policy; `v4_onpolicy_group`, `6–12x` weaker SNR)**.
+  - **Variant A (whole-trace assistant BPB)** and **Variant B (decisive-token BPB)** *for post-training*: invert within Snowball (`-0.60`) and Mochi (`-0.86` to `-0.93`) in Phase 1 (not tested on Phase 3's 13 base→post pairs).
+  - **Paloma** and **Uncheatable** *for post-training*: invert within Snowball (`-1.00`) and Mochi (`-0.71` to `-0.86`) and degrade on **13/13** Phase 3 base→post transitions.
+  - **Variant D (failure-minus-success gap)**, **discrete pick-accuracy (`M7_acc_k6`, `3x` noisier)**, **unstandardized margins (`M1`, `M2`, `M4`, `M5`, `M8` — invert across Phase 4 RL sweeps)**, **generic XML wrapping across heterogeneous families (`diag5 -0.500`)**, **256-token short-think (`+0.800 -> +0.500`)**, **direction-blind `Magnitude_top25` selection (`degrades MDD`)**, **naive bank expansion without item discrimination filtering (`3.7x` cost, flatter Mochi slope)**, and **on-policy RL choice banks (`v4_onpolicy_choice`, `rho=-0.964`; `v4_onpolicy_group`, `6–12x` weaker SNR)**.
   - **`base_C10_plain` as a standalone pre->post replacement for `base_Uncheatable`**: `-0.110` partial given `base_Uncheatable`.
-- Marin contribution PRs: **None yet.** All Phase 1–4 code, manifests, tests (16/16 passing), and sealed reports are archived on `codex/193-agentic-macro-bpb`. Recommended core promotion path: (1) Uncheatable-eval BPB for pre-training/base scaling laws, (2) paired `C10_plain` (cross-family) + paired native-template no-think `C10` with IRT top-50% / Fisher item weighting (~400–500 high-discrimination `mid+late` `K=6` hard questions from >=2 frontier reference policies, ~6–7 GB200-hr/pair) for fast post-training & RL screening, paired with periodic live Agent-6 evals to catch late-RL over-optimization.
+- Marin contribution PRs: **None yet.** All Phase 1–4 code, manifests, tests (17/17 passing), and sealed reports are archived on `codex/193-agentic-macro-bpb`. Recommended core promotion path: (1) Uncheatable-eval BPB for pre-training/base scaling laws, (2) paired `C10_plain` (cross-family) + paired native-template no-think `C10` with IRT top-50% / Fisher item weighting (~400–500 high-discrimination `mid+late` `K=6` hard questions from >=2 frontier reference policies, ~6–7 GB200-hr/pair) for fast post-training & RL screening, paired with periodic live Agent-6 evals to catch late-RL over-optimization.
 - Reproduction instructions:
   - Phase 2 choice bank & scoring: `build_phase2_choices.py`, `score_phase2_choices.py`, `score_phase2_native_diag.py`
   - Phase 3 Paloma + Uncheatable + `C10_plain`: `build_phase3_perplexity_corpus.py`, `score_phase3_all.py`, `analyze_phase3.py`
@@ -634,7 +639,7 @@ Key Phase 4 findings:
     - Phase 4 banks (in-region CPU): `build_phase4_bigbank.py` (`cw-rno2a`), `build_phase4_onpolicy.py` (`cw-us-east-08a`)
     - Phase 4 GPU scoring & fleet launcher: `launch_phase4_fleet.py` -> `score_phase4_banks.py`
     - Phase 4 synthesis (in-region CPU): `python logbooks/193-agentic-macro-bpb/scripts/analyze_phase4.py --emit-b64-gz`
-  - Focused unit tests (local, 16/16 passing): `uv run pytest -o addopts="" logbooks/193-agentic-macro-bpb/scripts/test_*.py`
+  - Focused unit tests (local, 17/17 passing): `uv run pytest -o addopts="" logbooks/193-agentic-macro-bpb/scripts/test_*.py`
 - Remaining uncertainty: all Phase 1–4 deliverables are sealed. Two optional follow-on experiments if core promotion proceeds: (1) testing `base_C10_plain` vs `base_Uncheatable` on a controlled Marin base-model scaling ladder with a fixed SFT recipe, and (2) adding a lightweight live-rollout loop/termination canary alongside IRT-weighted paired `C10` to detect late-RL over-optimization (`step150 -> step200`) before paying for a full 596 GB200-hr Agent-6 eval.
 
 ## Reproduce
@@ -652,11 +657,15 @@ This section gives every commit, script, Iris command, model revision/path, bank
   - **BPB**: bits per UTF-8 byte (`(sum_nll_nats / sum_utf8_bytes) * log2(e)`, lower is better).
   - **Agent-6 (`agent_6_mean`)**: equal-weight macro mean (%) across Marin's 6 December agentic benchmarks (`tb2` = Terminal-Bench 2, `ds-1000`, `ot-tblite`, `swebench-multilingual`, `swebench-pro-hard`, `swebench-science`) under eval policy `marin-2026-12-10`.
   - **All-23 (`all_23_mean`)**: equal-weight macro mean (%) across all 23 benchmarks in `marin-2026-12-10`.
-  - **Oct-8 (`oct_agent_8_mean`)**: equal-weight macro mean (%) across the 8 agentic benchmarks in October's `marin-2026-10` eval suite.
+  - **Oct-8 (`oct_agent_8_mean`)**: equal-weight macro mean (%) across the 8 agentic benchmarks in October's `marin-2026-10` eval suite: `swebench-verified`, `tb2-recovery`, `ot-tblite-recovery`, `ds-1000-local`, `bfclparity-pi`, `bixbench-pi`, `tau3-pi`, `SOTOPIA-hard`.
+  - **`SWE+DS` (`swe_ds_mean`)**: equal-weight mean `0.5 * (swebench-multilingual + ds-1000)` used for the 9 Snowball merge variants that only had those two agentic benchmarks evaluated.
+  - **`#155 AgMic / ChatMac`**: Hublot `#155` teacher pass rates — `agentic_micro` (micro-averaged pass rate across all `#155` agentic seed tasks) and `chat_macro` (macro-averaged pass rate across `#155` non-agentic chat suites).
+  - **`iSNR` (item SNR)**: `std(model_scores, ddof=1) / mean(item_bootstrap_sd_per_model)` across models on a panel (`500`–`2,000` stratified item bootstrap resamples).
+  - **`sSNR` (serving SNR) & `repDiff`**: `repDiff = |score(snowball-v0.2) - score(snowball-v0.2-repeat)|` from a single repeat-serve pair, and `sSNR = std(model_scores, ddof=1) / repDiff` (single-pair sensitivity indicator, not a multi-run standard deviation).
   - **`zbits_norm` (`C10`)**: per-question z-standardized softmax cross-entropy loss in bits on byte-normalized candidate log-likelihoods (`ll_j / utf8_bytes_j`, lower is better; in Phase 4 paired tables `M0_c10_zbits = -zbits_norm` is sign-aligned so higher = better).
-  - **`MDD_80%`**: minimum detectable RL-step delta at 80% power (`alpha=0.05` two-sided), `2.80158 * SE_paired / |slope_per_pp|` in Agent-6 percentage points (`pp`).
+  - **`MDD_80%`**: conditional minimum detectable RL-step delta at 80% power (`alpha=0.05` two-sided), `2.80158 * SE_paired / |slope_per_pp|` in Agent-6 percentage points (`pp`), treating the fitted OLS calibration slope `slope_per_pp` as fixed (sampling-resolution estimate; does not propagate slope uncertainty or systematic proxy bias).
   - **VR**: variance reduction ratio `SE_unpaired / SE_paired`.
-  - **IRT**: Item Response Theory discrimination slope `a_i = Cov(m_i, Ag6) / Var(Ag6)` fit strictly on disjoint training checkpoints.
+  - **IRT**: Item Response Theory discrimination slope `a_i = Cov(m_i, Ag6) / Var(Ag6)` fit on prior checkpoints (`Snowball -> Mochi` uses 5 Snowball checkpoints for item selection and 7 existing Mochi checkpoints for the MDD conversion slope; `Mochi -> BigMochi` fits both on the 7 existing Mochi checkpoints, which include `mochi-sft-400407` in 3/6 held-out pairs; wholly disjoint 3-pair RL-vs-RL `MDD_80%` is `0.44 pp` top-50% / `0.37 pp` Fisher).
   - **LOO**: leave-one-out / leave-pair-out cross-validation across RL checkpoints.
 
 ### Shared Serving, Scoring, and Canonical Variant Definitions
@@ -673,9 +682,27 @@ This section gives every commit, script, Iris command, model revision/path, bank
   - **`C10_midlate_k6_hard_zbits`** (SHA-256 `7c6e7d5661b332c07bbc18d081bac887ced34813727a7f0902634a57dd63a427`): 5 real-env domains (`swe_repair`, `terminal`, `browsing_search`, `math_code`, `long_context_retrieval`), decisive actions only, `turn_third in {"mid", "late"}` (`827` Qs), `K=6` `hard_only` (`near_miss -> same_trace -> hard_domain -> easy_domain`), per-question `zbits_norm` on `ll_j / utf8_bytes_j`, equal-weight macro mean across the 5 domains. Marin checkpoints use pre-tokenized `MARIN_CHAT_TEMPLATE` (`nothink`); Milestone 4 native diagnostics use each model's native tool-call template (`nothink`).
   - **`C10_plain_midlate_k6_hard_zbits`** (SHA-256 `10b344dcd361c0602d9df9410c8941d9fbc4a6a4daa53742755426ae134667c5`): identical 827 questions, `K=6` `hard_only` pool, and `zbits_norm` formula as `C10`, rendered with template-free plain text (`System:` / `User:` / `Assistant:` / `Observation:` / `Action: name(args)`), raw `/v1/completions` prompt logprobs (`add_special_tokens=True` with explicit `bos_token` prepend when declared in `tokenizer_config.json`), `max_prefix_tokens=14336`.
   - **Phase 4 Fix 2b IRT (`IRT_slope_top50`, `IRT_fisher_weighted`)** (spec SHA-256 `da6a9f7b7003a4f3fac7d9df8719d7095a812a945eef8631c3f0e8c903974be9`): fit `a_i = Cov(m_i, Ag6) / Var(Ag6)` and residual variance `r_i` strictly on disjoint training checkpoints (`Snowball -> Mochi` or `7 existing Mochi -> held-out big-mochi-rl`); `IRT_slope_top50` retains the top 50% positive-slope items per domain (`n=413`), `IRT_fisher_weighted` weights each item by `max(0, a_i) / (r_i + median(r))` normalized within each domain (`n=510`).
-- **Eval ground-truth sources:**
-  - **December policy (`marin-2026-12-10`)**: `s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-*` (`90/90` exact `record.json` directories for all 15 Phase 4 checkpoints pinned in `data/phase4_december_eval_paired.json`; Marin 20-checkpoint scores pinned in `data/december_scores.json`, SHA-256 `8cc05910a23c6ed53af9d043e608d495ab88af344e1c6e1779909416b3613c4f`; external scores pinned in `data/phase2_outside_models.json`, SHA-256 `8a82d666482e9128d10359b39cabb78c633c91e039471cab61cea9ac3a2db979`).
+- **Eval ground-truth sources & Phase 1–3 vs Phase 4 reconciliation:**
+  - **December policy (`marin-2026-12-10`)**: `s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-*` (`90/90` exact `record.json` directories for all 15 Phase 4 checkpoints pinned in `data/phase4_december_eval_paired.json`; Marin 20-checkpoint campaign scores pinned in `data/december_scores.json`, SHA-256 `8cc05910a23c6ed53af9d043e608d495ab88af344e1c6e1779909416b3613c4f`; external scores pinned in `data/phase2_outside_models.json`, SHA-256 `8a82d666482e9128d10359b39cabb78c633c91e039471cab61cea9ac3a2db979`).
   - **October policy (`marin-2026-10`) & `#155` Hublot teacher pass rates**: pinned in `data/phase2_outside_models.json` (`scripts/hublot_teacher_rates.py`).
+  - **Ground-truth score provenance & discrepancy reconciliation (`december_scores.json` vs `phase4_december_eval_paired.json`):**
+    1. *Single-archive vs campaign-average sampling (`0.00–0.88 pp` deltas on Mochi & `snowball-v0.1`)*: `data/december_scores.json` (used in Phases 1–3) compiles multi-repeat campaign leaderboard scores (Snowball v0.2 card, `marin-logbooks#191`, `#181`), whereas `data/phase4_december_eval_paired.json` (used in Phase 4) extracts per-task trial means from **one** pinned `policy-marin-2026-12-10-*` FineStore archive per `(checkpoint, benchmark)` so exact `source_row`-paired bootstrap SEs can be computed across identical task sets.
+    2. *Explicit correction for `snowball-1005-sft` (`14.65%` vs `22.6741%`)*: the checkpoint scored in Phases 1–4 (`inputs/1005`, `open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.10.05@ac60d9401820`) has authoritative December Agent-6 score **`14.65%`** (`data/december_scores.json`: TB2 `10.86%`, DS-1000 `38.0%`, OT-TBLite `24.05%`, SWE-ml `15.0%`, SWE-pro-hard `0.0%`, SWE-science `0.0%`). In Phase 4, `extract_december_eval_paired.py` (`CHECKPOINT_EVAL_TOKENS["snowball-1005-sft"]`) matched the later packed-EOT archive `policy-marin-2026-12-10-snowball-67b-a2b-packed-1005-eot-262k-*` (`Agent-6 = 22.6741%`). **Impact:** `snowball-1005-sft` does NOT appear in any Mochi group, `big-mochi-rl`, `Mochi -> BigMochi` IRT, `v4_bigbank`, `v4_onpolicy_*`, or `snowball-arm-a -> v0.2` (zero effect on all headline Phase 4 Mochi/RL results); it only affects Phase 4's `snowball_adjacent` `0921->1005` / `1005->v0.1` pairs, `slope_snowball (n=5)`, and the `Snowball -> Mochi` IRT fit (`n=5`). Substituting `phase4_december_eval_paired.json` Agent-6 scores across Marin full-23 (`n=12`) leaves `C10` at `+0.9021` (vs `+0.9301`), Mochi at `+0.8214` (vs `+0.8571`), and Snowball at `+0.7000` (vs `+1.0000` on `december_scores.json`).
+
+    | Checkpoint | Phases 1–3 (`december_scores.json`) | Phase 4 Single-Archive (`phase4_december_eval_paired.json`) | Delta (`pp`) | Reason |
+    | --- | ---: | ---: | ---: | --- |
+    | `snowball-0921-sft` | `7.05` | `7.0505` | `+0.00` | Exact match |
+    | `snowball-1005-sft` | **`14.65`** *(authoritative for `inputs/1005`)* | `22.6741` *(later `packed-1005-eot` archive)* | `+8.02` | Different archive token in `extract_december_eval_paired.py` |
+    | `snowball-v0.1` | `17.54` | `17.8318` | `+0.29` | Single FineStore archive vs campaign card |
+    | `snowball-arm-a` | `21.93` | `21.9294` | `-0.00` | Exact match |
+    | `snowball-v0.2` | `22.98` | `22.9580` | `-0.02` | Rounding |
+    | `mochi-sft-400407` | `28.17` | `28.0666` | `-0.10` | Single archive (`swebench-pro-hard` 11.76 vs 21.6, `swebench-ml` 28 vs 23) |
+    | `mochi-launch28` | `29.67` | `29.3384` | `-0.33` | Single archive vs campaign card |
+    | `mochi-105-treatment` | `29.53` | `30.3043` | `+0.77` | Single archive vs campaign card |
+    | `mochi-115-treatment` | `30.77` | `31.6488` | `+0.88` | Single archive vs campaign card |
+    | `mochi-105-control` | `31.62` | `32.4669` | `+0.85` | Single archive vs campaign card |
+    | `mochi-launch27` | `33.57` | `33.5538` | `-0.02` | Exact match |
+    | `mochi-sft2-404731` | `37.95` | `38.0775` | `+0.13` | Single archive vs campaign card |
 - **Decontamination & deduplication rule (shared across Phases 1, 2, 4c, 4d):** exact 13-gram word-shingle scan (`experiments/sft_new_mix/scan_sft_stores.py:read_index`) against Marin's official 45-eval `marin-2026-12-10` index `s3://marin-us-east-02a/marin/analysis/contam_report/sft_1005_update_2026_12_08/index.npz` (digest `47845b3fa42b12fbf25b41a565bd1af2`), deduplicated by unique `pool_task_key` / `task_id` before split assignment or question sampling.
 
 ### Phase 1 — Six-Domain Four-Variant Pilot (`20` Marin Checkpoints + Repeat Control)
@@ -686,8 +713,15 @@ This section gives every commit, script, Iris command, model revision/path, bank
   # 1. Build v1 dataset (cw-rno2a CPU)
   uv run iris --cluster=marin job run --job-name amb193-v1-build --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 32g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_dataset.py
 
-  # 2. Score one checkpoint (all 20 Marin checkpoints + snowball-v0.2-repeat; cw-rno2a for Snowball, cw-us-east-08a for Mochi)
-  uv run iris --cluster=marin job run --job-name amb193-v1-score-<ckpt> --target-cluster <cluster>     --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/score_checkpoint.py       --checkpoint-id <ckpt> --target-cluster <cluster> --priority interactive       --dataset-root s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v1       --output-path s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v1/scores/<ckpt>.json
+  # 2. Score one checkpoint (all 20 Marin checkpoints + snowball-v0.2-repeat; score_checkpoint.py reads cluster from december_scores.json)
+  uv run iris --cluster=marin job run --job-name amb193-v1-score-<ckpt> --target-cluster <cluster> \
+    --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g \
+    --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 \
+    --secret-behavior isolate --secret-ref secret/tasks/users/me/hf -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/score_checkpoint.py \
+      --checkpoint-id <ckpt> --priority interactive \
+      --dataset-root s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v1 \
+      --output-path s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v1/scores/<ckpt>.json
 
   # 3. Regenerate analysis_report.json (10,000 model bootstrap resamples, seed=20261228)
   uv run iris --cluster=marin job run --job-name amb193-v1-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_results.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1/analysis_report.json
@@ -707,12 +741,39 @@ This section gives every commit, script, Iris command, model revision/path, bank
   uv run iris --cluster=marin job run --job-name amb193-v2-step1-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase2_variants.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step1_report.json
 
   # 3. Step 2: Score all 34 external models (827 mid+late 5-domain Qs) & regenerate phase2_step2_report.json
-  uv run iris --cluster=marin job run --job-name amb193-v2-ext-<model_id> --target-cluster <cluster>     --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/score_phase2_choices.py       --model-yaml <yaml_path> --model-name <model_id> --target-cluster <cluster> --priority interactive       --dataset-root s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2       --output-path s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2/scores_step2/<model_id>.json       --domains swe_repair terminal browsing_search math_code long_context_retrieval --decisive-only --turn-thirds mid late
-  uv run iris --cluster=marin job run --job-name amb193-v2-step2-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase2_outside.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step2_report.json
+  #    Conditional per-model overrides (see data/phase2_outside_models.json & configs/):
+  #    - Mistral 5 (`t155-mistral-5-flash-preview`): add `--vllm-release-path logbooks/193-agentic-macro-bpb/configs/vllm_releases/mistral5-0df539f37.json`
+  #    - Models requiring custom vLLM env vars: pass `--vllm-env KEY=VALUE`; plain-text fallback: `--plain-transcript`
+  uv run iris --cluster=marin job run --job-name amb193-v2-ext-<model_id> --target-cluster <cluster> \
+    --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g \
+    --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 \
+    --secret-behavior isolate --secret-ref secret/tasks/users/me/hf -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/score_phase2_choices.py \
+      --model-yaml <yaml_path> --model-name <model_id> --target-cluster <cluster> --priority interactive \
+      --dataset-root s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2 \
+      --output-path s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2/scores_step2/<model_id>.json \
+      --domains swe_repair terminal browsing_search math_code long_context_retrieval --decisive-only --turn-thirds mid late
+  uv run iris --cluster=marin job run --job-name amb193-v2-step2-analyze --target-cluster cw-rno2a \
+    --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g \
+    --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase2_outside.py \
+      --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step2_report.json
 
   # 4. Milestone 4: Native tool-call & 256-tok short-think diagnostic on 5 October models & regenerate milestone4_report.json (10,000 model / 2,000 item bootstrap, seed=20261228)
-  uv run iris --cluster=marin job run --job-name amb193-m4-diag-<model_id> --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/score_phase2_native_diag.py       --model-yaml <yaml_path> --model-name <model_id> --target-cluster cw-rno2a --priority interactive       --dataset-root s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2       --output-path s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_m4_diag/<model_id>.json       --short-think-max-tokens 256
-  uv run iris --cluster=marin job run --job-name amb193-m4-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_milestone4.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/milestone4_report.json
+  uv run iris --cluster=marin job run --job-name amb193-m4-diag-<model_id> --target-cluster cw-rno2a \
+    --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g \
+    --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 \
+    --secret-behavior isolate --secret-ref secret/tasks/users/me/hf -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/score_phase2_native_diag.py \
+      --model-yaml <yaml_path> --model-name <model_id> --target-cluster cw-rno2a --priority interactive \
+      --dataset-root s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2 \
+      --output-path s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_m4_diag/<model_id>.json \
+      --think-budget 256
+  uv run iris --cluster=marin job run --job-name amb193-m4-analyze --target-cluster cw-rno2a \
+    --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g \
+    --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_milestone4.py \
+      --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/milestone4_report.json
   ```
 - **Report artifacts**: `data/phase2_step1_report.json` (`s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step1_report.json`), `data/phase2_step2_report.json` (`s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step2_report.json`), `data/milestone4_report.json` (`s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/milestone4_report.json`).
 
@@ -739,31 +800,53 @@ This section gives every commit, script, Iris command, model revision/path, bank
   - `v4_onpolicy_choice` & `v4_onpolicy_group`: `scripts/build_phase4_onpolicy.py` (seed `20261229`, built from 3 Mochi RL `exports/run-records` FineStore archives in `data/phase4_preregistration.json`, `phase == "train"`, `outcome.status == "graded"`, 13-gram decontaminated, `dropped_contam = 2`: `1,000` `K=6` hard on-policy choice Qs + `549` same-prompt GRPO pass-vs-fail continuation contrasts). Manifests: `data/phase4_onpolicy_choice_manifest.json` (SHA-256 `96b067a1d6f8252f0bde6ca4a2244cbfc0f45dc8b43cf05e35d8a7a2cc92ddb3`, `s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_choice/manifest.json`, [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv4%2Fonpolicy_choice%2Fmanifest.json)) and `data/phase4_onpolicy_group_manifest.json` (SHA-256 `2215980d43a7dd7de5de2dc0aa6e67046c4821779ef2a4bfc00ad3bc9a52f0f4`, `s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_group/manifest.json`, [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv4%2Fonpolicy_group%2Fmanifest.json)), both mirrored to `marin-rno2a` (`3/3` shards verified).
 - **Commands (Iris):**
   ```bash
-  # 1. Extract exact paired marin-2026-12-10 Agent-6 task rewards (source_row key, 10,000 bootstrap, seed=20261229)
-  uv run iris --cluster=marin job run --job-name amb193-p4-extract-dec-evals-v2 --target-cluster cw-us-east-08a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/extract_december_eval_paired.py       --out-s3 s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json --emit-b64-gz
+  # 1a. Extract exact paired marin-2026-12-10 Agent-6 task rewards (source_row key, 10,000 bootstrap, seed=20261229)
+  uv run iris --cluster=marin job run --job-name amb193-p4-extract-dec-evals-v2 --target-cluster cw-us-east-08a \
+    --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g \
+    --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/extract_december_eval_paired.py \
+      --out-s3 s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json --emit-b64-gz
+
+  # 1b. Enrich extracted JSON with Finelog marin-cw GPU-hour wall-clock intervals (produces unique_inference_jobs, ag6_eval_union_seconds, total_agent6_gpu_hours)
+  uv run python logbooks/193-agentic-macro-bpb/scripts/enrich_december_eval_finelog.py \
+    --input /tmp/raw_december_eval_paired.json \
+    --output logbooks/193-agentic-macro-bpb/data/phase4_december_eval_paired.json
 
   # 2. Build v4_bigbank (cw-rno2a CPU) & v4_onpolicy banks (cw-us-east-08a CPU)
-  uv run iris --cluster=marin job run --job-name amb193-p4-build-bigbank --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 32g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase4_bigbank.py
-  uv run iris --cluster=marin job run --job-name amb193-p4-build-onpolicy-v3 --target-cluster cw-us-east-08a     --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 64g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase4_onpolicy.py
+  uv run iris --cluster=marin job run --job-name amb193-p4-build-bigbank --target-cluster cw-rno2a \
+    --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 32g \
+    --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193 \
+    --secret-behavior isolate --secret-ref secret/tasks/users/me/hf -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase4_bigbank.py
+  uv run iris --cluster=marin job run --job-name amb193-p4-build-onpolicy-v3 --target-cluster cw-us-east-08a \
+    --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 64g \
+    --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193 \
+    --secret-behavior isolate --secret-ref secret/tasks/users/me/hf -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase4_onpolicy.py
 
   # 3. Launch 11 Phase 4 GPU scoring jobs (submits Iris jobs running score_phase4_banks.py at INTERACTIVE priority, cpu=2, mem=8g, disk=16g; 7 Mochi on cw-us-east-08a, 4 Snowball on cw-rno2a)
   uv run python logbooks/193-agentic-macro-bpb/scripts/launch_phase4_fleet.py --concurrency 16
 
-  # 4. Regenerate phase4_report.json (10,000 paired bootstrap resamples, seed=20261229)
-  uv run iris --cluster=marin job run --job-name amb193-p4-analyze-final-v2 --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase4.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/phase4_report.json --emit-b64-gz
+  # 4. Regenerate phase4_report.json (10,000 paired bootstrap resamples, seed=20261229; pass --dec-eval-paired <path_or_s3> to override the committed data/phase4_december_eval_paired.json)
+  uv run iris --cluster=marin job run --job-name amb193-p4-analyze-final-v2 --target-cluster cw-rno2a \
+    --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g \
+    --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 -- \
+    uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase4.py \
+      --dec-eval-paired logbooks/193-agentic-macro-bpb/data/phase4_december_eval_paired.json \
+      --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/phase4_report.json --emit-b64-gz
   ```
-- **GPU-hour accounting source (Finelog `marin-cw` SQL):**
-  Every December Agent-6 eval inference & eval job wall-clock duration (`144/145` jobs matched across the 15 Phase 4 checkpoints) was queried directly from Finelog `marin-cw` (`iris.controller_db__jobs`), deduplicated by shared inference job ID per checkpoint, and combined with each benchmark's `hardware` GPU count (`4x H100` for Snowball, `16x GB200` for Mochi), taking the union of the 6 Agent-6 eval job intervals inside each shared inference server:
-  ```sql
-  SELECT job_id, "cluster", state,
-         min(started_at) AS started_at,
-         max(finished_at) AS finished_at,
-         max(num_tasks) AS num_tasks
-  FROM "iris.controller_db__jobs"
-  WHERE job_id IN (<inference_and_eval_job_ids_from_record_json>)
-  GROUP BY job_id, "cluster", state
-  ```
-  Proxy scoring GPU-hours are measured directly inside `score_phase2_choices.py` / `score_phase4_banks.py` (`startup_seconds` + `scoring_seconds` multiplied by `total_gpus / 3600`).
+- **GPU-hour accounting source (Finelog `marin-cw` SQL, measured vs estimated costs):**
+  - **Measured December Agent-6 eval cost (`596.2 GB200-hr/pair` Mochi, `159.3 H100-hr/pair` Snowball):** `scripts/enrich_december_eval_finelog.py` queries Finelog `marin-cw` (`iris.controller_db__jobs`), matching `144/145` unique inference & eval jobs across the 15 Phase 4 checkpoints, deduplicates shared inference servers per checkpoint, and takes the interval union of the 6 Agent-6 eval jobs inside each shared server window. The single unmatched record (`mochi-sft-400407` `tb2` eval job `/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-.../curated-eval-bf0e1000`) had a matched parent inference server (`52,535.5s` = `233.49 GB200-hr`), so that server's full wall span is retained as a conservative upper bound.
+    ```sql
+    SELECT job_id, "cluster", state,
+           min(started_at) AS started_at,
+           max(finished_at) AS finished_at,
+           max(num_tasks) AS num_tasks
+    FROM "iris.controller_db__jobs"
+    WHERE job_id IN (<inference_and_eval_job_ids_from_record_json>)
+    GROUP BY job_id, "cluster", state
+    ```
+  - **Measured vs estimated proxy costs:** full-bank Phase 4 timings (`v4_bigbank` `32.60`, `v4_onpolicy_choice` `10.47`, `v4_onpolicy_group` `4.84 GB200-hr/pair`) and Phase 3 standalone `C10_plain` (`6.18 GB200-hr/ckpt` end-to-end incl. perplexity) are **directly measured** inside `score_phase4_banks.py` / `score_phase3_all.py`. By contrast, Phase 4's `8.90 GB200-hr/pair` (`C10` 827 Qs × 6 choices) and `6.39–6.98 GB200-hr/pair` (IRT 413 / 510 Qs) are **proportional estimates** from the measured full-`v2` runs (`2 × (measured vLLM startup + full-bank scoring × subset_choices / total_scored_choices)`), assuming linear scaling in candidate count and fixed startup; prefix-length variation across selected items could shift actual standalone IRT runtimes slightly.
 
 ### Artifact Verification & Unit Tests
 
@@ -771,7 +854,7 @@ This section gives every commit, script, Iris command, model revision/path, bank
   ```bash
   uv run iris --cluster=marin job run --job-name amb193-verify-all-artifacts --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 8g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/verify_artifacts.py
   ```
-- **Local focused unit tests (`16/16` passing):**
+- **Local focused unit tests (`17/17` passing):**
   ```bash
   uv run pytest -o addopts="" logbooks/193-agentic-macro-bpb/scripts/test_*.py
   ```
@@ -858,6 +941,6 @@ This section gives every commit, script, Iris command, model revision/path, bank
 
 ## Known limits
 
-- **Private internal storage and unreleased weights:** All built trace/choice parquets (`s3://marin-rno2a/...`, `s3://marin-us-east-08a/...`, `s3://marin-us-east-02a/...`), Filer links (`https://filer.marina.oa.dev/...`), Finelog telemetry (`marin-cw`), December/October FineStore eval archives, `#155` Hublot rollouts, and unreleased internal Marin checkpoints (Mochi SFT/RL, `big-mochi-rl-step105/150/200`, internal Snowball SFT/merge checkpoints) require Marin internal CoreWeave / Marina access and cannot be downloaded publicly by policy. Every public Hugging Face model is pinned by exact `repo@commit`, and all scripts, bank manifests (counts & SHA-256 digests), pre-registrations, unit tests, and sealed aggregate report JSONs are committed publicly in `marin-community/marin-logbooks`.
+- **Private internal storage and unreleased weights:** All built trace/choice parquets (`s3://marin-rno2a/...`, `s3://marin-us-east-08a/...`, `s3://marin-us-east-02a/...`), Filer links (`https://filer.marina.oa.dev/...`), Finelog telemetry (`marin-cw`), December/October FineStore eval archives, `#155` Hublot rollouts, and unreleased internal Marin checkpoints (Mochi SFT/RL, `big-mochi-rl-step105/150/200`, internal Snowball SFT/merge checkpoints) require Marin internal CoreWeave / Marina access and cannot be downloaded publicly by policy. Every public Hugging Face model is pinned by exact `repo@commit`, and all scripts, bank manifests (counts & SHA-256 digests), pre-registrations, unit tests, and sealed aggregate report JSONs are committed publicly in `marin-community/marin-logbooks` (`data/milestone4_report.json` has been sanitized to strip `sample_tail_*` template-probe text excerpts while preserving all capability flags and aggregate measurements; earlier commits on the research branch prior to this sanitization remain in git history pending maintainer policy on history rewrite).
 - **Single-step teacher-forced proxy boundary (late-RL over-optimization):** Single-step log-probability choice proxies (`C10`, `M4`, `IRT`, `v4_bigbank`, `v4_onpolicy_group`) do not detect live multi-turn rollout regressions in late RL (`big-mochi-rl-step150 -> step200` drops `-2.80 pp` on Agent-6 while all single-step proxies keep rising at `z = +1.7` to `+6.1`), so they must be paired with periodic live Agent-6 evals.
 - **Open follow-on items:** (1) **hinted scaling laws** (whether hinting or multi-step scaffolding changes base-to-post scaling curves), (2) **fixed-SFT base ladder** (testing `base_C10_plain` vs `base_Uncheatable` under a fixed SFT/RL recipe to remove Phase 3's cross-lab post-training confound), and (3) **LOO / late-RL over-optimization regression** (leave-one-run-out generalization and lightweight live-rollout termination/loop canaries to catch `step150 -> step200`-style regressions).

@@ -114,3 +114,37 @@ def test_irt_selectors_rank_informative_items_first():
     vals = [macro_score_from_items(ckpt_items[c], sels["IRT_fisher_weighted"]) for c in ("c0", "c1", "c2", "c3", "c4")]
     assert vals == sorted(vals)
     assert vals[-1] > vals[0]
+
+
+def test_finelog_enrichment_interval_union_and_missing_eval_fallback():
+    from enrich_december_eval_finelog import _interval_union_seconds, enrich_paired_eval_doc
+
+    assert _interval_union_seconds([(0.0, 100.0), (50.0, 150.0), (200.0, 260.0)]) == 210.0
+
+    doc = {
+        "checkpoints": {
+            "ckpt_full": {
+                "benchmarks": {
+                    "b1": {"jobs": {"inference": "inf1", "eval": "ev1"}, "cost": {"total_gpus": 16}},
+                    "b2": {"jobs": {"inference": "inf1", "eval": "ev2"}, "cost": {"total_gpus": 16}},
+                }
+            },
+            "ckpt_missing_eval": {
+                "benchmarks": {
+                    "b1": {"jobs": {"inference": "inf2", "eval": "ev_missing"}, "cost": {"total_gpus": 16}},
+                }
+            },
+        }
+    }
+    finelog = {
+        "inf1": {"job_id": "inf1", "cluster": "cw-us-east-08a", "state": "SUCCEEDED", "t0": 0.0, "t1": 3600.0, "wall_seconds": 3600.0},
+        "ev1": {"job_id": "ev1", "cluster": "cw-us-east-08a", "state": "SUCCEEDED", "t0": 100.0, "t1": 1000.0, "wall_seconds": 900.0},
+        "ev2": {"job_id": "ev2", "cluster": "cw-us-east-08a", "state": "SUCCEEDED", "t0": 500.0, "t1": 1900.0, "wall_seconds": 1400.0},
+        "inf2": {"job_id": "inf2", "cluster": "cw-us-east-08a", "state": "SUCCEEDED", "t0": 0.0, "t1": 1800.0, "wall_seconds": 1800.0},
+    }
+    out = enrich_paired_eval_doc(doc, finelog)
+    # Union of [100, 1000] and [500, 1900] = 1800s -> 1800 * 16 / 3600 = 8.0 GB200-hr
+    assert out["checkpoints"]["ckpt_full"]["total_agent6_gpu_hours"] == 8.0
+    assert out["checkpoints"]["ckpt_full"]["total_inference_job_gpu_hours"] == 16.0
+    # Missing eval job falls back conservatively to full inference server wall span (1800s = 8.0 GB200-hr)
+    assert out["checkpoints"]["ckpt_missing_eval"]["total_agent6_gpu_hours"] == 8.0

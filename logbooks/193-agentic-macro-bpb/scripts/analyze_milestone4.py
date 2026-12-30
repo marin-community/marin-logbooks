@@ -396,12 +396,15 @@ def analyze_native_diag(models: list[dict[str, Any]], diag_s3: str) -> dict[str,
             continue
         doc = json.loads(sp.read_text())
         m = by_id[mid]
+        public_native_capability = {
+            k: v for k, v in doc["native_capability"].items() if not k.startswith("sample_tail")
+        }
         diag_results[mid] = {
             "oct_agent_8_mean": m["october_scores"]["oct_agent_8_mean"],
             "gpqa_diamond": m["october_scores"]["gpqa-diamond"],
             "step2_xml_c10": m["metrics"]["C10_midlate_k6_hard_zbits"],
             "step2_xml_by_domain": m["metrics_by_domain"]["C10_midlate_k6_hard_zbits"],
-            "native_capability": doc["native_capability"],
+            "native_capability": public_native_capability,
             "timing": doc["timing"],
             "n_scored": doc["n_scored"],
             "n_failed": doc["n_failed"],

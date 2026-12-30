@@ -213,7 +213,11 @@ def run_panel_analysis(
 
     return {
         "target": target_key,
-        "n_available": sum(1 for r in records if r.get(target_key) is not None and r.get("paloma_macro_bpb") is not None),
+        "n_available": sum(
+            1
+            for r in records
+            if r.get(target_key) is not None and any(r.get(mk) is not None for mk, _ in metric_specs)
+        ),
         "direct": out_direct,
         "partials": out_partials,
     }
@@ -367,14 +371,16 @@ def main() -> None:
         pid = pair["post_id_primary"]
         b = p3_rows.get(bid, {})
         p = post_records.get(pid, {})
-        # For october panel, Snowball maps base -> snowball-v0.1 (the checkpoint evaluated on October policy)
-        p_oct = post_records.get("snowball-v0.1" if pair["pair_id"] == "marin-snowball" else pid, {})
+        # For October panel, Snowball maps base -> snowball-v0.1 (the checkpoint evaluated on October policy)
+        oct_pid = "snowball-v0.1" if pair["pair_id"] == "marin-snowball" else pid
+        p_oct = post_records.get(oct_pid, {})
         row = {
             "pair_id": pair["pair_id"],
             "family": pair["family"],
             "policy_cohorts": pair["policy_cohorts"],
             "base_id": bid,
             "post_id_primary": pid,
+            "post_id_october": oct_pid if "october" in pair["policy_cohorts"] else None,
             "base_scored": bid in p3_rows,
             "post_p3_scored": pid in p3_rows,
             "base_C10_plain": b.get("c10_plain_full"),
@@ -384,6 +390,8 @@ def main() -> None:
             "base_uncheatable_macro_bpb": b.get("uncheatable_macro_bpb"),
             "post_C10": p.get("C10"),
             "post_C10_plain": p.get("C10_plain"),
+            "post_oct_C10": p_oct.get("C10") if "october" in pair["policy_cohorts"] else None,
+            "post_oct_C10_plain": p_oct.get("C10_plain") if "october" in pair["policy_cohorts"] else None,
             "post_paloma_macro_bpb": p.get("paloma_macro_bpb"),
             "post_uncheatable_macro_bpb": p.get("uncheatable_macro_bpb"),
             "post_agent_6_mean": p.get("agent_6_mean"),
@@ -420,13 +428,18 @@ def main() -> None:
         ("partial(base_uncheatable | base_C10_plain)", "base_uncheatable_macro_bpb", -1, ["base_C10_plain"]),
     ]
 
+    oct_pair_rows = [
+        {**r, "post_C10": r["post_oct_C10"], "post_C10_plain": r["post_oct_C10_plain"]}
+        for r in pair_rows
+        if "october" in r["policy_cohorts"]
+    ]
     p2_panels = {
         "pre2post_december": (
             [r for r in pair_rows if "december" in r["policy_cohorts"]],
             ["post_agent_6_mean", "post_all_23_mean"],
         ),
         "pre2post_october": (
-            [r for r in pair_rows if "october" in r["policy_cohorts"]],
+            oct_pair_rows,
             ["post_oct_agent_8_mean"],
         ),
         "pre2post_all": (

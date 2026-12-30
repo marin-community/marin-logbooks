@@ -3142,7 +3142,7 @@
     "pre2post_december": {
       "post_agent_6_mean": {
         "target": "post_agent_6_mean",
-        "n_available": 0,
+        "n_available": 6,
         "direct": {
           "base_C10_plain": {
             "n": 6,
@@ -3238,7 +3238,7 @@
       },
       "post_all_23_mean": {
         "target": "post_all_23_mean",
-        "n_available": 0,
+        "n_available": 6,
         "direct": {
           "base_C10_plain": {
             "n": 6,
@@ -3336,7 +3336,7 @@
     "pre2post_october": {
       "post_oct_agent_8_mean": {
         "target": "post_oct_agent_8_mean",
-        "n_available": 0,
+        "n_available": 8,
         "direct": {
           "base_C10_plain": {
             "n": 8,
@@ -3372,18 +3372,18 @@
           },
           "post_C10_plain": {
             "n": 8,
-            "spearman": 0.381,
+            "spearman": 0.4524,
             "ci95": [
-              -0.6296,
-              0.8649
+              -0.5556,
+              0.9231
             ]
           },
           "post_C10": {
             "n": 8,
-            "spearman": 0.381,
+            "spearman": 0.4524,
             "ci95": [
-              -0.7284,
-              0.9231
+              -0.6154,
+              0.9726
             ]
           }
         },
@@ -3434,7 +3434,7 @@
     "pre2post_all": {
       "post_ot_tblite_overlap": {
         "target": "post_ot_tblite_overlap",
-        "n_available": 0,
+        "n_available": 13,
         "direct": {
           "base_C10_plain": {
             "n": 13,
@@ -3530,7 +3530,7 @@
       },
       "post_tb2_overlap": {
         "target": "post_tb2_overlap",
-        "n_available": 0,
+        "n_available": 13,
         "direct": {
           "base_C10_plain": {
             "n": 13,
@@ -3654,7 +3654,10 @@
       "post_tb2_overlap": 14.34,
       "delta_C10_plain": -0.20458,
       "delta_paloma_bpb": 0.02815,
-      "delta_uncheatable_bpb": 0.03616
+      "delta_uncheatable_bpb": 0.03616,
+      "post_id_october": "snowball-v0.1",
+      "post_oct_C10_plain": 2.92159,
+      "post_oct_C10": 2.77693
     },
     {
       "pair_id": "marin-mochi",
@@ -3682,7 +3685,10 @@
       "post_tb2_overlap": 27.7,
       "delta_C10_plain": -0.09219,
       "delta_paloma_bpb": 0.01363,
-      "delta_uncheatable_bpb": 0.02191
+      "delta_uncheatable_bpb": 0.02191,
+      "post_id_october": null,
+      "post_oct_C10_plain": null,
+      "post_oct_C10": null
     },
     {
       "pair_id": "nemotron-3.5-super-vl-120b",
@@ -3710,7 +3716,10 @@
       "post_tb2_overlap": 51.3109,
       "delta_C10_plain": -0.06625,
       "delta_paloma_bpb": 0.02559,
-      "delta_uncheatable_bpb": 0.02305
+      "delta_uncheatable_bpb": 0.02305,
+      "post_id_october": null,
+      "post_oct_C10_plain": null,
+      "post_oct_C10": null
     },
     {
       "pair_id": "nemotron-3-super-120b",
@@ -3738,7 +3747,10 @@
       "post_tb2_overlap": 30.3371,
       "delta_C10_plain": -0.17851,
       "delta_paloma_bpb": 0.05134,
-      "delta_uncheatable_bpb": 0.03814
+      "delta_uncheatable_bpb": 0.03814,
+      "post_id_october": null,
+      "post_oct_C10_plain": null,
+      "post_oct_C10": null
     },
     {
       "pair_id": "gemma-4-31b",
@@ -3766,7 +3778,10 @@
       "post_tb2_overlap": 38.9513,
       "delta_C10_plain": -0.21046,
       "delta_paloma_bpb": 2.76825,
-      "delta_uncheatable_bpb": 1.92643
+      "delta_uncheatable_bpb": 1.92643,
+      "post_id_october": null,
+      "post_oct_C10_plain": null,
+      "post_oct_C10": null
     },
     {
       "pair_id": "trinity-large",
@@ -3794,7 +3809,10 @@
       "post_tb2_overlap": 18.3521,
       "delta_C10_plain": -0.00289,
       "delta_paloma_bpb": 0.02883,
-      "delta_uncheatable_bpb": 0.01773
+      "delta_uncheatable_bpb": 0.01773,
+      "post_id_october": null,
+      "post_oct_C10_plain": null,
+      "post_oct_C10": null
     },
     {
       "pair_id": "nemotron-3.5-lightning-30b",
@@ -3822,7 +3840,10 @@
       "post_tb2_overlap": 22.0472,
       "delta_C10_plain": -0.27601,
       "delta_paloma_bpb": 0.05869,
-      "delta_uncheatable_bpb": 0.05197
+      "delta_uncheatable_bpb": 0.05197,
+      "post_id_october": "oct-nemotron-3.5-lightning-30b",
+      "post_oct_C10_plain": 2.87297,
+      "post_oct_C10": 2.77608
     },
     {
       "pair_id": "nemotron-3-nano-30b",
@@ -3850,7 +3871,10 @@
       "post_tb2_overlap": 8.5603,
       "delta_C10_plain": -0.20702,
       "delta_paloma_bpb": 0.11091,
-      "delta_uncheatable_bpb": 0.08322
+      "delta_uncheatable_bpb": 0.08322,
+      "post_id_october": "oct-nemotron-3-nano-30b",
+      "post_oct_C10_plain": 2.94912,
+      "post_oct_C10": 2.8659
     },
     {
       "pair_id": "gemma-4-26b-a4b",
@@ -3878,7 +3902,10 @@
       "post_tb2_overlap": 32.8185,
       "delta_C10_plain": -0.13352,
       "delta_paloma_bpb": 2.71718,
-      "delta_uncheatable_bpb": 1.98367
+      "delta_uncheatable_bpb": 1.98367,
+      "post_id_october": "oct-gemma-4-26b-a4b",
+      "post_oct_C10_plain": 2.9314,
+      "post_oct_C10": 2.97001
     },
     {
       "pair_id": "qwen3-30b-a3b",
@@ -3906,7 +3933,10 @@
       "post_tb2_overlap": 10.8527,
       "delta_C10_plain": -0.21227,
       "delta_paloma_bpb": 0.09447,
-      "delta_uncheatable_bpb": 0.08316
+      "delta_uncheatable_bpb": 0.08316,
+      "post_id_october": "oct-qwen3-coder-30b",
+      "post_oct_C10_plain": 2.91483,
+      "post_oct_C10": 2.81971
     },
     {
       "pair_id": "kimi-linear-48b",
@@ -3934,7 +3964,10 @@
       "post_tb2_overlap": 7.6336,
       "delta_C10_plain": -0.21972,
       "delta_paloma_bpb": 0.06523,
-      "delta_uncheatable_bpb": 0.04676
+      "delta_uncheatable_bpb": 0.04676,
+      "post_id_october": "oct-kimi-linear-48b",
+      "post_oct_C10_plain": 2.90673,
+      "post_oct_C10": 2.85653
     },
     {
       "pair_id": "trinity-mini",
@@ -3962,7 +3995,10 @@
       "post_tb2_overlap": 0.3968,
       "delta_C10_plain": -0.08562,
       "delta_paloma_bpb": 0.04981,
-      "delta_uncheatable_bpb": 0.03177
+      "delta_uncheatable_bpb": 0.03177,
+      "post_id_october": "oct-trinity-mini",
+      "post_oct_C10_plain": 3.14041,
+      "post_oct_C10": 3.08507
     },
     {
       "pair_id": "ling-lite-1.5",
@@ -3990,7 +4026,10 @@
       "post_tb2_overlap": 0.3831,
       "delta_C10_plain": 0.02045,
       "delta_paloma_bpb": 0.24676,
-      "delta_uncheatable_bpb": 0.13814
+      "delta_uncheatable_bpb": 0.13814,
+      "post_id_october": "oct-ling-lite-1.5",
+      "post_oct_C10_plain": 3.03649,
+      "post_oct_C10": 3.01382
     }
   ],
   "models": {

@@ -485,7 +485,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Analyze Phase 4 (#193 / COORD-1820).")
     parser.add_argument(
         "--dec-eval-paired",
-        default="s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json",
+        default=None,
+        help="Path or s3:// URL to Finelog-enriched december_eval_paired.json (defaults to committed data/phase4_december_eval_paired.json when omitted).",
     )
     parser.add_argument(
         "--rno-v2-scores",
@@ -515,10 +516,17 @@ def main() -> None:
     dec = json.loads(DEC_JSON.read_text())
     prereg = json.loads(PREREG_JSON.read_text())
 
-    if LOCAL_DEC_EVAL_PAIRED.exists():
+    if args.dec_eval_paired:
+        if args.dec_eval_paired.startswith(("s3://", "gs://")):
+            dec_eval = json.loads(StoragePath(args.dec_eval_paired).read_text())
+        else:
+            dec_eval = json.loads(Path(args.dec_eval_paired).read_text())
+    elif LOCAL_DEC_EVAL_PAIRED.exists():
         dec_eval = json.loads(LOCAL_DEC_EVAL_PAIRED.read_text())
     else:
-        dec_eval = json.loads(StoragePath(args.dec_eval_paired).read_text())
+        dec_eval = json.loads(
+            StoragePath("s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json").read_text()
+        )
 
     # Build canonical Ag6 map (preferring exact FineStore-verified Ag6 from dec_eval, falling back to december_scores.json)
     ag6_pct: dict[str, float] = {}
