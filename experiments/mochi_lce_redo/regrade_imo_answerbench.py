@@ -39,7 +39,6 @@ from marin.execution.step_runner import StepRunner
 from marin.rollouts.evaluation import EvaluationRunConfig
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
-from rigging.provenance import git_output
 from rigging.secrets import require_secret
 from taskcompendium.evaluation.corpus import evaluation_protocol
 from taskcompendium.evaluation.selection import SELECTIONS_TABLE, SelectionStatus
@@ -56,6 +55,7 @@ REGIONAL_PREFIX = "s3://marin-us-east-08a/marin"
 RECORDS_PREFIX = prefix_join(REGIONAL_PREFIX, "evals")
 JUDGE_ENDPOINT = "https://api.together.xyz/v1"
 EXPECTED_VERSION = "2026.12.30.1"
+FIX_GIT_SHA = "53c194235b9fcafb602c0cd10c9ca4960e5c85a4"
 REGRADE_SUFFIX = "regrade-imo-v2"
 UNUSED_SOLVER_ENDPOINT = "http://127.0.0.1:1/v1"
 
@@ -257,7 +257,6 @@ def regrade_one(
     updated_eval = old_record.evaluation.model_copy(
         update={"curated": curated.model_copy(update={"datasets": dataset_keys})}
     )
-    git_sha = git_output("rev-parse", "HEAD") or old_record.provenance.git_sha
     new_record = old_record.model_copy(
         update={
             "run_id": new_run_id,
@@ -266,7 +265,7 @@ def regrade_one(
             "error": None,
             "results_path": new_results_path,
             "evaluation": updated_eval,
-            "provenance": old_record.provenance.model_copy(update={"git_sha": git_sha, "git_dirty": False}),
+            "provenance": old_record.provenance.model_copy(update={"git_sha": FIX_GIT_SHA, "git_dirty": False}),
             "jobs": jobs,
             "log_tails": {},
         }
