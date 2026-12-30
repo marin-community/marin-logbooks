@@ -1151,3 +1151,26 @@ was 14.33 points [9.50, 19.53]. No additional gold IDs appeared after the
 fifth call. The direct student generated 107,564 evaluation tokens, never
 matched the early-answer heuristic and hit a limit on 65/150 questions.
 This is a retrieval metric. Answer correctness is outside the comparison.
+
+### 2026-12-30 15:20 UTC — The search student learned to retrieve before follow-up RL
+
+The [search teacher](https://github.com/marin-community/marin-logbooks/commit/8d3e0dadc268147eaa64a504ec9aea631de2670b)
+completed 150 batches and 150 nonzero updates. We verified all 150 training files,
+six checkpoint directories and the final adapter. Of 4,800 trajectories
+(12,737,741 sampled tokens), 3,596 met the recall and early-answer criteria
+before the student length filter. The [imitation run](https://github.com/marin-community/marin-logbooks/commit/7502befdca5b4f3835dbf0af13180a2bcb990d01)
+trained for 200 steps on 999 trajectories covering 419 of the 630 training questions.
+All 150 held-out episodes were present. Use the 07:04 recipe with
+`--stage imitate --source <search-teacher-01>` and then
+`--stage student --source <search-imitate-01>` at the imitation revision.
+The student starts a fresh optimizer for RL.
+
+The imitation-only student searched on 123 of 150 questions. It used 3,462
+calls and 163,713 sampled tokens, reached a limit on 121 questions and never
+triggered the early-answer heuristic. It retrieved 6.62 distinct documents per
+question, more than direct RL's 4.53. Recall was lower than direct RL's at
+every budget. It reached 5.31% after one call, 8.13% after five, 9.54% after
+ten and 10.47% overall. Against base this was a gain of 2.56 percentage points
+[−0.27, 5.73] after one call and 7.72 [3.50, 12.13] overall. These prefix
+scores truncate recorded trajectories without rerunning the policy under a
+shorter budget. The primary comparison with direct RL follows student RL.
