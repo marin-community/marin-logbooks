@@ -39,6 +39,7 @@ from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 from rigging.secrets import require_secret
 from taskcompendium.evaluation.corpus import evaluation_protocol
+from taskcompendium.evaluation.selection import SELECTIONS_TABLE, SelectionStatus
 from verifyit.modes.grade_judge import JudgeConnection
 from zephyr.context import ZephyrContext
 
@@ -113,9 +114,24 @@ def summarize_regraded_archive(results_path: str, expected_source_root: str) -> 
             f"Regraded archive {results_path} missing expected response_source {expected_source_root}: {sources}"
         )
 
+    n_attempted = sum(
+        1
+        for sel_row in reader.iter_rows(SELECTIONS_TABLE, columns=("status",))
+        if sel_row["status"] == SelectionStatus.SELECTED
+    )
     attempts = terminal_attempts(
         reader,
-        columns=("dataset", "source_row", "task_id", "trial", "retry", "phase", "outcome", "stop_reason", "completion_tokens"),
+        columns=(
+            "dataset",
+            "source_row",
+            "task_id",
+            "trial",
+            "retry",
+            "phase",
+            "outcome",
+            "stop_reason",
+            "completion_tokens",
+        ),
     )
     n_total = len(attempts)
     outcomes: dict[str, int] = {}
@@ -134,7 +150,7 @@ def summarize_regraded_archive(results_path: str, expected_source_root: str) -> 
     for sample in logical_samples(reader, columns=("trial_id", "doc_id", "metrics", "grading")):
         if (sample["trial_id"], sample["doc_id"]) not in trial_to_attempt:
             continue
-        metrics = sample["metrics"] or {}
+        metrics = dict(sample["metrics"] or {})
         score = metrics.get("accuracy")
         if score is None:
             score = (sample["grading"] or {}).get("score")
@@ -144,11 +160,13 @@ def summarize_regraded_archive(results_path: str, expected_source_root: str) -> 
     n_scored = len(scores)
     n_correct = sum(1 for s in scores if s == 1.0)
     accuracy = n_correct / n_scored if n_scored else 0.0
-    if n_total != 96 or outcomes.get("graded", 0) != 96 or n_scored != 96:
+    if n_attempted == 0 or n_total != n_attempted or outcomes.get("graded", 0) != n_attempted or n_scored != n_attempted:
         raise RuntimeError(
-            f"Incomplete AA-LCR regrade at {results_path}: n_total={n_total}, outcomes={outcomes}, n_scored={n_scored}"
+            f"Incomplete AA-LCR regrade at {results_path}: n_attempted={n_attempted}, "
+            f"n_total={n_total}, outcomes={outcomes}, n_scored={n_scored}"
         )
     return {
+        "n_attempted": n_attempted,
         "n_total": n_total,
         "n_scored": n_scored,
         "n_correct": n_correct,
