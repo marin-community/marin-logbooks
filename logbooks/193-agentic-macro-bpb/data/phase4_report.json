@@ -223,20 +223,21 @@
     }
   },
   "december_eval_paired_summary": {
-    "median_gpu_hr_per_ckpt": 237.54,
-    "median_gpu_hr_per_pair": 475.08,
+    "n_matched_checkpoints": 14,
+    "n_matched_archives": 84,
+    "median_gpu_hr_per_ckpt": 252.802,
+    "median_gpu_hr_per_pair": 505.604,
     "median_gpu_hr_per_ckpt_by_family": {
-      "snowball": 79.625,
+      "snowball": 68.871,
       "mochi": 298.118
     },
     "median_gpu_hr_per_pair_by_family": {
-      "snowball": 159.25,
+      "snowball": 137.742,
       "mochi": 596.236
     },
     "gpu_hr_by_family": {
       "snowball": [
         54.6,
-        79.62,
         30.34,
         83.14,
         92.7
@@ -256,15 +257,15 @@
     },
     "groups": {
       "snowball_adjacent": {
-        "n_pairs": 4,
+        "n_pairs": 2,
         "family_gpu_type": "H100",
-        "pair_gpu_hours": 159.25,
-        "median_paired_se_pp": 1.4655,
-        "median_mdd_80pct_pp": 4.1059,
-        "median_variance_reduction": 1.312,
-        "mean_paired_z2": 33.288,
-        "empirical_z2_per_gpu_hr": 0.20903,
-        "analytical_info_pp2_per_gpu_hr": 0.00292
+        "pair_gpu_hours": 137.742,
+        "median_paired_se_pp": 1.4175,
+        "median_mdd_80pct_pp": 3.9712,
+        "median_variance_reduction": 1.363,
+        "mean_paired_z2": 4.697,
+        "empirical_z2_per_gpu_hr": 0.0341,
+        "analytical_info_pp2_per_gpu_hr": 0.00361
       },
       "mochi_sft_to_rl": {
         "n_pairs": 5,

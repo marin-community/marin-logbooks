@@ -533,9 +533,11 @@ def main() -> None:
             StoragePath("s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json").read_text()
         )
 
-    # Build canonical Ag6 map (preferring exact FineStore-verified Ag6 from dec_eval, EXCEPT
-    # `snowball-1005-sft`, whose archived `phase4_december_eval_paired.json` entry came from the
-    # later `packed-1005-eot` checkpoint rather than the scored `inputs/1005` 14.65% checkpoint).
+    # Single checkpoint-validity filter for paired FineStore archives: `snowball-1005-sft` (`inputs/1005`,
+    # authoritative 14.65% in december_scores.json) is NOT the `packed-1005-eot` archive, so exclude it
+    # uniformly from archive-derived targets, paired lookups, GPU-hour medians, and final eval summaries.
+    excluded_archive_ckpts = frozenset({"snowball-1005-sft"})
+
     ag6_pct: dict[str, float] = {}
     for c in dec["checkpoints"]:
         if c.get("agent_6_mean") is not None:
@@ -543,7 +545,7 @@ def main() -> None:
         elif (c.get("scores") or {}).get("agent_6_mean") is not None:
             ag6_pct[c["id"]] = float(c["scores"]["agent_6_mean"])
     for cid, crec in dec_eval["checkpoints"].items():
-        if cid == "snowball-1005-sft":
+        if cid in excluded_archive_ckpts:
             continue
         if crec.get("agent_6_mean_pct") is not None:
             ag6_pct[cid] = float(crec["agent_6_mean_pct"])
@@ -551,7 +553,7 @@ def main() -> None:
     ag6_paired_lookup: dict[tuple[str, str], dict[str, Any]] = {}
     for gname, rows in dec_eval["paired_agent6"].items():
         for r in rows:
-            if "snowball-1005-sft" in (r["a"], r["b"]):
+            if r["a"] in excluded_archive_ckpts or r["b"] in excluded_archive_ckpts:
                 continue
             ag6_paired_lookup[(r["a"], r["b"])] = r
 
@@ -595,9 +597,11 @@ def main() -> None:
                 "c10_est_total_gpu_hr": round(startup_hr + scoring_hr * frac_c10, 4),
             }
 
-    # Eval GPU-hours summary (per single checkpoint and per pair)
+    # Eval GPU-hours summary (per single checkpoint and per pair, applying the same validity filter)
     eval_gpu_hrs_by_family: dict[str, list[float]] = defaultdict(list)
     for cid, crec in dec_eval["checkpoints"].items():
+        if cid in excluded_archive_ckpts:
+            continue
         gh = crec.get("total_agent6_gpu_hours")
         if gh is not None:
             fam = "snowball" if cid.startswith("snowball") else "mochi"
@@ -961,7 +965,11 @@ def main() -> None:
         "groups": {},
     }
     for gname, rows in dec_eval["paired_agent6"].items():
-        valid = [r for r in rows if r.get("complete_6")]
+        valid = [
+            r
+            for r in rows
+            if r.get("complete_6") and r["a"] not in excluded_archive_ckpts and r["b"] not in excluded_archive_ckpts
+        ]
         if not valid:
             continue
         med_se = float(np.median([r["paired_se_pp"] for r in valid]))
