@@ -113,12 +113,13 @@ def demonstrations(root: str, tokenizer) -> list[Demonstration]:
         return code_demonstrations(root, tokenizer, manifest)
     if manifest.get("split") == "teacher":
         train_math = unsolved(manifest["screen"])
-        if manifest["draws"] != 1:
-            raise ValueError("Expected a single demonstration per math question")
-        files = [f"{path}/{r.id}-{manifest['seed']+i}.json" for i, r in enumerate(train_math)]
+        if manifest["draws"] not in (1, 16):
+            raise ValueError("Unexpected MATH demonstration count")
+        attempts = [r for r in train_math for _ in range(manifest["draws"])]
+        files = [f"{path}/{r.id}-{manifest['seed']+i}.json" for i, r in enumerate(attempts)]
         objects = fs.cat(files)
         retained = []
-        for problem, key in zip(train_math, files, strict=True):
+        for problem, key in zip(attempts, files, strict=True):
             row = json.loads(objects[key])
             text = tokenizer.decode(row["ids"], skip_special_tokens=False, clean_up_tokenization_spaces=False)
             math_demo = problem.lesson(text, row["finish"])

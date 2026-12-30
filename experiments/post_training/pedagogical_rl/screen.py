@@ -22,7 +22,9 @@ BUDGET = 8192
 TEMPERATURE = 0.6
 
 
-def run(output: str, split: str, seed: int, *, weights: str = MODEL, screen: str | None = None) -> None:
+def run(
+    output: str, split: str, seed: int, *, weights: str = MODEL, screen: str | None = None, teacher_draws: int = 1
+) -> None:
     configure_coreweave_s3()
     fs, root = fsspec.core.url_to_fs(output)
     if fs.exists(root):
@@ -30,7 +32,7 @@ def run(output: str, split: str, seed: int, *, weights: str = MODEL, screen: str
     if split == "teacher":
         if not screen:
             raise ValueError("A teacher needs the completed training screen")
-        rows, draws = unsolved(screen), 1
+        rows, draws = unsolved(screen), teacher_draws
     else:
         train, test = problems()
         rows, draws = (train, 8) if split == "train" else (test, 4)
@@ -99,5 +101,6 @@ if __name__ == "__main__":
     parser.add_argument("--split", required=True, choices=("train", "test", "teacher"))
     parser.add_argument("--seed", required=True, type=int)
     parser.add_argument("--screen")
+    parser.add_argument("--teacher-draws", type=int, choices=(1, 16), default=1)
     args = parser.parse_args()
-    run(args.output, args.split, args.seed, screen=args.screen)
+    run(args.output, args.split, args.seed, screen=args.screen, teacher_draws=args.teacher_draws)

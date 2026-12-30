@@ -24,6 +24,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, force=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
+    parser.add_argument("--teacher-draws", type=int, choices=(1, 16), default=1)
     parser.add_argument("--step", type=int, required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
@@ -44,7 +45,14 @@ def main() -> None:
                 seed = config.seed if split == "teacher" else 52401
                 coding.run(config.screen, args.output, split, seed, weights=str(Path(directory) / "merged"))
                 return
-            screen.run(args.output, split, config.seed, weights=str(Path(directory) / "merged"), screen=config.screen)
+            screen.run(
+                args.output,
+                split,
+                config.seed,
+                weights=str(Path(directory) / "merged"),
+                screen=config.screen,
+                teacher_draws=args.teacher_draws,
+            )
             return
         mode = "trained" if config.method == "teacher" else "direct"
         run(args.output, mode, config.seed, config.thinking_budget, weights=str(Path(directory) / "merged"))
