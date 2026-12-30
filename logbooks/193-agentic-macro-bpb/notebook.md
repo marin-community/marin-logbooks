@@ -166,7 +166,7 @@ Additional `all_full23` (n=12) targets for `action_choice_acc` / `action_choice_
 
 #### SNR, repeat-serve determinism, and per-domain diagnostics
 
-| Metric | SNR (`all_full23`) | SNR (`snowball_full23`) | SNR (`mochi_full23`) | SNR (`snowball_merges`) | Repeat-serve `|diff|` (`snowball-v0.2`) |
+| Metric | SNR (`all_full23`) | SNR (`snowball_full23`) | SNR (`mochi_full23`) | SNR (`snowball_merges`) | Repeat-serve `abs(diff)` (`snowball-v0.2`) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `whole_assistant_bpb` (A) | 15.46 | 11.66 | 4.38 | 6.28 | 0.000001 |
 | `decisive_bpb` (B1) | 11.67 | 6.71 | 1.65 | 4.49 | 0.000024 |
@@ -759,6 +759,7 @@ This section gives every commit, script, Iris command, model revision/path, bank
     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g \
     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 -- \
     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase2_outside.py \
+      --finalists-json logbooks/193-agentic-macro-bpb/data/phase2_finalists.json \
       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step2_report.json
 
   # 4. Milestone 4: Native tool-call & 256-tok short-think diagnostic on 5 October models & regenerate milestone4_report.json (10,000 model / 2,000 item bootstrap, seed=20261228)
