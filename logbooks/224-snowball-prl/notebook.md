@@ -347,3 +347,20 @@ and the regression teacher command with `--screen <math-train-01> --thinking-bud
 At the same revision use `--products --steps 110 --version 2026.12.30.4` for ORD phase one.
 The teacher uses rank 16, dropout 0.05 and the same attention and shared projections as
 regression. This freezes routed experts in the teacher, a difference from Appendix C.
+
+### 2026-12-30 06:35 UTC — Coding protocol
+
+The CPU job `prl224-judge-smoke-01` at [774b510](https://github.com/marin-community/marin-logbooks/commit/774b510205a6768dfbafc0529cb5453f741773ec)
+passed both correct and incorrect candidates for both graders. Use
+`python -m experiments.post_training.pedagogical_rl.judge` in a Reno USERNS pod,
+with marin-core, marin-shellbox and system Python 3.12. Use a fresh Shellbox guest with
+network denied per program. The wall clock limit is 60 seconds per submission.
+
+Draw up to 1,024 APPS train and 512 APPS test questions in shuffled order, keeping those
+whose first reference solution passes the vendored evaluator. Deduplicate normalized statements.
+Cap question, solution and test sizes and exclude sensitive topics. Select 100 hard
+LiveCodeBench questions from shards 4–6 with public and private cases. The exact hard
+split used by the paper is unavailable. Only APPS training prompts can receive a reference.
+For each APPS problem, sample eight times and keep the first 200 train and 100 test
+problems with zero successes, or all failures if fewer qualify. Measure pass@8 on fresh
+generations. Keep the same split and evaluation seeds for every student.
