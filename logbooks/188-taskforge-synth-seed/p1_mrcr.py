@@ -37,7 +37,7 @@ from taskforge.llm.glm_client import GlmClient
 from taskforge.llm.policy import LLMPolicy, LLMProviderConfig
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.policy import load_policy
-from taskforge.stages.quality import CANONICAL_REPLY
+from taskforge.stages.quality import AUTHOR_SCAFFOLD, CANONICAL_REPLY, EVAL_CUES, EVAL_LABELS, KNOWLEDGE_CUES, LEAK_CUES
 from taskforge.stages.recall import recall_reference
 from taskforge.wiring import endpoint_source
 from transformers import AutoTokenizer
@@ -47,6 +47,7 @@ BANDS = (32_768, 65_536, 131_072)
 NEEDLES = (2, 4, 8)
 TOKENIZER = "marin-community/marin-tokenizer"
 MAX_CONTEXT_FACTOR = 1.08
+DIALOGUE_CUES = (EVAL_CUES, EVAL_LABELS, AUTHOR_SCAFFOLD, KNOWLEDGE_CUES, LEAK_CUES)
 FORMATS = ("field journal", "short story", "travel diary", "exhibit note", "oral history", "letter")
 TOPICS = (
     "lighthouses",
@@ -72,8 +73,27 @@ PERSPECTIVES = (
 )
 
 
-async def new_dialogue(rank, tokenizer, clients):
-    """Generate distinct original replies to nearby creative requests."""
+def original_dialogue_turns(turns: list[dict], format_name: str, topic: str) -> tuple[list[dict], list[dict]]:
+    """Keep original exchanges that pass the visible cue patterns."""
+    matching, distractors = [], []
+    seen = set()
+    for turn in turns:
+        if any(rule.search(text) for rule in DIALOGUE_CUES for text in (turn["brief"], turn["reply"])):
+            continue
+        signature = " ".join(turn["reply"].casefold().split())
+        if not signature or signature in seen:
+            continue
+        seen.add(signature)
+        same_format, same_topic = turn["format"] == format_name, turn["topic"] == topic
+        if same_format and same_topic:
+            matching.append(turn)
+        elif same_format != same_topic:
+            distractors.append(turn)
+    return matching, distractors
+
+
+async def new_dialogue(rank, tokenizer, clients, previous: dict | None = None):
+    """Retain clean exchanges and generate original replies for any missing context."""
     format_name = FORMATS[rank % len(FORMATS)]
     topic = TOPICS[(rank // len(FORMATS)) % len(TOPICS)]
     count = NEEDLES[(rank // len(BANDS)) % len(NEEDLES)]
@@ -84,7 +104,10 @@ async def new_dialogue(rank, tokenizer, clients):
         messages = [
             {
                 "role": "system",
-                "content": "Write original creative English prose. Use invented details and ordinary settings.",
+                "content": (
+                    "Write original creative English prose using invented details and ordinary settings. "
+                    "Stay within the scene. Avoid commentary about prompts, tests, model evaluation or authorship."
+                ),
             },
             {"role": "user", "content": f"Write one {form} about {subject}. {brief}"},
         ]
@@ -96,17 +119,25 @@ async def new_dialogue(rank, tokenizer, clients):
             raise ValueError("The dialogue author returned an empty reply")
         return {"format": form, "topic": subject, "brief": brief, "reply": result.content.strip()}
 
-    needles = list(
-        await asyncio.gather(
+    original = previous["turns"] if previous is not None else []
+    needles, distractors = original_dialogue_turns(original, format_name, topic)
+    index = len(original)
+    while len(needles) < count:
+        replacements = await asyncio.gather(
             *(
-                turn(format_name, topic, f"Write about {feature} in roughly 150 words.", index % 2)
-                for index, feature in enumerate(PERSPECTIVES[:count])
+                turn(
+                    format_name,
+                    topic,
+                    f"Write about {PERSPECTIVES[slot % len(PERSPECTIVES)]} in roughly 150 words.",
+                    slot % 2,
+                )
+                for slot in range(index, index + count - len(needles))
             )
         )
-    )
-    total = sum(len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in needles)
-    distractors = []
-    index = 0
+        index += len(replacements)
+        needles, _ = original_dialogue_turns([*needles, *replacements], format_name, topic)
+    chosen = needles[:count]
+    total = sum(len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in (*chosen, *distractors))
     while total < target + 600:
         requests = []
         for _ in range(4):
@@ -124,12 +155,15 @@ async def new_dialogue(rank, tokenizer, clients):
             requests.append(turn(form, subject, brief, index % 2))
             index += 1
         batch = await asyncio.gather(*requests)
-        distractors.extend(batch)
-        total += sum(len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in batch)
-    return {"format": format_name, "topic": topic, "turns": [*needles, *distractors]}
+        previous_count = len(distractors)
+        _, distractors = original_dialogue_turns([*chosen, *distractors, *batch], format_name, topic)
+        total += sum(
+            len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in distractors[previous_count:]
+        )
+    return {"format": format_name, "topic": topic, "turns": [*chosen, *distractors]}
 
 
-async def build_dialogues(rows, output, tokenizer, *, start=0, limit=None):
+async def build_dialogues(rows, output, tokenizer, *, start=0, limit=None, reuse: StoragePath | None = None):
     job = get_job_info()
     if job is None:
         raise RuntimeError("MRCR dialogue generation runs on the regional teacher routes")
@@ -152,7 +186,10 @@ async def build_dialogues(rows, output, tokenizer, *, start=0, limit=None):
             identity = rows[rank]["seed_id"]
             path = output / f"{identity}.json"
             if not path.exists():
-                record = await new_dialogue(rank, tokenizer, clients)
+                prior = reuse / path.name if reuse is not None else None
+                record = await new_dialogue(
+                    rank, tokenizer, clients, read(prior) if prior is not None and prior.exists() else None
+                )
                 path.write_text(json.dumps(record, ensure_ascii=False))
             print("P1_MRCR_ORIGINAL_DIALOGUE", rank, identity, flush=True)
 
@@ -177,13 +214,9 @@ def transcript(row, rank, tokenizer, rng, dialogue):
     target_size = BANDS[rank % len(BANDS)]
     needle_count = NEEDLES[(rank // len(BANDS)) % len(NEEDLES)]
     topic, format_name = dialogue["topic"], dialogue["format"]
-    target_key = (format_name, topic)
-    needles = [turn for turn in dialogue["turns"] if (turn["format"], turn["topic"]) == target_key][:needle_count]
-    distractors = [turn for turn in dialogue["turns"] if (turn["format"] == format_name) != (turn["topic"] == topic)]
+    matching, distractors = original_dialogue_turns(dialogue["turns"], format_name, topic)
+    needles = matching[:needle_count]
     if len(needles) != needle_count or not distractors:
-        return None
-    signatures = {" ".join(turn["reply"].casefold().split()) for turn in needles}
-    if len(signatures) != needle_count or "" in signatures:
         return None
     target = rng.randrange(needle_count)
     nonce = sha256(f"mrcr-recall-v2:{row['seed_id']}".encode()).hexdigest()[:12]
@@ -308,6 +341,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed-manifest", type=StoragePath)
     parser.add_argument("--dialogues", type=StoragePath)
+    parser.add_argument("--reuse-dialogues", type=StoragePath)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--stage", choices=("all", "generate", "render", "seal", "validate"), default="all")
     parser.add_argument("--root", type=StoragePath)
@@ -330,7 +364,11 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER)
     rows = qualified_seed_rows(args.seed_manifest, "mrcr")
     if args.stage == "generate":
-        asyncio.run(build_dialogues(rows, args.dialogues, tokenizer, start=args.start, limit=args.limit))
+        asyncio.run(
+            build_dialogues(
+                rows, args.dialogues, tokenizer, start=args.start, limit=args.limit, reuse=args.reuse_dialogues
+            )
+        )
         return
     dialogues = {
         path.name.removesuffix(".json"): json.loads(path.read_bytes()) for path in (args.dialogues / "*.json").glob()

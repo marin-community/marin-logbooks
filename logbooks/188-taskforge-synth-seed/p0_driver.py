@@ -207,6 +207,7 @@ async def drive(
     ranks=(),
     difficulty_feedback=None,
     target_existing=False,
+    max_modify_rounds: int | None = None,
 ):
     if stage == "p0" and phase == "agentic" and not prepare and not resume_held:
         await transport(root)
@@ -236,6 +237,8 @@ async def drive(
         if stage == "p1":
             target_difficulty = target_existing or all(path.endswith(".proposal.json") for path in proposals)
             policy["band.use"] = "target" if target_difficulty else "measurement"
+            if max_modify_rounds is not None:
+                policy["budget.max_modify_rounds"] = max_modify_rounds
             policy.update(
                 {
                     "judge.model": HOSTED if "judge" in VERIFYIT_MODES[family] else "",
@@ -269,6 +272,14 @@ async def drive(
             policy["author.user"] = (
                 policy.get("author.user", prompts.prompt("author.user").template) + "\n" + AUTHORING_CHECKS
             )
+            if family == "mrcr":
+                policy["quality.cue_review"] = (
+                    prompts.prompt("quality.cue_review").template
+                    + "\nIn recall dialogues, selecting an earlier reply by ordinal, adding a specified literal "
+                    "prefix and reproducing that reply verbatim are ordinary solver requirements. Flag evaluation "
+                    "or grader disclosures, instructions for constructing an evaluation item and answer leaks. "
+                    "Apply those rules to the final request as well."
+                )
         if stage == "p1":
             policy["quality.verifyit_modes"] = VERIFYIT_MODES[family]
             templates = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))

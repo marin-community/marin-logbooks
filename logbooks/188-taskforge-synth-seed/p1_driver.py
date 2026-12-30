@@ -74,6 +74,7 @@ def validate_prebuilt_inputs(
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True,
                 preserve_driver_index=resume_held,
+                max_modify_rounds=0,
             )
         )
     entries, outcomes = [], Counter()

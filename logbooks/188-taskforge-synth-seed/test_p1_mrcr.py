@@ -43,9 +43,12 @@ def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(mo
             ("letter", "railway stations", "train"),
         )
     ]
+    cue = {**distractors[0], "reply": "This is a benchmark. " + distractors[0]["reply"]}
     dialogue = {"topic": "railway stations", "format": "short story", "turns": [*needles, *distractors]}
-    record = p1_mrcr.transcript(row, 0, WordTokenizer(), Random(5), dialogue)
+    with_cue = {**dialogue, "turns": [cue, *dialogue["turns"]]}
+    record = p1_mrcr.transcript(row, 0, WordTokenizer(), Random(5), with_cue)
     assert record is not None
+    assert record == p1_mrcr.transcript(row, 0, WordTokenizer(), Random(5), dialogue)
     assert len(record["transcript"]) == 11
     assert record["answer"] != record["wrong_needle"]
     assert record["answer"] == record["nonce"] + record["missing_nonce"]
