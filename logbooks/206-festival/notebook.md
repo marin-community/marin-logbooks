@@ -155,3 +155,16 @@ The independent CPU check reloaded the frozen panel, verified both weight refere
 ## Decision
 
 Keep the validated environments and the original baseline for further experiments. Do not promote this checkpoint. Shorter attendance tasks produced positive training grades, but exact completion stayed at zero across the 200 held-out Festival cases. A useful next test would isolate service ordering and require success on complete training workflows before running a larger transfer study. Preserve the held-out grading rule. This result covers a single short run and one fixed panel. The 12 unrelated tasks provide limited evidence about general tool use. No Marin contribution PR was opened.
+
+## 2026-12-30 03:56 UTC · Office follow-up
+
+The original attendance tasks left the identities of services implicit and gave solvers few meaningful records to distinguish. The paired scores above apply only to the earlier release. The follow-up uses original linked business records and per-attempt edits. An exact full-state grade catches unrelated edits. Search must distinguish a namesake at another organization and a second contact at the requested organization.
+
+Generation started from the local checkout on two batch H100s before archival. The pinned GLM model composes whole messages, then reads each message in a fresh context with the full domain catalog and no intended answer. This check shares the generator's biases. It cannot establish that a person would interpret every request the same way. No new optimizer steps are planned on the attendance data.
+
+```bash
+python -m experiments.post_training.office.language --output "$PRIVATE_SHARDS"
+uv run python -m experiments.post_training.office.validate --sources "$LOCAL_SHARDS" --dest "$RELEASE"
+```
+
+A small CPU check caught an overreach control that mixed up responses from two bookings. Tracking the first response separately fixed the control. The smoke check then completed across all 20 families. Full validation and language review are pending.

@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 from rolloutengine.harness.festival.runtime import INTERFACE as FESTIVAL_INTERFACE, FestivalProvider
+from rolloutengine.harness.office.runtime import INTERFACE as OFFICE_INTERFACE, OfficeProvider
 from rolloutengine.harness.fetch import FetchProvider
 from rolloutengine.harness.shell import ShellHarness, ToolProvider
 from rolloutengine.harness.workspaces import INTERFACE as WORKSPACE_INTERFACE, WorkspaceProvider
@@ -60,6 +61,7 @@ TOOL_PROVIDERS: Mapping[str, ToolProvider] = MappingProxyType(
     {
         FETCH_ACTION_INTERFACE: FetchProvider(),
         FESTIVAL_INTERFACE: FestivalProvider(),
+        OFFICE_INTERFACE: OfficeProvider(),
         WORKSPACE_INTERFACE: WorkspaceProvider(),
     }
 )

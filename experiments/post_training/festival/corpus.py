@@ -14,6 +14,8 @@ from rolloutengine.engine import RolloutEngine
 from rolloutengine.harness.festival.attendance import ATTENDANCE, Record
 from rolloutengine.harness.festival.runtime import INTERFACE, FestivalProvider, Ledgers
 from rolloutengine.harness.festival.services import SERVICES
+from rolloutengine.harness.office.runtime import INTERFACE as OFFICE_INTERFACE
+from rolloutengine.harness.office.runtime import OfficeProvider
 from rolloutengine.harness.shell import ShellHarness, StateToolProvider
 from rolloutengine.harness.workspaces import INTERFACE as WORKSPACE_INTERFACE
 from rolloutengine.harness.workspaces import WorkspaceProvider
@@ -235,6 +237,9 @@ def state_task(
     initial: dict,
     expected: dict,
     labels: dict[str, str],
+    *,
+    dataset: str = "festival",
+    version: str = VERSION,
 ) -> TaskSpec:
     """Grade every record against the desired state after the tool session ends."""
     requirement = ProviderRequirement(action_interface=interface, initial_state=initial)
@@ -248,10 +253,10 @@ def state_task(
         answer_format=PlainText(),
         grader=verifyit_package(StructuredExactSpec(expected, numeric_types=NumericTypePolicy.STRICT)).grader,
         source=Source(
-            dataset="festival",
+            dataset=dataset,
             revision=hashlib.sha256(text.encode()).hexdigest(),
             row=identity,
-            importer_revision=VERSION,
+            importer_revision=version,
         ),
         labels=labels,
     )
@@ -319,6 +324,11 @@ def rollout(task: TaskSpec, trace: TraceMode) -> TaskRolloutSpec:
 def engine() -> RolloutEngine:
     """Create the host-only engine used by both validation and model evaluation."""
     harness = ShellHarness(
-        command_timeout=None, tools={INTERFACE: FestivalProvider(), WORKSPACE_INTERFACE: WorkspaceProvider()}
+        command_timeout=None,
+        tools={
+            INTERFACE: FestivalProvider(),
+            WORKSPACE_INTERFACE: WorkspaceProvider(),
+            OFFICE_INTERFACE: OfficeProvider(),
+        },
     )
     return RolloutEngine(ShellboxContext(), {HARNESS: harness})
