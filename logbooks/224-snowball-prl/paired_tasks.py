@@ -21,7 +21,21 @@ class Result:
     scores: tuple[float, ...]
 
 
-def attempts(uri: str, task: str) -> dict[str, Result]:
+def search_scores(row: dict, gold: set[str]) -> tuple[float, ...]:
+    """Recompute recall under shorter call budgets. Repeated documents count once."""
+    calls = row["retrieved"]
+    seen = {doc for call in calls for doc in call}
+    recall = len(seen & gold) / len(gold)
+    if recall != row["recall"]:
+        raise ValueError("Retrieved IDs disagree with reported recall")
+    partial = []
+    for k in (1, 5, 10):
+        docs = {doc for call in calls[:k] for doc in call}
+        partial.append(len(docs & gold) / len(gold))
+    return (recall, float(row["early"]), *partial, len(calls), len(seen), float(row["limited"]))
+
+
+def attempts(uri: str, task: str, questions: str | None) -> dict[str, Result]:
     fs, base = fsspec.core.url_to_fs(uri)
     manifest = json.loads(fs.cat_file(f"{base}/complete.json"))
     records = {}
@@ -43,12 +57,15 @@ def attempts(uri: str, task: str) -> dict[str, Result]:
             assert len(group) == 8 and key.startswith(("apps-test-", "live-"))
             records[key] = Result(key.split("-")[0], (float(any(group)),))
     elif task == "search":
+        assert questions
+        with fsspec.open(f"{questions}/questions.json", "rt") as fp:
+            gold = {q["query_id"]: set(q["gold_docs"]) for q in json.load(fp)[630:]}
         paths = fs.glob(f"{base}/episodes/*.json")
         assert len(paths) == 150
         for value in fs.cat(paths).values():
             row = json.loads(value)
-            records[row["id"]] = Result("search", (row["recall"], float(row["early"])))
-        assert len(records) == 150
+            records[row["id"]] = Result("search", search_scores(row, gold[row["id"]]))
+        assert len(records) == 150 and records.keys() == gold.keys()
     elif task == "ord":
         assert manifest["split"] == "test" and manifest["draws"] == 8
         paths = fs.glob(f"{base}/ord-*.json")
@@ -100,9 +117,12 @@ if __name__ == "__main__":
     parser.add_argument("--task", required=True, choices=("math", "ord", "code", "search"))
     parser.add_argument("--reference", required=True)
     parser.add_argument("--treatment", nargs="+", required=True)
+    parser.add_argument("--questions", help="BrowseComp-Plus data prefix")
     args = parser.parse_args()
+    if (args.task == "search") != bool(args.questions):
+        parser.error("Provide --questions for search only")
     configure_coreweave_s3()
-    base = attempts(args.reference, args.task)
+    base = attempts(args.reference, args.task, args.questions)
     for uri in args.treatment:
-        report = difference(base, attempts(uri, args.task), args.task)
+        report = difference(base, attempts(uri, args.task, args.questions), args.task)
         LOG.info("paired %s %s", uri, json.dumps(report))

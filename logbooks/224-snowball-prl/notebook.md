@@ -684,3 +684,45 @@ The single-lesson math PRL student and base code evaluation use
 [60da87f](https://github.com/marin-community/marin-logbooks/commit/60da87ff58b935123efef71852e2c27b9a705593).
 Run `coding --mode test --seed 52401 --input <code-screen-01> --output <code-base-01>`
 and use that output for its paired CPU grader.
+
+### 2026-12-30 08:26 UTC — Few usable code lessons and a matched retrieval comparison
+
+Base Snowball solved 5 of 100 APPS and 21 of 100 LiveCodeBench problems at pass@8.
+All 25 batches had verdicts. Of 800 attempts per benchmark, 6 and 81 passed,
+297 and 572 truncated, 723 and 800 required closing the private block, and 10 and
+zero matched the reference heuristic. Evaluation sampled 3,683,912 and 5,410,785
+tokens respectively. The APPS evaluation uses fresh draws after selecting failures.
+
+The teacher at [2f012a1](https://github.com/marin-community/marin-logbooks/commit/2f012a1fe3d38d578f0c2581066e66a582a2f3e5)
+used `launch --coding --screen <code-screen-01> --thinking-budget 2048 --seed 22401 --steps 25`
+with the same version as regression. Run the CPU grader against its submission prefix.
+Across 300 rollouts, only 18 received positive reward. Five batches changed the teacher.
+Through step 10 there were 510,997 sampled tokens, nine positive rewards and three
+updates. The full run used 1,222,318 tokens.
+
+At [4ca99e4](https://github.com/marin-community/marin-logbooks/commit/4ca99e4bdc08fbb8b4abd2ad54435c46c8f0ab66)
+use `coding --mode teacher --seed 22401 --input <code-screen-01>` for the untrained
+teacher and `sample_checkpoint --input <code-teacher> --step 25` or step 10 for the
+trained versions. Use a fresh output and matching grader per command. The untrained
+teacher yielded eight passing lessons on 200 problems, with 68 truncations in 953,405
+tokens. The final teacher produced six passing lessons, with 19 truncations in
+753,734 tokens. Both required 182 forced closes. The regular expression matched
+126 and 122 responses respectively, including private reasoning. It cannot measure
+leakage into the retained lessons. Direct training uses `--method direct --steps 58`
+for 696 rollouts against 700 for teacher training plus both demonstration samples.
+
+The single-lesson math PRL student scored 56.33% mean pass@4, below base at 57.25%
+and above the untrained imitation control at 52.25%. The student solved 20 AIME,
+42 BeyondAIME, 17 February HMMT and 18 November HMMT problems. There were 249
+truncations and one reference match among 760 attempts. Compare these with the
+direct policy and the larger demonstration samples on the same questions.
+
+The retrieval teacher and direct policy are training. In addition to the paper's
+500 student RL steps, evaluate the step-350 student adapter with
+`search_train --stage matched --source <search-student-01>`. This matches the
+direct policy at 16,000 total rollouts including the teacher's 4,800. In
+`paired_tasks.py --task search --questions <search-data-01>` report full recall,
+early answer rate, recall through 1, 5 and 10 calls, calls, distinct documents and
+limit rate in that order. Verify the full recall against the held-out gold IDs.
+A six-call fixture with one repeated result set recovered 50% through call five and
+100% by call ten. All ten experiment tests passed.

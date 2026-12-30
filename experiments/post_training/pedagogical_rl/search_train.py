@@ -171,6 +171,13 @@ def run(data: str, output: str, directory: Path, stage: str, source: str | None)
     llm = engine(weights, SEED)
     index = SearchIndex(data, directory, 7)
     model = load_policy(weights, [4, 5, 6], RANK)
+    if stage == "matched":
+        assert source
+        step = STUDENT_STEPS - TEACHER_STEPS
+        restore_adapters(model, f"{source}/step-{step}/adapters.safetensors", directory / "initial.safetensors")
+        sync(llm, model, directory)
+        evaluate(llm, tokenizer, index, fs, path)
+        return
     if stage == "student":
         assert source
         with fsspec.open(f"{source}/complete.json", "rt") as fp:
@@ -194,12 +201,12 @@ def run(data: str, output: str, directory: Path, stage: str, source: str | None)
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, force=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=("teacher", "control", "imitate", "student"), required=True)
+    parser.add_argument("--stage", choices=("teacher", "control", "imitate", "student", "matched"), required=True)
     parser.add_argument("--source")
     parser.add_argument("--data", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    if bool(args.source) != (args.stage in ("imitate", "student")):
-        parser.error("Provide a source only for imitation and subsequent student RL")
+    if bool(args.source) != (args.stage in ("imitate", "student", "matched")):
+        parser.error("Provide a source for imitation, student RL and matched evaluation only")
     with TemporaryDirectory() as tmp:
         run(args.data, args.output, Path(tmp), args.stage, args.source)
