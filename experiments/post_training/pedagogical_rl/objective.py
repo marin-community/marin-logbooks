@@ -8,6 +8,7 @@ from statistics import fmean
 
 import torch
 import torch.nn.functional as F
+from skyrl_train.models.grug_moe import GrugMoeForCausalLM
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
@@ -24,7 +25,9 @@ def _selected_logprobs(head: nn.Module, hidden: torch.Tensor, labels: torch.Tens
     return -F.cross_entropy(head(hidden).float(), labels, reduction="none")
 
 
-def completion_states(model: nn.Module, prompt: list[int], response: list[int]) -> tuple[torch.Tensor, torch.Tensor]:
+def completion_states(
+    model: GrugMoeForCausalLM, prompt: list[int], response: list[int]
+) -> tuple[torch.Tensor, torch.Tensor]:
     """Pair each response token with the hidden state immediately before it."""
     if not prompt or not response:
         raise ValueError("Both prompt and response need at least one token")
@@ -38,7 +41,7 @@ def completion_states(model: nn.Module, prompt: list[int], response: list[int]) 
 
 @torch.no_grad()
 def jump_score(
-    model: nn.Module, prompt: list[int], response: list[int], beta: float, positions: list[int] | None = None
+    model: GrugMoeForCausalLM, prompt: list[int], response: list[int], beta: float, positions: list[int] | None = None
 ) -> float:
     """Equation 1 with lambda=1. The softmax normalizer cancels in the log probability gap."""
     hidden, labels = completion_states(model, prompt, response)
@@ -53,7 +56,7 @@ def jump_score(
     return math.exp(-max(0.0, log_mean) / beta)
 
 
-def completion_logprobs(model: nn.Module, prompt: list[int], response: list[int]) -> torch.Tensor:
+def completion_logprobs(model: GrugMoeForCausalLM, prompt: list[int], response: list[int]) -> torch.Tensor:
     """Score exactly the generated tokens, rematerializing vocabulary logits chunk by chunk."""
     hidden, labels = completion_states(model, prompt, response)
     return torch.cat(

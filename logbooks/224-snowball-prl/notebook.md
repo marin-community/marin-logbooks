@@ -609,3 +609,39 @@ same budget, optimizer, checkpoints, feedback format and one-point accuracy cuto
 This exposes any reasoning about the supplied score to the student. Use
 `probe --mode privileged` for the corresponding untrained teacher. Preserve the
 original teacher's separate private plan in the main experiment.
+
+### 2026-12-30 07:43 UTC — Matched budgets, math lessons and code screening
+
+Both direct regression policies completed 75 batches with all 75 rollout objects.
+The final evaluations and the following launches use
+[2f012a1](https://github.com/marin-community/marin-logbooks/commit/2f012a1fe3d38d578f0c2581066e66a582a2f3e5).
+
+| Seed | Direct nonzero updates | Direct positive rewards / 900 | Direct tokens | Teacher plus demo tokens |
+| --- | ---: | ---: | ---: | ---: |
+| 22401 | 46 | 335 | 6,368,826 | 8,119,183 |
+| 22402 | 73 | 696 | 3,173,293 | 2,277,925 |
+
+The final direct evaluation for seed 22402 had 500 predictions with 88 invalid,
+52 truncated and 500 forced closes in 1,560,073 sampled tokens. No response
+matched the reference heuristic. It scored −0.0051 CCC and 2.2521 NMSE. For that
+seed PRL minus direct training was +0.077 CCC [−0.013, 0.170] and −1.220 NMSE
+[−1.485, −0.978]. PRL reduced squared error on this seed but neither trained
+student matched the starting model in concordance.
+
+The math teacher finished all 25 batches, with seven nonzero updates and 16 positive
+rewards across six distinct prompts. It sampled 3,918,873 tokens. The first ten
+batches used 1,832,833 tokens with five positive rewards. The final 17-problem sample
+had one usable lesson and ten truncations. The repeat with 16 draws per problem,
+the direct ORD policy and the APPS teacher have started.
+
+The APPS screen at [0b1be69](https://github.com/marin-community/marin-logbooks/commit/0b1be6996811df104e34e19a25dbe8a2cb2e7836)
+completed all 192 batches. The CPU worker graded 12,288 submissions, 3,990 of which
+passed. There were 44,914,012 sampled tokens, 3,104 truncated attempts, 9,439 forced
+closes and 132 reference matches. The student missed all eight attempts on 423 of
+1,024 train questions and 471 of 512 test questions. Use the first 200 and 100
+respectively as planned. The training and test pools differ substantially in difficulty.
+
+The root Python environment alone lacks the SkyRL model and RDKit packages. With the
+SkyRL source, locked CPU environment and RDKit site packages on the search path,
+Pyrefly reported zero errors for the experiment directory after narrowing the model
+and tokenizer types. The tiny-model completion and gradient check passed again.

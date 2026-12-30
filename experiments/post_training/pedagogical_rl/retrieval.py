@@ -63,7 +63,10 @@ class SearchIndex:
         uri, manifest = cache()
         local = directory / "encoder"
         stage_artifact_model(uri, manifest.identity, str(local))
-        self.tokenizer = AutoTokenizer.from_pretrained(local, padding_side="left")
+        tokenizer = AutoTokenizer.from_pretrained(local, padding_side="left")
+        if tokenizer is None:
+            raise ValueError("The query encoder has no tokenizer")
+        self.tokenizer = tokenizer
         self.model = AutoModel.from_pretrained(local, dtype=torch.bfloat16, device_map={"": device}).eval()
         LOG.info("Loaded %d documents and %d questions", len(self.ids), len(rows))
 
