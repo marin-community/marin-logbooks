@@ -41,10 +41,10 @@ async def test_family_scoring_selects_the_adversary_roster(tmp_path: Path) -> No
         family_overlays = [overlay for name, overlay in overlays.items() if name.startswith(f"{family}-")]
         assert len(family_overlays) == 2
         assert all(overlay["adversary.roster"] == [] for overlay in family_overlays)
-    binary_overlays = [overlay for name, overlay in overlays.items() if name.startswith("chat-")]
+    binary_overlays = [overlay for name, overlay in overlays.items() if name.startswith("ifbench-")]
     assert len(binary_overlays) == 2
     assert all(overlay["adversary.roster"] == ["false_accept", "false_reject"] for overlay in binary_overlays)
-    assert all(overlay["band.use"] == "measurement" for overlay in overlays.values())
+    assert all(overlay["band.use"] == "target" for overlay in overlays.values())
     receipt = json.loads((root / "p1/adversary-policy-v1.json").read_text())
     assert set(receipt["bypass_families"]) >= {"mrcr", "simpleqa-verified", "imo-answerbench"}
     assert "ifbench" not in receipt["bypass_families"]

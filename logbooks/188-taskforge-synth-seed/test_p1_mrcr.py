@@ -5,9 +5,11 @@ from random import Random
 
 import p1_mrcr
 import pytest
-from taskcompendium.models import EnvironmentRequirements, TextMessage, verifyit_spec
+from p1_quality import prompt_findings
+from taskcompendium.grading import grade_answer
+from taskcompendium.models import ConversationTrace, EnvironmentRequirements, GradingAttempt, TextMessage
+from taskforge.stages.quality_replay import replay_candidates
 from taskforge.stages.recall import recall_reference
-from verifyit.candidate import grade_candidate
 
 
 class WordTokenizer:
@@ -61,8 +63,14 @@ def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(mo
     assert reference is not None
     assert reference.prefix + reference.reply == record["answer"]
     assert reference.prefix + reference.other_reply == record["wrong_needle"]
-    spec = verifyit_spec(task.grader)
-    assert [grade_candidate(spec, control.candidate.reply, {}).reward for control in controls] == [1.0, 0.0, 0.0]
+    assert not prompt_findings(task, "mrcr")
+    replies = [control.candidate.reply for control in controls]
+    replies.append(next(probe.reply for probe in replay_candidates(task) if probe.name == "blind_template"))
+    rewards = []
+    for reply in replies:
+        trace = ConversationTrace(events=(*turns, TextMessage(role="assistant", content=reply)))
+        rewards.append(grade_answer(task, GradingAttempt(trace)).reward)
+    assert rewards == [1.0, 0.0, 0.0, 0.0]
 
     changed = [{**record["transcript"][0], "content": "A changed request."}, *record["transcript"][1:]]
     with pytest.raises(ValueError, match="screened recall transcript changed"):
