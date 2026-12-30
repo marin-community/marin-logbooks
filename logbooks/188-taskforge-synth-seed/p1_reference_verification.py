@@ -3,6 +3,7 @@
 
 """Check closed-form references independently when all counterpart trials miss."""
 
+import json
 from collections import Counter
 from string import ascii_uppercase
 
@@ -44,6 +45,17 @@ def comparable_answer(spec, reply: str) -> tuple[str, ...] | None:
         return canonical_math_members(answer, policy=MathMemberPolicy.LITERAL_SYMBOLIC)
     except (KeyError, ValueError):
         return None
+
+
+def reported_answer(spec, reply: str) -> str:
+    """Store the final answer rather than the solver's full worked response."""
+    if isinstance(spec, NumericSpec | McqSpec):
+        values = comparable_answer(spec, reply)
+        return values[0] if values else ""
+    if isinstance(spec, JudgeSpec) and spec.answer_fields:
+        fields = reply_fields(reply)
+        return json.dumps({field.name: fields[field.name] for field in spec.answer_fields if field.expected and field.name in fields})
+    return extract_boxed(reply) or final_math_claim(last_line(reply) or "")
 
 
 def reference_verdict(

@@ -46,7 +46,7 @@ async def new_dialogue(rank, tokenizer, clients):
     async def turn(form, subject, brief, role):
         messages = [
             {"role": "system", "content": "Write original creative English prose. Use invented details and ordinary settings."},
-            {"role": "user", "content": f"Write a {form} about {subject}. {brief}"},
+            {"role": "user", "content": f"Write one {form} about {subject}. {brief}"},
         ]
         try:
             result = await clients[role].complete(messages, gen_policy, {"tools": []})
@@ -121,7 +121,7 @@ def prior_turns(turns: list[dict]) -> list[dict]:
         for event in (
             {
                 "role": "user",
-                "content": f"Write a {turn['format']} about {turn['topic']}.\n{turn['brief']}",
+                "content": f"Write one {turn['format']} about {turn['topic']}.\n{turn['brief']}",
             },
             {"role": "assistant", "content": turn["reply"]},
         )

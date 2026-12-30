@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from huggingface_hub import HfFileSystem
 from p1_seed_capacity import Population, near_duplicates
+from p1_seeds import qualified_seed_rows
 from p1_simpleqa_wikidata import TOPIC_PROPERTIES
 from pyarrow import parquet as pq
 from rigging.filesystem.factory import url_to_fs
@@ -124,6 +125,7 @@ def main():
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--receipt-name", default="census")
+    parser.add_argument("--selected-manifest", type=StoragePath)
     args = parser.parse_args()
     inventory = {row["source"]: row for row in json.loads((args.output / "source-inventory.json").read_text())}
     titles = page_titles(inventory[RELEASE_WIKI])
@@ -140,6 +142,37 @@ def main():
         if len(seen) != 1:
             raise ValueError("The smoke expects the original completed single-shard receipt")
     paths = [StoragePath(json.loads(path.read_text())["output"]) for path in seen]
+    if args.selected_manifest is not None:
+        selected = qualified_seed_rows(args.selected_manifest, "simpleqa-verified")
+        identities = {(row["subject"], row["property"]): row for row in selected}
+        chosen = {subject for subject, _ in identities}
+        verified = {}
+        for subject, claims_for_subject in groupby(claims(paths), key=lambda row: row["id"]):
+            if subject not in chosen:
+                continue
+            for fact in source_facts(subject, claims_for_subject, titles, title_counts):
+                identity = (subject, fact["property"])
+                source = identities.get(identity)
+                if source is not None and fact["answer"] == source["answer"]:
+                    verified[identity] = {
+                        "same_label_candidates": fact["same_label_candidates"],
+                        "relation_candidates": fact["relation_candidates"],
+                        "statement_ids": fact["statement_ids"],
+                    }
+        output = args.output / args.receipt_name
+        (output / "selected-receipt.json").write_text(
+            json.dumps(
+                {
+                    "manifest": str(args.selected_manifest),
+                    "manifest_sha256": sha256(args.selected_manifest.read_bytes()).hexdigest(),
+                    "source_shards": len(paths),
+                    "verified": {identities[key]["seed_id"]: fact for key, fact in verified.items()},
+                },
+                sort_keys=True,
+            )
+        )
+        print("P1_SIMPLEQA_SELECTED_UNIQUE", len(verified), len(selected), flush=True)
+        return
     population = Population()
     candidates = Counter()
     shortlist = defaultdict(list)

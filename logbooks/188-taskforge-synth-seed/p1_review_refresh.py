@@ -37,7 +37,7 @@ from taskforge.model.review import Accept, Difficulty
 from taskforge.model.workpiece import WORKPIECE, Workpiece
 from taskforge.stages.quality import canonical_reply, visible_text
 from taskforge.stages.quality_contract import grader_contract_findings
-from taskforge.stages.quality_replay import JUDGE_RETRACTION
+from taskforge.stages.quality_replay import JUDGE_RETRACTION, RECALL_PROBES
 from verifyit.spec import MODE_DESCRIPTORS, Mode, WorkspaceStateSpec, spec_from_table
 
 RUBRIC_FIELDS = (
@@ -519,6 +519,19 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     cut |= file_cut
             judge_probes = None
             task: TaskSpec = piece.submission.task
+            if args.version >= 6 and family == "mrcr":
+                evidence = piece.evidence_for(piece.submission)
+                if evidence is None or evidence.quality is None:
+                    raise ValueError(f"MRCR needs exact submission replay evidence for {blinded_id}")
+                replay = {observation.probe: observation for observation in evidence.quality.replay}
+                rewards = (1.0, 0.0, 0.0)
+                measured = []
+                for name, reward in zip(RECALL_PROBES, rewards, strict=True):
+                    observation = replay.get(name)
+                    if observation is None or observation.status is not QualityStatus.PASS or observation.reward != reward:
+                        raise ValueError(f"MRCR control did not score {reward}: {blinded_id}/{name}")
+                    measured.append({"probe": name, "reward": reward})
+                row["recall_controls"] = measured
             if args.version >= 6 and closed_form_spec(task) is not None:
                 difficulty = piece.difficulty
                 if difficulty is not None and difficulty.counterpart_pass_rate == 0:

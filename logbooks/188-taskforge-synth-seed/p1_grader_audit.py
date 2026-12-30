@@ -21,7 +21,7 @@ from p1_grader_probes import (
     judge_review_probes,
 )
 from p1_quality import quality_profile
-from p1_reference_verification import closed_form_spec, comparable_answer, reference_verdict, solve_messages
+from p1_reference_verification import closed_form_spec, comparable_answer, reference_verdict, reported_answer, solve_messages
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret
@@ -136,9 +136,9 @@ async def measure_reference(entry, piece, check, config, resources, path):
         {
             "submission_sha256": entry["final_digest"],
             "counterpart_model": counterpart_model,
-            "counterpart_answers": answers,
+            "counterpart_answers": [reported_answer(check, answer) for answer in answers],
             "independent_model": independent_model,
-            "independent_answer": reply,
+            "independent_answer": reported_answer(check, reply),
             "independent_reward": grade.reward,
             "verdict": verdict,
         },

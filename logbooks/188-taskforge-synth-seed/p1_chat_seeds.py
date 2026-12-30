@@ -4,6 +4,8 @@
 """Render repairs from reviewed source records in the benchmark's own strata."""
 
 import argparse
+import json
+from hashlib import sha256
 
 from p1_factual_sources import uniqueness_receipt
 from p1_seed_tiers import source_tier
@@ -86,11 +88,21 @@ def main():
     parser.add_argument("--seed-manifest", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--render-only", action="store_true")
+    parser.add_argument("--source-uniqueness", type=StoragePath)
     args = parser.parse_args()
+    rows = qualified_seed_rows(args.seed_manifest, args.family)
+    if args.family == "simpleqa-verified":
+        if args.source_uniqueness is None:
+            parser.error("SimpleQA requires a measured source-uniqueness receipt")
+        receipt = json.loads(args.source_uniqueness.read_bytes())
+        if receipt["manifest_sha256"] != sha256(args.seed_manifest.read_bytes()).hexdigest():
+            raise ValueError("SimpleQA uniqueness receipt does not cover the qualified seed manifest")
+        verified = receipt["verified"]
+        rows = [{**row, **verified[row["seed_id"]]} for row in rows if row["seed_id"] in verified]
     writer = render_proposals if args.render_only else admit
     writer(
         args.family,
-        records(qualified_seed_rows(args.seed_manifest, args.family), args.family),
+        records(rows, args.family),
         AUTHOR_REQUESTS[args.family],
         output=args.output,
     )
