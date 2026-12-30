@@ -181,8 +181,8 @@ Per-domain & leave-one-domain-out findings:
   within Snowball and `-0.64` to `-0.96` within Mochi. The `+0.51` combined correlation is pure Simpson's paradox across
   the Snowball (67B total / 2B active) vs Mochi (535B total / 23B active) scale jump.
 - **`tool_schemas` (`laion__toolscale-v4`) is an anti-correlated outlier for Variant C** (`all_full23` Ag6 `-0.788` on
-  `C-acc`, `-0.759` on `C-accN`; Snowball mean `38.6%` > Mochi `27.9%`) because early Snowball SFT over-trained on
-  short synthetic tool-schema calls. Dropping `tool_schemas` lifts `C-acc` to **`+0.951 [0.758, 1.000]`** (Mochi
+  `C-acc`, `-0.759` on `C-accN`; Snowball mean `38.6%` > Mochi `27.9%`), plausibly reflecting heavier synthetic
+  tool-schema exposure in early Snowball SFT (hypothesis; training-mix attribution was not directly measured). Dropping `tool_schemas` lifts `C-acc` to **`+0.951 [0.758, 1.000]`** (Mochi
   `+0.786 [0.059, 1.000]`) and `C-accN` to **`+0.846 [0.414, 1.000]`**.
 - **Domain robustness**: `C-accN` is stable across every leave-one-domain-out drop (`+0.704` to `+0.846`, with
   `swe_repair` alone reaching `+0.925` on Ag6 and `+0.949` on OT-TBLite). By contrast, unnormalized `C-acc` drops from
@@ -448,7 +448,7 @@ Key ablation findings (consistent on both `dev` and `held_out`):
 
 3. **Hypothesis (b) — 256-token short think budget before choice: REJECTED (actively hurts).**
    - Conditioning on a 256-token model-generated thought degraded **both** models that produced full reasoning traces: `oct-qwen3.6-35b-a3b` (`771/827` thoughts, mean `521` chars) worsened by **`+0.076`** (`2.6933 -> 2.7696`, `accN 31.9% -> 27.5%`), and `oct-glm-4.7-flash` (`825/827` thoughts, `452` chars) worsened by **`+0.027`** (`2.7031 -> 2.7301`, `accN 31.6% -> 30.6%`). `k2-mova` (`229/827`, `-0.004`) and `gemma-4` (`123/827`, `-0.002`) barely moved (`gpt-oss-20b` emitted `0/827` because Harmony's reasoning parser requires a closed analysis block before exposing `reasoning_content`).
-   - Across `diag5`, short-think **reduced** Spearman from **`+0.800 -> +0.500`** (`accN +0.700 -> +0.300`). Mechanism: a truncated 256-token thought commits the model to its own partial plan, creating off-policy divergence against the reference policy's gold action (which followed a different plan) and penalizing stronger thinking models more than weaker ones.
+   - Across `diag5`, short-think **reduced** Spearman from **`+0.800 -> +0.500`** (`accN +0.700 -> +0.300`). Hypothesized mechanism (consistent with the larger drop on thinking-heavy models, though plan divergence was not directly labeled): a truncated 256-token thought may commit the model to its own partial plan, creating off-policy divergence against the reference policy's gold action and penalizing stronger thinking models more than weaker ones.
 
 - Decision and next action: close out `#193` with the complete 54/54 + Milestone 4 engineering recommendation: **use `C10_midlate_k6_hard_zbits` with each model's native tool-call chat template and zero-thought (`nothink`) scoring** — never generic XML wrapping across heterogeneous families, and never short-think generation before action-choice scoring.
 
@@ -471,7 +471,7 @@ Key ablation findings (consistent on both `dev` and `held_out`):
 ### 2026-12-29 22:05 UTC - Phase 3 Results (59/59 models): Paloma & Uncheatable Controls, Template-Free `C10_plain`, and 13 Base→Post Lineages
 
 - **Corpus & execution**:
-  - Canonical perplexity corpus built in-region (`/benfeuer/amb193-p3-build-ppl-corpus-v4`, 8.0s): all **16 Paloma subsets** (`16,128,429` bytes, 2,534 chunks from `s3://marin-us-east-02a/marin/raw/paloma-detok/{subset}/val/`) and all **7 Uncheatable-eval subsets** (`7,340,042` bytes, 1,135 chunks from `ziqing-huang/uncheatable_eval@185c463882a8ae0f203e51ae5852d8cf4fe299cf`), stored at `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fperplexity_corpus%2Fmanifest.json)) and mirrored to `marin-us-east-08a` and `marin-us-east-02a`.
+  - Canonical perplexity corpus built in-region (`/benfeuer/amb193-p3-build-ppl-corpus-v4`, 8.0s): all **16 Paloma subsets** (`16,128,429` bytes, `1,867` chunks across `36,242` docs from `s3://marin-us-east-02a/marin/raw/paloma-detok/{subset}/val/`) and all **7 Uncheatable-eval subsets** (`7,340,042` bytes, `1,135` chunks from `ziqing-huang/uncheatable_eval@185c463882a8ae0f203e51ae5852d8cf4fe299cf`), stored at `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fperplexity_corpus%2Fmanifest.json)) and mirrored to `marin-us-east-08a` and `marin-us-east-02a`.
   - Unified scorer (`scripts/score_phase3_all.py`, 5/5 unit tests in `scripts/test_phase3_all.py`) scored **59/59 models** (20 Marin checkpoints + 13 December external + 13 October external + 13 pre-SFT base checkpoints) in one vLLM session per model. Total Phase 3 compute across the 59 final records: `81.93 H100-hr + 106.23 GB200-hr` (median perplexity time `112.9s` — ~1.9 min for all 23 subsets; median `C10_plain` time `793.7s`).
   - **BOS-token audit & fix**: five post-trained models declared an explicit `bos_token` in `tokenizer_config.json` with `add_bos_token=None` (`gemma-4-31b-it`, `oct-gemma-4-26b-a4b`, `oct-gpt-oss-20b`, `granite-4.2-30b`, `mistral-large-4-1t-a52b`) whose `/tokenize(add_special_tokens=True)` did not auto-prepend BOS. Updating `probe_tokenizer_bos` to resolve and prepend the declared `bos_token` and rescoring all 5 (`-bosfix`) improved `mistral-large-4-1t-a52b` (`Uncheatable 0.6273 -> 0.5361`, `C10_plain 2.6369 -> 2.6182`) and `gemma-4-31b-it` `C10_plain` (`2.8743 -> 2.7844`, `-0.090` bits), while pushing `gemma-4-31b-it` (`2.3726 -> 3.5516`), `oct-gemma-4-26b-a4b` (`2.0727 -> 3.5243`), and `oct-gpt-oss-20b` (`2.0215 -> 2.2165`) raw-text BPB *even higher* — confirming their raw-text perplexity collapse is genuine post-training mode-sharpening away from raw prose (putting `<bos>` before raw web text strongly predicts a chat turn header on IT models), not a tokenizer bug.
   - Final analysis: `/benfeuer/amb193-p3-analyze-final` -> `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/phase3_report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fphase3_report.json)), archived in `data/phase3_report.json`.
@@ -809,7 +809,11 @@ This section gives every commit, script, Iris command, model revision/path, bank
     uv run python logbooks/193-agentic-macro-bpb/scripts/extract_december_eval_paired.py \
       --out-s3 s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json --emit-b64-gz
 
-  # 1b. Enrich extracted JSON with Finelog marin-cw GPU-hour wall-clock intervals (produces unique_inference_jobs, ag6_eval_union_seconds, total_agent6_gpu_hours)
+  # 1b. Decode the emitted gzip/base64 JSON payload from the completed Iris job logs to a local file
+  uv run iris --cluster=marin job logs /benfeuer/amb193-p4-extract-dec-evals-v2 --max-lines 5000 \
+    | python3 -c 'import base64,gzip,re,sys; m=re.search(r"<<<DEC_EVAL_PAIRED_GZ_B64_START>>>(.*?)<<<DEC_EVAL_PAIRED_GZ_B64_END>>>",sys.stdin.read(),re.S); chunks=[ln.split("|",1)[-1].strip() for ln in m.group(1).splitlines() if ln.strip()]; open("/tmp/raw_december_eval_paired.json","wb").write(gzip.decompress(base64.b64decode("".join(chunks))))'
+
+  # 1c. Enrich extracted JSON with Finelog marin-cw GPU-hour wall-clock intervals (produces unique_inference_jobs, ag6_eval_union_seconds, total_agent6_gpu_hours)
   uv run python logbooks/193-agentic-macro-bpb/scripts/enrich_december_eval_finelog.py \
     --input /tmp/raw_december_eval_paired.json \
     --output logbooks/193-agentic-macro-bpb/data/phase4_december_eval_paired.json
