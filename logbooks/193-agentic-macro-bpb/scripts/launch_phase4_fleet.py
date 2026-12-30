@@ -14,8 +14,8 @@ import sys
 import yaml
 
 CLUSTER_BUCKETS = {
-    "cw-rno2a": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb",
-    "cw-us-east-08a": "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb",
+    "cw-rno2a": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb",
+    "cw-us-east-08a": "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb",
 }
 
 # (model_name, checkpoint_id_to_resolve, cluster, include_v2)
@@ -147,8 +147,8 @@ def main() -> None:
                         "owner": args.owner_session,
                         "description": f"#193 Phase 4 GPU scoring: {model_name} ({cluster})",
                         "stall_threshold_minutes": 90,
-                        "iris": {"cluster": "marin", "job": f"/benfeuer/{job_name}"},
-                        "probe": {"type": "iris_task_states", "cluster": "marin", "job": f"/benfeuer/{job_name}"},
+                        "iris": {"cluster": "marin", "job": f"/<user>/{job_name}"},
+                        "probe": {"type": "iris_task_states", "cluster": "marin", "job": f"/<user>/{job_name}"},
                     }
                 )
 

@@ -49,7 +49,7 @@ from marin.datakit.download.uncheatable_eval import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("amb193.build_phase3_perplexity_corpus")
 
-DEFAULT_OUT_ROOT = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus"
+DEFAULT_OUT_ROOT = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus"
 DEFAULT_MAX_BYTES = 1_048_576  # 1 MiB UTF-8 (~256k tokens), matching Levanter max_eval_batches=8 * 8 * 4096
 DEFAULT_CHUNK_TARGET_BYTES = 10_000  # ~2,500-3,300 tokens across tokenizers (<4096)
 

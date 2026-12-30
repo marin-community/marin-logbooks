@@ -72,9 +72,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9",
-            "inference": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0",
-            "eval": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/curated-eval-0d818781"
+            "orchestrator": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9",
+            "inference": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0",
+            "eval": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/curated-eval-0d818781"
           },
           "hardware": {
             "platform": "gpu",
@@ -136,9 +136,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9",
-            "inference": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0",
-            "eval": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/curated-eval-eef7094f"
+            "orchestrator": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9",
+            "inference": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0",
+            "eval": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/curated-eval-eef7094f"
           },
           "hardware": {
             "platform": "gpu",
@@ -200,9 +200,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9",
-            "inference": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0",
-            "eval": "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/curated-eval-cd9d735c"
+            "orchestrator": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9",
+            "inference": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0",
+            "eval": "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/curated-eval-cd9d735c"
           },
           "hardware": {
             "platform": "gpu",
@@ -264,9 +264,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9",
-            "inference": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0",
-            "eval": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/curated-eval-9c640e91"
+            "orchestrator": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9",
+            "inference": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0",
+            "eval": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/curated-eval-9c640e91"
           },
           "hardware": {
             "platform": "gpu",
@@ -328,9 +328,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9",
-            "inference": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0",
-            "eval": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/curated-eval-f44bd8b1"
+            "orchestrator": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9",
+            "inference": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0",
+            "eval": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/curated-eval-f44bd8b1"
           },
           "hardware": {
             "platform": "gpu",
@@ -392,9 +392,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9",
-            "inference": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0",
-            "eval": "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/curated-eval-0dbc9a33"
+            "orchestrator": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9",
+            "inference": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0",
+            "eval": "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/curated-eval-0dbc9a33"
           },
           "hardware": {
             "platform": "gpu",
@@ -406,7 +406,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0": {
+        "/<user>/eval-20261221-112134-sftscale134-base-0921-07327a7cedd34354aa3ca2a1ddb66be7-a4cb86e9/inference-worker-d4948335ba104b3cb1a6809551e9cf33-0": {
           "wall_seconds": 34906.3,
           "total_gpus": 4,
           "gpu_hours": 38.785,
@@ -418,7 +418,7 @@
             "ot-tblite"
           ]
         },
-        "/benfeuer/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0": {
+        "/<user>/eval-20261221-112234-sftscale134-base-0921-e51b5b081ae0491783ae3ac2a8250d78-390dbef9/inference-worker-208bf44947754eae901e637b354cb051-0": {
           "wall_seconds": 14752.5,
           "total_gpus": 4,
           "gpu_hours": 16.392,
@@ -495,9 +495,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242",
-            "inference": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-3773e18c43e640998feccbf7cfef1da1-0",
-            "eval": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/curated-eval-cf7891a2"
+            "orchestrator": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242",
+            "inference": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-3773e18c43e640998feccbf7cfef1da1-0",
+            "eval": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/curated-eval-cf7891a2"
           },
           "hardware": {
             "platform": "gpu",
@@ -559,9 +559,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242",
-            "inference": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-f5f7938553054d619186250b33266637-0",
-            "eval": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/curated-eval-98b21479"
+            "orchestrator": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242",
+            "inference": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-f5f7938553054d619186250b33266637-0",
+            "eval": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/curated-eval-98b21479"
           },
           "hardware": {
             "platform": "gpu",
@@ -623,9 +623,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242",
-            "inference": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-3773e18c43e640998feccbf7cfef1da1-0",
-            "eval": "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/curated-eval-6b9440c0"
+            "orchestrator": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242",
+            "inference": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-3773e18c43e640998feccbf7cfef1da1-0",
+            "eval": "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/curated-eval-6b9440c0"
           },
           "hardware": {
             "platform": "gpu",
@@ -687,9 +687,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765",
-            "inference": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0",
-            "eval": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/curated-eval-864503e6"
+            "orchestrator": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765",
+            "inference": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0",
+            "eval": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/curated-eval-864503e6"
           },
           "hardware": {
             "platform": "gpu",
@@ -751,9 +751,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765",
-            "inference": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0",
-            "eval": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/curated-eval-f2dbe949"
+            "orchestrator": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765",
+            "inference": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0",
+            "eval": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/curated-eval-f2dbe949"
           },
           "hardware": {
             "platform": "gpu",
@@ -815,9 +815,9 @@
             "finelog_cluster": "cw-us-east-02a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765",
-            "inference": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0",
-            "eval": "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/curated-eval-6f794369"
+            "orchestrator": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765",
+            "inference": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0",
+            "eval": "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/curated-eval-6f794369"
           },
           "hardware": {
             "platform": "gpu",
@@ -829,7 +829,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-3773e18c43e640998feccbf7cfef1da1-0": {
+        "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-3773e18c43e640998feccbf7cfef1da1-0": {
           "wall_seconds": 28482.8,
           "total_gpus": 4,
           "gpu_hours": 31.648,
@@ -840,7 +840,7 @@
             "ot-tblite"
           ]
         },
-        "/chrismcconnell/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-f5f7938553054d619186250b33266637-0": {
+        "/<user>/eval-20261215-184351-marin-snowball-67b-a2b-v0.1-5679127b965f406da6a9778bdefea3ee-916da242/inference-worker-f5f7938553054d619186250b33266637-0": {
           "wall_seconds": 3942.3,
           "total_gpus": 4,
           "gpu_hours": 4.38,
@@ -850,7 +850,7 @@
             "ds-1000"
           ]
         },
-        "/chrismcconnell/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0": {
+        "/<user>/eval-20261217-022903-marin-snowball-67b-a2b-v0.1-4744c55d40754d62a45cbf7061205d9a-c9e35765/inference-worker-0ebda3816cb440c7bdb13cea4f1f3f3f-0": {
           "wall_seconds": 8677.3,
           "total_gpus": 4,
           "gpu_hours": 9.641,
@@ -927,9 +927,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813",
-            "inference": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0",
-            "eval": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/curated-eval-b2b2a10c"
+            "orchestrator": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813",
+            "inference": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0",
+            "eval": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/curated-eval-b2b2a10c"
           },
           "hardware": {
             "platform": "gpu",
@@ -991,9 +991,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813",
-            "inference": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0",
-            "eval": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/curated-eval-031f5e83"
+            "orchestrator": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813",
+            "inference": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0",
+            "eval": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/curated-eval-031f5e83"
           },
           "hardware": {
             "platform": "gpu",
@@ -1055,9 +1055,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813",
-            "inference": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0",
-            "eval": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/curated-eval-5dab6a91"
+            "orchestrator": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813",
+            "inference": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0",
+            "eval": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/curated-eval-5dab6a91"
           },
           "hardware": {
             "platform": "gpu",
@@ -1119,9 +1119,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3",
-            "inference": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0",
-            "eval": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/curated-eval-eed7c222"
+            "orchestrator": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3",
+            "inference": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0",
+            "eval": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/curated-eval-eed7c222"
           },
           "hardware": {
             "platform": "gpu",
@@ -1183,9 +1183,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3",
-            "inference": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0",
-            "eval": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/curated-eval-8ddfeeb0"
+            "orchestrator": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3",
+            "inference": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0",
+            "eval": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/curated-eval-8ddfeeb0"
           },
           "hardware": {
             "platform": "gpu",
@@ -1247,9 +1247,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3",
-            "inference": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0",
-            "eval": "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/curated-eval-09d5ec0a"
+            "orchestrator": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3",
+            "inference": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0",
+            "eval": "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/curated-eval-09d5ec0a"
           },
           "hardware": {
             "platform": "gpu",
@@ -1261,7 +1261,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0": {
+        "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232721-snowball-67b-a2b-packed-longctx-swap-262k-09f4bbf676374832918f57351c85ec74-63c35813/inference-worker-d60c56ba8c984ef695c079b0b78ab62c-0": {
           "wall_seconds": 26672.1,
           "total_gpus": 4,
           "gpu_hours": 29.636,
@@ -1273,7 +1273,7 @@
             "ot-tblite"
           ]
         },
-        "/benfeuer/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0": {
+        "/<user>/pls-evals-v4/policy-evaluation/eval-20261220-232807-snowball-67b-a2b-packed-longctx-swap-262k-724fdc871edf4a6795e87ed7d6d94cfd-d11cbfb3/inference-worker-b753c13945c840abb5ec6321ad375aa8-0": {
           "wall_seconds": 48594.9,
           "total_gpus": 4,
           "gpu_hours": 53.994,
@@ -1350,9 +1350,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305",
-            "inference": "/benfeuer/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305/inference-worker-f4829a32c17d4e41a510693406bbc5b4-0",
-            "eval": "/benfeuer/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305/curated-eval-0d48b2cf"
+            "orchestrator": "/<user>/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305",
+            "inference": "/<user>/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305/inference-worker-f4829a32c17d4e41a510693406bbc5b4-0",
+            "eval": "/<user>/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305/curated-eval-0d48b2cf"
           },
           "hardware": {
             "platform": "gpu",
@@ -1414,9 +1414,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
-            "inference": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
-            "eval": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-c2bb018a"
+            "orchestrator": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
+            "inference": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
+            "eval": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-c2bb018a"
           },
           "hardware": {
             "platform": "gpu",
@@ -1478,9 +1478,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
-            "inference": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
-            "eval": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-afc4cf1f"
+            "orchestrator": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
+            "inference": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
+            "eval": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-afc4cf1f"
           },
           "hardware": {
             "platform": "gpu",
@@ -1542,9 +1542,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
-            "inference": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
-            "eval": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-c99eb695"
+            "orchestrator": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
+            "inference": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
+            "eval": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-c99eb695"
           },
           "hardware": {
             "platform": "gpu",
@@ -1606,9 +1606,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
-            "inference": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
-            "eval": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-3a347447"
+            "orchestrator": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
+            "inference": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
+            "eval": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-3a347447"
           },
           "hardware": {
             "platform": "gpu",
@@ -1670,9 +1670,9 @@
             "finelog_cluster": "cw-rno2a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
-            "inference": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
-            "eval": "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-9f1a9932"
+            "orchestrator": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec",
+            "inference": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0",
+            "eval": "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/curated-eval-9f1a9932"
           },
           "hardware": {
             "platform": "gpu",
@@ -1684,7 +1684,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305/inference-worker-f4829a32c17d4e41a510693406bbc5b4-0": {
+        "/<user>/snowdoom-dec2026-tb2-resume-v1/eval-20261224-110729-snowball-arm-a-doom-rlvr-step40-b38318bf3c884195be97304f1f29846d-1db66305/inference-worker-f4829a32c17d4e41a510693406bbc5b4-0": {
           "wall_seconds": 13521.8,
           "total_gpus": 4,
           "gpu_hours": 15.024,
@@ -1694,7 +1694,7 @@
             "tb2"
           ]
         },
-        "/benfeuer/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0": {
+        "/<user>/snowdoom-dec2026-eval-step40-v5/eval-20261224-012136-snowball-arm-a-doom-rlvr-step40-f22ea74f734d4c84b870833ffaddff1d-bf3b9bec/inference-worker-9207b719889c400bbbd181c070e54075-0": {
           "wall_seconds": 70516.0,
           "total_gpus": 4,
           "gpu_hours": 78.351,
@@ -1772,9 +1772,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
-            "inference": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
-            "eval": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-bf0e1000"
+            "orchestrator": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
+            "inference": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
+            "eval": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-bf0e1000"
           },
           "hardware": {
             "platform": "gpu",
@@ -1836,9 +1836,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
-            "inference": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
-            "eval": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-aef1d58a"
+            "orchestrator": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
+            "inference": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
+            "eval": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-aef1d58a"
           },
           "hardware": {
             "platform": "gpu",
@@ -1900,9 +1900,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de",
-            "inference": "/chrismcconnell/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de/inference-6ae2d4d49a954807826ee8528d6247df",
-            "eval": "/chrismcconnell/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de/curated-eval-a2ea8604"
+            "orchestrator": "/<user>/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de",
+            "inference": "/<user>/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de/inference-6ae2d4d49a954807826ee8528d6247df",
+            "eval": "/<user>/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de/curated-eval-a2ea8604"
           },
           "hardware": {
             "platform": "gpu",
@@ -1964,9 +1964,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
-            "inference": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
-            "eval": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-bf25b02f"
+            "orchestrator": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
+            "inference": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
+            "eval": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-bf25b02f"
           },
           "hardware": {
             "platform": "gpu",
@@ -2028,9 +2028,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
-            "inference": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
-            "eval": "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-100cdbb6"
+            "orchestrator": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e",
+            "inference": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22",
+            "eval": "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/curated-eval-100cdbb6"
           },
           "hardware": {
             "platform": "gpu",
@@ -2092,9 +2092,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1",
-            "inference": "/chrismcconnell/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1/inference-52f9948090d54de3afaeda417e0f4be3",
-            "eval": "/chrismcconnell/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1/curated-eval-4fb83ad2"
+            "orchestrator": "/<user>/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1",
+            "inference": "/<user>/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1/inference-52f9948090d54de3afaeda417e0f4be3",
+            "eval": "/<user>/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1/curated-eval-4fb83ad2"
           },
           "hardware": {
             "platform": "gpu",
@@ -2106,7 +2106,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/chrismcconnell/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22": {
+        "/<user>/eval-20261214-142613-mochi-sft-step400407-2ef61e3bba9f47b0af6a225b29856162-d1c9989e/inference-b53318e39ef2401a8426acb5f271cb22": {
           "wall_seconds": 52535.5,
           "total_gpus": 16,
           "gpu_hours": 233.491,
@@ -2119,7 +2119,7 @@
             "swebench-pro-hard"
           ]
         },
-        "/chrismcconnell/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de/inference-6ae2d4d49a954807826ee8528d6247df": {
+        "/<user>/eval-20261217-023711-mochi-sft-step400407-e1c242c2801642468cae0eca00b51d04-a14e09de/inference-6ae2d4d49a954807826ee8528d6247df": {
           "wall_seconds": 80919.8,
           "total_gpus": 16,
           "gpu_hours": 359.644,
@@ -2129,7 +2129,7 @@
             "ot-tblite"
           ]
         },
-        "/chrismcconnell/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1/inference-52f9948090d54de3afaeda417e0f4be3": {
+        "/<user>/eval-20261218-022631-mochi-sft-step400407-1f71724991fa4e2799511f541b1f19af-de7353f1/inference-52f9948090d54de3afaeda417e0f4be3": {
           "wall_seconds": 43449.7,
           "total_gpus": 16,
           "gpu_hours": 193.11,
@@ -2204,9 +2204,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
-            "inference": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
-            "eval": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-080c6eba"
+            "orchestrator": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
+            "inference": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
+            "eval": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-080c6eba"
           },
           "hardware": {
             "platform": "gpu",
@@ -2268,9 +2268,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
-            "inference": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
-            "eval": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-0e338850"
+            "orchestrator": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
+            "inference": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
+            "eval": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-0e338850"
           },
           "hardware": {
             "platform": "gpu",
@@ -2332,9 +2332,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
-            "inference": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
-            "eval": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-496fe865"
+            "orchestrator": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
+            "inference": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
+            "eval": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-496fe865"
           },
           "hardware": {
             "platform": "gpu",
@@ -2396,9 +2396,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
-            "inference": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
-            "eval": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-90c3f277"
+            "orchestrator": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
+            "inference": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
+            "eval": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-90c3f277"
           },
           "hardware": {
             "platform": "gpu",
@@ -2460,9 +2460,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
-            "inference": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
-            "eval": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-6c18a2f5"
+            "orchestrator": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
+            "inference": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
+            "eval": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-6c18a2f5"
           },
           "hardware": {
             "platform": "gpu",
@@ -2524,9 +2524,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
-            "inference": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
-            "eval": "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-7b2d1d49"
+            "orchestrator": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da",
+            "inference": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7",
+            "eval": "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/curated-eval-7b2d1d49"
           },
           "hardware": {
             "platform": "gpu",
@@ -2538,7 +2538,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7": {
+        "/<user>/eval-20261223-135530-mochi-rl-loop-judge-control-step50-b512c7e00ab94701bc514cb42121ddec-9d8496da/inference-b7eb70b906c943c496a0f1d0c231e9f7": {
           "wall_seconds": 67292.5,
           "total_gpus": 16,
           "gpu_hours": 299.078,
@@ -2618,9 +2618,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
-            "inference": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
-            "eval": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-ca43e672"
+            "orchestrator": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
+            "inference": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
+            "eval": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-ca43e672"
           },
           "hardware": {
             "platform": "gpu",
@@ -2682,9 +2682,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
-            "inference": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
-            "eval": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-e0cf42aa"
+            "orchestrator": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
+            "inference": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
+            "eval": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-e0cf42aa"
           },
           "hardware": {
             "platform": "gpu",
@@ -2746,9 +2746,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
-            "inference": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
-            "eval": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-cf563343"
+            "orchestrator": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
+            "inference": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
+            "eval": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-cf563343"
           },
           "hardware": {
             "platform": "gpu",
@@ -2810,9 +2810,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
-            "inference": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
-            "eval": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-68da0fe1"
+            "orchestrator": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
+            "inference": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
+            "eval": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-68da0fe1"
           },
           "hardware": {
             "platform": "gpu",
@@ -2874,9 +2874,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
-            "inference": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
-            "eval": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-52458dd1"
+            "orchestrator": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
+            "inference": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
+            "eval": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-52458dd1"
           },
           "hardware": {
             "platform": "gpu",
@@ -2938,9 +2938,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
-            "inference": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
-            "eval": "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-51fab163"
+            "orchestrator": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070",
+            "inference": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4",
+            "eval": "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/curated-eval-51fab163"
           },
           "hardware": {
             "platform": "gpu",
@@ -2952,7 +2952,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4": {
+        "/<user>/eval-20261223-135650-mochi-rl-loop-judge-treatment-step50-01d9116591bc4014b2e9cac7a1bdfc01-6d18c070/inference-f1d24451b46345cb87e5236961a76eb4": {
           "wall_seconds": 74811.8,
           "total_gpus": 16,
           "gpu_hours": 332.497,
@@ -3032,9 +3032,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df",
-            "inference": "/benfeuer/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df/inference-f53fd32b21cd4f51a5454055a53bd498",
-            "eval": "/benfeuer/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df/curated-eval-de55aae3"
+            "orchestrator": "/<user>/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df",
+            "inference": "/<user>/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df/inference-f53fd32b21cd4f51a5454055a53bd498",
+            "eval": "/<user>/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df/curated-eval-de55aae3"
           },
           "hardware": {
             "platform": "gpu",
@@ -3096,9 +3096,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
-            "inference": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
-            "eval": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-a9550e6c"
+            "orchestrator": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
+            "inference": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
+            "eval": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-a9550e6c"
           },
           "hardware": {
             "platform": "gpu",
@@ -3160,9 +3160,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
-            "inference": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
-            "eval": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-0b019625"
+            "orchestrator": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
+            "inference": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
+            "eval": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-0b019625"
           },
           "hardware": {
             "platform": "gpu",
@@ -3224,9 +3224,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
-            "inference": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
-            "eval": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-2d35b28b"
+            "orchestrator": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
+            "inference": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
+            "eval": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-2d35b28b"
           },
           "hardware": {
             "platform": "gpu",
@@ -3288,9 +3288,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
-            "inference": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
-            "eval": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-e00dce4c"
+            "orchestrator": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
+            "inference": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
+            "eval": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-e00dce4c"
           },
           "hardware": {
             "platform": "gpu",
@@ -3352,9 +3352,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
-            "inference": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
-            "eval": "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-1f5a0d35"
+            "orchestrator": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b",
+            "inference": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897",
+            "eval": "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/curated-eval-1f5a0d35"
           },
           "hardware": {
             "platform": "gpu",
@@ -3366,7 +3366,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df/inference-f53fd32b21cd4f51a5454055a53bd498": {
+        "/<user>/eval-20261223-220955-mochi-rl-closure-compiler-treatment-step50-a3237a0ce1074e79b9e65ee8926b6f91-438dd3df/inference-f53fd32b21cd4f51a5454055a53bd498": {
           "wall_seconds": 81503.6,
           "total_gpus": 16,
           "gpu_hours": 362.238,
@@ -3376,7 +3376,7 @@
             "tb2"
           ]
         },
-        "/benfeuer/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897": {
+        "/<user>/eval-20261223-135802-mochi-rl-closure-compiler-treatment-step50-bfe02083e95044edb094e924935943d3-dbc7504b/inference-ab5834338e8e4b24a9ccced3c8220897": {
           "wall_seconds": 78419.8,
           "total_gpus": 16,
           "gpu_hours": 348.532,
@@ -3455,9 +3455,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
-            "inference": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
-            "eval": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-bd9cb4a2"
+            "orchestrator": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
+            "inference": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
+            "eval": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-bd9cb4a2"
           },
           "hardware": {
             "platform": "gpu",
@@ -3519,9 +3519,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
-            "inference": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
-            "eval": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-ae8dd1f6"
+            "orchestrator": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
+            "inference": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
+            "eval": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-ae8dd1f6"
           },
           "hardware": {
             "platform": "gpu",
@@ -3583,9 +3583,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
-            "inference": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
-            "eval": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-99c98fb6"
+            "orchestrator": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
+            "inference": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
+            "eval": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-99c98fb6"
           },
           "hardware": {
             "platform": "gpu",
@@ -3647,9 +3647,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
-            "inference": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
-            "eval": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-752125ab"
+            "orchestrator": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
+            "inference": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
+            "eval": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-752125ab"
           },
           "hardware": {
             "platform": "gpu",
@@ -3711,9 +3711,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
-            "inference": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
-            "eval": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-5412d2bb"
+            "orchestrator": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
+            "inference": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
+            "eval": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-5412d2bb"
           },
           "hardware": {
             "platform": "gpu",
@@ -3775,9 +3775,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
-            "inference": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
-            "eval": "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-ceee4938"
+            "orchestrator": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7",
+            "inference": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b",
+            "eval": "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/curated-eval-ceee4938"
           },
           "hardware": {
             "platform": "gpu",
@@ -3789,7 +3789,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b": {
+        "/<user>/eval-20261219-111430-mochi-launch27-step50-5fa9664828d4498dba963f32ff629315-e91d5cb7/inference-13afd50b8ca74b4384dc2b1d2b29ce9b": {
           "wall_seconds": 53870.0,
           "total_gpus": 16,
           "gpu_hours": 239.422,
@@ -3869,9 +3869,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
-            "inference": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
-            "eval": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-c481b201"
+            "orchestrator": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
+            "inference": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
+            "eval": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-c481b201"
           },
           "hardware": {
             "platform": "gpu",
@@ -3933,9 +3933,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
-            "inference": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
-            "eval": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-8e483c36"
+            "orchestrator": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
+            "inference": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
+            "eval": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-8e483c36"
           },
           "hardware": {
             "platform": "gpu",
@@ -3997,9 +3997,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
-            "inference": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
-            "eval": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-5ba680dd"
+            "orchestrator": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
+            "inference": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
+            "eval": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-5ba680dd"
           },
           "hardware": {
             "platform": "gpu",
@@ -4061,9 +4061,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
-            "inference": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
-            "eval": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-eeaf00ee"
+            "orchestrator": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
+            "inference": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
+            "eval": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-eeaf00ee"
           },
           "hardware": {
             "platform": "gpu",
@@ -4125,9 +4125,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
-            "inference": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
-            "eval": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-3f33bd59"
+            "orchestrator": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
+            "inference": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
+            "eval": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-3f33bd59"
           },
           "hardware": {
             "platform": "gpu",
@@ -4189,9 +4189,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
-            "inference": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
-            "eval": "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-750c2c24"
+            "orchestrator": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d",
+            "inference": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb",
+            "eval": "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/curated-eval-750c2c24"
           },
           "hardware": {
             "platform": "gpu",
@@ -4203,7 +4203,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb": {
+        "/<user>/eval-20261223-151343-mochi-launch28-step24-cef5d473b02240a696697ce14decfd79-39d2728d/inference-87845d751e054f258a939ca05da6b8fb": {
           "wall_seconds": 78187.7,
           "total_gpus": 16,
           "gpu_hours": 347.501,
@@ -4283,9 +4283,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
-            "inference": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
-            "eval": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-57ff1239"
+            "orchestrator": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
+            "inference": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
+            "eval": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-57ff1239"
           },
           "hardware": {
             "platform": "gpu",
@@ -4347,9 +4347,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
-            "inference": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
-            "eval": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-f7405ad6"
+            "orchestrator": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
+            "inference": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
+            "eval": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-f7405ad6"
           },
           "hardware": {
             "platform": "gpu",
@@ -4411,9 +4411,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
-            "inference": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
-            "eval": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-c6f305fa"
+            "orchestrator": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
+            "inference": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
+            "eval": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-c6f305fa"
           },
           "hardware": {
             "platform": "gpu",
@@ -4475,9 +4475,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
-            "inference": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
-            "eval": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-3f759896"
+            "orchestrator": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
+            "inference": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
+            "eval": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-3f759896"
           },
           "hardware": {
             "platform": "gpu",
@@ -4539,9 +4539,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
-            "inference": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
-            "eval": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-8897bb1b"
+            "orchestrator": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782",
+            "inference": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c",
+            "eval": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/curated-eval-8897bb1b"
           },
           "hardware": {
             "platform": "gpu",
@@ -4603,9 +4603,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f",
-            "inference": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f/inference-56ec969b92044cb694a0118702bb1da6",
-            "eval": "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f/curated-eval-c7cc85b2"
+            "orchestrator": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f",
+            "inference": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f/inference-56ec969b92044cb694a0118702bb1da6",
+            "eval": "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f/curated-eval-c7cc85b2"
           },
           "hardware": {
             "platform": "gpu",
@@ -4617,7 +4617,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c": {
+        "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261223-144944-mochi-sft2-step404731-64b73aa3d5654a8db25f3e6d3bd78464-34164782/inference-056e1366ae0b4775856c8e57b40c6e9c": {
           "wall_seconds": 71186.4,
           "total_gpus": 16,
           "gpu_hours": 316.384,
@@ -4631,7 +4631,7 @@
             "swebench-pro-hard"
           ]
         },
-        "/benfeuer/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f/inference-56ec969b92044cb694a0118702bb1da6": {
+        "/<user>/mochisft2-dec-policy-step404731-v4/eval-20261224-104216-mochi-sft2-step404731-943e147ee629483193a64d6d04b6498e-9ee3e21f/inference-56ec969b92044cb694a0118702bb1da6": {
           "wall_seconds": 28096.7,
           "total_gpus": 16,
           "gpu_hours": 124.874,
@@ -4706,9 +4706,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
-            "inference": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
-            "eval": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-08d302a8"
+            "orchestrator": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
+            "inference": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
+            "eval": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-08d302a8"
           },
           "hardware": {
             "platform": "gpu",
@@ -4770,9 +4770,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e",
-            "inference": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/inference-41122c86a4204d91b64a68e2dfa5ff92",
-            "eval": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/curated-eval-ce75d920"
+            "orchestrator": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e",
+            "inference": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/inference-41122c86a4204d91b64a68e2dfa5ff92",
+            "eval": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/curated-eval-ce75d920"
           },
           "hardware": {
             "platform": "gpu",
@@ -4834,9 +4834,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
-            "inference": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
-            "eval": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-b489cdc0"
+            "orchestrator": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
+            "inference": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
+            "eval": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-b489cdc0"
           },
           "hardware": {
             "platform": "gpu",
@@ -4898,9 +4898,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
-            "inference": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
-            "eval": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-cbd46ad6"
+            "orchestrator": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
+            "inference": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
+            "eval": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-cbd46ad6"
           },
           "hardware": {
             "platform": "gpu",
@@ -4962,9 +4962,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
-            "inference": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
-            "eval": "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-6f8b183f"
+            "orchestrator": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be",
+            "inference": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb",
+            "eval": "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/curated-eval-6f8b183f"
           },
           "hardware": {
             "platform": "gpu",
@@ -5026,9 +5026,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e",
-            "inference": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/inference-41122c86a4204d91b64a68e2dfa5ff92",
-            "eval": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/curated-eval-bab6f66f"
+            "orchestrator": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e",
+            "inference": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/inference-41122c86a4204d91b64a68e2dfa5ff92",
+            "eval": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/curated-eval-bab6f66f"
           },
           "hardware": {
             "platform": "gpu",
@@ -5040,7 +5040,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/chrismcconnell/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb": {
+        "/<user>/eval-20261221-004641-mochi-sft-step400407-big-mochi-rl-step105-dbb55f93c94442b8afe2d73380f329e5-b47392be/inference-d9f851a8d0ec4a2cb29c4ac1e98a77eb": {
           "wall_seconds": 48688.8,
           "total_gpus": 16,
           "gpu_hours": 216.395,
@@ -5053,7 +5053,7 @@
             "swebench-pro-hard"
           ]
         },
-        "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/inference-41122c86a4204d91b64a68e2dfa5ff92": {
+        "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step105-ffa550122f274ed79cb495ae0ed72229-da3f8f9e/inference-41122c86a4204d91b64a68e2dfa5ff92": {
           "wall_seconds": 18999.0,
           "total_gpus": 16,
           "gpu_hours": 84.44,
@@ -5129,9 +5129,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
-            "inference": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
-            "eval": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-06cf22c5"
+            "orchestrator": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
+            "inference": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
+            "eval": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-06cf22c5"
           },
           "hardware": {
             "platform": "gpu",
@@ -5193,9 +5193,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075",
-            "inference": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/inference-bf37bc97384c47ac8237cc35e11c6c6b",
-            "eval": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/curated-eval-d214f727"
+            "orchestrator": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075",
+            "inference": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/inference-bf37bc97384c47ac8237cc35e11c6c6b",
+            "eval": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/curated-eval-d214f727"
           },
           "hardware": {
             "platform": "gpu",
@@ -5257,9 +5257,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
-            "inference": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
-            "eval": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-ceafcc0d"
+            "orchestrator": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
+            "inference": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
+            "eval": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-ceafcc0d"
           },
           "hardware": {
             "platform": "gpu",
@@ -5321,9 +5321,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
-            "inference": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
-            "eval": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-bf866b11"
+            "orchestrator": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
+            "inference": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
+            "eval": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-bf866b11"
           },
           "hardware": {
             "platform": "gpu",
@@ -5385,9 +5385,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
-            "inference": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
-            "eval": "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-71f96de3"
+            "orchestrator": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938",
+            "inference": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336",
+            "eval": "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/curated-eval-71f96de3"
           },
           "hardware": {
             "platform": "gpu",
@@ -5449,9 +5449,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075",
-            "inference": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/inference-bf37bc97384c47ac8237cc35e11c6c6b",
-            "eval": "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/curated-eval-756e17c5"
+            "orchestrator": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075",
+            "inference": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/inference-bf37bc97384c47ac8237cc35e11c6c6b",
+            "eval": "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/curated-eval-756e17c5"
           },
           "hardware": {
             "platform": "gpu",
@@ -5463,7 +5463,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/chrismcconnell/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336": {
+        "/<user>/eval-20261221-004640-mochi-sft-step400407-big-mochi-rl-step150-5280bef67b4c4352b855ea2a03aded7f-fde4f938/inference-370061e4b9874511bb37f3f82f08f336": {
           "wall_seconds": 44478.9,
           "total_gpus": 16,
           "gpu_hours": 197.684,
@@ -5476,7 +5476,7 @@
             "swebench-pro-hard"
           ]
         },
-        "/chrismcconnell/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/inference-bf37bc97384c47ac8237cc35e11c6c6b": {
+        "/<user>/eval-20261221-004528-mochi-sft-step400407-big-mochi-rl-step150-199158b9229f4dbc887cc24c8c90de8e-d0c02075/inference-bf37bc97384c47ac8237cc35e11c6c6b": {
           "wall_seconds": 26343.5,
           "total_gpus": 16,
           "gpu_hours": 117.082,
@@ -5552,9 +5552,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
-            "inference": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
-            "eval": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-d075e31d"
+            "orchestrator": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
+            "inference": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
+            "eval": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-d075e31d"
           },
           "hardware": {
             "platform": "gpu",
@@ -5616,9 +5616,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7",
-            "inference": "/chrismcconnell/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/inference-56520da363e641a6bc7224cab29bc952",
-            "eval": "/chrismcconnell/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/curated-eval-db4fbe58"
+            "orchestrator": "/<user>/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7",
+            "inference": "/<user>/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/inference-56520da363e641a6bc7224cab29bc952",
+            "eval": "/<user>/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/curated-eval-db4fbe58"
           },
           "hardware": {
             "platform": "gpu",
@@ -5680,9 +5680,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
-            "inference": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
-            "eval": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-78c417a7"
+            "orchestrator": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
+            "inference": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
+            "eval": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-78c417a7"
           },
           "hardware": {
             "platform": "gpu",
@@ -5744,9 +5744,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
-            "inference": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
-            "eval": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-d797be71"
+            "orchestrator": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
+            "inference": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
+            "eval": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-d797be71"
           },
           "hardware": {
             "platform": "gpu",
@@ -5808,9 +5808,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
-            "inference": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
-            "eval": "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-6d37d3da"
+            "orchestrator": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172",
+            "inference": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b",
+            "eval": "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/curated-eval-6d37d3da"
           },
           "hardware": {
             "platform": "gpu",
@@ -5872,9 +5872,9 @@
             "finelog_cluster": "cw-us-east-08a"
           },
           "jobs": {
-            "orchestrator": "/chrismcconnell/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7",
-            "inference": "/chrismcconnell/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/inference-56520da363e641a6bc7224cab29bc952",
-            "eval": "/chrismcconnell/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/curated-eval-14f59d71"
+            "orchestrator": "/<user>/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7",
+            "inference": "/<user>/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/inference-56520da363e641a6bc7224cab29bc952",
+            "eval": "/<user>/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/curated-eval-14f59d71"
           },
           "hardware": {
             "platform": "gpu",
@@ -5886,7 +5886,7 @@
         }
       },
       "unique_inference_jobs": {
-        "/chrismcconnell/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b": {
+        "/<user>/eval-20261221-004845-mochi-sft-step400407-big-mochi-rl-step200-d03a8602a3a145149337181ea0d88f5d-4f9f6172/inference-dae91024d69e4733b04d19859cc4376b": {
           "wall_seconds": 49887.5,
           "total_gpus": 16,
           "gpu_hours": 221.722,
@@ -5899,7 +5899,7 @@
             "swebench-pro-hard"
           ]
         },
-        "/chrismcconnell/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/inference-56520da363e641a6bc7224cab29bc952": {
+        "/<user>/eval-20261221-004748-mochi-sft-step400407-big-mochi-rl-step200-31d7814dee2a4edca8b90065312d13ca-b08a09b7/inference-56520da363e641a6bc7224cab29bc952": {
           "wall_seconds": 27984.2,
           "total_gpus": 16,
           "gpu_hours": 124.374,

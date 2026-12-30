@@ -34,11 +34,11 @@ STEP2_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/phase2_step2_repor
 DEC_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/december_scores.json"
 
 DEFAULT_SCORE_ROOTS = (
-    "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/scores",
-    "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v3/scores",
-    "s3://marin-us-east-02a/marin/users/benfeuer/agentic-macro-bpb/v3/scores",
+    "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/scores",
+    "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v3/scores",
+    "s3://marin-us-east-02a/marin/users/<user>/agentic-macro-bpb/v3/scores",
 )
-DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/phase3_report.json"
+DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/phase3_report.json"
 
 
 def _ols_residualize(y: np.ndarray, Z: np.ndarray) -> np.ndarray:

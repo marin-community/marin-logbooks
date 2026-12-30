@@ -14,12 +14,12 @@ from rigging.filesystem.factory import url_to_fs
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath, prefix_join
 
-SRC_ROOT = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2"
+SRC_ROOT = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2"
 DST_MIRRORS = (
-    "s3://marin-us-east-02a/marin/users/benfeuer/agentic-macro-bpb/v2",
-    "s3://marin-us-west-01a/marin/users/benfeuer/agentic-macro-bpb/v2",
+    "s3://marin-us-east-02a/marin/users/<user>/agentic-macro-bpb/v2",
+    "s3://marin-us-west-01a/marin/users/<user>/agentic-macro-bpb/v2",
 )
-OUT_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/hublot_teacher_pass_rates.json"
+OUT_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/hublot_teacher_pass_rates.json"
 
 
 def scan_parquet(path: str) -> list[dict]:
@@ -46,8 +46,8 @@ def main() -> None:
 
     report = {"mirrored": mirrored, "modes": {}}
     for mode, rdir in (
-        ("agentic", "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222-agentic-v2/rollouts"),
-        ("chat", "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic_chat/rollouts"),
+        ("agentic", "s3://marin-rno2a/marin/users/<user>/seedtasks/rollouts-20261222-agentic-v2/rollouts"),
+        ("chat", "s3://marin-rno2a/marin/users/<user>/seedtasks/rollouts-20261222/nonagentic_chat/rollouts"),
     ):
         fs, key = url_to_fs(rdir)
         files = []

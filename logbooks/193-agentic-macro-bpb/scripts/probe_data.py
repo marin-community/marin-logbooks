@@ -15,8 +15,8 @@ from rigging.filesystem.factory import url_to_fs
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
-AGENTIC_ROOT = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222-agentic-v2"
-CHAT_ROOT = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic_chat"
+AGENTIC_ROOT = "s3://marin-rno2a/marin/users/<user>/seedtasks/rollouts-20261222-agentic-v2"
+CHAT_ROOT = "s3://marin-rno2a/marin/users/<user>/seedtasks/rollouts-20261222/nonagentic_chat"
 TARGET_TEACHER_SUBSTRS = ("muse-spark", "muse_spark")
 
 # Source slug substrings in shard filenames or source column.

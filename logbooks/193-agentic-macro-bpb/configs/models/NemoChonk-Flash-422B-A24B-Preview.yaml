@@ -2,7 +2,7 @@
 # experts top-10 + shared expert, GDP linear-attention hybrid, 1M native context), mistral-5-ecosystem-
 # open-weight-license. Native MXFP4 routed experts + BF16 non-experts (240.5 GiB), fitting on one
 # 8x H100 node at TP8. Upstream vLLM does not yet include NemoChonk, so this serves a wheel built from
-# Marin's vLLM fork branch benfeuer/mistral-5-flash (0df539f37, based on upstream 5443de9e97 + the
+# Marin's vLLM fork branch <user>/mistral-5-flash (0df539f37, based on upstream 5443de9e97 + the
 # mistral/Mistral5-NemoChonk-Preview@16916ca8d8 overlay). Weights use Mistral's consolidated format
 # and tekken tokenizer, so they are staged to local disk with mistral config/load/tokenizer modes.
 # Reasoning effort (source: mistralai/NemoChonk-Flash-422B-A24B-Preview@418b84aa0a1f4c912fe220f544f515a44b259389

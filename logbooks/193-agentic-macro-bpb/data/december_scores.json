@@ -309,7 +309,7 @@
       "recipe": "Mochi #105 control step 50",
       "complete_23": true,
       "cluster": "cw-us-east-08a",
-      "weights": "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy",
+      "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy",
       "scores": {
         "tb2": 25.20,
         "ds-1000": 63.00,
@@ -336,7 +336,7 @@
       "recipe": "Mochi #105 loop-judge treatment step 50",
       "complete_23": true,
       "cluster": "cw-us-east-08a",
-      "weights": "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-loop-judge-treatment-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy",
+      "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-loop-judge-treatment-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy",
       "scores": {
         "tb2": 24.20,
         "ds-1000": 59.00,
@@ -363,7 +363,7 @@
       "recipe": "Mochi #115 closure-compiler treatment step 50",
       "complete_23": true,
       "cluster": "cw-us-east-08a",
-      "weights": "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-closure-compiler-treatment-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy",
+      "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-closure-compiler-treatment-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy",
       "scores": {
         "tb2": 23.00,
         "ds-1000": 56.50,
@@ -390,7 +390,7 @@
       "recipe": "Mochi Launch27 (#105+#115 combined) step 50",
       "complete_23": true,
       "cluster": "cw-us-east-08a",
-      "weights": "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/global_step_50/policy",
+      "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/global_step_50/policy",
       "scores": {
         "tb2": 22.50,
         "ds-1000": 63.00,
@@ -417,7 +417,7 @@
       "recipe": "Mochi Launch28 (Big Mochi v10) step 24",
       "complete_23": true,
       "cluster": "cw-us-east-08a",
-      "weights": "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/global_step_24/policy",
+      "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/global_step_24/policy",
       "hf_ref": "open-athena/Marin-Mochi-535B-A23B-Launch28-RL-step24@844a6928d68210a719c64b8677b75ef10851ee0d",
       "scores": {
         "tb2": 24.30,

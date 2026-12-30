@@ -318,7 +318,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--out-s3",
-        default="s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json",
+        default="s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v4/december_eval_paired.json",
     )
     parser.add_argument("--emit-b64-gz", action="store_true")
     args = parser.parse_args()

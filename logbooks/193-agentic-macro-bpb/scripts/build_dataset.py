@@ -12,7 +12,7 @@ character-aligned token spans for:
   - Variant C: action-choice loss (1 gold + 5 plausible wrong actions from same trace + hard-neg domain)
   - Variant D: failure-minus-success BPB gap (stratified pass/fail traces per domain)
 
-Outputs private parquets + JSON manifest to s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1/
+Outputs private parquets + JSON manifest to s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v1/
 (and optionally mirrors the compact built files to s3://marin-us-east-08a/... for in-region Mochi scoring).
 """
 
@@ -44,11 +44,11 @@ from experiments.sft_new_mix.scan_sft_stores import ReferenceIndex, match_record
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("amb193.build_dataset")
 
-AGENTIC_ROOT = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222-agentic-v2"
-CHAT_ROOT = "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222/nonagentic_chat"
+AGENTIC_ROOT = "s3://marin-rno2a/marin/users/<user>/seedtasks/rollouts-20261222-agentic-v2"
+CHAT_ROOT = "s3://marin-rno2a/marin/users/<user>/seedtasks/rollouts-20261222/nonagentic_chat"
 DEFAULT_CONTAM_INDEX = "s3://marin-us-east-02a/marin/analysis/contam_report/sft_1005_update_2026_12_08/index.npz"
-DEFAULT_OUT_RNO = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1"
-DEFAULT_OUT_E08 = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v1"
+DEFAULT_OUT_RNO = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v1"
+DEFAULT_OUT_E08 = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v1"
 
 TOKENIZER_REPO = "marin-community/marin-tokenizer-tools"
 TOKENIZER_REVISION = "3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09"

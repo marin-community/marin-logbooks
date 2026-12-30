@@ -157,7 +157,7 @@
       "n_chunks": 178,
       "n_docs": 220,
       "sha256": "4e922b3f3d448130a0ffb165aed71a258f915de0fbed2ea1fdf3bbebf013223b",
-      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/ao3_english_20250901to20250914.jsonl.gz",
+      "source_first_path": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/ao3_english_20250901to20250914.jsonl.gz",
       "source_kind": "jsonl_gz",
       "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
       "utf8_bytes": 1048578
@@ -167,7 +167,7 @@
       "n_chunks": 202,
       "n_docs": 217,
       "sha256": "357f7493469a94091c6795cb9596c44b74802aa27acabe14238e96772562ac09",
-      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/arxiv_computer_science_20250901to20250914.jsonl.gz",
+      "source_first_path": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/arxiv_computer_science_20250901to20250914.jsonl.gz",
       "source_kind": "jsonl_gz",
       "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
       "utf8_bytes": 1048576
@@ -177,7 +177,7 @@
       "n_chunks": 208,
       "n_docs": 209,
       "sha256": "f5a36daa1727950ba394a308a0911a4e0a878c06f3a4ecd2a12673b750ae9d02",
-      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/arxiv_physics_20250901to20250914.jsonl.gz",
+      "source_first_path": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/arxiv_physics_20250901to20250914.jsonl.gz",
       "source_kind": "jsonl_gz",
       "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
       "utf8_bytes": 1048578
@@ -187,7 +187,7 @@
       "n_chunks": 130,
       "n_docs": 319,
       "sha256": "418a851306c57334b0cdd28f5dd9f188d3710e8bb6a2c02bb1106737b7057491",
-      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/bbc_news_20250901to20250914.jsonl.gz",
+      "source_first_path": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/bbc_news_20250901to20250914.jsonl.gz",
       "source_kind": "jsonl_gz",
       "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
       "utf8_bytes": 1048578
@@ -197,7 +197,7 @@
       "n_chunks": 142,
       "n_docs": 300,
       "sha256": "77b23d36f4caad76e93d99dae8fd943a9c142144df1280fbaf937447223cafbc",
-      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/github_cpp_20250901to20250914.jsonl.gz",
+      "source_first_path": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/github_cpp_20250901to20250914.jsonl.gz",
       "source_kind": "jsonl_gz",
       "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
       "utf8_bytes": 1048578
@@ -207,7 +207,7 @@
       "n_chunks": 149,
       "n_docs": 268,
       "sha256": "e5c31bd58d4cb68d011cab1762e18c8ba9450f1e40ebd345a80bbdcb0c661bf7",
-      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/github_python_20250901to20250914.jsonl.gz",
+      "source_first_path": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/github_python_20250901to20250914.jsonl.gz",
       "source_kind": "jsonl_gz",
       "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
       "utf8_bytes": 1048578
@@ -217,7 +217,7 @@
       "n_chunks": 126,
       "n_docs": 424,
       "sha256": "f78b131e363efe2956d236ade451b367b04118e6e40bf7f1e6e326c70c8cc8ef",
-      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/wikipedia_english_20250901to20250914.jsonl.gz",
+      "source_first_path": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/wikipedia_english_20250901to20250914.jsonl.gz",
       "source_kind": "jsonl_gz",
       "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
       "utf8_bytes": 1048576

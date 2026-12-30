@@ -67,8 +67,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("build_phase2_choices")
 
 SEED = 20261228
-DEFAULT_OUT_ROOT = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2"
-DEFAULT_MIRROR_ROOT = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v2"
+DEFAULT_OUT_ROOT = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2"
+DEFAULT_MIRROR_ROOT = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v2"
 
 TARGET_QUESTIONS_PER_DOMAIN = 300
 MAX_EXTRA_NONDECISIVE_PER_DOMAIN = 60

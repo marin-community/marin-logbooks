@@ -61,23 +61,23 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("amb193.build_phase4_onpolicy")
 
 SEED = 20261229
-DEFAULT_OUT_CHOICE = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_choice"
-DEFAULT_MIRROR_CHOICE = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_choice"
-DEFAULT_OUT_GROUP = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_group"
-DEFAULT_MIRROR_GROUP = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_group"
+DEFAULT_OUT_CHOICE = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v4/onpolicy_choice"
+DEFAULT_MIRROR_CHOICE = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v4/onpolicy_choice"
+DEFAULT_OUT_GROUP = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v4/onpolicy_group"
+DEFAULT_MIRROR_GROUP = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v4/onpolicy_group"
 
 ROLLOUT_ARCHIVES = [
     (
         "mochi_105_control",
-        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/run-records",
+        "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/run-records",
     ),
     (
         "mochi_105_115_treatment",
-        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/run-records",
+        "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/run-records",
     ),
     (
         "big_mochi_rl",
-        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/run-records",
+        "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/run-records",
     ),
 ]
 

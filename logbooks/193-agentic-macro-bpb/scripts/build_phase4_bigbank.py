@@ -67,8 +67,8 @@ FIVE_REAL_DOMAINS = (
     "math_code",
     "long_context_retrieval",
 )
-DEFAULT_OUT_ROOT = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/bigbank"
-DEFAULT_MIRROR_ROOT = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/bigbank"
+DEFAULT_OUT_ROOT = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v4/bigbank"
+DEFAULT_MIRROR_ROOT = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v4/bigbank"
 TARGET_PER_DOMAIN = 640
 NUM_DISTRACTORS = 5  # K = 6 hard_only
 MAX_RAW_PASSED_PER_DOMAIN = 4_000

@@ -1,7 +1,7 @@
 {
   "source_december_matrix": "marin-community/marin-logbooks logbooks/13731-big-mochi-evals/evidence/matrix.csv@c9baa542c2ebd5be254e5ef616f30ad2fc83c125",
   "source_october_scores": "marin-community/marin#10283 gist b7deea3a2eaec1642a56c0d67ba1e41a/scores_with_95ci.csv",
-  "source_hublot_155": "s3://marin-rno2a/marin/users/benfeuer/seedtasks/{rollouts-20261222-agentic-v2,rollouts-20261222/nonagentic_chat}/rollouts",
+  "source_hublot_155": "s3://marin-rno2a/marin/users/<user>/seedtasks/{rollouts-20261222-agentic-v2,rollouts-20261222/nonagentic_chat}/rollouts",
   "snowball_v01_october_scores": {
     "math500": 96.2,
     "humanevalplus": 87.2,

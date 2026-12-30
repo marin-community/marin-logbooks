@@ -27,9 +27,9 @@ from scipy.stats import kendalltau, pearsonr, rankdata, spearmanr
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DEC_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/december_scores.json"
-DEFAULT_RNO_SCORES = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1/scores"
-DEFAULT_E08_SCORES = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v1/scores"
-DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1/analysis_report.json"
+DEFAULT_RNO_SCORES = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v1/scores"
+DEFAULT_E08_SCORES = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v1/scores"
+DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v1/analysis_report.json"
 
 DOMAINS = (
     "swe_repair",

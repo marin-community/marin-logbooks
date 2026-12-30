@@ -18,9 +18,9 @@ from rigging.filesystem.storage_path import StoragePath, prefix_join
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data"
 
-RNO = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb"
-E08 = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb"
-E02 = "s3://marin-us-east-02a/marin/users/benfeuer/agentic-macro-bpb"
+RNO = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb"
+E08 = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb"
+E02 = "s3://marin-us-east-02a/marin/users/<user>/agentic-macro-bpb"
 
 
 def main() -> None:

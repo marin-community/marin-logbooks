@@ -38,9 +38,9 @@ from analyze_phase2_variants import FIVE_REAL_DOMAINS, select_candidate_position
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_REPORT_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/phase2_step2_report.json"
-DEFAULT_STEP2_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_step2"
-DEFAULT_DIAG_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_m4_diag"
-DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/milestone4_report.json"
+DEFAULT_STEP2_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/scores_step2"
+DEFAULT_DIAG_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/scores_m4_diag"
+DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/milestone4_report.json"
 
 DIAG_MODELS = (
     "oct-k2-horizon-mova-36b",

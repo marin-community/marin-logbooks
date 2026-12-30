@@ -495,23 +495,23 @@ def main() -> None:
     )
     parser.add_argument(
         "--rno-v2-scores",
-        default="s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores",
+        default="s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/scores",
     )
     parser.add_argument(
         "--e08-v2-scores",
-        default="s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v2/scores",
+        default="s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v2/scores",
     )
     parser.add_argument(
         "--rno-v4-scores",
-        default="s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/scores",
+        default="s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v4/scores",
     )
     parser.add_argument(
         "--e08-v4-scores",
-        default="s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/scores",
+        default="s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v4/scores",
     )
     parser.add_argument(
         "--out-s3",
-        default="s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/phase4_report.json",
+        default="s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v4/phase4_report.json",
     )
     parser.add_argument("--n-boot", type=int, default=10_000)
     parser.add_argument("--emit-b64-gz", action="store_true")
@@ -530,7 +530,7 @@ def main() -> None:
         dec_eval = json.loads(LOCAL_DEC_EVAL_PAIRED.read_text())
     else:
         dec_eval = json.loads(
-            StoragePath("s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json").read_text()
+            StoragePath("s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v4/december_eval_paired.json").read_text()
         )
 
     # Single checkpoint-validity filter for paired FineStore archives: `snowball-1005-sft` (`inputs/1005`,

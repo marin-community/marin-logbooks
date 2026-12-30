@@ -33,21 +33,21 @@
         "id": "big-mochi-rl-step105",
         "step": 105,
         "cluster": "cw-us-east-08a",
-        "weights": "s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-171a75fe8f-in-5e29b6e4-resume-step-55/2026.11.25/checkpoint-scores/a6eaaeccd1e5/exports/global_step_105/policy",
+        "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/train-long-levanter-10rack-171a75fe8f-in-5e29b6e4-resume-step-55/2026.11.25/checkpoint-scores/a6eaaeccd1e5/exports/global_step_105/policy",
         "eval_token": "mochi-sft-step400407-big-mochi-rl-step105"
       },
       {
         "id": "big-mochi-rl-step150",
         "step": 150,
         "cluster": "cw-us-east-08a",
-        "weights": "s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-45664051f3-in-3483c47d-resume-step-110/2026.11.25/checkpoint-scores/a54ddc2b553f/exports/global_step_150/policy",
+        "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/train-long-levanter-10rack-45664051f3-in-3483c47d-resume-step-110/2026.11.25/checkpoint-scores/a54ddc2b553f/exports/global_step_150/policy",
         "eval_token": "mochi-sft-step400407-big-mochi-rl-step150"
       },
       {
         "id": "big-mochi-rl-step200",
         "step": 200,
         "cluster": "cw-us-east-08a",
-        "weights": "s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-b0b13b7b6d-in-59542a09-resume-step-160/2026.11.25/exports/global_step_200/policy",
+        "weights": "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/train-long-levanter-10rack-b0b13b7b6d-in-59542a09-resume-step-160/2026.11.25/exports/global_step_200/policy",
         "eval_token": "mochi-sft-step400407-big-mochi-rl-step200"
       }
     ]
@@ -159,8 +159,8 @@
       "power": 0.80,
       "alpha_two_sided": 0.05,
       "empirical_bigbank_target_questions": 3200,
-      "empirical_bigbank_source": "s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222-agentic-v2 (all available passed Muse-Spark-Open rollouts across the 5 real-env domains, mid+late decisive turns, K=6 hard, 13-gram decontaminated against marin-2026-12-10)",
-      "empirical_bigbank_s3_root": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/bigbank",
+      "empirical_bigbank_source": "s3://marin-rno2a/marin/users/<user>/seedtasks/rollouts-20261222-agentic-v2 (all available passed Muse-Spark-Open rollouts across the 5 real-env domains, mid+late decisive turns, K=6 hard, 13-gram decontaminated against marin-2026-12-10)",
+      "empirical_bigbank_s3_root": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v4/bigbank",
       "empirical_bigbank_checkpoints": [
         "snowball-v0.1",
         "snowball-arm-a",
@@ -178,16 +178,16 @@
     "fix_2d_onpolicy_rl_contexts": {
       "description": "Build a 13-gram decontaminated on-policy choice bank directly from Mochi RL's own training rollouts (exports/run-records rollout_conversations + rollout_attempts), strictly disjoint from December Agent-6 eval benchmarks.",
       "rollout_sources": [
-        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/run-records",
-        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/run-records",
-        "s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/run-records"
+        "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/run-records",
+        "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/run-records",
+        "s3://marin-us-east-02a/marin/users/<user>/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/run-records"
       ],
       "target_questions": 1000,
       "subvariants": [
         "2d_onpolicy_choice: mid+late decisive actions from passed Mochi RL training rollouts with K=6 hard distractors (near_miss + same_trace + hard_domain), scored with zbits and winning 2a continuous margin",
         "2d_onpolicy_group_contrast: where the same RL training prompt produced both a passing and failing rollout, contrast the passing vs failing continuation on the shared on-policy prefix"
       ],
-      "s3_root": "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy",
+      "s3_root": "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v4/onpolicy",
       "checkpoints": [
         "mochi-sft-400407",
         "mochi-launch28",

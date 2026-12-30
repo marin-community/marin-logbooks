@@ -27,9 +27,9 @@ from experiments.data_belay.accuracy import gold_choice_bits
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DEC_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/december_scores.json"
-DEFAULT_RNO_SCORES = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores"
-DEFAULT_E08_SCORES = "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v2/scores"
-DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step1_report.json"
+DEFAULT_RNO_SCORES = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/scores"
+DEFAULT_E08_SCORES = "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v2/scores"
+DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/phase2_step1_report.json"
 
 ALL_6_DOMAINS = (
     "swe_repair",

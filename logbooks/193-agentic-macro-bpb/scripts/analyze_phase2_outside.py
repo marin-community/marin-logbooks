@@ -48,15 +48,15 @@ from analyze_phase2_variants import (
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUTSIDE_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/phase2_outside_models.json"
 DEFAULT_DEC_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/december_scores.json"
-DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step2_report.json"
+DEFAULT_OUT_S3 = "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/phase2_step2_report.json"
 
 SCORE_ROOTS = (
-    "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores",
-    "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v2/scores",
-    "s3://marin-us-east-02a/marin/users/benfeuer/agentic-macro-bpb/v2/scores",
-    "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_step2",
-    "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_step2",
-    "s3://marin-us-east-02a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_step2",
+    "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/scores",
+    "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v2/scores",
+    "s3://marin-us-east-02a/marin/users/<user>/agentic-macro-bpb/v2/scores",
+    "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb/v2/scores_step2",
+    "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb/v2/scores_step2",
+    "s3://marin-us-east-02a/marin/users/<user>/agentic-macro-bpb/v2/scores_step2",
 )
 
 

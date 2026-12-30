@@ -20,10 +20,10 @@ OUTSIDE_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/phase2_outside_m
 PREREG_JSON = REPO_ROOT / "logbooks/193-agentic-macro-bpb/data/phase3_preregistration.json"
 
 CLUSTER_BUCKETS = {
-    "cw-rno2a": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb",
-    "cw-us-east-08a": "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb",
-    "cw-us-west-01a": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb",
-    "cw-us-east-02a": "s3://marin-us-east-02a/marin/users/benfeuer/agentic-macro-bpb",
+    "cw-rno2a": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb",
+    "cw-us-east-08a": "s3://marin-us-east-08a/marin/users/<user>/agentic-macro-bpb",
+    "cw-us-west-01a": "s3://marin-rno2a/marin/users/<user>/agentic-macro-bpb",
+    "cw-us-east-02a": "s3://marin-us-east-02a/marin/users/<user>/agentic-macro-bpb",
 }
 
 # Explicit YAML overrides (e.g. Inkling native GB200 instead of H100).
@@ -298,8 +298,8 @@ def main() -> None:
                         "owner": args.owner_session,
                         "description": f"#193 Phase 3 Paloma+Uncheatable+C10_plain: {j['model_id']} ({cluster})",
                         "stall_threshold_minutes": 90,
-                        "iris": {"cluster": "marin", "job": f"/benfeuer/{j['job_name']}"},
-                        "probe": {"type": "iris_task_states", "cluster": "marin", "job": f"/benfeuer/{j['job_name']}"},
+                        "iris": {"cluster": "marin", "job": f"/<user>/{j['job_name']}"},
+                        "probe": {"type": "iris_task_states", "cluster": "marin", "job": f"/<user>/{j['job_name']}"},
                     }
                 )
 
