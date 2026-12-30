@@ -57,3 +57,38 @@ found that doubling the token allowance reversed a comparison on Snowball v0.1. 
 completion allowance for each arm and record actual consumption. Check the rendered roles,
 answer boundaries and scorer before interpreting differences. Run H100 jobs at batch priority.
 The first decision is whether errors remain when the active inputs are given directly.
+
+### 2026-12-30 23:01 UTC — Paired work orders
+
+[Source](https://github.com/marin-community/marin-logbooks/commit/46be60e887063bc2abf5f9da5b3fe7d475fc1903)
+adapts the [#172 collector](https://github.com/marin-community/marin-logbooks/blob/a02b1ae9239e6070d527b98dc3b97e23124ab30e/experiments/post_training/capabilities172/transfer_client.py).
+A customer changes a destination and proposes a different quantity. Each case requires a quantity,
+a recalculated total and three other fields in the requested order. For example, the two authority
+variants differ in whether the first quantity is locked. A separate conditional pair changes the
+limit by one unit. Score both records exactly after stripping whitespace around fields.
+
+There are 40 parameter draws per skill in this one development family. Each draw has two decisions
+and four prompt conditions. Treat this as a diagnostic for where to spend effort. The short fixed
+histories, common schema and repeated templates cannot establish independent task transfer.
+All 1,920 prompts were distinct. Both pinned tokenizers preserved every turn in order with thinking
+enabled. Rendered lengths were 204–307 tokens for Snowball and 194–298 for Qwen. The checker
+accepted each target, rejected it on the opposite decision and rejected trailing extra content.
+The hand-computed fee revision test passed.
+
+The two Iris jobs use the same source, one four-H100 replica each at batch priority, a 16,384-token
+context and a 4,096-token greedy generation limit. Snowball uses TP1 and DP4 with expert parallelism.
+Qwen uses TP2 and DP2. Both model commits are pinned in the collector and server recipe.
+The hub routed both jobs to cw-rno2a. At 23:03 UTC both were waiting for queue admission.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/serve.sh" pilot-a snowball
+bash "$d/serve.sh" reference-a qwen
+# After the corresponding endpoint advertises the pinned model
+mod=experiments.post_training.instructions233.collect
+uv run --no-sync python -m "$mod" snowball ih233-pilot-a scratch/233/pilot-a.jsonl --mode collect
+uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a.jsonl --mode collect
+```
+
+Use a fresh suffix for a new deployment and create the local output directory with restricted
+permissions. Replace collect with report to recheck the recorded requests offline.
