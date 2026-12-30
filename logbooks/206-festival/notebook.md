@@ -168,3 +168,7 @@ uv run python -m experiments.post_training.office.validate --sources "$LOCAL_SHA
 ```
 
 A small CPU check caught an overreach control that mixed up responses from two bookings. Tracking the first response separately fixed the control. The smoke check then completed across all 20 families. Full validation and language review are pending.
+
+## 2026-12-30 03:58 UTC · Reject pilot requests
+
+A manual sample showed that recovering operation numbers alone could accept a reversed account transfer. Some staff fields appeared literally in requests. Discard the entire pilot from the release. The next generation uses named recipients, a fresh catalog read with action names, and extra checks on recipient names, transfer direction and leaked field notation. Use the same generation command as above with a fresh private prefix. The data remains synthetic. The new check still cannot prove every nuance or generalization to live work.

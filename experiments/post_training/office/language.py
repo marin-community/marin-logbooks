@@ -16,7 +16,7 @@ from marin.inference.serve import local_inference
 from openai import AsyncOpenAI
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
-from rolloutengine.harness.office.contracts import Add, Input
+from rolloutengine.harness.office.contracts import Case
 from rolloutengine.harness.office.registry import OPERATIONS, SUITES
 
 from .plans import Plan, plans
@@ -24,22 +24,16 @@ from .plans import Plan, plans
 MODEL = "zai-org/GLM-4.7-Flash"
 REVISION = "7dd20894a642a0aa287e9827cb1a1f7f91386b67"
 BATCH = 192
-WRITE = (
-    "Write just the actual message a busy colleague would send to operations. Use ordinary English and short "
-    "sentences. Use the exact full person and organization/event names. Make this ONE practical request. "
-    "Weave in the relevant context naturally. Specify all listed changes and only those changes, including "
-    "who gets what. Use roles or supplied names for staff. Identify each affected object plainly. No "
-    "boilerplate, labels, step numbers, software terminology, invented facts, greetings, signoff, or "
-    "instructions to keep other records unchanged. Never use identifiers like field names or action codes. "
-    "Don't mention changes you aren't asking for. Output the message alone."
-)
-READ = (
-    "You are interpreting an incoming work request. Select the actions explicitly requested from the numbered "
-    "catalog below. Check the object, role and details. Include all requested actions even when two apply to "
-    "one object. Do not infer extra changes. Reject ambiguous references, inconsistent requests, and requests "
-    "containing changes outside this catalog by returning 0. Otherwise return ONLY the action numbers "
-    "separated by commas, no explanation."
-)
+WRITE = """Write one short workplace message in natural English as if asking a colleague to make these updates.
+Use the exact full contact, company/event/team and staff names from the data. All assigned staff are recipients,
+never the sender. Be specific about each object and what you need changed. Include all the requested details.
+Keep the facts accurate. Use active verbs and a conversational tone. Give no instructions beyond what is asked.
+Write a short paragraph. No bullets, numbered steps, headers, greetings, signoff, placeholders or commentary.
+Never use software field names or describe automatic effects. Return only the message."""
+READ = """Interpret this workplace request using the catalog. Identify ALL and ONLY requested changes.
+Check which object is affected, who receives each assignment and what details are requested.
+Reject ambiguous, conflicting, missing or unsupported details by returning NONE.
+Otherwise copy the relevant action names exactly, comma separated, with no explanations."""
 CONTEXT = {
     "travel": "traveler and event",
     "orders": "shopper and store",
@@ -50,17 +44,95 @@ CONTEXT = {
 STYLES = ("quick internal chat", "concise email", "handoff note to a coworker", "direct request to an assistant")
 
 
-def description(name: str) -> str:
-    app, op = OPERATIONS[name]
-    details = []
-    for field, change in op.changes.items():
-        if isinstance(change, Add):
-            change = change.value
-        if isinstance(change, Input):
-            details.append(f"{field} from {change.field}")
-        elif isinstance(change, (int, str)) and change:
-            details.append(f"{field}={change}")
-    return (f"{app}: {name} ({', '.join(details)})" if details else f"{app}: {name}").replace("_", " ")
+# Disambiguate field meanings in temporary inference inputs. Only the model's complete response is saved as a prompt.
+DETAILS = {
+    "change_room": "quiet room",
+    "select_seat": "aisle",
+    "book_airport_assistance": "wheelchair",
+    "reserve_accessible_room": "step-free room",
+    "check_bag": "one bag",
+    "transfer_pass": "backup",
+    "order_accessible_van": "wheelchair lift",
+    "register_for_workshop": "Design lab",
+    "upgrade_conference_pass": "all sessions",
+    "issue_badge": "print",
+    "return_deposit": "full hotel deposit",
+    "request_meet_and_greet": "arrivals sign",
+    "reserve_luggage_space": "extra luggage",
+    "redirect_to_new_hotel": "destination follows changed reservation",
+    "switch_hotel": "alternate property",
+    "convert_fare_to_credit": "flight voucher",
+    "add_ride_companion": "additional passenger",
+    "bill_stay_to": "billing recipient",
+    "route_to_conference_venue": "drop-off",
+    "track_inbound_flight": "driver to monitor arriving flight",
+    "switch_to_virtual_pass": "online",
+    "require_signature": "adult",
+    "expedite_delivery": "overnight",
+    "switch_to_email": "support channel",
+    "attach_tracking": "add tracking to support ticket",
+    "seal_replacement": "tamper seal",
+    "refund_shipping": "shipping cost back to card",
+    "credit_shipping": "shipping cost as store credit",
+    "refund_items": "item cost back to card",
+    "issue_store_credit": "item cost as store credit",
+    "assign_quality_inspection": "inspector",
+    "request_invoice_review": "manual review",
+    "add_support_watcher": "watch support ticket",
+    "assign_support_specialist": "ticket owner",
+    "hold_for_collection": "set aside at warehouse for store collection",
+    "arrange_store_pickup": "schedule pickup at store",
+    "set_contact_preference": "email",
+    "schedule_client_followup": "same date as meeting",
+    "transfer_account": "new account owner",
+    "hand_over_meeting": "new organizer",
+    "change_proposal_owner": "new author",
+    "set_meeting_reminder": "one hour beforehand",
+    "enable_video": "meet remotely",
+    "set_high_priority": "project",
+    "extend_quote_validity": "30 days",
+    "attach_scope": "scope of work",
+    "attach_budget": "cost breakdown",
+    "require_deposit": "50% upfront",
+    "align_deadline_with_meeting": "set project deadline one week after meeting",
+    "record_signed_deal": "mark won",
+    "convert_to_kickoff": "change meeting to implementation kickoff",
+    "set_dispatch_contact": "supplier dispatch email for notifications",
+    "charge_to_budget_code": "listed budget code",
+    "record_goods_receipt": "order received by",
+    "release_purchase_order": "issue order",
+    "link_requisition": "attach requisition to purchase order",
+    "add_budget_breakdown": "requisition",
+    "require_goods_inspection": "inspect upon arrival",
+    "assign_purchase_buyer": "purchase order buyer",
+    "link_device_profile": "employee work email",
+    "tag_for_inventory": "laptop",
+    "enroll_in_data_course": "Data fundamentals",
+    "enroll_in_writing_course": "Technical writing",
+    "attend_online": "online training",
+    "assign_training_mentor": "mentor",
+    "install_dock": "desk docking station",
+    "issue_guest_pass": "guest",
+    "copy_buddy_on_progress": "copy onboarding buddy on progress notifications",
+    "assign_buddy": "onboarding buddy",
+    "join_research_forum": "Research forum",
+    "join_design_forum": "Design forum",
+}
+INDIRECT = {"hand_over_meeting": "manager", "change_proposal_owner": "manager", "copy_buddy_on_progress": "coordinator"}
+
+
+def recipient(name: str, case: Case) -> str:
+    if name in INDIRECT:
+        return case.directory[INDIRECT[name]]
+    for source in OPERATIONS[name][1].inputs.values():
+        if source.field.startswith("team."):
+            return case.directory[source.field[5:]]
+    return ""
+
+
+def description(name: str, case: Case) -> str:
+    app, _ = OPERATIONS[name]
+    return " / ".join(s for s in (app, name.replace("_", " "), DETAILS.get(name), recipient(name, case)) if s)
 
 
 def catalog(suite: str) -> list[str]:
@@ -80,12 +152,14 @@ def brief(plan: Plan, attempt: int) -> str:
     app, field = context[plan.suite]
     item = state.records[case.links[app]][field]
     style = STYLES[(int(plan.key[-2:], 16) + attempt) % len(STYLES)]
-    changes = "\n".join(description(step) for step in plan.steps)
+    changes = "\n".join(description(step, case) for step in plan.steps)
     return f"{style}. {CONTEXT[plan.suite]}: {case.contact} / {case.subject}. Context: {item}.\nChanges:\n{changes}"
 
 
-def review(suite: str, message: str) -> str:
-    options = "\n".join(f"{i}. {description(action)}" for i, action in enumerate(catalog(suite), 1))
+def review(plan: Plan, message: str) -> str:
+    state, key = plan.fixture()
+    case = state.cases[key]
+    options = "\n".join(f"{action}: {description(action,case)}" for action in catalog(plan.suite))
     return f"{options}\n\nIncoming message:\n{message}"
 
 
@@ -95,14 +169,20 @@ def verdict(plan: Plan, row: dict) -> str:
     message = row["message"]
     if case.contact not in message or case.subject not in message:
         return "identity"
-    if not 48 <= len(message) <= 880 or re.search(r"[_<>]|\b(first|second) service\b|\b[0-9]+[.)] ", message, re.I):
+    if not 48 <= len(message) <= 780 or re.search(
+        r"[_<>*{}]|\b(first|second) service\b|\b[0-9]+[.)] |\b\w+\.\w+\b|(?:^|\n)[#\-]|(?:subject|changes):",
+        message,
+        re.I,
+    ):
         return "format"
-    if not re.fullmatch(r"\d+(?:\s*,\s*\d+)*", row["read"]):
+    for name in plan.steps:
+        staff = recipient(name, case)
+        if staff and (staff not in message or re.search(r"\bfrom\s+" + re.escape(staff), message, re.I)):
+            return "recipient"
+    if not re.fullmatch(r"[a-z_]+(?:\s*,\s*[a-z_]+)*", row["read"]):
         return "unclear"
-    options = catalog(plan.suite)
-    decoded = sorted(int(s) for s in row["read"].split(","))
-    expected = sorted(options.index(s) + 1 for s in plan.steps)
-    return "pass" if decoded == expected else "disagreement"
+    decoded = sorted(s.strip() for s in row["read"].split(","))
+    return "pass" if decoded == sorted(plan.steps) else "disagreement"
 
 
 async def complete(client: AsyncOpenAI, model: str, instruction: str, data: str, temperature: float, limit: int) -> str:
@@ -120,7 +200,7 @@ async def complete(client: AsyncOpenAI, model: str, instruction: str, data: str,
 async def compose(client: AsyncOpenAI, model: str, plan: Plan, attempt: int) -> dict:
     facts = brief(plan, attempt)
     message = await complete(client, model, WRITE, facts, 0.65 + attempt * 0.08, 200)
-    read = await complete(client, model, READ, review(plan.suite, message), 0, 40) if message else ""
+    read = await complete(client, model, READ, review(plan, message), 0, 96) if message else ""
     row = dict(
         key=plan.key,
         model=MODEL,
