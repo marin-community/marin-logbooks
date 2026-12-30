@@ -4,9 +4,10 @@
 from random import Random
 
 import p1_mrcr
-from rolloutengine.test_support import arithmetic_task
-from taskcompendium.models import TextMessage
+import pytest
+from taskcompendium.models import EnvironmentRequirements, TextMessage, verifyit_spec
 from taskforge.stages.recall import recall_reference
+from verifyit.candidate import grade_candidate
 
 
 class WordTokenizer:
@@ -49,10 +50,17 @@ def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(mo
     assert record["answer"] != record["wrong_needle"]
     assert record["answer"] == record["nonce"] + record["missing_nonce"]
     assert record["transcript"][-1]["content"].endswith("output nothing else.")
-    base = arithmetic_task()
+    task, controls = p1_mrcr.verified_recall_task("1", record)
+    assert task.environment_requirements == EnvironmentRequirements()
     turns = tuple(TextMessage.model_validate(message) for message in record["transcript"])
-    task = base.model_copy(update={"context": base.context.model_copy(update={"events": turns})})
+    assert task.context.events == turns
     reference = recall_reference(task)
     assert reference is not None
     assert reference.prefix + reference.reply == record["answer"]
     assert reference.prefix + reference.other_reply == record["wrong_needle"]
+    spec = verifyit_spec(task.grader)
+    assert [grade_candidate(spec, control.candidate.reply, {}).reward for control in controls] == [1.0, 0.0, 0.0]
+
+    changed = [{**record["transcript"][0], "content": "A changed request."}, *record["transcript"][1:]]
+    with pytest.raises(ValueError, match="screened recall transcript changed"):
+        p1_mrcr.verified_recall_task("1", {**record, "transcript": changed})

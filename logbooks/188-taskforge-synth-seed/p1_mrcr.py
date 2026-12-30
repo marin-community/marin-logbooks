@@ -7,32 +7,69 @@ import argparse
 import asyncio
 import json
 from hashlib import sha256
-from random import Random
 from pathlib import Path
+from random import Random
 
 from iris.cluster.client.job_info import get_job_info
-from p1_decon import ROUTES
+from p1_decon import ROUTES, read, write
+from p1_driver import validate_prebuilt_inputs
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import REFERENCES, admit, render_proposals, seal_screened_proposals
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret
+from taskcompendium.grader import verifyit_package
+from taskcompendium.grading_result import Outcome
+from taskcompendium.models import (
+    AnswerType,
+    ConversationInput,
+    EnvironmentRequirements,
+    PlainText,
+    ResourceGroups,
+    Source,
+    TaskSpec,
+    TextMessage,
+)
+from taskcompendium.runtime.resources import inline_resource
+from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
 from taskforge.llm.client import ModelUnavailable
 from taskforge.llm.glm_client import GlmClient
 from taskforge.llm.policy import LLMPolicy, LLMProviderConfig
+from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.policy import load_policy
+from taskforge.stages.quality import CANONICAL_REPLY
+from taskforge.stages.recall import recall_reference
 from taskforge.wiring import endpoint_source
 from transformers import AutoTokenizer
+from verifyit.spec import ExactSpec
 
 BANDS = (32_768, 65_536, 131_072)
 NEEDLES = (2, 4, 8)
 TOKENIZER = "marin-community/marin-tokenizer"
 MAX_CONTEXT_FACTOR = 1.08
 FORMATS = ("field journal", "short story", "travel diary", "exhibit note", "oral history", "letter")
-TOPICS = ("lighthouses", "river ferries", "community gardens", "small observatories", "seaside markets",
-          "railway stations", "woodworking workshops", "mountain shelters", "pottery studios", "island libraries")
-PERSPECTIVES = ("a first visit", "a routine inspection", "an unexpected delay", "a winter morning",
-                "a handover between staff", "a small improvement", "an annual gathering", "a change in weather")
+TOPICS = (
+    "lighthouses",
+    "river ferries",
+    "community gardens",
+    "small observatories",
+    "seaside markets",
+    "railway stations",
+    "woodworking workshops",
+    "mountain shelters",
+    "pottery studios",
+    "island libraries",
+)
+PERSPECTIVES = (
+    "a first visit",
+    "a routine inspection",
+    "an unexpected delay",
+    "a winter morning",
+    "a handover between staff",
+    "a small improvement",
+    "an annual gathering",
+    "a change in weather",
+)
 
 
 async def new_dialogue(rank, tokenizer, clients):
@@ -45,7 +82,10 @@ async def new_dialogue(rank, tokenizer, clients):
 
     async def turn(form, subject, brief, role):
         messages = [
-            {"role": "system", "content": "Write original creative English prose. Use invented details and ordinary settings."},
+            {
+                "role": "system",
+                "content": "Write original creative English prose. Use invented details and ordinary settings.",
+            },
             {"role": "user", "content": f"Write one {form} about {subject}. {brief}"},
         ]
         try:
@@ -56,10 +96,14 @@ async def new_dialogue(rank, tokenizer, clients):
             raise ValueError("The dialogue author returned an empty reply")
         return {"format": form, "topic": subject, "brief": brief, "reply": result.content.strip()}
 
-    needles = list(await asyncio.gather(*(
-        turn(format_name, topic, f"Write about {feature} in roughly 150 words.", index % 2)
-        for index, feature in enumerate(PERSPECTIVES[:count])
-    )))
+    needles = list(
+        await asyncio.gather(
+            *(
+                turn(format_name, topic, f"Write about {feature} in roughly 150 words.", index % 2)
+                for index, feature in enumerate(PERSPECTIVES[:count])
+            )
+        )
+    )
     total = sum(len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in needles)
     distractors = []
     index = 0
@@ -134,14 +178,8 @@ def transcript(row, rank, tokenizer, rng, dialogue):
     needle_count = NEEDLES[(rank // len(BANDS)) % len(NEEDLES)]
     topic, format_name = dialogue["topic"], dialogue["format"]
     target_key = (format_name, topic)
-    needles = [
-        turn for turn in dialogue["turns"] if (turn["format"], turn["topic"]) == target_key
-    ][:needle_count]
-    distractors = [
-        turn
-        for turn in dialogue["turns"]
-        if (turn["format"] == format_name) != (turn["topic"] == topic)
-    ]
+    needles = [turn for turn in dialogue["turns"] if (turn["format"], turn["topic"]) == target_key][:needle_count]
+    distractors = [turn for turn in dialogue["turns"] if (turn["format"] == format_name) != (turn["topic"] == topic)]
     if len(needles) != needle_count or not distractors:
         return None
     signatures = {" ".join(turn["reply"].casefold().split()) for turn in needles}
@@ -153,6 +191,7 @@ def transcript(row, rank, tokenizer, rng, dialogue):
         f"Prepend {nonce} directly to response {target + 1} among the {format_name} requests about {topic}. "
         "Reproduce that response verbatim and output nothing else."
     )
+
     def tokens(text):
         return len(tokenizer.encode(text, add_special_tokens=False))
 
@@ -198,12 +237,82 @@ def records(rows, tokenizer, dialogues):
                 yield record
 
 
+def verified_recall_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Control, ...]]:
+    """Build the exact visible transcript and VerifyIt reply from one screened source."""
+    events = tuple(TextMessage.model_validate(event) for event in source["transcript"])
+    visible = "\n".join(event.content for event in events).encode()
+    if sha256(visible).hexdigest() != source["transcript_sha256"]:
+        raise ValueError("The screened recall transcript changed before task construction")
+    answer = source["answer"]
+    task = TaskSpec(
+        id=f"mrcr-{identity}",
+        source=Source(
+            dataset="taskforge-188/original-recall-dialogues",
+            revision=source["source_revision"],
+            row=source["seed_id"],
+            importer_revision="exact-recall-v1",
+        ),
+        context=ConversationInput(events=events),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(ExactSpec((answer,), required_prefix=source["nonce"])).grader,
+        resources=ResourceGroups(oracle=(inline_resource(CANONICAL_REPLY, answer.encode()),)),
+    )
+    reference = recall_reference(task)
+    if reference is None or (
+        (reference.prefix + reference.reply, reference.prefix + reference.other_reply, reference.reply)
+        != (answer, source["wrong_needle"], source["missing_nonce"])
+    ):
+        raise ValueError("The screened recall transcript does not support its recorded controls")
+    controls = (
+        Control(Candidate(answer), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE),
+        Control(Candidate(source["wrong_needle"]), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+        Control(Candidate(source["missing_nonce"]), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+    )
+    return task, controls
+
+
+def validate_screened_dialogues(root: StoragePath, writer: StoragePath, output: StoragePath, wave: str) -> None:
+    """Validate the fixed transcript without asking an author to reproduce the context."""
+    inputs = []
+    originals = {}
+    for index, row in enumerate(read(writer / "sample.json")["sample"]):
+        proposal = row["proposal"]
+        evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+        task, controls = verified_recall_task(str(row["rank"]), read(evidence))
+        path = output / "repair-inputs/mrcr" / f"{task.id}{TASK_SUFFIX}"
+        path.write_text(task.model_dump_json())
+        (path.parent / f"{task.id}{CONTROLS_SUFFIX}").write_bytes(CONTROLS.dump_json(controls))
+        originals[proposal] = task
+        inputs.append(
+            {
+                "proposal": proposal,
+                "input": str(path),
+                "author_role": ("deepseek", "mistral")[index % 2],
+                "solver_image": None,
+            }
+        )
+    accepted, outcomes = validate_prebuilt_inputs(root, output, wave, "mrcr", inputs, chat_concurrency=6)
+    entries = []
+    for entry, task in accepted:
+        original = originals[entry["proposal"]]
+        if task.context != original.context or task.grader != original.grader:
+            raise ValueError("An accepted recall task changed its screened transcript or verifier")
+        entries.append(entry)
+    write(output / "pre-release/accepted-index.json", entries)
+    print("P1_MRCR_VERIFIED_OUTCOMES", dict(outcomes), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed-manifest", type=StoragePath, required=True)
+    parser.add_argument("--seed-manifest", type=StoragePath)
     parser.add_argument("--dialogues", type=StoragePath)
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
-    parser.add_argument("--stage", choices=("all", "generate", "render", "seal"), default="all")
+    parser.add_argument("--stage", choices=("all", "generate", "render", "seal", "validate"), default="all")
+    parser.add_argument("--root", type=StoragePath)
+    parser.add_argument("--writer", type=StoragePath)
+    parser.add_argument("--wave")
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
@@ -211,14 +320,21 @@ def main():
     if args.stage == "seal":
         seal_screened_proposals("mrcr", output, REFERENCES)
         return
-    if args.dialogues is None:
-        parser.error("rendering recall proposals requires original dialogue inputs")
+    if args.stage == "validate":
+        if args.root is None or args.writer is None or args.wave is None:
+            parser.error("Validating recall tasks requires the screened writer directory, root and wave")
+        validate_screened_dialogues(args.root, args.writer, args.output, args.wave)
+        return
+    if args.dialogues is None or args.seed_manifest is None:
+        parser.error("Recall authoring requires a qualified manifest and original dialogue inputs")
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER)
     rows = qualified_seed_rows(args.seed_manifest, "mrcr")
     if args.stage == "generate":
         asyncio.run(build_dialogues(rows, args.dialogues, tokenizer, start=args.start, limit=args.limit))
         return
-    dialogues = {path.name.removesuffix(".json"): json.loads(path.read_bytes()) for path in (args.dialogues / "*.json").glob()}
+    dialogues = {
+        path.name.removesuffix(".json"): json.loads(path.read_bytes()) for path in (args.dialogues / "*.json").glob()
+    }
     candidate_rows = records(rows, tokenizer, dialogues)
     instruction = (
         "Preserve every supplied turn, including the last user request, and use PlainText. "

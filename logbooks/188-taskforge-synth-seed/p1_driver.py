@@ -6,7 +6,7 @@ import asyncio
 import json
 import os
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -15,7 +15,10 @@ from p0_driver import drive, setup_pi
 from p1_difficulty import DifficultyFeedback, difficulty_feedback, target_rows
 from p1_seeds import family_quality_inputs
 from rigging.filesystem.storage_path import StoragePath
+from taskcompendium.models import TaskSpec
 from taskforge.cohort_quality import FAMILY_POLICIES
+from taskforge.driver import input_key
+from taskforge.model.workpiece import WORKPIECE, Terminal
 from taskforge.report import quality_report
 
 AGENTIC = ("tb2", "ot-tblite")
@@ -30,6 +33,68 @@ def write_adversary_policy(root):
         "setting": {"adversary.roster": []},
     }
     (root / "p1/adversary-policy-v1.json").write_text(json.dumps(receipt, indent=2, sort_keys=True))
+
+
+def validate_prebuilt_inputs(
+    root: StoragePath,
+    output: StoragePath,
+    wave: str,
+    family: str,
+    inputs: list[dict],
+    *,
+    chat_concurrency: int = 12,
+    resume_held: bool = False,
+) -> tuple[list[tuple[dict, TaskSpec]], Counter[str]]:
+    """Run normal P1 validation and retain the original proposal for each built task."""
+    by_input = {entry["input"]: entry for entry in inputs}
+    if not inputs or len(by_input) != len(inputs):
+        raise ValueError("A prebuilt validation wave needs distinct task inputs")
+    cohorts = defaultdict(list)
+    for row in inputs:
+        cohorts[family, row["author_role"], row["solver_image"]].append(row["input"])
+    os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
+    with TemporaryDirectory(prefix=f"taskforge-188-{family}-") as directory:
+        work = Path(directory)
+        if any(image for _, _, image in cohorts):
+            setup_pi(work)
+        asyncio.run(
+            drive(
+                root,
+                output,
+                cohorts,
+                work,
+                "chat",
+                False,
+                resume_held,
+                None,
+                False,
+                stage="p1",
+                wave=wave,
+                chat_concurrency=chat_concurrency,
+                adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
+                quality_checks=True,
+                preserve_driver_index=resume_held,
+            )
+        )
+    entries, outcomes = [], Counter()
+    for index, ((family, role, _), paths) in enumerate(cohorts.items(), 1):
+        cohort = output / f"{wave}-{family}-{role}-{index:02d}"
+        for uri in paths:
+            path = cohort / str(input_key(uri)) / "workpiece.json"
+            piece = WORKPIECE.validate_json(path.read_bytes())
+            outcomes[str(piece.terminal)] += 1
+            if piece.terminal is Terminal.ACCEPTED:
+                if piece.submission is None:
+                    raise ValueError("A prebuilt accept must retain a submission")
+                entry = {
+                    "proposal": by_input[uri]["proposal"],
+                    "workpiece": str(path),
+                    "author_role": role,
+                    "family": family,
+                    "final_digest": piece.submission.digest,
+                }
+                entries.append((entry, piece.submission.task))
+    return entries, outcomes
 
 
 def groups(

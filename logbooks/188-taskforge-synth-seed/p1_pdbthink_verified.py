@@ -4,17 +4,12 @@
 """Build and validate PDBThink tasks with one pinned source for the question and answer."""
 
 import argparse
-import asyncio
-import os
-from collections import Counter, defaultdict
+from collections import Counter
 from hashlib import sha256
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
-from families import ADVERSARY_BYPASS_FAMILIES
-from p0_driver import drive, setup_pi
 from p1_decon import read, write
+from p1_driver import validate_prebuilt_inputs
 from p1_quality import PDBTHINK_STRUCTURE_IMPORTER
 from p1_review_refresh import checked_structure_evidence
 from p1_seed_l1 import seal_from_source_screens
@@ -33,10 +28,9 @@ from taskcompendium.models import (
     TextMessage,
 )
 from taskcompendium.runtime.resources import inline_resource
-from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX, input_key
+from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
 from taskforge.lowering import requirements
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
-from taskforge.model.workpiece import WORKPIECE, Terminal
 from taskforge.stages.quality import CANONICAL_REPLY
 from verifyit.spec import NumericSpec
 
@@ -237,52 +231,12 @@ def stage(qualified: StoragePath, output: StoragePath, screens: list, count: int
 
 def validate(root: StoragePath, output: StoragePath, wave: str, resume_held: bool) -> None:
     inputs = read(output / "input-plan.json")
-    by_input = {entry["input"]: entry for entry in inputs}
-    cohorts = defaultdict(list)
-    for row in inputs:
-        cohorts[FAMILY, row["author_role"], row["solver_image"]].append(row["input"])
-    os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
-    with TemporaryDirectory() as directory:
-        work = Path(directory)
-        setup_pi(work)
-        asyncio.run(
-            drive(
-                root,
-                output,
-                cohorts,
-                work,
-                "chat",
-                False,
-                resume_held,
-                None,
-                False,
-                stage="p1",
-                wave=wave,
-                adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
-                quality_checks=True,
-                preserve_driver_index=resume_held,
-            )
-        )
-    entries, outcomes = [], Counter()
-    for index, ((family, role, _), paths) in enumerate(cohorts.items(), 1):
-        cohort = output / f"{wave}-{family}-{role}-{index:02d}"
-        for uri in paths:
-            path = cohort / str(input_key(uri)) / "workpiece.json"
-            piece = WORKPIECE.validate_json(path.read_bytes())
-            outcomes[str(piece.terminal)] += 1
-            if piece.terminal is Terminal.ACCEPTED:
-                proposal = by_input[uri]["proposal"]
-                evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
-                checked_structure_evidence(piece.submission.task, read(evidence))
-                entries.append(
-                    {
-                        "proposal": proposal,
-                        "workpiece": str(path),
-                        "author_role": role,
-                        "family": family,
-                        "final_digest": piece.submission.digest,
-                    }
-                )
+    accepted, outcomes = validate_prebuilt_inputs(root, output, wave, FAMILY, inputs, resume_held=resume_held)
+    entries = []
+    for entry, task in accepted:
+        evidence = StoragePath(entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+        checked_structure_evidence(task, read(evidence))
+        entries.append(entry)
     write(output / "pre-release/accepted-index.json", entries)
     print("P1_PDBTHINK_VERIFIED_OUTCOMES", dict(outcomes), flush=True)
 
