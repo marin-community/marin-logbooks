@@ -1,0 +1,110 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+"""Run a synchronous Snowball teacher experiment on one H100 host."""
+
+import subprocess
+from dataclasses import asdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import click
+import fsspec
+import yaml
+from fray.types import ResourceConfig
+from marin.execution.artifact import Artifact
+from marin.execution.build_context import resolve_version
+from marin.execution.lazy import ArtifactStep, StepContext
+from marin.execution.remote import remote
+from marin.rl.cli import rl_build_options
+from marin.rl.skyrl import IrisSkyRLExecution
+from rigging.timing import Duration
+
+from experiments.post_training.pedagogical_rl.recipe import Run
+from experiments.post_training.pedagogical_rl.regression import DATA_REVISION
+from experiments.post_training.pedagogical_rl.snowball import MODEL
+from experiments.post_training.rl_compose import cluster_config_path
+from experiments.post_training.snowball_rl import MODEL_REVISION
+
+REGION = "cw-rno2a"
+EXECUTION = IrisSkyRLExecution(
+    cluster=REGION,
+    cluster_config=cluster_config_path(REGION),
+    cpu=40,
+    memory="512GB",
+    disk="512GB",
+    priority="interactive",
+    max_retries=0,
+    target_cluster=REGION,
+    parent_cluster_config=cluster_config_path("marin"),
+    coordinator_timeout_hours=12,
+    job_timeout_seconds=36000,
+)
+
+
+@remote(
+    resources=ResourceConfig.with_gpu(
+        "H100", count=8, cpu=EXECUTION.cpu, ram=EXECUTION.memory, disk=EXECUTION.disk, preemptible=False
+    ),
+    pip_dependency_groups=["cpu"],
+    timeout=Duration.from_seconds(EXECUTION.job_timeout_seconds),
+)
+def run_teacher(config: Run) -> None:
+    """Run in the locked SkyRL environment with the full recipe saved alongside the result."""
+    document = yaml.safe_dump(asdict(config))
+    with fsspec.open(f"{config.output}/recipe.yaml", "wt") as fp:
+        fp.write(document)
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "recipe.yaml"
+        path.write_text(document)
+        subprocess.run(
+            [
+                "uv",
+                "run",
+                "--project",
+                "vendor/skyrl",
+                "--frozen",
+                "--extra",
+                "vllm",
+                "python",
+                "-m",
+                "experiments.post_training.pedagogical_rl.train",
+                str(path),
+            ],
+            check=True,
+        )
+
+
+@click.command()
+@click.option("--seed", required=True, type=int)
+@click.option("--steps", required=True, type=click.IntRange(1, 25))
+@click.option("--thinking-budget", required=True, type=click.IntRange(1, 12288))
+@rl_build_options
+def main(seed: int, steps: int, thinking_budget: int) -> ArtifactStep:
+    """Build the model and teacher artifacts. Use one step for a training smoke."""
+    model = ArtifactStep.adopt(
+        "models/snowball-datakit-sft-" + MODEL_REVISION,
+        "2026.09.21",
+        MODEL,
+        read_only=True,
+    )
+
+    def build(ctx: StepContext) -> Run:
+        return Run(
+            ctx.output_path, ctx.artifact_path(model), MODEL_REVISION, DATA_REVISION, seed, steps, thinking_budget
+        )
+
+    name = f"experiments/prl224/teacher-{seed}-{steps}"
+    return ArtifactStep(
+        name=name,
+        version=resolve_version(name, None),
+        artifact_type=Artifact,
+        build_config=build,
+        run=run_teacher,
+        deps=(model,),
+        output_path_prefix="s3://marin-rno2a/marin",
+        runtime_args={"skyrl_execution": EXECUTION},
+    )
+
+
+if __name__ == "__main__":
+    main()

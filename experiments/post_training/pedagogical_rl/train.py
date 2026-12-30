@@ -1,0 +1,194 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+"""Synchronous group-centered teacher updates with frozen Snowball reachability."""
+
+import json
+import logging
+import random
+import sys
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import fsspec
+import torch
+import yaml
+from cloud.iris.hf_model_cache import stage_artifact_model
+from rigging.filesystem.s3_compat import configure_coreweave_s3
+from safetensors.torch import save_file
+from transformers import AutoTokenizer
+from vllm import LLM, SamplingParams
+
+from experiments.post_training.pedagogical_rl.adapters import merged_projections
+from experiments.post_training.pedagogical_rl.objective import completion_logprobs, group_advantages, teacher_loss
+from experiments.post_training.pedagogical_rl.policy import frozen_student, load_policy
+from experiments.post_training.pedagogical_rl.recipe import Run
+from experiments.post_training.pedagogical_rl.regression import (
+    DATA_REVISION,
+    END_THINK,
+    THINK,
+    WINDOW,
+    Example,
+    dataset,
+    lesson,
+    reachability,
+)
+from experiments.post_training.pedagogical_rl.snowball import CONTEXT, MAX_NEW, prompt
+
+LOG = logging.getLogger(__name__)
+
+
+@dataclass
+class Rollout:
+    id: str
+    actions: list[int]
+    forced: int | None
+    finish: str
+    accuracy: float = 0.0
+    reachability: float = 0.0
+
+    @property
+    def reward(self) -> float:
+        return self.accuracy * self.reachability
+
+
+def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: int) -> list[Rollout]:
+    """Continue after a forced close only when the private budget runs out."""
+
+    def sample(tokens, limit, offset):
+        params = [
+            SamplingParams(
+                temperature=config.temperature,
+                top_p=config.top_p,
+                max_tokens=n,
+                seed=seed + offset + i,
+                stop_token_ids=[128001, 128009],
+            )
+            for i, n in enumerate(limit)
+        ]
+        requests = [{"prompt_token_ids": ids} for ids in tokens]
+        return [r.outputs[0] for r in engine.generate(requests, params, use_tqdm=False)]
+
+    start = tokenizer.convert_tokens_to_ids(THINK)
+    end = tokenizer.convert_tokens_to_ids(END_THINK)
+    first = sample(prefixes, [config.thinking_budget] * len(prefixes), 0)
+    rows = [Rollout("", list(item.token_ids), None, item.finish_reason) for item in first]
+    pending = [i for i, row in enumerate(rows) if row.finish == "length" and len(row.actions) < MAX_NEW - 1]
+    for i in pending:
+        row = rows[i]
+        if start in row.actions and end not in row.actions:
+            row.forced = len(row.actions)
+            row.actions.append(end)
+    if pending:
+        rest = sample(
+            [prefixes[i] + rows[i].actions for i in pending],
+            [MAX_NEW - len(rows[i].actions) for i in pending],
+            len(rows),
+        )
+        for i, output in zip(pending, rest, strict=True):
+            rows[i].actions.extend(output.token_ids)
+            rows[i].finish = output.finish_reason
+    return rows
+
+
+def score(model, tokenizer, example: Example, row: Rollout) -> None:
+    text = tokenizer.decode(row.actions, skip_special_tokens=False, clean_up_tokenization_spaces=False)
+    demo = lesson(text, row.finish)
+    if demo is None:
+        return
+    tokens = tokenizer.encode(demo.reasoning, add_special_tokens=False)
+    if len(tokens) < WINDOW:
+        return
+    start = tokenizer.encode(THINK, add_special_tokens=False)
+    plain, informed = [
+        completion_logprobs(model, prompt(tokenizer, context) + start, tokens).tolist()
+        for context in (example.student(), example.privileged())
+    ]
+    row.reachability = reachability(plain, informed)
+    row.accuracy = 1 - abs(demo.score - example.score) / 10
+
+
+def sync(engine, model, directory: Path) -> None:
+    weights = merged_projections(model)
+    path = str(directory / "merged.safetensors")
+    save_file(weights, path)
+    loaded = engine.collective_rpc("load_prl_projections", args=(path,))
+    if sorted(name for names in loaded for name in names) != sorted(weights):
+        raise RuntimeError("Incomplete learner to vLLM transfer")
+
+
+def run(config: Run, directory: Path) -> None:
+    if config.data_revision != DATA_REVISION:
+        raise ValueError("Unexpected regression revision")
+    train, _ = dataset()
+    randomizer = random.Random(config.seed)
+    torch.manual_seed(config.seed)
+    configure_coreweave_s3()
+    fs, output = fsspec.core.url_to_fs(config.output)
+    path = directory / "model"
+    LOG.info("Staging %s", config.model)
+    stage_artifact_model(config.model, config.model_revision, str(path))
+    tokenizer = AutoTokenizer.from_pretrained(path)
+    assert torch.cuda.device_count() == config.generator_devices + config.learner_devices
+    engine = LLM(
+        model=str(path),
+        tensor_parallel_size=1,
+        pipeline_parallel_size=config.generator_devices,
+        distributed_executor_backend="mp",
+        worker_extension_cls="experiments.post_training.pedagogical_rl.transfer.ProjectionTransfer",
+        dtype="bfloat16",
+        max_model_len=CONTEXT,
+        max_num_batched_tokens=8192,
+        max_num_seqs=32,
+        gpu_memory_utilization=0.85,
+        enable_prefix_caching=False,
+        seed=config.seed,
+    )
+    devices = list(range(config.generator_devices, config.generator_devices + config.learner_devices))
+    model = load_policy(path, devices, config.rank)
+    params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(params, lr=config.learning_rate)
+    updates = 0
+    for step in range(1, config.steps + 1):
+        group = randomizer.sample(train, config.prompts)
+        examples = [example for example in group for _ in range(config.samples)]
+        prefixes = [prompt(tokenizer, example.teacher()) for example in examples]
+        rows = generate(engine, tokenizer, prefixes, config, config.seed + 1000 * step)
+        with frozen_student(model):
+            for example, row in zip(examples, rows, strict=True):
+                row.id = example.id
+                score(model, tokenizer, example, row)
+        fs.pipe_file(f"{output}/rollouts/{step}.json", json.dumps([asdict(r) for r in rows]).encode())
+        optimizer.zero_grad(set_to_none=True)
+        for offset in range(0, len(rows), config.samples):
+            rewards = [r.reward for r in rows[offset : offset + config.samples]]
+            LOG.info("step=%d id=%s rewards=%s", step, rows[offset].id, rewards)
+            for i, advantage in enumerate(group_advantages(rewards), offset):
+                if advantage == 0:
+                    continue
+                row = rows[i]
+                lp = completion_logprobs(model, prefixes[i], row.actions)
+                if row.forced is not None:
+                    lp = torch.cat([lp[: row.forced], lp[row.forced + 1 :]])
+                (teacher_loss(lp, advantage) / len(rows)).backward()
+        norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
+        if norm.item() > 0:
+            optimizer.step()
+            sync(engine, model, directory)
+            updates += 1
+        LOG.info("step=%d grad_norm=%.5f updates=%d", step, norm.item(), updates)
+        if step in (10, config.steps):
+            if updates == 0:
+                raise RuntimeError("No nonzero update. Inspect the per-prompt rewards.")
+            adapter_path = directory / "adapters.safetensors"
+            save_file(
+                {name: p.detach().cpu() for name, p in model.named_parameters() if p.requires_grad}, str(adapter_path)
+            )
+            fs.put_file(str(adapter_path), f"{output}/step-{step}/adapters.safetensors")
+    fs.pipe_file(f"{output}/complete.json", json.dumps({"steps": config.steps, "updates": updates}).encode())
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, force=True)
+    with TemporaryDirectory() as folder:
+        run(Run(**yaml.safe_load(Path(sys.argv[1]).read_text())), Path(folder))
