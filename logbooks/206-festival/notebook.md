@@ -241,3 +241,25 @@ The [validation source](https://github.com/marin-community/marin-logbooks/tree/e
 | train.parquet | `2a16a098ed9a9fd3504144432180ed978bf70cb09c6472753049885b672b1ede` |
 
 Use the [local inspection and reproduction instructions](../../experiments/post_training/README.md#office-workflows) with authorized access to these artifacts. Only aggregate data is public. The earlier 6/212 comparison belongs to Festival v3. No Snowball score or transfer improvement has been established for Office.
+
+## Service desk API pilot
+
+Can the same engine test decisions about partial payments and scheduling when tools expose general API operations? The [local service desk](../../experiments/post_training/README.md#studio-service-desk) links three simulated services. It uses original records and separate private transfer tasks. Office v1 is unchanged.
+
+The [contract checker](../../experiments/post_training/office/check_contracts.py) matched 21 operations against Stripe OpenAPI, Zendesk Support OpenAPI and Google Calendar Discovery. It checks methods, paths, operation identifiers and supported request fields. It does not establish response parity or test a live provider.
+
+DeepSeek R1 Distill Qwen 7B produced the requests and customer messages on CPU. Reviewed completions were selected whole. The twelve cases reuse one small studio, so neither the number of businesses nor transfer performance can be inferred from this check.
+
+| CPU check | Result |
+| --- | --- |
+| Rollout engine references accepted | 12/12 |
+| No change, partial, wrong value, extra edit and wrong ticket attempts rejected | 60/60 |
+| Chromium reference edits accepted, then rejected after undo | 12/12 |
+
+The browser replay used scripted edits. The pilot used no training or policy inference. The requests, fixtures, expected deltas and validation source remain private. Readback matched all three private artifacts.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| desk-v1.parquet | `f7b4bc30a2c23218fdb82ccbaedd45364236ffde863482dacefbccfdb558e4e3` |
+| desk-teacher.jsonl | `cfad3b27e14909baf2206fb017fa7c7cc6a807992be4bc98777a7e6bd8f9031c` |
+| desk-validation.zip | `0da89c8fa2e2bb0ae04afa9cff551d6dd5b87b2905acb41fd7edc9446f9faaa2` |

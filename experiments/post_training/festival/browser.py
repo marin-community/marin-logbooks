@@ -16,8 +16,9 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from rolloutengine.harness.festival.attendance import ATTENDANCE
+from rolloutengine.harness.office.desk import ROUTES, SERVICES
 from rolloutengine.harness.office.registry import OPERATIONS, SUITES
 from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage, TraceMode
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -32,6 +33,7 @@ from .panel import Observation, compare
 
 DEFAULT_ARCHIVE = Path("outputs/office/office-v1.zip")
 OFFICE_DIGEST = "61d26f6da993baa8ff6c4e8ead3f133b1f50263b68e6a24933c17ca987d3db51"
+DESK_DIGEST = "f7b4bc30a2c23218fdb82ccbaedd45364236ffde863482dacefbccfdb558e4e3"
 WEB = Path(__file__).with_name("web")
 
 
@@ -142,7 +144,7 @@ def catalog(path: Path) -> Catalog:
 class Action(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     name: str = Field(max_length=70)
-    arguments: dict[str, str | int | bool] = Field(max_length=8)
+    arguments: dict[str, JsonValue] = Field(max_length=8)
 
 
 class Attempt(BaseModel):
@@ -171,7 +173,16 @@ def inspections(task: TaskSpec) -> list[Action]:
     return calls
 
 
-def browser(index: Catalog) -> FastAPI:
+def desk_catalog(path: Path) -> dict[str, TaskSpec]:
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != DESK_DIGEST:
+        raise ValueError("Unexpected service desk release")
+    table = pq.read_table(io.BytesIO(raw), columns=["task_spec"])
+    tasks = [TaskSpec.model_validate_json(row) for row in table["task_spec"].to_pylist()]
+    return {task.id: task for task in tasks}
+
+
+def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None) -> FastAPI:
     """Expose the catalog and stateless tool replays on loopback only."""
     app = FastAPI(openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -193,7 +204,7 @@ def browser(index: Catalog) -> FastAPI:
 
     @app.get("/api/catalog")
     async def listing():
-        return {"workflows": index.entries, "scores": index.scores, "coverage": index.coverage}
+        return {"workflows": index.entries, "scores": index.scores, "coverage": index.coverage, "desk": bool(desk)}
 
     @app.get("/api/search")
     async def search(q: str):
@@ -230,6 +241,72 @@ def browser(index: Catalog) -> FastAPI:
         if len(outputs) != sum(map(len, batches)):
             raise HTTPException(422, "The engine stopped before completing these actions")
         return outputs, result.grade.reward == 1
+
+    @app.get("/api/desk")
+    async def service_desk():
+        tasks = []
+        for task in (desk or {}).values():
+            event = task.context.events[0]
+            assert isinstance(event, TextMessage)
+            tasks.append(dict(id=task.id, message=event.content, apps=task.labels["apps"]))
+        return {
+            "tasks": tasks,
+            "tools": [
+                dict(
+                    name=name,
+                    method=ep.method,
+                    path=ep.path,
+                    service=SERVICES[ep.execute.__module__],
+                    parameters=ep.definition.parameters,
+                )
+                for name, ep in ROUTES.items()
+            ],
+        }
+
+    @app.post("/api/desk/{key}")
+    async def service_attempt(key: str, body: Attempt):
+        if not desk or key not in desk:
+            raise HTTPException(404, "Unknown service workflow")
+        task = desk[key]
+        limit = action_limit(task) - 1
+        if len(body.actions) > limit or any(a.name not in ROUTES for a in body.actions):
+            raise HTTPException(422, "Invalid action or limit exceeded")
+        reads = [
+            Action(name=name, arguments={})
+            for name in (
+                "list_tickets",
+                "list_users",
+                "list_invoices",
+                "list_refunds",
+                "list_credit_notes",
+                "list_calendars",
+            )
+        ]
+        reads.append(Action(name="list_events", arguments={"calendarId": "primary"}))
+        # Discover IDs with public reads. Inspect balances after the user's changes.
+        (directory, bills), _ = await replay(task, [[reads[0], reads[2]]])
+        comments = [Action(name="list_ticket_comments", arguments={"ticket_id": t["id"]}) for t in directory["tickets"]]
+        accounts = [Action(name="retrieve_customer", arguments={"customer": i["customer"]}) for i in bills["data"]]
+        base = len(reads)
+        reads.extend(comments + accounts)
+        outputs, passed = await replay(task, [[a] for a in body.actions] + [reads])
+        final = outputs[-len(reads) :]
+        tickets, users, invoices, refunds, notes, calendars, events = final[:base]
+        messages = final[base : base + len(comments)]
+        return dict(
+            comments={t["id"]: c["comments"] for t, c in zip(tickets["tickets"], messages, strict=True)},
+            balances={c["id"]: c["balance"] for c in final[base + len(comments) :]},
+            results=outputs[: -len(reads)],
+            limit=limit,
+            passed=passed if body.check else None,
+            tickets=tickets["tickets"],
+            users=users["users"],
+            invoices=invoices["data"],
+            refunds=refunds["data"],
+            notes=notes["data"],
+            calendars=calendars["items"],
+            events=events["items"],
+        )
 
     @app.get("/api/tasks/{key}")
     async def describe(key: str):
@@ -288,8 +365,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, default=DEFAULT_ARCHIVE)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--desk", type=Path)
     args = parser.parse_args()
-    uvicorn.run(browser(catalog(args.archive)), host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False)
+    desk = desk_catalog(args.desk) if args.desk else None
+    uvicorn.run(
+        browser(catalog(args.archive), desk), host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False
+    )
 
 
 if __name__ == "__main__":

@@ -19,6 +19,59 @@ as EvalLite and scores each cohort separately. See the
 [RL experiment guide](../../docs/recipes/rl-experiments.md#agentic-checkpoint-evaluation)
 for credentials, serving limits, and checkpoint eligibility.
 
+## Studio service desk
+
+The [service desk](festival/web/desk.html) is a separate transfer pilot. A support
+ticket links to the customer's invoice through `external_id`. Invoice metadata
+links to the charge and studio review. Similar names can refer to different people.
+Use both private releases to open the [Studio desk](http://127.0.0.1:8765/desk.html).
+
+```bash
+uv run python -m experiments.post_training.festival.browser \
+  --archive outputs/office/office-v1.zip --desk outputs/office/desk-v1.parquet
+```
+
+Choose a request, select a ticket, then switch among the three services. The API
+explorer displays each HTTP method and path. Run locally records the arguments
+and response. Check result grades the final records. Undo replays a shorter
+history. Reset starts from the original records. Keep this browser on loopback
+and the private release outside the solver environment.
+
+- [Stripe credit notes](https://docs.stripe.com/api/credit_notes/create) use
+  integer USD cents. Preview the amount or invoice lines before issuing a note.
+  Reduce the unpaid invoice first, then allocate the remainder between card
+  and customer balance. A [standalone refund](https://docs.stripe.com/api/refunds/create)
+  acts on the charge. Omitting its amount refunds the remaining eligible amount.
+- [Zendesk tickets](https://developer.zendesk.com/api-reference/ticketing/tickets/tickets/)
+  support assignment, status, priority and conditional updates. Updating the tags
+  field replaces the list. Adding tags preserves existing ones.
+- [Google Calendar](https://developers.google.com/workspace/calendar/api/v3/reference/events/patch)
+  supports timed events and [free/busy queries](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query).
+  Send times with a UTC offset. Patching the attendees array replaces all guests.
+
+These local simulations use original studio records. They flatten path and query
+parameters alongside body fields and return selected response fields. Billing
+assumes one captured charge per invoice, integral net unit prices and immediate
+settlement. The studio caps combined refunds and balance credits at the captured
+amount. Calendar covers individual events. There is no external traffic, account
+access, email delivery or live provider validation.
+
+To check the request shapes, save the official [Stripe OpenAPI JSON](https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.json),
+[Zendesk OpenAPI YAML](https://developer.zendesk.com/zendesk/oas.yaml) and
+[Calendar Discovery JSON](https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest)
+as `stripe.json`, `zendesk.yaml` and `calendar.json` under `$SPEC_DIR`.
+The [checker](office/check_contracts.py) pins the reviewed file digests. Review
+upstream changes before updating a digest. To rebuild the release, extract the
+private `desk-validation.zip` at the repository root first. It contains the studio
+fixtures, validator and expected outcomes. Keep it on the trusted host. The second
+command runs the reference and negative controls through the rollout engine.
+
+```bash
+uv run python -m experiments.post_training.office.check_contracts "$SPEC_DIR"
+uv run python -m experiments.post_training.office.desk_checks \
+  outputs/office/desk-teacher.jsonl outputs/office/desk-v1.parquet
+```
+
 ## Office workflows
 
 Open the private Office release in the local [workflow browser](festival/browser.py).

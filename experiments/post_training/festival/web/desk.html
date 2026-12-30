@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Studio desk · Office</title>
+    <link rel="stylesheet" href="browser.css" />
+    <link rel="stylesheet" href="desk.css" />
+    <script type="module" src="desk.js"></script>
+  </head>
+  <body class="studio">
+    <header>
+      <a class="brand" href="/">Office</a>
+      <nav><a href="/">Workflows</a><a class="active" href="/desk.html">Studio desk</a></nav>
+      <div class="version"><span class="dot"></span>Local simulation</div>
+    </header>
+    <main id="desk">
+      <section class="row heading">
+        <div>
+          <span class="kicker">SHUTTER STUDIO</span>
+          <h1>Service desk</h1>
+        </div>
+        <div class="group actions">
+          <button id="undo">Undo</button><button id="reset">Reset</button
+          ><button class="primary" id="check">Check result</button>
+        </div>
+      </section>
+      <section class="brief panel">
+        <div class="row">
+          <label for="goal">Request</label
+          ><select id="goal"></select>
+        </div>
+        <p id="request">Loading validated workflows…</p>
+      </section>
+      <p role="status" id="status" hidden></p>
+      <section id="work" hidden>
+        <div>
+          <div id="cases"></div>
+          <div class="tabs" id="services"></div>
+          <section class="panel" id="view"></section>
+        </div>
+        <div>
+          <section class="panel" id="console">
+            <div class="row">
+              <h3>API explorer</h3>
+              <span id="count"></span>
+            </div>
+            <form id="operation">
+              <select id="endpoint" aria-label="Operation"></select>
+              <code id="route"></code>
+              <div id="fields"></div>
+              <div class="group">
+                <button type="submit" class="primary" id="run">Run locally</button
+                ><button type="button" id="preview">Preview</button>
+              </div>
+            </form>
+          </section>
+          <section class="panel" id="activity"></section>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

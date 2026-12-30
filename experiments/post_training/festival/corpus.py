@@ -14,6 +14,8 @@ from rolloutengine.engine import RolloutEngine
 from rolloutengine.harness.festival.attendance import ATTENDANCE, Record
 from rolloutengine.harness.festival.runtime import INTERFACE, FestivalProvider, Ledgers
 from rolloutengine.harness.festival.services import SERVICES
+from rolloutengine.harness.office.desk import INTERFACE as DESK_INTERFACE
+from rolloutengine.harness.office.desk import DeskProvider
 from rolloutengine.harness.office.runtime import INTERFACE as OFFICE_INTERFACE
 from rolloutengine.harness.office.runtime import OfficeProvider
 from rolloutengine.harness.shell import ShellHarness, StateToolProvider
@@ -329,6 +331,7 @@ def engine() -> RolloutEngine:
             INTERFACE: FestivalProvider(),
             WORKSPACE_INTERFACE: WorkspaceProvider(),
             OFFICE_INTERFACE: OfficeProvider(),
+            DESK_INTERFACE: DeskProvider(),
         },
     )
     return RolloutEngine(ShellboxContext(), {HARNESS: harness})
