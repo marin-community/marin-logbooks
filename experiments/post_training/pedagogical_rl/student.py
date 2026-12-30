@@ -1,0 +1,156 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+"""Assimilate successful regression demonstrations with per-token surprisal gating."""
+
+import argparse
+import json
+import logging
+import random
+import shutil
+from dataclasses import dataclass
+from itertools import batched
+from pathlib import Path
+
+import fsspec
+import torch
+from cloud.iris.hf_model_cache import stage_artifact_model
+from rigging.filesystem.s3_compat import configure_coreweave_s3
+from safetensors.torch import load_file, save_file
+from transformers import AutoTokenizer
+
+from experiments.post_training.pedagogical_rl.adapters import merged_projections
+from experiments.post_training.pedagogical_rl.experts import ExpertProjection, StudentExperts
+from experiments.post_training.pedagogical_rl.objective import completion_logprobs, imitation_loss
+from experiments.post_training.pedagogical_rl.policy import load_policy
+from experiments.post_training.pedagogical_rl.regression import WINDOW, dataset, lesson
+from experiments.post_training.pedagogical_rl.snowball import MODEL, MODEL_REVISION, prompt
+
+LOG = logging.getLogger(__name__)
+RANK = 64
+EPOCHS = 3
+BATCH_SIZE = 8
+LR = 2e-5
+SLOPE = 1.0
+THRESHOLD = -5.0
+MAX_ERROR = 1.0
+
+
+@dataclass(frozen=True)
+class Demonstration:
+    id: str
+    prefix: list[int]
+    response: list[int]
+
+
+def demonstrations(root: str, tokenizer) -> list[Demonstration]:
+    """Require one complete teacher pass over the training split. Regrade the actual tokens."""
+    train, _ = dataset()
+    fs, path = fsspec.core.url_to_fs(root)
+    manifest = json.loads(fs.cat_file(f"{path}/complete.json"))
+    if manifest["count"] != len(train) or len(manifest["budgets"]) != 1:
+        raise ValueError("Expected one teacher sample per training example")
+    budget = manifest["budgets"][0]
+    paths = [f"{path}/{budget}-teacher-{r.id}.json" for r in train]
+    objects = fs.cat(paths)
+    accepted = []
+    for example, name in zip(train, paths, strict=True):
+        row = json.loads(objects[name])
+        if row["id"] != example.id or row["gold"] != example.score or row["role"] != "teacher":
+            raise ValueError(f"Unexpected teacher row for {example.id}")
+        text = tokenizer.decode(row["ids"], skip_special_tokens=False, clean_up_tokenization_spaces=False)
+        demo = lesson(text, row["finish"])
+        if demo is None or abs(demo.score - example.score) > MAX_ERROR:
+            continue
+        if len(tokenizer.encode(demo.reasoning, add_special_tokens=False)) < WINDOW:
+            continue
+        response = tokenizer.encode(demo.target(), add_special_tokens=False)
+        accepted.append(Demonstration(example.id, prompt(tokenizer, example.student()), response))
+    if not accepted:
+        raise ValueError("No qualifying lessons")
+    return accepted
+
+
+@torch.no_grad()
+def export_student(model, base: Path, destination: Path) -> None:
+    """Merge one source shard at a time for local vLLM evaluation."""
+    destination.mkdir()
+    dense = merged_projections(model)
+    routed = {f"{name}.weight": m for name, m in model.named_modules() if isinstance(m, ExpertProjection)}
+    index = json.loads((base / "model.safetensors.index.json").read_text())
+    for source in base.iterdir():
+        if source.is_file() and source.suffix in {".json", ".jinja"}:
+            shutil.copyfile(source, destination / source.name)
+    for shard in sorted(set(index["weight_map"].values())):
+        tensors = load_file(str(base / shard))
+        for key in tensors:
+            if key in dense:
+                tensors[key] = dense.pop(key)
+            elif key in routed:
+                tensors[key] = routed.pop(key).merged().cpu()
+        save_file(tensors, str(destination / shard), metadata={"format": "pt"})
+    if dense or routed:
+        raise RuntimeError("Student export missed trained projections")
+
+
+def fit(input_uri: str, output: str, directory: Path, seed: int, objective: str) -> None:
+    configure_coreweave_s3()
+    torch.manual_seed(seed)
+    rng = random.Random(seed)
+    base = directory / "model"
+    stage_artifact_model(MODEL, MODEL_REVISION, str(base))
+    tokenizer = AutoTokenizer.from_pretrained(base)
+    examples = demonstrations(input_uri, tokenizer)
+    LOG.info("Retained %d demonstrations", len(examples))
+    model = load_policy(base, list(range(8)), RANK)
+    for layer in model.model.layers:
+        layer.mlp.experts = StudentExperts(layer.mlp.experts, RANK)
+    params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(params, lr=LR, fused=True)
+    updates = 0
+    for epoch in range(EPOCHS):
+        rng.shuffle(examples)
+        for batch in batched(examples, BATCH_SIZE):
+            optimizer.zero_grad(set_to_none=True)
+            total = 0.0
+            for row in batch:
+                logp = completion_logprobs(model, row.prefix, row.response)
+                loss = (-logp.mean() if objective == "sft" else imitation_loss(logp, SLOPE, THRESHOLD)) / len(batch)
+                loss.backward()
+                total += loss.item()
+            norm = torch.nn.utils.clip_grad_norm_(params, 1, error_if_nonfinite=True)
+            if norm.item() == 0:
+                raise RuntimeError("Student gradient vanished")
+            optimizer.step()
+            updates += 1
+            LOG.info("epoch=%d update=%d loss=%.5f norm=%.5f", epoch + 1, updates, total, norm.item())
+    fs, path = fsspec.core.url_to_fs(output)
+    parameters = {key: p.detach().cpu() for key, p in model.named_parameters() if p.requires_grad}
+    local = directory / "student.safetensors"
+    save_file(parameters, str(local))
+    fs.put_file(str(local), f"{path}/student.safetensors")
+    summary = {
+        "updates": updates,
+        "examples": len(examples),
+        "source": input_uri,
+        "seed": seed,
+        "objective": objective,
+        "epochs": EPOCHS,
+        "lr": LR,
+        "rank": RANK,
+    }
+    if objective == "gated":
+        summary.update(slope=SLOPE, threshold=THRESHOLD)
+    fs.pipe_file(f"{path}/fit.json", json.dumps(summary).encode())
+    export_student(model, base, directory / "merged")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, force=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--objective", choices=("sft", "gated"), required=True)
+    args = parser.parse_args()
+    fit(args.input, args.output, args.directory, args.seed, args.objective)

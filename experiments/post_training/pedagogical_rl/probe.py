@@ -109,10 +109,10 @@ def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: 
     return {**result, "ids": ids}
 
 
-def run(output: str, mode: str, seed: int, thinking_budget: int) -> None:
+def run(output: str, mode: str, seed: int, thinking_budget: int, *, weights: str = MODEL) -> None:
     configure_coreweave_s3()
     train, test = dataset()
-    tokenizer = tokenizer_for(MODEL)
+    tokenizer = tokenizer_for(weights)
     if mode in ("probe", "budget"):
         tasks = [(train[i], role) for i in range(0, 300, 15) for role in ("teacher", "student")]
     elif mode == "base":
@@ -139,7 +139,7 @@ def run(output: str, mode: str, seed: int, thinking_budget: int) -> None:
         )
     )
     spec = ModelSpec(
-        weights=MODEL,
+        weights=weights,
         api_model=NAME,
         num_chips=8,
         tensor_parallel_size=1,

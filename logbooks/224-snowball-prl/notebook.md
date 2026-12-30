@@ -111,3 +111,44 @@ The CPU check `PYTHONPATH=. uv run --project vendor/skyrl --extra cpu --frozen p
 passed on a tiny four-layer model. It compared completion log probabilities to directly indexed
 logits, checked a positive policy update, compared merged and adapted logits and checked the
 detached student gradient. This does not test the GPU kernels or distributed transfer.
+
+### 2026-12-30 05:27 UTC — Starting model and untrained teacher
+
+Both Reno controls at [b7d0296](https://github.com/marin-community/marin-logbooks/commit/b7d029688b6691da12d9ee49720bca615c027a29)
+succeeded. Use the probe command with `--mode base` or `--mode untrained`, seed 22401 and
+`--thinking-budget 2048`. The private Reno output prefixes end in `prl224/base-01` and
+`prl224/untrained-01`. Each job used eight H100s with 32 CPUs, 320 GB RAM and 256 GB disk.
+Run `PYTHONPATH=. uv run python logbooks/224-snowball-prl/summarize.py LOG INVENTORY`
+on the full Iris logs and the corresponding fsutil listing. Both completion manifests,
+object names and logged summaries match the expected split, IDs, scores and counts.
+
+* `prl224-base-01` generated 1,726,116 tokens over the 500 held-out solutions.
+  The unchanged student scored **0.2562 CCC and 2.0416 NMSE**. Of 62 invalid
+  predictions, 57 hit the length limit. Each of the 500 responses needed a forced close.
+  No response matched the heuristic for references to privileged information.
+* `prl224-untrained-01` generated 1,993,912 tokens on 300 training examples.
+  All required a forced close. 127 hit the length limit. Of 144 valid numeric answers,
+  87 had a complete lesson with at least ten reasoning tokens. Mean reachability was 0.9223
+  on those 87. Only **31** were within one point. The teacher had access to the score,
+  so counting references in its private work would not measure student leakage.
+
+Run ordinary SFT on those 31 and evaluate on the same 500. Keep the paper's rank 64,
+alpha 128 and three epochs at 2e-5. Use batches of eight, including the short last batch.
+For gated imitation choose slope 1 and threshold −5. Both objectives average over
+demonstrations. The CPU check `check_experts.py` passed for separate routed expert adapters,
+including the gradients on a route with no tokens.
+
+### 2026-12-30 05:28 UTC — Teacher startup
+
+The one-step test at [e23bf1b](https://github.com/marin-community/marin-logbooks/commit/e23bf1bb8787e442931386041939bb698af78c94)
+loaded the model but FlashInfer could not find nvcc. Cancelled the stalled coordinator and
+confirmed its worker stopped before submitting [ffa23ee](https://github.com/marin-community/marin-logbooks/commit/ffa23ee9512ace816a1acee3ed9eeeb1fba2e943)
+with Marin's CUDA bootstrap and an isolated environment. The artifact versions are
+`2026.12.30.1` and `2026.12.30.2` respectively. Run the following from the Marin repository
+with an isolated secret directory and the version under test.
+
+```bash
+uv run python -m experiments.post_training.pedagogical_rl.launch --version 2026.12.30.2 \
+  --steps 1 --seed 22401 --thinking-budget 2048 --tracking-gh-issue marin-community/marin-logbooks#224 \
+  --description "Check one Snowball teacher update and merged-weight transfer in Reno" --run
+```
