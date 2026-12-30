@@ -148,3 +148,40 @@ def test_finelog_enrichment_interval_union_and_missing_eval_fallback():
     assert out["checkpoints"]["ckpt_full"]["total_inference_job_gpu_hours"] == 16.0
     # Missing eval job falls back conservatively to full inference server wall span (1800s = 8.0 GB200-hr)
     assert out["checkpoints"]["ckpt_missing_eval"]["total_agent6_gpu_hours"] == 8.0
+
+
+def test_paired_macro_stats_unequal_cluster_sizes_preserves_question_weighting():
+    rng = np.random.default_rng(7)
+    # 15 single-question tasks (diff ~ 0.0) and 15 ten-question tasks (diff ~ +1.0, strong intra-task correlation)
+    items_a: dict[str, dict[str, tuple[float, str]]] = {"d1": {}}
+    items_b: dict[str, dict[str, tuple[float, str]]] = {"d1": {}}
+    qid = 0
+    clusters: list[list[float]] = []
+    for t in range(30):
+        n_q = 1 if t < 15 else 10
+        task_shift = (0.0 if t < 15 else 1.0) + float(rng.normal(0.0, 0.25))
+        diffs_t: list[float] = []
+        for _ in range(n_q):
+            a_val = float(rng.normal(0.0, 1.0))
+            d_val = task_shift + float(rng.normal(0.0, 0.02))
+            items_a["d1"][f"q{qid}"] = (a_val, f"task_{t}")
+            items_b["d1"][f"q{qid}"] = (a_val + d_val, f"task_{t}")
+            diffs_t.append(d_val)
+            qid += 1
+        clusters.append(diffs_t)
+
+    res = paired_macro_stats(items_a, items_b, n_boot=2000, seed=7)
+    # Question-weighted mean is ~ (15*0 + 150*1) / 165 ≈ 0.91 (NOT task-mean 0.50!)
+    assert 0.75 < res["delta"] < 1.05
+    # Verify cluster-robust SE matches whole-task cluster bootstrap of the question-weighted ratio estimator
+    boot_rng = np.random.default_rng(99)
+    boot_means = []
+    for _ in range(4000):
+        picks = boot_rng.integers(0, len(clusters), size=len(clusters))
+        num = sum(sum(clusters[p]) for p in picks)
+        den = sum(len(clusters[p]) for p in picks)
+        boot_means.append(num / den)
+    se_cl_boot = float(np.std(boot_means, ddof=1))
+    # Linearized cluster SE must closely match cluster bootstrap SE AND exceed naive item SE (due to intra-task correlation)
+    assert abs(res["paired_se_clustered"] - se_cl_boot) / se_cl_boot < 0.15
+    assert res["paired_se_clustered"] > 1.5 * res["paired_se"]

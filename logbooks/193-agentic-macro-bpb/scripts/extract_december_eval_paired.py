@@ -44,7 +44,9 @@ AG6_BENCHMARKS = (
 # Canonical model-token prefix in policy-marin-2026-12-10-<token>-<benchmark>-...
 CHECKPOINT_EVAL_TOKENS: dict[str, list[str]] = {
     "snowball-0921-sft": ["sftscale134-base-0921"],
-    "snowball-1005-sft": ["snowball-67b-a2b-packed-1005-eot-262k"],
+    # NOTE: `snowball-1005-sft` (`inputs/1005`, Agent-6 14.65% in december_scores.json) is the unpacked
+    # 2026.10.05 checkpoint, NOT the later `snowball-67b-a2b-packed-1005-eot-262k` archive (22.67%).
+    # Omit it here so Phase 4 never assigns `packed-1005-eot` scores to `snowball-1005-sft`.
     "snowball-v0.1": ["marin-snowball-67b-a2b-v0.1"],
     "snowball-arm-a": ["snowball-67b-a2b-packed-longctx-swap-262k"],
     "snowball-v0.2": ["snowball-arm-a-doom-rlvr-step40"],

@@ -238,13 +238,18 @@ def paired_macro_stats(
             delta_d = float(np.mean(diff))
             var_item_d = float(np.var(diff, ddof=1) / len(diff))
             var_unp_d = float(np.var(va, ddof=1) / len(va) + np.var(vb, ddof=1) / len(vb))
-            # Cluster by pool_task_key (average items per task if >1 item/task)
-            cl_vals: dict[str, list[float]] = defaultdict(list)
+            # Cluster-robust variance for the exact question-weighted domain mean (w_i = 1 / N)
+            # so unequal task sizes (e.g. terminal 640 Qs / 174 tasks) do not alter the estimator.
+            n_q = float(len(common))
+            cl_resid_sum: dict[str, float] = defaultdict(float)
             for q, di in zip(common, diff, strict=True):
-                cl_vals[ma[q][1]].append(float(di))
-            cl_means = np.array([np.mean(vs) for vs in cl_vals.values()], dtype=np.float64)
-            cl_keys = list(cl_vals.keys())
-            var_cl_d = float(np.var(cl_means, ddof=1) / len(cl_means)) if len(cl_means) >= 2 else var_item_d
+                cl_resid_sum[ma[q][1]] += (float(di) - delta_d) / n_q
+            cl_keys = sorted(cl_resid_sum.keys())
+            if len(cl_keys) >= 2:
+                cl_resid = np.array([cl_resid_sum[k] for k in cl_keys], dtype=np.float64)
+                var_cl_d = float(np.sum(cl_resid**2)) * (len(cl_keys) / (len(cl_keys) - 1.0))
+            else:
+                var_cl_d = var_item_d
             idx = rng.integers(0, len(diff), size=(n_boot, len(diff)))
             bd = np.mean(diff[idx], axis=1)
 
@@ -528,18 +533,26 @@ def main() -> None:
             StoragePath("s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json").read_text()
         )
 
-    # Build canonical Ag6 map (preferring exact FineStore-verified Ag6 from dec_eval, falling back to december_scores.json)
+    # Build canonical Ag6 map (preferring exact FineStore-verified Ag6 from dec_eval, EXCEPT
+    # `snowball-1005-sft`, whose archived `phase4_december_eval_paired.json` entry came from the
+    # later `packed-1005-eot` checkpoint rather than the scored `inputs/1005` 14.65% checkpoint).
     ag6_pct: dict[str, float] = {}
     for c in dec["checkpoints"]:
         if c.get("agent_6_mean") is not None:
             ag6_pct[c["id"]] = float(c["agent_6_mean"])
+        elif (c.get("scores") or {}).get("agent_6_mean") is not None:
+            ag6_pct[c["id"]] = float(c["scores"]["agent_6_mean"])
     for cid, crec in dec_eval["checkpoints"].items():
+        if cid == "snowball-1005-sft":
+            continue
         if crec.get("agent_6_mean_pct") is not None:
             ag6_pct[cid] = float(crec["agent_6_mean_pct"])
 
     ag6_paired_lookup: dict[tuple[str, str], dict[str, Any]] = {}
     for gname, rows in dec_eval["paired_agent6"].items():
         for r in rows:
+            if "snowball-1005-sft" in (r["a"], r["b"]):
+                continue
             ag6_paired_lookup[(r["a"], r["b"])] = r
 
     # Load all available v2 score docs across rno2a and us-east-08a
@@ -891,15 +904,26 @@ def main() -> None:
             macro_scores = {cid: macro_score_from_items(im) for cid, im in c_items.items()}
             avail_all = [c for c in b_docs if c != "snowball-v0.2-repeat" and c in ag6_pct]
             avail_mc = [c for c in avail_all if not c.startswith("snowball")]
+            avail_mc_existing = [c for c in avail_mc if not c.startswith("big-mochi-rl")]
             avail_sb = [c for c in avail_all if c.startswith("snowball")]
-            sl_all = fit_slope_per_pp(avail_all, macro_scores, ag6_pct)
-            sl_mc = fit_slope_per_pp(avail_mc, macro_scores, ag6_pct)
-            sl_sb = fit_slope_per_pp(avail_sb, macro_scores, ag6_pct)
+            sl_all = {**fit_slope_per_pp(avail_all, macro_scores, ag6_pct), "fit_ids": sorted(avail_all)}
+            sl_mc = {**fit_slope_per_pp(avail_mc, macro_scores, ag6_pct), "fit_ids": sorted(avail_mc)}
+            sl_mc_existing = {
+                **fit_slope_per_pp(avail_mc_existing, macro_scores, ag6_pct),
+                "fit_ids": sorted(avail_mc_existing),
+            }
+            sl_sb = {**fit_slope_per_pp(avail_sb, macro_scores, ag6_pct), "fit_ids": sorted(avail_sb)}
 
             grp_out = {}
             for gname, pairs in pair_groups.items():
                 fam = "snowball" if gname.startswith("snowball") else "mochi"
-                use_sl = sl_sb["slope_per_pp"] if fam == "snowball" else sl_mc["slope_per_pp"]
+                if fam == "snowball":
+                    use_sl = sl_sb["slope_per_pp"]
+                elif gname == "mochi_heldout_multistep_adjacent" and sl_mc_existing["slope_per_pp"] is not None:
+                    # Calibrate held-out big-mochi-rl strictly on existing Mochi checkpoints (excluding big-mochi-rl)
+                    use_sl = sl_mc_existing["slope_per_pp"]
+                else:
+                    use_sl = sl_mc["slope_per_pp"]
                 if use_sl is None or abs(use_sl) < 1e-9:
                     use_sl = sl_all["slope_per_pp"]
                 use_gh = pair_gh_tot_by_fam.get(fam)
@@ -914,6 +938,7 @@ def main() -> None:
                 "scores_by_checkpoint": {k: round(v, 5) for k, v in sorted(macro_scores.items())},
                 "slope_all": sl_all,
                 "slope_mochi": sl_mc,
+                "slope_mochi_existing4": sl_mc_existing,
                 "slope_snowball": sl_sb,
                 "groups": grp_out,
             }

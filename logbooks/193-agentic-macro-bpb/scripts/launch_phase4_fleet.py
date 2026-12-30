@@ -13,10 +13,6 @@ import sys
 
 import yaml
 
-WATCHDOG_REG = Path("/Users/benfeuer/Documents/experiments/active/job-watchdog/registry.yaml")
-WATCHDOG_LOCK = Path("/Users/benfeuer/Documents/experiments/active/job-watchdog/registry.lock")
-OWNER_SESSION = "agy-b43584365eae"
-
 CLUSTER_BUCKETS = {
     "cw-rno2a": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb",
     "cw-us-east-08a": "s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb",
@@ -41,14 +37,15 @@ PHASE4_JOBS: list[tuple[str, str, str, bool]] = [
 ]
 
 
-def register_watchdog_entries(new_entries: list[dict]) -> None:
-    if not WATCHDOG_REG.exists():
-        print(f"WARN: watchdog registry not found at {WATCHDOG_REG}", file=sys.stderr)
+def register_watchdog_entries(new_entries: list[dict], registry_path: Path) -> None:
+    if not registry_path.exists():
+        print(f"WARN: watchdog registry not found at {registry_path}", file=sys.stderr)
         return
-    with open(WATCHDOG_LOCK, "a+") as lockf:
+    lock_path = registry_path.with_suffix(".lock")
+    with open(lock_path, "a+") as lockf:
         fcntl.flock(lockf.fileno(), fcntl.LOCK_EX)
         try:
-            data = yaml.safe_load(WATCHDOG_REG.read_text()) or {}
+            data = yaml.safe_load(registry_path.read_text()) or {}
             entries = data.setdefault("entries", [])
             existing_ids = {e.get("id") for e in entries if isinstance(e, dict)}
             added = 0
@@ -58,8 +55,8 @@ def register_watchdog_entries(new_entries: list[dict]) -> None:
                     existing_ids.add(e["id"])
                     added += 1
             if added:
-                WATCHDOG_REG.write_text(yaml.safe_dump(data, sort_keys=False))
-                print(f"Registered {added} new entries in {WATCHDOG_REG}")
+                registry_path.write_text(yaml.safe_dump(data, sort_keys=False))
+                print(f"Registered {added} new entries in {registry_path}")
         finally:
             fcntl.flock(lockf.fileno(), fcntl.LOCK_UN)
 
@@ -70,6 +67,8 @@ def main() -> None:
     parser.add_argument("--banks", nargs="+", default=["bigbank", "onpolicy_choice", "onpolicy_group"])
     parser.add_argument("--suffix", default="")
     parser.add_argument("--concurrency", type=int, default=16)
+    parser.add_argument("--owner-session", default=None, help="Optional local watchdog owner identifier")
+    parser.add_argument("--watchdog-registry", type=Path, default=None, help="Optional local watchdog registry YAML path")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -141,19 +140,20 @@ def main() -> None:
         if not args.dry_run:
             res = subprocess.run(cmd, check=True, capture_output=True, text=True)
             print("    submitted:", res.stdout.strip().splitlines()[-1] if res.stdout.strip() else "ok")
-            wd_entries.append(
-                {
-                    "id": job_name,
-                    "owner": OWNER_SESSION,
-                    "description": f"#193 Phase 4 GPU scoring: {model_name} ({cluster})",
-                    "stall_threshold_minutes": 90,
-                    "iris": {"cluster": "marin", "job": f"/benfeuer/{job_name}"},
-                    "probe": {"type": "iris_task_states", "cluster": "marin", "job": f"/benfeuer/{job_name}"},
-                }
-            )
+            if args.owner_session and args.watchdog_registry:
+                wd_entries.append(
+                    {
+                        "id": job_name,
+                        "owner": args.owner_session,
+                        "description": f"#193 Phase 4 GPU scoring: {model_name} ({cluster})",
+                        "stall_threshold_minutes": 90,
+                        "iris": {"cluster": "marin", "job": f"/benfeuer/{job_name}"},
+                        "probe": {"type": "iris_task_states", "cluster": "marin", "job": f"/benfeuer/{job_name}"},
+                    }
+                )
 
-    if wd_entries and not args.dry_run:
-        register_watchdog_entries(wd_entries)
+    if wd_entries and not args.dry_run and args.watchdog_registry:
+        register_watchdog_entries(wd_entries, args.watchdog_registry)
 
 
 if __name__ == "__main__":

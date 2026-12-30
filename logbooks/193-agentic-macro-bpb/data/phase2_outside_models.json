@@ -354,11 +354,11 @@
         "december_baseline",
         "hublot_155_teacher"
       ],
-      "yaml_path": "logbooks/193-agentic-macro-bpb/configs/models/Inkling-2-Small-H100.yaml",
+      "yaml_path": "experiments/evaluation/serve/models/thinkingmachines/Inkling-2-Small.yaml",
       "vllm_release_path": null,
       "weights": "thinkingmachines/Inkling-2-Small",
       "revision": "885d78bfca61a7e9a498e33cfa7ad35850533b8c",
-      "cluster": "cw-us-east-02a",
+      "cluster": "cw-us-east-08a",
       "priority": "interactive",
       "resource_hint": {
         "gpu": {
@@ -412,7 +412,7 @@
         }
       },
       "is_reference_policy": false,
-      "notes": null
+      "notes": "Scored on 4x GB200 (cw-us-east-08a, TP=4, max_model_len=262144, NVFP4) in both Phase 2 and Phase 3 using native GB200 YAML; configs/models/Inkling-2-Small-H100.yaml was an unused H100 fallback."
     },
     {
       "id": "k2-horizon-375b-a23b",
