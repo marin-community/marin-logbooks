@@ -20,6 +20,7 @@ from safetensors.torch import save_file
 from transformers import AutoTokenizer
 from vllm import LLM, SamplingParams
 
+from experiments.post_training.pedagogical_rl import reactions
 from experiments.post_training.pedagogical_rl.adapters import merged_projections
 from experiments.post_training.pedagogical_rl.contest import MAX_TOKENS, TRAIN_REVISION, Problem, unsolved
 from experiments.post_training.pedagogical_rl.objective import (
@@ -77,7 +78,7 @@ def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: in
         requests = [{"prompt_token_ids": ids} for ids in tokens]
         return [r.outputs[0] for r in engine.generate(requests, params, use_tqdm=False)]
 
-    limit = MAX_TOKENS if config.screen else MAX_NEW
+    limit = reactions.LIMIT if config.data_revision == reactions.REVISION else MAX_TOKENS if config.screen else MAX_NEW
     start = tokenizer.convert_tokens_to_ids(THINK)
     end = tokenizer.convert_tokens_to_ids(END_THINK)
     first = sample(prefixes, [config.thinking_budget] * len(prefixes), 0)
@@ -100,15 +101,33 @@ def generate(engine, tokenizer, prefixes: list[list[int]], config: Run, seed: in
     return rows
 
 
-def score(model, tokenizer, example: Example | Problem, row: Rollout, direct: bool) -> None:
+def score(model, tokenizer, example: Example | Problem | reactions.Reaction, row: Rollout, direct: bool) -> None:
     text = tokenizer.decode(row.actions, skip_special_tokens=False, clean_up_tokenization_spaces=False)
     if direct:
         row.reachability = 1.0
-        if isinstance(example, Problem):
+        if isinstance(example, (Problem, reactions.Reaction)):
             row.accuracy = float(example.correct(text, row.finish))
         else:
             estimate = prediction(text, row.finish)
             row.accuracy = 0.0 if estimate is None else 1 - abs(estimate - example.score) / 10
+        return
+    if isinstance(example, reactions.Reaction):
+        product_demo = example.lesson(text, row.finish)
+        if product_demo is None or not example.correct(product_demo.target(), row.finish):
+            return
+        reasoning = tokenizer.encode(product_demo.reasoning, add_special_tokens=False)
+        if len(reasoning) < WINDOW:
+            return
+        start = tokenizer.encode(THINK, add_special_tokens=False)
+        prefix = prompt(tokenizer, example.student()) + start
+        privileged = prompt(tokenizer, example.privileged()) + start
+        jump = jump_score(model, prefix, reasoning, 1.0, reactions.first_occurrences(reasoning))
+        leak = reachability(
+            completion_logprobs(model, prefix, reasoning).tolist(),
+            completion_logprobs(model, privileged, reasoning).tolist(),
+        )
+        row.accuracy = 1.0
+        row.reachability = (jump * leak**5) ** (1 / 6)
         return
     if isinstance(example, Problem):
         math_demo = example.lesson(text, row.finish)
@@ -144,9 +163,14 @@ def sync(engine, model, directory: Path) -> None:
 
 def run(config: Run, directory: Path) -> None:
     configure_coreweave_s3()
-    if config.data_revision != (TRAIN_REVISION if config.screen else DATA_REVISION):
+    if config.data_revision == reactions.REVISION:
+        train = reactions.splits()[0]
+    elif config.screen and config.data_revision == TRAIN_REVISION:
+        train = unsolved(config.screen)
+    elif config.data_revision == DATA_REVISION:
+        train = dataset()[0]
+    else:
         raise ValueError("Unexpected data revision")
-    train = unsolved(config.screen) if config.screen else dataset()[0]
     randomizer = random.Random(config.seed)
     torch.manual_seed(config.seed)
     fs, output = fsspec.core.url_to_fs(config.output)
@@ -170,7 +194,7 @@ def run(config: Run, directory: Path) -> None:
         seed=config.seed,
     )
     devices = list(range(config.generator_devices, config.generator_devices + config.learner_devices))
-    model = load_policy(path, devices, config.rank)
+    model = load_policy(path, devices, config.rank, config.dropout)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=config.learning_rate)
     direct = config.method == "direct"

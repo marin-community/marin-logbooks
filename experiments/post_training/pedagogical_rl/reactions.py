@@ -10,8 +10,6 @@ from functools import lru_cache
 
 import pyarrow.parquet as pq
 import requests
-from rdkit import Chem, rdBase
-from rdkit.Chem.Scaffolds.MurckoScaffold import MurckoScaffoldSmiles
 
 from experiments.post_training.pedagogical_rl.regression import END_THINK, EOT, THINK, visible
 
@@ -25,6 +23,8 @@ BUDGET = 2048
 @lru_cache(maxsize=100000)
 def canonical(smiles: str) -> str | None:
     """Use a single isomeric canonicalization rule for targets and predictions."""
+    from rdkit import Chem, rdBase  # noqa: PLC0415 - RDKit is only installed for reaction prediction.
+
     if not smiles or len(smiles) > 1024 or any(ch.isspace() for ch in smiles):
         return None
     with rdBase.BlockLogs():
@@ -89,6 +89,8 @@ voice without mentioning the reference, teacher or hint. Follow it with the answ
 
 def splits() -> tuple[list[Reaction], list[Reaction], list[Reaction]]:
     """Sample distinct products, sets of inputs and nonempty product scaffolds without replacement."""
+    from rdkit.Chem.Scaffolds.MurckoScaffold import MurckoScaffoldSmiles  # noqa: PLC0415 - optional dependency
+
     response = requests.get(SOURCE, timeout=120)
     response.raise_for_status()
     rows = pq.read_table(
@@ -121,3 +123,15 @@ def splits() -> tuple[list[Reaction], list[Reaction], list[Reaction]]:
             break
     assert len({r.id for r in retained}) == 1200 and len({r.product for r in retained}) == 1200
     return retained[:500], retained[500:700], retained[700:]
+
+
+def first_occurrences(tokens: list[int]) -> list[int]:
+    """Keep each final token whose four-token context including itself is new."""
+    seen = set()
+    keep = []
+    for i in range(len(tokens)):
+        key = tuple(tokens[max(0, i - 3) : i + 1])
+        if key not in seen:
+            keep.append(i)
+            seen.add(key)
+    return keep

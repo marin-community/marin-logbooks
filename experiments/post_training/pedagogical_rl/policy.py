@@ -41,7 +41,7 @@ class UnpaddedAttention(GrugMoeAttention):
         return output.unsqueeze(0), value
 
 
-def load_policy(path: Path, devices: list[int], rank: int) -> GrugMoeForCausalLM:
+def load_policy(path: Path, devices: list[int], rank: int, dropout: float = 0.0) -> GrugMoeForCausalLM:
     """Shard complete decoder layers over the learner GPUs. Frozen router offsets stay in fp32."""
     config = GrugMoeConfig.from_pretrained(path)
     with torch.device("meta"):
@@ -69,7 +69,7 @@ def load_policy(path: Path, devices: list[int], rank: int) -> GrugMoeForCausalLM
         no_split_module_classes=["GrugMoeDecoderLayer"],
     )
     enable_grug_grouped_mm(model)
-    add_adapters(model, rank)
+    add_adapters(model, rank, dropout)
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.train()
     return model

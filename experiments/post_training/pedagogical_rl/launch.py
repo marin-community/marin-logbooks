@@ -4,7 +4,7 @@
 
 import os
 import subprocess
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -22,6 +22,7 @@ from marin.rl.skyrl import IrisSkyRLExecution
 from rigging.timing import Duration
 
 from experiments.post_training.pedagogical_rl.contest import TRAIN_REVISION
+from experiments.post_training.pedagogical_rl.reactions import REVISION as ORD_REVISION
 from experiments.post_training.pedagogical_rl.recipe import Run
 from experiments.post_training.pedagogical_rl.regression import DATA_REVISION
 from experiments.post_training.pedagogical_rl.snowball import MODEL, MODEL_REVISION
@@ -58,10 +59,10 @@ def run_teacher(config: Run) -> None:
     with TemporaryDirectory() as directory:
         path = Path(directory) / "recipe.yaml"
         path.write_text(document)
-        run_skyrl(Path(directory), "train", str(path))
+        run_skyrl(Path(directory), "train", str(path), products=config.data_revision == ORD_REVISION)
 
 
-def run_skyrl(directory: Path, module: str, *args: str) -> None:
+def run_skyrl(directory: Path, module: str, *args: str, products: bool = False) -> None:
     """Run a GPU stage with nvcc available and preserve the coordinator environment."""
     subprocess.run(
         [
@@ -72,6 +73,7 @@ def run_skyrl(directory: Path, module: str, *args: str) -> None:
             "--frozen",
             "--extra",
             "vllm",
+            *(["--with", "rdkit==2025.9.6"] if products else []),
             "python",
             "-c",
             _CUDA_NVCC_BOOTSTRAP + _CUDA_EXEC,
@@ -88,12 +90,15 @@ def run_skyrl(directory: Path, module: str, *args: str) -> None:
 @click.command()
 @click.option("--seed", required=True, type=int)
 @click.option("--screen", type=str, help="Completed MATH training screen for hard math.")
+@click.option("--products", is_flag=True, help="Predict ORD products with the mixed reachability reward.")
 @click.option("--method", type=click.Choice(["teacher", "direct"]), default="teacher")
-@click.option("--steps", required=True, type=click.IntRange(1, 75))
+@click.option("--steps", required=True, type=click.IntRange(1, 110))
 @click.option("--thinking-budget", required=True, type=click.IntRange(1, 12288))
 @rl_build_options
-def main(seed: int, steps: int, thinking_budget: int, method: str, screen: str | None) -> ArtifactStep:
+def main(seed: int, steps: int, thinking_budget: int, method: str, screen: str | None, products: bool) -> ArtifactStep:
     """Build the model and teacher artifacts. Use one step for a training smoke."""
+    if products and (screen or thinking_budget >= 8192):
+        raise click.UsageError("Products require their own dataset and a thinking budget under 8192")
     model = ArtifactStep.adopt(
         "models/snowball-datakit-sft-" + MODEL_REVISION,
         "2026.09.21",
@@ -102,7 +107,7 @@ def main(seed: int, steps: int, thinking_budget: int, method: str, screen: str |
     )
 
     def build(ctx: StepContext) -> Run:
-        return Run(
+        recipe = Run(
             ctx.output_path,
             ctx.artifact_path(model),
             MODEL_REVISION,
@@ -114,7 +119,11 @@ def main(seed: int, steps: int, thinking_budget: int, method: str, screen: str |
             screen,
         )
 
-    task = "math-" if screen else ""
+        if products:
+            return replace(recipe, data_revision=ORD_REVISION, prompts=8, samples=4, learning_rate=5e-5, dropout=0.05)
+        return recipe
+
+    task = "products-" if products else "math-" if screen else ""
     name = f"experiments/prl224/{task}{method}-{seed}-{steps}"
     return ArtifactStep(
         name=name,

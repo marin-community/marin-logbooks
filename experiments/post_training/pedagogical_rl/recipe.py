@@ -19,6 +19,7 @@ class Run:
     prompts: int = 2
     samples: int = 6
     rank: int = 16
+    dropout: float = 0.0
     learning_rate: float = 2e-4
     temperature: float = 0.9
     top_p: float = 0.95

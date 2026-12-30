@@ -37,14 +37,19 @@ def completion_states(model: nn.Module, prompt: list[int], response: list[int]) 
 
 
 @torch.no_grad()
-def jump_score(model: nn.Module, prompt: list[int], response: list[int], beta: float) -> float:
+def jump_score(
+    model: nn.Module, prompt: list[int], response: list[int], beta: float, positions: list[int] | None = None
+) -> float:
     """Equation 1 with lambda=1. The softmax normalizer cancels in the log probability gap."""
     hidden, labels = completion_states(model, prompt, response)
     gaps = []
     for h, y in zip(hidden.split(VOCAB_CHUNK), labels.split(VOCAB_CHUNK), strict=True):
         logits = model.lm_head(h)
         gaps.append(logits.amax(dim=-1).float() - logits.gather(1, y[:, None]).squeeze(1).float())
-    log_mean = torch.logsumexp(beta * torch.cat(gaps), dim=0).item() - math.log(len(response))
+    values = torch.cat(gaps)
+    if positions is not None:
+        values = values[positions]
+    log_mean = torch.logsumexp(beta * values, dim=0).item() - math.log(len(values))
     return math.exp(-max(0.0, log_mean) / beta)
 
 

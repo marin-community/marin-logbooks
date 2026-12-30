@@ -10,10 +10,10 @@ from torch import nn
 PROJECTIONS = r"model\.layers\.\d+\.(self_attn\.(q|k|v|o)_proj|shared_expert\.(gate|up|down)_proj)"
 
 
-def add_adapters(model: nn.Module, rank: int) -> None:
+def add_adapters(model: nn.Module, rank: int, dropout: float = 0.0) -> None:
     """Keep the original forward path for the frozen student used to compute reachability."""
     model.requires_grad_(False)
-    config = LoraConfig(r=rank, lora_alpha=2 * rank, target_modules=PROJECTIONS, bias="none")
+    config = LoraConfig(r=rank, lora_alpha=2 * rank, lora_dropout=dropout, target_modules=PROJECTIONS, bias="none")
     inject_adapter_in_model(config, model)
     for param in model.parameters():
         if param.requires_grad:
