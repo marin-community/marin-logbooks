@@ -1,0 +1,392 @@
+{
+  "elapsed_sec": 8.34,
+  "n_audited": 1,
+  "n_in_progress": 1,
+  "n_pending": 0,
+  "in_progress": {
+    "genomeqa": {
+      "status": "in_progress",
+      "n_scored": 3591,
+      "n_attempted": 3591,
+      "n_expected": 4693,
+      "coverage": 0.7652
+    }
+  },
+  "pending": [],
+  "families": {
+    "swebench-science": {
+      "category": "agent",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-swebench-science",
+      "edit_status": "in_progress",
+      "edit_coverage": "109/113",
+      "n_expected": 118,
+      "primary_metric": "reward",
+      "edit_recorded_score": 0.13761,
+      "vs_bf16": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-swebench-science-a4368cccd18c0a3bbe75e345e8024913-261fe732011b-a1",
+        "base_coverage": "118/118",
+        "base_recorded_score": 0.17797,
+        "edit_recorded_score": 0.13761,
+        "n_paired": 109,
+        "n_clusters": 109,
+        "paired_boot": {
+          "base": 0.17431,
+          "edit": 0.13761,
+          "delta": -0.0367,
+          "ci_lo": -0.11009,
+          "ci_hi": 0.0367
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 9,
+          "both_fail": 84,
+          "wins": 6,
+          "losses": 10,
+          "net": -4,
+          "mcnemar_p": 0.4545
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.00917,
+          "base_jais_4copy": 0.0,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.02752,
+          "edit_length_stop": 0.00917,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.78899,
+          "edit_turn_timeout": 0.82569,
+          "base_stop_reasons": {
+            "total_turn_timeout": 86,
+            "stop": 21,
+            "length": 2
+          },
+          "edit_stop_reasons": {
+            "total_turn_timeout": 90,
+            "stop": 18,
+            "length": 1
+          }
+        },
+        "tokens": {
+          "base_total": 6872552,
+          "edit_total": 6027339,
+          "delta_pct": -12.3
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_turn_timeout": 10
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_002.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 43664,
+            "edit_tok": 3448,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_009.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 57027,
+            "edit_tok": 3890,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_013.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 20355,
+            "edit_tok": 4324,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_015.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 61641,
+            "edit_tok": 4129,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_016.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 71919,
+            "edit_tok": 3425,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_028.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 33724,
+            "edit_tok": 67192,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_049.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 67233,
+            "edit_tok": 48912,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_058.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 73537,
+            "edit_tok": 71060,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_078.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 80118,
+            "edit_tok": 74566,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_098.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 88522,
+            "edit_tok": 74413,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "exact",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-swebench-science-1b94c6ef5ed1d2542a16fabef586f614-0b1608ff3a59-a1",
+        "base_coverage": "118/118",
+        "base_recorded_score": 0.21186,
+        "edit_recorded_score": 0.13761,
+        "n_paired": 109,
+        "n_clusters": 109,
+        "paired_boot": {
+          "base": 0.21101,
+          "edit": 0.13761,
+          "delta": -0.07339,
+          "ci_lo": -0.13761,
+          "ci_hi": -0.00917
+        },
+        "is_regression": true,
+        "paired_flips": {
+          "both_pass": 12,
+          "both_fail": 83,
+          "wins": 3,
+          "losses": 11,
+          "net": -8,
+          "mcnemar_p": 0.05737
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.0,
+          "edit_cheap_115": 0.00917,
+          "base_jais_4copy": 0.00917,
+          "edit_jais_4copy": 0.0,
+          "base_length_stop": 0.43119,
+          "edit_length_stop": 0.00917,
+          "base_tool_timeout": 0.19266,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.82569,
+          "base_stop_reasons": {
+            "stop": 75,
+            "total_tool_time": 21,
+            "length": 13
+          },
+          "edit_stop_reasons": {
+            "total_turn_timeout": 90,
+            "stop": 18,
+            "length": 1
+          }
+        },
+        "tokens": {
+          "base_total": 12744853,
+          "edit_total": 6027339,
+          "delta_pct": -52.71
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 0
+        },
+        "loss_categories": {
+          "edited_turn_timeout": 9,
+          "edited_clean_wrong_answer": 1,
+          "edited_early_stop_or_short": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_012.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 99500,
+            "edit_tok": 4096,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_013.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 42262,
+            "edit_tok": 4324,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_015.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 132966,
+            "edit_tok": 4129,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_016.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 149622,
+            "edit_tok": 3425,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_017.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 146694,
+            "edit_tok": 54404,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_028.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 71301,
+            "edit_tok": 67192,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_029.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 44690,
+            "edit_tok": 4335,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_058.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 87852,
+            "edit_tok": 71060,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_091.tar.gz:0|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 49502,
+            "edit_tok": 63249,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_093.tar.gz:0|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 92659,
+            "edit_tok": 38147,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "18ba6f49d197a8e0777b010ddac0c798624cb9831ee89103a29d50ec2c5a0eba|tasks/task_098.tar.gz:0|0",
+            "cat": "edited_turn_timeout",
+            "near_miss": null,
+            "base_tok": 123197,
+            "edit_tok": 74413,
+            "edit_stop": "total_turn_timeout",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          }
+        ]
+      }
+    }
+  }
+}

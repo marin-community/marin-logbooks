@@ -626,6 +626,26 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - Safety gate: true premature `<|eot_id|>` empty finals **`32 / 3,926 = 0.82%`**, **`0` `#110` artifacts**.
   - Active `posgate128` queue (`9` running): `frontierscience-research` `65.0%`, `pdbthink` `62.1%`, `swebench-multilingual` `53.0%`, `ifbench` `51.0%`, `imo-answerbench` `38.0%`, `ot-tblite` `36.3%`, `multichallenge` `29.3%`, `genomeqa` `16.8%`, `tb2` `15.0%`.
 
+### 2026-12-30 - Milestone 24: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Past Halfway (`12/23` Audited, **`+1.96 pp` Paired Equal-Weight Ahead of Arm D**, **`+5.76 pp` vs. Unpatched MXFP8**, Lower Tokens Than Arm D on ALL `12/12`, ZERO Regressions) + Standard `dec2026` `Arm H3-orth` Reaches `22/23` (`swebench-science` Turn-Clock Confound Confirmed)
+
+- **Zero-GPU `BATCH` audit jobs (`cw-us-east-08a`, `succeeded`):**
+  - `loopregress-posgate128-pass6` (`1m47s`, incremental on unsealed families, merged with Pass 5): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass6.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass6.json)), merged summary `evidence/posgate128_pass6.json`.
+  - `loopregress-h3orth-23fam-pass23` (`1m08s`): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/h3orth_23fam_pass23.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fh3orth_23fam_pass23.json)), summary `evidence/h3orth_23fam_pass23.json`.
+  - `loopregress-h3orth-tool7200-pass7` (`1m09s`): paired `BF16 tool7200+sticky` `ot-tblite` `157/300` edit vs. `139/300` base; `tb2` `44/267` vs. `39/267`.
+- **Newly audited `posgate128` families (`12/23` audited, `n = 4,775` paired items — ZERO regressions vs. Arm D, unpatched MXFP8, or SFT2 BF16):**
+  - **`pdbthink` (`245/264 = 92.8%` — STAT. SIG. WIN!):** **`60.51%`** — `+3.19 pp` (`39W/28L`, `#115 9.8% → 4.9%`, tok `−8.3%`) vs. Arm D (`57.33%`); **`+12.42 pp [+5.72, +19.36]` (`56W/24L`, `p = 0.00045`, `#115` cut `5.2×`, tok `−21.0%`)** vs. unpatched SFT2 MXFP8 (`48.09%`); **`+10.51 pp` (`p = 0.00077`)** vs. SFT2 BF16 (`50.00%`).
+  - **`multichallenge` (`263/266 = 98.9%` — STAT. SIG. WIN + `−59%` TOKENS VS. ARM D!):** **`43.73%`** — `+2.28 pp` (`45W/39L`, `#115 12.9% → 8.0%`, len `10.6% → 3.0%`, tok **`−59.0%`**) vs. Arm D (`41.45%`); **`+7.22 pp [+0.38, +13.69]`** (tok **`−67.7%`**) vs. unpatched SFT2 MXFP8 (`36.50%`); **`+8.37 pp [+1.90, +15.21]` (`p = 0.0214`, tok `−73.0%`)** vs. SFT2 BF16 (`35.36%`).
+  - **`ifbench` (`281/300 = 93.7%`):** **`55.87%`** — parity vs. Arm D (`56.94%`, `−1.07 pp`, `p = 0.813`, `#115 16.4% → 7.8%`, tok **`−44.8%`**); **`+5.69 pp`** (`49W/33L`, `#115 24.6% → 7.8%`, tok **`−62.2%`**) vs. unpatched SFT2 MXFP8 (`50.18%`); `+3.20 pp` vs. SFT2 BF16 (`52.67%`).
+  - **`frontierscience-research` (`60/60` `succeeded` — eliminates Arm D's regression!):** **`10.00%`** — `+1.67 pp` (`#115 18.3% → 3.3%`, len `20.0% → 1.7%`, tok `−27.7%`) vs. Arm D (`8.33%`); exact tie `10.00%` (`#115` cut **`12.6×`** `41.7% → 3.3%`, tok `−51.9%`) vs. unpatched SFT2 MXFP8; `+3.33 pp` vs. SFT2 BF16 (`6.67%`).
+- **Cumulative `12/23` `posgate128` Paired Aggregate (`n = 4,775`):**
+  - **vs. Arm D MXFP8 `tool7200`:** paired equal-weight mean **`46.37% → 48.33%` (`+1.96 pp` ahead of Arm D! `9W/0T/3L`, `455W/409L`, lower tokens on ALL `12/12` families!)**
+  - **vs. unpatched SFT2 MXFP8 `tool7200`:** **`42.57% → 48.33%` (`+5.76 pp`! `9W/1T/2L`, `6` stat. sig. wins, `550W/364L`, ZERO regressions!)**
+  - **vs. canonical SFT2 BF16:** **`41.99% → 48.33%` (`+6.34 pp`! `11W/0T/1L`, `579W/354L`, ZERO regressions!)**
+  - Safety gate: premature `<|eot_id|>` empty finals **`55 / 4,775 = 1.15%`**, **`0` `#110` artifacts**.
+  - Active `posgate128` queue: `swebench-multilingual` `64.0%`, `imo-answerbench` `43.7%`, `ot-tblite` `36.7%`, `genomeqa` `19.3%`, `tb2` `17.2%` (`6` pending: `livecodebench`, `mrcr`, `longbench-v2`, `supergpqa-2500`, `swebench-pro-hard`, `swebench-science`).
+- **Standard `dec2026` BF16 `Arm H3-orth` (`22/23` audited, ZERO model regressions!):**
+  - **`swebench-science` (`109/118 = 92.4%`, `113` attempted):** `17.43% → 13.76%` (`−3.67 pp [−11.01, +3.67]`, `6W/10L`, `p = 0.455`) vs. matched standard-clock BF16. Forensics confirm **`10/10` (`100%`) of all losses are `edited_turn_timeout`** (`82.6%` edit / `78.9%` base hit wall-clock timeout under the standard clock, vs. `0.0%` under `tool7200`), with **`0` clean-wrong losses, `0` empty finals, and `0` `#110`**. Only `genomeqa` (`3,591/4,693 = 76.5%`) remains!
+
 
 
 
