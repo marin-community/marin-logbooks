@@ -198,3 +198,7 @@ uv run python -m experiments.post_training.office.validate --sources "$LOCAL_FIN
 ```
 
 The separate reader uses the same GLM model. The scripted reference has structured intent and resolves records through visible observations. Neither establishes a transfer score.
+
+## 2026-12-30 04:24 UTC · Check individual effects
+
+Before freezing the release, recompute the desired state on the original fixture with each planned operation omitted in turn. Reject an operation if dropping it preserves the same final state and satisfies all prerequisites. All candidate operation sets passed this structural check. This extra check uses the declared effects. Keep it separate from the seven engine rollouts, which use actual public tool calls. Use the validation command above on the latest revision.

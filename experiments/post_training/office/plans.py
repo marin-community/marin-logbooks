@@ -155,17 +155,20 @@ def required(record: Record, case: Case, state: Office, field: str, value: str |
     return lookup(field, state, case, record) == target
 
 
-def outcome(plan: Plan, state: Office, key: str) -> tuple[Office, list[dict]]:
+class MissingPrerequisite(ValueError):
+    pass
+
+
+def outcome(plan: Plan, state: Office, key: str) -> Office:
     """Resolve final facts directly from the order and linked records, without running tools."""
     expected = state.model_copy(deep=True)
     case = expected.cases[key]
-    steps = []
     for name in plan.steps:
         app, op = OPERATIONS[name]
         rid = case.links[app]
         record = expected.records[rid]
         if not all(required(record, case, expected, k, v) for k, v in op.requires.items()):
-            raise ValueError(f"Unsatisfied prerequisites for {name}")
+            raise MissingPrerequisite(f"Unsatisfied prerequisites for {name}")
         params = {k: lookup(v.field, expected, case, record) for k, v in op.inputs.items()}
         changes: Record = {}
         for k, v in op.changes.items():
@@ -182,8 +185,7 @@ def outcome(plan: Plan, state: Office, key: str) -> tuple[Office, list[dict]]:
         if not any(record.get(k) != v for k, v in changes.items()):
             raise ValueError(f"Redundant operation {name}")
         record.update(changes)
-        steps.append({"name": name, "arguments": {"record_id": rid, **params}})
-    return expected, steps
+    return expected
 
 
 def candidates() -> Iterator[Plan]:

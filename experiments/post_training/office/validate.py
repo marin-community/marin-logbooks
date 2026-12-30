@@ -8,6 +8,7 @@ import asyncio
 import json
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from hashlib import sha256
 from itertools import batched
 from pathlib import Path
@@ -24,13 +25,21 @@ from taskcompendium.models import TaskSpec
 from experiments.post_training.festival.corpus import Split, engine, rollout, state_task
 
 from .language import MODEL, REVISION, brief, verdict
-from .plans import UNSEEN, VERSION, Plan, outcome, plans
+from .plans import UNSEEN, VERSION, MissingPrerequisite, Plan, outcome, plans
 from .policy import Control, Policy
 
 
 def task_for(plan: Plan, message: str) -> TaskSpec:
     initial, key = plan.fixture()
-    goal, _ = outcome(plan, initial, key)
+    goal = outcome(plan, initial, key)
+    for i, step in enumerate(plan.steps):
+        reduced = replace(plan, steps=plan.steps[:i] + plan.steps[i + 1 :])
+        try:
+            alternative = outcome(reduced, initial, key)
+        except MissingPrerequisite:
+            continue
+        if alternative.canonical() == goal.canonical():
+            raise ValueError(f"Unnecessary operation {step} for {plan.key}")
     labels = {"split": plan.split.value, "family": plan.family, "suite": plan.suite, "apps": ",".join(sorted(plan.apps))}
     return state_task(
         plan.key,
@@ -129,6 +138,7 @@ def validate(rows: list[tuple[Plan, dict]], dest: Path, workers: int):
         revision=REVISION,
         counts={k: len(v) for k, v in splits.items()},
         workflows=len(rows),
+        omissions=sum(len(p.steps) for p, _ in rows),
         signatures=len({tuple(sorted(p.steps)) for p, _ in rows}),
         distinct_effects=len({effects(p) for p, _ in rows}),
         cross_application=sum(len(p.apps) > 1 for p, _ in rows),
