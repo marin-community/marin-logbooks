@@ -195,6 +195,14 @@ def desk_catalog(path: Path, digest: str = DESK_DIGEST) -> dict[str, TaskSpec]:
     return {task.id: task for task in tasks}
 
 
+def desk_results(path: Path, tasks: dict[str, TaskSpec], digest: str) -> dict[str, dict]:
+    artifact = json.loads(path.read_text())
+    results = artifact["results"]
+    if artifact["archive"] != digest or set(results) != set(tasks):
+        raise ValueError("Desk results do not match the release")
+    return results
+
+
 def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: dict[str, dict] | None = None) -> FastAPI:
     """Expose the catalog and stateless tool replays on loopback only."""
     app = FastAPI(openapi_url=None)
@@ -393,15 +401,15 @@ def main():
     parser.add_argument("--desk-control", type=Path)
     parser.add_argument("--desk-full", type=Path)
     parser.add_argument("--desk-fresh", type=Path)
+    parser.add_argument("--desk-fresh-results", type=Path)
     args = parser.parse_args()
     digest = desk_digest(args.desk) if args.desk else None
     desk = desk_catalog(args.desk, digest) if digest else None
     results = None
     if args.desk_results:
-        artifact = json.loads(args.desk_results.read_text())
-        results = artifact["results"]
-        if not desk or artifact["archive"] != digest or set(results) != set(desk):
-            raise ValueError("Desk results do not match the release")
+        if not desk or not digest:
+            parser.error("--desk-results requires --desk")
+        results = desk_results(args.desk_results, desk, digest)
     if args.desk_control:
         control = json.loads(args.desk_control.read_text())
         matching = REVIEWED_GUIDED_DIGEST if digest == BRIEF_DIGEST else digest
@@ -421,12 +429,16 @@ def main():
             raise ValueError("Expected matching schema, brief and full results")
         for key, result in results.items():
             result["full"] = full["results"][key]
+    if args.desk_fresh_results and not args.desk_fresh:
+        parser.error("--desk-fresh-results requires --desk-fresh")
     if args.desk_fresh:
         if digest != BRIEF_DIGEST or not desk:
             parser.error("Combine fresh cases only with the brief desk release")
         fresh = desk_catalog(args.desk_fresh, FRESH_DIGEST)
         if any(t.interaction_tools != next(iter(desk.values())).interaction_tools for t in fresh.values()):
             raise ValueError("Incompatible desk tool descriptions")
+        if args.desk_fresh_results:
+            results = desk_results(args.desk_fresh_results, fresh, FRESH_DIGEST) | (results or {})
         desk = fresh | desk
     uvicorn.run(
         browser(catalog(args.archive), desk, results),

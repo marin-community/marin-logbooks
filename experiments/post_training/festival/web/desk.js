@@ -341,6 +341,14 @@ async function start() {
   }
   const fresh = tasks.filter((t) => t.business);
   const original = tasks.filter((t) => !t.business);
+  if (fresh.length && fresh.every((t) => t.result)) {
+    const totals = document.createElement("p");
+    totals.className = "dim";
+    totals.id = "fresh-scores";
+    const passed = fresh.filter((t) => t.result.passed).length;
+    totals.textContent = `Snowball v0.25 · New businesses · Brief docs · ${passed}/${fresh.length} passed`;
+    $("model-run").before(totals);
+  }
   for (const [label, rows] of [
     ["New businesses", fresh],
     ["Shutter Studio", original],
@@ -350,7 +358,12 @@ async function start() {
     group.label = label + " · " + rows.length;
     rows.forEach((t, n) =>
       group.append(
-        new Option([n + 1, t.business, t.apps.replaceAll(",", " / ")].filter(Boolean).join(" · "), t.id),
+        new Option(
+          [n + 1, t.business, t.business && t.result && verdict(t.result), t.apps.replaceAll(",", " / ")]
+            .filter(Boolean)
+            .join(" · "),
+          t.id,
+        ),
       ),
     );
     $("goal").append(group);
@@ -398,6 +411,7 @@ async function start() {
     $("next").disabled = n === tasks.length - 1;
     $("shop").textContent = current.business || "Shutter Studio";
     if ($("paired-scores")) $("paired-scores").hidden = !current.result?.control;
+    if ($("fresh-scores")) $("fresh-scores").hidden = !current.business;
     $("request").textContent = current.message;
     modelRun(current.result);
     replay([], false, true);

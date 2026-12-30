@@ -190,9 +190,15 @@ uv run python -m experiments.post_training.festival.browser \
   --desk-fresh outputs/office/desk-fresh-v1.parquet
 ```
 
-The optional Snowball results arguments apply only to the original release.
-The fresh cases use the same brief descriptions and can be evaluated separately
-with `desk_eval --archive` and an unused output path. The grader compares
+The fresh cases use the same brief descriptions. Follow the
+[release evaluation and CPU replay](#release-snowball-on-the-desk) with
+`desk-fresh-v1.parquet` and unused output paths. Add
+`--desk-fresh-results outputs/office/fresh-results.json` to the combined
+browser command if the fresh replay directory is `outputs/office/fresh`.
+The original comparison flags still apply only to the earlier requests.
+The browser reports each group's scores separately.
+
+The grader compares
 itemized credits by the amount per invoice line within each note, so the order
 of those lines and splitting a quantity across entries do not affect credit.
 Each note and every underlying receipt remains distinct.
