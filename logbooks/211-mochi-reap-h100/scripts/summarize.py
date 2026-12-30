@@ -91,7 +91,9 @@ def factual_recall() -> None:
         chosen = [row for row in table if row["benchmark"] == benchmark]
         print(f"{benchmark}, {len(chosen)} questions")
         weight = np.array([float(row["weight"]) for row in chosen])
-        models = [key for key in table[0] if key not in ("benchmark", "item", "weight")]
+        models = [
+            key for key in table[0] if key not in ("benchmark", "item", "weight") and all(row[key] for row in chosen)
+        ]
         correct = {model: np.array([row[model] == "correct" for row in chosen], float) for model in models}
         for model, values in correct.items():
             outcomes = dict(Counter(row[model] for row in chosen).most_common())

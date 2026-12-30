@@ -316,12 +316,52 @@ calibration text are in temporary internal storage and are not published. The ra
 
 ![Average scores for each model](figures/1-benchmark-overview.png)
 
+### 2026-12-30 23:13 UTC - Full MXFP8 benchmarks on H100
+
+- Question: does full MXFP8 keep its quality on H100, where vLLM uses the Marlin kernel instead of DeepGEMM?
+- Method: the real weights on two 8x H100 nodes, 131,072 tokens of context, one run. The same questions as the GB200 run.
+  Agentic benchmarks and the larger GenomeQA set were not run on H100.
+
+| Test | GB200 | H100 | Change, 95% interval |
+| --- | ---: | ---: | --- |
+| Chat, 17 benchmarks | 36.6% | 33.2% | -3.3 (-6.6 to -0.1) |
+| SimpleQA, 1,000 questions | 22.6% | 23.2% | +0.6 (-0.7 to +2.0) |
+
+- Factual recall is unchanged. The chat drop is borderline: with each benchmark's official scoring weights it is -3.2
+  (-6.6 to +0.1), which includes zero.
+- More replies hit the token limit on H100: 85 of 740 only on H100 against 55 only on GB200 (p = 0.014, sign test).
+  GenomeQA (29 against 14) and LongBench v2 (13 against 5) account for most of it. We looked at this after seeing the
+  scores, so it is a lead, not a tested result.
+- Unknown: one run on each GPU type cannot separate a kernel or hardware effect from run-to-run chance.
+- On the chat average alone, full MXFP8 on H100 (33.2%) is level with REAP 25% on GB200 (33.5% and 32.8%). REAP was not
+  scored on H100. SimpleQA is what separates them: 23.2% against 4.9% and 8.7%.
+- Decision: unchanged. Use full MXFP8, not a REAP model.
+
+### 2026-12-30 23:13 UTC - Timeouts and the unquantized agentic gap
+
+- Question: do timeouts explain why unquantized scored 6.9 points below MXFP8 on the agentic average?
+- Method: split the 98 paired trials by which model timed out, and add up each group's share of the gap.
+
+| Trials | Count | Share of the -6.9 gap |
+| --- | ---: | ---: |
+| Both finished | 53 | -4.8 |
+| Only unquantized timed out | 10 | -3.4 |
+| Only MXFP8 timed out | 5 | +0.4 |
+| Both timed out | 30 | +0.9 |
+
+- Result: trials where only one model timed out add up to -3.0, less than half of the gap.
+- Noise may be large enough to explain the rest. The same unquantized model scored 24.2% on these six sets on
+  2026-12-16, with an older agent version, against 15.3% now.
+- Unknown: a slower unquantized server cannot be ruled out, because these runs did not record timings.
+- Running: one more agentic run of each full model.
+
 ## Final decision
 
 - Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. REAP 50% fits on one
   node but loses 11 to 14 points on chat. REAP 25% loses most closed-book factual recall and is not expected to fit on one
   node. To serve Mochi on H100 without that loss, use the unpruned MXFP8 model on two 8x H100 nodes. That layout runs
   the real weights with a context of 131,072 tokens.
+  Its SimpleQA score on H100 matches GB200. Its chat average was 3.3 points lower in one run, at the edge of noise.
 - What worked: emptying layers 0-2. It costs nothing measurable on held-out loss or on any benchmark set, and gives 21%
   more KV cache per GPU on two H100 nodes.
 - Mixed result: ranking by total contribution had lower held-out loss than average contribution at both sizes, but was

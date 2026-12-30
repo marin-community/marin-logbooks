@@ -30,6 +30,7 @@ Mini suite, chat: 17 benchmarks
   reap-50-total: item mean 0.2298, benchmark-metric mean 0.2317, minus mxfp8 -0.1358 [-0.1746, -0.0974], length stops 356/740, timeouts 0/740
   reap-50-average: item mean 0.2588, benchmark-metric mean 0.2593, minus mxfp8 -0.1068 [-0.1462, -0.0676], length stops 319/740, timeouts 0/740
   mxfp8-layers-0-2-empty: item mean 0.3988, benchmark-metric mean 0.4042, minus mxfp8 +0.0333 [-0.0023, +0.0685], length stops 229/740, timeouts 0/740
+  h100-mxfp8: item mean 0.3322, benchmark-metric mean 0.3359, minus mxfp8 -0.0333 [-0.0664, -0.0005], length stops 258/740, timeouts 0/740
 Mini suite, agentic: 6 benchmarks
   unquantized-1: item mean 0.1528, benchmark-metric mean 0.1528, minus mxfp8 -0.0685 [-0.1421, -0.0014], length stops 6/98, timeouts 40/98
   mxfp8: item mean 0.2213, benchmark-metric mean 0.2213, minus mxfp8 +0.0000 [+0.0000, +0.0000], length stops 7/98, timeouts 35/98
@@ -48,6 +49,8 @@ simpleqa-verified, 1000 questions
     minus mxfp8 -0.1390 [-0.1640, -0.1140]; lost 162, now {'wrong': 143, 'declined': 17, 'cut off': 2}; gained 23
   mxfp8-layers-0-2-empty: score 0.2370, unweighted 0.2370, {'wrong': 687, 'correct': 237, 'declined': 76}
     minus mxfp8 +0.0110 [-0.0030, +0.0260]; lost 21, now {'wrong': 18, 'declined': 3}; gained 32
+  h100-mxfp8: score 0.2320, unweighted 0.2320, {'wrong': 698, 'correct': 232, 'declined': 70}
+    minus mxfp8 +0.0060 [-0.0070, +0.0200]; lost 20, now {'wrong': 19, 'declined': 1}; gained 26
 genomeqa-new, 300 questions
   unquantized: score 0.3006, unweighted 0.2433, {'cut off': 187, 'correct': 73, 'wrong': 37, 'no answer': 3}
     minus mxfp8 +0.0387 [-0.0271, +0.1072]; lost 33, now {'cut off': 25, 'wrong': 6, 'no answer': 2}; gained 34
