@@ -67,3 +67,20 @@ status: complete
 - The sweep has eight checkpoints with one training run and one mini-eval run each. Over all eight, neither loss is significant.
 - The Adam replay-loss range on Micro210 is only 0.858–0.880, and two Micro210 runs of one checkpoint differ by up to 7 points.
 - Mochi does not repeat the pattern (n = 7). Six checkpoints have replay loss of 0.615–0.627 against 0.620 for the base. The seventh, Muon-H at 100×, rises to 0.684 without a lower score.
+
+## Which loss predicts downstream evals better?
+
+`compare.py` scores both losses on the same checkpoints. "Pairs right" is the share of checkpoint pairs in which the lower loss has the higher score; 50% is chance.
+
+| Group | n | SFT ρ | Replay ρ | SFT pairs right | Replay pairs right |
+|---|---:|---:|---:|---:|---:|
+| Snowball recipes, Micro210 | 30 | -0.76 | +0.50 | 80% | 36% |
+| Snowball recipes with SFT loss < 0.60, Micro210 | 22 | -0.41 | +0.57 | 67% | 31% |
+| Snowball Adam or RMSProp recipes, Micro210 | 10 | +0.03 | -0.76 | 53% | 78% |
+| Snowball learning-rate sweep, mini-eval | 8 | -0.57 | -0.71 | 68% | 79% |
+| Learning-rate sweep without Muon-H 1x | 7 | -0.39 | -0.93 | 62% | 90% |
+| Mochi, mini-eval chat | 7 | -0.75 | +0.11 | 81% | 43% |
+
+SFT loss is the better single predictor. It wins across Snowball recipes and on Mochi. Replay loss wins only when the learning rate is the thing that varies, and among the Adam or RMSProp recipes. The sweep has eight checkpoints, too few to show that the difference between the two losses there is real.
+
+Below 0.60 SFT loss, SFT loss still beats replay loss across recipes, but it is a weak predictor.
