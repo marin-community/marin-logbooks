@@ -1128,3 +1128,35 @@ Verify uploaded bytes under `singlemode/$sha/`. Use the Reno batch command with 
 The Reno coordinator and all four trainer tasks succeeded without failures or preemptions. Finelog recorded 17 finite losses in a single execution, from 0.734364 to 0.290983. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `1cf013b3707a082e67a9b396cf6516059d7e7540858f43044d7e061e6e541f42`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 math-only control replies matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. Compare the count and token cost of algebra replies over 512 tokens with the math-only control (11 replies using 9,976 tokens). Compare malformed replies with the control’s three on algebra and twelve on GSM8K. Compare unclosed reasoning spans with the control’s one on algebra and zero on GSM8K. Retain the release accuracy and token thresholds. Use job name `ih172-release28-practice-singlemode-e433717881`.
+
+### 2026-12-30 Distinct training prompts recovered accuracy but leaked closing markers
+
+The coordinator completed both groups. All 256 saved first replies passed the identity and prompt length checks. The two usage windows matched native generation after excluding the one-token warmup and its cutoff. No panel answer hit the cap or left a reasoning span open.
+
+| Group | Correct, release → distinct prompts | Gained / lost | Generated, release → distinct prompts | Reasoning, release → distinct prompts |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 125 | 0 / 3 | 95,366 → 35,624 | 92,114 → 34,436 |
+| GSM8K | 116 → 117 | 3 / 2 | 26,736 → 14,745 | 0 → unknown |
+| Total | 244 → 242 | 3 / 5 | 122,102 → 50,369 | 92,114 → unknown |
+
+Generated tokens fell 2.42× overall and 2.30× on the 239 joint successes (101,041 → 43,935). Reasoning fell from 75,394 to 31,790 tokens on the 125 joint algebra successes. All algebra replies had valid markers. Thirty GSM8K replies had one unmatched closing marker, including 24 joint successes. These invalidate the overall reasoning count. The fit missed the accuracy threshold by two answers and exceeded the generation budget by 9,669 tokens. Algebra alone exceeded the reasoning budget. Reject this checkpoint for the full suite.
+
+Compared with math only, accuracy rose from 235 to 242 (12 gains and five losses). Algebra went from three malformed replies and one open span to none. GSM8K went from 12 unmatched closing markers to 30. Algebra replies above 512 tokens fell from eleven to nine but their cost rose from 9,976 to 15,306 tokens. The longest reply used 7,190 tokens and was the only one with a 12-token sequence repeated more than five times. Even omitting that entire reply would leave 43,179 generated tokens.
+
+### 2026-12-30 Repeat the verified box inside reasoning
+
+All 30 stray markers immediately preceded a boxed answer after stripping whitespace. In algebra, the release included a boxed expression inside the reasoning span on 128 of 128 replies, compared with 81 for the distinct prompt fit. The complete final answer text occurred within the reasoning span on 111 release replies, but only one span ended with that exact text. These are exploratory diagnostics on the practice panel.
+
+Test whether both modes can learn to emit a box at the end of the derivation before deciding whether to close reasoning. Append one newline and the existing boxed answer inside each training reasoning span. Keep the final answer outside the span. This tests a simplified transition and charges the extra tokens. It may move the stray marker to after the box. Check marker position, unclosed replies and total generation under the unchanged practice protocol. Compare against the distinct prompt fit and retain the original release as the threshold reference.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=87fa99c946dfaa6673797150be3062151b2683244f764c795956b55c9078bcdb
+uv run --no-sync python -m "$module" prepare "$singlemode" "$innerbox" --arm innerbox
+echo "$sha  $innerbox/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm innerbox
+```
+
+Verified the frozen input digest, identical ordering, 272 byte-identical direct rows and exactly the intended change on 272 thinking rows. The longest example has 944 tokens. Supervised tokens rose from 51,664 to 53,355. The dry run, lint, type checks and 45 tests passed.
+
+Verify uploaded bytes under `innerbox/$sha/`. Use the Reno batch command with name `ih172-release28-innerbox-87fa99c946df` and arguments `train "$sha" --arm innerbox --run`. Start from the release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four worker successes, 17 finite losses in a single execution and a verified step-16 export. Require complete accounting, at least 244 correct of 256, at most 40,700 generated and 30,704 reasoning tokens before the 23-task comparison.

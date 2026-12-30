@@ -38,6 +38,7 @@ MODES_SHA = "ecc34b13c0c2ee61c5a675dd564df0628abef71a33705d6c1a4d547cbe16ab4a"
 TERSE_PAIRS_SHA = "7598821abca72d06ee862e7178589d0bb8536912331bc7bb6d47751f737cb629"
 FINAL_CUE = "\nReady to give the final answer."
 DIRECT_START = "Solution:\n"
+SINGLE_SHA = "8074099e5e6fede19edccc7244d59477cacfac188c1296030dba295bcac360fc"
 SINGLE_COUNTS = {"algebra": 384, "gsm": 160}
 MODE_COUNTS = {"algebra": 256, "gsm": 128, "general": 64}
 
@@ -50,12 +51,14 @@ class Arm(StrEnum):
     FINAL_CUE = "finalcue"
     DIRECT_START = "directstart"
     SINGLE_MODE = "singlemode"
+    INNER_BOX = "innerbox"
     GSM_WORK = "gsmwork"
     SHORT_WORK = "shortwork"
     TERSE_PAIRS = "tersepairs"
     FRAMED = "framed"
 
 
+DISTINCT_MATH = (Arm.SINGLE_MODE, Arm.INNER_BOX)
 PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
 
@@ -134,12 +137,18 @@ def paired_only(rows: list[dict]) -> list[dict]:
     return [row for row in rows if row["messages"][0]["content"] in prompts]
 
 
-def with_final_cue(row: dict) -> dict:
+def with_final_cue(row: dict, arm: Arm) -> dict:
     """Give only the thinking mode a distinct transition before the closing marker."""
     if not row["chat_template_kwargs"]["enable_thinking"]:
         return row
     question, reply = row["messages"]
-    return dict(row, messages=[question, dict(reply, reasoning_content=reply["reasoning_content"] + FINAL_CUE)])
+    if arm == Arm.INNER_BOX:
+        cue = "\n" + reply["content"]
+    elif arm == Arm.FINAL_CUE:
+        cue = FINAL_CUE
+    else:
+        raise ValueError(f"Unexpected reasoning cue for {arm}")
+    return dict(row, messages=[question, dict(reply, reasoning_content=reply["reasoning_content"] + cue)])
 
 
 def with_direct_start(row: dict) -> dict:
@@ -154,6 +163,14 @@ def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str,
     """Replace only selected math replies and keep the initial shuffled ordering."""
     if arm == Arm.SINGLE_MODE:
         return single_mode_rows(directory, tok)
+    if arm == Arm.INNER_BOX:
+        raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != SINGLE_SHA:
+            raise ValueError("Expected the frozen single-mode training file")
+        counts = {
+            family: [size // release_direct.GROUPS] * release_direct.GROUPS for family, size in SINGLE_COUNTS.items()
+        }
+        return [with_final_cue(json.loads(line), arm) for line in raw.splitlines()], counts
     if arm in (Arm.FRAMED, Arm.MODES_2X, *PAIRED_MATH):
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
         expected = TERSE_PAIRS_SHA if arm == Arm.FRAMED else MODES_SHA
@@ -165,7 +182,7 @@ def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str,
             del counts["general"]
             pairs = paired_only(rows)
             if arm == Arm.FINAL_CUE:
-                pairs = [with_final_cue(row) for row in pairs]
+                pairs = [with_final_cue(row, arm) for row in pairs]
             elif arm == Arm.DIRECT_START:
                 pairs = [with_direct_start(row) for row in pairs]
             return pairs, counts
@@ -379,7 +396,7 @@ def single_mode_rows(directory: Path, tok) -> tuple[list[dict], dict[str, list[i
 
 
 def training_size(arm: Arm) -> int:
-    if arm == Arm.SINGLE_MODE:
+    if arm in DISTINCT_MATH:
         return sum(SINGLE_COUNTS.values())
     return SIZE - MODE_COUNTS["general"] if arm in PAIRED_MATH else SIZE
 
@@ -404,7 +421,7 @@ def preset(digest: str, arm: Arm) -> SFTPreset[SFTSpec]:
         seq_len=release_worked.SEQUENCE_LENGTH,
         updates=training_size(arm) // compact_sft.BATCH,
         learning_rate=(
-            2 * PEAK if arm in (Arm.MODES_2X, *PAIRED_MATH, Arm.SINGLE_MODE, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK
+            2 * PEAK if arm in (Arm.MODES_2X, *PAIRED_MATH, *DISTINCT_MATH, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK
         ),
     )
 

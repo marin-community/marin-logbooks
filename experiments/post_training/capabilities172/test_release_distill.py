@@ -7,6 +7,7 @@ import pytest
 
 from .release_direct import Assessment
 from .release_distill import (
+    Arm,
     assign_modes,
     balanced,
     check_terse_coverage,
@@ -148,11 +149,11 @@ def test_transition_leaves_the_direct_turn_and_final_box_unchanged():
     pair = mode_pair({"messages": [question, reply]})
     assert pair is not None
     thinking, direct = pair
-    changed = with_final_cue(thinking)
+    changed = with_final_cue(thinking, Arm.FINAL_CUE)
     assert changed["messages"][1]["reasoning_content"] == "3 * 60 = 180\nReady to give the final answer."
     assert changed["messages"][1]["content"] == reply["content"]
     assert reply["reasoning_content"] == "3 * 60 = 180"
-    assert with_final_cue(direct)["messages"][1]["content"] == "3 * 60 = 180\n" + reply["content"]
+    assert with_final_cue(direct, Arm.FINAL_CUE)["messages"][1]["content"] == "3 * 60 = 180\n" + reply["content"]
 
 
 def test_direct_heading_preserves_multiline_work_and_leaves_thinking_unmarked():
@@ -189,3 +190,17 @@ def test_single_mode_selects_once_per_prompt_and_balances_within_length_groups()
     assert first.get("reasoning_content", first["content"].splitlines()[0]) == "2+4=6"
     with pytest.raises(ValueError, match="unique usable solutions"):
         assign_modes(pool * 2, 16, lambda text: list(text.encode()), random.Random(23))
+
+
+def test_inner_box_adds_the_complete_answer_only_inside_thinking():
+    question = {"role": "user", "content": "Half of a third?"}
+    work = "1/2 * 1/3 = 1/6"
+    box = r"\boxed{\frac{1}{6}}"
+    reply = {"role": "assistant", "reasoning_content": work, "content": box}
+    pair = mode_pair({"messages": [question, reply]})
+    assert pair is not None
+    thinking, direct = pair
+    changed = with_final_cue(thinking, Arm.INNER_BOX)
+    assert changed["messages"] == [question, dict(reply, reasoning_content=work + "\n" + box)]
+    assert reply["reasoning_content"] == work
+    assert with_final_cue(direct, Arm.INNER_BOX)["messages"][1]["content"] == work + "\n" + box
