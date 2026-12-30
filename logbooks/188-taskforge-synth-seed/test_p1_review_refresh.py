@@ -31,7 +31,7 @@ from p1_review_refresh import (
     workspace_replay_layout,
     workspace_spread,
 )
-from p1_seed_l1 import screened_hashes
+from p1_seed_l1 import screened_hashes, seal_from_source_screens
 from p1_seed_tiers import source_tier
 from rigging.filesystem.storage_path import StoragePath
 from shellbox.machine import CommandSemantics
@@ -494,6 +494,17 @@ def test_source_screen_reuse_binds_both_verdicts_to_exact_contents(tmp_path) -> 
     write(comparison / "l2-receipt.json", l2)
     write(comparison / "l2-verdicts.json", verdicts)
     assert screened_hashes(lexical, comparison, refs) == {sha256(rows[0]["text"].encode()).hexdigest()}
+    writer = StoragePath(str(tmp_path / "writer"))
+    references = StoragePath(str(tmp_path / "references"))
+    write(references / "_manifest.json", {"benchmarks": [{"name": "held-out-family", "expected_records": 32}]})
+    sample = [{"rank": 1, "proposal": "facts/document.proposal.json"}]
+    write(writer / "rendered-sample.json", sample)
+    write(writer / "seed-screen-input.json", [rows[1]])
+    with pytest.raises(ValueError, match="not covered"):
+        seal_from_source_screens("facts-grounding-v2", writer, references, [(lexical, comparison)], primary_count=1)
+    write(writer / "seed-screen-input.json", [rows[0]])
+    seal_from_source_screens("facts-grounding-v2", writer, references, [(lexical, comparison)], primary_count=1)
+    assert read(writer / "sample.json")["sample"] == sample
     rows[0]["text"] += " Changed after L1."
     write(comparison / "seed-screen-input.json", rows)
     with pytest.raises(ValueError, match="Incomplete source screen"):

@@ -48,7 +48,12 @@ def source_screen_hashes(references: StoragePath, screens: list[tuple[StoragePat
 
 
 def seal_from_source_screens(
-    family: str, output: StoragePath, references: StoragePath, screens: list[tuple[StoragePath, StoragePath]]
+    family: str,
+    output: StoragePath,
+    references: StoragePath,
+    screens: list[tuple[StoragePath, StoragePath]],
+    *,
+    primary_count: int = TARGET,
 ) -> None:
     """Seal rendered proposals only when their exact inputs were screened and independent."""
     samples = read(output / "rendered-sample.json")
@@ -66,7 +71,7 @@ def seal_from_source_screens(
             "text_sha256": sorted(expected),
         },
     )
-    seal_proposals(family, output, samples, seeds, set())
+    seal_proposals(family, output, samples, seeds, set(), primary_count=primary_count)
     print("P1_SPECIALIZED_REUSED_QUALIFIED_SCREENS", family, len(expected), flush=True)
 
 
@@ -79,7 +84,7 @@ def main() -> None:
     parser.add_argument("--seal-family")
     parser.add_argument("--seal-count", type=int, default=TARGET, help="Primary cohort size after screening")
     args = parser.parse_args()
-    if args.seal_count != TARGET and (not args.seal_family or args.reuse_screen):
+    if args.seal_count != TARGET and not args.seal_family:
         parser.error("A reduced seal count applies to a screened writer canary")
     if args.reuse_screen:
         if args.merge_shards is not None or not args.seal_family:
@@ -89,6 +94,7 @@ def main() -> None:
             args.sample,
             StoragePath(args.references),
             [(lexical, comparison) for lexical, comparison in args.reuse_screen],
+            primary_count=args.seal_count,
         )
         return
     if args.seal_family and args.merge_shards is None:

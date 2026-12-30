@@ -196,7 +196,12 @@ def inventory_technical_manuals(output: StoragePath) -> None:
 
 
 def combine(
-    output: StoragePath, legacy: StoragePath, supplements: list[StoragePath], destination: StoragePath
+    output: StoragePath,
+    legacy: StoragePath,
+    supplements: list[StoragePath],
+    destination: StoragePath,
+    *,
+    modern_canary: bool = False,
 ) -> None:
     """Join independently screened modern rows to the pinned legacy population."""
     sources = [output, *supplements]
@@ -224,9 +229,11 @@ def combine(
             for row, kind in zip(candidates, types)
             if row["text_sha256"] in screened
         ]
-        pools[family] = [*modern, *older]
-    for family, rows in document_assignments(pools).items():
-        if len(rows) < 50:
+        pools[family] = modern if modern_canary else [*modern, *older]
+    assigned = document_assignments(pools)
+    for family in pools:
+        rows = assigned.get(family, [])
+        if len(rows) < (1 if modern_canary else 50):
             raise ValueError(f"{family} has too few disjoint qualified documents: {len(rows)}")
         qualification = original[family]["qualification"]
         document = {
@@ -252,6 +259,7 @@ def main() -> None:
     parser.add_argument("--legacy", type=StoragePath)
     parser.add_argument("--supplement", type=StoragePath, action="append", default=[])
     parser.add_argument("--manifest-output", type=StoragePath)
+    parser.add_argument("--modern-canary", action="store_true", help="Use the screened modern rows for a canary")
     args = parser.parse_args()
     if args.stage == "inventory":
         inventory(args.output)
@@ -270,7 +278,13 @@ def main() -> None:
     else:
         if args.legacy is None:
             parser.error("Combining documents requires the pinned legacy manifests")
-        combine(args.output, args.legacy, args.supplement, args.manifest_output or args.output / "manifests")
+        combine(
+            args.output,
+            args.legacy,
+            args.supplement,
+            args.manifest_output or args.output / "manifests",
+            modern_canary=args.modern_canary,
+        )
 
 
 if __name__ == "__main__":
