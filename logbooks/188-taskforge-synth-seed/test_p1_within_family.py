@@ -11,8 +11,10 @@ from p1_audit import too_easy_signal
 from p1_quality import verify_export_entries
 from p1_seeds import authoring_record, family_quality_inputs, qualified_seed_rows
 from p1_specialized import render_proposals, seal_proposals
-from p1_within_family import answer_key, comparable_pairs, select
+from p1_within_family import answer_key, comparable_pairs, normalize_problem, select
 from rigging.filesystem.storage_path import StoragePath
+from rolloutengine.test_support import arithmetic_task
+from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Terminal, Workpiece
 
 
 def test_same_208_problem_is_withheld_and_template_refills_are_capped() -> None:
@@ -75,6 +77,26 @@ def test_structural_overlap_uses_staged_data_and_preserves_the_query_cap() -> No
     pairs = comparable_pairs(rows, np.ones((len(rows), 1)))
     assert pairs == []
     assert select(rows, pairs) == ([0, 1], {2: "duplicate", 3: "template_cap"})
+
+
+def test_factual_overlap_uses_the_qualified_seed_category(tmp_path: Path) -> None:
+    proposal = tmp_path / "slot.proposal.json"
+    source = tmp_path / "slot.resources/seed/evidence.json"
+    source.parent.mkdir(parents=True)
+    source.write_text(json.dumps({"category": "science-technology"}))
+    submission = Submission(arithmetic_task(), (), "")
+    workpiece = Workpiece("factual", Repaired(submission), submission=submission, terminal=Terminal.ACCEPTED)
+    path = tmp_path / "workpiece.json"
+    path.write_bytes(WORKPIECE.dump_json(workpiece))
+    member = normalize_problem(
+        {
+            "proposal": str(proposal),
+            "workpiece": str(path),
+            "final_digest": submission.digest,
+            "family": "simpleqa-verified",
+        }
+    )
+    assert member["capability"] == "science-technology"
 
 
 def test_refill_uses_screened_reserve_under_the_same_template_cap(tmp_path) -> None:

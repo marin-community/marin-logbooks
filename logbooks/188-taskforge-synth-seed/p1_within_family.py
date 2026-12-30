@@ -77,7 +77,7 @@ def normalize_problem(entry: dict) -> dict:
     seed = StoragePath(entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json")
     evidence = read(seed) if seed.exists() else {}
     family = entry["family"]
-    capability = evidence.get("capability_category", "")
+    capability = evidence.get("category" if family == "simpleqa-verified" else "capability_category", "")
     if family in ROUND_TWO_TEMPLATE_SHARES and (
         not capability or (family != "simpleqa-verified" and task.labels.get("capability_category") != capability)
     ):
