@@ -1,10 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import random
+
 import pytest
 
 from .release_direct import Assessment
 from .release_distill import (
+    assign_modes,
     balanced,
     check_terse_coverage,
     direct_gsm_rows,
@@ -162,3 +165,27 @@ def test_direct_heading_preserves_multiline_work_and_leaves_thinking_unmarked():
     assert changed["messages"][1]["content"] == "Solution:\n2 * 3 = 6\n1 / 6\n" + reply["content"]
     assert direct["messages"][1]["content"].startswith("2 * 3")
     assert with_direct_start(thinking)["messages"] == [question, reply]
+
+
+def test_single_mode_selects_once_per_prompt_and_balances_within_length_groups():
+    def candidate(index: int, work: str) -> Assessment:
+        user = {"role": "user", "content": f"question {index}"}
+        reply = {"role": "assistant", "reasoning_content": work, "content": r"\boxed{6}"}
+        return Assessment(index, "usable", {"messages": [user, reply]})
+
+    pool = [candidate(i, "2 + 4 = 6" if i % 3 else "Two plus four is six.") for i in range(12)]
+    pool.append(candidate(0, "2+4=6"))
+    currency = {
+        "role": "assistant",
+        "content": r"The total cost is six dollars after adding the two prices. \boxed{\$6}",
+    }
+    pool.append(Assessment(0, "usable", {"messages": [{"role": "user", "content": "currency"}, currency]}))
+    rows = assign_modes(pool, 8, lambda text: list(text.encode()), random.Random(23))
+    prompts = {row["messages"][0]["content"] for row in rows}
+    assert prompts == {f"question {i}" for i in (0, 1, 4, 5, 7, 8, 10, 11)}
+    for i in range(0, 8, 2):
+        assert {row["chat_template_kwargs"]["enable_thinking"] for row in rows[i : i + 2]} == {False, True}
+    first = rows[0]["messages"][1]
+    assert first.get("reasoning_content", first["content"].splitlines()[0]) == "2+4=6"
+    with pytest.raises(ValueError, match="unique usable solutions"):
+        assign_modes(pool * 2, 16, lambda text: list(text.encode()), random.Random(23))

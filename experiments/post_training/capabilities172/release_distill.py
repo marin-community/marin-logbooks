@@ -38,6 +38,7 @@ MODES_SHA = "ecc34b13c0c2ee61c5a675dd564df0628abef71a33705d6c1a4d547cbe16ab4a"
 TERSE_PAIRS_SHA = "7598821abca72d06ee862e7178589d0bb8536912331bc7bb6d47751f737cb629"
 FINAL_CUE = "\nReady to give the final answer."
 DIRECT_START = "Solution:\n"
+SINGLE_COUNTS = {"algebra": 384, "gsm": 160}
 MODE_COUNTS = {"algebra": 256, "gsm": 128, "general": 64}
 
 
@@ -48,6 +49,7 @@ class Arm(StrEnum):
     MATH_ONLY = "mathonly"
     FINAL_CUE = "finalcue"
     DIRECT_START = "directstart"
+    SINGLE_MODE = "singlemode"
     GSM_WORK = "gsmwork"
     SHORT_WORK = "shortwork"
     TERSE_PAIRS = "tersepairs"
@@ -150,6 +152,8 @@ def with_direct_start(row: dict) -> dict:
 
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
+    if arm == Arm.SINGLE_MODE:
+        return single_mode_rows(directory, tok)
     if arm in (Arm.FRAMED, Arm.MODES_2X, *PAIRED_MATH):
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
         expected = TERSE_PAIRS_SHA if arm == Arm.FRAMED else MODES_SHA
@@ -317,7 +321,66 @@ def alternate_solutions(directory: Path, tok) -> Iterable[dict]:
                     yield item.row
 
 
+def assign_modes(
+    candidates: Iterable[release_direct.Assessment], count: int, encode: Callable[[str], list[int]], rng: random.Random
+) -> list[dict]:
+    """Choose one short solution per question and split adjacent costs across modes within quartiles."""
+    quota, remainder = divmod(count, release_direct.GROUPS)
+    if remainder or quota % 2:
+        raise ValueError("Each question length group needs an even number of solutions")
+    shortest: dict[str, tuple[int, int, tuple[dict, dict]]] = {}
+    for item in candidates:
+        if item.row is None:
+            continue
+        # Match the plain integer GSM8K reference format before converting a screened direct reply.
+        reply = item.row["messages"][1]
+        if "reasoning_content" not in reply and not re.fullmatch(r"-?\d+", extract_boxed(reply["content"]) or ""):
+            continue
+        pair = mode_pair(item.row)
+        if pair is None:
+            continue
+        question, reply = pair[1]["messages"]
+        prompt = question["content"]
+        ids = encode(reply["content"])
+        if repeated_span(ids) or (prompt in shortest and len(ids) >= shortest[prompt][1]):
+            continue
+        shortest[prompt] = (item.question_length, len(ids), pair)
+    ordered = sorted(shortest.values(), key=lambda entry: entry[0])
+    if len(ordered) < count:
+        raise ValueError(f"Only {len(ordered)} unique usable solutions for {count} requested")
+    rows = []
+    for group in range(release_direct.GROUPS):
+        start = group * len(ordered) // release_direct.GROUPS
+        end = (group + 1) * len(ordered) // release_direct.GROUPS
+        selected = sorted(ordered[start:end], key=lambda entry: entry[1])[:quota]
+        for index in range(0, quota, 2):
+            first = rng.randrange(2)
+            rows.extend((selected[index][2][first], selected[index + 1][2][1 - first]))
+    return rows
+
+
+def single_mode_rows(directory: Path, tok) -> tuple[list[dict], dict[str, list[int]]]:
+    """Use disjoint prompts in the two modes, with equal mode counts for each math family."""
+    collections = [release_direct.audit(directory, tok, source) for source in release_direct.Source]
+    rng = random.Random("singlemode/172")
+    rows = []
+    counts = {}
+    for family, count in SINGLE_COUNTS.items():
+        candidates = (item for collection in collections for item in collection[family])
+        rows.extend(assign_modes(candidates, count, lambda text: tok.encode(text, add_special_tokens=False), rng))
+        counts[family] = [count // release_direct.GROUPS] * release_direct.GROUPS
+    prompts = {row["messages"][0]["content"] for row in rows}
+    held = release_practice.prompts((directory / "practice.jsonl").read_bytes())
+    patterns = {release_worked.pattern(question) for question in prompts}
+    if len(prompts) != len(rows) or any(release_worked.pattern(item["question"]) in patterns for item in held):
+        raise ValueError("Duplicate question or held-out template in single-mode training")
+    rng.shuffle(rows)
+    return rows, counts
+
+
 def training_size(arm: Arm) -> int:
+    if arm == Arm.SINGLE_MODE:
+        return sum(SINGLE_COUNTS.values())
     return SIZE - MODE_COUNTS["general"] if arm in PAIRED_MATH else SIZE
 
 
@@ -340,7 +403,9 @@ def preset(digest: str, arm: Arm) -> SFTPreset[SFTSpec]:
         version=VERSION,
         seq_len=release_worked.SEQUENCE_LENGTH,
         updates=training_size(arm) // compact_sft.BATCH,
-        learning_rate=2 * PEAK if arm in (Arm.MODES_2X, *PAIRED_MATH, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK,
+        learning_rate=(
+            2 * PEAK if arm in (Arm.MODES_2X, *PAIRED_MATH, Arm.SINGLE_MODE, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK
+        ),
     )
 
 

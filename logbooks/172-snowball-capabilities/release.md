@@ -1088,3 +1088,37 @@ Verify uploaded bytes under `directstart/$sha/`. Use the Reno batch command with
 The Reno coordinator and all four trainer tasks succeeded without failures or preemptions. Finelog recorded 24 finite losses in a single execution, from 0.586993 to 0.187200. All four workers finished saving before the shutdown connection warnings. The step-23 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `ff8919b8051ad0bba0d830568f2974e8bcd6c19bc7f049209b707405df500db7`.
 
 Evaluate the direct heading checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 math-only control replies matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. Compare the count and token cost of algebra replies over 512 tokens with the math-only control (11 replies using 9,976 tokens). Compare malformed replies with the control’s three on algebra and twelve on GSM8K. Count replies that begin with the trained heading in each mode, including any use inside the reasoning span. Retain the release accuracy and token thresholds. Use job name `ih172-release28-practice-directstart-e433717881`.
+
+### 2026-12-30 The direct heading left 25 replies open
+
+The practice coordinator completed both groups. The serving worker stopped after the requests finished. All 256 first replies passed identity, prompt length and usage checks. Counts exclude the single warmup token and its cutoff. No panel answer hit the generation cap.
+
+| Group | Correct, release → heading | Gained / lost | Generated, release → heading | Unclosed | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 107 | 0 / 21 | 95,366 → 31,603 | 16 | 2 |
+| GSM8K | 116 → 108 | 7 / 15 | 26,736 → 16,436 | 9 | 7 |
+| Total | 244 → 215 | 7 / 36 | 122,102 → 48,039 | 25 | 9 |
+
+On the 208 joint successes, generation fell from 92,079 to 37,711 tokens. Five of those successes had malformed boundaries. The overall reasoning total is unknown. All 25 open replies lacked a usable final answer, even though 24 contained a boxed expression. Reject the checkpoint for the full suite.
+
+After skipping special tokens and leading whitespace, the heading appeared first in 109 GSM8K replies and one algebra reply. One reply in each group began its reasoning span with the heading. Neither group used the heading immediately after a closing marker. The math-only control used no headings. Relative to that control, malformed counts fell from three to two on algebra and twelve to seven on GSM8K, but open replies rose from one to 25. Algebra replies above 512 tokens fell from eleven to ten while their combined cost rose from 9,976 to 10,143 tokens. The heading did not reliably separate modes.
+
+### 2026-12-30 Train on one mode per question
+
+In the paired data, identical derivations lead to a closing marker in one mode and a final answer in the other. Test whether using each question once reduces boundary errors. This also changes the source mix, number of distinct questions and update count, so a difference cannot be attributed to pairing alone.
+
+Use the four previously verified collections of training replies from the release. Keep each question's shortest qualifying derivation by token count in direct format. The first preparation exposed a currency-formatted answer that the parser could not use as a reference during mode conversion. Restrict GSM8K training boxes to the plain integer format of the references. Keep the original correctness checks. The practice grader is unchanged. This left 180 eligible GSM8K questions. Reduce the planned 192 to 160, the largest count that fits both the equal mode split and full batches with 384 algebra questions.
+
+Within each subject, divide eligible questions into four groups by prompt length. Take the 96 shortest algebra solutions and 40 shortest GSM8K solutions per group. Randomly assign adjacent solutions by length to opposite modes, then shuffle the training set. This favors easier questions within each group. No practice answers enter selection.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=8074099e5e6fede19edccc7244d59477cacfac188c1296030dba295bcac360fc
+uv run --no-sync python -m "$module" prepare "$practice" "$singlemode" --arm singlemode
+echo "$sha  $singlemode/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm singlemode
+```
+
+Verified 544 distinct training questions with no practice template overlap. Each mode contains 192 algebra and 80 GSM8K questions. The longest example has 944 tokens and the supervised spans total 51,664 tokens. Lint, type checks, 44 tests and the dry run passed.
+
+Verify uploaded bytes under `singlemode/$sha/`. Use the Reno batch command with name `ih172-release28-singlemode-8074099e5e6f` and arguments `train "$sha" --arm singlemode --run`. Start from the original release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four worker successes, 17 finite losses in one execution and a verified step-16 export. Compare unclosed and malformed replies by mode and algebra replies above 512 tokens against the math-only control. Keep the frozen practice gate of complete accounting, at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens before the matched 23-task comparison.
