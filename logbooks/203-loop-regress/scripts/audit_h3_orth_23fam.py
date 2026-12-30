@@ -287,31 +287,42 @@ def main() -> int:
     pending: list[str] = []
 
     for fam in FAMILIES_23:
-        run_id = f"{args.run_prefix}a2-{fam}" if fam in JUDGED_CHAT_8 else f"{args.run_prefix}{fam}"
-        run_dir = f"{args.h3orth_prefix.rstrip('/')}/{run_id}"
-        rec_url = f"{run_dir}/record.json"
-        res_url = f"{run_dir}/results"
-        has_rec = fs8.exists(fs_factory.url_to_fs(rec_url)[1])
-        has_res = fs8.exists(fs_factory.url_to_fs(res_url)[1])
-        if not has_rec and not has_res:
+        cand_ids = (
+            [f"{args.run_prefix}a2-{fam}", f"{args.run_prefix}{fam}"]
+            if fam in JUDGED_CHAT_8
+            else [f"{args.run_prefix}{fam}", f"{args.run_prefix}a2-{fam}"]
+        )
+        best_cand: tuple[tuple[int, int, int], str, str, int, int] | None = None
+        for cid in cand_ids:
+            c_dir = f"{args.h3orth_prefix.rstrip('/')}/{cid}"
+            rec_url = f"{c_dir}/record.json"
+            res_url = f"{c_dir}/results"
+            has_rec = fs8.exists(fs_factory.url_to_fs(rec_url)[1])
+            has_res = fs8.exists(fs_factory.url_to_fs(res_url)[1])
+            if not has_rec and not has_res:
+                continue
+            st = "in_progress"
+            if has_rec:
+                try:
+                    st = str(getattr(read_record(rec_url), "status", "unknown"))
+                except Exception:
+                    st = "record_unreadable"
+            ns = nt = 0
+            if has_res:
+                try:
+                    att = terminal_attempts(ReadView(res_url))
+                    nt = len(att)
+                    ns = sum(1 for a in att.values() if a.get("outcome") in SCORED_OUTCOMES)
+                except Exception:
+                    pass
+            rank = (1 if st == "succeeded" else 0, ns, 1 if st != "failed" else 0)
+            if best_cand is None or rank > best_cand[0]:
+                best_cand = (rank, c_dir, st, ns, nt)
+
+        if best_cand is None:
             pending.append(fam)
             continue
-        status = "in_progress"
-        if has_rec:
-            try:
-                status = str(getattr(read_record(rec_url), "status", "unknown"))
-            except Exception:
-                status = "record_unreadable"
-
-        n_scored = 0
-        n_total = 0
-        if has_res:
-            try:
-                att = terminal_attempts(ReadView(res_url))
-                n_total = len(att)
-                n_scored = sum(1 for a in att.values() if a.get("outcome") in SCORED_OUTCOMES)
-            except Exception:
-                pass
+        _, run_dir, status, n_scored, n_total = best_cand
 
         exp_n = (bf16_base.get(fam) or mxfp8_base.get(fam) or {}).get("n_total", 0)
         cov = round(n_scored / exp_n, 4) if exp_n else 0.0
