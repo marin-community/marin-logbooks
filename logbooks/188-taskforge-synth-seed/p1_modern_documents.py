@@ -10,17 +10,18 @@ import json
 import re
 from collections import Counter, defaultdict
 from hashlib import sha256
-from itertools import cycle
+from itertools import cycle, zip_longest
 from urllib.parse import urlsplit
 
 import httpx
 from huggingface_hub import HfApi, HfFileSystem
 from iris.cluster.client.job_info import get_job_info
 from decon_variants import retrieval
-from p1_decon import compare
+from p1_decon import compare, read
 from p1_document_registry import GOVINFO_LICENSE_RECEIPT, GOVINFO_REPOSITORY, GOVINFO_REVISION, document_assignments
 from p1_documents import REQUEST_TYPES
 from p1_long_seed_l2 import prepare as prepare_pairs
+from p1_seed_l1 import source_screen_hashes
 from p1_seeds import qualified_seed_rows
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
@@ -36,6 +37,8 @@ PYTHON_DOC_BUNDLES = (
     ("File paths and archiving", ("pathlib", "shutil", "zipfile", "tempfile")),
 )
 MAX_PER_STRATUM = 24
+LONG_DOCUMENT_TOKENS = 32_768
+PRIMARY_COUNT = 50
 DOMAINS = {
     "finance": re.compile(r"\b(?:economic report|budget (?:summary|overview)|financial statements|consumer finance)\b", re.I),
     "healthcare": re.compile(
@@ -195,6 +198,48 @@ def inventory_technical_manuals(output: StoragePath) -> None:
     print("P1_MODERN_TECHNICAL_DOCUMENTS", len(rows), flush=True)
 
 
+def longbench_reserve_rows(
+    legacy_rows: list[dict],
+    screens: list[tuple[StoragePath, StoragePath]],
+    references: StoragePath,
+) -> list[dict]:
+    """Recover disjoint candidates from already screened, licensed snapshots."""
+    revisions = {
+        row["source_revision"].rsplit(" ", 1)[-1].strip("()"): row
+        for row in legacy_rows
+        if row["source_revision"].endswith(".artifact.json") or row["source_revision"].endswith(".artifact.json)")
+    }
+    screened = source_screen_hashes(references, screens)
+    by_source = defaultdict(list)
+    for lexical, _ in screens:
+        for row in read(lexical / "seed-screen-input.json"):
+            parquet = row.get("source_parquet", "")
+            artifact = parquet.partition("/outputs/main/")[0] + "/.artifact.json"
+            provenance = revisions.get(artifact)
+            digest = sha256(row["text"].encode()).hexdigest()
+            if provenance is None or digest not in screened or row["token_count"] < LONG_DOCUMENT_TOKENS:
+                continue
+            by_source[row["source"]].append({
+                "seed_id": row["seed_id"],
+                "title": row["text"].lstrip().splitlines()[0][:120],
+                "source": row["source"],
+                "source_url": f"{parquet}#row={row['source_row']}",
+                "source_revision": provenance["source_revision"],
+                "license": provenance["license"],
+                "license_receipt": provenance["license_receipt"],
+                "document_domain": row["source"],
+                "token_count": row["token_count"],
+                "text": row["text"],
+                "text_sha256": digest,
+                "category": "single-document QA",
+                "task_type": "single-document QA",
+            })
+    groups = [
+        sorted(rows, key=lambda row: (row["token_count"], row["seed_id"])) for _, rows in sorted(by_source.items())
+    ]
+    return [row for batch in zip_longest(*groups) for row in batch if row is not None]
+
+
 def combine(
     output: StoragePath,
     legacy: StoragePath,
@@ -202,6 +247,9 @@ def combine(
     destination: StoragePath,
     *,
     modern_canary: bool = False,
+    reserved_facts_manifest: StoragePath | None = None,
+    reserve_screens: list[tuple[StoragePath, StoragePath]] | None = None,
+    references: StoragePath | None = None,
 ) -> None:
     """Join independently screened modern rows to the pinned legacy population."""
     sources = [output, *supplements]
@@ -215,7 +263,15 @@ def combine(
         )
     pools = {}
     original = {}
-    for family in REQUEST_TYPES:
+    reserved = (
+        qualified_seed_rows(reserved_facts_manifest, "facts-grounding-v2")
+        if reserved_facts_manifest is not None
+        else ()
+    )
+    if reserved_facts_manifest is not None and not reserved:
+        raise ValueError("The reserved FACTS manifest is empty")
+    families = ("longbench-v2",) if reserved_facts_manifest is not None else REQUEST_TYPES
+    for family in families:
         path = legacy / family / "seeds.json"
         original[family] = json.loads(path.read_bytes())
         older = qualified_seed_rows(path, family)
@@ -229,12 +285,15 @@ def combine(
             for row, kind in zip(candidates, types)
             if row["text_sha256"] in screened
         ]
-        pools[family] = modern if modern_canary else [*modern, *older]
-    assigned = document_assignments(pools)
+        extra = longbench_reserve_rows(older, reserve_screens, references) if reserve_screens and references else []
+        pools[family] = modern if modern_canary else [*modern, *older, *extra]
+    assigned = document_assignments(pools, reserved)
     for family in pools:
         rows = assigned.get(family, [])
-        if len(rows) < (1 if modern_canary else 50):
+        if len(rows) < (1 if modern_canary else PRIMARY_COUNT):
             raise ValueError(f"{family} has too few disjoint qualified documents: {len(rows)}")
+        if reserved:
+            rows = rows[:PRIMARY_COUNT]
         qualification = original[family]["qualification"]
         document = {
             "qualification": {
@@ -243,6 +302,7 @@ def combine(
                 "eval_decontamination_receipt": {
                     "legacy": qualification["eval_decontamination_receipt"],
                     "modern": [str(seal) for seal in seals],
+                    "reserve": [{"l1": str(left), "l2": str(right)} for left, right in reserve_screens or ()],
                 },
             },
             "rows": [{key: value for key, value in row.items() if key != "seed_qualification"} for row in rows],
@@ -259,6 +319,8 @@ def main() -> None:
     parser.add_argument("--legacy", type=StoragePath)
     parser.add_argument("--supplement", type=StoragePath, action="append", default=[])
     parser.add_argument("--manifest-output", type=StoragePath)
+    parser.add_argument("--reserved-facts-manifest", type=StoragePath)
+    parser.add_argument("--reserve-screen", nargs=2, type=StoragePath, action="append", metavar=("L1", "L2"))
     parser.add_argument("--modern-canary", action="store_true", help="Use the screened modern rows for a canary")
     args = parser.parse_args()
     if args.stage == "inventory":
@@ -278,12 +340,17 @@ def main() -> None:
     else:
         if args.legacy is None:
             parser.error("Combining documents requires the pinned legacy manifests")
+        if args.reserve_screen and (args.reserved_facts_manifest is None or args.references is None or args.modern_canary):
+            parser.error("A reserve screen requires frozen FACTS, a reference catalog and a production refill")
         combine(
             args.output,
             args.legacy,
             args.supplement,
             args.manifest_output or args.output / "manifests",
             modern_canary=args.modern_canary,
+            reserved_facts_manifest=args.reserved_facts_manifest,
+            reserve_screens=args.reserve_screen,
+            references=args.references,
         )
 
 

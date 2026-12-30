@@ -1,8 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+from hashlib import sha256
+
 import pytest
+from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, write
 from p1_document_registry import GOVINFO_LICENSE_RECEIPT, PacketDocuments, document_assignments, licensed_govinfo_document
+from p1_modern_documents import combine, longbench_reserve_rows
+from rigging.filesystem.storage_path import StoragePath
 
 
 def test_shared_document_fails_even_when_the_question_and_title_differ() -> None:
@@ -18,6 +23,121 @@ def test_shared_seed_is_assigned_to_one_family() -> None:
     reprint = {**original, "source_url": "https://example.org/reprint"}
     assigned = document_assignments({"longbench-v2": [reprint], "facts-grounding-v2": [original]})
     assert list(assigned) == ["facts-grounding-v2"]
+
+
+def test_refill_preserves_a_document_assigned_to_a_completed_family() -> None:
+    reserved = {"source_url": "https://example.com/report", "text": "an assigned report. " * 40}
+    reprint = {**reserved, "source_url": "https://example.org/reprint"}
+    new_document = {"source_url": "https://example.org/manual", "text": "an unrelated manual. " * 40}
+
+    assigned = document_assignments({"longbench-v2": [reprint, new_document]}, [reserved])
+
+    assert [row["source_url"] for row in assigned["longbench-v2"]] == [new_document["source_url"]]
+
+
+def test_longbench_refill_preserves_the_published_facts_manifest(tmp_path) -> None:
+    def row(identity: str, text: str) -> dict:
+        return {
+            "seed_id": identity,
+            "source_url": f"https://example.org/{identity}",
+            "source_revision": "v1",
+            "license": "cc0-1.0",
+            "license_receipt": "https://example.org/license",
+            "category": "single-document QA",
+            "text": text,
+            "text_sha256": sha256(text.encode()).hexdigest(),
+        }
+
+    def manifest(family: str, seed: dict) -> dict:
+        return {
+            "qualification": {
+                "family": family,
+                "distinct_eligible_seeds": 100_000,
+                "near_duplicate": {"measured": 1000},
+                "eval_decontamination_receipt": "receipt.json",
+                "category_quotas": {"single-document QA": 1},
+            },
+            "rows": [seed],
+        }
+
+    root = StoragePath(str(tmp_path))
+    legacy = root / "legacy"
+    destination = root / "published"
+    modern = root / "modern"
+    facts = destination / "facts-grounding-v2/seeds.json"
+    reserved = row("facts", "an already published FACTS document. " * 40)
+    duplicate = row("reprint", reserved["text"])
+    fresh = row("fresh", "a separate technical reference. " * 40)
+    write(facts, manifest("facts-grounding-v2", reserved))
+    before = facts.read_bytes()
+    write(legacy / "longbench-v2/seeds.json", manifest("longbench-v2", duplicate))
+    write(modern / "longbench-v2.json", [duplicate, fresh])
+    write(
+        modern / "comparison/screened-seeds.json",
+        {
+            "rows": [
+                {"excerpt_sha256": seed["text_sha256"], "l1_flag": False, "l2_verdict": "INDEPENDENT"}
+                for seed in (duplicate, fresh)
+            ]
+        },
+    )
+
+    combine(modern, legacy, [], destination, modern_canary=True, reserved_facts_manifest=facts)
+
+    assert facts.read_bytes() == before
+    result = read(destination / "longbench-v2/seeds.json")
+    assert [seed["seed_id"] for seed in result["rows"]] == ["fresh"]
+
+
+def test_document_reserve_requires_current_holdout_and_exact_licensed_snapshot(tmp_path) -> None:
+    root = StoragePath(str(tmp_path))
+    references = root / "references"
+    lexical = root / "lexical"
+    comparison = root / "comparison"
+    snapshot = "s3://example/normalized/collection_1234"
+    original = {
+        "source_revision": f"v1 ({snapshot}/.artifact.json)",
+        "license": "cc0-1.0",
+        "license_receipt": "https://example.org/license",
+    }
+    seeds = [
+        {
+            "id": key,
+            "seed_id": key,
+            "text": f"A different source excerpt for {key}.",
+            "source_parquet": f"{prefix}/outputs/main/0.parquet",
+            "source_row": 4,
+            "source": "archive",
+            "token_count": 32_768,
+        }
+        for key, prefix in (("licensed", snapshot), ("unknown", snapshot + "changed"), ("variant", snapshot))
+    ]
+    write(references / "_manifest.json", {"benchmarks": [{"name": "fixture", "expected_records": 20}]})
+    write(lexical / "seed-screen-input.json", seeds)
+    write(comparison / "seed-screen-input.json", seeds)
+    write(
+        lexical / L1_RECEIPT,
+        {
+            "references": {"fixture": 20},
+            "flagged_seed_ids": [],
+            "families": {"long-document": {"submitted": 3}},
+        },
+    )
+    write(
+        comparison / "l2-receipt.json",
+        dict.fromkeys(("known_positives", "screen_positive_hits", "verified_positive_hits"), CONTROL_COUNT),
+    )
+    write(
+        comparison / "l2-verdicts.json",
+        {row["id"]: {"verdict": "VARIANT" if row["id"] == "variant" else "INDEPENDENT"} for row in seeds},
+    )
+
+    rows = longbench_reserve_rows([original], [(lexical, comparison)], references)
+
+    assert [row["seed_id"] for row in rows] == ["licensed"]
+    assert rows[0]["source_url"] == f"{snapshot}/outputs/main/0.parquet#row=4"
+    assert rows[0]["source_revision"] == original["source_revision"]
+    assert rows[0]["license"] == original["license"]
 
 
 def test_public_domain_source_license_requires_pinned_government_provenance() -> None:

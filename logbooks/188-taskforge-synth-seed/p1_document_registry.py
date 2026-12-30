@@ -4,6 +4,7 @@
 """Assign licensed documents once and screen long-context packet overlap."""
 
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from hashlib import blake2b, sha256
 from urllib.parse import urlsplit
@@ -59,11 +60,13 @@ def shares_document(first: DocumentFingerprint, second: DocumentFingerprint) -> 
     return shared >= max(MIN_SHARED_SHINGLES, SHARED_CONTAINMENT * min(len(first.shingles), len(second.shingles)))
 
 
-def document_assignments(pools: dict[str, list[dict]]) -> dict[str, list[dict]]:
-    """Interleave the licensed source pools and retain a source at most once."""
+def document_assignments(
+    pools: dict[str, list[dict]], reserved: Sequence[dict] = ()
+) -> dict[str, list[dict]]:
+    """Interleave licensed pools while preserving documents already assigned."""
     assigned = defaultdict(list)
-    documents = []
-    identities = set()
+    documents = [document_fingerprint(row["text"]) for row in reserved]
+    identities = {row["source_url"] for row in reserved}
     for index in range(max(map(len, pools.values()), default=0)):
         for family, rows in sorted(pools.items()):
             if index >= len(rows):
