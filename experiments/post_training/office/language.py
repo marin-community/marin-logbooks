@@ -319,6 +319,17 @@ def grounded(plan: Plan, message: str) -> str:
         return "boilerplate"
     if re.match(re.escape(case.contact) + r"[,!]", message):
         return "addressee"
+    if re.search(
+        r"\b(?:ask|tell|instruct)\b|(?:buddy|mentor|supervisor) assigned to|needs to assign|"
+        r"assigned (?:a|an) (?:training mentor|onboarding buddy|mentor|supervisor)|the same recipient",
+        message,
+        re.I,
+    ):
+        return "delegation"
+    recipients = Counter(recipient(name, case) for name in plan.steps)
+    for person, count in recipients.items():
+        if person and len(re.findall(r"\b" + re.escape(person.split()[0]) + r"\b", message)) < count:
+            return "ambiguous_assignment"
     for name in plan.steps:
         staff = recipient(name, case)
         if staff and (staff not in message or re.search(r"\bfrom\s+" + re.escape(staff), message, re.I)):

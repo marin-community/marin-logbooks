@@ -202,3 +202,7 @@ The separate reader uses the same GLM model. The scripted reference has structur
 ## 2026-12-30 04:24 UTC · Check individual effects
 
 Before freezing the release, recompute the desired state on the original fixture with each planned operation omitted in turn. Reject an operation if dropping it preserves the same final state and satisfies all prerequisites. All candidate operation sets passed this structural check. This extra check uses the declared effects. Keep it separate from the seven engine rollouts, which use actual public tool calls. Use the validation command above on the latest revision.
+
+## 2026-12-30 04:29 UTC · Assignment ambiguity
+
+Inspecting a sample of GLM requests showed that matching action names could still miss an ambiguous recipient when one person had several new roles. Exclude indirect delegation, ambiguous buddy or mentor phrasing, and repeated assignments that name the assignee only once. This conservative filter also excludes some valid uses of pronouns. In the first 792 candidates, the stricter checks retained 498 requests. Freeze the criteria before full CPU validation using the previous command.
