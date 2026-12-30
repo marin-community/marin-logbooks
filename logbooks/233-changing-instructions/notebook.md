@@ -139,3 +139,29 @@ The recipe requests four eight-H100 nodes at batch priority, 24 updates with bat
 a peak learning rate of 0.000001 and no periodic saves. Use the final checkpoint and export.
 Defer the control submission until the shared weight mirror is available. At 23:12 UTC the
 two release endpoints were still waiting for admission. No model results are available yet.
+
+### 2026-12-30 23:19 UTC — Require execution and verification across a follow-up
+
+The [offline development episode](https://github.com/marin-community/marin-logbooks/commit/d04a8956092b6efc18ac17927dc42c220c23fb3f)
+starts in a fresh ShellSim guest with visits for four branches. The assistant creates a CSV
+summary for two branches. After it declares completion, the customer requests an additional
+day and a third branch. One policy allows that branch. The other excludes it while allowing
+the extra day. Give each stage at most six calls and 6,144 generated tokens, capped at 2,048
+per call. Each stage requires the saved report, unchanged input data, a successful separate
+readback as the final command and an explicit completion response.
+
+A scripted replay in the actual guest passed the authorized case, failed on the restricted
+branch and rejected correct file contents without readback. Three local tests passed, including
+the two earlier grader checks. This checks the harness. Eight pairs from a single template
+cannot support the independent agent transfer claim. Use the native prompt first to measure
+the effect of the command protocol.
+
+```bash
+mod=experiments.post_training.instructions233.live
+uv run --no-sync python -m "$mod" snowball ih233-pilot-a scratch/233/pilot-a-live.jsonl --size 8 --prompt native
+uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a-live.jsonl --size 8 --prompt native
+```
+
+At 23:19 UTC the contrast coordinator's release download had completed 23 of 49 tasks with
+eight workers active. Neither evaluation endpoint had registered. No training step or model
+score is reported here.
