@@ -189,3 +189,19 @@ All 702 boxed references passed VerifyIt's math comparison against themselves. N
 problem strings overlap across splits. The paper does not give the hard-math screening
 threshold or sampling parameters. Use temperature 0.6, top-p 0.95, a 16,384-token limit
 and a forced close at 8,192 if still thinking. Count truncated and unboxed responses as wrong.
+
+### 2026-12-30 05:43 UTC — Second untrained teacher sample
+
+The 300 examples for seed 22402 matched the manifest, log summaries and object listing.
+`prl224-untrained-02` used 2,085,702 sampled tokens. There were 299 forced closes and 135
+truncations. Of 137 valid scores, 83 came with scorable demonstrations and **23** passed
+the accuracy filter. Mean reachability among the 83 was 0.9179. Use the same SFT recipe
+as for seed 22401. For uncertainty on paired comparisons, resample distinct held-out problem
+strings with replacement 5,000 times. Keep every solution for a sampled problem together.
+Average each metric across training seeds inside the resample, then take differences.
+These intervals quantify holdout variation conditional on the fitted models.
+
+The direct comparison uses [9c41ea1](https://github.com/marin-community/marin-logbooks/commit/9c41ea150cf490d2d0973e577f38cd0033d5e680).
+The same revision runs `prl224-math-train-01` and `prl224-math-test-01` on separate
+eight-H100 Reno hosts. Use `python -m experiments.post_training.pedagogical_rl.screen --split train --seed 22401 --output <fresh-prefix>`
+and repeat with `--split test` for the holdout.
