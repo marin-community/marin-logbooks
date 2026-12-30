@@ -1436,3 +1436,35 @@ Verify uploaded bytes under `mathspan/$sha/`. Use Reno batch job `ih172-release2
 The Reno coordinator and all four trainer tasks succeeded. Iris recorded one trainer preemption before attempt 1 completed the run. Finelog recorded 17 finite losses in a single execution, from 0.798735 to 0.294807. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `7a6f12b47611dd39aa73cb6876e11860fe3bb6a53d589736d4108ba420b0b0ad`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the 2e-6 punctuation control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. The control produced eight extra algebra openings, nine stray GSM8K closings and zero unclosed spans. Six stray closings followed an earlier box. Check these counts and whether all 128 algebra responses still include reasoning with thinking enabled. Keep thinking disabled for GSM8K. Compare the same nine algebra questions that required more than 512 tokens each in the control (13,945 tokens combined) and report the remaining 119 separately. Require at least 244 correct replies, at most 40,700 generated tokens and 30,704 reasoning tokens, and no malformed replies before evaluating all 23 tasks. Use job name `ih172-release28-practice-mathspan-e433717881`.
+
+### 2026-12-30 Math delimiters increased marker errors at unchanged accuracy
+
+The practice coordinator verified both usage windows and succeeded. All 256 first replies matched their claims, request hashes, model identities and release prompt lengths. The one-token warmup and its cutoff are excluded. No practice reply reached the cap.
+
+| Practice group | Correct, release → math delimiters | Gains / losses | Generated tokens | Malformed with math delimiters |
+| --- | --- | --- | --- | --- |
+| Algebra | 128 → 125 | 0 / 3 | 95,366 → 36,101 | 15 |
+| GSM8K | 116 → 118 | 5 / 3 | 26,736 → 14,198 | 17 |
+| Total | 244 → 243 | 5 / 6 | 122,102 → 50,299 | 32 |
+
+Generation shortened 2.43× overall and 2.46× on the 238 shared successes (116,536 → 47,410 tokens). Of these successes, 28 contained malformed markers. Neither group has a reliable reasoning total. Reject this checkpoint for the full suite. It missed by one answer and 9,599 generated tokens.
+
+Compared with the punctuation control, six answers improved and six regressed, split evenly between the two groups. The nine algebra questions that exceeded 512 tokens in the control used 13,945 → 13,485 tokens with no change in correctness. The other 119 used 20,631 → 22,616 tokens. GSM8K used 12,448 → 14,198.
+
+All 128 algebra replies contained reasoning. Extra openings rose from eight to 15, all after newlines. One separate reply left reasoning open and had no final answer. GSM8K stray closings after a box fell from six to four, but those without an earlier box rose from three to 13. Of the 17 stray closings, 16 immediately preceded a box. The change moved errors away from an earlier box while increasing the overall count.
+
+### 2026-12-30 Label the final box in direct replies
+
+In the punctuation control, a newline followed by a box can lead to either a reasoning closure after a period or the end of a direct reply. Test whether labeling the direct final line distinguishes those transitions. Insert `Answer: ` immediately before the final box only in direct training replies. Keep the punctuation control’s thinking targets and the original evaluation prompts. The earlier direct heading trial changed the start of the reply on a different, paired dataset.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=1e35fa87cfa88101fe9dad9a3e861f66f70020b674c2a96c06b760de4c70ae3c
+uv run --no-sync python -m "$module" prepare "$singlemode" "$answerline" --arm answerline
+echo "$sha  $answerline/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm answerline
+```
+
+All 272 thinking examples matched the punctuation control byte for byte. The only change in each of 272 direct examples was the label. The longest example had 946 tokens. Supervision covered 53,925 tokens, up from 53,381. Lint, type checks, 49 tests and the dry run passed.
+
+Verify uploaded bytes under `answerline/$sha/`. Use Reno batch job `ih172-release28-answerline-1e35fa87cfa8` with `train "$sha" --arm answerline --run`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. Check label use, misplaced openings and closings, open spans, and cost on the same nine long algebra questions. The practice thresholds remain complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task comparison.

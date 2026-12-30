@@ -228,3 +228,17 @@ def test_thinking_transition_preserves_the_final_box_and_direct_solution(arm: Ar
     assert changed["messages"] == [question, dict(reply, reasoning_content=work + transition)]
     assert reply["reasoning_content"] == work
     assert with_final_cue(direct, arm)["messages"][1]["content"] == work + "\n" + box
+
+
+def test_answer_line_labels_only_the_direct_final_box():
+    question = {"role": "user", "content": "Half of a third?"}
+    work = "1/2 * 1/3\n= 1/6"
+    box = r"\boxed{\frac{1}{6}}"
+    reply = {"role": "assistant", "reasoning_content": work, "content": box}
+    pair = mode_pair({"messages": [question, reply]})
+    assert pair is not None
+    thinking, direct = pair
+    changed = with_final_cue(direct, Arm.ANSWER_LINE)
+    assert changed["messages"] == [question, {"role": "assistant", "content": work + "\nAnswer: " + box}]
+    assert direct["messages"][1]["content"] == work + "\n" + box
+    assert with_final_cue(thinking, Arm.ANSWER_LINE) == with_final_cue(thinking, Arm.BOX_PERIOD)

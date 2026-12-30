@@ -17,7 +17,7 @@ import click
 from levanter.tokenizers import load_tokenizer
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from marin.execution.step_runner import StepRunner
-from verifyit.modes.extract import extract_boxed
+from verifyit.modes.extract import BOXED, extract_boxed
 
 from experiments.post_training.capabilities172 import (
     compact_sft,
@@ -57,6 +57,7 @@ class Arm(StrEnum):
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
     MATH_SPAN = "mathspan"
+    ANSWER_LINE = "answerline"
     BOX_MID = "boxmid"
     BOX_PEAK = "boxpeak"
     INLINE_BOX = "inlinebox"
@@ -66,7 +67,7 @@ class Arm(StrEnum):
     FRAMED = "framed"
 
 
-BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN)
+BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN, Arm.ANSWER_LINE)
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
 DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
@@ -154,10 +155,13 @@ def paired_only(rows: list[dict]) -> list[dict]:
 
 
 def with_final_cue(row: dict, arm: Arm) -> dict:
-    """Give only the thinking mode a distinct transition before the closing marker."""
-    if not row["chat_template_kwargs"]["enable_thinking"]:
-        return row
+    """Set the transition from a screened derivation to the final answer in each mode."""
     question, reply = row["messages"]
+    if not row["chat_template_kwargs"]["enable_thinking"]:
+        if arm != Arm.ANSWER_LINE:
+            return row
+        work, answer = reply["content"].rsplit("\n" + BOXED, 1)
+        return dict(row, messages=[question, dict(reply, content=work + "\nAnswer: " + BOXED + answer)])
     if arm == Arm.INLINE_BOX:
         cue = " The answer is " + reply["content"] + "."
     elif arm == Arm.MATH_SPAN:
@@ -165,7 +169,7 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
         if not answer:
             raise ValueError("Missing screened answer")
         cue = "\n" + rf"\({answer}\)."
-    elif arm == Arm.BOX_PERIOD:
+    elif arm in (Arm.BOX_PERIOD, Arm.ANSWER_LINE):
         cue = "\n" + reply["content"] + "."
     elif arm == Arm.INNER_BOX:
         cue = "\n" + reply["content"]
