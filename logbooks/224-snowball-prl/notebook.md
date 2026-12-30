@@ -1006,3 +1006,37 @@ scores. Its changes from base were +0.082 [−0.026, +0.186] and −0.645 [−0.
 The final student scored −0.040 CCC and 1.285 NMSE with five invalid scores.
 It predicted exactly five on 431/500 problems, up from 113/500 at the earlier
 checkpoint. Lower error here coexists with worse discrimination.
+
+### 2026-12-30 11:07 UTC — Removing the teacher plan helped early on regression
+
+All six plain privileged students completed the same 500 examples. The untrained
+teacher supplied eight and four lessons. The seed 22402 final student and plain
+SFT student use [2caaa7d](https://github.com/marin-community/marin-logbooks/commit/2caaa7d504a39588611c34e59253bfb40528ea77).
+The score-oriented heuristic flagged no responses from these students.
+
+| Teacher | Seed | Lessons | CCC | NMSE | Invalid | Truncated | Forced | Evaluation tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Untrained, SFT | 22401 | 8 | 0.2530 | 1.7313 | 40 | 39 | 500 | 1,514,207 |
+| Untrained, SFT | 22402 | 4 | 0.2140 | 1.9637 | 50 | 46 | 500 | 1,575,080 |
+| Step 10, gated | 22401 | 65 | 0.3385 | 1.3965 | 2 | 0 | 193 | 777,944 |
+| Step 10, gated | 22402 | 12 | 0.2751 | 1.7005 | 45 | 44 | 495 | 1,567,675 |
+| Step 25, gated | 22401 | 70 | −0.0404 | 1.2848 | 5 | 1 | 29 | 244,976 |
+| Step 25, gated | 22402 | 1 | 0.0774 | 2.5262 | 42 | 32 | 500 | 1,475,457 |
+
+With both seeds at the early checkpoint, CCC was 0.307 and NMSE 1.548. Relative
+to base the changes were +0.051 [−0.034, 0.134] and −0.493 [−0.768, −0.235].
+Relative to plain SFT the changes were +0.073 [0.005, 0.139] and −0.299
+[−0.497, −0.099]. Final versus early changed CCC by −0.288 [−0.350, −0.225]
+and NMSE by +0.357 [0.193, 0.524]. The fixed final checkpoint lost the early
+benefit. Neither a high teacher reachability score nor a low error alone assures
+that the student ranks candidate solutions correctly.
+
+The second ORD teacher run completed 60 batches with 6,654,627 sampled tokens and
+two nonzero updates. Regrading classified 1,619 format failures, 298 truncations,
+one wrong product and two accepted lessons from different reactions. Use
+[2caaa7d](https://github.com/marin-community/marin-logbooks/commit/2caaa7d504a39588611c34e59253bfb40528ea77)
+to continue the first student on these two lessons for three epochs. The step-110
+direct control scored 44/1,600 on validation and 102/4,000 on test, solving 70/500.
+Its evaluation used 15,250,791 tokens with 1,003 truncations and 3,997 forced closes.
+The broader reference heuristic matched seven responses, all incorrect.
+The regional experiment prefix held 442,832,618,438 bytes at 10:53 UTC.
