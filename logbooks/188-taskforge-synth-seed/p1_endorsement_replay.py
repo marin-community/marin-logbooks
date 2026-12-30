@@ -55,6 +55,7 @@ def main() -> None:
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("wave")
+    parser.add_argument("--resume-held", action="store_true", help="Resume the original replay checkpoints")
     args = parser.parse_args()
     entries, groups = stage(args.root, args.output)
     os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
@@ -67,7 +68,7 @@ def main() -> None:
                 Path(work),
                 "chat",
                 False,
-                False,
+                args.resume_held,
                 None,
                 False,
                 stage="p1",
@@ -75,6 +76,7 @@ def main() -> None:
                 chat_concurrency=8,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True,
+                preserve_driver_index=args.resume_held,
             )
         )
     readout(args.output, args.wave, groups, entries)

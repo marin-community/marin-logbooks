@@ -99,6 +99,7 @@ def main():
     parser.add_argument("--phase", choices=("agentic", "chat"), required=True)
     parser.add_argument("--families", nargs="+")
     parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--resume-held", action="store_true", help="Resume the original cohort checkpoints")
     parser.add_argument("--chat-concurrency", type=int, default=12)
     parser.add_argument("--qualified-proposals", type=StoragePath)
     parser.add_argument("--difficulty-history", type=StoragePath, action="append", default=[])
@@ -109,6 +110,8 @@ def main():
     args = parser.parse_args()
     if args.chat_concurrency < 1:
         parser.error("Chat concurrency must be positive")
+    if args.resume_held and (args.prepare or not args.wave):
+        parser.error("Checkpoint recovery requires the original wave name and a runnable phase")
     root = StoragePath(args.root)
     expected = AGENTIC if args.phase == "agentic" else CHAT
     families = tuple(args.families) if args.families else expected
@@ -165,7 +168,7 @@ def main():
                 work,
                 args.phase,
                 args.prepare,
-                False,
+                args.resume_held,
                 None,
                 False,
                 stage="p1",
@@ -173,6 +176,7 @@ def main():
                 chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=args.qualified_proposals is not None,
+                preserve_driver_index=args.resume_held,
                 difficulty_feedback=feedback,
             )
         )
