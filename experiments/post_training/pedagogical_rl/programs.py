@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Code competition problems and student-facing lessons. Tests stay on grading workers."""
 
+import hashlib
 import json
 import re
+import time
 from dataclasses import dataclass
 
 import fsspec
@@ -64,3 +66,45 @@ def problems(root: str) -> list[Program]:
     if rows["apps"] != APPS_REVISION or rows["live"] != LIVE_REVISION:
         raise ValueError("Changed code data revision")
     return [Program(**row) for row in rows["rows"]]
+
+
+def submit(fs, path: str, index: int, rows: list[dict]) -> str:
+    request = f"{path}/requests/{index}.json"
+    if fs.exists(request):
+        raise FileExistsError(request)
+    data = json.dumps(rows).encode()
+    fs.pipe_file(request, data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def verdicts(fs, path: str, index: int, digest: str) -> list[bool]:
+    name = f"{path}/verdicts/{index}.json"
+    start = time.monotonic()
+    while not fs.exists(name):
+        if time.monotonic() - start > 600:
+            raise TimeoutError("No response from CPU grader")
+        time.sleep(1)
+    result = json.loads(fs.cat_file(name))
+    if result["sha256"] != digest:
+        raise ValueError("Grader response does not match submitted answers")
+    return result["passed"]
+
+
+def hard(screen: str, split: str) -> list[Program]:
+    """Reconstruct the first failures in the original randomized order."""
+    with fsspec.open(f"{screen}/complete.json", "rt") as fp:
+        summary = json.load(fp)
+    if summary["mode"] != "screen" or summary["draws"] != 8:
+        raise ValueError("Expected a complete code screen")
+    all_problems = problems(summary["pool"])
+    if split == "live":
+        return [r for r in all_problems if r.id.startswith("live-")]
+    selected = []
+    for problem in all_problems:
+        if problem.id.startswith(f"apps-{split}-"):
+            scores = summary["scores"][problem.id]
+            if len(scores) != 8:
+                raise ValueError("Incomplete screening scores")
+            if not any(scores):
+                selected.append(problem)
+    return selected[: 200 if split == "train" else 100]

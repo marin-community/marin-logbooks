@@ -364,3 +364,88 @@ split used by the paper is unavailable. Only APPS training prompts can receive a
 For each APPS problem, sample eight times and keep the first 200 train and 100 test
 problems with zero successes, or all failures if fewer qualify. Measure pass@8 on fresh
 generations. Keep the same split and evaluation seeds for every student.
+
+### 2026-12-30 06:36 UTC — Regression after teacher training
+
+Both teacher runs have all 25 expected rollout objects and completion manifests.
+At [1d7195c](https://github.com/marin-community/marin-logbooks/commit/1d7195c56efca583b159829adfd8fc6841bc2923),
+seed 22401 produced 24 positive rewards on its first 120 samples and only two on the
+next 180. The first ten batches had six nonzero updates and 906,191 sampled tokens.
+The full run had eight nonzero updates and 2,630,353 tokens. The final checkpoint
+sampling job uses [c4a6e0d](https://github.com/marin-community/marin-logbooks/commit/c4a6e0d4062617b3541cba84b1a5ed4944fe7ea4).
+
+Seed 22402 produced 54 qualifying demonstrations at ten batches and 65 at 25.
+The two inventories contained all 300 solutions each. In order, there were 172 and 297
+valid scores, 147 and 284 scorable demonstrations, 15 and zero truncations,
+152 and 300 forced closes and 690,124 and 767,290 sampled tokens. Across all 900
+training and sampling rollouts that teacher used 2,277,925 tokens.
+
+`prl224-prl-22402-10` used [63ee24b](https://github.com/marin-community/marin-logbooks/commit/63ee24b23c459ded9f8390db0544b576b7552179)
+and the assimilation command with `--objective gated --seed 22402`, reading the 10-batch
+sample. It completed 21 updates. There were 500/500 evaluation outputs, 498 valid scores,
+one truncation, zero forced closes, 499 thinking blocks, zero reference matches and
+106,058 sampled tokens. The resulting 0.0753 CCC and 1.8283 NMSE differ from the
+same seed's gated control by −0.190 [−0.300, −0.081] and −0.075 [−0.353, 0.203].
+With the base student retained for the empty first seed, the differences from the
+two gated controls are −0.107 CCC [−0.175, −0.040] and +0.292 NMSE [0.115, 0.468].
+This sensitivity analysis includes only one fitted PRL student. All intervals resample
+problems conditional on these runs. They do not cover variation in training.
+
+The first direct checkpoint at [6bf24c9](https://github.com/marin-community/marin-logbooks/commit/6bf24c9546cd5f7b2a18ea5fa8323a18f3183f84)
+had 25 nonzero updates and 259 positive rewards from 300 rollouts (671,000 tokens).
+It scored 0.0171 CCC and 1.6601 NMSE with 51 invalid answers, 34 truncations,
+490 forced closes, zero reference matches and 1,416,736 evaluation tokens.
+The mean prediction was 4.7234, close to the target mean of 4.7910. Pearson correlation
+was only 0.0174. Predicting the train mean of 4.7154 for every example would score
+zero CCC and 1.0009 NMSE. At this point no model beats that constant in squared error.
+
+### 2026-12-30 06:38 UTC — The final student concentrates on a few scores
+
+`prl224-prl-22402-25` used [c4a6e0d](https://github.com/marin-community/marin-logbooks/commit/c4a6e0d4062617b3541cba84b1a5ed4944fe7ea4),
+the same gated student command and the final checkpoint sample. It completed 27 updates
+on 65 lessons. Its manifest and all 500 filenames agreed with the log. All scores and
+thinking blocks were valid with one forced close, zero truncations, zero reference matches
+and 255,481 evaluation tokens.
+
+The final student predicted 5 on 318 solutions, 4 on 94 and 3 on 82. Its mean was 4.486
+and standard deviation 0.775. It scored **0.0721 CCC and 1.0318 NMSE**. Relative to
+the same seed's gated control the changes were −0.193 [−0.280, −0.106] and
+−0.871 [−1.134, −0.627]. Relative to the starting model they were −0.184
+[−0.261, −0.107] and −1.010 [−1.287, −0.767]. Teacher training improved formatting
+and reduced squared error, but agreement deteriorated. In particular, the lower error alone
+does not establish an improvement in judging solutions.
+
+`prl224-math-sft-01` uses [b34a9a5](https://github.com/marin-community/marin-logbooks/commit/b34a9a58292fdf2fa9575fceb97fd5b23aac1d7f)
+and the ordinary SFT command on the single correct untrained MATH demonstration.
+At the same revision use `python -m experiments.post_training.pedagogical_rl.code_pool --output <code-pool-01>`
+on 20 CPUs with 80 GB memory and the grader environment above.
+
+### 2026-12-30 06:40 UTC — One of two regression teachers failed at both checkpoints
+
+The final sample from seed 22401 succeeded as a job. All 300 outputs were present.
+It used 2,700,497 sampled tokens with 242 forced closes, 198 truncations and four
+matches to the reference heuristic. Only one answer parsed, with no scorable lesson.
+No student could be fitted at either checkpoint. The run used 8,119,183 tokens in 900
+rollouts, 3.56 times as many as the other seed with the same rollout budget.
+
+| Student on 500 solutions | CCC ↑ | NMSE ↓ |
+| --- | ---: | ---: |
+| Starting Snowball | 0.2562 | 2.0416 |
+| SFT from untrained teacher, mean of two seeds | 0.223 | 1.820 |
+| Gated imitation from untrained teacher, mean of two seeds | 0.2724 | 1.6434 |
+| PRL at 10 batches, only fitted seed | 0.0753 | 1.8283 |
+| PRL at 25 batches, only fitted seed | 0.0721 | 1.0318 |
+| PRL at 10 batches, base fallback on empty data | 0.1657 | 1.9350 |
+| PRL at 25 batches, base fallback on empty data | 0.1642 | 1.5367 |
+
+With the fallback, the final differences from gated imitation were −0.108 CCC
+[−0.172, −0.047] and −0.107 NMSE [−0.276, 0.060]. Run
+`paired.py --reference gate1.log gate2.log --treatment base.log prl2final.log`
+on the corresponding Iris logs. The fallback reuses the measured base score.
+This experiment does **not** reproduce a joint gain on both regression metrics.
+The direct training comparisons at 900 rollouts are still running.
+
+Use one eight-GPU host to screen the code pool with temperature 0.6, top-p 0.95,
+8,192 total tokens and a forced thinking close after 2,048. Use seed 22401 for
+screening and 52401 for evaluation. Use the separate CPU grader with 16 concurrent
+guests. Verify each verdict batch against the digest of the submitted batch.
