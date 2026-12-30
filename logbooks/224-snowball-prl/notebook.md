@@ -71,3 +71,43 @@ reserved for private work. Close an unfinished block at that boundary and let th
 the balance of the original budget. Count any injected marker separately from sampled actions.
 This changes the decoding policy relative to the paper. Check teacher format, reachability
 and valid student predictions before choosing a setting.
+
+### 2026-12-30 05:16 UTC — Reserving room for the answer
+
+Reno job `prl224-budget-01` succeeded on eight H100s. Reproduce from
+[061b789](https://github.com/marin-community/marin-logbooks/commit/061b789c91052741c859b6df04f3188d4a0f0dfe)
+with the first probe command, changing the mode to `budget` and the output prefix.
+The same 20 training problems received both roles in each condition.
+`summarize.py` checked 120 logged summaries against all expected IDs, gold scores and
+object names. The manifest reports 120 responses with seed 22401. Each thinking limit
+required inserting the close marker on all 40 responses in that condition.
+
+| Private tokens | Valid student scores | Student NMSE | Student CCC | Valid teacher scores | Scorable lessons | Lessons within one point |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No thinking requested | 17 | 2.610 | 0.194 | 20 | 20 | 3 |
+| 2,048 | 19 | 2.322 | 0.164 | 6 | 5 | 1 |
+| 8,192 | 17 | 3.173 | 0.093 | 13 | 4 | 1 |
+
+The no-thinking condition had the highest format compliance but did not include the
+teacher's private work. Its mean absolute error was 3.52 even with the reference score.
+For the first comparison keep private reasoning and use 2,048 tokens, which gave the most
+valid student scores. These small training-sample differences do not establish a performance
+advantage. Freeze the prompts and the total budget at 12,288 for the held-out comparison.
+Use a one-point absolute error threshold on structurally complete demonstrations for imitation.
+The paper leaves the regression threshold and exact reward mapping unspecified. Here a complete
+lesson earns one minus absolute error divided by ten, multiplied by Equation 2. All other
+responses earn zero. Include the sampled private work in teacher gradients and mask the inserted
+close marker. Report failure if no policy update occurs.
+
+### 2026-12-30 05:17 UTC — LoRA training path
+
+The vendored Megatron backend rejects LoRA. Reuse the SkyRL PyTorch Grug model, PEFT
+and the same artifact coordinator for a single-host experiment. The teacher adapts attention
+and shared-expert projections and leaves the 256 routed experts frozen. Use four H100s for
+pipeline-parallel vLLM generation and four for the layer-sharded learner. Disable adapters
+for both student log probability passes. Check the merged projections on each inference stage.
+
+The CPU check `PYTHONPATH=. uv run --project vendor/skyrl --extra cpu --frozen python logbooks/224-snowball-prl/check_gradient.py`
+passed on a tiny four-layer model. It compared completion log probabilities to directly indexed
+logits, checked a positive policy update, compared merged and adapted logits and checked the
+detached student gradient. This does not test the GPU kernels or distributed transfer.

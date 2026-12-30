@@ -109,7 +109,7 @@ def sample(url: str, tokenizer, example: Example, role: str, seed: int, budget: 
     return {**result, "ids": ids}
 
 
-def run(output: str, mode: str, seed: int) -> None:
+def run(output: str, mode: str, seed: int, thinking_budget: int) -> None:
     configure_coreweave_s3()
     train, test = dataset()
     tokenizer = tokenizer_for(MODEL)
@@ -119,7 +119,7 @@ def run(output: str, mode: str, seed: int) -> None:
         tasks = [(row, "student") for row in test]
     else:
         tasks = [(row, "teacher") for row in train]
-    budgets = [0, 2048, 8192] if mode == "budget" else [MAX_NEW]
+    budgets = [0, 2048, 8192] if mode == "budget" else [thinking_budget]
     backend = VllmBackend(
         VllmEngineConfig(
             launcher=VllmLauncherType.CUDA,
@@ -165,7 +165,10 @@ def run(output: str, mode: str, seed: int) -> None:
                 )
                 if i % 20 == 0:
                     LOG.info("Stored %d/%d", i, len(futures))
-    fs.pipe_file(f"{root}/complete.json", json.dumps({"mode": mode, "count": len(futures), "seed": seed}).encode())
+    fs.pipe_file(
+        f"{root}/complete.json",
+        json.dumps({"mode": mode, "count": len(futures), "seed": seed, "budgets": budgets}).encode(),
+    )
 
 
 if __name__ == "__main__":
@@ -174,5 +177,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True)
     parser.add_argument("--mode", choices=["budget", "probe", "base", "untrained"], required=True)
     parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--thinking-budget", type=int, default=MAX_NEW)
     args = parser.parse_args()
-    run(args.output, args.mode, args.seed)
+    if not 0 <= args.thinking_budget <= MAX_NEW - 2 and args.thinking_budget != MAX_NEW:
+        parser.error("Invalid private token limit")
+    run(args.output, args.mode, args.seed, args.thinking_budget)
