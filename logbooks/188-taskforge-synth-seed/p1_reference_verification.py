@@ -74,12 +74,13 @@ def reference_verdict(
 
 
 def checked_reference_receipt(receipt: dict, digest: str, trials: int) -> dict:
-    """Bind the reviewer evidence to one exact submission and its trial count."""
+    """Bind the independent solve evidence to one submission and omit solver identities."""
     reward = receipt.get("independent_reward")
     if (
         receipt["submission_sha256"] != digest
         or len(receipt["counterpart_answers"]) != trials
         or receipt["counterpart_model"] == receipt["independent_model"]
+        or receipt["counterpart_origin"] not in {"validation", "fresh_replay"}
         or not receipt["independent_answer"].strip()
         or receipt["verdict"] not in {"SUPPORTED", "NO_CONSENSUS"}
         or type(reward) not in (int, float)
@@ -88,7 +89,13 @@ def checked_reference_receipt(receipt: dict, digest: str, trials: int) -> dict:
         or (receipt["verdict"] == "SUPPORTED") != (reward == 1)
     ):
         raise ValueError(f"Missing or disputed independent reference verification for {digest}")
-    return receipt
+    return {
+        field: receipt[field]
+        for field in (
+            "submission_sha256", "counterpart_answers", "counterpart_origin",
+            "independent_answer", "independent_reward", "verdict",
+        )
+    }
 
 
 def solve_messages(task: TaskSpec) -> list[dict]:

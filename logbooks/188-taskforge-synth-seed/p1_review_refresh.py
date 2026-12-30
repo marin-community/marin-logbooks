@@ -44,7 +44,9 @@ from taskforge.model.workpiece import WORKPIECE, Workpiece
 from taskforge.stages.quality import canonical_reply, visible_text
 from taskforge.stages.quality_contract import grader_contract_findings
 from taskforge.stages.quality_replay import JUDGE_RETRACTION, RECALL_PROBES
-from verifyit.spec import MODE_DESCRIPTORS, JudgeSpec, Mode, WorkspaceStateSpec, spec_from_table
+from verifyit.grade import numeric_tolerance
+from verifyit.numeric import numeric_literal
+from verifyit.spec import MODE_DESCRIPTORS, JudgeSpec, Mode, NumericSpec, WorkspaceStateSpec, spec_from_table
 
 RUBRIC_FIELDS = (
     "well_posed",
@@ -200,6 +202,35 @@ def reproducible_verifier(summary: dict, grader: VerifyitGrader) -> None:
         raise ValueError("The blinded verifier settings do not rebuild the task's declared grading contract")
     if grader.mode == Mode.JUDGE and "judge_spec" not in summary:
         raise ValueError("A packet judge requires its VerifyIt judge rubric")
+
+
+def checked_structure_evidence(task: TaskSpec, source: dict) -> dict:
+    """Bind the solver's staged structure and integer verifier to the pinned query result."""
+    mounted = [
+        resource for resource in (*task.resources.all, *task.resources.worker)
+        if PurePosixPath(resource.path).suffix.lower() in {".cif", ".mmcif", ".pdb"}
+    ]
+    if len(mounted) != 1 or sha256(resource_bytes(mounted[0])).hexdigest() != source["structure_sha256"]:
+        raise ValueError("PDBThink structure file is missing or changed")
+    path = "/" + mounted[0].path
+    if not any(path in text for _, text in visible_text(task)):
+        raise ValueError("PDBThink solver request does not name the staged structure")
+    spec = verifyit_spec(task.grader) if isinstance(task.grader, VerifyitGrader) else None
+    if (
+        not isinstance(spec, NumericSpec)
+        or numeric_literal(spec.expected) != numeric_literal(source["reference_value"])
+        or numeric_tolerance(spec) >= 1
+        or spec.sech_scale is not None
+    ):
+        raise ValueError("PDBThink verifier does not match the staged query's exact integer answer")
+    return {
+        "solver_file": mounted[0].path,
+        "structure_sha256": source["structure_sha256"],
+        "query_type": source["capability_category"],
+        "tool": source["structure_tool"],
+        "cutoff_angstroms": source["cutoff_angstroms"],
+        "deciding_distance_margin_angstroms": 0.1,
+    }
 
 
 def workspace_replay_layout(task: TaskSpec, solver_files: dict) -> dict:
@@ -564,27 +595,18 @@ def render(args, difficulty_replay: StoragePath | None = None):
                         reference_receipt.get("judge_connection") != packet_judge_pin()
                     ):
                         raise ValueError("A zero-pass judge reference lacks the packet's verifier pin")
-                    row["reference_verification"] = checked_reference_receipt(
+                    verification = checked_reference_receipt(
                         reference_receipt, digest, difficulty.measured_trials
                     )
+                    verification["counterpart_answers"] = [scrub(answer) for answer in verification["counterpart_answers"]]
+                    verification["independent_answer"] = scrub(verification["independent_answer"])
+                    row["reference_verification"] = verification
             if args.version >= 6 and family == "simpleqa-verified":
                 seed_resource = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
                 row["source_uniqueness"] = uniqueness_receipt(read(StoragePath(seed_resource)))
             if args.version >= 6 and family == "pdbthink":
                 seed_resource = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
-                source_record = read(StoragePath(seed_resource))
-                mounted = [
-                    resource for resource in (*task.resources.all, *task.resources.worker)
-                    if PurePosixPath(resource.path).suffix.lower() in {".cif", ".mmcif", ".pdb"}
-                ]
-                if len(mounted) != 1 or sha256(resource_bytes(mounted[0])).hexdigest() != source_record["structure_sha256"]:
-                    raise ValueError(f"PDBThink structure file is missing or changed for {blinded_id}")
-                row["structure_replay"] = {
-                    "solver_file": mounted[0].path,
-                    "query_type": source_record["capability_category"],
-                    "tool": source_record["structure_tool"],
-                    "deciding_distance_margin_angstroms": 0.1,
-                }
+                row["structure_replay"] = checked_structure_evidence(task, read(StoragePath(seed_resource)))
             if args.version >= 6 and family in LONG_CONTEXT_FAMILIES:
                 solver_context = "\n".join(value for _, value in visible_text(task))
                 source, domain = "", ""

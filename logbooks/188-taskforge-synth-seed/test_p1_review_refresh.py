@@ -22,6 +22,7 @@ from p1_review_refresh import (
     bound_controls,
     checked_checklist_alignment,
     checked_cohort,
+    checked_structure_evidence,
     checked_template_coverage,
     difficulty_replay_selections,
     difficulty_yield,
@@ -736,6 +737,33 @@ def closed_form_packet_task(spec: NumericSpec | MathSpec | McqSpec) -> TaskSpec:
         answer_format=PlainText(),
         grader=verifyit_package(spec).grader,
     )
+
+
+def test_structure_packet_binds_the_staged_file_to_the_oracle_answer() -> None:
+    cif = b"data_example\n_entry.id example\n"
+    source = {
+        "structure_sha256": sha256(cif).hexdigest(),
+        "reference_value": "12",
+        "capability_category": "chain-interface",
+        "structure_tool": "gemmi==0.7.5",
+        "cutoff_angstroms": 8.0,
+    }
+    spec = NumericSpec("12", 0.0, 0.0, require_single_answer=True)
+    task = closed_form_packet_task(spec).model_copy(
+        update={
+            "context": ConversationInput(events=(TextMessage(
+                role="user", content="Read /workspace/structure.cif and count the interface residues."
+            ),)),
+            "resources": ResourceGroups(worker=(inline_resource("workspace/structure.cif", cif),)),
+        }
+    )
+    assert checked_structure_evidence(task, source)["cutoff_angstroms"] == 8.0
+    for changed_spec in (replace(spec, expected="13"), replace(spec, tolerance_abs=1.0)):
+        changed = task.model_copy(update={"grader": verifyit_package(changed_spec).grader})
+        with pytest.raises(ValueError, match="exact integer answer"):
+            checked_structure_evidence(changed, source)
+    with pytest.raises(ValueError, match="structure file is missing or changed"):
+        checked_structure_evidence(task, {**source, "structure_sha256": sha256(b"other").hexdigest()})
 
 
 @pytest.mark.parametrize(

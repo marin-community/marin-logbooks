@@ -18,8 +18,9 @@ def test_packet_rejects_a_disputed_reference_receipt() -> None:
     receipt = {
         "submission_sha256": "abc",
         "counterpart_answers": ["0.8301", "0.8301", "0.79"],
-        "counterpart_model": "first",
-        "independent_model": "second",
+        "counterpart_model": "teacher-deepseek-v4.1",
+        "counterpart_origin": "fresh_replay",
+        "independent_model": "teacher-mistral-5-flash",
         "independent_answer": "0.8301",
         "independent_reward": 0.0,
         "verdict": "DISPUTED",
@@ -30,4 +31,6 @@ def test_packet_rejects_a_disputed_reference_receipt() -> None:
     with pytest.raises(ValueError, match="disputed"):
         checked_reference_receipt(receipt, "abc", 3)
     receipt["independent_reward"] = 1.0
-    assert checked_reference_receipt(receipt, "abc", 3) == receipt
+    assert checked_reference_receipt(receipt, "abc", 3) == {
+        key: value for key, value in receipt.items() if key not in {"counterpart_model", "independent_model"}
+    }
