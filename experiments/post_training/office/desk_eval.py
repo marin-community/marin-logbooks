@@ -22,7 +22,7 @@ from taskcompendium.grading_result import Outcome
 from taskcompendium.identity import canonical_sha256
 from taskcompendium.models import TaskSpec
 
-from experiments.post_training.festival.browser import DESK_DIGEST, desk_catalog
+from experiments.post_training.festival.browser import DESK_DIGEST, GUIDED_DIGEST, desk_catalog, desk_digest
 from experiments.post_training.festival.corpus import engine, rollout
 
 MODEL = "open-athena/Marin-Snowball-67B-A2B-v0.25"
@@ -97,33 +97,45 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=StoragePath, required=True)
     parser.add_argument("--output", type=StoragePath, required=True)
+    parser.add_argument("--control", type=StoragePath)
+    parser.add_argument("--control-output", type=StoragePath)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     configure_coreweave_s3()
-    if args.output.exists():
-        raise FileExistsError(args.output)
+    if bool(args.control) != bool(args.control_output) or args.output == args.control_output:
+        parser.error("Supply both control paths and use distinct output paths")
+    runs = []
     with TemporaryDirectory() as folder:
         path = Path(folder) / "tasks.parquet"
-        path.write_bytes(args.archive.read_bytes())
-        tasks = list(desk_catalog(path).values())
+        for archive, dest in ((args.control, args.control_output), (args.archive, args.output)):
+            if archive is None:
+                continue
+            if dest.exists():
+                raise FileExistsError(dest)
+            path.write_bytes(archive.read_bytes())
+            digest = desk_digest(path)
+            runs.append((digest, list(desk_catalog(path, digest).values()), dest))
+    if args.control and [run[0] for run in runs] != [DESK_DIGEST, GUIDED_DIGEST]:
+        raise ValueError("Expected original control and guided treatment")
     config = ServedModelConfig(
         weights=MODEL, revision=REVISION, api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT
     )
     with local_inference(config, SERVER, num_chips=CHIPS) as session:
         endpoint = session.model.endpoint
-        rows = asyncio.run(evaluate(tasks, endpoint.base_url, endpoint.model))
-        report = dict(
-            model=MODEL,
-            revision=REVISION,
-            archive=DESK_DIGEST,
-            sampling=SAMPLING,
-            context=CONTEXT,
-            completion=COMPLETION,
-            limits=episode(tasks[0]).limits.model_dump(),
-            rows=rows,
-        )
-        args.output.write_text(json.dumps(report, sort_keys=True))
-        logging.info("Saved %d graded attempts", len(rows))
+        for digest, tasks, dest in runs:
+            rows = asyncio.run(evaluate(tasks, endpoint.base_url, endpoint.model))
+            report = dict(
+                model=MODEL,
+                revision=REVISION,
+                archive=digest,
+                sampling=SAMPLING,
+                context=CONTEXT,
+                completion=COMPLETION,
+                limits=episode(tasks[0]).limits.model_dump(),
+                rows=rows,
+            )
+            dest.write_text(json.dumps(report, sort_keys=True))
+            logging.info("Saved %d graded attempts for %s", len(rows), digest)
 
 
 if __name__ == "__main__":

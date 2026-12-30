@@ -34,6 +34,7 @@ from .panel import Observation, compare
 DEFAULT_ARCHIVE = Path("outputs/office/office-v1.zip")
 OFFICE_DIGEST = "61d26f6da993baa8ff6c4e8ead3f133b1f50263b68e6a24933c17ca987d3db51"
 DESK_DIGEST = "4b2c8904f110e29d5dc87f058dab4e15eb339f2618eb1d77602422bb5e05368d"
+GUIDED_DIGEST = "c018a7340961b34a0a4120c4103e7835cbd13b7cea4c963fa28517d0675a0b24"
 WEB = Path(__file__).with_name("web")
 
 
@@ -173,6 +174,13 @@ def inspections(task: TaskSpec) -> list[Action]:
     return calls
 
 
+def desk_digest(path: Path) -> str:
+    digest = sha256(path.read_bytes()).hexdigest()
+    if digest not in (DESK_DIGEST, GUIDED_DIGEST):
+        raise ValueError("Unexpected service desk release")
+    return digest
+
+
 def desk_catalog(path: Path, digest: str = DESK_DIGEST) -> dict[str, TaskSpec]:
     raw = path.read_bytes()
     if sha256(raw).hexdigest() != digest:
@@ -245,6 +253,7 @@ def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: di
     @app.get("/api/desk")
     async def service_desk():
         tasks = []
+        descriptions = {t.name: t.description for t in next(iter(desk.values())).interaction_tools} if desk else {}
         for task in (desk or {}).values():
             event = task.context.events[0]
             assert isinstance(event, TextMessage)
@@ -264,6 +273,7 @@ def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: di
                     method=ep.method,
                     path=ep.path,
                     service=SERVICES[ep.execute.__module__],
+                    description=descriptions.get(name),
                     parameters=ep.definition.parameters,
                 )
                 for name, ep in ROUTES.items()
@@ -374,14 +384,27 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--desk", type=Path)
     parser.add_argument("--desk-results", type=Path)
+    parser.add_argument("--desk-control", type=Path)
     args = parser.parse_args()
-    desk = desk_catalog(args.desk) if args.desk else None
+    digest = desk_digest(args.desk) if args.desk else None
+    desk = desk_catalog(args.desk, digest) if digest else None
     results = None
     if args.desk_results:
         artifact = json.loads(args.desk_results.read_text())
         results = artifact["results"]
-        if not desk or artifact["archive"] != DESK_DIGEST or set(results) != set(desk):
+        if not desk or artifact["archive"] != digest or set(results) != set(desk):
             raise ValueError("Desk results do not match the release")
+    if args.desk_control:
+        control = json.loads(args.desk_control.read_text())
+        if (
+            not results
+            or digest != GUIDED_DIGEST
+            or control["archive"] != DESK_DIGEST
+            or set(control["results"]) != set(results)
+        ):
+            raise ValueError("A comparison needs matched guided and original results")
+        for key, result in results.items():
+            result["control"] = control["results"][key]
     uvicorn.run(
         browser(catalog(args.archive), desk, results),
         host="127.0.0.1",

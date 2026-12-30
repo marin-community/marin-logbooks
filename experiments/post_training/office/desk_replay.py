@@ -14,7 +14,7 @@ from rolloutengine.harness.office.desk import ROUTES, DeskSession, DeskSetup
 from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage
 from taskcompendium.models import TaskSpec, TextMessage
 
-from experiments.post_training.festival.browser import DESK_DIGEST, desk_catalog
+from experiments.post_training.festival.browser import desk_catalog, desk_digest
 
 from .desk_eval import COMPLETION, CONTEXT, MODEL, REVISION, SAMPLING, attempt, episode
 
@@ -79,12 +79,14 @@ def public_trace(row: dict) -> dict:
     return dict(calls=calls, passed=row["reward"] == 1, turns=len(row["turns"]), stop=row["stop"])
 
 
-async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, original: dict[str, TaskSpec] | None = None):
+async def verify(
+    tasks: dict[str, TaskSpec], report: dict, folder: Path, digest: str, original: dict[str, TaskSpec] | None = None
+):
     """Freeze the entire population in two independent review orders."""
     expected = dict(
         model=MODEL,
         revision=REVISION,
-        archive=ORIGINAL_DIGEST if original else DESK_DIGEST,
+        archive=ORIGINAL_DIGEST if original else digest,
         sampling=SAMPLING,
         context=CONTEXT,
         completion=COMPLETION,
@@ -119,7 +121,7 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, origina
     folder.mkdir(exist_ok=False)
     for key, raw in cases.items():
         (folder / f"{key}.json").write_text(raw)
-    (folder.parent / (folder.name + "-results.json")).write_text(json.dumps(dict(archive=DESK_DIGEST, results=results)))
+    (folder.parent / (folder.name + "-results.json")).write_text(json.dumps(dict(archive=digest, results=results)))
     for seed in (206, 207):
         keys = list(cases)
         Random(seed).shuffle(keys)
@@ -137,4 +139,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     original = desk_catalog(args.original, ORIGINAL_DIGEST) if args.original else None
-    asyncio.run(verify(desk_catalog(args.archive), json.loads(args.report.read_text()), args.folder, original))
+    digest = desk_digest(args.archive)
+    asyncio.run(
+        verify(desk_catalog(args.archive, digest), json.loads(args.report.read_text()), args.folder, digest, original)
+    )

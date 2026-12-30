@@ -29,6 +29,7 @@ class DeskSetup(Body):
     records: Store
     credit_context: CreditContext | None = None
     optional_refund_reason: payments.RefundReason | None = None
+    descriptions: dict[str, str] | None = None
 
 
 class DeskSession:
@@ -81,7 +82,15 @@ class DeskSession:
 
 class DeskProvider(StateToolProvider):
     def tools(self, requirement: ProviderRequirement) -> tuple[FunctionDefinition, ...]:
-        return tuple(endpoint.definition for endpoint in ROUTES.values())
+        descriptions = DeskSetup.model_validate(requirement.initial_state).descriptions
+        if descriptions is None:
+            return tuple(endpoint.definition for endpoint in ROUTES.values())
+        if descriptions.keys() != ROUTES.keys() or any(not text.strip() for text in descriptions.values()):
+            raise ValueError("Expected one nonempty description per desk operation")
+        return tuple(
+            endpoint.definition.model_copy(update={"description": descriptions[name]})
+            for name, endpoint in ROUTES.items()
+        )
 
     async def open(self, context: ToolContext) -> DeskSession:
         return DeskSession(DeskSetup.model_validate(context.requirement.initial_state).model_copy(deep=True))

@@ -298,3 +298,18 @@
 #model-run .dim {
   margin: 10px 0;
 }
+#description {
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+  margin-top: 12px;
+}
+.comparison > details > summary {
+  font-size: 13px;
+  font-weight: 600;
+}

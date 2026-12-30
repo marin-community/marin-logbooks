@@ -117,6 +117,8 @@ function fields() {
     eventId: invoice.metadata.event,
   };
   $("route").textContent = tool.method + " " + tool.path;
+  $("description").hidden = !tool.description;
+  $("description").textContent = tool.description || "";
   $("preview").hidden = tool.name !== "create_credit_note";
   const resolve = (node) => (node.$ref ? schema.$defs[node.$ref.split("/").pop()] : node);
   function field(k, v, path, required) {
@@ -265,21 +267,34 @@ function run(preview) {
   replay([...actions, { name: preview ? "preview_credit_note" : op().name, arguments: args }]);
 }
 
-function modelRun(result) {
-  const panel = $("model-run");
-  panel.hidden = !result;
-  if (!result) return;
-  panel.open = false;
+const verdict = (r) => (r.passed ? "Passed" : "Failed");
+
+function attempt(label, result) {
   const calls = result.calls.map((step, i) => {
     const label = !step.response ? "Not executed" : step.response.error ? "Rejected" : "OK";
     const details = { request: step.arguments, response: step.response };
     return `<details><summary>${i + 1}. ${safe(step.name)} · ${label}</summary><pre>${safe(JSON.stringify(details, null, 2))}</pre></details>`;
   });
-  panel.innerHTML =
-    `<summary>Snowball v0.25 · ${result.passed ? "Passed" : "Failed"} · ${result.turns} turns · ${calls.length} calls</summary>
+  return (
+    `<summary>${label} · ${verdict(result)} · ${result.turns} turns · ${calls.length} calls</summary>
     <div class="dim">Recorded attempt · ${safe(result.stop)} · Independent of your changes</div>
     ${result.original_passed !== result.passed ? "<p>Grade corrected after review. The recorded calls are unchanged.</p>" : ""}` +
-    (calls.join("") || "<p>No tool calls.</p>");
+    (calls.join("") || "<p>No tool calls.</p>")
+  );
+}
+
+function modelRun(result) {
+  const panel = $("model-run");
+  panel.hidden = !result;
+  if (!result) return;
+  panel.open = false;
+  panel.innerHTML = result.control
+    ? `<summary>Snowball v0.25 · Schema only — ${verdict(result.control)} · With API guidance — ${verdict(result)}</summary>
+       <div class="comparison">
+         <details open>${attempt("Schema only", result.control)}</details>
+         <details open>${attempt("With API guidance", result)}</details>
+       </div>`
+    : attempt("Snowball v0.25", result);
 }
 
 async function start() {

@@ -314,3 +314,9 @@ Reproduce with the [desk instructions](../../experiments/post_training/README.md
 | desk-v1.2.parquet | `4b2c8904f110e29d5dc87f058dab4e15eb339f2618eb1d77602422bb5e05368d` |
 | desk-validation-v1.2.zip | `ea1fbc64316b2c148c3b72c7c82d8411b77044fc8cfd72953c729349a4655563` |
 | desk-v025-review.zip | `b7bb750e5c8f2d21ccbb02f83de157d06acd51d5f354aec4eddb79fabcbcf902` |
+
+### Desk API guidance design
+
+2026-12-30 UTC. Pair the existing 12 desk requests under the v1.2 grader. Run the schema-only control first and then the same tasks with descriptions on one unchanged release v0.25 server. Use the prior greedy decoding and turn limits. Count both gains and losses. The small reused panel tests how documentation affects these workflows. It cannot establish transfer.
+
+GLM-4.7-Flash generated six alternatives per operation from the local schemas, handlers and constraints on two batch H100s. No requests, grades or prior trajectories went to the teacher. Select one complete generation per operation for accuracy against the local API. Preserve the 21 selections and raw generations privately. Guided archive SHA-256 `c018a7340961b34a0a4120c4103e7835cbd13b7cea4c963fa28517d0675a0b24`. Removing the descriptions reproduced all twelve original TaskSpecs. Across both arms all 24 CPU references succeeded and all 120 negative controls failed. The solver received only public messages and tool definitions.
