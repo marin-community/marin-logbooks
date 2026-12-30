@@ -533,3 +533,29 @@ action, 30 turns and 32,768 tokens including context. Measure early answers by a
 answer marker or assertion or a gold answer of at least four characters absent from
 the question appearing before the first query. This heuristic can miss paraphrases.
 Use one rollout per test question at temperature 0.6 and report search calls.
+
+### 2026-12-30 07:04 UTC — Search training protocol
+
+The search baseline uses [bdaeb12](https://github.com/marin-community/marin-logbooks/commit/bdaeb1215f33c6af96835c976639888593e633ff)
+and `run_skyrl(directory, "search", "--data", DATA, "--output", OUTPUT)`, where
+DATA is the verified search dataset and directory is a temporary directory.
+Test teacher and student prompts on 12 training questions before evaluating base recall.
+For training replace `search` with `search_train` and add `--stage` with one of
+`teacher`, `control`, `imitate` or `student`. The last two stages take
+`--source` pointing to the teacher and imitation prefixes respectively.
+
+Use 150 teacher batches of eight questions with four trajectories each, LR 5e-5.
+The teacher gets recall times the jump score (beta 0.25) minus one for an early answer.
+The teacher's own private thoughts contribute to policy gradients. Only public actions
+contribute to the jump score and student loss. Condition on search results in both.
+Select up to 999 random traces with recall at least 0.1, no early answer and a
+student sequence that fits 24,576 tokens. Train for 200 gated imitation steps with
+batch size six. Continue this student and the starting model separately for 500
+RL steps on recall. Both use groups of four for eight questions, LR 2e-5 and
+the direct objective described above. Use temperature 0.9 and top-p 0.95 for training.
+Use rank 16 attention and shared-expert adapters throughout search so that student
+updates can transfer back to the inference workers. The batch shapes, learning rates,
+penalty magnitude, adapters, query format and snippet lengths are replication choices.
+
+The extended math runs use [2d91eda](https://github.com/marin-community/marin-logbooks/commit/2d91eda476a4bc70117cf8bd80a8348b252dfa8c)
+or later with `--teacher-draws 16` in both `screen` and `sample_checkpoint`.
