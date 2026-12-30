@@ -52,13 +52,15 @@ class Arm(StrEnum):
     DIRECT_START = "directstart"
     SINGLE_MODE = "singlemode"
     INNER_BOX = "innerbox"
+    BOX_PERIOD = "boxperiod"
     GSM_WORK = "gsmwork"
     SHORT_WORK = "shortwork"
     TERSE_PAIRS = "tersepairs"
     FRAMED = "framed"
 
 
-DISTINCT_MATH = (Arm.SINGLE_MODE, Arm.INNER_BOX)
+BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD)
+DISTINCT_MATH = (Arm.SINGLE_MODE, *BOX_ARMS)
 PAIRED_MATH = (Arm.MATH_ONLY, Arm.FINAL_CUE, Arm.DIRECT_START)
 
 
@@ -142,8 +144,10 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
     if not row["chat_template_kwargs"]["enable_thinking"]:
         return row
     question, reply = row["messages"]
-    if arm == Arm.INNER_BOX:
+    if arm in BOX_ARMS:
         cue = "\n" + reply["content"]
+        if arm == Arm.BOX_PERIOD:
+            cue += "."
     elif arm == Arm.FINAL_CUE:
         cue = FINAL_CUE
     else:
@@ -163,7 +167,7 @@ def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str,
     """Replace only selected math replies and keep the initial shuffled ordering."""
     if arm == Arm.SINGLE_MODE:
         return single_mode_rows(directory, tok)
-    if arm == Arm.INNER_BOX:
+    if arm in BOX_ARMS:
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
         if hashlib.sha256(raw).hexdigest() != SINGLE_SHA:
             raise ValueError("Expected the frozen single-mode training file")

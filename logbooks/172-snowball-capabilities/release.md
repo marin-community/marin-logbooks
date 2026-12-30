@@ -1166,3 +1166,35 @@ Verify uploaded bytes under `innerbox/$sha/`. Use the Reno batch command with na
 The Reno coordinator and all four trainer tasks succeeded without failures or preemptions. Finelog recorded 17 finite losses in a single execution, from 0.742595 to 0.274932. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `79e5bffaad086101397c420c48da2c936c0bff7173676b9fa5d827b19ce14e9b`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the distinct prompt control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. Compare unclosed spans and the position of stray closing markers relative to the box. The control had no open spans and 30 stray closing markers, all on GSM8K and immediately before a boxed answer. Compare long algebra replies against the control’s nine replies over 512 tokens using 15,306 tokens. Retain the release accuracy and token thresholds. Use job name `ih172-release28-practice-innerbox-e433717881`.
+
+### 2026-12-30 The extra box moved marker errors into algebra
+
+The practice coordinator completed both groups. All 256 first replies matched the model, claim, request and prompt length checks. Both usage windows reconciled after excluding the warmup token and its cutoff. No reply reached the generation cap or left a reasoning span open.
+
+| Group | Correct, release → extra box | Gained / lost | Generated, release → extra box | Malformed, extra box |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 126 | 0 / 2 | 95,366 → 33,105 | 14 |
+| GSM8K | 116 → 116 | 5 / 5 | 26,736 → 13,819 | 9 |
+| Total | 244 → 242 | 5 / 7 | 122,102 → 46,924 | 23 |
+
+Generation fell 2.60× overall and 2.53× on the 237 shared successes (106,454 → 42,095). Eighteen shared successes had malformed markers. Reasoning totals are unknown for both groups. The checkpoint missed the practice thresholds by two answers and 6,224 generated tokens. Reject it for the full suite.
+
+Against the distinct prompt control, four answers improved and four regressed. GSM8K replies with a stray closing marker fell from 30 to nine. Six of those nine had boxes both before the marker and immediately after it, two had a box only immediately after it, and one had neither pattern. Algebra went from zero to 14 malformed replies. Thirteen had two opening markers and one had three, all with a single closing marker. All 15 extra openings followed a box somewhere earlier in the reply. Both fits had nine algebra replies above 512 tokens. Their cost fell from 15,306 to 11,994 tokens.
+
+### 2026-12-30 Punctuate the box inside reasoning
+
+On the practice algebra panel, 126 of 128 release reasoning spans ended with a period and 47 ended with a closing brace followed by a period. On the extra box fit those counts were 30 and 17. This exploratory observation suggests testing whether punctuation can distinguish the end of a reasoning span from the end of a direct reply. No practice text enters training.
+
+Append a period after the inner box only. Keep the outer answer and all direct examples unchanged. Use the same distinct prompt source as the extra box fit.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=885975a5d65c370d2e1b515373f94734f08f988f3e42086ff6b412474544db3b
+uv run --no-sync python -m "$module" prepare "$singlemode" "$boxperiod" --arm boxperiod
+echo "$sha  $boxperiod/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm boxperiod
+```
+
+Verified all 272 direct rows byte for byte against the extra box fit and only the intended period change on each of 272 thinking rows. The longest example has 944 tokens. Supervised tokens rose from 53,355 to 53,381. Lint, type checks, 46 tests and the dry run passed.
+
+Verify uploaded bytes under `boxperiod/$sha/`. Use the Reno batch command with name `ih172-release28-boxperiod-885975a5d65c` and arguments `train "$sha" --arm boxperiod --run`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require successful coordinator and four trainers, 17 finite losses in one execution and a verified step-16 export. Compare extra algebra openings, stray GSM8K closings, open spans and algebra replies over 512 tokens against the extra box fit. Keep the practice thresholds of complete accounting, at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens before the matched 23-task comparison.
