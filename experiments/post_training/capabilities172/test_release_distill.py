@@ -2,8 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import random
+from pathlib import Path
 
 import pytest
+from levanter.tokenizers import load_tokenizer
+from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
+from tokenizers import Tokenizer, models, pre_tokenizers
 
 from .release_direct import Assessment
 from .release_distill import (
@@ -14,6 +18,7 @@ from .release_distill import (
     check_terse_coverage,
     direct_gsm_rows,
     framed_rows,
+    marker_mask_template,
     mode_pair,
     paired_only,
     repeated_span,
@@ -277,3 +282,25 @@ def test_quarter_thinking_keeps_control_selection_and_shuffle_in_each_quartile()
         else:
             assert row == plain
     assert counts == [2, 2, 2, 2]
+
+
+def test_marker_mask_preserves_input_and_both_supervised_spans(tmp_path: Path):
+    vocab = {word: i for i, word in enumerate(["[UNK]", "derive", "result", "question"])}
+    tokenizer = Tokenizer(models.WordLevel(vocab, unk_token="[UNK]"))
+    tokenizer.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
+    tokenizer.add_special_tokens(["<|start_think|>", "<|end_think|>", "<|eot_id|>"])
+    tokenizer.save(str(tmp_path / "tokenizer.json"))
+    tok = load_tokenizer(str(tmp_path))
+    question = {"role": "user", "content": "question"}
+    reply = {"role": "assistant", "content": "result"}
+    turns = [[question, dict(reply, reasoning_content="derive")], [question, reply]]
+    control = tok.apply_chat_template_with_masks(turns, chat_template=MARIN_CHAT_TEMPLATE)
+    masked = tok.apply_chat_template_with_masks(turns, chat_template=marker_mask_template())
+    assert masked["input_ids"] == control["input_ids"]
+    assert masked["assistant_masks"][1] == control["assistant_masks"][1]
+    ids = masked["input_ids"][0]
+    assert [tok.decode([i]) for i, flag in zip(ids, masked["assistant_masks"][0], strict=True) if flag] == [
+        "derive",
+        "result",
+        "<|eot_id|>",
+    ]

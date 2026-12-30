@@ -17,6 +17,7 @@ import click
 from levanter.tokenizers import load_tokenizer
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from marin.execution.step_runner import StepRunner
+from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 from verifyit.modes.extract import BOXED, extract_boxed
 
 from experiments.post_training.capabilities172 import (
@@ -55,6 +56,7 @@ class Arm(StrEnum):
     SUBJECT_MODE = "subjectmode"
     DIRECT_ONLY = "directonly"
     QUARTER_BOX = "quarterbox"
+    MASK_MARKERS = "maskmarkers"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
     MATH_SPAN = "mathspan"
@@ -71,7 +73,7 @@ class Arm(StrEnum):
 BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN, Arm.ANSWER_LINE)
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY, Arm.QUARTER_BOX)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
-DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
+DISTINCT_MATH = (Arm.MASK_MARKERS, *MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
 RATE_CONTROLS = {
     Arm.MODES_2X: (Arm.MODES, MODES_SHA, 2e-6),
     Arm.BOX_MID: (Arm.BOX_PERIOD, BOX_PERIOD_SHA, 2.5e-6),
@@ -189,20 +191,50 @@ def with_direct_start(row: dict) -> dict:
     return dict(row, messages=[question, dict(reply, content=DIRECT_START + reply["content"])])
 
 
+def marker_mask_template() -> str:
+    """Keep both reasoning markers as context while supervising only the work and final reply."""
+    start = "{% generation %}"
+    end = "{{- text(content) | trim -}}"
+    if MARIN_CHAT_TEMPLATE.count(start) != 1 or MARIN_CHAT_TEMPLATE.count(end) != 1:
+        raise ValueError("Expected one assistant generation block")
+    prefix, assistant = MARIN_CHAT_TEMPLATE.split(start)
+    reasoning, suffix = assistant.split(end)
+    if "message.reasoning_content" not in reasoning:
+        raise ValueError("Expected reasoning before the final answer")
+    return (
+        prefix
+        + """{%- if message.get('reasoning_content') -%}
+      {{- '<|start_think|>' -}}
+      {% generation %}{{- message.reasoning_content -}}{% endgeneration %}
+      {{- '<|end_think|>' -}}
+    {%- endif -%}
+    {% generation %}"""
+        + end
+        + suffix
+    )
+
+
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
     if arm in BOX_RATE_ARMS:
         arm = Arm.BOX_PERIOD
     if arm in MODE_ARMS:
         return single_mode_rows(directory, tok, arm)
-    if arm in BOX_ARMS:
+    if arm in BOX_ARMS or arm == Arm.MASK_MARKERS:
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
         if hashlib.sha256(raw).hexdigest() != SINGLE_SHA:
             raise ValueError("Expected the frozen single-mode training file")
         counts = {
             family: [size // release_direct.GROUPS] * release_direct.GROUPS for family, size in SINGLE_COUNTS.items()
         }
-        return [with_final_cue(json.loads(line), arm) for line in raw.splitlines()], counts
+        cue = Arm.BOX_PERIOD if arm == Arm.MASK_MARKERS else arm
+        rows = [with_final_cue(json.loads(line), cue) for line in raw.splitlines()]
+        if arm == Arm.MASK_MARKERS:
+            # A per-example override leaves the exported tokenizer template unchanged.
+            template = marker_mask_template()
+            for row in rows:
+                row["chat_template_kwargs"]["chat_template"] = template
+        return rows, counts
     if arm in (Arm.FRAMED, Arm.MODES_2X, *PAIRED_MATH):
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
         expected = TERSE_PAIRS_SHA if arm == Arm.FRAMED else MODES_SHA

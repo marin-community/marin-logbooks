@@ -1512,3 +1512,35 @@ Verify uploaded bytes under `quarterbox/$sha/`. Start from release with peak 2e-
 Iris preempted the first trainer group during initialization. The coordinator resumed, and all four replacement workers and the coordinator succeeded. Across both groups, Finelog recorded 17 distinct steps with finite losses in a single execution, from 0.750250 to 0.287129. Both records for step 16 had the same loss. All four workers finished saving before the shutdown connection warnings. The step-16 export matched the release architecture and tensor names. All 79 indexed shards were nonempty and totaled 268,315,593,568 bytes. The private manifest has SHA-256 `7e5e40b3431a5fb37fcfeead0643fc99092d43f3f9416ff2ac6a98ee613f9c30`.
 
 Evaluate this checkpoint in Reno at batch priority under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). The 256 saved release replies and 256 replies from the 2e-6 punctuation control matched their respective receipts. The preview verified 256 distinct requests with the pinned evaluation code, tokenizer revision and generation settings. The control produced eight extra algebra openings, nine stray GSM8K closings and zero unclosed spans. Six stray closings followed an earlier box. Check whether reducing the share of thinking examples reduces stray closings while keeping all reasoning spans closed. Direct-only training left ten algebra replies open. Check marker counts and whether all 128 algebra responses still include reasoning with thinking enabled. Keep thinking disabled for GSM8K. Compare the same nine algebra questions that required more than 512 tokens each in the control (13,945 tokens combined) and report the remaining 119 separately. Require at least 244 correct replies, at most 40,700 generated tokens and 30,704 reasoning tokens, and no malformed replies before evaluating all 23 tasks. Use job name `ih172-release28-practice-quarterbox-e433717881`.
+
+### 2026-12-30 Fewer thinking examples reduced marker errors and increased token use
+
+The practice coordinator verified both usage windows and succeeded. All 256 first replies matched their claims, request hashes, model identities and release prompt lengths. Counts exclude the one-token startup probe. No practice reply hit the cap.
+
+| Group | Correct, release → 25% thinking | Gained / lost | Generated tokens, release → 25% thinking | Malformed with 25% thinking |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 128 → 120 | 0 / 8 | 95,366 → 46,598 | 5 |
+| GSM8K | 116 → 115 | 6 / 7 | 26,736 → 13,320 | 7 |
+| Total | 244 → 235 | 6 / 15 | 122,102 → 59,918 | 12 |
+
+Generation shortened 2.04× overall and 2.10× on the 229 shared successes (109,324 → 52,126 tokens). Eleven shared successes contained malformed markers. Neither group has a reliable reasoning total. Reject this checkpoint for the full suite. It fell nine answers short and exceeded the generation budget by 19,218 tokens.
+
+Against the balanced punctuation control, six answers improved and 14 regressed. All 128 algebra replies contained reasoning. Extra openings fell from eight to five, all after a newline. Two other algebra replies left reasoning open and supplied no final answer. GSM8K stray closings fell from nine to seven. Three followed an earlier box and all seven immediately preceded a box.
+
+The same nine long algebra questions used 13,945 → 19,995 tokens with one loss. The other 119 used 20,631 → 26,603 tokens with three gains and seven losses. The number of algebra replies over 512 tokens rose from nine to 17. GSM8K used 12,448 → 13,320 tokens.
+
+### 2026-12-30 Exclude reasoning markers from training loss
+
+Changing the mode balance altered both solution length and marker errors. Test whether teaching the short solutions while removing the direct loss on reasoning markers preserves the release model's handling of those markers. The markers remain in context and the model still predicts them at inference. A risk is that the model ends its derivation without closing the span. Count those replies separately and grade them as unanswered.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=8603858a03da1c6eb41aed591d281f7388aab92542ab72983eaf8e09ee55f49b
+uv run --no-sync python -m "$module" prepare "$singlemode" "$maskmarkers" --arm maskmarkers
+echo "$sha  $maskmarkers/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm maskmarkers
+```
+
+The training preprocessor verified that every input token matched the balanced punctuation control on all 544 rows. The per-example template excludes only the opening and closing markers from the loss on 272 thinking rows. All 272 direct loss masks are unchanged. The exported template and evaluation settings stay fixed. Supervised tokens fell from 53,381 to 52,837 and the longest example still had 944 tokens. Lint, type checks, 51 tests and the dry run passed.
+
+Verify uploaded bytes under `maskmarkers/$sha/`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Use `train "$sha" --arm maskmarkers --run` as Reno batch job `ih172-release28-maskmarkers-8603858a03da`. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. Compare reasoning coverage, extra openings, stray closings, open spans and the same nine long algebra questions against the punctuation control. Require complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task evaluation.

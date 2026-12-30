@@ -145,7 +145,8 @@ def render_stats(spec: SFTSpec, rows: list[dict], directory: str, tokenizer: str
     component = build_chat_data_config(spec, [directory], tokenizer).components["compact"]
     fmt = component.format
     assert isinstance(fmt, ChatLmDatasetFormat)
-    encoded = fmt.build_preprocessor(tok)(rows)
+    preprocess = fmt.build_preprocessor(tok)
+    encoded = preprocess(rows)
     for index, (row, item) in enumerate(zip(rows, encoded, strict=True)):
         ids = item["input_ids"]
         if len(ids) > spec.seq_len:
@@ -160,7 +161,25 @@ def render_stats(spec: SFTSpec, rows: list[dict], directory: str, tokenizer: str
             expected = f"<|start_think|>{reply['reasoning_content']}<|end_think|>{expected}"
         elif reply.get("reasoning_content"):
             raise ValueError(f"{arm} row {index} contains reasoning in nonthinking mode")
-        if tok.decode(ids[item["assistant_masks"] == 1].tolist()) != expected:
+        mask = item["assistant_masks"]
+        if "chat_template" in row["chat_template_kwargs"]:
+            # Compare every token and loss position with the original chat template.
+            (control,) = preprocess([dict(row, chat_template_kwargs={"enable_thinking": thinking})])
+            if ids.tolist() != control["input_ids"].tolist():
+                raise ValueError(f"{arm} row {index} changed the rendered tokens")
+            supervised = control["assistant_masks"]
+            if tok.decode(ids[supervised == 1].tolist()) != expected:
+                raise ValueError(f"{arm} row {index} has an unexpected control span")
+            wanted = supervised.copy()
+            for marker in ("<|start_think|>", "<|end_think|>"):
+                (marker_id,) = tok.encode(marker, add_special_tokens=False)
+                positions = ids == marker_id
+                if int(positions.sum()) != int(thinking):
+                    raise ValueError(f"{arm} row {index} has unexpected reasoning markers")
+                wanted[positions] = 0
+            if mask.tolist() != wanted.tolist():
+                raise ValueError(f"{arm} row {index} changed the wrong loss positions")
+        elif tok.decode(ids[mask == 1].tolist()) != expected:
             raise ValueError(f"{arm} row {index} has an unexpected supervised span")
     return {
         "sha256": digest,
