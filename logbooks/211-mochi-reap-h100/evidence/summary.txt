@@ -22,23 +22,40 @@ Tool calls, 256 prompts
   reap-25-total: {'usable': 235, 'no call': 21}
   reap-50-total: {'usable': 230, 'no call': 20, 'call not closed': 5, 'unknown tool': 1}
 Mini suite, chat: 17 benchmarks
-  unquantized-1: item mean 0.3934, benchmark-metric mean 0.3959, minus mxfp8 +0.0278 [-0.0060, +0.0617], length stops 238/740, timeouts 0/740
-  unquantized-2: item mean 0.3787, benchmark-metric mean 0.3838, minus mxfp8 +0.0131 [-0.0198, +0.0457], length stops 229/740, timeouts 0/740
-  mxfp8: item mean 0.3656, benchmark-metric mean 0.3683, minus mxfp8 +0.0000 [+0.0000, +0.0000], length stops 228/740, timeouts 0/740
-  reap-25-total: item mean 0.3351, benchmark-metric mean 0.3372, minus mxfp8 -0.0305 [-0.0670, +0.0062], length stops 253/740, timeouts 0/740
-  reap-25-average: item mean 0.3276, benchmark-metric mean 0.3310, minus mxfp8 -0.0380 [-0.0767, +0.0012], length stops 268/740, timeouts 0/740
-  reap-50-total: item mean 0.2298, benchmark-metric mean 0.2317, minus mxfp8 -0.1358 [-0.1746, -0.0974], length stops 356/740, timeouts 0/740
-  reap-50-average: item mean 0.2588, benchmark-metric mean 0.2593, minus mxfp8 -0.1068 [-0.1462, -0.0676], length stops 319/740, timeouts 0/740
-  mxfp8-layers-0-2-empty: item mean 0.3988, benchmark-metric mean 0.4042, minus mxfp8 +0.0333 [-0.0023, +0.0685], length stops 229/740, timeouts 0/740
-  h100-mxfp8: item mean 0.3322, benchmark-metric mean 0.3359, minus mxfp8 -0.0333 [-0.0664, -0.0005], length stops 258/740, timeouts 0/740
+  run unquantized-1: item mean 0.3934, benchmark-metric mean 0.3959, length stops 238/740, timeouts 0/740
+  run unquantized-2: item mean 0.3787, benchmark-metric mean 0.3838, length stops 229/740, timeouts 0/740
+  run mxfp8: item mean 0.3656, benchmark-metric mean 0.3683, length stops 228/740, timeouts 0/740
+  run reap-25-total: item mean 0.3351, benchmark-metric mean 0.3372, length stops 253/740, timeouts 0/740
+  run reap-25-average: item mean 0.3276, benchmark-metric mean 0.3310, length stops 268/740, timeouts 0/740
+  run reap-50-total: item mean 0.2298, benchmark-metric mean 0.2317, length stops 356/740, timeouts 0/740
+  run reap-50-average: item mean 0.2588, benchmark-metric mean 0.2593, length stops 319/740, timeouts 0/740
+  run mxfp8-layers-0-2-empty: item mean 0.3988, benchmark-metric mean 0.4042, length stops 229/740, timeouts 0/740
+  run h100-mxfp8: item mean 0.3322, benchmark-metric mean 0.3359, length stops 258/740, timeouts 0/740
+  unquantized: mean of its runs 0.3860, minus mxfp8 +0.0205 [-0.0088, +0.0499]
+  mxfp8: mean of its runs 0.3656, minus mxfp8 +0.0000 [+0.0000, +0.0000]
+  reap-25-total: mean of its runs 0.3351, minus mxfp8 -0.0305 [-0.0670, +0.0062]
+  reap-25-average: mean of its runs 0.3276, minus mxfp8 -0.0380 [-0.0767, +0.0012]
+  reap-50-total: mean of its runs 0.2298, minus mxfp8 -0.1358 [-0.1746, -0.0974]
+  reap-50-average: mean of its runs 0.2588, minus mxfp8 -0.1068 [-0.1462, -0.0676]
+  mxfp8-layers-0-2-empty: mean of its runs 0.3988, minus mxfp8 +0.0333 [-0.0023, +0.0685]
+  h100-mxfp8: mean of its runs 0.3322, minus mxfp8 -0.0333 [-0.0664, -0.0005]
 Mini suite, agentic: 6 benchmarks
-  unquantized-1: item mean 0.1528, benchmark-metric mean 0.1528, minus mxfp8 -0.0685 [-0.1421, -0.0014], length stops 6/98, timeouts 40/98
-  mxfp8: item mean 0.2213, benchmark-metric mean 0.2213, minus mxfp8 +0.0000 [+0.0000, +0.0000], length stops 7/98, timeouts 35/98
-  reap-25-total: item mean 0.2273, benchmark-metric mean 0.2273, minus mxfp8 +0.0060 [-0.0843, +0.1009], length stops 3/98, timeouts 39/98
-  reap-25-average: item mean 0.2245, benchmark-metric mean 0.2245, minus mxfp8 +0.0032 [-0.0796, +0.0875], length stops 3/98, timeouts 40/98
-  reap-50-total: item mean 0.2597, benchmark-metric mean 0.2597, minus mxfp8 +0.0384 [-0.0370, +0.1181], length stops 1/98, timeouts 46/98
-  reap-50-average: item mean 0.1435, benchmark-metric mean 0.1435, minus mxfp8 -0.0778 [-0.1514, -0.0125], length stops 2/98, timeouts 67/98
-  mxfp8-layers-0-2-empty: item mean 0.2699, benchmark-metric mean 0.2699, minus mxfp8 +0.0486 [-0.0449, +0.1398], length stops 5/98, timeouts 33/98
+  run unquantized-1: item mean 0.1528, benchmark-metric mean 0.1528, length stops 6/98, timeouts 40/98
+  run unquantized-2: item mean 0.2699, benchmark-metric mean 0.2699, length stops 3/98, timeouts 34/98
+  run mxfp8: item mean 0.2213, benchmark-metric mean 0.2213, length stops 7/98, timeouts 35/98
+  run mxfp8-2: item mean 0.2583, benchmark-metric mean 0.2583, length stops 3/98, timeouts 38/98
+  run reap-25-total: item mean 0.2273, benchmark-metric mean 0.2273, length stops 3/98, timeouts 39/98
+  run reap-25-average: item mean 0.2245, benchmark-metric mean 0.2245, length stops 3/98, timeouts 40/98
+  run reap-50-total: item mean 0.2597, benchmark-metric mean 0.2597, length stops 1/98, timeouts 46/98
+  run reap-50-average: item mean 0.1435, benchmark-metric mean 0.1435, length stops 2/98, timeouts 67/98
+  run mxfp8-layers-0-2-empty: item mean 0.2699, benchmark-metric mean 0.2699, length stops 5/98, timeouts 33/98
+  unquantized: mean of its runs 0.2113, minus mxfp8 -0.0285 [-0.0986, +0.0375]
+  mxfp8: mean of its runs 0.2398, minus mxfp8 +0.0000 [+0.0000, +0.0000]
+  reap-25-total: mean of its runs 0.2273, minus mxfp8 -0.0125 [-0.1083, +0.0877]
+  reap-25-average: mean of its runs 0.2245, minus mxfp8 -0.0153 [-0.1035, +0.0732]
+  reap-50-total: mean of its runs 0.2597, minus mxfp8 +0.0199 [-0.0507, +0.0940]
+  reap-50-average: mean of its runs 0.1435, minus mxfp8 -0.0963 [-0.1752, -0.0227]
+  mxfp8-layers-0-2-empty: mean of its runs 0.2699, minus mxfp8 +0.0301 [-0.0576, +0.1120]
 simpleqa-verified, 1000 questions
   unquantized: score 0.2280, unweighted 0.2280, {'wrong': 696, 'correct': 228, 'declined': 75, 'cut off': 1}
     minus mxfp8 +0.0020 [-0.0110, +0.0150]; lost 22, now {'wrong': 21, 'declined': 1}; gained 24

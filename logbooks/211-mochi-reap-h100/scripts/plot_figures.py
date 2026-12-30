@@ -6,7 +6,6 @@
 """Draw the figures in ``figures/`` from ``evidence/``. Needs numpy and matplotlib: ``python scripts/plot_figures.py``."""
 
 import json
-import re
 from collections import Counter, defaultdict
 
 import matplotlib as mpl
@@ -16,7 +15,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-from summarize import EVIDENCE, RESAMPLES, rows, weighted_interval
+from summarize import EVIDENCE, RESAMPLES, base, pooled, rows, weighted_interval
 
 FIGURES = EVIDENCE.parent / "figures"
 INK, MUTED, GRID, GRAY = "#191919", "#666666", "#e4e4e4", "#8a8a8a"
@@ -126,7 +125,7 @@ def save(figure: plt.Figure, name: str) -> None:
 
 
 def mini_values() -> dict[str, dict[str, dict[str, np.ndarray]]]:
-    """Item scores by kind, benchmark and model. The unquantized model is the mean of its repeats."""
+    """Item scores by kind, benchmark and model. A model that ran more than once is the mean of its runs."""
     groups = defaultdict(list)
     for row in rows("mini_items.csv"):
         groups[row["kind"], row["benchmark"]].append(row)
@@ -135,20 +134,12 @@ def mini_values() -> dict[str, dict[str, dict[str, np.ndarray]]]:
         columns = {
             key: np.array([float(row[key]) for row in group]) for key in list(group[0])[3:] if all(r[key] for r in group)
         }
-        repeats = [columns.pop(key) for key in list(columns) if key.startswith("unquantized-")]
-        if repeats:
-            columns["unquantized"] = np.mean(repeats, 0)
-        found[kind][name] = columns
+        found[kind][name] = pooled(columns)
     return found
 
 
 def change(values: list[dict[str, np.ndarray]], model: str) -> tuple[float, float, float]:
     return bootstrap([100 * (value[model] - value[REFERENCE]) for value in values])
-
-
-def base(model: str) -> str:
-    """Name of a model without its repeat number."""
-    return re.sub(r"^unquantized-\d$", "unquantized", model)
 
 
 def absent(axes: plt.Axes, y: float, kind: str, model: str) -> None:
@@ -167,7 +158,7 @@ def overview() -> None:
     figure = canvas(
         15.8, 7.75, "Removing 25% of experts keeps the chat average within noise; removing 50% costs 11 to 14 points",
         "Mochi 535B on the marin-2026-11-30 mini suite, each benchmark weighted equally. Every REAP model is the MXFP8 model (8-bit experts) with\n"
-        "that share of experts removed. Small text: change from Full, MXFP8 with its 95% interval. Unquantized chat is the mean of two runs.",
+        "that share of experts removed. Small text: change from Full, MXFP8 with its 95% interval. Unquantized, and MXFP8 agentic, are means of two runs.",
     )  # fmt: skip
     titles = {"chat": "Chat: average of 17 benchmarks", "agentic": "Agentic: average of 6 (98 trials)"}
     for column, kind in enumerate(("chat", "agentic")):
@@ -308,15 +299,21 @@ def quantization() -> None:
     figure = canvas(
         12.6, height + 3.2, "8-bit experts show no clear loss against unquantized Mochi",
         f"Change from Full, unquantized (BF16) to Full, MXFP8, paired by item, with 95% intervals. Chat average: {signed(value)} points {spread(high, low)}.\n"
-        "Unquantized chat scores come from two runs, and the dots use their mean. The gap between those runs shows how noisy single rows are.\n"
+        "The dots use the mean of the runs shown. MXFP8 ran the chat benchmarks once. The gap between two runs shows how noisy single rows are.\n"
         "Dots weight items equally; official ARC-AGI-2, GenomeQA and PDBThink scores do not."
     )  # fmt: skip
     axes = panel(figure, 3.0, 0.95, 5.0, height)
     axes.axvline(0, color=INK, linewidth=1.4, zorder=2)
     table = panel(figure, 8.35, 0.95, 3.9, height)
     table.grid(False)
-    columns = {"unquantized-1": 0.27, "unquantized-2": 0.52, "mxfp8": 0.77}
-    for x, head in ((0.27, "Unquantized\nrun 1"), (0.52, "Unquantized\nrun 2"), (0.77, "MXFP8\n"), (1.0, "Trials\n")):
+    columns = {"unquantized-1": 0.2, "unquantized-2": 0.42, "mxfp8": 0.62, "mxfp8-2": 0.82}
+    for x, head in (
+        (0.2, "Unquantized\nrun 1"),
+        (0.42, "Unquantized\nrun 2"),
+        (0.62, "MXFP8\nrun 1"),
+        (0.82, "MXFP8\nrun 2"),
+        (1.0, "Trials\nper run"),
+    ):
         table.text(x, -0.75, head, ha="right", va="bottom", size=10, color=MUTED)
     items = defaultdict(lambda: defaultdict(list))
     for row in rows("mini_items.csv"):

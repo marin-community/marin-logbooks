@@ -4,6 +4,7 @@
 """Recompute the notebook's quality tables from ``evidence/``. Needs only numpy: ``python scripts/summarize.py``."""
 
 import csv
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -16,6 +17,19 @@ RESAMPLES = 10_000
 def rows(name: str) -> list[dict[str, str]]:
     with (EVIDENCE / name).open() as stream:
         return list(csv.DictReader(stream))
+
+
+def base(model: str) -> str:
+    """Name of a model without its run number."""
+    return re.sub(r"^(unquantized|mxfp8)-\d$", r"\1", model)
+
+
+def pooled(columns: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """Item scores by model, averaging a model that ran more than once."""
+    runs = defaultdict(list)
+    for model, values in columns.items():
+        runs[base(model)].append(values)
+    return {model: np.mean(values, 0) for model, values in runs.items()}
 
 
 def interval(groups: list[np.ndarray]) -> str:
@@ -69,20 +83,24 @@ def mini_suite() -> None:
             if row["kind"] == kind:
                 groups[row["benchmark"]].append(row)
         print(f"Mini suite, {kind}: {len(groups)} benchmarks")
-        for model in [key for key in items[0] if key not in ("benchmark", "kind", "item")]:
-            if not all(row[model] for group in groups.values() for row in group):
-                continue
-            values = [np.array([float(row[model]) for row in group]) for group in groups.values()]
-            change = [np.array([float(row[model]) - float(row["mxfp8"]) for row in group]) for group in groups.values()]
+        keys = [key for key in items[0] if key not in ("benchmark", "kind", "item")]
+        keys = [key for key in keys if all(row[key] for group in groups.values() for row in group)]
+        runs = [{key: np.array([float(row[key]) for row in group]) for key in keys} for group in groups.values()]
+        values = [pooled(columns) for columns in runs]
+        for model in keys:
             chosen = [row for row in scores if row["kind"] == kind and row["model"] == model]
             trials, length, timeouts = (
                 sum(int(row[key]) for row in chosen) for key in ("scored_trials", "length_stops", "timeouts")
             )
             print(
-                f"  {model}: item mean {np.mean([value.mean() for value in values]):.4f}, "
+                f"  run {model}: item mean {np.mean([columns[model].mean() for columns in runs]):.4f}, "
                 f"benchmark-metric mean {np.mean([float(row['score']) for row in chosen]):.4f}, "
-                f"minus mxfp8 {interval(change)}, length stops {length}/{trials}, timeouts {timeouts}/{trials}"
+                f"length stops {length}/{trials}, timeouts {timeouts}/{trials}"
             )
+        for model in values[0]:
+            change = [group[model] - group["mxfp8"] for group in values]
+            mean = np.mean([group[model].mean() for group in values])
+            print(f"  {model}: mean of its runs {mean:.4f}, minus mxfp8 {interval(change)}")
 
 
 def factual_recall() -> None:

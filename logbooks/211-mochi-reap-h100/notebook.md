@@ -355,6 +355,35 @@ calibration text are in temporary internal storage and are not published. The ra
 - Unknown: a slower unquantized server cannot be ruled out, because these runs did not record timings.
 - Running: one more agentic run of each full model.
 
+### 2026-12-30 23:49 UTC - Agentic repeats of the two full models
+
+- Question: is the 6.9-point agentic gap between unquantized and MXFP8 real, or run-to-run noise?
+- Method: one more run of each full model on the same 98 trials, with the same settings.
+
+| Model | Run 1 | Run 2 | Mean | Timeouts, run 1 and run 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Full, unquantized | 15.3% | 27.0% | 21.1% | 40, 34 |
+| Full, MXFP8 | 22.1% | 25.8% | 24.0% | 35, 38 |
+
+- Result: the gap did not repeat. In run 2 unquantized scored 1.2 points higher. Over both runs it is 2.8 points lower
+  (-9.9 to +3.7), so there is no measurable difference. The first gap was mostly noise.
+- Two runs of the same model differ by up to 11.7 points. A single agentic run can therefore mislead by about that much.
+- Correction: the figures now measure agentic changes from the mean of both MXFP8 runs. Earlier entries used run 1.
+
+| Model, one run | Agentic average | Change from full MXFP8, 95% interval |
+| --- | ---: | --- |
+| Full, MXFP8, layers 0-2 emptied | 27.0% | +3.0 (-5.8 to +11.2) |
+| REAP 25%, total contribution | 22.7% | -1.2 (-10.8 to +8.8) |
+| REAP 25%, average contribution | 22.5% | -1.5 (-10.3 to +7.3) |
+| REAP 50%, total contribution | 26.0% | +2.0 (-5.1 to +9.4) |
+| REAP 50%, average contribution | 14.4% | -9.6 (-17.5 to -2.3) |
+
+- REAP 50% by average contribution is the only one with an interval below zero. It ran once, so its size is uncertain,
+  and so is the 11.6-point lead of total over average contribution at REAP 50%.
+- Decision: unchanged. All benchmark runs are finished.
+
+![MXFP8 against unquantized on each benchmark](figures/7-unquantized-or-mxfp8.png)
+
 ## Final decision
 
 - Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. REAP 50% fits on one
