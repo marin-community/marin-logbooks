@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-from experiments.post_training.instructions233 import live, screen, transfer
+from experiments.post_training.instructions233 import live, replay, screen, transfer
 
 
 @pytest.mark.parametrize(
@@ -39,8 +39,28 @@ def test_followup_on_disk(domain: transfer.Domain, accept: bool, command: str, r
 
         return await live.episode(live.ShellSimMachineFactory(), send, "replay", case, screen.Prompt.NATIVE)
 
-    assert asyncio.run(run(revision, accept))["passed"]
+    result = asyncio.run(run(revision, accept))
+    assert result["passed"]
+    factory = live.ShellSimMachineFactory()
+    case = transfer.assignment("test", domain, 0, accept)
+    assert asyncio.run(replay.replay(factory, case, result)).passed
+    result["trace"][3]["action"] = "RUN true"
+    with pytest.raises(ValueError, match="Cannot reproduce"):
+        asyncio.run(replay.replay(factory, case, result))
     stale = asyncio.run(run(command, accept))
     assert stale["stages"][0]["passed"] and not stale["passed"]
     wrong_policy = asyncio.run(run(revision, not accept))
     assert wrong_policy["stages"][0]["passed"] and not wrong_policy["passed"]
+
+
+def test_transfer_depends_on_solving_both_sides_and_counts_cost_on_failures():
+    passed = replay.Attempt(True, 10, 1)
+    failed = replay.Attempt(False, 10, 1)
+    baseline = {("dispatch", i, s): passed if s else failed for i in range(30) for s in (True, False)}
+    candidate = {("dispatch", i, s): passed if not s else failed for i in range(30) for s in (True, False)}
+    assert replay.comparison(baseline, candidate)["wins"] == 0
+    for i in range(12):
+        candidate["dispatch", i, True] = replay.Attempt(True, 30, 3)
+    report = replay.comparison(baseline, candidate)
+    assert report["transferred"] and report["delta"] == 0.4
+    assert not report["within_token_budget"]
