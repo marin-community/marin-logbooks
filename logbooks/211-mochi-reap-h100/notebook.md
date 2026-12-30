@@ -19,6 +19,9 @@ status: active
   parameters. With 8-bit experts (MXFP8) it needs two 8x H100 nodes. Removing experts could halve that.
 - Baseline and alternatives: the baseline is unpruned Mochi with the same MXFP8 experts. The alternatives keep
   288 of 384 experts per layer (25% removed) or 192 (50% removed), chosen by one of two rankings.
+- Names: REAP 25% keeps 288 experts per layer and REAP 50% keeps 192. "Average contribution" is the original REAP score
+  and "total contribution" is that average times how often the expert is used. Entries before 2026-12-30 17:30 UTC use
+  the expert counts, "REAP" for the average and "total" for the total.
 - Evidence needed to choose: memory and context space on H100, held-out loss, usable tool calls, and matched chat
   and agentic evaluations of all three models.
 - Constraints: a smaller model is not a valid stand-in for Mochi's quality. Raw model replies and training text
@@ -215,23 +218,44 @@ calibration text are in temporary internal storage and are not published. The ra
 - Correction: the chat change at 288 is -3.046 points. The earlier table gave -3.1 because it was rounded twice; the
   figures show -3.0.
 
+### 2026-12-30 17:30 UTC - Unquantized Mochi added, and models renamed by REAP percentage
+
+- Question: how much do 8-bit experts themselves cost, next to pruning?
+- Method: two existing runs of the unquantized (BF16) checkpoint on the same mini suite, from 2026-12-15 and 2026-12-16.
+  Their chat configurations, judges and sampling match the runs above, and every chat prompt has the same token count.
+  They used 16 GB200 GPUs instead of 8. Their agentic runs used an older agent version and are not used here.
+- Result: chat average 39.3% and 37.9%, mean 38.6%, against 36.6% for MXFP8. The mean is higher by 2.0 points (95%
+  interval -0.9 to +5.0), and the two unquantized runs differ from each other by 1.5.
+- Interpretation: no clear loss from 8-bit experts on chat, but a small one is not excluded.
+  [marin#13960](https://github.com/marin-community/marin/pull/13960) compared per-token log-probabilities on 12 prompts
+  and found a mean difference of 0.048 to 0.055, close to the 0.042 between two unquantized server layouts.
+- Running: unquantized Mochi on the agentic benchmarks and the larger SimpleQA and GenomeQA sets, and both REAP sizes by
+  average contribution on the mini suite. The figures mark these as running.
+- New evidence: [`expert_usage.csv`](evidence/expert_usage.csv) has each expert's measured use and average
+  contribution. The evidence files now use the names in the figures.
+
 ![Average scores and cut-off replies](figures/1-benchmark-overview.png)
 
-![Change from Full on each benchmark](figures/2-benchmark-changes.png)
+![Change from full MXFP8 on each benchmark](figures/2-benchmark-changes.png)
 
-![Held-out loss by pruning strategy](figures/3-pruning-strategies.png)
+![Which experts average and total contribution keep](figures/3-average-or-total.png)
 
-![Memory per H100](figures/5-h100-memory.png)
+![Held-out loss by ranking](figures/4-held-out-loss.png)
+
+![Outcomes on SimpleQA and GenomeQA](figures/5-factual-recall.png)
+
+![Memory per H100](figures/6-h100-memory.png)
 
 ## Final decision
 
-- Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. 192 fits on one node
-  but loses 13.6 points on chat. 288 loses most closed-book factual recall and is not expected to fit on one node. To
-  serve Mochi on H100 without that loss, use the unpruned MXFP8 model on two 8x H100 nodes. That layout was tested with
+- Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. REAP 50% fits on one
+  node but loses 13.6 points on chat. REAP 25% loses most closed-book factual recall and is not expected to fit on one
+  node. To serve Mochi on H100 without that loss, use the unpruned MXFP8 model on two 8x H100 nodes. That layout was tested with
   random weights and a context of up to 98,304 tokens.
-- What worked: ranking by total contribution instead of the REAP average, and emptying layers 0-2. On held-out loss,
+- What worked: ranking by total contribution instead of average contribution, and emptying layers 0-2. On held-out loss,
   emptying them costs nothing measurable. It has not been run on the benchmarks.
-- Rejected alternatives and why: the REAP average as the ranking (higher held-out loss at both sizes).
+- Rejected alternatives and why: average contribution as the ranking (higher held-out loss at both sizes; its benchmark runs
+  are in progress).
 - Marin contribution PRs: [vllm#158](https://github.com/marin-community/vllm/pull/158) for empty layers, open. The work
   also uses [marin#13960](https://github.com/marin-community/marin/pull/13960).
 - Reproduction instructions: run `python scripts/summarize.py` in this folder to recompute the quality tables from
@@ -239,5 +263,5 @@ calibration text are in temporary internal storage and are not published. The ra
   keeping the first 192 or 288 gives the models tested here. The commands above rebuild the rest with your own storage
   paths and access to the V10.1 mix and the Mochi checkpoint.
 - Remaining uncertainty: the calibration mix was 45% agentic and tool use. That may have caused the chat and factual
-  losses, or 192 experts may be too few for any mix. The saved scores are split by category, so rankings with more
+  losses, or REAP 50% may remove too many experts for any mix. The saved scores are split by category, so rankings with more
   weight on chat and factual text can be tested without a new capture. That test has not been approved or run.

@@ -1,4 +1,4 @@
-sequence,category,scored_tokens,full,reap-288,reap-192,total-288,total-192,full-without-layers-0-2,full-without-layers-0-11,total-304-without-layers-0-2,total-200-without-layers-0-2
+sequence,category,scored_tokens,mxfp8,reap-25-average,reap-50-average,reap-25-total,reap-50-total,mxfp8-layers-0-2-empty,mxfp8-layers-0-11-empty,reap-25-total-layers-0-2-empty,reap-50-total-layers-0-2-empty
 0,swe_agentic,702,0.143648,0.157985,0.168375,0.144758,0.148441,0.141501,0.170973,0.144411,0.149565
 1,science_multilingual,952,0.532310,0.558368,0.675821,0.548170,0.636980,0.534138,0.547566,0.540658,0.624580
 2,tool_use,1694,0.378226,0.392601,0.479005,0.379452,0.408890,0.376855,0.392591,0.379060,0.405051

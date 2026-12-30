@@ -41,15 +41,15 @@ def held_out() -> None:
     print(f"Held-out loss, {len(table)} sequences")
     for model in models:
         by_category = defaultdict(list)
-        for row, change in zip(table, loss[model] - loss["full"], strict=True):
+        for row, change in zip(table, loss[model] - loss["mxfp8"], strict=True):
             by_category[row["category"]].append(change)
         categories = {name: round(float(np.mean(values)), 3) for name, values in sorted(by_category.items())}
-        print(f"  {model}: {loss[model].mean():.4f}, minus full {interval([loss[model] - loss['full']])} {categories}")
+        print(f"  {model}: {loss[model].mean():.4f}, minus mxfp8 {interval([loss[model] - loss['mxfp8']])} {categories}")
     for first, second in (
-        ("total-288", "reap-288"),
-        ("total-192", "reap-192"),
-        ("total-304-without-layers-0-2", "total-288"),
-        ("total-200-without-layers-0-2", "total-192"),
+        ("reap-25-total", "reap-25-average"),
+        ("reap-50-total", "reap-50-average"),
+        ("reap-25-total-layers-0-2-empty", "reap-25-total"),
+        ("reap-50-total-layers-0-2-empty", "reap-50-total"),
     ):
         print(f"  {first} minus {second}: {interval([loss[first] - loss[second]])}")
 
@@ -69,9 +69,11 @@ def mini_suite() -> None:
             if row["kind"] == kind:
                 groups[row["benchmark"]].append(row)
         print(f"Mini suite, {kind}: {len(groups)} benchmarks")
-        for model in ("full", "total-288", "total-192"):
+        for model in [key for key in items[0] if key not in ("benchmark", "kind", "item")]:
+            if not all(row[model] for group in groups.values() for row in group):
+                continue
             values = [np.array([float(row[model]) for row in group]) for group in groups.values()]
-            change = [np.array([float(row[model]) - float(row["full"]) for row in group]) for group in groups.values()]
+            change = [np.array([float(row[model]) - float(row["mxfp8"]) for row in group]) for group in groups.values()]
             chosen = [row for row in scores if row["kind"] == kind and row["model"] == model]
             trials, length, timeouts = (
                 sum(int(row[key]) for row in chosen) for key in ("scored_trials", "length_stops", "timeouts")
@@ -79,7 +81,7 @@ def mini_suite() -> None:
             print(
                 f"  {model}: item mean {np.mean([value.mean() for value in values]):.4f}, "
                 f"benchmark-metric mean {np.mean([float(row['score']) for row in chosen]):.4f}, "
-                f"minus full {interval(change)}, length stops {length}/{trials}, timeouts {timeouts}/{trials}"
+                f"minus mxfp8 {interval(change)}, length stops {length}/{trials}, timeouts {timeouts}/{trials}"
             )
 
 
@@ -89,18 +91,21 @@ def factual_recall() -> None:
         chosen = [row for row in table if row["benchmark"] == benchmark]
         print(f"{benchmark}, {len(chosen)} questions")
         weight = np.array([float(row["weight"]) for row in chosen])
-        models = ("full", "total-288")
+        models = [key for key in table[0] if key not in ("benchmark", "item", "weight")]
         correct = {model: np.array([row[model] == "correct" for row in chosen], float) for model in models}
         for model, values in correct.items():
             outcomes = dict(Counter(row[model] for row in chosen).most_common())
-            score = np.average(values, weights=weight)
-            print(f"  {model}: score {score:.4f}, unweighted {values.mean():.4f}, {outcomes}")
-        low, high = weighted_interval(correct["total-288"] - correct["full"], weight)
-        change = np.average(correct["total-288"] - correct["full"], weights=weight)
-        print(f"  total-288 minus full: {change:+.4f} [{low:+.4f}, {high:+.4f}]")
-        lost = Counter(row["total-288"] for row in chosen if row["full"] == "correct" != row["total-288"])
-        gained = sum(row["total-288"] == "correct" != row["full"] for row in chosen)
-        print(f"  lost {sum(lost.values())}, now {dict(lost.most_common())}; gained {gained}")
+            print(
+                f"  {model}: score {np.average(values, weights=weight):.4f}, unweighted {values.mean():.4f}, {outcomes}"
+            )
+            if model == "mxfp8":
+                continue
+            low, high = weighted_interval(values - correct["mxfp8"], weight)
+            change = np.average(values - correct["mxfp8"], weights=weight)
+            lost = Counter(row[model] for row in chosen if row["mxfp8"] == "correct" != row[model])
+            gained = sum(row[model] == "correct" != row["mxfp8"] for row in chosen)
+            print(f"    minus mxfp8 {change:+.4f} [{low:+.4f}, {high:+.4f}]; lost {sum(lost.values())}, ", end="")
+            print(f"now {dict(lost.most_common())}; gained {gained}")
 
 
 if __name__ == "__main__":

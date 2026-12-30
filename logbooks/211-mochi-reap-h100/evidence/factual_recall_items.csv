@@ -1,4 +1,4 @@
-benchmark,item,weight,full,total-288
+benchmark,item,weight,mxfp8,reap-25-total
 simpleqa-verified,0,1,wrong,declined
 simpleqa-verified,1,1,correct,wrong
 simpleqa-verified,2,1,wrong,wrong
