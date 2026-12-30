@@ -5,7 +5,9 @@
 
 import re
 from dataclasses import asdict, dataclass
+from functools import cache
 from hashlib import sha256
+from inspect import getsource
 from math import isfinite
 
 from p1_quality import quality_profile
@@ -36,6 +38,7 @@ from taskforge.stages.quality_replay import (
     formatted,
     judge_claim_reply,
 )
+from verifyit.modes import grade_judge
 from verifyit.spec import JudgeSpec, McqExtraction, McqSpec
 
 MULTIPLE_CHOICE = frozenset({"genomeqa", "gpqa-diamond", "longbench-v2", "supergpqa-2500"})
@@ -48,11 +51,17 @@ PACKET_JUDGE_URL = "https://api.together.ai/v1"
 PACKET_JUDGE_EFFORT = "high"
 
 
+@cache
+def judge_implementation_sha256() -> str:
+    return sha256(getsource(grade_judge).encode()).hexdigest()
+
+
 def packet_judge_pin() -> dict[str, str]:
     return {
         "model": PACKET_JUDGE_MODEL,
         "base_url": PACKET_JUDGE_URL,
         "reasoning_effort": PACKET_JUDGE_EFFORT,
+        "verifyit_judge_sha256": judge_implementation_sha256(),
     }
 
 
@@ -175,14 +184,16 @@ def checked_controls(piece: Workpiece, entry: dict) -> tuple[list[dict], Candida
     for measured in evidence.controls:
         control = submission.controls[measured.index]
         grade = measured.grade
-        controls.append({
-            "index": measured.index,
-            "kind": control.kind,
-            "expected": asdict(control.expected),
-            "outcome": grade.status if grade is not None else None,
-            "reward": grade.reward if grade is not None else None,
-            "met": measured.met,
-        })
+        controls.append(
+            {
+                "index": measured.index,
+                "kind": control.kind,
+                "expected": asdict(control.expected),
+                "outcome": grade.status if grade is not None else None,
+                "reward": grade.reward if grade is not None else None,
+                "met": measured.met,
+            }
+        )
         if grade is not None and measured.met and control.kind is ControlKind.POSITIVE:
             passing.append(control.candidate)
     if not passing or len(controls) != len(submission.controls) or any(not row["met"] for row in controls):
@@ -243,9 +254,10 @@ WORKSPACE_CONTROL_REWARDS = {WorkspaceControl.ORACLE: 1.0, WorkspaceControl.NOOP
 def checked_workspace_probes(receipt: dict, final_digest: str, author_role: str) -> list[dict]:
     """Require both fresh workspace runs against the exact submitted grader placement."""
     rows = receipt["probes"]
-    if (
-        (receipt["submission_sha256"], receipt["author_role"], len(rows))
-        != (final_digest, author_role, len(WORKSPACE_CONTROL_REWARDS))
+    if (receipt["submission_sha256"], receipt["author_role"], len(rows)) != (
+        final_digest,
+        author_role,
+        len(WORKSPACE_CONTROL_REWARDS),
     ):
         raise ValueError("Workspace controls do not cover the exact submitted task")
     for row, (control, expected) in zip(rows, WORKSPACE_CONTROL_REWARDS.items(), strict=True):

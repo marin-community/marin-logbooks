@@ -25,7 +25,13 @@ from p1_grader_probes import (
     packet_judge_pin,
 )
 from p1_quality import quality_profile
-from p1_reference_verification import closed_form_spec, comparable_answer, reference_verdict, reported_answer, solve_messages
+from p1_reference_verification import (
+    closed_form_spec,
+    comparable_answer,
+    reference_verdict,
+    reported_answer,
+    solve_messages,
+)
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret, require_secret
@@ -35,13 +41,14 @@ from taskcompendium.models import ConversationTrace, GradingAttempt, TextMessage
 from taskforge.driver import source_settings
 from taskforge.effects.context import Context
 from taskforge.effects.log import EventLog
-from taskforge.lowering import lower, lowering_settings
 from taskforge.llm.glm_client import GlmClient
 from taskforge.llm.policy import LLMPolicy, LLMProviderConfig
+from taskforge.lowering import lower, lowering_settings
 from taskforge.model.controls import Candidate
 from taskforge.model.workpiece import WORKPIECE
 from taskforge.policy import GRADER_BASE_IMAGE, load_policy, parse_overlay
 from taskforge.resources.grading import GradeCandidate
+from taskforge.stages.quality_replay import GraderProbe
 from taskforge.stages.validate import graded
 from taskforge.wiring import endpoint_source, install, runtime
 from verifyit.modes.grade_judge import JudgeConnection
@@ -75,7 +82,35 @@ async def packet_judge_grade(task, reply, connection):
 def report_transport_failure(spec: JudgeSpec, result: GradeResult) -> None:
     attempts = (result.detail or {}).get("transport_attempts", ())
     last = attempts[-1] if attempts else {}
-    print("P1_PACKET_JUDGE_TRANSPORT", spec.api, last.get("status"), last.get("reason"), flush=True)
+    error = (result.error or "").casefold()
+    if "incomplete" in error:
+        kind = "incomplete_verdict"
+    elif "malformed" in error or "contradictory verdict" in error:
+        kind = "malformed_verdict"
+    elif "timeout" in error or "timed out" in error:
+        kind = "provider_timeout"
+    elif last.get("status") is not None:
+        kind = "provider_http_error"
+    else:
+        kind = "unclassified_infrastructure"
+    print("P1_PACKET_JUDGE_TRANSPORT", spec.api, last.get("status"), kind, flush=True)
+
+
+def has_current_judge_receipt(path: StoragePath, probes: tuple[GraderProbe, ...] = ()) -> bool:
+    if not path.exists():
+        return False
+    receipt = read(path)
+    if receipt.get("judge_connection") != packet_judge_pin():
+        return False
+    if not probes:
+        return True
+    measured = receipt["probes"]
+    return len(measured) == len(probes) and all(
+        row["probe"] == probe.name
+        and row["expected"] == probe.expectation.value
+        and row["reply_sha256"] == sha256(probe.reply.encode()).hexdigest()
+        for row, probe in zip(measured, probes, strict=True)
+    )
 
 
 async def measure_workspace(entry, piece, config, resources, path):
@@ -90,12 +125,14 @@ async def measure_workspace(entry, piece, config, resources, path):
             result = await graded(
                 context, GradeCandidate(spec, Candidate(""), fresh_verifier=True, workspace_control=control)
             )
-            records.append({
-                "probe": control.value,
-                "status": result.status.value,
-                "reward": result.reward,
-                "verifier_fresh": result.diagnostics.get("verifier_fresh") is True,
-            })
+            records.append(
+                {
+                    "probe": control.value,
+                    "status": result.status.value,
+                    "reward": result.reward,
+                    "verifier_fresh": result.diagnostics.get("verifier_fresh") is True,
+                }
+            )
     await context.drain()
     write(
         path,
@@ -108,15 +145,19 @@ async def measure_judge(entry, piece, probes, connection, path):
     records = []
     for probe in probes:
         result = await packet_judge_grade(piece.submission.task, probe.reply, connection)
+        if result.status is Outcome.INFRA_ERROR:
+            result = await packet_judge_grade(piece.submission.task, probe.reply, connection)
         if result.status is not Outcome.GRADED or result.reward is None or not isfinite(result.reward):
             raise ValueError(f"Judge did not score {entry['family']} {probe.name}: {result.status}")
-        records.append({
-            "probe": probe.name,
-            "expected": probe.expectation.value,
-            "status": result.status.value,
-            "reward": result.reward,
-            "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
-        })
+        records.append(
+            {
+                "probe": probe.name,
+                "expected": probe.expectation.value,
+                "status": result.status.value,
+                "reward": result.reward,
+                "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+            }
+        )
     write(
         path,
         {
@@ -142,10 +183,14 @@ async def blind_solve(role, policy, task, count):
     )
     messages = solve_messages(task)
     async with GlmClient(endpoint, provider, limit_output=False, effort=effort) as client:
-        replies = await asyncio.gather(*(
-            client.complete(messages, LLMPolicy(max_tokens=8192, max_continuations=0, temperature=0.3), {"tools": []})
-            for _ in range(count)
-        ))
+        replies = await asyncio.gather(
+            *(
+                client.complete(
+                    messages, LLMPolicy(max_tokens=8192, max_continuations=0, temperature=0.3), {"tools": []}
+                )
+                for _ in range(count)
+            )
+        )
     return model, [reply.content for reply in replies]
 
 
@@ -162,7 +207,9 @@ async def measure_reference(entry, piece, check, config, resources, path, connec
         counterpart_model = ROUTES[counterpart][1]
         counterpart_origin = "validation"
     else:
-        counterpart_model, answers = await blind_solve(counterpart, config.policy, task, evidence.difficulty.measured_trials)
+        counterpart_model, answers = await blind_solve(
+            counterpart, config.policy, task, evidence.difficulty.measured_trials
+        )
         counterpart_origin = "fresh_replay"
     independent_model, (reply,) = await blind_solve(author, config.policy, task, 1)
     if isinstance(check, JudgeSpec):
@@ -247,7 +294,8 @@ def seal(entries, receipts: StoragePath, destination: StoragePath, *, workspace:
     kind = "workspace" if workspace else "judge"
     files = {
         destination: retained,
-        destination.parent / f"{kind}-control-screen.json": {
+        destination.parent
+        / f"{kind}-control-screen.json": {
             "submitted": len(entries),
             "retained": dict(Counter(entry["family"] for entry in retained)),
             "withheld": withheld,
@@ -283,7 +331,8 @@ async def audit(args, entries):
         selected = {role: rows[: args.limit] for role, rows in selected.items()}
     connection = (
         packet_judge_connection()
-        if not args.workspace and (
+        if not args.workspace
+        and (
             not args.reference or any(isinstance(check, JudgeSpec) for rows in selected.values() for _, _, check in rows)
         )
         else None
@@ -299,7 +348,7 @@ async def audit(args, entries):
                 jobs = []
                 for entry, piece, probes in shard[start : start + CONCURRENCY]:
                     path = args.output / role / f"{entry['final_digest']}.json"
-                    if not path.exists():
+                    if not has_current_judge_receipt(path, probes):
                         jobs.append(measure_judge(entry, piece, probes, connection, path))
                     counts[entry["family"]] += 1
                 await asyncio.gather(*jobs)
@@ -330,7 +379,11 @@ async def audit(args, entries):
                 jobs = []
                 for entry, piece, probes in shard[start : start + CONCURRENCY]:
                     path = args.output / role / f"{entry['final_digest']}.json"
-                    if not path.exists():
+                    if args.reference and isinstance(probes, JudgeSpec):
+                        needs_measurement = not has_current_judge_receipt(path)
+                    else:
+                        needs_measurement = not path.exists()
+                    if needs_measurement:
                         if args.reference:
                             jobs.append(measure_reference(entry, piece, probes, config, resources, path, connection))
                         else:

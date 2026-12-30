@@ -5,7 +5,9 @@ import sys
 from base64 import b64decode
 from dataclasses import replace
 from hashlib import sha256
+from types import SimpleNamespace
 
+import p1_grader_audit
 import pytest
 from p1_audit import main as audit_index
 from p1_closed_form import packet_closed_form_controls
@@ -52,8 +54,6 @@ from taskcompendium.models import (
     VerifierArtifact,
     judge_spec,
 )
-
-
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityCheck, QualityProfile, QualityResult, QualityStatus, TaskQuality
@@ -77,9 +77,7 @@ from verifyit.spec import (
 
 def test_difficulty_yield_includes_every_passing_band() -> None:
     bands = ("TOO_EASY", "IN_BAND", "TOO_HARD")
-    rows = [
-        {"family": "tb2", "blinded_id": band.lower(), "difficulty": {"band": band}} for band in bands
-    ]
+    rows = [{"family": "tb2", "blinded_id": band.lower(), "difficulty": {"band": band}} for band in bands]
     rows[1]["hardening"] = {"before": {"band": "TOO_EASY"}, "rounds": 1, "reverted": False}
     key = {row["blinded_id"]: {"workpiece": row["blinded_id"] + ".json"} for row in rows}
     qualified = {entry["workpiece"] for entry in key.values()}
@@ -536,6 +534,29 @@ def test_disjoint_primary_wave_keeps_the_scheduled_author_roles(tmp_path, aim: b
     assert {proposal for rows in full.values() for proposal in rows} == set(proposals)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("infra_first", (True, False))
+async def test_judge_retries_unscored_replies_without_regrading_measured_credit(tmp_path, monkeypatch, infra_first):
+    probe = GraderProbe("negative", "The claim does not follow.", ProbeExpectation.STRICT_ZERO)
+    piece = SimpleNamespace(submission=SimpleNamespace(task=object()))
+    entry = {"final_digest": "reviewed", "author_role": "deepseek", "family": "imo-proofbench"}
+    scored = GradeResult(Outcome.GRADED, 0.0 if infra_first else 1.0)
+    responses = iter((GradeResult(Outcome.INFRA_ERROR, None), scored) if infra_first else (scored,))
+
+    async def grade(task, reply, connection):
+        assert task is piece.submission.task and reply == probe.reply
+        return next(responses)
+
+    monkeypatch.setattr(p1_grader_audit, "packet_judge_grade", grade)
+    receipt_path = StoragePath(str(tmp_path / "receipt.json"))
+    await p1_grader_audit.measure_judge(entry, piece, (probe,), object(), receipt_path)
+    receipt = read(receipt_path)
+    assert receipt["probes"][0]["reward"] == scored.reward
+    assert p1_grader_audit.has_current_judge_receipt(receipt_path, (probe,))
+    assert not p1_grader_audit.has_current_judge_receipt(receipt_path, (replace(probe, reply="I retract my reply."),))
+    assert list(responses) == []
+
+
 def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> None:
     reference = "The net force on the cart is zero."
     task = TaskSpec(
@@ -570,6 +591,9 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
         checked_judge_probes(receipt, "first", "deepseek", probes, require_pin=True)
     receipt["judge_connection"] = packet_judge_pin()
     assert checked_judge_probes(receipt, "first", "deepseek", probes, require_pin=True) == measured
+    stale = {**receipt, "judge_connection": {**receipt["judge_connection"], "verifyit_judge_sha256": "former-runtime"}}
+    with pytest.raises(ValueError, match="pinned verifier"):
+        checked_judge_probes(stale, "first", "deepseek", probes, require_pin=True)
     with pytest.raises(ValueError, match="different submission"):
         checked_judge_probes(receipt, "second", "deepseek", probes)
     with pytest.raises(ValueError, match="different submission"):
@@ -618,13 +642,15 @@ def test_packet_rejects_judge_controls_with_invalid_rewards(probe: GraderProbe, 
     receipt = {
         "submission_sha256": "first",
         "author_role": "deepseek",
-        "probes": [{
-            "probe": probe.name,
-            "expected": probe.expectation.value,
-            "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
-            "status": "graded",
-            "reward": reward,
-        }],
+        "probes": [
+            {
+                "probe": probe.name,
+                "expected": probe.expectation.value,
+                "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+                "status": "graded",
+                "reward": reward,
+            }
+        ],
     }
     with pytest.raises(ValueError, match=error):
         checked_judge_probes(receipt, "first", "deepseek", (probe,))
@@ -762,9 +788,11 @@ def test_structure_packet_binds_the_staged_file_to_the_oracle_answer() -> None:
     spec = NumericSpec("12", 0.0, 0.0, require_single_answer=True)
     task = closed_form_packet_task(spec).model_copy(
         update={
-            "context": ConversationInput(events=(TextMessage(
-                role="user", content="Read /workspace/structure.cif and count the interface residues."
-            ),)),
+            "context": ConversationInput(
+                events=(
+                    TextMessage(role="user", content="Read /workspace/structure.cif and count the interface residues."),
+                )
+            ),
             "resources": ResourceGroups(worker=(inline_resource("workspace/structure.cif", cif),)),
         }
     )
