@@ -14,7 +14,7 @@ from itertools import batched, combinations
 import numpy as np
 from marin.processing.embeddings.harrier import HARRIER_DIM, HARRIER_REPO, HARRIER_REVISION, HarrierConfig, load_harrier
 from p1_decon import read, teacher, write
-from p1_quality import ROUND_TWO_TEMPLATE_SHARES, WITHIN_FAMILY_FAMILIES
+from p1_quality import PDBTHINK_STRUCTURE_IMPORTER, ROUND_TWO_TEMPLATE_SHARES, WITHIN_FAMILY_FAMILIES
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TextMessage, VerifyitGrader, verifyit_spec
 from taskforge.llm.policy import LLMPolicy
@@ -44,8 +44,14 @@ def comparable_pairs(rows: list[dict], vectors: np.ndarray) -> list[dict]:
     similarity = vectors @ vectors.T
     candidates = {}
     for left, row in enumerate(rows):
+        if row.get("pinned_structure"):
+            continue
         neighbors = sorted(
-            (right for right, other in enumerate(rows) if left != right and other["family"] == row["family"]),
+            (
+                right
+                for right, other in enumerate(rows)
+                if left != right and other["family"] == row["family"] and not other.get("pinned_structure")
+            ),
             key=lambda right: (-similarity[left, right], right),
         )
         for rank, right in enumerate(neighbors):
@@ -82,6 +88,11 @@ def normalize_problem(entry: dict) -> dict:
         "answer": answer_key(reference or ""),
         "template": evidence.get("task_template_key", evidence.get("template_key", "")),
         "capability": capability,
+        "pinned_structure": (
+            evidence["structure_sha256"]
+            if family == "pdbthink" and task.source.importer_revision == PDBTHINK_STRUCTURE_IMPORTER
+            else ""
+        ),
     }
 
 
@@ -91,9 +102,13 @@ def prepare(index: StoragePath, output: StoragePath) -> None:
     rows = [normalize_problem(entry) for entry in entries]
     if not rows or any(not row["prompt"] for row in rows):
         raise ValueError("Within-family screening requires nonempty solver problems")
-    config = HarrierConfig(HARRIER_REPO, HARRIER_REVISION, HARRIER_REVISION, HARRIER_DIM, 4096, "float32", "cpu")
-    vectors = load_harrier(config).embed([row["prompt"] for row in rows])
-    pairs = comparable_pairs(rows, vectors)
+    embedding_revision = None
+    pairs = []
+    if any(not row["pinned_structure"] for row in rows):
+        config = HarrierConfig(HARRIER_REPO, HARRIER_REVISION, HARRIER_REVISION, HARRIER_DIM, 4096, "float32", "cpu")
+        vectors = load_harrier(config).embed([row["prompt"] for row in rows])
+        pairs = comparable_pairs(rows, vectors)
+        embedding_revision = HARRIER_REVISION
     write(
         output / "within-family-input.json",
         {
@@ -102,7 +117,7 @@ def prepare(index: StoragePath, output: StoragePath) -> None:
             "entries": entries,
             "rows": rows,
             "pairs": pairs,
-            "embedding_revision": HARRIER_REVISION,
+            "embedding_revision": embedding_revision,
             "answer_cosine": ANSWER_COSINE,
             "template_cosine": TEMPLATE_COSINE,
         },
@@ -143,6 +158,9 @@ def cluster(rows: list[dict], measured: list[dict]) -> tuple[list[int], list[int
         key = rows[left]["template"]
         if key and rows[left]["family"] == rows[right]["family"] and key == rows[right]["template"]:
             union(templates, left, right)
+        structure = rows[left].get("pinned_structure")
+        if structure and structure == rows[right].get("pinned_structure"):
+            union(duplicates, left, right)
     for pair in measured:
         left, right = pair["left"], pair["right"]
         if pair["answer_overlap"] or pair["verdict"] == "DUPLICATE":

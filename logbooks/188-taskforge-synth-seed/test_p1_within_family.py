@@ -61,6 +61,22 @@ def test_family_difficulty_alarm_excludes_unmeasured_trials() -> None:
     assert not too_easy_signal({"UNMEASURED": 8})
 
 
+def test_structural_overlap_uses_staged_data_and_preserves_the_query_cap() -> None:
+    rows = [
+        {
+            "family": "pdbthink",
+            "prompt": "How many aromatic contact pairs are present in the staged file?",
+            "answer": "8",
+            "template": "contact-graph/contact-pairs",
+            "pinned_structure": digest,
+        }
+        for digest in ("structure-a", "structure-b", "structure-a", "structure-c")
+    ]
+    pairs = comparable_pairs(rows, np.ones((len(rows), 1)))
+    assert pairs == []
+    assert select(rows, pairs) == ([0, 1], {2: "duplicate", 3: "template_cap"})
+
+
 def test_refill_uses_screened_reserve_under_the_same_template_cap(tmp_path) -> None:
     root = StoragePath(str(tmp_path))
     ranks = range(60)

@@ -15,6 +15,7 @@ from typing import NamedTuple
 from families import ADVERSARY_BYPASS_FAMILIES
 from p0_driver import drive, setup_pi
 from p1_decon import read, write
+from p1_quality import PDBTHINK_STRUCTURE_IMPORTER
 from p1_review_refresh import checked_structure_evidence
 from p1_seed_l1 import seal_from_source_screens
 from p1_specialized import REFERENCES, TARGET, render_proposals
@@ -177,7 +178,7 @@ def verified_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Control,
             dataset="taskforge-188/pdbthink-structures",
             revision=source["source_revision"],
             row=source["seed_id"],
-            importer_revision="structural-query-v1",
+            importer_revision=PDBTHINK_STRUCTURE_IMPORTER,
         ),
         context=ConversationInput(events=(TextMessage(role="user", content=prompt),)),
         environment_requirements=requirements(image=source["solver_image"], workdir="/workspace"),

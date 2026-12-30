@@ -13,9 +13,10 @@ from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visi
 from taskforge.stages.quality import words as normalized_words
 from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS
 from verifyit.modes.grade_mcq import extract_final_choice
-from verifyit.spec import McqExtraction, McqSpec, Mode
+from verifyit.spec import McqExtraction, McqSpec
 
 DOCUMENT_ONLY = frozenset({"facts-grounding-v2", "longbench-v2"})
+PDBTHINK_STRUCTURE_IMPORTER = "structural-query-v1"
 MIN_RESTATEMENT_WORDS = 7
 MAX_LENGTH_FRACTION = 2.0
 AUTHORING_CHECKS = (
