@@ -7,7 +7,7 @@ import argparse
 from hashlib import sha256
 
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, merge_l1, read, score_l1, write
-from p1_specialized import seal_proposals, seal_screened_proposals
+from p1_specialized import TARGET, seal_proposals, seal_screened_proposals
 from rigging.filesystem.storage_path import StoragePath
 
 
@@ -77,7 +77,10 @@ def main() -> None:
     parser.add_argument("--merge-shards", type=int)
     parser.add_argument("--reuse-screen", nargs=2, type=StoragePath, action="append", default=[], metavar=("L1", "L2"))
     parser.add_argument("--seal-family")
+    parser.add_argument("--seal-count", type=int, default=TARGET, help="Primary cohort size after screening")
     args = parser.parse_args()
+    if args.seal_count != TARGET and (not args.seal_family or args.reuse_screen):
+        parser.error("A reduced seal count applies to a screened writer canary")
     if args.reuse_screen:
         if args.merge_shards is not None or not args.seal_family:
             parser.error("Source screen reuse requires a family and no shard merge")
@@ -95,7 +98,9 @@ def main() -> None:
     else:
         merge_l1(args.sample, args.references, args.merge_shards, None)
         if args.seal_family:
-            seal_screened_proposals(args.seal_family, args.sample, StoragePath(args.references))
+            seal_screened_proposals(
+                args.seal_family, args.sample, StoragePath(args.references), primary_count=args.seal_count
+            )
 
 
 if __name__ == "__main__":

@@ -100,7 +100,11 @@ def render_proposals(name, records, instruction, *, output: StoragePath) -> tupl
     return samples, seeds
 
 
-def seal_proposals(name: str, root: StoragePath, samples: list[dict], seeds: list[dict], flags: set[str]) -> None:
+def seal_proposals(
+    name: str, root: StoragePath, samples: list[dict], seeds: list[dict], flags: set[str], *, primary_count: int = TARGET
+) -> None:
+    if not 1 <= primary_count <= TARGET:
+        raise ValueError(f"The primary cohort count must be between 1 and {TARGET}")
     selected = []
     templates = Counter()
     template_cap = SOURCE_TEMPLATE_CAPS.get(name, TEMPLATE_CAP)
@@ -111,12 +115,12 @@ def seal_proposals(name: str, root: StoragePath, samples: list[dict], seeds: lis
         selected.append(row)
         if template:
             templates[template] += 1
-        if len(selected) == TARGET and name not in WITHIN_FAMILY_FAMILIES:
+        if len(selected) == primary_count and name not in WITHIN_FAMILY_FAMILIES:
             break
-    primary, reserve = selected[:TARGET], selected[TARGET:]
+    primary, reserve = selected[:primary_count], selected[primary_count:]
     print("P1_SPECIALIZED_ADMISSION", name, len(primary), "flags", len(flags), "reserve", len(reserve), flush=True)
-    if len(primary) != TARGET:
-        raise ValueError(f"{name} has {len(selected)} clean inputs; need {TARGET}")
+    if len(primary) != primary_count:
+        raise ValueError(f"{name} has {len(selected)} clean inputs; need {primary_count}")
     (root / "sample.json").write_text(
         json.dumps({
             "sample": primary,
@@ -129,7 +133,9 @@ def seal_proposals(name: str, root: StoragePath, samples: list[dict], seeds: lis
     )
 
 
-def seal_screened_proposals(name: str, root: StoragePath, references: StoragePath) -> None:
+def seal_screened_proposals(
+    name: str, root: StoragePath, references: StoragePath, *, primary_count: int = TARGET
+) -> None:
     """Seal an existing render using the merged L1 evidence for its exact inputs."""
     samples = json.loads((root / "rendered-sample.json").read_bytes())
     seeds = json.loads((root / "seed-screen-input.json").read_bytes())
@@ -138,7 +144,7 @@ def seal_screened_proposals(name: str, root: StoragePath, references: StoragePat
     if receipt["families"][name]["submitted"] != len(seeds) or not flags <= {seed["id"] for seed in seeds}:
         raise ValueError(f"The merged {name} screen does not cover its rendered inputs")
     retrieval(str(root), str(references))
-    seal_proposals(name, root, samples, seeds, flags)
+    seal_proposals(name, root, samples, seeds, flags, primary_count=primary_count)
 
 
 def reuse_screen(previous: StoragePath, seeds: list[dict]) -> set[str]:

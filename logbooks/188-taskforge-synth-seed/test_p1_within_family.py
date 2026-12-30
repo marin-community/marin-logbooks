@@ -78,6 +78,18 @@ def test_refill_uses_screened_reserve_under_the_same_template_cap(tmp_path) -> N
     assert selection["reserve_source_tier_counts"] == {"national": 8}
 
 
+def test_writer_canary_admits_the_requested_count_after_screening(tmp_path: Path) -> None:
+    root = StoragePath(str(tmp_path))
+    samples = [{"rank": rank} for rank in range(5)]
+    seeds = [{"id": str(rank)} for rank in range(5)]
+    with pytest.raises(ValueError, match="need 50"):
+        seal_proposals("mrcr", root, samples, seeds, {"1"})
+    assert not (root / "sample.json").exists()
+
+    seal_proposals("mrcr", root, samples, seeds, {"1"}, primary_count=3)
+    assert json.loads((root / "sample.json").read_text())["sample"] == [samples[0], samples[2], samples[3]]
+
+
 def test_family_census_preserves_eligible_strata_without_selected_rows(tmp_path: Path) -> None:
     root = StoragePath(str(tmp_path))
     text = "The input contains the intervals [1, 3] and [2, 5]."
