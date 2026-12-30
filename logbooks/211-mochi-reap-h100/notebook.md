@@ -173,13 +173,67 @@ calibration text are in temporary internal storage and are not published. The ra
 - Decision: do not adopt the 192-expert model as a general replacement. Do not serve its real weights on H100 or run
   the full evaluation suite on it.
 
+### 2026-12-29 22:12 UTC - vLLM can leave layers 0-2 empty, which saves 2.18 GiB per GPU
+
+- Question: how much memory does emptying layers 0-2 save in practice?
+- Method: [vllm#158](https://github.com/marin-community/vllm/pull/158) adds a per-layer expert count. A layer with zero
+  experts loads no router and no routed experts. The 48-layer, 192-expert shape ran with random weights on one 8x H100
+  node, with and without experts in layers 0-2, at an 8,192-token context setting.
+- Result: weights fell from 56.79 to 54.61 GiB per GPU. KV cache memory rose from 10.95 to 13.14 GiB, and its size from
+  48,639 to 58,363 tokens (20%).
+- Limitations: these token counts are not comparable with the 139,520 above, which used a 131,072-token setting. The
+  change is not merged and also needs [vllm#156](https://github.com/marin-community/vllm/pull/156). No real checkpoint
+  has been served with it.
+
+### 2026-12-30 00:15 UTC - Larger rerun: the factual loss at 288 is real
+
+- Question: the mini suite had only 30 SimpleQA and 100 GenomeQA questions. Do the drops at 288 hold on more?
+- Method: Full and 288 answered all 1,000 SimpleQA Verified questions, 300 GenomeQA questions outside the mini suite,
+  and the mini's 100 GenomeQA questions again. Settings matched the mini suite. Each model ran once.
+- Result: scores are official scores; GenomeQA's weights its question types equally.
+
+| Test | Full | 288 | Change, points (95% interval) |
+| --- | ---: | ---: | ---: |
+| SimpleQA Verified, 1,000 questions | 22.6% | 4.9% | -17.7 (-20.3 to -15.0) |
+| GenomeQA, 300 new questions | 26.2% | 19.3% | -6.8 (-13.3 to -0.3) |
+| GenomeQA, the mini's 100 again | 23.1% | 17.6% | -5.6 (-15.4 to +4.5) |
+
+![Outcomes of the larger SimpleQA and GenomeQA runs](figures/4-factual-recall.png)
+
+- SimpleQA: 288 lost 196 of the 226 answers that Full got right and gained 19. Of the 196, 167 became wrong answers, 25
+  were declined and 4 were cut off. 288 also declines more often (21.2% against 6.5%), mostly on questions that Full
+  already got wrong.
+- GenomeQA: 288 lost 49 answers and gained 26. Of the 49, 46 were cut off at 65,536 tokens. Full itself is cut off on 63%
+  of these questions, so this test mostly measures whether a model finishes.
+- Evidence: [`factual_recall_items.csv`](evidence/factual_recall_items.csv) has the outcome of every question.
+- Decision: 288 is not a safe replacement where factual recall matters.
+- Not tested: thinking on SimpleQA, a longer GenomeQA limit, or a different set of 288 experts.
+
+### 2026-12-30 17:00 UTC - Summary figures
+
+- Command: `python scripts/plot_figures.py`, which draws every figure from `evidence/`.
+- Correction: the chat change at 288 is -3.046 points. The earlier table gave -3.1 because it was rounded twice; the
+  figures show -3.0.
+
+![Average scores and cut-off replies](figures/1-benchmark-overview.png)
+
+![Change from Full on each benchmark](figures/2-benchmark-changes.png)
+
+![Held-out loss by pruning strategy](figures/3-pruning-strategies.png)
+
+![Memory per H100](figures/5-h100-memory.png)
+
 ## Final decision
 
-- Selected approach and evidence: none yet. Neither pruned model meets the goal: 192 fits on one node but loses too
-  much chat quality, and 288 is not expected to fit with useful context.
+- Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. 192 fits on one node
+  but loses 13.6 points on chat. 288 loses most closed-book factual recall and is not expected to fit on one node. To
+  serve Mochi on H100 without that loss, use the unpruned MXFP8 model on two 8x H100 nodes. That layout was tested with
+  random weights and a context of up to 98,304 tokens.
+- What worked: ranking by total contribution instead of the REAP average, and emptying layers 0-2. On held-out loss,
+  emptying them costs nothing measurable. It has not been run on the benchmarks.
 - Rejected alternatives and why: the REAP average as the ranking (higher held-out loss at both sizes).
-- Marin contribution PRs: none from this work. It uses
-  [marin#13960](https://github.com/marin-community/marin/pull/13960).
+- Marin contribution PRs: [vllm#158](https://github.com/marin-community/vllm/pull/158) for empty layers, open. The work
+  also uses [marin#13960](https://github.com/marin-community/marin/pull/13960).
 - Reproduction instructions: run `python scripts/summarize.py` in this folder to recompute the quality tables from
   `evidence/`. `evidence/expert_rankings.json` lists each layer's experts from most to least useful for both rankings;
   keeping the first 192 or 288 gives the models tested here. The commands above rebuild the rest with your own storage

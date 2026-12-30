@@ -24,3 +24,18 @@ Mini suite, agentic: 6 benchmarks
   full: item mean 0.2213, benchmark-metric mean 0.2213, minus full +0.0000 [+0.0000, +0.0000], length stops 7/98, timeouts 35/98
   total-288: item mean 0.2273, benchmark-metric mean 0.2273, minus full +0.0060 [-0.0843, +0.1009], length stops 3/98, timeouts 39/98
   total-192: item mean 0.2597, benchmark-metric mean 0.2597, minus full +0.0384 [-0.0370, +0.1181], length stops 1/98, timeouts 46/98
+simpleqa-verified, 1000 questions
+  full: score 0.2260, unweighted 0.2260, {'wrong': 709, 'correct': 226, 'declined': 65}
+  total-288: score 0.0490, unweighted 0.0490, {'wrong': 726, 'declined': 212, 'correct': 49, 'cut off': 13}
+  total-288 minus full: -0.1770 [-0.2030, -0.1500]
+  lost 196, now {'wrong': 167, 'declined': 25, 'cut off': 4}; gained 19
+genomeqa-new, 300 questions
+  full: score 0.2619, unweighted 0.2400, {'cut off': 189, 'correct': 72, 'wrong': 35, 'no answer': 4}
+  total-288: score 0.1935, unweighted 0.1633, {'cut off': 222, 'correct': 49, 'wrong': 28, 'no answer': 1}
+  total-288 minus full: -0.0685 [-0.1325, -0.0032]
+  lost 49, now {'cut off': 46, 'wrong': 2, 'no answer': 1}; gained 26
+genomeqa-mini-repeat, 100 questions
+  full: score 0.2315, unweighted 0.2100, {'cut off': 64, 'correct': 21, 'wrong': 13, 'no answer': 2}
+  total-288: score 0.1759, unweighted 0.1500, {'cut off': 79, 'correct': 15, 'wrong': 6}
+  total-288 minus full: -0.0556 [-0.1538, +0.0446]
+  lost 18, now {'cut off': 18}; gained 12
