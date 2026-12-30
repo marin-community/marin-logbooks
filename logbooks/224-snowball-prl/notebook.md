@@ -758,3 +758,33 @@ passes and teacher training used 2,750,619 tokens in total. Use
 and `--objective sft` on untrained lessons. Use those settings also for the
 extended math students at [4d88682](https://github.com/marin-community/marin-logbooks/commit/4d886829fa54a1d9ec92f4c39e177b958723a2d9).
 The extended math run spends more rollouts than the direct comparison.
+
+### 2026-12-30 09:00 UTC — More lessons reduced math truncation
+
+At [4ca99e4](https://github.com/marin-community/marin-logbooks/commit/4ca99e4bdc08fbb8b4abd2ad54435c46c8f0ab66)
+the step-10 math teacher produced 16 correct lessons on five questions from 272
+draws. Nine came from one geometry question. There were 179 truncated responses
+in 3,468,381 tokens. Use [fedddd0](https://github.com/marin-community/marin-logbooks/commit/fedddd0cfae1436ca02b744d15d0d6dc21765493)
+for this student and the paired comparisons. The teacher plus both sampling
+passes required 844 rollouts for the extended comparison.
+
+| Student | Lessons / updates | AIME | Beyond | Feb | Nov | Mean pass@4 | Change from base in points [95% interval] | Truncated / 760 | Tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Untrained teacher, SFT | 21 / 9 | 16 | 33 | 16 | 17 | 49.08% | −8.17 [−14.42, −2.17] | 3 | 5,102,207 |
+| Step 10, gated | 16 / 6 | 17 | 36 | 17 | 19 | 53.17% | −4.08 [−11.59, +3.08] | 13 | 5,295,564 |
+| Step 25, gated | 17 / 9 | 20 | 36 | 17 | 17 | 54.00% | −3.25 [−9.92, +3.25] | 2 | 5,020,949 |
+
+Each teacher supplied lessons on only five distinct problems. The final gated model
+used 34.5% fewer evaluation tokens than its one-lesson counterpart (7,671,333).
+Its change relative to the extended SFT model was +4.92 points [−1.92, +11.83].
+The three extended students triggered no reference matches. No student beat base
+on the point estimate, including either teacher checkpoint.
+
+The first ORD teacher completed 110 batches with 56 nonzero updates, 15,402,042
+tokens and 449 positive rewards across 183 distinct reactions. Of 3,520 attempts,
+441 earned positive reward before or at batch 50 and only eight afterward.
+Continue the planned protocol, including the second phase from the final adapter.
+Use `reaction_audit.py --source <teacher-artifact>` on a regional CPU worker
+with RDKit 2025.9.6 to classify each attempt and check stored accuracy. Phase one
+imitation and the untrained teacher use [fedddd0](https://github.com/marin-community/marin-logbooks/commit/fedddd0cfae1436ca02b744d15d0d6dc21765493).
+Storage was 202,895,777,521 bytes under the experiment prefix at 08:40 UTC.
