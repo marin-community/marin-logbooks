@@ -246,6 +246,8 @@ calibration text are in temporary internal storage and are not published. The ra
 
 ![Memory per H100](figures/6-h100-memory.png)
 
+![Change from unquantized to MXFP8 on each benchmark](figures/7-unquantized-or-mxfp8.png)
+
 ## Final decision
 
 - Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. REAP 50% fits on one

@@ -268,6 +268,79 @@ def benchmarks() -> None:
     save(figure, "2-benchmark-changes.png")
 
 
+def quantization() -> None:
+    """Change from the unquantized model to the full MXFP8 model on each benchmark."""
+    values, scores = mini_values(), {(row["benchmark"], row["model"]): row for row in rows("mini_scores.csv")}
+    members = {name: group for kind in values.values() for name, group in kind.items() if "unquantized" in group}
+    lines, y = [], 0.0
+    for group, names in GROUPS.items():
+        shown = {name: label for name, label in names.items() if name in members}
+        if not shown:
+            continue
+        lines.append((y, "group", [], group))
+        for name, label in shown.items():
+            y += 1
+            lines.append((y, name, [members[name]], label))
+        y += 1.35
+    for kind in ("chat", "agentic"):
+        groups = [group for group in values[kind].values() if "unquantized" in group]
+        if len(groups) == len(values[kind]):
+            lines.append((y, "average", groups, f"Average of the {len(groups)} {kind}"))
+            y += 1
+    chat = [group for group in values["chat"].values()]
+    value, low, high = (-x for x in change(chat, "unquantized"))
+    height = 0.36 * y
+    waiting = "" if len(members) == 23 else " The 6 agentic benchmarks are still running for the unquantized model."
+    figure = canvas(
+        12.6, height + 3.2, "8-bit experts show no clear loss on chat against unquantized Mochi",
+        f"Change from Full, unquantized (BF16) to Full, MXFP8, paired by item, with 95% intervals. Chat average: {signed(value)} points {spread(high, low)}.\n"
+        "Unquantized scores come from two runs, and the dots use their mean. The gap between those two runs shows how noisy single rows are.\n"
+        "Dots weight items equally; official ARC-AGI-2, GenomeQA and PDBThink scores do not." + waiting,
+    )  # fmt: skip
+    axes = panel(figure, 3.0, 0.95, 5.0, height)
+    axes.axvline(0, color=INK, linewidth=1.4, zorder=2)
+    table = panel(figure, 8.35, 0.95, 3.9, height)
+    table.grid(False)
+    columns = {"unquantized-1": 0.27, "unquantized-2": 0.52, "mxfp8": 0.77}
+    for x, head in ((0.27, "Unquantized\nrun 1"), (0.52, "Unquantized\nrun 2"), (0.77, "MXFP8\n"), (1.0, "Trials\n")):
+        table.text(x, -0.75, head, ha="right", va="bottom", size=10, color=MUTED)
+    items = defaultdict(lambda: defaultdict(list))
+    for row in rows("mini_items.csv"):
+        for model in columns:
+            if row[model]:
+                items[row["kind"], model][row["benchmark"]].append(float(row[model]))
+    any_clear = False
+    for y_line, name, groups, label in lines:
+        row_label(axes, y_line, label, bold=not groups or name == "average")
+        if not groups:
+            continue
+        center, low, high = (-x for x in change(groups, "unquantized"))
+        average = name == "average"
+        clear = low < 0 or high > 0
+        any_clear |= clear and not average
+        mark(
+            axes, y_line, (center, high, low), INK if average else "#257de0" if clear else GRAY, "D" if average else "o"
+        )
+        kind = "chat" if len(groups) == 17 else "agentic"
+        for model, x in columns.items():
+            if average:
+                found = items[kind, model]
+                text = f"{100 * np.mean([np.mean(v) for v in found.values()]):.1f}" if len(found) == len(groups) else "–"
+            else:
+                text = f"{100 * float(scores[name, model]['score']):.1f}" if (name, model) in scores else "–"
+            table.text(x, y_line, text, ha="right", va="center", size=11.5, weight="bold" if average else "normal")
+        chosen = [r for (b, m), r in scores.items() if m == REFERENCE and (r["kind"] == kind if average else b == name)]
+        trials = sum(int(row["scored_trials"]) for row in chosen)
+        table.text(1.0, y_line, str(trials), ha="right", va="center", size=11.5, color=MUTED)
+    limits = (y - 0.4, -0.7)
+    table.set(xlim=(0, 1), ylim=limits, xticks=[])
+    axes.set(xlim=(-52, 52), ylim=limits, xticks=range(-40, 41, 20))
+    axes.set_xticklabels([signed(tick, 0) for tick in range(-40, 41, 20)])
+    note = ". Blue: interval excludes zero" if any_clear else ". Every benchmark's interval includes zero"
+    axes.set_xlabel(f"MXFP8 minus unquantized, points{note}", color=MUTED, size=11)
+    save(figure, "7-unquantized-or-mxfp8.png")
+
+
 def usage() -> None:
     """Measured use and average contribution of one layer's experts, and which ones each ranking keeps."""
     layer = 32
@@ -490,3 +563,4 @@ if __name__ == "__main__":
     strategies()
     factual_recall()
     memory()
+    quantization()
