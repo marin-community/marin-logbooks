@@ -1,0 +1,227 @@
+{
+  "chunk_target_bytes": 10000,
+  "issue": "https://github.com/marin-community/marin-logbooks/issues/193",
+  "max_bytes_per_subset": 1048576,
+  "paloma": {
+    "4chan": {
+      "file": "paloma/4chan.jsonl",
+      "n_chunks": 130,
+      "n_docs": 200,
+      "sha256": "9bb0e688bcad9b5e26405e890ed934747c9657fda0b0e9a3784da677c0d4f297",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/4chan_meta_sep/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048578
+    },
+    "c4_100_domains": {
+      "file": "paloma/c4_100_domains.jsonl",
+      "n_chunks": 133,
+      "n_docs": 341,
+      "sha256": "5ec4183ba05ab703b62d20ae1c75367d6b9643cae46f6e55a740f7a5fc86d4db",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/c4_100_domains/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "c4_en": {
+      "file": "paloma/c4_en.jsonl",
+      "n_chunks": 134,
+      "n_docs": 502,
+      "sha256": "2307f4d4cf62a0a93954f4b6a03d711b89dd8589df7fe806ce5621df87db2549",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/c4_en/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "dolma-v1_5": {
+      "file": "paloma/dolma-v1_5.jsonl",
+      "n_chunks": 105,
+      "n_docs": 1,
+      "sha256": "7eb3aae61402d43cccc17253cfb2feb1535f1059b3a9e506caa5051fffec03c8",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/dolma-v1_5/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "dolma_100_programing_languages": {
+      "file": "paloma/dolma_100_programing_languages.jsonl",
+      "n_chunks": 133,
+      "n_docs": 244,
+      "sha256": "01fb5e42072c374956b99a414ef5c388cc967cd7ea2e2d8066ef3938fa4d08d7",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/dolma_100_programing_languages/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "dolma_100_subreddits": {
+      "file": "paloma/dolma_100_subreddits.jsonl",
+      "n_chunks": 112,
+      "n_docs": 1234,
+      "sha256": "e4cabe9cea0834887490d15b67cf8dc92fe56ab21348f8189fa1954211f7b8e0",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/dolma_100_subreddits/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048578
+    },
+    "falcon-refinedweb": {
+      "file": "paloma/falcon-refinedweb.jsonl",
+      "n_chunks": 135,
+      "n_docs": 342,
+      "sha256": "a96f8ac23ba0d7b086b2a0d7d3ff70e06d8a586f796293399c86fa8dab564d5a",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/falcon-refinedweb/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "gab": {
+      "file": "paloma/gab.jsonl",
+      "n_chunks": 106,
+      "n_docs": 7245,
+      "sha256": "bbaa151e10e0034b705f74079939a966b31ac63727fed016ab9ab952a64b9b4f",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/gab/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048578
+    },
+    "m2d2_s2orc_unsplit": {
+      "file": "paloma/m2d2_s2orc_unsplit.jsonl",
+      "n_chunks": 107,
+      "n_docs": 4,
+      "sha256": "34637fedd80c6dc5cadc1b13fd4bbbd501ea7b028a16c7823239d4e2da6a1377",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/m2d2_s2orc_unsplit/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "m2d2_wikipedia_unsplit": {
+      "file": "paloma/m2d2_wikipedia_unsplit.jsonl",
+      "n_chunks": 107,
+      "n_docs": 3,
+      "sha256": "715ff3285d716d5bba196b72dc365931fff195dcd4c6aae9fbd3bbdacb2f6b93",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/m2d2_wikipedia_unsplit/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "manosphere_meta_sep": {
+      "file": "paloma/manosphere_meta_sep.jsonl",
+      "n_chunks": 145,
+      "n_docs": 264,
+      "sha256": "b7b20b9dbbb5b269544e517164fd20e6066296dd0a770211649169c06607e84e",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/manosphere_meta_sep/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048578
+    },
+    "mc4": {
+      "file": "paloma/mc4.jsonl",
+      "n_chunks": 128,
+      "n_docs": 226,
+      "sha256": "12c56e7d159c48b6acdaa6d620daeed04e64dcc609c22cefe8b432414f4b158d",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/mc4/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "ptb": {
+      "file": "paloma/ptb.jsonl",
+      "n_chunks": 40,
+      "n_docs": 1,
+      "sha256": "1931e599c232e9b45f6d25c0e4abd7809d35541bdd69ab452cb9e2e091951647",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/ptb/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 399779
+    },
+    "redpajama": {
+      "file": "paloma/redpajama.jsonl",
+      "n_chunks": 118,
+      "n_docs": 119,
+      "sha256": "791e223f202a6ef467002f4240a03ea5df4dec7f0264770a1245ec9786655336",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/redpajama/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    },
+    "twitterAAE_HELM_fixed": {
+      "file": "paloma/twitterAAE_HELM_fixed.jsonl",
+      "n_chunks": 106,
+      "n_docs": 25460,
+      "sha256": "e2de326b4cc844447b3801b2c92fb6f192d567de1d1aa2a72b7745c508b88481",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/twitterAAE_HELM_fixed/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048578
+    },
+    "wikitext_103": {
+      "file": "paloma/wikitext_103.jsonl",
+      "n_chunks": 128,
+      "n_docs": 56,
+      "sha256": "437ae70bfc1f4a35d9ba174386c5f03a983e03b18ad71ecebaae3c5636c53283",
+      "source_first_path": "s3://marin-us-east-02a/marin/raw/paloma-detok/wikitext_103/val/val-00000.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "utf8_bytes": 1048576
+    }
+  },
+  "total_build_seconds": 8.0,
+  "total_paloma_bytes": 16128429,
+  "total_uncheatable_bytes": 7340042,
+  "uncheatable": {
+    "ao3_english": {
+      "file": "uncheatable/ao3_english.jsonl",
+      "n_chunks": 178,
+      "n_docs": 220,
+      "sha256": "4e922b3f3d448130a0ffb165aed71a258f915de0fbed2ea1fdf3bbebf013223b",
+      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/ao3_english_20250901to20250914.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "utf8_bytes": 1048578
+    },
+    "arxiv_computer_science": {
+      "file": "uncheatable/arxiv_computer_science.jsonl",
+      "n_chunks": 202,
+      "n_docs": 217,
+      "sha256": "357f7493469a94091c6795cb9596c44b74802aa27acabe14238e96772562ac09",
+      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/arxiv_computer_science_20250901to20250914.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "utf8_bytes": 1048576
+    },
+    "arxiv_physics": {
+      "file": "uncheatable/arxiv_physics.jsonl",
+      "n_chunks": 208,
+      "n_docs": 209,
+      "sha256": "f5a36daa1727950ba394a308a0911a4e0a878c06f3a4ecd2a12673b750ae9d02",
+      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/arxiv_physics_20250901to20250914.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "utf8_bytes": 1048578
+    },
+    "bbc_news": {
+      "file": "uncheatable/bbc_news.jsonl",
+      "n_chunks": 130,
+      "n_docs": 319,
+      "sha256": "418a851306c57334b0cdd28f5dd9f188d3710e8bb6a2c02bb1106737b7057491",
+      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/bbc_news_20250901to20250914.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "utf8_bytes": 1048578
+    },
+    "github_cpp": {
+      "file": "uncheatable/github_cpp.jsonl",
+      "n_chunks": 142,
+      "n_docs": 300,
+      "sha256": "77b23d36f4caad76e93d99dae8fd943a9c142144df1280fbaf937447223cafbc",
+      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/github_cpp_20250901to20250914.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "utf8_bytes": 1048578
+    },
+    "github_python": {
+      "file": "uncheatable/github_python.jsonl",
+      "n_chunks": 149,
+      "n_docs": 268,
+      "sha256": "e5c31bd58d4cb68d011cab1762e18c8ba9450f1e40ebd345a80bbdcb0c661bf7",
+      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/github_python_20250901to20250914.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "utf8_bytes": 1048578
+    },
+    "wikipedia_english": {
+      "file": "uncheatable/wikipedia_english.jsonl",
+      "n_chunks": 126,
+      "n_docs": 424,
+      "sha256": "f78b131e363efe2956d236ade451b367b04118e6e40bf7f1e6e326c70c8cc8ef",
+      "source_first_path": "s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/_raw_uncheatable/wikipedia_english_20250901to20250914.jsonl.gz",
+      "source_kind": "jsonl_gz",
+      "upstream_commit": "185c463882a8ae0f203e51ae5852d8cf4fe299cf",
+      "utf8_bytes": 1048576
+    }
+  },
+  "version": "phase3-v1"
+}

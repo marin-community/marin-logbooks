@@ -469,7 +469,7 @@ Key ablation findings (consistent on both `dev` and `held_out`):
 ### 2026-12-29 22:05 UTC - Phase 3 Results (59/59 models): Paloma & Uncheatable Controls, Template-Free `C10_plain`, and 13 Base→Post Lineages
 
 - **Corpus & execution**:
-  - Canonical perplexity corpus built in-region (`/benfeuer/amb193-p3-build-ppl-corpus-v4`, 8.0s): all **16 Paloma subsets** (`16,128,429` bytes, 2,534 chunks from `s3://marin-us-east-02a/marin/paloma/{subset}-llama3/2026.06.28/validation`) and all **7 Uncheatable-eval subsets** (`7,340,042` bytes, 1,135 chunks from `ziqing-huang/uncheatable_eval@185c463882a8ae0f203e51ae5852d8cf4fe299cf`), stored at `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fperplexity_corpus%2Fmanifest.json)) and mirrored to `marin-us-east-08a` and `marin-us-east-02a`.
+  - Canonical perplexity corpus built in-region (`/benfeuer/amb193-p3-build-ppl-corpus-v4`, 8.0s): all **16 Paloma subsets** (`16,128,429` bytes, 2,534 chunks from `s3://marin-us-east-02a/marin/raw/paloma-detok/{subset}/val/`) and all **7 Uncheatable-eval subsets** (`7,340,042` bytes, 1,135 chunks from `ziqing-huang/uncheatable_eval@185c463882a8ae0f203e51ae5852d8cf4fe299cf`), stored at `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fperplexity_corpus%2Fmanifest.json)) and mirrored to `marin-us-east-08a` and `marin-us-east-02a`.
   - Unified scorer (`scripts/score_phase3_all.py`, 5/5 unit tests in `scripts/test_phase3_all.py`) scored **59/59 models** (20 Marin checkpoints + 13 December external + 13 October external + 13 pre-SFT base checkpoints) in one vLLM session per model. Total Phase 3 compute across the 59 final records: `81.93 H100-hr + 106.23 GB200-hr` (median perplexity time `112.9s` — ~1.9 min for all 23 subsets; median `C10_plain` time `793.7s`).
   - **BOS-token audit & fix**: five post-trained models declared an explicit `bos_token` in `tokenizer_config.json` with `add_bos_token=None` (`gemma-4-31b-it`, `oct-gemma-4-26b-a4b`, `oct-gpt-oss-20b`, `granite-4.2-30b`, `mistral-large-4-1t-a52b`) whose `/tokenize(add_special_tokens=True)` did not auto-prepend BOS. Updating `probe_tokenizer_bos` to resolve and prepend the declared `bos_token` and rescoring all 5 (`-bosfix`) improved `mistral-large-4-1t-a52b` (`Uncheatable 0.6273 -> 0.5361`, `C10_plain 2.6369 -> 2.6182`) and `gemma-4-31b-it` `C10_plain` (`2.8743 -> 2.7844`, `-0.090` bits), while pushing `gemma-4-31b-it` (`2.3726 -> 3.5516`), `oct-gemma-4-26b-a4b` (`2.0727 -> 3.5243`), and `oct-gpt-oss-20b` (`2.0215 -> 2.2165`) raw-text BPB *even higher* — confirming their raw-text perplexity collapse is genuine post-training mode-sharpening away from raw prose (putting `<bos>` before raw web text strongly predicts a chat turn header on IT models), not a tokenizer bug.
   - Final analysis: `/benfeuer/amb193-p3-analyze-final` -> `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/phase3_report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fphase3_report.json)), archived in `data/phase3_report.json`.
@@ -636,3 +636,228 @@ Key Phase 4 findings:
     - Phase 4 synthesis (in-region CPU): `python logbooks/193-agentic-macro-bpb/scripts/analyze_phase4.py --emit-b64-gz`
   - Focused unit tests (local, 16/16 passing): `uv run pytest -o addopts="" logbooks/193-agentic-macro-bpb/scripts/test_*.py`
 - Remaining uncertainty: all Phase 1–4 deliverables are sealed. Two optional follow-on experiments if core promotion proceeds: (1) testing `base_C10_plain` vs `base_Uncheatable` on a controlled Marin base-model scaling ladder with a fixed SFT recipe, and (2) adding a lightweight live-rollout loop/termination canary alongside IRT-weighted paired `C10` to detect late-RL over-optimization (`step150 -> step200`) before paying for a full 596 GB200-hr Agent-6 eval.
+
+## Reproduce
+
+This section gives every commit, script, Iris command, model revision/path, bank construction rule, serving configuration, variant hash, Finelog GPU-hour query, and S3/Filer manifest needed to reproduce all four phases of `#193`.
+
+- **Research branch:** `marin-community/marin-logbooks` branch [`codex/193-agentic-macro-bpb`](https://github.com/marin-community/marin-logbooks/tree/codex/193-agentic-macro-bpb) (exact reproducibility commit pinned in `#193` Links and `index/193-agentic-macro-bpb.md`).
+- **Pre-registration & milestone commits on `codex/193-agentic-macro-bpb`:**
+  - Phase 1 dataset & results: `7106262953d` (`v1` manifest), `b07648e14ad` (`v1` 20-checkpoint report)
+  - Phase 2 Step 1 dev-frozen finalists (`phase2_finalists.json`, SHA-256 `be609b1d8abe8109a41a57b17f18d638b6539b4c4694736819c31a6b47431397`): `40076c94bd8`
+  - Phase 2 Step 2 outside results (`53/54`): `c66d573cc2a`; Milestone 4 (`54/54` + native tool-call & short-think diagnostics): `e89f26a4a20`
+  - Phase 3 pre-registration (`phase3_preregistration.json`, SHA-256 `f2c0b1963306d9cb5a180fdf4420af0d93ed187f2bf942242d15e2441bb6aba4`): `a2270200c39`; Phase 3 results (`59/59`): `592785b8981`
+  - Phase 4 pre-registration (`phase4_preregistration.json`, SHA-256 `2b76b8ffacc9af236a4bc6bd54bdc1a8a0a7981cdbb02ee9c2c85a132ff40f6b`): `835e8859216`; Phase 4 results (`15` RL checkpoints + `11` Phase 4 GPU jobs): `07e8de9f36f`
+- **Abbreviations & units used throughout:**
+  - **BPB**: bits per UTF-8 byte (`(sum_nll_nats / sum_utf8_bytes) * log2(e)`, lower is better).
+  - **Agent-6 (`agent_6_mean`)**: equal-weight macro mean (%) across Marin's 6 December agentic benchmarks (`tb2` = Terminal-Bench 2, `ds-1000`, `ot-tblite`, `swebench-multilingual`, `swebench-pro-hard`, `swebench-science`) under eval policy `marin-2026-12-10`.
+  - **All-23 (`all_23_mean`)**: equal-weight macro mean (%) across all 23 benchmarks in `marin-2026-12-10`.
+  - **Oct-8 (`oct_agent_8_mean`)**: equal-weight macro mean (%) across the 8 agentic benchmarks in October's `marin-2026-10` eval suite.
+  - **`zbits_norm` (`C10`)**: per-question z-standardized softmax cross-entropy loss in bits on byte-normalized candidate log-likelihoods (`ll_j / utf8_bytes_j`, lower is better; in Phase 4 paired tables `M0_c10_zbits = -zbits_norm` is sign-aligned so higher = better).
+  - **`MDD_80%`**: minimum detectable RL-step delta at 80% power (`alpha=0.05` two-sided), `2.80158 * SE_paired / |slope_per_pp|` in Agent-6 percentage points (`pp`).
+  - **VR**: variance reduction ratio `SE_unpaired / SE_paired`.
+  - **IRT**: Item Response Theory discrimination slope `a_i = Cov(m_i, Ag6) / Var(Ag6)` fit strictly on disjoint training checkpoints.
+  - **LOO**: leave-one-out / leave-pair-out cross-validation across RL checkpoints.
+
+### Shared Serving, Scoring, and Canonical Variant Definitions
+
+- **Container & vLLM release pins (CUDA graphs ALWAYS ON; never `--enforce-eager`):**
+  - Iris task container image: `ghcr.io/marin-community/iris-task:latest` (Python 3.12).
+  - Default Marin vLLM GPU release (`lib/marin/src/marin/external_dependencies.py`): tag `marin-vllm-gpu-20261118-47a8e415bff1`, source commit `47a8e415bff17b9376f02d9b92edcc67e962eaee`, version `0.0.0.dev20261118+marin.47a8e415bff1.cu132`, PyTorch `2.14.1+cu132`, wheel SHA-256 `d013b4815e17d0e642ec5965c09f73fc8703f068010240c9e0457d989768db17` (`aarch64` SM10.0 GB200) and `fc2a147c5d068d389f8094ed137b9f731d2fa81cfe143af575a4c3d2ce8a7962` (`x86_64` SM9.0 H100).
+  - Model-specific vLLM pins (`logbooks/193-agentic-macro-bpb/configs/`): Mistral 5 uses `configs/vllm_releases/mistral5-0df539f37.json` (`marin-vllm-gpu-mistral5-0df539f37-r2`, commit `0df539f37e6f9fb2653e195da412edf03b91e633`, `x86_64` SHA-256 `a2dfd9969319696059b1e90b1931209041a40546bf21bc46c71f13656a3f906e`); Inkling-2-Small uses upstream nightly `0.34.1rc1.dev13+g12eb1d4ee` (`cu132`); Hy4-NVFP4, GLM-5.3-AWQ-INT4, and Muse-Spark-Open-816B use upstream nightly `0.36.0rc1.dev373+g4bbd03628` (`cu132`).
+  - Marin serving geometries:
+    - **Snowball (`67B-A2B`)**: `4x H100`, `TP=1, DP=4, EP=4` (`--enable-expert-parallel`), `bfloat16`, `max_model_len=131072`, `max_num_batched_tokens=7168`, `max_num_seqs=32`, CUDA graphs ON, tokenizer `marin-community/marin-tokenizer-tools@3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09` (`experiments/evaluation/serve/models/open-athena/Marin-Snowball-67B-A2B-v0.1.yaml`).
+    - **Mochi (`535B-A23B`)**: `4x4 = 16x GB200`, `TP=1, DP=16, EP=16` (`--enable-expert-parallel`), `bfloat16`, `max_model_len=131072`, `max_num_batched_tokens=2048`, `max_num_seqs=64`, `cudagraph_mode=FULL_AND_PIECEWISE` with `splitting_ops=["vllm::unified_attention_with_output","vllm::unified_kv_cache_update","vllm::grug_moe_short_conv"]`, tokenizer `marin-community/marin-tokenizer-tools@3f6879acdaf3dae7874b2d48c7d11b9d8c6faf09` (`experiments/evaluation/serve/models/open-athena/Mochi-SFT-step400407.yaml`).
+    - **External & Base models**: served via `experiments/evaluation/serve/models/...` and `logbooks/193-agentic-macro-bpb/configs/models/*.yaml` (exact per-model `TP/DP/EP`, `max_model_len`, and `dtype` in the 70-model inventory table below; CUDA graphs ON).
+- **Canonical variant definitions & SHA-256 hashes (over canonical sorted JSON):**
+  - **`C10_midlate_k6_hard_zbits`** (SHA-256 `7c6e7d5661b332c07bbc18d081bac887ced34813727a7f0902634a57dd63a427`): 5 real-env domains (`swe_repair`, `terminal`, `browsing_search`, `math_code`, `long_context_retrieval`), decisive actions only, `turn_third in {"mid", "late"}` (`827` Qs), `K=6` `hard_only` (`near_miss -> same_trace -> hard_domain -> easy_domain`), per-question `zbits_norm` on `ll_j / utf8_bytes_j`, equal-weight macro mean across the 5 domains. Marin checkpoints use pre-tokenized `MARIN_CHAT_TEMPLATE` (`nothink`); Milestone 4 native diagnostics use each model's native tool-call template (`nothink`).
+  - **`C10_plain_midlate_k6_hard_zbits`** (SHA-256 `10b344dcd361c0602d9df9410c8941d9fbc4a6a4daa53742755426ae134667c5`): identical 827 questions, `K=6` `hard_only` pool, and `zbits_norm` formula as `C10`, rendered with template-free plain text (`System:` / `User:` / `Assistant:` / `Observation:` / `Action: name(args)`), raw `/v1/completions` prompt logprobs (`add_special_tokens=True` with explicit `bos_token` prepend when declared in `tokenizer_config.json`), `max_prefix_tokens=14336`.
+  - **Phase 4 Fix 2b IRT (`IRT_slope_top50`, `IRT_fisher_weighted`)** (spec SHA-256 `da6a9f7b7003a4f3fac7d9df8719d7095a812a945eef8631c3f0e8c903974be9`): fit `a_i = Cov(m_i, Ag6) / Var(Ag6)` and residual variance `r_i` strictly on disjoint training checkpoints (`Snowball -> Mochi` or `7 existing Mochi -> held-out big-mochi-rl`); `IRT_slope_top50` retains the top 50% positive-slope items per domain (`n=413`), `IRT_fisher_weighted` weights each item by `max(0, a_i) / (r_i + median(r))` normalized within each domain (`n=510`).
+- **Eval ground-truth sources:**
+  - **December policy (`marin-2026-12-10`)**: `s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-*` (`90/90` exact `record.json` directories for all 15 Phase 4 checkpoints pinned in `data/phase4_december_eval_paired.json`; Marin 20-checkpoint scores pinned in `data/december_scores.json`, SHA-256 `8cc05910a23c6ed53af9d043e608d495ab88af344e1c6e1779909416b3613c4f`; external scores pinned in `data/phase2_outside_models.json`, SHA-256 `8a82d666482e9128d10359b39cabb78c633c91e039471cab61cea9ac3a2db979`).
+  - **October policy (`marin-2026-10`) & `#155` Hublot teacher pass rates**: pinned in `data/phase2_outside_models.json` (`scripts/hublot_teacher_rates.py`).
+- **Decontamination & deduplication rule (shared across Phases 1, 2, 4c, 4d):** exact 13-gram word-shingle scan (`experiments/sft_new_mix/scan_sft_stores.py:read_index`) against Marin's official 45-eval `marin-2026-12-10` index `s3://marin-us-east-02a/marin/analysis/contam_report/sft_1005_update_2026_12_08/index.npz` (digest `47845b3fa42b12fbf25b41a565bd1af2`), deduplicated by unique `pool_task_key` / `task_id` before split assignment or question sampling.
+
+### Phase 1 — Six-Domain Four-Variant Pilot (`20` Marin Checkpoints + Repeat Control)
+
+- **Bank construction (`v1`)**: `scripts/build_dataset.py` (seed `20261228`, reference policy `unsloth/Muse-Spark-Open-816B-A42B-NVFP4` from `s3://marin-rno2a/marin/users/benfeuer/seedtasks/rollouts-20261222-agentic-v2`; 6 domains: `swe_repair`, `terminal`, `browsing_search`, `tool_schemas`, `math_code`, `long_context_retrieval`; `300–1,000` decontaminated traces/domain; Variant C built with 1 gold + up to 7 distractors). Manifest: `data/dataset_manifest.json`, `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1/manifest.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv1%2Fmanifest.json)), mirrored to `marin-us-east-08a` (`12/12` shards verified).
+- **Commands (Iris):**
+  ```bash
+  # 1. Build v1 dataset (cw-rno2a CPU)
+  uv run iris --cluster=marin job run --job-name amb193-v1-build --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 32g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_dataset.py
+
+  # 2. Score one checkpoint (all 20 Marin checkpoints + snowball-v0.2-repeat; cw-rno2a for Snowball, cw-us-east-08a for Mochi)
+  uv run iris --cluster=marin job run --job-name amb193-v1-score-<ckpt> --target-cluster <cluster>     --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/score_checkpoint.py       --checkpoint-id <ckpt> --target-cluster <cluster> --priority interactive       --dataset-root s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v1       --output-path s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v1/scores/<ckpt>.json
+
+  # 3. Regenerate analysis_report.json (10,000 model bootstrap resamples, seed=20261228)
+  uv run iris --cluster=marin job run --job-name amb193-v1-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_results.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1/analysis_report.json
+  ```
+- **Report artifact**: `data/analysis_report.json` & `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v1/analysis_report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv1%2Fanalysis_report.json)).
+
+### Phase 2 & Milestone 4 — Variant C Refinement (`v2`), `54` Models & Native-Template Diagnostics
+
+- **Bank construction (`v2`)**: `scripts/build_phase2_choices.py` (seed `20261228`; `300` primary decisive questions/domain across 6 domains + non-decisive ablation rows = `1,809` questions; strict `50/50` `dev`/`held_out` split by `pool_task_key` with split-isolated donor distractor pools; up to `K=16` choices across 4 explicit tiers `near_miss`, `same_trace`, `hard_domain`, `easy_domain`; paired `<=4,096`-token truncated prefixes; 13-gram decontaminated). Manifest: `data/phase2_choice_manifest.json`, `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/manifest.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv2%2Fmanifest.json)), mirrored to `marin-us-east-08a` (`6/6` shards verified).
+- **Commands (Iris):**
+  ```bash
+  # 1. Build v2 choice bank (cw-rno2a CPU)
+  uv run iris --cluster=marin job run --job-name amb193-v2-build --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 32g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase2_choices.py
+
+  # 2. Step 1: Score Marin checkpoints (full 1,809 Qs x 16 choices) & freeze dev finalists (10,000 resamples, seed=20261228)
+  uv run iris --cluster=marin job run --job-name amb193-v2-score-<ckpt> --target-cluster <cluster>     --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/score_phase2_choices.py       --checkpoint-id <ckpt> --target-cluster <cluster> --priority interactive       --dataset-root s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2       --output-path s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2/scores/<ckpt>.json --score-trunc
+  uv run iris --cluster=marin job run --job-name amb193-v2-step1-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase2_variants.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step1_report.json
+
+  # 3. Step 2: Score all 34 external models (827 mid+late 5-domain Qs) & regenerate phase2_step2_report.json
+  uv run iris --cluster=marin job run --job-name amb193-v2-ext-<model_id> --target-cluster <cluster>     --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/score_phase2_choices.py       --model-yaml <yaml_path> --model-name <model_id> --target-cluster <cluster> --priority interactive       --dataset-root s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2       --output-path s3://<bucket>/marin/users/benfeuer/agentic-macro-bpb/v2/scores_step2/<model_id>.json       --domains swe_repair terminal browsing_search math_code long_context_retrieval --decisive-only --turn-thirds mid late
+  uv run iris --cluster=marin job run --job-name amb193-v2-step2-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase2_outside.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step2_report.json
+
+  # 4. Milestone 4: Native tool-call & 256-tok short-think diagnostic on 5 October models & regenerate milestone4_report.json (10,000 model / 2,000 item bootstrap, seed=20261228)
+  uv run iris --cluster=marin job run --job-name amb193-m4-diag-<model_id> --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 2 --memory 8g --disk 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/score_phase2_native_diag.py       --model-yaml <yaml_path> --model-name <model_id> --target-cluster cw-rno2a --priority interactive       --dataset-root s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2       --output-path s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/scores_m4_diag/<model_id>.json       --short-think-max-tokens 256
+  uv run iris --cluster=marin job run --job-name amb193-m4-analyze --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_milestone4.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/milestone4_report.json
+  ```
+- **Report artifacts**: `data/phase2_step1_report.json` (`s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step1_report.json`), `data/phase2_step2_report.json` (`s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/phase2_step2_report.json`), `data/milestone4_report.json` (`s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v2/milestone4_report.json`).
+
+### Phase 3 — Paloma & Uncheatable Controls, `C10_plain`, and `13` Base→Post Pairs (`59/59` Models)
+
+- **Corpus construction (`v3/perplexity_corpus`)**: `scripts/build_phase3_perplexity_corpus.py` (deterministic sequential prefix capped at `1,048,576` UTF-8 bytes/subset, chunk target `10,000` bytes, scored in `<=4,096`-token windows): all **16 Paloma subsets** (`16,128,429` bytes from `s3://marin-us-east-02a/marin/raw/paloma-detok/{subset}/val/`) + all **7 Uncheatable-eval subsets** (`7,340,042` bytes from `ziqing-huang/uncheatable_eval@185c463882a8ae0f203e51ae5852d8cf4fe299cf`). Manifest: `data/phase3_perplexity_manifest.json` (SHA-256 `2079776c36fccf7de1adec1ea7fdb92e62b4b0ddac970955d8db5c5fd9587bbf`), `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/perplexity_corpus/manifest.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fperplexity_corpus%2Fmanifest.json)), mirrored to `marin-us-east-08a` and `marin-us-east-02a`.
+- **Commands (Iris):**
+  ```bash
+  # 1. Build Paloma + Uncheatable corpus (cw-rno2a CPU)
+  uv run iris --cluster=marin job run --job-name amb193-p3-build-ppl-corpus --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase3_perplexity_corpus.py
+
+  # 2. Launch unified scoring fleet for all 59 models (20 Marin + 13 Dec + 13 Oct + 13 Base; submits Iris jobs running score_phase3_all.py on cw-rno2a, cw-us-west-01a, cw-us-east-08a at INTERACTIVE priority, cpu=2, mem=8g, disk=16g)
+  uv run python logbooks/193-agentic-macro-bpb/scripts/launch_phase3_fleet.py --wave all --concurrency 16
+
+  # 3. Regenerate phase3_report.json (10,000 bootstrap resamples, seed=20261229, forward & reverse partial Spearman)
+  uv run iris --cluster=marin job run --job-name amb193-p3-analyze-final --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase3.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/phase3_report.json
+  ```
+- **Report artifact**: `data/phase3_report.json` & `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v3/phase3_report.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv3%2Fphase3_report.json)).
+
+### Phase 4 (`COORD-1820`) — Close RL Resolution, IRT Selection, `v4_bigbank` & On-Policy Contexts
+
+- **Bank construction (`v4`)**:
+  - `v4_bigbank`: `scripts/build_phase4_bigbank.py` (seed `20261229`, `3,200` `mid+late` decisive `K=6` `hard_only` questions = `640 x 5` real-env domains from `#155` `Muse-Spark-Open`, 13-gram decontaminated). Manifest: `data/phase4_bigbank_manifest.json` (SHA-256 `f3f9f8f4315afc84a862ad636ae8b0ee92f1a07d48d8f1abdf21147ef9d74898`), `s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/bigbank/manifest.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-rno2a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv4%2Fbigbank%2Fmanifest.json)), mirrored to `marin-us-east-08a` (`5/5` shards verified).
+  - `v4_onpolicy_choice` & `v4_onpolicy_group`: `scripts/build_phase4_onpolicy.py` (seed `20261229`, built from 3 Mochi RL `exports/run-records` FineStore archives in `data/phase4_preregistration.json`, `phase == "train"`, `outcome.status == "graded"`, 13-gram decontaminated, `dropped_contam = 2`: `1,000` `K=6` hard on-policy choice Qs + `549` same-prompt GRPO pass-vs-fail continuation contrasts). Manifests: `data/phase4_onpolicy_choice_manifest.json` (SHA-256 `96b067a1d6f8252f0bde6ca4a2244cbfc0f45dc8b43cf05e35d8a7a2cc92ddb3`, `s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_choice/manifest.json`, [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv4%2Fonpolicy_choice%2Fmanifest.json)) and `data/phase4_onpolicy_group_manifest.json` (SHA-256 `2215980d43a7dd7de5de2dc0aa6e67046c4821779ef2a4bfc00ad3bc9a52f0f4`, `s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/onpolicy_group/manifest.json`, [Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fbenfeuer%2Fagentic-macro-bpb%2Fv4%2Fonpolicy_group%2Fmanifest.json)), both mirrored to `marin-rno2a` (`3/3` shards verified).
+- **Commands (Iris):**
+  ```bash
+  # 1. Extract exact paired marin-2026-12-10 Agent-6 task rewards (source_row key, 10,000 bootstrap, seed=20261229)
+  uv run iris --cluster=marin job run --job-name amb193-p4-extract-dec-evals-v2 --target-cluster cw-us-east-08a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/extract_december_eval_paired.py       --out-s3 s3://marin-us-east-08a/marin/users/benfeuer/agentic-macro-bpb/v4/december_eval_paired.json --emit-b64-gz
+
+  # 2. Build v4_bigbank (cw-rno2a CPU) & v4_onpolicy banks (cw-us-east-08a CPU)
+  uv run iris --cluster=marin job run --job-name amb193-p4-build-bigbank --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 32g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase4_bigbank.py
+  uv run iris --cluster=marin job run --job-name amb193-p4-build-onpolicy-v3 --target-cluster cw-us-east-08a     --priority INTERACTIVE --enable-extra-resources --cpu 8 --memory 64g     --tracking-category data-processing --tracking-gh-issue marin-community/marin-logbooks#193     --secret-behavior isolate --secret-ref secret/tasks/users/me/hf --     uv run python logbooks/193-agentic-macro-bpb/scripts/build_phase4_onpolicy.py
+
+  # 3. Launch 11 Phase 4 GPU scoring jobs (submits Iris jobs running score_phase4_banks.py at INTERACTIVE priority, cpu=2, mem=8g, disk=16g; 7 Mochi on cw-us-east-08a, 4 Snowball on cw-rno2a)
+  uv run python logbooks/193-agentic-macro-bpb/scripts/launch_phase4_fleet.py --concurrency 16
+
+  # 4. Regenerate phase4_report.json (10,000 paired bootstrap resamples, seed=20261229)
+  uv run iris --cluster=marin job run --job-name amb193-p4-analyze-final-v2 --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 16g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_phase4.py       --out-s3 s3://marin-rno2a/marin/users/benfeuer/agentic-macro-bpb/v4/phase4_report.json --emit-b64-gz
+  ```
+- **GPU-hour accounting source (Finelog `marin-cw` SQL):**
+  Every December Agent-6 eval inference & eval job wall-clock duration (`144/145` jobs matched across the 15 Phase 4 checkpoints) was queried directly from Finelog `marin-cw` (`iris.controller_db__jobs`), deduplicated by shared inference job ID per checkpoint, and combined with each benchmark's `hardware` GPU count (`4x H100` for Snowball, `16x GB200` for Mochi), taking the union of the 6 Agent-6 eval job intervals inside each shared inference server:
+  ```sql
+  SELECT job_id, "cluster", state,
+         min(started_at) AS started_at,
+         max(finished_at) AS finished_at,
+         max(num_tasks) AS num_tasks
+  FROM "iris.controller_db__jobs"
+  WHERE job_id IN (<inference_and_eval_job_ids_from_record_json>)
+  GROUP BY job_id, "cluster", state
+  ```
+  Proxy scoring GPU-hours are measured directly inside `score_phase2_choices.py` / `score_phase4_banks.py` (`startup_seconds` + `scoring_seconds` multiplied by `total_gpus / 3600`).
+
+### Artifact Verification & Unit Tests
+
+- **Single-job in-region S3 verification (`scripts/verify_artifacts.py`, job `amb193-verify-all-artifacts-v2` on `cw-rno2a`, 2026-12-30):** verified **46/46** direct artifacts (`v1`–`v4` manifests, reports, decontamination index, Mochi RL rollout archives, and internal checkpoint `config.json` files), **12/12** `v1` shards (both buckets), **6/6** `v2` shards (both buckets), **5/5** `v4_bigbank` shards (both buckets), **3/3** `v4_onpolicy_choice` and **3/3** `v4_onpolicy_group` shards (both buckets), **59/59** `v3/scores`, **11/11** `v4/scores/*`, and **90/90** December Agent-6 FineStore `record.json` archives — **zero missing artifacts**.
+  ```bash
+  uv run iris --cluster=marin job run --job-name amb193-verify-all-artifacts --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 8g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/verify_artifacts.py
+  ```
+- **Local focused unit tests (`16/16` passing):**
+  ```bash
+  uv run pytest -o addopts="" logbooks/193-agentic-macro-bpb/scripts/test_*.py
+  ```
+
+### Complete Scored Model Inventory (`70` Unique Checkpoints & Models)
+
+<details>
+<summary>Expand all 70 scored models (20 Marin Snowball/Mochi + 3 held-out big-mochi-rl + 34 Phase 2 external + 13 Phase 3 pre-SFT bases)</summary>
+
+| Model ID | Group / Family | HF `repo@revision` or S3 Path | Serving Geometry (`TP/DP/EP`, `max_len`, `dtype`) |
+| --- | --- | --- | --- |
+| `snowball-0921-sft` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/inputs/lean0921` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-1005-sft` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/inputs/1005` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-v0.1` | Marin `snowball` (Ph1–4) | `open-athena/Marin-Snowball-67B-A2B-v0.1@adc0078a19a4383bc998fcdb43867b3360baf5f3` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-arm-a` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/inputs/arm-a` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-v0.2` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/inputs/v02` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-m1-b` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/m1-b` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-m1-c` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/m1-c` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-m1-d` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/m1-d` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-m1-ties` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/m1-ties` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-lean-100` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-100` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-lean-adaptive-100` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-adaptive-100` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-lean-adaptive-08` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-adaptive-08` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `snowball-lean-routed` | Marin `snowball` (Ph1–4) | `s3://marin-rno2a/marin/checkpoints/snowball/v02-merge-20261226/lean-routed` | 4×H100 `TP=1, DP=4, EP=4, len=131072, bf16` |
+| `mochi-sft-400407` | Marin `mochi` (Ph1–4) | `s3://marin-us-east-08a/marin/models/mochi-sft/hero-sft-fullab-step393k-v2/step-400407/2af3f828aa-cpu-a1` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `mochi-105-control` | Marin `mochi` (Ph1–4) | `s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-loop-judge-control-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `mochi-105-treatment` | Marin `mochi` (Ph1–4) | `s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-loop-judge-treatment-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `mochi-115-treatment` | Marin `mochi` (Ph1–4) | `s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-closure-compiler-treatment-805ebafc4e-in-a45fbd4e/2026.11.25/exports/global_step_50/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `mochi-launch27` | Marin `mochi` (Ph1–4) | `s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/mochi-combined-105-115-treatment-2e222b05c7-in-1902fb0e/2026.12.11.3/exports/global_step_50/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `mochi-launch28` | Marin `mochi` (Ph1–4) | `s3://marin-us-east-02a/marin/users/benfeuer/checkpoints/mochi-rl/big-mochi-26066da83d-in-b2bf0967-resume-step-11/2026.11.25/exports/global_step_24/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `mochi-sft2-404731` | Marin `mochi` (Ph1–4) | `s3://marin-us-east-08a/marin/models/mochi-sft2/ricardo-lean-repair-books/step-404731/hf` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `big-mochi-rl-step105` | Marin `mochi` held-out RL (Ph4) | `s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-171a75fe8f-in-5e29b6e4-resume-step-55/2026.11.25/checkpoint-scores/a6eaaeccd1e5/exports/global_step_105/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `big-mochi-rl-step150` | Marin `mochi` held-out RL (Ph4) | `s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-45664051f3-in-3483c47d-resume-step-110/2026.11.25/checkpoint-scores/a54ddc2b553f/exports/global_step_150/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `big-mochi-rl-step200` | Marin `mochi` held-out RL (Ph4) | `s3://marin-us-east-02a/marin/users/dlwh/checkpoints/mochi-rl/train-long-levanter-10rack-b0b13b7b6d-in-59542a09-resume-step-160/2026.11.25/exports/global_step_200/policy` | 16×GB200 `TP=1, DP=16, EP=16, len=131072, bf16` |
+| `muse-glimmer-30b` | External `december_baseline` (Ph2–3) | `meta-models/Muse-Glimmer-30B@cec94fcfd6512f2cfe708138c32533b346ea4f69` | `TP=2, DP=1, EP=False, len=131072, bf16` |
+| `nvidia-nemotron-3.5-super-vl-120b-a12b-bf16` | External `december_baseline` (Ph2–3) | `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16@fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe` | `TP=4, DP=1, EP=False, len=262144, bf16` |
+| `nvidia-nemotron-3-super-120b-a12b-bf16` | External `december_matrix_extra` (Ph2–3) | `nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16@2dc98e2afe4face0e4ce40972a915c45368bd34a` | `TP=4, DP=1, EP=False, len=262144, bf16` |
+| `qwen3.8-27b` | External `december_baseline` (Ph2–3) | `Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0` | `TP=2, DP=1, EP=False, len=262144, bf16` |
+| `gemma-4-31b-it` | External `december_baseline` (Ph2–3) | `google/gemma-4-31B-it@842da3794eaa0b77d5f08bae87a17459d91ff475` | `TP=4, DP=1, EP=False, len=262144, bf16` |
+| `granite-4.2-30b` | External `december_baseline` (Ph2–3) | `ibm-granite/granite-4.2-30b@9e668ce1c538387ef24d3644e9b0606647762636` | `TP=4, DP=1, EP=False, len=131072, bf16` |
+| `deepseek-v4.1-flash-1017` | External `december_baseline` (Ph2–3) | `deepseek-ai/DeepSeek-V4.1-Flash-1017@08c8657f02291e11b6f6b63e0e16014f8e748518` | `TP=8, DP=1, EP=False, len=262144, bf16` |
+| `inkling-2-small` | External `december_baseline,hublot_155_teacher` (Ph2–3) | `thinkingmachines/Inkling-2-Small@885d78bfca61a7e9a498e33cfa7ad35850533b8c` | `TP=8, DP=1, EP=False, len=131072, bf16` |
+| `k2-horizon-375b-a23b` | External `december_baseline` (Ph2–3) | `IFM/K2-Horizon-375B-A23B@7a17b47a74b9371e71ed64b4080192e01caa6174` | `TP=4, DP=1, EP=True, len=262144, bf16` |
+| `command-a-plus-05-2026-bf16` | External `december_baseline` (Ph2–3) | `CohereLabs/command-a-plus-05-2026-bf16@5fb6fde5fd12ff89356aae552e11883bc49f069b` | `TP=4, DP=1, EP=False, len=131072, bf16` |
+| `mistral-large-4-1t-a52b` | External `december_baseline` (Ph2–3) | `mistralai/Mistral-Large-4-1T-A52B@6c0166e17ab8a3d504ff1553804abec9fb0993dc` | `TP=4, DP=1, EP=False, len=262144, bf16` |
+| `trinity-large-thinking` | External `december_baseline` (Ph2–3) | `arcee-ai/Trinity-Large-Thinking@6d0ca02131d134c9a94d8964ed57b6d088e9e655` | `TP=4, DP=1, EP=True, len=262144, bf16` |
+| `beam-1.0-501b-a23b-nvfp4` | External `december_baseline` (Ph2–3) | `reflection/Beam-1.0-501B-A23B-NVFP4@bf06a4cef0664104f4dec6b2dd6777c5ff8be2d8` | `TP=4, DP=1, EP=False, len=262144, bf16` |
+| `glm-5.3-flash` | External `december_baseline` (Ph2–3) | `zai-org/GLM-5.3-Flash@46a050bec13002ad29ee795c16e61cf4fa3c4a9c` | `TP=4, DP=1, EP=False, len=262144, bf16` |
+| `oct-kolibri-1` | External `october_baseline` (Ph2–3) | `Aleph-Alpha/Kolibri-1@e52eb4627d11516b0c01de49210ab5a4e4061444` | `TP=2, DP=1, EP=False, len=73728, bf16` |
+| `oct-k2-horizon-mova-36b` | External `october_baseline` (Ph2–3) | `IFM/K2-Horizon-MoVA-36B-A4B@7730b92d1b574e04663b04023d5d6fa83475432f` | `TP=2, DP=1, EP=True, len=73728, bf16` |
+| `oct-qwen3-coder-30b` | External `october_baseline` (Ph2–3) | `Qwen/Qwen3-Coder-30B-A3B-Instruct@b2cff646eb4bb1d68355c01b18ae02e7cf42d120` | `TP=2, DP=1, EP=False, len=73728, bf16` |
+| `oct-qwen3-next-80b` | External `october_baseline` (Ph2–3) | `Qwen/Qwen3-Next-80B-A3B-Instruct@9c7f2fbe84465e40164a94cc16cd30b6999b0cc7` | `TP=4, DP=1, EP=False, len=73728, bf16` |
+| `oct-qwen3.6-35b-a3b` | External `october_baseline` (Ph2–3) | `Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0` | `TP=2, DP=2, EP=False, len=73728, bf16` |
+| `oct-trinity-mini` | External `october_baseline` (Ph2–3) | `arcee-ai/Trinity-Mini@cdb81e8130815fec299cccc8f8700004b8366e1e` | `TP=2, DP=1, EP=False, len=73728, bf16` |
+| `oct-gemma-4-26b-a4b` | External `october_baseline` (Ph2–3) | `google/gemma-4-26B-A4B-it@4d7ae4984b7db7de8f8457170b3f1a419ee76d52` | `TP=2, DP=1, EP=False, len=73728, bf16` |
+| `oct-ling-lite-1.5` | External `october_baseline` (Ph2–3) | `inclusionAI/Ling-lite-1.5@ef1ac33ce4c3dca4bc01873b2030e6a264c5ef99` | `TP=1, DP=1, EP=False, len=32768, bf16` |
+| `oct-kimi-linear-48b` | External `october_baseline` (Ph2–3) | `moonshotai/Kimi-Linear-48B-A3B-Instruct@e1df551a447157d4658b573f9a695d57658590e9` | `TP=4, DP=1, EP=False, len=73728, bf16` |
+| `oct-nemotron-3-nano-30b` | External `october_baseline` (Ph2–3) | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16@bf77c3174f68ad409e1c2aa60daeb46e32d1c606` | `TP=2, DP=1, EP=False, len=73728, bf16` |
+| `oct-nemotron-3.5-lightning-30b` | External `october_baseline` (Ph2–3) | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16@a9904d24bcc1d289a1950fa9d2b978c47cf903b9` | `TP=2, DP=1, EP=False, len=73728, bf16` |
+| `oct-gpt-oss-20b` | External `october_baseline` (Ph2–3) | `openai/gpt-oss-20b@6cee5e81ee83917806bbde320786a8fb61efebee` | `TP=1, DP=1, EP=False, len=73728, bf16` |
+| `oct-glm-4.7-flash` | External `october_baseline` (Ph2–3) | `zai-org/GLM-4.7-Flash@7dd20894a642a0aa287e9827cb1a1f7f91386b67` | `TP=2, DP=1, EP=False, len=73728, bf16` |
+| `t155-deepseek-v4.1-flash-1214` | External `hublot_155_teacher` (Ph2–3) | `deepseek-ai/DeepSeek-V4.1-Flash-1214@1589ebaad349c28fa53ee02584ff0b48c1728522` | `TP=8, DP=1, EP=False, len=262144, bf16` |
+| `t155-amazon-ergo-1.0` | External `hublot_155_teacher` (Ph2–3) | `Amazon-FMR/Ergo@6c3135eb42c8ef2ae46eb693e1a503f57432ff26` | `TP=8, DP=2, EP=True, len=262144, bf16` |
+| `t155-mistral-5-flash-preview` | External `hublot_155_teacher` (Ph2–3) | `mistralai/NemoChonk-Flash-422B-A24B-Preview@418b84aa0a1f4c912fe220f544f515a44b259389` | `TP=8, DP=1, EP=False, len=262144, bf16` |
+| `t155-kimi-k3.1-pro-reap50` | External `hublot_155_teacher` (Ph2–3) | `penfever/Kimi-K3.1-Pro-REAP50@c584c8fbee992c928998ada12efc605a34d0927e` | `TP=8, DP=1, EP=False, len=262144, bf16` |
+| `t155-muse-spark-open-816b` | External `hublot_155_teacher` (Ph2–3) | `unsloth/Muse-Spark-Open-816B-A42B-NVFP4@fc6908f53c6882d4ec48fca5ba144e41d21e1f92` | `TP=8, DP=1, EP=False, len=131072, bf16` |
+| `t155-glm-5.3-awq-int4` | External `hublot_155_teacher` (Ph2–3) | `cyankiwi/GLM-5.3-AWQ-INT4@d56665c74c8d6bf64e96197eb46318b62a38d184` | `TP=8, DP=1, EP=False, len=131072, bf16` |
+| `t155-hy4-nvfp4` | External `hublot_155_teacher` (Ph2–3) | `RedHatAI/Hy4-NVFP4@88e74418d42f061b06c2b99e23e5a0a8df9c1fa3` | `TP=8, DP=1, EP=False, len=98304, bf16` |
+| `marin-snowball-base` | Base `snowball` (december,october, Ph3) | `open-athena/snowball-67b-a2b-base-262k-qk175-skew8@058ecaf27b9e4f37219df221a51e7d490d58ec3d` | matches paired `snowball-v0.2` YAML |
+| `marin-mochi-base` | Base `mochi` (december, Ph3) | `open-athena/Marin-Mochi-535B-A23B@b666ff3cb4a1abb573c4acdc8a5c37731249c4e2` | matches paired `mochi-sft2-404731` YAML |
+| `base-nemotron-3.5-super-vl-120b` | Base `nemotron` (december, Ph3) | `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Base-BF16@5d80455a9bf1305b898a1088f8824b02ba451c93` | matches paired `nvidia-nemotron-3.5-super-vl-120b-a12b-bf16` YAML |
+| `base-nemotron-3-super-120b` | Base `nemotron` (december, Ph3) | `nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-Base-BF16@b4cc202094ea3644bc4461c9fe58ec8b6a3695eb` | matches paired `nvidia-nemotron-3-super-120b-a12b-bf16` YAML |
+| `base-gemma-4-31b` | Base `gemma` (december, Ph3) | `google/gemma-4-31B@5bbc2fb1c1b2c611d06e3d9f23c170ba21659d89` | matches paired `gemma-4-31b-it` YAML |
+| `base-trinity-large` | Base `trinity` (december, Ph3) | `arcee-ai/Trinity-Large-Base@b2a665b40e5d67b05fb164205cf63155f7958e2a` | matches paired `trinity-large-thinking` YAML |
+| `base-nemotron-3.5-lightning-30b` | Base `nemotron` (october, Ph3) | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16@434456c9a6753f29d24e23c95d622aaf17111b3b` | matches paired `oct-nemotron-3.5-lightning-30b` YAML |
+| `base-nemotron-3-nano-30b` | Base `nemotron` (october, Ph3) | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16@e0ac9ee3dfd02be21b5479edfc2f671ed269d0a2` | matches paired `oct-nemotron-3-nano-30b` YAML |
+| `base-gemma-4-26b-a4b` | Base `gemma` (october, Ph3) | `google/gemma-4-26B-A4B@24548b62aa021d562695c04aaf7758a1ea47990b` | matches paired `oct-gemma-4-26b-a4b` YAML |
+| `base-qwen3-30b-a3b` | Base `qwen` (october, Ph3) | `Qwen/Qwen3-30B-A3B-Base@1b75feb79f60b8dc6c5bc769a898c206a1c6a4f9` | matches paired `oct-qwen3-coder-30b` YAML |
+| `base-kimi-linear-48b` | Base `kimi` (october, Ph3) | `moonshotai/Kimi-Linear-48B-A3B-Base@3b171c17bfc4ee348599b6781a2ca8715c21c8dc` | matches paired `oct-kimi-linear-48b` YAML |
+| `base-trinity-mini` | Base `trinity` (october, Ph3) | `arcee-ai/Trinity-Mini-Base@b08c4f6038f3a6a52bc9af36b027300d85a33ffc` | matches paired `oct-trinity-mini` YAML |
+| `base-ling-lite-1.5` | Base `ling` (october, Ph3) | `inclusionAI/Ling-lite-base-1.5@69500a0df79b83f9809d8d6e9284c634efb713e2` | matches paired `oct-ling-lite-1.5` YAML |
+
+</details>
+
+## Known limits
+
+- **Private internal storage and unreleased weights:** All built trace/choice parquets (`s3://marin-rno2a/...`, `s3://marin-us-east-08a/...`, `s3://marin-us-east-02a/...`), Filer links (`https://filer.marina.oa.dev/...`), Finelog telemetry (`marin-cw`), December/October FineStore eval archives, `#155` Hublot rollouts, and unreleased internal Marin checkpoints (Mochi SFT/RL, `big-mochi-rl-step105/150/200`, internal Snowball SFT/merge checkpoints) require Marin internal CoreWeave / Marina access and cannot be downloaded publicly by policy. Every public Hugging Face model is pinned by exact `repo@commit`, and all scripts, bank manifests (counts & SHA-256 digests), pre-registrations, unit tests, and sealed aggregate report JSONs are committed publicly in `marin-community/marin-logbooks`.
+- **Single-step teacher-forced proxy boundary (late-RL over-optimization):** Single-step log-probability choice proxies (`C10`, `M4`, `IRT`, `v4_bigbank`, `v4_onpolicy_group`) do not detect live multi-turn rollout regressions in late RL (`big-mochi-rl-step150 -> step200` drops `-2.80 pp` on Agent-6 while all single-step proxies keep rising at `z = +1.7` to `+6.1`), so they must be paired with periodic live Agent-6 evals.
+- **Open follow-on items:** (1) **hinted scaling laws** (whether hinting or multi-step scaffolding changes base-to-post scaling curves), (2) **fixed-SFT base ladder** (testing `base_C10_plain` vs `base_Uncheatable` under a fixed SFT/RL recipe to remove Phase 3's cross-lab post-training confound), and (3) **LOO / late-RL over-optimization regression** (leave-one-run-out generalization and lightweight live-rollout termination/loop canaries to catch `step150 -> step200`-style regressions).

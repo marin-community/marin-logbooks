@@ -1,0 +1,38 @@
+{
+  "build_seconds": 898.9,
+  "contam_evals": {
+    "eval-arc-agi-2": 1,
+    "olympiadbench": 1
+  },
+  "contam_index": "s3://marin-us-east-02a/marin/analysis/contam_report/sft_1005_update_2026_12_08/index.npz",
+  "contam_index_digest": "47845b3fa42b12fbf25b41a565bd1af2",
+  "domain_counts": {
+    "onpolicy_math_code": 55,
+    "onpolicy_shell": 363,
+    "onpolicy_swe": 131
+  },
+  "dropped_contam": 2,
+  "files": {
+    "choices/onpolicy_math_code.parquet": {
+      "bytes": 46757,
+      "rows": 55,
+      "sha256": "02ead1cf5c326da120e446bbe534cb9a60c038ef83e50e5742231603ceb23bc0"
+    },
+    "choices/onpolicy_shell.parquet": {
+      "bytes": 856751,
+      "rows": 363,
+      "sha256": "66f8d66800701001d1fcade033147f2264a9f9551e46c5581cfe781f2fd31733"
+    },
+    "choices/onpolicy_swe.parquet": {
+      "bytes": 146220,
+      "rows": 131,
+      "sha256": "6cf945cbbc8701a840de83cfefada373a435efe59de381c9e687f0381b82c8b4"
+    }
+  },
+  "issue": "https://github.com/marin-community/marin-logbooks/issues/193",
+  "mean_choices": 3.11,
+  "mean_prefix_tokens": 1157.6,
+  "seed": 20261229,
+  "total_questions": 549,
+  "version": "v4_onpolicy_group_contrast"
+}
