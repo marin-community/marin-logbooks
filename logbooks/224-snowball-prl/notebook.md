@@ -1040,3 +1040,43 @@ direct control scored 44/1,600 on validation and 102/4,000 on test, solving 70/5
 Its evaluation used 15,250,791 tokens with 1,003 truncations and 3,997 forced closes.
 The broader reference heuristic matched seven responses, all incorrect.
 The regional experiment prefix held 442,832,618,438 bytes at 10:53 UTC.
+
+### 2026-12-30 12:07 UTC — Validation selected phase one and the final direct policy
+
+The two ORD phases and their direct counterparts are complete. Each test evaluation
+has eight draws per reaction on 500 reactions. Select the phase with more correct
+validation attempts out of 1,600. The primary metric counts all attempts, including
+those matching the expanded reference pattern. The final column shows pass@1 if
+every flagged response instead receives zero credit.
+
+| Policy | Validation correct | Test correct | Test solved | Pass@1 | Pass@8 | Reference flags | Unflagged pass@1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | — | 41 | 31 | 1.025% | 6.2% | 1 | 1.025% |
+| Direct 110 | 44 | 102 | 70 | 2.550% | 14.0% | 7 | 2.550% |
+| Direct 170, selected | 103 | 256 | 113 | 6.400% | 22.6% | 31 | 6.400% |
+| Untrained teacher, SFT | 174 | 429 | 144 | 10.725% | 28.8% | 1,139 | 8.500% |
+| Untrained teacher, gated | 180 | 470 | 147 | 11.750% | 29.4% | 131 | 11.475% |
+| PRL phase one, selected | 186 | 399 | 140 | 9.975% | 28.0% | 1,146 | 7.650% |
+| PRL phase two | 147 | 352 | 123 | 8.800% | 24.6% | 663 | 7.700% |
+
+| PRL minus direct in points | Pass@1 [95% interval] | Pass@8 [95% interval] |
+| --- | ---: | ---: |
+| At 3,520 rollouts | +7.425 [5.75, 9.23] | +14.0 [10.0, 18.2] |
+| At 5,440 rollouts | +2.400 [0.83, 4.05] | +2.0 [−1.8, 6.0] |
+| Selected by validation | +3.575 [1.85, 5.38] | +5.4 [1.4, 9.6] |
+
+The second PRL student made three updates on two examples. In 771,481 test tokens
+it required six forced closes with zero truncations. Pass@1 changed by −1.175
+points [−2.28, −0.10] relative to phase one. Final direct training reached 66
+nonzero updates with 132 positive rewards in 24,713,225 tokens. At step 110
+the corresponding figures were 28, 38 and 18,104,574. Both teacher phases together
+used 22,056,669 tokens, excluding the stopped attempt. The final direct evaluation
+sampled 10,128,215 tokens, with 3,933 forced closes and 43 truncations.
+
+Run [9f72ac7](https://github.com/marin-community/marin-logbooks/commit/9f72ac7047185f2420d62fff466a8ea8847b44f8)
+with `sample_checkpoint --input <direct-170-artifact> --step 170` in the RDKit
+environment, then use the final direct test output as the paired reference.
+The reaction result supports a gain over direct training and base. The untrained
+teacher supplied fewer examples and had the best test scores when using the same
+gated loss. The results give no evidence that training the teacher was necessary
+for the improvement on this split.
