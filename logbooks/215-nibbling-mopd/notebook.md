@@ -147,6 +147,22 @@ These are the base scores published with the STEM comparison.
 - **To resume Stage 2:** find 88 H100s for about 3 h and 128 sandbox slots, get new approval, build the task snapshots just before the start, then run the smoke. Use its step time to set the limit for the 200-update MOPD and pooled-GRPO runs.
 - **Evidence:** [Dec 29 update](https://github.com/marin-community/marin/issues/13787#issuecomment-8192685277).
 
+### 2026-12-30 - Code of five Marin PRs archived
+
+- **Reason:** the five PRs hold experiment code and Nibbling is on hold. They are archived here and closed on Marin. This replaces their state in the table under "Final decision".
+- **Content:** each branch is the exact PR head plus one commit that removes Marin's GitHub workflows.
+
+| Marin PR | Archive branch | Commit | Content |
+|---|---|---|---|
+| [#13758](https://github.com/marin-community/marin/pull/13758) | [`codex/215-nibbling-mopd-pr13758`](https://github.com/marin-community/marin-logbooks/tree/codex/215-nibbling-mopd-pr13758) | [`f595153c5f`](https://github.com/marin-community/marin-logbooks/commit/f595153c5fe65ea6cd67e67713720cf723bc16a5) | length penalty and score centering |
+| [#13762](https://github.com/marin-community/marin/pull/13762) | [`codex/215-nibbling-mopd-pr13762`](https://github.com/marin-community/marin-logbooks/tree/codex/215-nibbling-mopd-pr13762) | [`fc87330f89`](https://github.com/marin-community/marin-logbooks/commit/fc87330f898a02ed50adced0c41d2ef8ef023451) | `exact-math` tasks |
+| [#13763](https://github.com/marin-community/marin/pull/13763) | [`codex/215-nibbling-mopd-pr13763`](https://github.com/marin-community/marin-logbooks/tree/codex/215-nibbling-mopd-pr13763) | [`0f7794ce4c`](https://github.com/marin-community/marin-logbooks/commit/0f7794ce4c8609f93a17c5170c25be31a3985824) | `swe-issue-fix` tasks, Harbor importer changes |
+| [#13764](https://github.com/marin-community/marin/pull/13764) | [`codex/215-nibbling-mopd-pr13764`](https://github.com/marin-community/marin-logbooks/tree/codex/215-nibbling-mopd-pr13764) | [`648d33fae8`](https://github.com/marin-community/marin-logbooks/commit/648d33fae8aa034a9cbab761ee8f71f9e58b1d49) | `causal-structure-lab` tasks, stdio tool server support |
+| [#13765](https://github.com/marin-community/marin/pull/13765) | [`codex/215-nibbling-mopd-pr13765`](https://github.com/marin-community/marin-logbooks/tree/codex/215-nibbling-mopd-pr13765) | [`980cec9f40`](https://github.com/marin-community/marin-logbooks/commit/980cec9f409387815df033effc1ec04cdad17f7c) | judge-graded tasks, per-model judge endpoints |
+
+- **Stack:** #13765 includes #13763 and #13764. The #13762 branch has one later commit that the others do not.
+- **Not included:** later run-specific changes and the Stage 2 code. They are still unpublished.
+
 ## Final decision
 
 - **Selected so far:** `nibbling-stem` step 100 and `nibbling-if` step 100. `nibbling-agentic` step 80 is the agentic candidate.
