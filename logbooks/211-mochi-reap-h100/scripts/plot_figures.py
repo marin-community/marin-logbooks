@@ -6,6 +6,7 @@
 """Draw the figures in ``figures/`` from ``evidence/``. Needs numpy and matplotlib: ``python scripts/plot_figures.py``."""
 
 import json
+import re
 from collections import Counter, defaultdict
 
 import matplotlib as mpl
@@ -24,13 +25,17 @@ REFERENCE = "mxfp8"  # the model that was pruned; every change is measured from 
 MODELS = {
     "unquantized": ("Full, unquantized", "#4a4a4a"),
     "mxfp8": ("Full, MXFP8", "#257de0"),
+    "h100-mxfp8": ("Full, MXFP8, on H100", "#8dbcf0"),
+    "mxfp8-layers-0-2-empty": ("Full, MXFP8, layers 0–2 emptied", "#6a4ce2"),
     "reap-25-total": ("REAP 25%, total contribution", "#00966f"),
     "reap-25-average": ("REAP 25%, average contribution", "#7fd6bd"),
     "reap-50-total": ("REAP 50%, total contribution", "#e0591a"),
     "reap-50-average": ("REAP 50%, average contribution", "#f8b48f"),
 }
 WEIGHTS, CACHE = "#257de0", "#00b894"
+REAP_TABLE = ("unquantized", "mxfp8", "reap-25-total", "reap-25-average", "reap-50-total", "reap-50-average")
 MINUS = "\N{MINUS SIGN}"
+NOT_RUN = {("agentic", "h100-mxfp8"), ("genomeqa-new", "h100-mxfp8")}
 GROUPS = {
     "Science": {
         "gpqa-diamond": "GPQA Diamond",
@@ -141,6 +146,16 @@ def change(values: list[dict[str, np.ndarray]], model: str) -> tuple[float, floa
     return bootstrap([100 * (value[model] - value[REFERENCE]) for value in values])
 
 
+def base(model: str) -> str:
+    """Name of a model without its repeat number."""
+    return re.sub(r"^unquantized-\d$", "unquantized", model)
+
+
+def absent(axes: plt.Axes, y: float, kind: str, model: str) -> None:
+    text = "Not run" if (kind, model) in NOT_RUN else "Running"
+    axes.text(0.8, y, text, va="center", size=11, color=MUTED, style="italic", bbox=CLEAR)
+
+
 def bar_note(axes: plt.Axes, x: float, y: float, value: str, detail: str) -> None:
     axes.text(x, y - (0.15 if detail else 0), value, va="center", weight="bold", size=12.5, bbox=CLEAR)
     axes.text(x, y + 0.2, detail, va="center", size=10, color=MUTED, bbox=CLEAR)
@@ -150,20 +165,20 @@ def overview() -> None:
     """Average scores and cut-off replies for each model."""
     values, scores = mini_values(), rows("mini_scores.csv")
     figure = canvas(
-        15.2, 6.55, "Removing 25% of experts keeps the chat average within noise; removing 50% costs 13.6 points",
+        15.8, 7.75, "Removing 25% of experts keeps the chat average within noise; removing 50% costs 11 to 14 points",
         "Mochi 535B on the marin-2026-11-30 mini suite, each benchmark weighted equally. Every REAP model is the MXFP8 model (8-bit experts) with\n"
         "that share of experts removed. Small text: change from Full, MXFP8 with its 95% interval. Unquantized chat is the mean of two runs.",
     )  # fmt: skip
     titles = {"chat": "Chat: average of 17 benchmarks", "agentic": "Agentic: average of 6 (98 trials)"}
     for column, kind in enumerate(("chat", "agentic")):
-        axes = panel(figure, 3.2 + 4.15 * column, 0.85, 3.1, 4.15)
+        axes = panel(figure, 3.8 + 4.15 * column, 0.85, 3.1, 5.35)
         axes.set_title(titles[kind], loc="left", size=12.5, weight="bold", pad=8)
         groups = list(values[kind].values())
         for y, (model, (label, color)) in enumerate(MODELS.items()):
             if column == 0:
                 row_label(axes, y, label)
             if not all(model in group for group in groups):
-                axes.text(0.8, y, "Running", va="center", size=11, color=MUTED, style="italic", bbox=CLEAR)
+                absent(axes, y, kind, model)
                 continue
             mean = 100 * np.mean([group[model].mean() for group in groups])
             axes.barh(y, mean, 0.56, color=color)
@@ -172,19 +187,19 @@ def overview() -> None:
                 value, low, high = change(groups, model)
                 detail = f"{signed(value)} {spread(low, high)}"
             bar_note(axes, mean + 0.8, y, f"{mean:.1f}%", detail)
-        axes.set(xlim=(0, 50), ylim=(5.5, -0.5), xticks=range(0, 51, 10))
+        axes.set(xlim=(0, 50), ylim=(len(MODELS) - 0.5, -0.5), xticks=range(0, 51, 10))
         axes.set_xlabel("Score, %", color=MUTED, size=11)
-    axes = panel(figure, 11.65, 0.85, 3.1, 4.15)
+    axes = panel(figure, 12.25, 0.85, 3.1, 5.35)
     axes.set_title("Chat replies cut off at the token limit", loc="left", size=12.5, weight="bold", pad=8)
     for y, (model, (_, color)) in enumerate(MODELS.items()):
-        chosen = [row for row in scores if row["model"].startswith(model) and row["kind"] == "chat"]
+        chosen = [row for row in scores if base(row["model"]) == model and row["kind"] == "chat"]
         if not chosen:
-            axes.text(1.1, y, "Running", va="center", size=11, color=MUTED, style="italic", bbox=CLEAR)
+            absent(axes, y, "chat", model)
             continue
         cut, trials = (sum(int(row[key]) for row in chosen) for key in ("length_stops", "scored_trials"))
         axes.barh(y, 100 * cut / trials, 0.56, color=color)
         bar_note(axes, 100 * cut / trials + 1, y, f"{100 * cut / trials:.0f}%", f"{cut} of {trials:,}")
-    axes.set(xlim=(0, 70), ylim=(5.5, -0.5), xticks=range(0, 71, 10))
+    axes.set(xlim=(0, 70), ylim=(len(MODELS) - 0.5, -0.5), xticks=range(0, 71, 10))
     axes.set_xlabel("Share of replies, %", color=MUTED, size=11)
     save(figure, "1-benchmark-overview.png")
 
@@ -215,7 +230,7 @@ def benchmarks() -> None:
         16.4, height + 3.35, "REAP 50% loses points across chat; REAP 25% loses most on factual recall",
         "Change from Full, MXFP8 on each benchmark, paired by item, with 95% intervals. Rows have 6 to 100 trials, so single rows are noisy.\n"
         "SimpleQA and GenomeQA were rerun with more questions: see the factual recall figure. Dots weight items equally. The official ARC-AGI-2,\n"
-        "GenomeQA and PDBThink scores do not, so their score columns can differ slightly from the dots. Dots (…) in the table mean still running.",
+        "GenomeQA and PDBThink scores do not, so their score columns can differ slightly from the dots.",
     )  # fmt: skip
     for column, level in enumerate(("reap-25", "reap-50")):
         axes = panel(figure, 3.0 + 4.05 * column, 1.35, 3.6, height)
@@ -239,7 +254,7 @@ def benchmarks() -> None:
     table.grid(False)
     table.set(xlim=(0, 1), ylim=(y - 0.6, -0.7), xticks=[])
     heads = ("Unquan-\ntized", "MXFP8", "REAP 25%\ntotal", "REAP 25%\naverage", "REAP 50%\ntotal", "REAP 50%\naverage")
-    columns = dict(zip(MODELS, np.linspace(0.1, 0.87, 6), strict=True))
+    columns = dict(zip(REAP_TABLE, np.linspace(0.1, 0.87, 6), strict=True))
     for x, head in zip(columns.values(), heads, strict=True):
         table.text(x, -0.75, head, ha="right", va="bottom", size=10, color=MUTED)
     table.text(1.0, -0.75, "Trials", ha="right", va="bottom", size=10, color=MUTED)
@@ -249,7 +264,7 @@ def benchmarks() -> None:
             continue
         for model, x in columns.items():
             if kind == "benchmark":
-                found = [float(row["score"]) for (b, m), row in scores.items() if b == name and m.startswith(model)]
+                found = [float(row["score"]) for (b, m), row in scores.items() if b == name and base(m) == model]
             else:
                 groups = list(values[name].values())
                 found = [group[model].mean() for group in groups] if all(model in group for group in groups) else []
@@ -290,12 +305,11 @@ def quantization() -> None:
     chat = [group for group in values["chat"].values()]
     value, low, high = (-x for x in change(chat, "unquantized"))
     height = 0.36 * y
-    waiting = "" if len(members) == 23 else " The 6 agentic benchmarks are still running for the unquantized model."
     figure = canvas(
-        12.6, height + 3.2, "8-bit experts show no clear loss on chat against unquantized Mochi",
+        12.6, height + 3.2, "8-bit experts show no clear loss against unquantized Mochi",
         f"Change from Full, unquantized (BF16) to Full, MXFP8, paired by item, with 95% intervals. Chat average: {signed(value)} points {spread(high, low)}.\n"
-        "Unquantized scores come from two runs, and the dots use their mean. The gap between those two runs shows how noisy single rows are.\n"
-        "Dots weight items equally; official ARC-AGI-2, GenomeQA and PDBThink scores do not." + waiting,
+        "Unquantized chat scores come from two runs, and the dots use their mean. The gap between those runs shows how noisy single rows are.\n"
+        "Dots weight items equally; official ARC-AGI-2, GenomeQA and PDBThink scores do not."
     )  # fmt: skip
     axes = panel(figure, 3.0, 0.95, 5.0, height)
     axes.axvline(0, color=INK, linewidth=1.4, zorder=2)
@@ -334,8 +348,8 @@ def quantization() -> None:
         table.text(1.0, y_line, str(trials), ha="right", va="center", size=11.5, color=MUTED)
     limits = (y - 0.4, -0.7)
     table.set(xlim=(0, 1), ylim=limits, xticks=[])
-    axes.set(xlim=(-52, 52), ylim=limits, xticks=range(-40, 41, 20))
-    axes.set_xticklabels([signed(tick, 0) for tick in range(-40, 41, 20)])
+    axes.set(xlim=(-45, 65), ylim=limits, xticks=range(-40, 61, 20))
+    axes.set_xticklabels([signed(tick, 0) for tick in range(-40, 61, 20)])
     note = ". Blue: interval excludes zero" if any_clear else ". Every benchmark's interval includes zero"
     axes.set_xlabel(f"MXFP8 minus unquantized, points{note}", color=MUTED, size=11)
     save(figure, "7-unquantized-or-mxfp8.png")
@@ -520,9 +534,9 @@ def factual_recall() -> None:
         "declined": ("Declined or no answer", "#f2a600", INK),
         "cut off": ("Cut off at the token limit", "#a9a9a9", INK),
     }
-    present = [model for model in ("unquantized", REFERENCE, "reap-25-total", "reap-25-average")]
+    present = ("unquantized", REFERENCE, "h100-mxfp8", "mxfp8-layers-0-2-empty", "reap-25-total", "reap-25-average")
     figure = canvas(
-        14.6, 8.1, "REAP 25% loses most factual recall: SimpleQA falls from 22.6% to 4.9%",
+        15.2, 10.2, "Only REAP loses factual recall: SimpleQA falls from 22.6% to 4.9% or 8.7% at REAP 25%",
         "What happened to each question. Same questions for every model, one run each. Changes are from Full, MXFP8. Of the 196 SimpleQA answers\n"
         "that REAP 25% by total contribution lost, 167 became wrong, 25 were declined and 4 were cut off. On GenomeQA, 46 of 49 were cut off.",
     )  # fmt: skip
@@ -530,18 +544,18 @@ def factual_recall() -> None:
         ("simpleqa-verified", "SimpleQA Verified, all 1,000 questions"),
         ("genomeqa-new", "GenomeQA, 300 new questions (65,536-token limit)"),
     )
-    axes = panel(figure, 3.2, 1.3, 7.3, 5.2)
+    axes = panel(figure, 3.8, 1.3, 7.3, 7.3)
     for section, (benchmark, title) in enumerate(sections):
         chosen = [row for row in table if row["benchmark"] == benchmark]
         weight = np.array([float(row["weight"]) for row in chosen])
         base = np.array([row[REFERENCE] == "correct" for row in chosen], float)
-        top = 5.1 * section
+        top = 7.1 * section
         axes.text(0, top - 0.75, title, size=12.5, weight="bold", va="center", bbox=CLEAR)
         for offset, model in enumerate(present):
             y, left = top + offset, 0.0
             row_label(axes, y, MODELS[model][0])
             if not chosen[0].get(model):
-                axes.text(0.8, y, "Running", va="center", size=11, color=MUTED, style="italic", bbox=CLEAR)
+                absent(axes, y, benchmark, model)
                 continue
             counts = Counter("declined" if row[model] == "no answer" else row[model] for row in chosen)
             for outcome, (_, color, ink) in outcomes.items():
@@ -563,14 +577,14 @@ def factual_recall() -> None:
         heading = "Official score" if benchmark == "genomeqa-new" else "Score"
         axes.annotate(heading, (1, top - 0.75), (18, 0), axes.get_yaxis_transform(), "offset points", size=11,
                       color=MUTED, va="center")  # fmt: skip
-    axes.set(xlim=(0, 100), ylim=(8.6, -1.05), xticks=range(0, 101, 20))
+    axes.set(xlim=(0, 100), ylim=(12.6, -1.05), xticks=range(0, 101, 20))
     axes.set_xlabel(
         "Share of questions, %. GenomeQA's official score weights question types equally, so it differs from the bar.",
         color=MUTED, size=11, loc="left",
     )  # fmt: skip
     figure.legend(
         handles=[Patch(color=color, label=label) for label, color, _ in outcomes.values()],
-        loc="lower center", ncols=4, frameon=False, fontsize=11.5, bbox_to_anchor=(0.5, 0.15 / 8.1),
+        loc="lower center", ncols=4, frameon=False, fontsize=11.5, bbox_to_anchor=(0.5, 0.15 / 10.2),
     )  # fmt: skip
     save(figure, "5-factual-recall.png")
 

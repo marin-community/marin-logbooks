@@ -288,16 +288,44 @@ calibration text are in temporary internal storage and are not published. The ra
   the ranges overlap).
 - Running: benchmarks for all experts on H100, and for layers 0-2 emptied on GB200.
 
+### 2026-12-30 21:45 UTC - Remaining benchmark comparisons
+
+- Question: do the unquantized model, the other REAP ranking, and full MXFP8 with layers 0-2 emptied change the picture?
+- Method: the same questions as before, paired by question, on GB200. One run each, except unquantized chat, which is the
+  mean of two. Every change below is from full MXFP8, with a 95% interval.
+
+| Model | Chat, 17 benchmarks | Agentic, 6 benchmarks, 98 trials | SimpleQA, 1,000 questions |
+| --- | --- | --- | --- |
+| Full, unquantized | 38.6%, +2.0 (-0.9 to +5.0) | 15.3%, -6.9 (-14.2 to -0.1) | 22.8%, +0.2 (-1.1 to +1.5) |
+| Full, MXFP8 | 36.6% | 22.1% | 22.6% |
+| Full, MXFP8, layers 0-2 emptied | 39.9%, +3.3 (-0.2 to +6.9) | 27.0%, +4.9 (-4.5 to +14.0) | 23.7%, +1.1 (-0.3 to +2.6) |
+| REAP 25%, total contribution | 33.5%, -3.0 (-6.7 to +0.6) | 22.7%, +0.6 (-8.4 to +10.1) | 4.9%, -17.7 (-20.3 to -15.0) |
+| REAP 25%, average contribution | 32.8%, -3.8 (-7.7 to +0.1) | 22.5%, +0.3 (-8.0 to +8.8) | 8.7%, -13.9 (-16.4 to -11.4) |
+| REAP 50%, total contribution | 23.0%, -13.6 (-17.5 to -9.7) | 26.0%, +3.8 (-3.7 to +11.8) | not run |
+| REAP 50%, average contribution | 25.9%, -10.7 (-14.6 to -6.8) | 14.4%, -7.8 (-15.1 to -1.2) | not run |
+
+- Layers 0-2: no measurable loss on any set. The intervals include zero, so this is not a gain either.
+- Ranking: the lower held-out loss of total contribution did not carry over to every benchmark. Average contribution kept
+  3.8 points more SimpleQA at REAP 25% (+2.0 to +5.7). Total contribution was 11.6 points better on the agentic average
+  at REAP 50% (+3.8 to +20.1). Chat shows no clear difference at either size.
+- Odd result: unquantized scored lower than MXFP8 on the agentic average. Each model ran once, the interval only just
+  excludes zero, and five of the six sets have 18 or fewer trials. 40 of 98 unquantized trials timed out, against 35. We
+  have not checked whether that explains the gap, and do not read it as quantization helping.
+- Decision: unchanged. Use full MXFP8, not a REAP model.
+- Running: 17 chat benchmarks and SimpleQA with the real MXFP8 weights on H100.
+
+![Average scores for each model](figures/1-benchmark-overview.png)
+
 ## Final decision
 
 - Selected approach and evidence: do not use either pruned model as a general replacement for Mochi. REAP 50% fits on one
-  node but loses 13.6 points on chat. REAP 25% loses most closed-book factual recall and is not expected to fit on one
+  node but loses 11 to 14 points on chat. REAP 25% loses most closed-book factual recall and is not expected to fit on one
   node. To serve Mochi on H100 without that loss, use the unpruned MXFP8 model on two 8x H100 nodes. That layout runs
   the real weights with a context of 131,072 tokens.
-- What worked: ranking by total contribution instead of average contribution, and emptying layers 0-2. On held-out loss,
-  emptying them costs nothing measurable. Its benchmark runs are in progress.
-- Rejected alternatives and why: average contribution as the ranking (higher held-out loss at both sizes; its benchmark runs
-  are in progress).
+- What worked: emptying layers 0-2. It costs nothing measurable on held-out loss or on any benchmark set, and gives 21%
+  more KV cache per GPU on two H100 nodes.
+- Mixed result: ranking by total contribution had lower held-out loss than average contribution at both sizes, but was
+  better on some benchmarks and worse on others. Neither ranking makes REAP usable as a general replacement.
 - Marin contribution PRs: [vllm#158](https://github.com/marin-community/vllm/pull/158) for empty layers, open. The work
   also uses [marin#13960](https://github.com/marin-community/marin/pull/13960).
 - Reproduction instructions: run `python scripts/summarize.py` in this folder to recompute the quality tables from
