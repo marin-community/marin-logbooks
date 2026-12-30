@@ -269,6 +269,8 @@ def main() -> int:
     parser.add_argument("--h3orth-prefix", default=H3ORTH_PREFIX_08A)
     parser.add_argument("--run-prefix", default=H3ORTH_RUN_PREFIX)
     parser.add_argument("--baselines-gz", default=DEFAULT_BASELINES_GZ)
+    parser.add_argument("--armd-gz", default="", help="Optional compact Arm D MXFP8 tool7200 index for matched pairing")
+    parser.add_argument("--families", default="", help="Optional comma-separated subset of families to audit")
     parser.add_argument("--out-s3", default=DEFAULT_OUT_S3)
     parser.add_argument("--min-coverage", type=float, default=0.90)
     parser.add_argument("--include-in-progress", action="store_true", help="Audit any family with >=1 scored item")
@@ -280,13 +282,20 @@ def main() -> int:
         baselines = json.loads(gzip.decompress(f.read()).decode("utf-8"))
     bf16_base = baselines.get("bf16", {})
     mxfp8_base = baselines.get("mxfp8_tool7200", {})
+    armd_base: dict[str, Any] = {}
+    if args.armd_gz:
+        afs, ap = fs_factory.url_to_fs(args.armd_gz)
+        with afs.open(ap, "rb") as f:
+            armd_base = json.loads(gzip.decompress(f.read()).decode("utf-8")).get("armd_mxfp8_tool7200", {})
+
+    target_fams = [x.strip() for x in args.families.split(",") if x.strip()] if args.families else FAMILIES_23
 
     fs8, _ = fs_factory.url_to_fs(args.h3orth_prefix.rstrip("/"))
     audited: dict[str, Any] = {}
     in_progress: dict[str, Any] = {}
     pending: list[str] = []
 
-    for fam in FAMILIES_23:
+    for fam in target_fams:
         cand_ids = (
             [f"{args.run_prefix}a2-{fam}", f"{args.run_prefix}{fam}"]
             if fam in JUDGED_CHAT_8
@@ -346,6 +355,8 @@ def main() -> int:
             fam_entry["vs_bf16"] = _pair_vs_baseline(fam, bf16_base[fam], e_run)
         if fam in mxfp8_base:
             fam_entry["vs_mxfp8_tool7200"] = _pair_vs_baseline(fam, mxfp8_base[fam], e_run)
+        if fam in armd_base:
+            fam_entry["vs_armd_mxfp8_tool7200"] = _pair_vs_baseline(fam, armd_base[fam], e_run)
         audited[fam] = fam_entry
 
     report = {

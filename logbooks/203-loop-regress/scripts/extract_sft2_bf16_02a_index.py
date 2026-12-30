@@ -58,14 +58,14 @@ BF16_PREFIX = "policy-marin-2026-12-10-mochi-sft2-step404731-"
 DEFAULT_OUT_S3 = "s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/sft2_dec2026_baselines_compact.json.gz"
 
 
-def _discover_bf16_02a(evals_root: str) -> dict[str, dict[str, Any]]:
+def _discover_prefix_02a(evals_root: str, run_prefix: str) -> dict[str, dict[str, Any]]:
     fs, base = fs_factory.url_to_fs(evals_root.rstrip("/"))
     cands: dict[str, list[str]] = defaultdict(list)
     for entry in fs.ls(base, detail=False):
         name = entry.rstrip("/").split("/")[-1]
-        if not name.startswith(BF16_PREFIX):
+        if not name.startswith(run_prefix):
             continue
-        rest = name[len(BF16_PREFIX) :]
+        rest = name[len(run_prefix) :]
         for fam in sorted(FAMILIES_23, key=len, reverse=True):
             if rest.startswith(fam + "-"):
                 cands[fam].append(f"{evals_root.rstrip('/')}/{name}")
@@ -135,10 +135,50 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--baseline-mxfp8-json", default="logbooks/203-loop-regress/configs/sft2_mxfp8_baseline_manifest.json")
     parser.add_argument("--out-s3", default=DEFAULT_OUT_S3)
+    parser.add_argument("--single-prefix", default="", help="If set, extract ONLY runs matching this prefix under EVALS_ROOT_02A")
+    parser.add_argument("--single-key", default="armd_mxfp8_tool7200", help="Top-level key name when --single-prefix is set")
     args = parser.parse_args()
 
     t0 = time.monotonic()
-    bf16_disc = _discover_bf16_02a(EVALS_ROOT_02A)
+    if args.single_prefix:
+        disc = _discover_prefix_02a(EVALS_ROOT_02A, args.single_prefix)
+        print(f"Discovered {len(disc)}/23 runs for prefix {args.single_prefix} on 02a", flush=True)
+        out_map: dict[str, Any] = {}
+        summary: dict[str, Any] = {}
+        for fam in FAMILIES_23:
+            if fam not in disc:
+                continue
+            print(f"  [{args.single_key}] scanning {fam} ({disc[fam]['status']} n={disc[fam]['n_scored']})...", flush=True)
+            out_map[fam] = _compact_run(disc[fam]["run_dir"], fam)
+            summary[fam] = {
+                "run_dir": out_map[fam]["run_dir"],
+                "status": disc[fam]["status"],
+                "metric": out_map[fam]["primary_metric"],
+                "score": out_map[fam]["primary_score_recorded"],
+                "n_scored": out_map[fam]["n_scored"],
+                "n_total": out_map[fam]["n_total"],
+            }
+            gc.collect()
+        payload = {
+            "elapsed_sec": round(time.monotonic() - t0, 2),
+            "schema_version": 1,
+            "item_fields": [
+                "cluster_key", "score", "weight", "passed", "n_tokens", "is_length_stop",
+                "cheap_115", "jais_4copy", "runaway_strict", "stop_reason", "merged_110", "empty_final",
+            ],
+            args.single_key: out_map,
+        }
+        gz_bytes = gzip.compress(json.dumps(payload, separators=(",", ":")).encode("utf-8"), compresslevel=6)
+        ofs, op = fs_factory.url_to_fs(args.out_s3)
+        with ofs.open(op, "wb") as f:
+            f.write(gz_bytes)
+        print(f"Wrote {args.out_s3} ({len(gz_bytes)} bytes gzipped)", flush=True)
+        print("BASELINES_INDEX_BEGIN", flush=True)
+        print(json.dumps({"elapsed_sec": payload["elapsed_sec"], "gz_bytes": len(gz_bytes), "count": len(out_map), "summary": summary}, indent=2), flush=True)
+        print("BASELINES_INDEX_END", flush=True)
+        return 0
+
+    bf16_disc = _discover_prefix_02a(EVALS_ROOT_02A, BF16_PREFIX)
     print(f"Discovered {len(bf16_disc)}/23 BF16 canonical runs on 02a", flush=True)
 
     mxfp8_manifest: dict[str, dict[str, str]] = {}

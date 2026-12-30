@@ -1,0 +1,432 @@
+{
+  "elapsed_sec": 44.0,
+  "n_audited": 1,
+  "n_in_progress": 2,
+  "n_pending": 0,
+  "in_progress": {
+    "genomeqa": {
+      "status": "in_progress",
+      "n_scored": 2952,
+      "n_attempted": 2952,
+      "n_expected": 4693,
+      "coverage": 0.629
+    },
+    "swebench-science": {
+      "status": "in_progress",
+      "n_scored": 76,
+      "n_attempted": 83,
+      "n_expected": 118,
+      "coverage": 0.6441
+    }
+  },
+  "pending": [],
+  "families": {
+    "livecodebench": {
+      "category": "chat",
+      "edit_run_dir": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/evals/marin_2026_12_10/loopv2-armH3-orth-dec2026-a2-livecodebench",
+      "edit_status": "succeeded",
+      "edit_coverage": "1055/1055",
+      "n_expected": 1055,
+      "primary_metric": "accuracy",
+      "edit_recorded_score": 0.88152,
+      "vs_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-mochi-sft2-step404731-livecodebench-bf8c09013c94cbe5d86d2a5009099603-261fe732011b-a1",
+        "base_coverage": "1055/1055",
+        "base_recorded_score": 0.82654,
+        "edit_recorded_score": 0.88152,
+        "n_paired": 1055,
+        "n_clusters": 1055,
+        "paired_boot": {
+          "base": 0.82654,
+          "edit": 0.88152,
+          "delta": 0.05498,
+          "ci_lo": 0.03318,
+          "ci_hi": 0.07583
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 831,
+          "both_fail": 84,
+          "wins": 99,
+          "losses": 41,
+          "net": 58,
+          "mcnemar_p": 0.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.10142,
+          "edit_cheap_115": 0.01706,
+          "base_jais_4copy": 0.03981,
+          "edit_jais_4copy": 0.0455,
+          "base_length_stop": 0.11943,
+          "edit_length_stop": 0.03602,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 929,
+            "length": 126
+          },
+          "edit_stop_reasons": {
+            "stop": 1017,
+            "length": 38
+          }
+        },
+        "tokens": {
+          "base_total": 27418346,
+          "edit_total": 19654881,
+          "delta_pct": -28.31
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 5
+        },
+        "loss_categories": {
+          "edited_early_stop_or_short": 8,
+          "edited_empty_final_content": 2,
+          "edited_clean_wrong_answer": 18,
+          "edited_length_stop_truncation": 13
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "test.jsonl:125|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 900,
+            "edit_tok": 229,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:176|0",
+            "cat": "edited_empty_final_content",
+            "near_miss": null,
+            "base_tok": 20602,
+            "edit_tok": 50349,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "test.jsonl:180|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3305,
+            "edit_tok": 4099,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:232|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 27380,
+            "edit_tok": 26811,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:281|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 33182,
+            "edit_tok": 130231,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "test.jsonl:355|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 25871,
+            "edit_tok": 31684,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:373|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 10134,
+            "edit_tok": 7029,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:37|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3534,
+            "edit_tok": 2177,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:38|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 2284,
+            "edit_tok": 2234,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:80|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 35410,
+            "edit_tok": 130446,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "test.jsonl:87|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 590,
+            "edit_tok": 1211,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:98|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 586,
+            "edit_tok": 255,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      },
+      "vs_mxfp8_tool7200": {
+        "key_mode": "source_row_trial_fallback",
+        "base_run_dir": "s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-tool7200-mochi-sft2-step404731-mxfp8-livecodebench-60d797e4f53addfaff50c627b352b54f-0b1608ff3a59-a2",
+        "base_coverage": "1055/1055",
+        "base_recorded_score": 0.8237,
+        "edit_recorded_score": 0.88152,
+        "n_paired": 1055,
+        "n_clusters": 1055,
+        "paired_boot": {
+          "base": 0.8237,
+          "edit": 0.88152,
+          "delta": 0.05782,
+          "ci_lo": 0.03697,
+          "ci_hi": 0.07962
+        },
+        "is_regression": false,
+        "paired_flips": {
+          "both_pass": 831,
+          "both_fail": 87,
+          "wins": 99,
+          "losses": 38,
+          "net": 61,
+          "mcnemar_p": 0.0
+        },
+        "loops_and_stops": {
+          "base_runaway_strict": 0.0,
+          "edit_runaway_strict": 0.0,
+          "base_cheap_115": 0.10047,
+          "edit_cheap_115": 0.01706,
+          "base_jais_4copy": 0.05498,
+          "edit_jais_4copy": 0.0455,
+          "base_length_stop": 0.12133,
+          "edit_length_stop": 0.03602,
+          "base_tool_timeout": 0.0,
+          "edit_tool_timeout": 0.0,
+          "base_turn_timeout": 0.0,
+          "edit_turn_timeout": 0.0,
+          "base_stop_reasons": {
+            "stop": 927,
+            "length": 128
+          },
+          "edit_stop_reasons": {
+            "stop": 1017,
+            "length": 38
+          }
+        },
+        "tokens": {
+          "base_total": 27850109,
+          "edit_total": 19654881,
+          "delta_pct": -29.43
+        },
+        "extraction_110": {
+          "base_merged_110": 0,
+          "edit_merged_110": 0,
+          "base_empty_nonlen": 0,
+          "edit_empty_nonlen": 5
+        },
+        "loss_categories": {
+          "edited_early_stop_or_short": 5,
+          "edited_length_stop_truncation": 12,
+          "edited_clean_wrong_answer": 20,
+          "edited_empty_final_content": 1
+        },
+        "format_near_misses": {},
+        "loss_examples": [
+          {
+            "item_key": "test.jsonl:125|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 796,
+            "edit_tok": 229,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:139|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 91301,
+            "edit_tok": 130508,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:152|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1125,
+            "edit_tok": 1320,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:158|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 37857,
+            "edit_tok": 130499,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "test.jsonl:194|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 51086,
+            "edit_tok": 68526,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:232|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 29183,
+            "edit_tok": 26811,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:278|0",
+            "cat": "edited_empty_final_content",
+            "near_miss": null,
+            "base_tok": 72708,
+            "edit_tok": 54655,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": true
+          },
+          {
+            "item_key": "test.jsonl:281|0",
+            "cat": "edited_length_stop_truncation",
+            "near_miss": null,
+            "base_tok": 43303,
+            "edit_tok": 130231,
+            "edit_stop": "length",
+            "edit_P": null,
+            "edit_115": true,
+            "edit_empty": true
+          },
+          {
+            "item_key": "test.jsonl:373|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 3520,
+            "edit_tok": 7029,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:37|0",
+            "cat": "edited_early_stop_or_short",
+            "near_miss": null,
+            "base_tok": 5246,
+            "edit_tok": 2177,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:38|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 1514,
+            "edit_tok": 2234,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          },
+          {
+            "item_key": "test.jsonl:87|0",
+            "cat": "edited_clean_wrong_answer",
+            "near_miss": null,
+            "base_tok": 774,
+            "edit_tok": 1211,
+            "edit_stop": "stop",
+            "edit_P": null,
+            "edit_115": false,
+            "edit_empty": false
+          }
+        ]
+      }
+    }
+  }
+}

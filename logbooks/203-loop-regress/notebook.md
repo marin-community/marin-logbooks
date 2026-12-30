@@ -582,6 +582,22 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
 | 20 | `command-a-plus-05-2026-bf16` | standard | 37.04% | 41.99% | 23.02% | 23/23 succeeded (`docs/evaluations/models`) |
 | 21 | `marin-snowball-67b-a2b-v0.1` | standard | 30.80% | 35.52% | 17.40% | 23/23 succeeded (`docs/evaluations/models`) |
 
+### 2026-12-30 - Milestone 21: Standard `Arm H3-orth` `livecodebench` Sealed (`1,055/1,055`, `+5.50 pp`, `21/21` Sealed Positive) + First `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Pass 1 Audit (`ds-1000` `69.50%`, `+3.50 pp` vs. Arm D)
+
+- **Zero-GPU `BATCH` audit jobs (`succeeded`):**
+  - `loopregress-h3orth-23fam-pass18` (`cw-us-east-08a`, `44s`): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/h3orth_23fam_pass18.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fh3orth_23fam_pass18.json)), summary `evidence/h3orth_23fam_pass18.json`.
+  - `loopregress-armd-compact-02a` (`cw-us-east-02a`, `14m09s`): built 188 KB compact 23-family Arm D MXFP8 `tool7200` index `s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/armd_mxfp8_tool7200_compact.json.gz` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Farmd_mxfp8_tool7200_compact.json.gz)) for zero-bulk-cross-region item-paired `posgate128` vs. Arm D audits (live Arm D `tb2-retry` at `230/267 = 44.35%`).
+  - `loopregress-posgate128-pass1` (`cw-us-east-08a`, `51s`): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass1.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass1.json)), summary `evidence/posgate128_pass1.json`.
+  - `loopregress-h3orth-tool7200-pass3` (`cw-us-east-08a`, `1m13s`): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/h3orth_tool7200_pass3.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fh3orth_tool7200_pass3.json)).
+- **Standard `marin-2026-12-10` BF16 `Arm H3-orth` (`21/23` formally `succeeded`, **`21/21` POSITIVE**, `7` stat. sig. wins, ZERO regressions):**
+  - **`livecodebench` (`1,055/1,055`, formally `succeeded`):** **`82.65% → 88.15%` (`+5.50 pp [+3.32, +7.58]`**, `99W/41L`, `net +58`, `p < 1e-6`), `#115` loops cut **`5.9×` (`10.1% → 1.7%`)**, length stops cut `3.3×` (`11.9% → 3.6%`), tokens **`−28.31%`**, `5` empty finals (`0.47%`, `2` losses), `0` `#110`. Beats Arm D MXFP8 (`87.39%`) by `+0.76 pp`.
+  - Remaining 2/23: `genomeqa` `2,952/4,693` (`62.9%`), `swebench-science` `76/118` (`64.4%`, `83` attempted).
+- **First `DIRECTIVE-1230-1110` `posgate128` (`Arm H3-orth` under exact Arm D protocol: MXFP8 + DSpark k=4 + sticky + `tool7200` + Shellbox PR #14027) Pass 1 (`2/23` sealed, ZERO regressions):**
+  - **`ds-1000` (`200/200` sealed, agent):** **`69.50%`** — **`+3.50 pp [−2.00, +9.00]`** (`20W/13L`, `p = 0.296`, `−13.2%` tok) vs. matched **Arm D MXFP8 `tool7200`** (`66.00%`); **`+3.50 pp`** (`18W/11L`, `−44.5%` tok) vs. unpatched SFT2 MXFP8 `tool7200` (`66.00%`); **`+10.50 pp [+4.50, +16.50]`** (`31W/10L`, `p = 0.00145`) vs. SFT2 BF16 (`59.00%`); `0` empty finals, `0` `#110`.
+  - **`simpleqa-verified` (`1,000/1,000` `succeeded`, chat):** **`17.70%`** — exact parity vs. Arm D (`18.90%`, `−1.20 pp [−3.40, +1.00]`, `p = 0.327`, `#115 0.3% → 0.0%`, `−11.6%` tok), unpatched SFT2 MXFP8 (`17.90%`, `−0.20 pp`, `p = 0.930`, `−31.7%` tok), and SFT2 BF16 (`16.60%`, `+1.10 pp`, `−19.0%` tok); `1` empty final (`0.10%`), `0` `#110`.
+  - Active `posgate128` progress: `facts-grounding-v2` `698/856` (`81.5%`), `imo-proofbench` `105/240` (`43.8%`), `gpqa-diamond` `254/594` (`42.8%`), `arc-agi-2` `125/334` (`37.4%`), `ot-tblite` `82/300` (`27.3%`), `imo-answerbench` `8.7%`, `swebench-multilingual` `5.0%`, `tb2` `4.9%`, `genomeqa` `4.0%`.
+- **`DIRECTIVE-1230-0700` `BF16 tool7200+sticky` Pass 3:** `ds-1000` finalized (`200/200`, `66.50% → 66.00%`, `p = 1.0`), `ot-tblite` `71/300` edit vs `58/300` base, `tb2` `33/267` vs `24/267`.
+
 
 
 
