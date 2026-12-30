@@ -154,9 +154,12 @@ def answer_judge_spec(problem: str, answer: str) -> JudgeSpec:
         prompt_template=ANSWER_GRADER_TEMPLATE,
         exact_gate=False,
         label_scores={r"\boxed{Correct}": 1.0, r"\boxed{Incorrect}": 0.0},
-        label_scan="whole",
+        label_scan="lines",
         label_case="upper",
         strip_reasoning_blocks=True,
+        # GLM-5.3-Flash can reason without end at temperature 0, even past 65K tokens; leave
+        # sampling to the provider default (matching proof_judge_spec) and allow retry escalation.
+        sampling=JudgeSamplingParams(),
         max_completion_tokens=32768,
         incomplete_retry_tokens=65536,
         completion_policy=JudgeCompletionPolicy.COMPLETED_TEXT,

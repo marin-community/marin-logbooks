@@ -55,8 +55,8 @@ logger = logging.getLogger(__name__)
 REGIONAL_PREFIX = "s3://marin-us-east-08a/marin"
 RECORDS_PREFIX = prefix_join(REGIONAL_PREFIX, "evals")
 JUDGE_ENDPOINT = "https://api.together.xyz/v1"
-EXPECTED_VERSION = "2026.12.30"
-REGRADE_SUFFIX = "regrade-imo-32k65k"
+EXPECTED_VERSION = "2026.12.30.1"
+REGRADE_SUFFIX = "regrade-imo-v2"
 UNUSED_SOLVER_ENDPOINT = "http://127.0.0.1:1/v1"
 
 ARM_OLD_RUN_IDS: dict[str, str] = {
