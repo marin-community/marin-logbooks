@@ -1422,12 +1422,26 @@ def _maybe_stage_mochi_loop_hook(extra_cli_args: list[str], dest_dir: str) -> st
         "mochi-sft2-armF2",
         "mochi-sft2-armH",
         "mochi-sft2-step404731-armH",
+        "mochi-sft2-step404731-posgate128",
         "mochi-hook-",
         "mochi-rl200-hook-",
     )
     if not served_name or not any(served_name.startswith(p) for p in hook_prefixes):
         return None
     import rigging.filesystem.factory as fs_factory
+
+    if served_name.startswith("mochi-sft2-step404731-posgate128"):
+        export_hook_s3 = (
+            "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/"
+            "exports/mochi-sft2-step404731-posgate128-mxfp8/hf/h3_orth_runtime_hook.npz"
+        )
+        fs, remote = fs_factory.url_to_fs(export_hook_s3)
+        if not fs.exists(remote):
+            raise FileNotFoundError(f"Expected baked-export posgate128 runtime hook at {export_hook_s3}")
+        local = os.path.join(dest_dir, "h3_orth_runtime_hook.npz")
+        fs.get_file(remote, local)
+        logger.info("Staged baked-export posgate128 mochi_loop_hook %s -> %s", export_hook_s3, local)
+        return local
 
     if served_name.startswith("mochi-sft2-step404731-armH3-orth"):
         export_hook_s3 = (

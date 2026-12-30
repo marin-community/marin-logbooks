@@ -119,6 +119,111 @@ def _core_extension_module(distribution: importlib.metadata.Distribution) -> str
     return f"vllm.{stems.pop()}"
 
 
+def _patch_grugmoe_mxfp8() -> None:
+    """Enable offline compressed-tensors MXFP8 loading in GrugMoeForCausalLM."""
+    import importlib.util as _ilu
+
+    spec = _ilu.find_spec("vllm.model_executor.models.grugmoe")
+    if spec is None or spec.origin is None:
+        raise RuntimeError("Could not locate vllm.model_executor.models.grugmoe")
+    path = Path(spec.origin)
+    src = path.read_text(encoding="utf-8")
+    if "CompressedTensorsConfig" in src and "w13_weight_scale" in src:
+        return
+
+    imp_old = "from vllm.model_executor.layers.quantization.fp8 import Fp8Config\n"
+    imp_new = (
+        "from vllm.model_executor.layers.quantization.fp8 import Fp8Config\n"
+        "from vllm.model_executor.layers.quantization.compressed_tensors.compressed_tensors import (\n"
+        "    CompressedTensorsConfig,\n"
+        ")\n"
+    )
+    if imp_old not in src:
+        raise RuntimeError("Expected Fp8Config import not found in grugmoe.py")
+    src = src.replace(imp_old, imp_new, 1)
+
+    guard_old = (
+        "            and (\n"
+        "                not isinstance(quant_config, Fp8Config)\n"
+        "                or quant_config.is_checkpoint_fp8_serialized\n"
+        "            )\n"
+    )
+    guard_new = (
+        "            and not isinstance(quant_config, CompressedTensorsConfig)\n"
+        "            and (\n"
+        "                not isinstance(quant_config, Fp8Config)\n"
+        "                or quant_config.is_checkpoint_fp8_serialized\n"
+        "            )\n"
+    )
+    if guard_old not in src:
+        raise RuntimeError("Expected _raise_for_unsupported_modes guard not found in grugmoe.py")
+    src = src.replace(guard_old, guard_new, 1)
+
+    map_old = (
+        '    (\n'
+        '        "experts.up_proj.weight",\n'
+        '        "experts.routed_experts.w13_weight",\n'
+        '        "w3",\n'
+        '    ),\n'
+        ')\n'
+    )
+    map_new = (
+        '    (\n'
+        '        "experts.up_proj.weight",\n'
+        '        "experts.routed_experts.w13_weight",\n'
+        '        "w3",\n'
+        '    ),\n'
+        '    (\n'
+        '        "experts.gate_proj.weight_scale",\n'
+        '        "experts.routed_experts.w13_weight_scale",\n'
+        '        "w1",\n'
+        '    ),\n'
+        '    (\n'
+        '        "experts.down_proj.weight_scale",\n'
+        '        "experts.routed_experts.w2_weight_scale",\n'
+        '        "w2",\n'
+        '    ),\n'
+        '    (\n'
+        '        "experts.up_proj.weight_scale",\n'
+        '        "experts.routed_experts.w13_weight_scale",\n'
+        '        "w3",\n'
+        '    ),\n'
+        ')\n'
+    )
+    if map_old not in src:
+        raise RuntimeError("Expected _EXPERT_WEIGHT_MAPPING not found in grugmoe.py")
+    src = src.replace(map_old, map_new, 1)
+
+    suf_old = (
+        '            and suffix == "weight"\n'
+        '        ):\n'
+        '            if loaded_weight.ndim != 2:\n'
+        '                raise ValueError(\n'
+        '                    f"Split Grug expert weight must be 2D, got "\n'
+        '                    f"{loaded_weight.ndim}D for {name!r}"\n'
+        '                )\n'
+        '            split_expert_id = int(expert_id)\n'
+        '            name = f"{prefix}.{projection}.weight"\n'
+    )
+    suf_new = (
+        '            and suffix in {"weight", "weight_scale"}\n'
+        '        ):\n'
+        '            if loaded_weight.ndim != 2:\n'
+        '                raise ValueError(\n'
+        '                    f"Split Grug expert weight must be 2D, got "\n'
+        '                    f"{loaded_weight.ndim}D for {name!r}"\n'
+        '                )\n'
+        '            split_expert_id = int(expert_id)\n'
+        '            name = f"{prefix}.{projection}.{suffix}"\n'
+    )
+    if suf_old not in src:
+        raise RuntimeError("Expected split expert suffix check not found in grugmoe.py")
+    src = src.replace(suf_old, suf_new, 1)
+
+    path.write_text(src, encoding="utf-8")
+    print(f"Patched {path} for offline compressed-tensors MXFP8 support", flush=True)
+
+
 def main() -> None:
     expected = _WheelProvenance.from_json(sys.argv.pop(1))
     print(f"{_SELECTED_SENTINEL}{json.dumps(expected.record(), sort_keys=True)}", flush=True)
@@ -164,6 +269,8 @@ def main() -> None:
         "extension_path": str(resolved_extension_path),
     }
     print(f"{_VERIFIED_SENTINEL}{json.dumps(provenance, sort_keys=True)}", flush=True)
+    if os.environ.get("MARIN_VLLM_PATCH_GRUGMOE_MXFP8", "1") == "1":
+        _patch_grugmoe_mxfp8()
     _maybe_enable_mochi_loop_hook()
     vllm_cli = importlib.import_module("vllm.entrypoints.cli.main")
     vllm_cli.main()

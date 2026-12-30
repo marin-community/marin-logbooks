@@ -54,6 +54,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
     f1_attn_layers = set(int(x) for x in spec.get("f1_attn_layers", []))
     f1_kvg0_layers = set(int(x) for x in spec.get("f1_kvg0_layers", []))
     static_layers = set(int(x) for x in spec.get("static_layers", []))
+    baked_static_layers = set(int(x) for x in spec.get("baked_static_layers", []))
     f1_latch_layer = int(spec["f1_latch_layer"]) if spec.get("f1_latch_layer") is not None else -1
     f1_latch_on_input = bool(spec.get("f1_latch_on_input", True))
     pos_gate_start = float(spec["pos_gate_start"]) if spec.get("pos_gate_start") is not None else -1.0
@@ -121,6 +122,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         loop_gate_p: torch.Tensor | None = None,
         loop_delta_scale: torch.Tensor | None = None,
         static_head_scale: torch.Tensor | None = None,
+        baked_static_inv_scale: torch.Tensor | None = None,
         kvg0_sae: dict[str, Any] | None = None,
         attn_out_sae: dict[str, Any] | None = None,
         gate_resid_in: torch.Tensor | None = None,
@@ -128,6 +130,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         if (
             (loop_gate_p is None or loop_delta_scale is None)
             and static_head_scale is None
+            and baked_static_inv_scale is None
             and kvg0_sae is None
             and attn_out_sae is None
         ):
@@ -163,8 +166,16 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         attn_output = self.attn(q, k, v)
         attn_output = self.apply_xsa(hidden_states, attn_output, v)
         # Branchless per-head scaling right before o_proj (100% CUDA-graph-safe)
-        if static_head_scale is not None or (loop_gate_p is not None and loop_delta_scale is not None):
-            if static_head_scale is not None and has_pos_gate:
+        if (
+            static_head_scale is not None
+            or baked_static_inv_scale is not None
+            or (loop_gate_p is not None and loop_delta_scale is not None)
+        ):
+            if baked_static_inv_scale is not None and has_pos_gate:
+                # Weights have s_static baked in; for pg=0 scale by 1/s_static (-> 1.0x orig), for pg=1 scale by 1.0 (-> s_static)
+                pg_h = ((positions.float() - pos_gate_start) / pos_gate_span).clamp(0.0, 1.0).view(-1, 1, 1)
+                eff_static = baked_static_inv_scale + pg_h * (1.0 - baked_static_inv_scale)
+            elif static_head_scale is not None and has_pos_gate:
                 pg_h = ((positions.float() - pos_gate_start) / pos_gate_span).clamp(0.0, 1.0).view(-1, 1, 1)
                 eff_static = 1.0 + pg_h * (static_head_scale - 1.0)
             else:
@@ -233,6 +244,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
         self._mlh_has_f1_attn = layer_idx in f1_attn_layers
         self._mlh_has_f1_kvg0 = layer_idx in f1_kvg0_layers
         self._mlh_has_static = layer_idx in static_layers
+        self._mlh_has_baked_static = (layer_idx in baked_static_layers) and has_pos_gate
         self._mlh_is_latch = layer_idx == f1_latch_layer
         self._mlh_clear_latch = layer_idx == max_latched_layer
         self._mlh_has_f1_gate = False
@@ -249,6 +261,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
             and not self._mlh_has_f1_attn
             and not self._mlh_has_f1_kvg0
             and not self._mlh_has_static
+            and not self._mlh_has_baked_static
             and not self._mlh_is_latch
         ):
             return
@@ -263,6 +276,8 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
 
         if self._mlh_has_static:
             _reg("_mlh_static_scale", arrays[f"static_L{layer_idx}_scale"])
+        if self._mlh_has_baked_static:
+            _reg("_mlh_baked_static_inv_scale", arrays[f"baked_static_L{layer_idx}_inv_scale"])
 
         if self._mlh_has_f2:
             pfx = f"f2_L{layer_idx}_"
@@ -335,6 +350,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
             and not self._mlh_has_f1_attn
             and not self._mlh_has_f1_kvg0
             and not self._mlh_has_static
+            and not self._mlh_has_baked_static
             and not self._mlh_is_latch
         ):
             return orig_layer_forward(self, positions, hidden_states)
@@ -348,9 +364,16 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
                 F.linear(hidden_in.float(), self._mlh_latch_w, self._mlh_latch_b) * self._mlh_latch_sharp
             )
             shared_latched_gp[0] = (lgp * pos_gate_t) if pos_gate_t is not None else lgp
-        if self._mlh_has_f2 or self._mlh_has_static or self._mlh_has_f1_attn or self._mlh_has_f1_kvg0:
+        if (
+            self._mlh_has_f2
+            or self._mlh_has_static
+            or self._mlh_has_baked_static
+            or self._mlh_has_f1_attn
+            or self._mlh_has_f1_kvg0
+        ):
             attn_in = self.attn_gated_norm(self.input_layernorm(hidden_states))
             static_s = self._mlh_static_scale if self._mlh_has_static else None
+            baked_inv_s = self._mlh_baked_static_inv_scale if self._mlh_has_baked_static else None
             if self._mlh_has_f2:
                 # Evaluate linear onset probe on incoming residual stream (layer L-1 output)
                 logit = F.linear(hidden_in.float(), self._mlh_f2_w, self._mlh_f2_b)  # [T, 1]
@@ -363,6 +386,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
                     loop_gate_p=gate_p,
                     loop_delta_scale=self._mlh_f2_delta,
                     static_head_scale=static_s,
+                    baked_static_inv_scale=baked_inv_s,
                     kvg0_sae=self._mlh_f1_kvg0_cfg,
                     attn_out_sae=self._mlh_f1_attn_cfg,
                     gate_resid_in=hidden_in,
@@ -372,6 +396,7 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
                     positions,
                     attn_in,
                     static_head_scale=static_s,
+                    baked_static_inv_scale=baked_inv_s,
                     kvg0_sae=self._mlh_f1_kvg0_cfg,
                     attn_out_sae=self._mlh_f1_attn_cfg,
                     gate_resid_in=hidden_in,
@@ -439,7 +464,8 @@ def _patch_grugmoe_module(mod: Any, hook_path: str) -> None:
     GrugMoeDecoderLayer.forward = patched_layer_forward
     print(
         f"[mochi_loop_hook] Activated {hook_name!r} on GrugMoeDecoderLayer "
-        f"(static_layers={sorted(static_layers)}, f2_layers={sorted(f2_layers)}, f1_layers={sorted(f1_layers)}, "
+        f"(static_layers={sorted(static_layers)}, baked_static_layers={sorted(baked_static_layers)}, "
+        f"f2_layers={sorted(f2_layers)}, f1_layers={sorted(f1_layers)}, "
         f"f1_attn_layers={sorted(f1_attn_layers)}, f1_kvg0_layers={sorted(f1_kvg0_layers)}, "
         f"pos_gate={f'[{pos_gate_start:.0f},{pos_gate_end:.0f}]' if has_pos_gate else 'off'}, pid={os.getpid()})",
         flush=True,
