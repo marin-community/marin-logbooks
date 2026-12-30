@@ -15,6 +15,8 @@ from huggingface_hub import HfFileSystem
 from p1_seed_capacity import Population, near_duplicates
 from p1_seeds import qualified_seed_rows
 from p1_simpleqa_wikidata import TOPIC_PROPERTIES
+from pyarrow import array
+from pyarrow import compute as pc
 from pyarrow import parquet as pq
 from rigging.filesystem.factory import url_to_fs
 from rigging.filesystem.storage_path import StoragePath
@@ -36,12 +38,34 @@ def page_titles(source: dict) -> dict[str, str]:
     return titles
 
 
-def claims(paths):
-    for path in paths:
+def claims(paths, subjects: set[str] | None = None):
+    """Scan exact claim rows, pruning unselected Parquet row groups when possible."""
+    for index, path in enumerate(paths, 1):
         fs, key = url_to_fs(str(path))
         with fs.open(key, "rb", cache_type="none") as handle:
-            for batch in pq.ParquetFile(handle).iter_batches(batch_size=4096):
+            parquet = pq.ParquetFile(handle)
+            if subjects is None:
+                for batch in parquet.iter_batches(batch_size=4096):
+                    yield from batch.to_pylist()
+                continue
+            selection = array(sorted(subjects), type=parquet.schema_arrow.field("id").type)
+            matching_groups = [
+                group
+                for group in range(parquet.num_row_groups)
+                if pc.any(pc.is_in(parquet.read_row_group(group, columns=["id"])["id"], value_set=selection)).as_py()
+            ]
+            for batch in parquet.iter_batches(batch_size=4096, row_groups=matching_groups):
+                batch = batch.filter(pc.is_in(batch["id"], value_set=selection))
                 yield from batch.to_pylist()
+        print("P1_SIMPLEQA_SELECTED_SHARD", index, len(paths), flush=True)
+
+
+def selected_claims(paths, subjects: set[str]) -> dict[str, list[dict]]:
+    """Collect every occurrence of each selected subject before measuring uniqueness."""
+    by_subject = defaultdict(list)
+    for row in claims(paths, subjects):
+        by_subject[row["id"]].append(row)
+    return dict(by_subject)
 
 
 def external_references(row: dict) -> set[str]:
@@ -147,9 +171,7 @@ def main():
         identities = {(row["subject"], row["property"]): row for row in selected}
         chosen = {subject for subject, _ in identities}
         verified = {}
-        for subject, claims_for_subject in groupby(claims(paths), key=lambda row: row["id"]):
-            if subject not in chosen:
-                continue
+        for subject, claims_for_subject in selected_claims(paths, chosen).items():
             for fact in source_facts(subject, claims_for_subject, titles, title_counts):
                 identity = (subject, fact["property"])
                 source = identities.get(identity)
