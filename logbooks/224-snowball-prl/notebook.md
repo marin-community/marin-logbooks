@@ -480,3 +480,22 @@ For teacher RL use `--coding --screen <code-screen-01> --steps 25 --thinking-bud
 the regression optimizer settings and Equation 1 with beta 0.5 on the lesson reasoning.
 Require a complete lesson and a passing program. The CPU grader follows each generator's
 output prefix. Sample once per hard training problem at steps 10 and 25.
+
+### 2026-12-30 06:53 UTC — Closed-corpus retrieval
+
+Use the official [BrowseComp-Plus queries](https://huggingface.co/datasets/Tevatron/browsecomp-plus/tree/144cff8e35b5eaef7e526346aa60774a9deb941f),
+[corpus](https://huggingface.co/datasets/Tevatron/browsecomp-plus-corpus/tree/b27b02bc3e45511b8b82a13e6f90ce761df726f6)
+and [Qwen3-Embedding-8B index](https://huggingface.co/datasets/Tevatron/browsecomp-plus-indexes/tree/b3f37f70c33829eb09d04784a54277a31871fd63).
+Use the authors' pinned benchmark reader. Read float buffers and document IDs from
+the index without executing pickle instructions. Check corpus coverage before training.
+Keep only the first 4,096 characters per document for forming snippets and privileged
+prompts. Keep all benchmark text in regional storage. Exclude sensitive topics and use
+seed 224 to shuffle the remaining queries, taking 630 for training and the next 150
+for testing. The paper specifies counts but does not publish its split. Measure mean
+per-question recall of gold document IDs retrieved over the trajectory, counting
+non-search responses as zero. Log the proportion stating an answer before any results.
+
+The separate 28-step direct math comparison uses
+[b9cd424](https://github.com/marin-community/marin-logbooks/commit/b9cd424f956239676ba87163e7911bfcdada24dc).
+The code teacher recipe resolved in a dry run. Seven tests passed, including selection
+of only eight-attempt failures and exclusion of private programs from the student target.
