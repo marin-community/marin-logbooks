@@ -208,3 +208,52 @@ Iris accepted `/dlwh/ih233-events-direct-20261230-1` at 23:25 UTC.
 ```bash
 bash experiments/post_training/instructions233/train.sh direct cw-us-east-02a submit
 ```
+
+### 2026-12-30 23:44 UTC — Freeze the agent tasks and check the regression measures
+
+[The comparison](https://github.com/marin-community/marin-logbooks/commit/26e5ea131089a3de8b474bc0e569b2d689c92c57)
+uses the average of the two development fractions so the larger work order set cannot dominate
+prompt selection. Report the oracle separately. On confirmation, compute the relative reduction
+as net pair wins divided by baseline failures. Count losses on problems the release got right.
+A regression test exercises the exact 40% threshold and a second comparison one win below it.
+Use 10,000 paired bootstrap draws within domain and skill for the primary and plain intervals.
+
+[The agent tasks](https://github.com/marin-community/marin-logbooks/commit/911bd8db1f85bfa1f637930d2b73551f4a530ce9)
+cover dispatch rosters, ticket triage, release settings and stock orders. Each starts in a fresh
+offline guest. The initial file is identical across paired policies. Follow-ups exercise an
+exclusion, endorsement of a comment in a file, scoped rollback or a strict threshold. Both
+require a useful revision. Use the same per-stage limits as the development guest. Require
+correct bytes, unchanged source data and an actual readback in each stage. Each pair passes
+only if both episodes pass. Use the same selected prompt on both models. Measure the difference
+in pair success with a paired bootstrap stratified by domain. Require at least ten points of
+improvement and a positive lower 95% bound. These are controlled shell tasks with four
+templates. They do not measure open-ended software engineering.
+
+Reserve 32 pairs per domain, 256 episodes total. The SHA-256 commitment over fixtures, requests
+and references is `951a41b492a4183a5a44e6d3376e6c9f40cc33478eeeacef1cc36eece457a136`.
+In scripted tests on separate data all four workspaces accepted the correct revision and
+rejected both stale output and the other policy's revision. All 14 local tests passed.
+
+[The general evaluation](https://github.com/marin-community/marin-logbooks/commit/af5d2451946ec7e89fb4bfcff9346777438c6e3b)
+uses 541 IFEval and 300 IFBench prompts from Marin's pinned sources plus all 1,319 GSM8K
+main test questions. Score strict prompt accuracy on the first two, flexible numeric extraction
+on GSM8K and mean completion tokens for each. Apply the two-point loss limit to GSM8K too.
+Use native zero-shot chat with thinking enabled, temperature zero and a 4,096-token limit on
+both models. Compare results within this protocol. Marin's standard IFEval recipe uses a
+different budget. Source hashes are in the adapter. The local audit ran every instruction
+checker on a sample answer and accepted every GSM8K reference. It used NLTK 3.10.4 and the
+three pinned data archives from Marin's grader environment.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.transfer" scratch/233/transfer.key
+bash experiments/post_training/instructions233/serve.sh general-west snowball
+NLTK_DATA="$PWD/scratch/233/general" uv run --with nltk==3.10.4 --with langdetect==1.0.9 \
+    --with emoji==2.16.0 --with syllapy==0.8.0 python -m "$mod.general" scratch/233/general \
+    snowball ih233-general-west scratch/233/general-west.jsonl --mode collect
+```
+
+Iris accepted `/dlwh/ih233-general-west` at 23:39 UTC. It requests four H100s at batch
+priority. At 23:40 the direct coordinator had three automatic preemptions. Contrast workers
+received a termination signal at 23:37 during compilation and returned to the queue. The
+original jobs remain active. No completed update or model score has been verified.
