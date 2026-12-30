@@ -24,7 +24,7 @@ for credentials, serving limits, and checkpoint eligibility.
 The [service desk](festival/web/desk.html) is a separate transfer pilot. A support
 ticket links to the customer's invoice through `external_id`. Invoice metadata
 links to the charge and studio review. Similar names can refer to different people.
-Use both private releases to open the [Studio desk](http://127.0.0.1:8765/desk.html).
+Use both private releases to open the [service desk](http://127.0.0.1:8765/desk.html).
 
 ```bash
 uv run python -m experiments.post_training.festival.browser \
@@ -174,6 +174,37 @@ uv run python -m experiments.post_training.festival.browser \
   --desk outputs/office/desk-brief-v1.3.parquet \
   --desk-results outputs/office/short-brief-results.json \
   --desk-control "$CONTROL_RESULTS" --desk-full "$FULL_RESULTS"
+```
+
+### Explore separate businesses
+
+The fresh desk release contains independent businesses with their own tickets,
+customers, payment histories and calendars. Open it by itself with `--desk`,
+or use the command below to keep the earlier studio requests in a separate
+group. Each request starts a clean session. Switch tickets to inspect linked
+invoices or appointments, and use the arrows to move between requests.
+
+```bash
+uv run python -m experiments.post_training.festival.browser \
+  --desk outputs/office/desk-brief-v1.3.parquet \
+  --desk-fresh outputs/office/desk-fresh-v1.parquet
+```
+
+The optional Snowball results arguments apply only to the original release.
+The fresh cases use the same brief descriptions and can be evaluated separately
+with `desk_eval --archive` and an unused output path. The grader compares
+itemized credits by the amount per invoice line within each note, so the order
+of those lines and splitting a quantity across entries do not affect credit.
+Each note and every underlying receipt remains distinct.
+
+For a trusted rebuild, extract the private validation archive at the repository
+root. Use the private GLM generations, selection file and tool descriptions.
+Keep the generated reference traces with the private inputs.
+
+```bash
+uv run python -m experiments.post_training.office.desk_worlds \
+  outputs/office/glm-requests.jsonl outputs/office/business-picks.json \
+  outputs/office/desk-brief-glm.jsonl outputs/office/desk-fresh-v1.parquet
 ```
 
 ## Office workflows

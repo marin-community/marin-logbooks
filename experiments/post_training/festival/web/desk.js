@@ -91,12 +91,12 @@ function calendar(i) {
     .map(
       (
         e,
-      ) => `<div class="slot ${e.id === i.metadata.event ? "selected" : ""}"><div class="row"><b>${safe(e.summary)}</b><span>${safe(e.start.dateTime.slice(11, 16))}–${safe(e.end.dateTime.slice(11, 16))}</span></div>
+      ) => `<div class="slot ${e.id === i.metadata.event ? "selected" : ""}"><div class="dim">${safe(e.start.dateTime.slice(0, 10))}</div><div class="row"><b>${safe(e.summary)}</b><span>${safe(e.start.dateTime.slice(11, 16))}–${safe(e.end.dateTime.slice(11, 16))}</span></div>
  <div class="dim">${safe(e.id)} · ${safe(e.location)}</div>
  <div class="dim">${safe(e.attendees.map((a) => a.email).join(", "))}</div></div>`,
     )
     .join("");
-  return `<section><h3>Studio reviews · 6 May 2027 · UTC</h3>${events}</section>
+  return `<section><h3>Appointments · UTC</h3>${events}</section>
  <section class="block"><h3>Calendars</h3><p class="dim">Check other calendars with the free/busy query.</p></section>
  ${table(
    ["Calendar", "ID"],
@@ -213,7 +213,11 @@ async function replay(next, check = false, reset = false) {
     data = await response.json();
     actions = next;
     if (reset) {
-      selected = data.tickets.find((t) => current.message.includes(String(t.id)))?.id || data.tickets[0].id;
+      selected =
+        data.tickets
+          .filter((t) => current.message.includes(String(t.id)))
+          .sort((a, b) => current.message.indexOf(String(a.id)) - current.message.indexOf(String(b.id)))[0]
+          ?.id || data.tickets[0].id;
       service = current.apps.includes("Stripe") ? 1 : 2;
     }
     draw(reset);
@@ -316,17 +320,18 @@ async function start() {
     $("request").textContent = "Start the local browser with the private desk release.";
     return;
   }
-  if (tasks.every((t) => t.result?.control)) {
-    const count = (select) => tasks.filter((t) => select(t.result)).length + "/" + tasks.length;
+  const scored = tasks.filter((t) => t.result?.control);
+  if (scored.length) {
+    const count = (select) => scored.filter((t) => select(t.result)).length + "/" + scored.length;
     const totals = document.createElement("p");
     totals.className = "dim";
     totals.id = "paired-scores";
-    const scores = conditions(tasks[0].result).map(
+    const scores = conditions(scored[0].result).map(
       ([label], i) => label + " " + count((r) => conditions(r)[i][1].passed),
     );
-    totals.textContent = "Snowball v0.25 across all requests · " + scores.join(" · ");
+    totals.textContent = "Snowball v0.25 across evaluated requests · " + scores.join(" · ");
     if (
-      tasks.some(
+      scored.some(
         ({ result: r }) => r.passed !== r.original_passed || r.control.passed !== r.control.original_passed,
       )
     ) {
@@ -334,7 +339,28 @@ async function start() {
     }
     $("model-run").before(totals);
   }
-  tasks.forEach((t, n) => $("goal").add(new Option(n + 1 + " · " + t.apps.replaceAll(",", " / "), t.id)));
+  const fresh = tasks.filter((t) => t.business);
+  const original = tasks.filter((t) => !t.business);
+  for (const [label, rows] of [
+    ["New businesses", fresh],
+    ["Shutter Studio", original],
+  ]) {
+    if (!rows.length) continue;
+    const group = document.createElement("optgroup");
+    group.label = label + " · " + rows.length;
+    rows.forEach((t, n) =>
+      group.append(
+        new Option([n + 1, t.business, t.apps.replaceAll(",", " / ")].filter(Boolean).join(" · "), t.id),
+      ),
+    );
+    $("goal").append(group);
+  }
+  $("back").onclick = () => {
+    location.hash = tasks[$("goal").selectedIndex - 1].id;
+  };
+  $("next").onclick = () => {
+    location.hash = tasks[$("goal").selectedIndex + 1].id;
+  };
   $("goal").onchange = () => {
     location.hash = $("goal").value;
   };
@@ -366,6 +392,12 @@ async function start() {
     $("goal").value = task.id;
     if (busy) return;
     current = task;
+    const n = $("goal").selectedIndex;
+    $("position").textContent = n + 1 + " / " + tasks.length;
+    $("back").disabled = n === 0;
+    $("next").disabled = n === tasks.length - 1;
+    $("shop").textContent = current.business || "Shutter Studio";
+    if ($("paired-scores")) $("paired-scores").hidden = !current.result?.control;
     $("request").textContent = current.message;
     modelRun(current.result);
     replay([], false, true);

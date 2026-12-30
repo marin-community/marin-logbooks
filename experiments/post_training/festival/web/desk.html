@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Studio desk · Office</title>
+    <title>Service desk · Office</title>
     <link rel="stylesheet" href="browser.css" />
     <link rel="stylesheet" href="desk.css" />
     <script type="module" src="desk.js"></script>
@@ -11,13 +11,13 @@
   <body class="studio">
     <header>
       <a class="brand" href="/">Office</a>
-      <nav><a href="/">Workflows</a><a class="active" href="/desk.html">Studio desk</a></nav>
+      <nav><a href="/">Workflows</a><a class="active" href="/desk.html">Service desk</a></nav>
       <div class="version"><span class="dot"></span>Local simulation</div>
     </header>
     <main id="desk">
       <section class="row heading">
         <div>
-          <span class="kicker">SHUTTER STUDIO</span>
+          <span id="shop" class="kicker"></span>
           <h1>Service desk</h1>
         </div>
         <div class="group actions">
@@ -29,6 +29,11 @@
         <div class="row">
           <label for="goal">Request</label
           ><select id="goal"></select>
+          <div class="group" id="browse">
+            <button id="back" aria-label="Previous request">‹</button>
+            <span class="dim" id="position"></span>
+            <button id="next" aria-label="Next request">›</button>
+          </div>
         </div>
         <p id="request">Loading validated workflows…</p>
       </section>

@@ -731,7 +731,7 @@ async function start() {
   const payload = await get("api/catalog");
   ({ workflows: catalog, scores, coverage } = payload);
   if (payload.desk)
-    document.querySelector("nav").insertAdjacentHTML("beforeend", '<a href="desk.html">Studio desk</a>');
+    document.querySelector("nav").insertAdjacentHTML("beforeend", '<a href="desk.html">Service desk</a>');
   if (coverage) configureOffice();
   for (const row of catalog) byId.set(row.id, row);
   options("app", Object.fromEntries(appNames.map((name) => [name, pretty(name)])));

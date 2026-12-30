@@ -382,3 +382,18 @@ One full-description failure was a clear false negative. A separate CPU replay a
 | Brief report | `c4da16b5a9b203560fe8330b5756a39789fbeaebc077ab9c06835590bba18af7` |
 | Full report | `fa6b5613c6b1443a224712ee806ed0519d1cc28c615ddae76c2f58b909167adf` |
 | Replay and review archive | `d779541a6881d9c566d037123e29b0f0dcdef8cf70b3dd19136f07880892c60d` |
+
+### Fresh service desks
+
+2026-12-30 UTC. The new evaluation set has **60 independently resettable businesses** with one request each. All use the same 21 simulated API tools and brief descriptions. Of these, 28 combine Zendesk and Stripe, 24 combine Zendesk and Google Calendar, and eight use all three services.
+
+Two US East batch jobs used two H100s each for GLM-4.7-Flash inference at revision `7dd20894a642a0aa287e9827cb1a1f7f91386b67`. GLM supplied the business details and request text within a fixed set of supported operations. A second generation pass clarified ambiguous instructions. We selected 60 businesses from 178 candidates and verified the final requests against the original model outputs byte for byte. Each of 30 billing or scheduling operations appears with two different ticket changes. The set covers 12 ticket patterns. The businesses share a record layout and a tool implementation, so this tests variation within familiar APIs. We have no Snowball results on these cases yet.
+
+**Validation.** All 540 CPU rollouts met expectations. The reference, an alternate solution and a clean retry passed on every task. All 360 no-op, incomplete, incorrect and collateral edits failed. Browser checks exercised every reference and reset and rejected private state reads. The grader now accepts equivalent line orderings and quantity splits within a credit note. Replaying all 36 earlier Snowball attempts reproduced their saved results exactly. The regression suite passed 363 tests with four deselected.
+
+[Rebuild and browse](../../experiments/post_training/README.md#explore-separate-businesses). The task archive, records, reference traces and grading inputs remain private.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Task archive | `0403a6d21e2377e89d03e594dc7862298ef79db8807326edf0b3fdfa9ed4b31e` |
+| Validation archive | `91edce342d873eb28aa02f2468a8960e22bfe02565abe43a470abc7b2d603eb3` |

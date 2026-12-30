@@ -39,6 +39,7 @@ REVIEWED_DIGEST = "bba1cc8d0b5648e294e63a31b28357da0dc33f93bec051a5403f37ff8139f
 REVIEWED_GUIDED_DIGEST = "a6d98572d21fb96a098d258b566c6a4d45064577db9cc4d9f7696733dc0bdf91"
 DESK_PAIRS = {DESK_DIGEST: GUIDED_DIGEST, REVIEWED_DIGEST: REVIEWED_GUIDED_DIGEST}
 BRIEF_DIGEST = "7f15533797ca9a4624221dca62c41ec9e6129ed09c91af5ea172dc6f9daf83e9"
+FRESH_DIGEST = "0403a6d21e2377e89d03e594dc7862298ef79db8807326edf0b3fdfa9ed4b31e"
 WEB = Path(__file__).with_name("web")
 
 
@@ -180,7 +181,7 @@ def inspections(task: TaskSpec) -> list[Action]:
 
 def desk_digest(path: Path) -> str:
     digest = sha256(path.read_bytes()).hexdigest()
-    if digest != BRIEF_DIGEST and digest not in DESK_PAIRS and digest not in DESK_PAIRS.values():
+    if digest not in (BRIEF_DIGEST, FRESH_DIGEST) and digest not in DESK_PAIRS and digest not in DESK_PAIRS.values():
         raise ValueError("Unexpected service desk release")
     return digest
 
@@ -266,7 +267,8 @@ def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: di
                     id=task.id,
                     message=event.content,
                     apps=task.labels["apps"],
-                    result=results[task.id] if results else None,
+                    business=task.labels.get("business"),
+                    result=results.get(task.id) if results else None,
                 )
             )
         return {
@@ -390,6 +392,7 @@ def main():
     parser.add_argument("--desk-results", type=Path)
     parser.add_argument("--desk-control", type=Path)
     parser.add_argument("--desk-full", type=Path)
+    parser.add_argument("--desk-fresh", type=Path)
     args = parser.parse_args()
     digest = desk_digest(args.desk) if args.desk else None
     desk = desk_catalog(args.desk, digest) if digest else None
@@ -418,6 +421,13 @@ def main():
             raise ValueError("Expected matching schema, brief and full results")
         for key, result in results.items():
             result["full"] = full["results"][key]
+    if args.desk_fresh:
+        if digest != BRIEF_DIGEST or not desk:
+            parser.error("Combine fresh cases only with the brief desk release")
+        fresh = desk_catalog(args.desk_fresh, FRESH_DIGEST)
+        if any(t.interaction_tools != next(iter(desk.values())).interaction_tools for t in fresh.values()):
+            raise ValueError("Incompatible desk tool descriptions")
+        desk = fresh | desk
     uvicorn.run(
         browser(catalog(args.archive), desk, results),
         host="127.0.0.1",

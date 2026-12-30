@@ -37,6 +37,19 @@
 .brief label {
   font-weight: 700;
 }
+#browse {
+  margin-left: auto;
+  align-items: center;
+  gap: 10px;
+}
+#browse button {
+  font-size: 20px;
+  line-height: 1;
+  padding: 6px 12px;
+}
+#shop {
+  text-transform: uppercase;
+}
 .brief p {
   font-size: 16px;
   line-height: 1.6;

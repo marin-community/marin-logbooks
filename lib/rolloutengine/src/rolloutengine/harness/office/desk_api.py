@@ -37,8 +37,14 @@ class Store(Body):
             ticket["tags"].sort()
         # Line identity and the actual cents credited determine the financial effect.
         for note in state["credit_notes"]:
+            # The same credited item may be submitted as several quantities.
+            totals: dict[str, int] = {}
             for line in note["lines"]["data"]:
-                line.pop("quantity")
+                key = line["invoice_line_item"]
+                totals[key] = totals.get(key, 0) + line["amount"]
+            note["lines"]["data"] = [
+                {"invoice_line_item": key, "amount": amount} for key, amount in sorted(totals.items())
+            ]
         for events in state["calendars"].values():
             for event in events.values():
                 event["attendees"].sort(key=lambda x: x["email"])
