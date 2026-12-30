@@ -1,0 +1,18 @@
+{
+  "repo_id": "open-athena/mochi-sft2-step404731-armH3-orth",
+  "private": true,
+  "revision": "881224ae7414cc9a878837e0af929e5acb77fa48",
+  "export_s3": "s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/exports/mochi-sft2-step404731-armH3-orth/hf",
+  "n_shards": 193,
+  "runtime_hook_file": "h3_orth_runtime_hook.npz",
+  "runtime_hook_sha256": "3039e9e7f8877f5fac3bcb3ae162af88b818b1036452fc1e3f0e350206eea01d",
+  "license_sha256": "2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df",
+  "verified": [
+    "private",
+    "README.md",
+    "LICENSE",
+    "generation_config.json",
+    "h3_orth_runtime_hook.npz",
+    "all_shards"
+  ]
+}
