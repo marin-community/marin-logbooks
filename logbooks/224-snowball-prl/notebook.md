@@ -260,3 +260,47 @@ SHA-256 digests of newline-joined reaction IDs in order are below.
 Use eight samples per problem, temperature 0.9, top-p 0.95, 2,048 private tokens
 and an 8,192-token limit. Require exactly one answer with matching isomeric SMILES.
 Report total hits divided by attempts and questions with any hit divided by questions.
+
+### 2026-12-30 06:03 UTC — Two-seed regression controls and hard-math baseline
+
+`prl224-student-control-03` succeeded with 23 lessons, nine updates and 500 verified
+held-out responses. It used 959,049 sampled tokens. There were 44 invalid scores,
+38 truncations, 143 forced closes and 496 complete thinking blocks. No response
+matched the reference heuristic.
+
+| Regression | CCC | NMSE | Invalid |
+| --- | ---: | ---: | ---: |
+| Base | 0.2562 | 2.0416 | 62 |
+| SFT 22401 | 0.2022 | 1.6943 | 31 |
+| SFT 22402 | 0.2442 | 1.9459 | 44 |
+| SFT mean | 0.2232 | 1.8201 | 37.5 |
+
+Paired two-seed changes from base were −0.0330 CCC (95% interval −0.112 to 0.051)
+and −0.2216 NMSE (−0.487 to 0.029). Both include zero. Repeat the paired command
+with the two SFT logs after `--treatment`. To separate the effect of gating from that
+of training the teacher, repeat both SFT runs with `--objective gated` on exactly
+the same retained examples. Jobs `prl224-student-gated-01` and `prl224-student-gated-02`
+use [c0bb992](https://github.com/marin-community/marin-logbooks/commit/c0bb992836fbdf14665b3c9b24d0634398b8f44f) and
+[28c4024](https://github.com/marin-community/marin-logbooks/commit/28c4024010c341e775a3a1db493676590dcb31a8) respectively.
+
+In the first ten batches of teacher seed 22401, 24 of 120 responses earned positive reward.
+Six batches produced an update. The last three yielded zero reward across both groups.
+The teacher sampled 906,191 tokens against 351,075 for direct training on the same prompts.
+The comparison at equal rollout counts can differ substantially in compute.
+
+The hard-math screen and baseline both succeeded at [9c41ea1](https://github.com/marin-community/marin-logbooks/commit/9c41ea150cf490d2d0973e577f38cd0033d5e680).
+Of 4,096 training responses, 3,561 were correct and 252 truncated. The screen consumed
+14,898,475 sampled tokens. Only 17 of 512 candidates had zero successes out of eight
+(9 geometry, 5 number theory, 1 algebra, 1 counting and probability, 1 precalculus).
+Keep all 17 per the protocol. This is a small and skewed training set.
+
+| Contest | Solved in four attempts | Pass@4 | Truncated attempts |
+| --- | ---: | ---: | ---: |
+| AIME 2025 | 20/30 | 66.67% | 41 |
+| BeyondAIME | 39/100 | 39.00% | 209 |
+| HMMT February 2025 | 20/30 | 66.67% | 48 |
+| HMMT November 2025 | 17/30 | 56.67% | 54 |
+
+The unweighted mean was **57.25%** on 8,522,034 sampled tokens. All 760 expected
+filenames were present. No response matched the reference heuristic, which is narrower
+than a semantic check for a leaked answer. There were 352 truncated attempts.
