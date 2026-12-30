@@ -304,3 +304,46 @@ Keep all 17 per the protocol. This is a small and skewed training set.
 The unweighted mean was **57.25%** on 8,522,034 sampled tokens. All 760 expected
 filenames were present. No response matched the reference heuristic, which is narrower
 than a semantic check for a leaked answer. There were 352 truncated attempts.
+
+### 2026-12-30 06:15 UTC — Gating improves NMSE even without teacher training
+
+The two gated controls succeeded on the same 31 and 23 demonstrations, with 12 and nine
+updates. Both evaluation manifests and inventories matched 500 expected solutions.
+
+| Gated control | CCC | NMSE | Invalid | Truncated | Forced closes | Sampled tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 22401 | 0.2792 | 1.3840 | 11 | 11 | 31 | 490,714 |
+| 22402 | 0.2655 | 1.9029 | 42 | 36 | 105 | 864,663 |
+
+The mean was 0.2724 CCC and 1.6434 NMSE. The two-seed paired change versus the base
+student was +0.016 CCC [−0.058, 0.092] and −0.398 NMSE [−0.642, −0.160].
+Against ordinary SFT it was +0.049 CCC [−0.008, 0.106] and −0.177 NMSE [−0.332, −0.018].
+Gating alone can explain some change from the base model. Use the gated control to assess
+the contribution of teacher RL.
+
+### 2026-12-30 06:15 UTC — A failed teacher checkpoint
+
+Seed 22401's first teacher checkpoint yielded zero qualifying demonstrations.
+`prl224-teacher-22401-10` at [28c4024](https://github.com/marin-community/marin-logbooks/commit/28c4024010c341e775a3a1db493676590dcb31a8)
+completed all 300 samples with 2,788,333 tokens. There were 212 truncations, eight valid
+scores and only one structurally complete demonstration. That score missed the cutoff.
+No student update was possible. Show this as a failed arm. If averaging over both
+initializations, report separately the end-to-end outcome of keeping the base student for
+an empty training set. Do not discard failed seeds.
+
+The second teacher at [f77758b](https://github.com/marin-community/marin-logbooks/commit/f77758bf63b4a54934fd0a9c2ebcb0d8dc2ef2dc)
+completed 25 updates with 820,511 sampled tokens and 227 positive rewards in 300 rollouts.
+Its first ten batches used 398,371 tokens with 64 positive rewards. The ten- and 25-batch
+sampling jobs use [ac1b51e](https://github.com/marin-community/marin-logbooks/commit/ac1b51e48dcc78a24b04f92d8f4a0ae8bf52042f)
+and [6bf24c9](https://github.com/marin-community/marin-logbooks/commit/6bf24c9546cd5f7b2a18ea5fa8323a18f3183f84).
+The training reward requires a valid lesson but gives partial credit for inaccurate scores.
+Its positive count is not a count of lessons the student can use.
+
+The untrained MATH teacher at [28c4024](https://github.com/marin-community/marin-logbooks/commit/28c4024010c341e775a3a1db493676590dcb31a8)
+yielded one correct lesson on 17 hard problems. Eleven responses hit the limit.
+Use the screening command with `--split teacher --screen <math-train-01>`.
+The hard-math teacher run uses [6bf24c9](https://github.com/marin-community/marin-logbooks/commit/6bf24c9546cd5f7b2a18ea5fa8323a18f3183f84)
+and the regression teacher command with `--screen <math-train-01> --thinking-budget 8192`.
+At the same revision use `--products --steps 110 --version 2026.12.30.4` for ORD phase one.
+The teacher uses rank 16, dropout 0.05 and the same attention and shared projections as
+regression. This freezes routed experts in the teacher, a difference from Appendix C.
