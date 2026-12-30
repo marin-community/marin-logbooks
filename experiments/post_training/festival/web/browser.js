@@ -131,6 +131,7 @@ function filterRows() {
     )
       return false;
     if (!result) return true;
+    if (coverage) return row.ordered === (result === "ordered");
     if (result === "panel") return row.group;
     const pair = scores[row.id];
     if (!pair) return false;
@@ -311,7 +312,8 @@ function configureOffice() {
   document.querySelector(".version span:last-child").textContent = "v1";
   document.querySelector('nav [href="#evaluation"]').lastChild.textContent = "Coverage";
   $("query").placeholder = "Search names, companies or requests";
-  $("result").hidden = true;
+  $("result").options[0].textContent = "All sequences";
+  $("result").setAttribute("aria-label", "Filter by dependency between edits");
   $("rule").options[0].textContent = "All workflow families";
   $("rule").setAttribute("aria-label", "Filter by workflow family");
   delete splitNames.transfer;
@@ -347,10 +349,11 @@ function renderCoverage() {
        .join("")}<td>${number(rows.length)}</td></tr>`;
    })
    .join("")}</tbody></table></div></section>
- <h2>CPU validation</h2><p>${number(coverage.rollouts)} rollouts. Every reference passed. Leaving the records unchanged, stopping early, making a different edit, editing a namesake, editing another contact at the same organization and changing an extra record all failed. Model performance is unmeasured.</p>`;
+ <h2>Order of operations</h2><p><button class="link" id="ordered">${number(coverage.ordered)} workflows ${icon("arrow")}</button> require a previous edit to unlock a later one. Other workflows combine independent edits on linked records.</p> <h2>CPU validation</h2><p>${number(coverage.rollouts)} rollouts. Every reference passed. Leaving the records unchanged, stopping early, making a different edit, editing a namesake, editing another contact at the same organization and changing an extra record all failed. Model performance is unmeasured.</p>`;
   for (const button of $("evaluation").querySelectorAll("button")) {
     button.onclick = () => {
       clearFilters();
+      if (button.id === "ordered") $("result").value = "ordered";
       $("rule").value = button.dataset.family || "";
       $("split").value = button.dataset.split || "";
       filterRows();
@@ -740,7 +743,12 @@ async function start() {
     ),
   );
   options("rule", rules);
-  options("result", { panel: "Evaluation panel" });
+  options(
+    "result",
+    coverage
+      ? { ordered: "Requires prior edit", independent: "Independent edits" }
+      : { panel: "Evaluation panel" },
+  );
   if (Object.keys(scores).length)
     options("result", {
       passed: "Both passed",

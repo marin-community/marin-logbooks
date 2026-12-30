@@ -108,6 +108,10 @@ class Plan:
         return apps
 
     @property
+    def ordered(self) -> bool:
+        return any(any(v not in {"booked", "ticketed"} for v in OPERATIONS[s][1].requires.values()) for s in self.steps)
+
+    @property
     def split(self) -> Split:
         withheld = bool(self.apps & UNSEEN)
         if self.family in UNSEEN_FAMILIES:

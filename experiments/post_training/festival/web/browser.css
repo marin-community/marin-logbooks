@@ -888,9 +888,6 @@ dialog pre {
 .office .hero h1 {
   max-width: 100%;
 }
-.office .pair:has(#rule) {
-  grid-template-columns: 1fr;
-}
 .case-picker {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

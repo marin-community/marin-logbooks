@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Local, read-only browser for a validated Festival release and paired observations."""
+"""Local browser for validated Office and Festival releases."""
 
 import argparse
 import io
@@ -24,12 +24,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from taskcompendium.grading_result import Outcome
 from taskcompendium.models import TaskSpec, TextMessage
 
+from experiments.post_training.office.plans import plans
+
 from .corpus import Split, engine, rollout
 from .measure import ARCHIVE_SHA256, SETTINGS
 from .panel import Observation, compare
 
 DEFAULT_ARCHIVE = Path("outputs/office/office-v1.zip")
-OFFICE_DIGEST = "PENDING"
+OFFICE_DIGEST = "61d26f6da993baa8ff6c4e8ead3f133b1f50263b68e6a24933c17ca987d3db51"
 WEB = Path(__file__).with_name("web")
 
 
@@ -63,6 +65,7 @@ def paired_scores(directory: Path, groups: dict[str, list[TaskSpec]]) -> dict[st
 
 def office_catalog(data: bytes) -> Catalog:
     rows, entries, search = {}, {}, {}
+    ordered = {p.key: p.ordered for p in plans()}
     with ZipFile(io.BytesIO(data)) as release:
         summary = json.loads(release.read("validated.json"))
         for split in (Split.FAMILY, Split.BOTH, Split.TRAIN, Split.APPLICATION):
@@ -86,10 +89,14 @@ def office_catalog(data: bytes) -> Catalog:
                     action=target["contact"],
                     subject=target["subject"],
                     suite=labels["suite"],
+                    ordered=ordered[key],
                 )
                 search[key] = " ".join((key, *apps, labels["family"], labels["suite"], text)).lower().replace("_", " ")
+    if sum(e["ordered"] for e in entries.values()) != summary["dependent"]:
+        raise ValueError("Prerequisites differ from the pinned release")
     coverage = dict(
         families=summary["families"],
+        ordered=summary["dependent"],
         rollouts=summary["rollouts"],
         controls=summary["controls"],
         suites={k: list(v.APPS) for k, v in SUITES.items()},

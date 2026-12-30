@@ -210,3 +210,34 @@ Inspecting a sample of GLM requests showed that matching action names could stil
 ## 2026-12-30 04:36 UTC · Resolve remaining object ambiguity
 
 Spot review found an event change described as a hotel move and requests for luggage space that did not identify a vehicle. Require the affected object or detail in those workflows and several related operations. Apply this release filter to the existing GLM outputs without editing any message. One batch preemption occurred during this last generation. Iris resumed the same job automatically and reused completed shards.
+
+## 2026-12-30 04:43 UTC · Office v1 CPU results
+
+Retain 6,175 of 9,591 candidate workflows. GLM wrote each complete request. The original pilot was discarded. No new SFT or RL training took place. Four sequential GLM jobs used two batch H100s each in Reno, with a maximum of two concurrent devices. One preemption resumed automatically. These data generation jobs are tracked against issue 206.
+
+| Metric | Result |
+| --- | ---: |
+| Original application simulations | 20 |
+| Business domains | 5 |
+| Workflow families | 20 |
+| Unique sets of requested edits | 6,175 |
+| Unique symbolic field change sets | 6,175 |
+| Workflows using multiple apps | 6,158 |
+| Workflows with an edit prerequisite | 360 |
+| Train | 2,908 |
+| Withheld application | 2,673 |
+| Withheld family | 356 |
+| Both withheld | 238 |
+
+The applications share a runtime. Most tasks combine independent edits. The data provides limited evidence about long chains of dependent steps. Filter the browser by **Requires prior edit** to inspect the 360 workflows with an enforced dependency. The same GLM checkpoint wrote and reread the requests, so interpretation errors remain possible.
+
+Each of two complete CPU passes used 43,225 engine rollouts. Each pass had 6,175 successful references and 37,050 rejected controls. Removing each operation separately changed the desired state or broke a prerequisite across 21,919 structural checks. A separate SkyRL registry replay checked one workflow per family. Chromium completed and reset an example from all 20 families.
+
+The [validation source](https://github.com/marin-community/marin-logbooks/tree/e504d4147957395c4aa24670d412f4ed355841fa/experiments/post_training/office) used the command above with 12 workers. The second run used the released teacher file as its source. Parquet and teacher files matched exactly. After sorting app counts in the summary, the two archives also matched byte for byte. Both private release files were verified after upload.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| office-v1.zip | `61d26f6da993baa8ff6c4e8ead3f133b1f50263b68e6a24933c17ca987d3db51` |
+| train.parquet | `2a16a098ed9a9fd3504144432180ed978bf70cb09c6472753049885b672b1ede` |
+
+Use the [local inspection and reproduction instructions](../../experiments/post_training/README.md#office-workflows) with authorized access to these artifacts. Only aggregate data is public. The earlier 6/212 comparison belongs to Festival v3. No Snowball score or transfer improvement has been established for Office.

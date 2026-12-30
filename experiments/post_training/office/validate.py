@@ -142,10 +142,7 @@ def validate(rows: list[tuple[Plan, dict]], dest: Path, workers: int):
         signatures=len({tuple(sorted(p.steps)) for p, _ in rows}),
         distinct_effects=len({effects(p) for p, _ in rows}),
         cross_application=sum(len(p.apps) > 1 for p, _ in rows),
-        dependent=sum(
-            any(any(v not in {"booked", "ticketed"} for v in OPERATIONS[s][1].requires.values()) for s in p.steps)
-            for p, _ in rows
-        ),
+        dependent=sum(p.ordered for p, _ in rows),
         families=Counter(p.family for p, _ in rows),
         apps=Counter(app for p, _ in rows for app in p.apps),
         lengths=Counter(len(p.steps) for p, _ in rows),
@@ -156,6 +153,13 @@ def validate(rows: list[tuple[Plan, dict]], dest: Path, workers: int):
     )
     if summary["signatures"] != len(rows) or summary["distinct_effects"] != len(rows):
         raise ValueError("Duplicate signature")
+    freeze(dest, summary)
+
+
+def freeze(dest: Path, summary: dict):
+    """Pin ordering and ZIP member timestamps so independent replays yield identical bytes."""
+    directory = dest / VERSION
+    summary["apps"] = dict(sorted(summary["apps"].items()))
     (directory / "validated.json").write_text(json.dumps(summary, indent=2) + "\n")
     path = dest / f"{VERSION}.zip"
     with ZipFile(path, "x", compression=ZIP_DEFLATED) as release:
