@@ -14,6 +14,22 @@ LONG_CONTEXT_FAMILIES = frozenset({"facts-grounding-v2", "longbench-v2", "mrcr"}
 SHINGLE_SAMPLE_MODULUS = 8
 MIN_SHARED_SHINGLES = 16
 SHARED_CONTAINMENT = 0.10
+GOVINFO_REPOSITORY = "common-pile/usgpo_filtered"
+GOVINFO_REVISION = "b150cc2"
+GOVINFO_LICENSE_RECEIPT = f"https://huggingface.co/datasets/{GOVINFO_REPOSITORY}/tree/{GOVINFO_REVISION}"
+
+
+def licensed_govinfo_document(row: dict) -> bool:
+    """Recognize public-domain records from the pinned federal publishing intake."""
+    source = urlsplit(row.get("source_url", ""))
+    return (
+        row.get("license") == "public-domain"
+        and row.get("source_revision") == f"{GOVINFO_REPOSITORY}@{GOVINFO_REVISION}"
+        and row.get("license_receipt") == GOVINFO_LICENSE_RECEIPT
+        and source.scheme == "https"
+        and source.hostname == "www.govinfo.gov"
+        and source.path.startswith("/content/pkg/")
+    )
 
 
 @dataclass(frozen=True, slots=True)

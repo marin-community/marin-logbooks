@@ -573,6 +573,8 @@ def render(args, difficulty_replay: StoragePath | None = None):
                         raise ValueError(f"Packet context does not match the licensed document for {blinded_id}")
                     source = source_record["ref"]
                     domain = source_record["document_domain"]
+                    if notice := source_record.get("document_license_text"):
+                        row["source_license_notice"] = notice
                 row["document_provenance"] = packet_documents.add(family, blinded_id, source, solver_context, domain)
             if args.version >= 4 and isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE:
                 if args.judge_receipts is None:

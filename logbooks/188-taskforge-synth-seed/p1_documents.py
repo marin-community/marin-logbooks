@@ -63,6 +63,7 @@ def document_records(rows: list[dict], family: str):
             "document": row["text"],
             "document_sha256": document_fingerprint(row["text"]).digest,
             "document_domain": row.get("document_domain", row.get("source", "")),
+            "document_license_text": row.get("license_text"),
             "document_tokens": row["token_count"],
             "task_type": row["task_type"],
         }

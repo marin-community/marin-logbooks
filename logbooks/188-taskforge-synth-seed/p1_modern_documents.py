@@ -13,20 +13,28 @@ from hashlib import sha256
 from itertools import cycle
 from urllib.parse import urlsplit
 
+import httpx
 from huggingface_hub import HfApi, HfFileSystem
 from iris.cluster.client.job_info import get_job_info
 from decon_variants import retrieval
 from p1_decon import compare
-from p1_document_registry import document_assignments
+from p1_document_registry import GOVINFO_LICENSE_RECEIPT, GOVINFO_REPOSITORY, GOVINFO_REVISION, document_assignments
 from p1_documents import REQUEST_TYPES
 from p1_long_seed_l2 import prepare as prepare_pairs
 from p1_seeds import qualified_seed_rows
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
-REPOSITORY = "common-pile/usgpo_filtered"
-REVISION = "b150cc2"
 TOKENIZER = "marin-community/marin-tokenizer"
+PYTHON_DOC_REVISION = "v3.13.5"
+PYTHON_DOC_BASE = f"https://raw.githubusercontent.com/python/cpython/{PYTHON_DOC_REVISION}"
+PYTHON_DOC_BUNDLES = (
+    ("Containers and iteration", ("collections", "itertools", "functools")),
+    ("Text data and formatting", ("csv", "string", "textwrap", "difflib", "unicodedata")),
+    ("Data classes and typing", ("dataclasses", "typing", "types")),
+    ("Numerical library reference", ("decimal", "fractions", "statistics", "math")),
+    ("File paths and archiving", ("pathlib", "shutil", "zipfile", "tempfile")),
+)
 MAX_PER_STRATUM = 24
 DOMAINS = {
     "finance": re.compile(r"\b(?:economic report|budget (?:summary|overview)|financial statements|consumer finance)\b", re.I),
@@ -65,8 +73,12 @@ def inventory(output: StoragePath) -> None:
     if job is None:
         raise RuntimeError("Document intake must run in-region")
     fs = HfFileSystem(token=False)
-    files = HfApi(token=False).list_repo_files(REPOSITORY, repo_type="dataset", revision=REVISION)
-    shards = [f"datasets/{REPOSITORY}@{REVISION}/{name}" for name in sorted(files) if name.endswith(".json.gz")]
+    files = HfApi(token=False).list_repo_files(GOVINFO_REPOSITORY, repo_type="dataset", revision=GOVINFO_REVISION)
+    shards = [
+        f"datasets/{GOVINFO_REPOSITORY}@{GOVINFO_REVISION}/{name}"
+        for name in sorted(files)
+        if name.endswith(".json.gz")
+    ]
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
     eligible = Counter()
     sample = defaultdict(list)
@@ -96,9 +108,9 @@ def inventory(output: StoragePath) -> None:
                         "seed_id": rank,
                         "title": row["title"],
                         "source_url": source_url,
-                        "source_revision": f"{REPOSITORY}@{REVISION}",
+                        "source_revision": f"{GOVINFO_REPOSITORY}@{GOVINFO_REVISION}",
                         "license": "public-domain",
-                        "license_receipt": f"https://huggingface.co/datasets/{REPOSITORY}/tree/{REVISION}",
+                        "license_receipt": GOVINFO_LICENSE_RECEIPT,
                         "document_domain": domain,
                         "token_count": token_count,
                         "text": text,
@@ -142,14 +154,60 @@ def allocate(output: StoragePath) -> None:
     (lexical / "receipt.json").write_text(json.dumps({"sampled": len(screen)}))
 
 
-def combine(output: StoragePath, legacy: StoragePath) -> None:
+def inventory_technical_manuals(output: StoragePath) -> None:
+    """Stage disjoint, licensed standard-library reference bundles."""
+    if get_job_info() is None:
+        raise RuntimeError("Document intake must run in-region")
+    tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
+    rows = []
+    with httpx.Client(follow_redirects=True) as client:
+        license_url = f"{PYTHON_DOC_BASE}/LICENSE"
+        license_response = client.get(license_url)
+        license_response.raise_for_status()
+        notice = "Python Software Foundation documentation. Copyright and PSF License Version 2 apply."
+        for title, modules in PYTHON_DOC_BUNDLES:
+            sections = []
+            for module in modules:
+                url = f"{PYTHON_DOC_BASE}/Doc/library/{module}.rst"
+                response = client.get(url)
+                response.raise_for_status()
+                sections.append(f"{url}\n\n{response.text}")
+            text = f"{notice}\nLicense: {license_url}\n\n" + "\n\n".join(sections)
+            token_count = len(tokenizer.encode(text, add_special_tokens=False))
+            if token_count < 8192:
+                continue
+            reference = f"https://docs.python.org/release/3.13.5/library/{modules[0]}.html"
+            checksum = sha256(text.encode()).hexdigest()
+            rows.append({
+                "seed_id": checksum,
+                "title": title,
+                "source_url": reference,
+                "source_revision": f"python/cpython@{PYTHON_DOC_REVISION}",
+                "license": "psf-2.0",
+                "license_receipt": license_url,
+                "license_text": license_response.text,
+                "document_domain": "technical documentation",
+                "token_count": token_count,
+                "text": text,
+                "text_sha256": checksum,
+            })
+    (output / "parts/technical.json").write_text(json.dumps({"rows": rows}, ensure_ascii=False))
+    print("P1_MODERN_TECHNICAL_DOCUMENTS", len(rows), flush=True)
+
+
+def combine(
+    output: StoragePath, legacy: StoragePath, supplements: list[StoragePath], destination: StoragePath
+) -> None:
     """Join independently screened modern rows to the pinned legacy population."""
-    modern_seal_path = output / "comparison/screened-seeds.json"
-    modern_seal = json.loads(modern_seal_path.read_bytes())
-    screened = {
-        row["excerpt_sha256"] for row in modern_seal["rows"]
-        if not row["l1_flag"] and row["l2_verdict"] == "INDEPENDENT"
-    }
+    sources = [output, *supplements]
+    seals = [source / "comparison/screened-seeds.json" for source in sources]
+    screened = set()
+    for seal in seals:
+        modern_seal = json.loads(seal.read_bytes())
+        screened.update(
+            row["excerpt_sha256"] for row in modern_seal["rows"]
+            if not row["l1_flag"] and row["l2_verdict"] == "INDEPENDENT"
+        )
     pools = {}
     original = {}
     for family in REQUEST_TYPES:
@@ -157,9 +215,13 @@ def combine(output: StoragePath, legacy: StoragePath) -> None:
         original[family] = json.loads(path.read_bytes())
         older = qualified_seed_rows(path, family)
         types = cycle(sorted(REQUEST_TYPES[family] - {"code repository", "structured data", "dialogue history", "in-context learning"}))
+        candidates = [
+            row for source in sources if (source / f"{family}.json").exists()
+            for row in json.loads((source / f"{family}.json").read_bytes())
+        ]
         modern = [
             {**row, "category": kind, "task_type": kind}
-            for row, kind in zip(json.loads((output / f"{family}.json").read_bytes()), types)
+            for row, kind in zip(candidates, types)
             if row["text_sha256"] in screened
         ]
         pools[family] = [*modern, *older]
@@ -173,24 +235,28 @@ def combine(output: StoragePath, legacy: StoragePath) -> None:
                 "category_quotas": dict(Counter(row["category"] for row in rows)),
                 "eval_decontamination_receipt": {
                     "legacy": qualification["eval_decontamination_receipt"],
-                    "modern": str(modern_seal_path),
+                    "modern": [str(seal) for seal in seals],
                 },
             },
             "rows": [{key: value for key, value in row.items() if key != "seed_qualification"} for row in rows],
         }
-        (output / "manifests" / family / "seeds.json").write_text(json.dumps(document, ensure_ascii=False))
+        (destination / family / "seeds.json").write_text(json.dumps(document, ensure_ascii=False))
         print("P1_MODERN_DOCUMENT_MANIFEST", family, len(rows), flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("inventory", "allocate", "prepare-l2", "judge-l2", "combine"))
+    parser.add_argument("stage", choices=("inventory", "technical", "allocate", "prepare-l2", "judge-l2", "combine"))
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("--references", type=StoragePath)
     parser.add_argument("--legacy", type=StoragePath)
+    parser.add_argument("--supplement", type=StoragePath, action="append", default=[])
+    parser.add_argument("--manifest-output", type=StoragePath)
     args = parser.parse_args()
     if args.stage == "inventory":
         inventory(args.output)
+    elif args.stage == "technical":
+        inventory_technical_manuals(args.output)
     elif args.stage == "allocate":
         allocate(args.output)
     elif args.stage == "prepare-l2":
@@ -204,7 +270,7 @@ def main() -> None:
     else:
         if args.legacy is None:
             parser.error("Combining documents requires the pinned legacy manifests")
-        combine(args.output, args.legacy)
+        combine(args.output, args.legacy, args.supplement, args.manifest_output or args.output / "manifests")
 
 
 if __name__ == "__main__":

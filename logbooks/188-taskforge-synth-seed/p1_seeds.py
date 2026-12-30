@@ -8,6 +8,7 @@ from collections import Counter
 from hashlib import sha256
 
 from finestore.rl.licenses import LicenseVerdict, license_verdict
+from p1_document_registry import licensed_govinfo_document
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.cohort_quality import MIN_SEED_CAPACITY, Axis, FamilyPolicy, SeedAssignment, SeedPoolEvidence
 from taskforge.model.proposal import parse
@@ -43,7 +44,7 @@ def qualified_seed_rows(manifest: StoragePath, family: str) -> list[dict]:
         identity = row["seed_id"]
         if identity in identities or not row["source_url"] or not row["source_revision"] or not row["license_receipt"]:
             raise ValueError(f"Missing or duplicate document provenance for {family}")
-        if license_verdict((row["license"],)) is not LicenseVerdict.ALLOWED:
+        if license_verdict((row["license"],)) is not LicenseVerdict.ALLOWED and not licensed_govinfo_document(row):
             raise ValueError(f"Seed license is not admissible for {family}: {identity}")
         if sha256(row["text"].encode()).hexdigest() != row["text_sha256"]:
             raise ValueError(f"Seed content changed for {family}: {identity}")

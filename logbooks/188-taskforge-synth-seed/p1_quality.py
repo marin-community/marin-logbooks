@@ -107,7 +107,8 @@ def verifier_instructions(family: str) -> str:
         instructions += (
             " Use the checklist JudgeSpec with explicit criteria tied to the solver request. Each criterion must "
             "be required by the visible question or entailed by a complete correct answer. Accept equivalent "
-            "supporting observations or reasoning when the question allows alternatives."
+            "supporting observations or reasoning when the question allows alternatives. Require explicit "
+            "claim endorsement before measuring checklist credit."
         )
     if family in {"multichallenge", "facts-grounding-v2"}:
         instructions += (
@@ -196,6 +197,8 @@ def require_judge_commitment(task: TaskSpec, family: str) -> TaskSpec:
         return task
     parameters = {**grader.parameters, "require_committed_answer": True}
     parameters["max_completion_tokens"] = max(spec.max_completion_tokens, MIN_REASONING_JUDGE_COMPLETION_TOKENS)
+    if family in {"imo-proofbench", "frontierscience-research"}:
+        parameters["require_claim_endorsement"] = True
     if family in {"imo-answerbench", "frontierscience-olympiad"}:
         parameters["require_single_answer"] = True
     return task.model_copy(update={"grader": grader.model_copy(update={"parameters": parameters})})

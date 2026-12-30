@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pytest
-from p1_document_registry import PacketDocuments, document_assignments
+from p1_document_registry import GOVINFO_LICENSE_RECEIPT, PacketDocuments, document_assignments, licensed_govinfo_document
 
 
 def test_shared_document_fails_even_when_the_question_and_title_differ() -> None:
@@ -18,3 +18,15 @@ def test_shared_seed_is_assigned_to_one_family() -> None:
     reprint = {**original, "source_url": "https://example.org/reprint"}
     assigned = document_assignments({"longbench-v2": [reprint], "facts-grounding-v2": [original]})
     assert list(assigned) == ["facts-grounding-v2"]
+
+
+def test_public_domain_source_license_requires_pinned_government_provenance() -> None:
+    row = {
+        "license": "public-domain",
+        "source_revision": "common-pile/usgpo_filtered@b150cc2",
+        "license_receipt": GOVINFO_LICENSE_RECEIPT,
+        "source_url": "https://www.govinfo.gov/content/pkg/report/html/report.htm",
+    }
+    assert licensed_govinfo_document(row)
+    assert not licensed_govinfo_document({**row, "source_url": "https://example.com/content/pkg/report"})
+    assert not licensed_govinfo_document({**row, "source_revision": "common-pile/usgpo_filtered@main"})
