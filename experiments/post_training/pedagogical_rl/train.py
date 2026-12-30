@@ -289,7 +289,8 @@ def run(config: Run, directory: Path) -> None:
             sync(engine, model, directory)
             updates += 1
         LOG.info("step=%d grad_norm=%.5f updates=%d", step, norm.item(), updates)
-        if step in (25 if direct else 10, config.steps):
+        interim = 110 if direct and config.data_revision == reactions.REVISION else 25 if direct else 10
+        if step in (interim, config.steps):
             if updates == 0:
                 raise RuntimeError("No nonzero update. Inspect the per-prompt rewards.")
             adapter_path = directory / "adapters.safetensors"

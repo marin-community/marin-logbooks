@@ -11,7 +11,7 @@ import fsspec
 import yaml
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.post_training.pedagogical_rl import coding, programs, screen
+from experiments.post_training.pedagogical_rl import coding, products, programs, reactions, screen
 from experiments.post_training.pedagogical_rl.contest import TRAIN_REVISION
 from experiments.post_training.pedagogical_rl.launch import run_skyrl
 from experiments.post_training.pedagogical_rl.probe import run
@@ -34,11 +34,17 @@ def main() -> None:
     revision = TRAIN_REVISION if config.screen else DATA_REVISION
     if config.screen and config.data_revision == programs.APPS_REVISION:
         revision = programs.APPS_REVISION
+    if config.method == "direct" and config.data_revision == reactions.REVISION:
+        revision = reactions.REVISION
     if (config.model, config.model_revision, config.data_revision) != (MODEL, MODEL_REVISION, revision):
         raise ValueError("Model or dataset revision mismatch")
     with TemporaryDirectory() as directory:
         checkpoint = f"{args.input}/step-{args.step}"
         run_skyrl(Path(directory), "restore", checkpoint, directory, str(config.rank))
+        if revision == reactions.REVISION:
+            for split in ("validation", "test"):
+                products.evaluate(f"{args.output}/{split}", split, config.seed, weights=str(Path(directory) / "merged"))
+            return
         if config.screen:
             split = "teacher" if config.method == "teacher" else "test"
             if revision == programs.APPS_REVISION:

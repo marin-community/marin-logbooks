@@ -95,7 +95,7 @@ def run_skyrl(directory: Path, module: str, *args: str, products: bool = False) 
 @click.option("--prior-student", type=str, help="ORD phase-one student artifact for the second phase.")
 @click.option("--products", is_flag=True, help="Predict ORD products with the mixed reachability reward.")
 @click.option("--method", type=click.Choice(["teacher", "direct"]), default="teacher")
-@click.option("--steps", required=True, type=click.IntRange(1, 110))
+@click.option("--steps", required=True, type=click.IntRange(1, 170))
 @click.option("--thinking-budget", required=True, type=click.IntRange(1, 12288))
 @rl_build_options
 def main(

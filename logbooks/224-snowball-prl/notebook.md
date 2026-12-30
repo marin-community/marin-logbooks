@@ -559,3 +559,28 @@ penalty magnitude, adapters, query format and snippet lengths are replication ch
 
 The extended math runs use [2d91eda](https://github.com/marin-community/marin-logbooks/commit/2d91eda476a4bc70117cf8bd80a8348b252dfa8c)
 or later with `--teacher-draws 16` in both `screen` and `sample_checkpoint`.
+
+### 2026-12-30 07:09 UTC — Control schedules and paired math uncertainty
+
+The Reno worker `prl224-paired-math-01` at
+[4d2c20c](https://github.com/marin-community/marin-logbooks/commit/4d2c20cad395d16cd94566981a10c3e8f5a88cb2)
+ran `paired_tasks.py --task math --reference <math-test-01> --treatment <math-sft-01/eval>`.
+Pair outcomes by problem and resample within contests 5,000 times with equal contest
+weights. Relative to the base student, the one-lesson control changed pass@4 by
+−5.00 percentage points [−11.25, +1.08]. The direction is uncertain. At 07:06 UTC
+the experiment prefix contained 142,214,580,431 bytes, excluding temporary caches.
+
+For ORD sample the untrained teacher with the same 110 groups of eight problems and
+four samples each as phase one. Use the test command with `--split untrained` and
+the same seed. The pretraining weights stay fixed throughout generation. Use the
+control serving layout and filter for complete correct demonstrations with at least
+ten reasoning tokens. Train an ordinary SFT student. Use the teacher schedule with
+`--method direct --steps 170` to compare against direct RL after 3,520 and 5,440
+samples. Use validation pass@1 to select a phase, breaking ties in favor of the first.
+Show both phases to make the selection transparent.
+
+The retrieval probe on 12 training questions found zero recall for both prompts.
+Only two trajectories per prompt searched, with three total calls by the base
+student and 31 by the privileged teacher. Five privileged outputs triggered the
+early-answer heuristic. Keep the search protocol fixed to test whether the teacher
+learns to search instead of simply avoiding the early-answer penalty.

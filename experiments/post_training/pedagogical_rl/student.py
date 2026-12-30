@@ -50,7 +50,7 @@ def reaction_demonstrations(root: str, tokenizer) -> list[Demonstration]:
     """Regrade correct teacher rollouts and favor problem coverage when limiting to 1,000."""
     fs, path = fsspec.core.url_to_fs(root)
     config = yaml.safe_load(fs.cat_file(f"{path}/recipe.yaml"))
-    if config["data_revision"] != reactions.REVISION or config["method"] != "teacher":
+    if config["data_revision"] != reactions.REVISION or config["method"] not in ("teacher", "untrained"):
         raise ValueError("Expected an ORD teacher")
     train = {r.id: r for r in reactions.splits()[0]}
     hits: dict[str, list[Demonstration]] = {}
