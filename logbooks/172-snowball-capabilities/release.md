@@ -1384,3 +1384,17 @@ uv run --no-sync python -m "$module" train "$sha" --arm boxmid
 All 544 rendered examples matched the punctuation control byte for byte. The longest had 944 tokens and supervision covered 53,381 tokens. The source and staged dataset paths and fingerprints matched. Only the run name and peak learning rate changed in the recipe. The midpoint configuration rejected an incorrect input digest. Lint, type checks, 47 tests and the preview passed.
 
 Verify the existing bytes under `boxperiod/$sha/` before using `train "$sha" --arm boxmid --run` as `ih172-release28-boxmid-885975a5d65c` in the Reno batch queue. Start from release with batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. The practice thresholds remain complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens.
+
+### 2026-12-30 The midpoint run failed after writing the inference export
+
+The 2.5e-6 run failed the required coordinator and trainer success checks. Exclude it from release evaluation. The inference export permits a separate practice diagnostic to decide whether this learning rate warrants a clean run.
+
+Iris recorded six preemptions. Attempt 3 completed all 17 training steps in one execution with finite losses from 0.761021 to 0.265471. It saved the native checkpoint at step 16 before an interruption during export. Two partial executions each recorded nine losses. Attempts 6 and 7 each logged a zero from the final hooks on restore. We excluded the partial executions and both placeholders.
+
+On attempt 7, all four workers loaded the same native checkpoint, reported that training was complete and ran only the final hooks. Each worker logged a 79-shard Hugging Face save and completion at the expected destination. On trainer exit, all four then failed while waiting for the asynchronous native checkpoint write. TensorStore reported a Zarr chunk shape mismatch (2,560 versus 80 or 256 versus 8). Treat the rewritten native checkpoint as unverified.
+
+The inference export has 79 nonempty shards totaling 268,315,593,568 bytes. The config and index digests and individual shard sizes match both successful controls. Each safetensors header maps to the indexed keys with contiguous offsets ending at the file boundary. All 502 tensor descriptors match the 3e-6 control. These checks verify layout only. The private diagnostic manifest has SHA-256 `00668f7c899e46b2a76f82d8488f5be81359c10a41ab0c7ee36f1148cb3b4b22`. No successful training receipt was issued.
+
+### 2026-12-30 Practice diagnostic for the midpoint export
+
+Use the [frozen protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) in Reno at batch priority as `ih172-release28-practice-boxmid-e433717881`. The preview verified the pinned evaluator, tokenizer and 256 distinct requests. The saved release, 2e-6 and 3e-6 replies matched their respective receipts. Compare first replies on the same panel, including gains, losses, malformed spans and the cost of the nine algebra questions that exceeded 512 tokens at 2e-6. Keep the practice targets of 244 correct, at most 40,700 generated tokens, at most 30,704 reasoning tokens and complete accounting. Even a passing diagnostic would require a successful training run before promotion.
