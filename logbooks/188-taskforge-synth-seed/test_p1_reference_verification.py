@@ -21,7 +21,13 @@ def test_packet_rejects_a_disputed_reference_receipt() -> None:
         "counterpart_model": "first",
         "independent_model": "second",
         "independent_answer": "0.8301",
+        "independent_reward": 0.0,
         "verdict": "DISPUTED",
     }
     with pytest.raises(ValueError, match="disputed"):
         checked_reference_receipt(receipt, "abc", 3)
+    receipt["verdict"] = "SUPPORTED"
+    with pytest.raises(ValueError, match="disputed"):
+        checked_reference_receipt(receipt, "abc", 3)
+    receipt["independent_reward"] = 1.0
+    assert checked_reference_receipt(receipt, "abc", 3) == receipt

@@ -5,6 +5,7 @@
 
 import json
 from collections import Counter
+from math import isfinite
 from string import ascii_uppercase
 
 from taskcompendium.runtime.resources import resource_bytes
@@ -74,12 +75,17 @@ def reference_verdict(
 
 def checked_reference_receipt(receipt: dict, digest: str, trials: int) -> dict:
     """Bind the reviewer evidence to one exact submission and its trial count."""
+    reward = receipt.get("independent_reward")
     if (
         receipt["submission_sha256"] != digest
         or len(receipt["counterpart_answers"]) != trials
         or receipt["counterpart_model"] == receipt["independent_model"]
         or not receipt["independent_answer"].strip()
         or receipt["verdict"] not in {"SUPPORTED", "NO_CONSENSUS"}
+        or type(reward) not in (int, float)
+        or not isfinite(reward)
+        or not 0 <= reward <= 1
+        or (receipt["verdict"] == "SUPPORTED") != (reward == 1)
     ):
         raise ValueError(f"Missing or disputed independent reference verification for {digest}")
     return receipt

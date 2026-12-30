@@ -116,8 +116,10 @@ async def measure_reference(entry, piece, check, config, resources, path):
     answers = [trial.final_reply for trial in trials]
     if len(answers) == evidence.difficulty.measured_trials and all(answers):
         counterpart_model = ROUTES[counterpart][1]
+        counterpart_origin = "validation"
     else:
         counterpart_model, answers = await blind_solve(counterpart, config.policy, task, evidence.difficulty.measured_trials)
+        counterpart_origin = "fresh_replay"
     independent_model, (reply,) = await blind_solve(author, config.policy, task, 1)
     context = Context(log=EventLog())
     async with context.scope("independent-reference"):
@@ -136,6 +138,7 @@ async def measure_reference(entry, piece, check, config, resources, path):
         {
             "submission_sha256": entry["final_digest"],
             "counterpart_model": counterpart_model,
+            "counterpart_origin": counterpart_origin,
             "counterpart_answers": [reported_answer(check, answer) for answer in answers],
             "independent_model": independent_model,
             "independent_answer": reported_answer(check, reply),
