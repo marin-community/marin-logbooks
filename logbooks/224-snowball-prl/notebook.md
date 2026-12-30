@@ -499,3 +499,37 @@ The separate 28-step direct math comparison uses
 [b9cd424](https://github.com/marin-community/marin-logbooks/commit/b9cd424f956239676ba87163e7911bfcdada24dc).
 The code teacher recipe resolved in a dry run. Seven tests passed, including selection
 of only eight-attempt failures and exclusion of private programs from the student target.
+
+### 2026-12-30 06:59 UTC — A single math lesson and a failed checkpoint
+
+The one-lesson SFT control made three updates. The completed evaluation contained
+760 samples and both expected manifests. It solved 18/30 AIME, 39/100 BeyondAIME,
+15/30 February HMMT and 18/30 November HMMT questions. Mean pass@4 was 52.25%,
+five points below the base model. There were 264 truncations and zero reference
+matches. The ten-batch teacher yielded **no correct lesson** in a single pass over
+the 17 hard problems, with 11 truncated responses. Preserve this failure.
+
+As a separate sensitivity analysis sample 16 demonstrations per hard question
+(272 trials) at temperature 0.6 from the untrained and both trained checkpoints.
+Keep the same prompts, reasoning budget and acceptance rule. Include all correct
+lessons, report unique problem coverage and evaluate against the same base student.
+This addresses the small number of trials at the cost of additional rollouts.
+The direct baseline matches the original single-pass budget only.
+
+### 2026-12-30 06:59 UTC — Search setup
+
+`prl224-search-data-01` used [39f13a1](https://github.com/marin-community/marin-logbooks/commit/39f13a1289e4f47f7ce9a6667b38583aaaff8064).
+Run `search_data --output <search-data-01>` as a module on a CPU worker. All 830
+questions had their gold documents in the index. The 780 selected questions have
+2,267 gold references. All 100,195 document IDs matched and all seven output
+objects were present. `prl224-search-cache-01` warmed the regional cache with
+`retrieval` in the CPU SkyRL environment at
+[6ba59e1](https://github.com/marin-community/marin-logbooks/commit/6ba59e1dcf15d866de263a8d9261d62f45d896e0).
+
+Return three documents per search, with snippets capped at 600 characters each
+and 512 tokens combined. Show the teacher at most 1,200 characters per gold document,
+capped at 12,000 characters in total. Allow 256 private teacher tokens, 384 tokens per
+action, 30 turns and 32,768 tokens including context. Measure early answers by an
+answer marker or assertion or a gold answer of at least four characters absent from
+the question appearing before the first query. This heuristic can miss paraphrases.
+Use one rollout per test question at temperature 0.6 and report search calls.
