@@ -645,3 +645,42 @@ The root Python environment alone lacks the SkyRL model and RDKit packages. With
 SkyRL source, locked CPU environment and RDKit site packages on the search path,
 Pyrefly reported zero errors for the experiment directory after narrowing the model
 and tokenizer types. The tiny-model completion and gradient check passed again.
+
+### 2026-12-30 07:57 UTC — Both direct policies deteriorated at 900 rollouts
+
+The seed 22401 direct evaluation completed all 500 solutions at
+[2f012a1](https://github.com/marin-community/marin-logbooks/commit/2f012a1fe3d38d578f0c2581066e66a582a2f3e5).
+The policy produced 295 invalid predictions, 285 truncations, 500 forced closes and
+no reference matches in 4,011,289 evaluation tokens. It scored −0.0863 CCC and
+3.5860 NMSE. The sharper deterioration on this seed drives part of the apparent
+advantage of the fallback, where we leave the starting policy untouched.
+
+| Regression comparison | CCC ↑ | NMSE ↓ |
+| --- | ---: | ---: |
+| Base | 0.2562 | 2.0416 |
+| Direct, 300 rollouts, two-seed mean | 0.0390 | 1.7771 |
+| Direct, 900 rollouts, two-seed mean | −0.0457 | 2.9191 |
+| PRL, 900 rollouts, only fitted seed | 0.0721 | 1.0318 |
+| PRL, 900 rollouts, base fallback on empty data | 0.1642 | 1.5367 |
+
+| Paired difference, first minus second | CCC change and 95% interval | NMSE change and 95% interval |
+| --- | ---: | ---: |
+| Direct at 900 minus base | −0.302 [−0.385, −0.220] | +0.877 [0.611, 1.159] |
+| PRL with fallback minus direct at 900 | +0.210 [0.147, 0.272] | −1.382 [−1.610, −1.175] |
+| PRL with fallback minus base | −0.092 [−0.131, −0.053] | −0.505 [−0.643, −0.383] |
+| PRL with fallback minus gated untrained imitation | −0.108 [−0.172, −0.047] | −0.107 [−0.276, 0.060] |
+
+The matched comparison favors PRL with fallback over direct RL. It does not reproduce
+the joint gain over base reported in [Table 1](https://oasys-lab.org/papers/pedagogical-rl.pdf#page=8).
+The failed PRL seed has no fitted score. The fallback applies only to the separate
+end-to-end sensitivity analysis. Use `paired.py` with the two final direct evaluation
+logs as reference and the base and final seed 22402 student logs as treatment.
+
+In the larger math sample, 17 of 272 attempts from the final teacher qualified,
+covering five distinct problems with 166 truncations. This compares to 21 lessons
+on five problems for the untrained teacher. The 16-draw final checkpoint used
+[2f012a1](https://github.com/marin-community/marin-logbooks/commit/2f012a1fe3d38d578f0c2581066e66a582a2f3e5).
+The single-lesson math PRL student and base code evaluation use
+[60da87f](https://github.com/marin-community/marin-logbooks/commit/60da87ff58b935123efef71852e2c27b9a705593).
+Run `coding --mode test --seed 52401 --input <code-screen-01> --output <code-base-01>`
+and use that output for its paired CPU grader.
