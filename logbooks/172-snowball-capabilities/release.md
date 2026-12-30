@@ -1398,3 +1398,35 @@ The inference export has 79 nonempty shards totaling 268,315,593,568 bytes. The 
 ### 2026-12-30 Practice diagnostic for the midpoint export
 
 Use the [frozen protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) in Reno at batch priority as `ih172-release28-practice-boxmid-e433717881`. The preview verified the pinned evaluator, tokenizer and 256 distinct requests. The saved release, 2e-6 and 3e-6 replies matched their respective receipts. Compare first replies on the same panel, including gains, losses, malformed spans and the cost of the nine algebra questions that exceeded 512 tokens at 2e-6. Keep the practice targets of 244 correct, at most 40,700 generated tokens, at most 30,704 reasoning tokens and complete accounting. Even a passing diagnostic would require a successful training run before promotion.
+
+### 2026-12-30 The midpoint diagnostic missed all three practice requirements
+
+The diagnostic coordinator succeeded and verified both usage windows before the serving worker stopped. All 256 first replies matched their claims, request hashes, model identities and release prompt lengths. Counts exclude the one-token warmup and its cutoff. No panel reply hit the cap, left reasoning open or had an empty final answer.
+
+| Practice group | Correct, release → 2.5e-6 | Gains / losses | Generated tokens | Malformed at 2.5e-6 |
+| --- | --- | --- | --- | --- |
+| Algebra | 128 → 123 | 0 / 5 | 95,366 → 31,553 | 2 |
+| GSM8K | 116 → 116 | 6 / 6 | 26,736 → 12,483 | 16 |
+| Total | 244 → 239 | 6 / 11 | 122,102 → 44,036 | 18 |
+
+Generation shortened 2.77× overall. Restricting to the 233 shared successes gives 111,188 → 35,639 tokens (3.12×), excluding questions either model missed. Sixteen shared successes had malformed markers. Neither group has a reliable reasoning total. The midpoint missed by five correct answers and 3,336 generated tokens. Reject a clean rerun at this rate.
+
+Compared with 2e-6, the midpoint gained six answers and lost ten. The nine algebra questions that originally exceeded 512 tokens used 13,945 → 12,560 tokens, with two losses and no gains. The other 119 used 20,631 → 18,993 tokens. GSM8K used 12,448 → 12,483. Compared with 3e-6, the midpoint gained 15 answers and lost eight while generating 7,854 more tokens.
+
+### 2026-12-30 Reserve the box for the final answer
+
+All 128 algebra replies included reasoning. Both extra openings followed a newline. All 16 stray GSM8K closings immediately preceded a box, and 13 also followed an earlier box. That second pattern appeared in six of nine stray closings at 2e-6 and nine of eleven at 3e-6. Test whether changing the inner answer delimiters reduces confusion between the reasoning boundary and the end of a direct reply.
+
+Return to the successful 2e-6 punctuation control. Inside reasoning only, replace the last line `\boxed{value}.` with `\(value\).`. Keep the newline, period, screened answer, final box, order and mode assignment. The direct examples stay unchanged. Compare stray closings with and without an earlier box, extra openings and unclosed spans. Track the same nine long algebra questions separately from the other 119.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=5984ca53c5e5a890de6ee48217dd582e6ac56064db07e18f38b1dd615fa3c97d
+uv run --no-sync python -m "$module" prepare "$singlemode" "$mathspan" --arm mathspan
+echo "$sha  $mathspan/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm mathspan
+```
+
+All 272 direct examples matched the control byte for byte. Each of the remaining 272 examples changed only the inner delimiters. The longest example had 944 tokens. Supervision covered 53,131 tokens, down from 53,381. Lint, type checks, 48 tests and the dry run passed.
+
+Verify uploaded bytes under `mathspan/$sha/`. Use Reno batch job `ih172-release28-mathspan-5984ca53c5e5` with `train "$sha" --arm mathspan --run`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export. The practice thresholds remain complete accounting, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task comparison.

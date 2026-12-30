@@ -208,10 +208,15 @@ def test_single_mode_selects_once_per_prompt_and_balances_within_length_groups()
 
 
 @pytest.mark.parametrize(
-    ("arm", "prefix", "suffix"),
-    [(Arm.INNER_BOX, "\n", ""), (Arm.BOX_PERIOD, "\n", "."), (Arm.INLINE_BOX, " The answer is ", ".")],
+    ("arm", "transition"),
+    [
+        (Arm.INNER_BOX, "\n" + r"\boxed{\frac{1}{6}}"),
+        (Arm.BOX_PERIOD, "\n" + r"\boxed{\frac{1}{6}}."),
+        (Arm.INLINE_BOX, r" The answer is \boxed{\frac{1}{6}}."),
+        (Arm.MATH_SPAN, "\n" + r"\(\frac{1}{6}\)."),
+    ],
 )
-def test_inner_box_adds_the_complete_answer_only_inside_thinking(arm: Arm, prefix: str, suffix: str):
+def test_thinking_transition_preserves_the_final_box_and_direct_solution(arm: Arm, transition: str):
     question = {"role": "user", "content": "Half of a third?"}
     work = "1/2 * 1/3 = 1/6"
     box = r"\boxed{\frac{1}{6}}"
@@ -220,6 +225,6 @@ def test_inner_box_adds_the_complete_answer_only_inside_thinking(arm: Arm, prefi
     assert pair is not None
     thinking, direct = pair
     changed = with_final_cue(thinking, arm)
-    assert changed["messages"] == [question, dict(reply, reasoning_content=work + prefix + box + suffix)]
+    assert changed["messages"] == [question, dict(reply, reasoning_content=work + transition)]
     assert reply["reasoning_content"] == work
     assert with_final_cue(direct, arm)["messages"][1]["content"] == work + "\n" + box

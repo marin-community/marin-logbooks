@@ -56,6 +56,7 @@ class Arm(StrEnum):
     DIRECT_ONLY = "directonly"
     INNER_BOX = "innerbox"
     BOX_PERIOD = "boxperiod"
+    MATH_SPAN = "mathspan"
     BOX_MID = "boxmid"
     BOX_PEAK = "boxpeak"
     INLINE_BOX = "inlinebox"
@@ -65,7 +66,7 @@ class Arm(StrEnum):
     FRAMED = "framed"
 
 
-BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX)
+BOX_ARMS = (Arm.INNER_BOX, Arm.BOX_PERIOD, Arm.INLINE_BOX, Arm.MATH_SPAN)
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
 DISTINCT_MATH = (*MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
@@ -159,6 +160,11 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
     question, reply = row["messages"]
     if arm == Arm.INLINE_BOX:
         cue = " The answer is " + reply["content"] + "."
+    elif arm == Arm.MATH_SPAN:
+        answer = extract_boxed(reply["content"])
+        if not answer:
+            raise ValueError("Missing screened answer")
+        cue = "\n" + rf"\({answer}\)."
     elif arm == Arm.BOX_PERIOD:
         cue = "\n" + reply["content"] + "."
     elif arm == Arm.INNER_BOX:
