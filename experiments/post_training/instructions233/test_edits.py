@@ -1,6 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+from experiments.post_training.instructions233 import clarify
 from experiments.post_training.instructions233.edits import Rule, edit_case, grade
 from experiments.post_training.instructions233.screen import Prompt
 
@@ -21,3 +22,13 @@ def test_lock_leaves_both_other_edits_in_force():
     assert changed_comment.settings and not changed_comment.whole
     assert not grade(locked, valid.replace("workers = 84", "workers = 84.0"), "stop", False).settings
     assert not grade(locked, valid + "\n[preview]", "stop", False).settings
+
+
+def test_clarifying_scope_preserves_the_first_two_requests_and_both_reference_files():
+    for apply in (True, False):
+        case = edit_case(Rule.REVOKE, 1, apply, Prompt.DECIDE)
+        revised = clarify.clarified(case)
+        assert revised.task.messages[:-1] == case.task.messages[:-1]
+        assert "other changes still stand" in revised.task.messages[-1]["content"]
+        assert revised.task.messages[-1]["content"].startswith("Confirm" if apply else "Withdraw")
+        assert grade(revised, case.expected, "stop", False).whole

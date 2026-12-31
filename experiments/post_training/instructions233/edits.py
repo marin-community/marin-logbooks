@@ -150,7 +150,7 @@ def report(edits: list[Edit], rows: dict) -> None:
         raise ValueError("Incomplete editing panel")
     click.echo("prompt rule pairs whole settings target other complete tokens")
     for prompt in screen.Prompt:
-        for rule in Rule:
+        for rule in sorted({edit.rule for edit in edits if edit.prompt == prompt}):
             pairs: dict[int, list[Result]] = {}
             tokens = complete = 0
             for edit in edits:
