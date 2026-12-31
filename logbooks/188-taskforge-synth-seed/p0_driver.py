@@ -263,6 +263,8 @@ async def drive(
         )
         if stage == "p1":
             policy["band.use"] = "measurement"
+            if phase == "agentic":
+                policy["adversary.execution"] = "rollout"
             if max_modify_rounds is not None:
                 policy["budget.max_modify_rounds"] = max_modify_rounds
             judge_model, judge_url, judge_secret = (

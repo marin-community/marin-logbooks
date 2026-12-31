@@ -77,6 +77,8 @@ async def launch(
             if workspace_validity_recovery:
                 receipt["workspace_authoring"] = "Build and check staged inputs and the private oracle together"
                 receipt["resumed_phases"] = phases
+                if "agentic" in phases:
+                    receipt["agentic_adversary_execution"] = "rollout"
                 recovery = output / f"together-workspace-validity-recovery{suffix}.json"
         write(recovery, {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]})
         print("P1_RECOVERY_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)

@@ -69,3 +69,5 @@ async def test_phase_recovery_keeps_disjoint_checkpoints_and_receipts(tmp_path, 
         assert receipt["resumed_phases"] == [phase]
         assert receipt["difficulty_use"] == "measurement"
         assert read(output / f"launcher-outcomes-{phase}.json") == {phase: 0}
+    agentic_receipt = read(output / "together-workspace-validity-recovery-agentic.json")
+    assert agentic_receipt["agentic_adversary_execution"] == "rollout"
