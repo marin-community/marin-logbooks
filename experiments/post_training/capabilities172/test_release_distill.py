@@ -16,6 +16,8 @@ from .release_distill import (
     assign_modes,
     balanced,
     box_focus_template,
+    calculator_rows,
+    calculator_work,
     check_terse_coverage,
     direct_gsm_rows,
     framed_rows,
@@ -357,3 +359,24 @@ def test_repeated_solutions_follow_mode_when_neighboring_pairs_reverse_order():
     assert [row["length"] for row in sampled] == [0, 1, 2, 3, 4, 5, 1, 0]
     with pytest.raises(ValueError, match="four equal"):
         repeat_short_solutions(rows[:-1])
+
+
+def test_calculator_keeps_exact_decimal_steps_and_both_answer_formats():
+    annotation = "cost <<0.1+0.2=0.3>> total <<0.3*10=3>>\n#### 3"
+    work = "Take the sum of the two prices and multiply by ten."
+    question = {"role": "user", "content": "What was the total?"}
+    box = r"\boxed{3}"
+    row = {"messages": [question, {"role": "assistant", "reasoning_content": work, "content": box}]}
+    pair = mode_pair(row)
+    assert pair is not None
+    rows = [with_final_cue(r, Arm.BOX_PERIOD) for r in pair]
+    thinking, direct = calculator_rows(rows, {question["content"]: annotation}, lambda text: list(text.encode()))
+    steps = "0.1+0.2=0.3\n0.3*10=3\n"
+    assert thinking["messages"][1] == {"role": "assistant", "reasoning_content": steps + box + ".", "content": box}
+    assert direct["messages"][1] == {"role": "assistant", "content": steps + box}
+    assert calculator_rows(rows, {question["content"]: annotation}, lambda text: [0]) == rows
+
+
+@pytest.mark.parametrize("steps", ["<<1+1=4>><<4-1=3>>", "<<1/0=3>>", "<<1+1=2>>", "<<2**0+2=3>>", "<<2+1=3>><<"])
+def test_calculator_rejects_corrupt_incomplete_or_unsupported_sequences(steps):
+    assert calculator_work(steps + "\n#### 3", "3") is None

@@ -3,6 +3,7 @@
 
 """Train on screened direct release solutions and the frozen general examples."""
 
+import ast
 import hashlib
 import json
 import random
@@ -10,10 +11,12 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from enum import StrEnum
+from fractions import Fraction
 from itertools import zip_longest
 from pathlib import Path
 
 import click
+import pyarrow.parquet as pq
 from levanter.tokenizers import load_tokenizer
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from marin.execution.step_runner import StepRunner
@@ -58,6 +61,7 @@ class Arm(StrEnum):
     QUARTER_BOX = "quarterbox"
     THREE_QUARTER = "threequarter"
     SHORT_REPEAT = "shortrepeat"
+    CALC_STEPS = "calcsteps"
     BOX_FOCUS = "boxfocus"
     MASK_MARKERS = "maskmarkers"
     MASK_CLOSE = "maskclose"
@@ -93,7 +97,7 @@ EXCLUDED_MARKERS = {
     Arm.MASK_MARKERS: ("<|start_think|>", "<|end_think|>"),
     Arm.MASK_CLOSE: ("<|end_think|>",),
 }
-DISTINCT_MATH = (*EXCLUDED_MARKERS, *MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
+DISTINCT_MATH = (Arm.CALC_STEPS, *EXCLUDED_MARKERS, *MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
 MATH_ARMS = (*DISTINCT_MATH, Arm.SHORT_REPEAT)
 RATE_CONTROLS = {
     Arm.MODES_2X: (Arm.MODES, MODES_SHA, 2e-6),
@@ -278,8 +282,93 @@ def marker_mask_template(arm: Arm) -> str:
     )
 
 
+def arithmetic_value(expression: str) -> Fraction:
+    """Evaluate calculator literals and the four basic operations with exact decimal inputs."""
+
+    def visit(node: ast.AST) -> Fraction:
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return Fraction(ast.get_source_segment(expression, node) or "")
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -visit(node.operand)
+        if isinstance(node, ast.BinOp):
+            left, right = visit(node.left), visit(node.right)
+            match node.op:
+                case ast.Add():
+                    return left + right
+                case ast.Sub():
+                    return left - right
+                case ast.Mult():
+                    return left * right
+                case ast.Div():
+                    return left / right
+        raise ValueError("Unsupported calculator expression")
+
+    return visit(ast.parse(expression, mode="eval").body)
+
+
+def calculator_work(annotation: str, target: str) -> str | None:
+    """Keep entire equation sequences only if every step checks and the final value matches."""
+    prose, separator, answer = annotation.partition("####")
+    if not separator or answer.strip().replace(",", "") != target:
+        return None
+    steps = re.findall(r"<<([^<>]+)>>", prose)
+    if not steps or len(steps) != prose.count("<<") or len(steps) != prose.count(">>"):
+        return None
+    for step in steps:
+        if not re.fullmatch(r"[0-9+*/(). -]+=-?[0-9]+(?:\.[0-9]+)?", step):
+            return None
+        expression, value = step.split("=")
+        try:
+            if arithmetic_value(expression.strip()) != Fraction(value):
+                return None
+        except (SyntaxError, ValueError, ZeroDivisionError):
+            return None
+    if steps[-1].split("=")[1] != target:
+        return None
+    return "\n".join(steps)
+
+
+def calculator_rows(rows: list[dict], annotations: dict[str, str], encode: Callable[[str], list[int]]) -> list[dict]:
+    """Shorten screened GSM work in place in the sequence, preserving modes and both boxes."""
+    result = []
+    for row in rows:
+        question, reply = row["messages"]
+        annotation = annotations.get(question["content"])
+        if annotation is None:
+            result.append(row)
+            continue
+        field = "reasoning_content" if row["chat_template_kwargs"]["enable_thinking"] else "content"
+        work, box = reply[field].rsplit("\n", 1)
+        target = extract_boxed(reply["content"])
+        equations = calculator_work(annotation, target) if target else None
+        if equations is None or len(encode(equations)) >= len(encode(work)):
+            result.append(row)
+            continue
+        changed = {**reply, field: equations + "\n" + box}
+        result.append(dict(row, messages=[question, changed]))
+    return result
+
+
 def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
     """Replace only selected math replies and keep the initial shuffled ordering."""
+    if arm == Arm.CALC_STEPS:
+        raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
+        source = directory / "gsm.parquet"
+        if (
+            hashlib.sha256(raw).hexdigest() != BOX_PERIOD_SHA
+            or hashlib.sha256(source.read_bytes()).hexdigest() != release_worked.PINS["gsm"]
+        ):
+            raise ValueError("Expected the punctuation control and pinned GSM8K training split")
+        rows = list(map(json.loads, raw.splitlines()))
+        annotations = {
+            r["question"].strip(): r["answer"] for r in pq.read_table(source, columns=["question", "answer"]).to_pylist()
+        }
+        if sum(row["messages"][0]["content"] in annotations for row in rows) != SINGLE_COUNTS["gsm"]:
+            raise ValueError("Unexpected GSM8K coverage")
+        counts = {
+            family: [size // release_direct.GROUPS] * release_direct.GROUPS for family, size in SINGLE_COUNTS.items()
+        }
+        return calculator_rows(rows, annotations, lambda text: tok.encode(text, add_special_tokens=False)), counts
     if arm in BOX_RATE_ARMS:
         arm = Arm.BOX_PERIOD
     if arm in MODE_ARMS or arm == Arm.SHORT_REPEAT:

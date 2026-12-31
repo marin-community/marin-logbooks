@@ -1871,3 +1871,28 @@ Against release, Boxfocus gained six answers and lost six. It used 2.03× fewer 
 | 128 GSM replies | 12,448 | 13,901 | 3 | 2 |
 
 Masking half the worked derivations reduced marker errors but added 13,266 generated tokens relative to Boxperiod. The other 119 algebra questions accounted for 9,769 of those extra tokens. Even on the 238 questions both models answered correctly, generation rose from 44,099 to 50,993 tokens. Keep full supervision on the worked steps in the next comparison. Boxfocus fails the 40,700 generated token limit and the zero malformed requirement. The 30,704 reasoning token limit remains unverified. Do not advance this checkpoint to the 23-task evaluation.
+
+### 2026-12-31 Replace GSM8K prose with checked calculator steps
+
+Can shorter derivations teach the model to use fewer tokens without dropping the calculations? Removing all direct work cost 72 GSM8K answers against Boxperiod. Reducing supervision on worked steps increased generation. This trial keeps full supervision and changes only the work before the first box on eligible GSM8K training questions. Keep both response modes, all reasoning marker labels, both answer formats, all 384 algebra examples and the original order of all 544 questions.
+
+Start with the frozen Boxperiod training file and the pinned GSM8K training parquet from the worked split. Extract the ordered calculator annotations. Use the entire sequence, one equation per line, only if every equation checks with exact rational arithmetic, the final result matches both the reference and screened answer, and the sequence costs fewer tokens. Otherwise retain the screened work. Arithmetic checks establish the stated equalities. They cannot guarantee that the equations capture every inference in the question.
+
+| GSM8K training mode | Changed / total | Work tokens before | Work tokens after |
+| --- | ---: | ---: | ---: |
+| Thinking | 74 / 80 | 5,276 | 1,809 |
+| Direct | 72 / 80 | 5,205 | 2,024 |
+
+After rendering, supervised tokens fell from 53,381 to 46,835. The longest example still has 944 tokens. The preview, 66 tests, lint and type checks passed. To reproduce, put the Boxperiod verified.jsonl and the original training gsm.parquet in the input directory and create the output directory.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=b607da5644315972f24b6dce581ba791c6844b6b263fbc24c3c28acdeaf2ff21
+uv run --no-sync python -m "$module" prepare "$input" "$output" --arm calcsteps
+echo "$sha  $output/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm calcsteps
+```
+
+Use Reno job `ih172-release28-calcsteps-b607da564431` with interactive priority on the coordinator and its workers. Keep the Boxperiod initialization, batch size 32, 17 updates, sequence length 2,048 and peak learning rate 2e-6. Verify the native save and export before practice. Compare the first 256 replies with release and Boxperiod using the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Report paired gains and losses, costs on GSM8K, the fixed nine long algebra questions and the other 119, and marker errors by mode. If algebra cost stays fixed at 34,576 tokens, GSM8K must fall from 12,448 to at most 6,124 tokens to meet the total budget. This is a test of transfer from training to generation.
+
+Keep the 23-task comparison closed unless at least 244 replies are correct, generation costs at most 40,700 tokens and reasoning costs at most 30,704. Require both usage windows, complete first replies, no empty, truncated, unclosed or malformed outputs, one leading nonempty reasoning span on each algebra reply and no reasoning markers on GSM8K.
