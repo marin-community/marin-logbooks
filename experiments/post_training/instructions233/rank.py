@@ -32,8 +32,15 @@ def select(scores: dict[screen.Prompt, Score]) -> screen.Prompt:
     return max(screen.CUES, key=lambda p: (scores[p].average, -scores[p].tokens))
 
 
-def answers(tasks: list[client.Task], path: Path, binding: client.Binding, endpoint: str) -> dict:
-    rows = client.load_rows(path, tasks, binding, collect.BUDGET, endpoint)
+def answers(
+    tasks: list[client.Task],
+    path: Path,
+    binding: client.Binding,
+    endpoint: str,
+    *,
+    budget: client.Budget = collect.BUDGET,
+) -> dict:
+    rows = client.load_rows(path, tasks, binding, budget, endpoint)
     if len(rows) != len(tasks):
         raise ValueError(f"Partial development panel at {path}")
     if any(value for row in rows.values() for k, value in row["flags"].items() if k.endswith("budget_exceeded")):

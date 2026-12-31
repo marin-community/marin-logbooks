@@ -32,7 +32,15 @@ BUDGET = client.Budget(4096, 12288, 16384)
 MAX_PROXY_CONNECTIONS = 40
 
 
-async def collect(tasks: list[client.Task], model: client.Binding, endpoint: str, path: Path, workers: int) -> dict:
+async def collect(
+    tasks: list[client.Task],
+    model: client.Binding,
+    endpoint: str,
+    path: Path,
+    workers: int,
+    *,
+    budget: client.Budget = BUDGET,
+) -> dict:
     """Store first answers locally without reasoning traces."""
     hub = yaml.safe_load(Path("lib/iris/config/marin.yaml").read_text())["dashboard_url"].rstrip("/")
     auth = CfAccessTokenProvider(hub)
@@ -41,7 +49,7 @@ async def collect(tasks: list[client.Task], model: client.Binding, endpoint: str
         transport = client.iris_transport(session, hub, endpoint, auth.get_token)
         # Start the request timeout only when a connection slot is available.
         return await client.run(
-            tasks, model, BUDGET, endpoint, path, transport, workers=min(workers, MAX_PROXY_CONNECTIONS)
+            tasks, model, budget, endpoint, path, transport, workers=min(workers, MAX_PROXY_CONNECTIONS)
         )
 
 
