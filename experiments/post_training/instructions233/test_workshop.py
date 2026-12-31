@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-from experiments.post_training.instructions233 import demonstrate, workshop
+from experiments.post_training.instructions233 import demonstrate, focus, workshop
 
 
 def test_retraction_preserves_the_revised_spares_and_lead():
@@ -33,3 +33,16 @@ def test_one_sided_success_does_not_enter_the_training_set():
     assert {c.task.id for c in pairs[0]} == {"workshop/21/1/0", "workshop/21/1/1"}
     rows["workshop/21/1/1"]["answer"] = rows["workshop/21/1/0"]["answer"]
     assert not demonstrate.matched(cases, rows)
+
+
+def test_teacher_prompt_uses_no_answer_and_export_keeps_original_policy(tmp_path):
+    cases = [workshop.example(focus.SEED, i, edit) for i in range(len(workshop.Rule)) for edit in (False, True)]
+    rows = {
+        c.task.id: dict(answer=c.expected, reasoning_content="Complete.", flags={}, finish_reason="stop") for c in cases
+    }
+    assert focus.teacher(cases[0]).messages[0]["content"].endswith(focus.GUIDANCE)
+    assert focus.teacher(cases[0]).messages[1:] == cases[0].task.messages[1:]
+    out = tmp_path / "train.jsonl"
+    demonstrate.export(demonstrate.matched(cases, rows), rows, out, 1)
+    assert focus.GUIDANCE not in out.read_text()
+    assert len(out.read_text().splitlines()) == 12
