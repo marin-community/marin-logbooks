@@ -1998,3 +1998,46 @@ uv run --no-sync python -m experiments.post_training.instructions233.register \
 uv run --no-sync python -m experiments.post_training.instructions233.register \
     revision ih233-memo-revision-a scratch/233/memo-revision-a --mode collect
 ```
+
+### 2026-12-31 14:17 UTC — Compare two shell writing strategies on development tasks
+
+The release completed all five 704-row files on
+`/dlwh/ih233-memo-release-a` in US West. The client verified the saved
+rows and the server was released. Summaries were incomplete for 166 of 704
+requests, including 43 of 96 second deliveries.
+
+| Release presentation | Order pairs / 240 | Exact edits / 64 | Mean | Second deliveries / 48 |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 89 | 15 | 30.26% | 1 |
+| Native with summary | 109 | 22 | 39.90% | 0 |
+| Field example | 122 | 22 | 42.60% | 1 |
+| Field example with summary | 131 | 16 | 39.79% | 2 |
+
+On orders and edits, the summary gained 9.64 points [3.07, 15.94]
+under Native and lost 2.81 [−8.91, 3.07] with the field example. The
+respective generated token ratios were 1.222 and 0.991 and the total
+token ratios were 1.723 and 1.307. Neither improves on the 57.24% release
+development baseline. The Revision server `/dlwh/ih233-memo-revision-a`
+started collecting the same five files after waiting for Reno capacity.
+
+[Try a different write instruction](https://github.com/marin-community/marin-logbooks/commit/2c3d89f944d5023b075755328b210d881624fa2c)
+on 24 new development pairs each of concert notes, gauge calibration
+and visit totals. Use Group as the control. In Literal the model writes
+the complete file with a quoted shell here-document. It must still choose
+the file, compute the contents, execute the command, read the artifact
+back and finish each stage in the existing simulated workspace. Use the
+same call and token limits. The only change to the concert and gauge task
+instructions makes the readback command explicit for both treatments.
+In a local positive control all 144 episodes succeeded with scripted
+reference contents in new guests. All 47 tests passed.
+
+Use a new v0.25 endpoint in US West and reuse the trained server after its
+summary trials. Keep these results separate from the independent shell test.
+Re-execute every claimed success before measuring pair accuracy.
+
+```bash
+bash experiments/post_training/instructions233/serve.sh files-release-a snowball
+mod=experiments.post_training.instructions233.delivery
+uv run --no-sync python -m "$mod" snowball ih233-files-release-a scratch/233/files-release-a --mode collect
+uv run --no-sync python -m "$mod" revision ih233-memo-revision-a scratch/233/files-revision-a --mode collect
+```
