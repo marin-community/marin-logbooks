@@ -1174,3 +1174,32 @@ ten and 10.47% overall. Against base this was a gain of 2.56 percentage points
 [−0.27, 5.73] after one call and 7.72 [3.50, 12.13] overall. These prefix
 scores truncate recorded trajectories without rerunning the policy under a
 shorter budget. The primary comparison with direct RL follows student RL.
+
+### 2026-12-31 02:27 UTC — Search recall improved at equal rollout count
+
+The [step-350 evaluation and paired analysis](https://github.com/marin-community/marin-logbooks/commit/690542c9a9174c2a1f6707e1f497436aa452b78a)
+used `search_train --stage checkpoint --source <search-student-01>/step-350`
+and `paired_tasks.py --task search --questions <search-data-01> --reference <search-control-01>/eval --treatment <search-imitate-01>/eval <search-student-350>`.
+We verified the source adapter, 150 episodes and exact held-out IDs. The interval
+estimates below resample questions in pairs 5,000 times.
+
+| Calls allowed per question | Direct RL | PRL at step 350 | PRL minus direct, percentage points [95% interval] |
+| --- | ---: | ---: | ---: |
+| 1 | 9.94% | 6.91% | −3.03 [−7.02, 0.69] |
+| 5 | 17.08% | 21.61% | +4.53 [0.13, 9.12] |
+| 10 | 17.08% | 25.55% | +8.47 [4.05, 13.24] |
+| Full | 17.08% | 29.17% | +12.09 [7.18, 17.50] |
+
+Before follow-up RL, imitation trailed direct RL by 6.61 points [1.12, 12.50].
+At step 350, PRL searched on all 150 questions, retrieved 17.71 distinct
+documents per question and triggered no early-answer flags. Its gain came
+from later searches. It used 4,365 calls and 299,146 sampled tokens during
+evaluation. It reached a limit on 148 questions. A recall gain alone does
+not establish that it could answer the questions or stop reliably.
+
+Both policies used 16,000 training trajectories. PRL used 4,800 for the
+teacher and 11,200 for the student (343 nonzero student updates).
+These cost 12,737,741 and 19,223,420 sampled tokens respectively, or
+31,961,161 total versus 10,724,820 for direct RL. This comparison does
+not hold computation fixed. The full 500-step student and the training-only
+selector remain separate comparisons.
