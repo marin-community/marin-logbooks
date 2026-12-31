@@ -57,12 +57,8 @@ def request(case: screen.Trial | edits.Edit, variant: Variant) -> client.Task:
     return client.Task(f"{variant}/{case.task.id}", grouped.messages)
 
 
-@click.command()
-@click.argument("model", type=click.Choice(list(collect.MODELS)))
-@click.argument("endpoint")
-@click.argument("path", type=click.Path(path_type=Path))
-@click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
-def main(model: str, endpoint: str, path: Path, mode: str):
+def panels(model: str, endpoint: str, path: Path, mode: str) -> dict[Variant, reminder.Panel]:
+    """Read both conditions from one validated transcript without mixing their scores."""
     orders = [t for t in screen.panel(40) if t.prompt == screen.Prompt.DECIDE]
     files = [e for e in edits.panel(16) if e.prompt == screen.Prompt.DECIDE]
     selections = {
@@ -75,9 +71,20 @@ def main(model: str, endpoint: str, path: Path, mode: str):
     if mode == "collect":
         asyncio.run(collect.collect(tasks, binding, endpoint, path, 32))
     rows = rank.answers(tasks, path, binding, endpoint)
+    result = {}
     for v, selected in selections.items():
         answers = {t.task.id: rows[f"{v}/{t.task.id}"] for t in [*orders, *selected]}
-        panel = reminder.score(None, orders, selected, answers)
+        result[v] = reminder.score(None, orders, selected, answers)
+    return result
+
+
+@click.command()
+@click.argument("model", type=click.Choice(list(collect.MODELS)))
+@click.argument("endpoint")
+@click.argument("path", type=click.Path(path_type=Path))
+@click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
+def main(model: str, endpoint: str, path: Path, mode: str):
+    for v, panel in panels(model, endpoint, path, mode).items():
         wins = Counter(rule for (_, rule, _), won in panel.joint.items() if won)
         totals = Counter(name for name, _, _ in panel.joint)
         click.echo(json.dumps(dict(variant=v, pairs=totals, wins=wins, tokens=panel.generated)))

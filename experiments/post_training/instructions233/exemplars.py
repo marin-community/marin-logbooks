@@ -4,13 +4,14 @@
 """Test fixed examples of scope and attribution with the original turn boundaries."""
 
 import asyncio
+import json
 import random
 from enum import StrEnum
 from pathlib import Path
 
 import click
 
-from experiments.post_training.instructions233 import client, collect, edits, rank, reminder, screen
+from experiments.post_training.instructions233 import client, collect, edits, meaning, paired, rank, reminder, screen
 
 EXAMPLES = (
     "Resolve each requested change separately. Here are examples of how to read a conversation.\n"
@@ -65,7 +66,8 @@ def illustrate(task: client.Task, position: Position) -> client.Task:
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
 @click.option("--study", type=click.Choice(["placement", "scope"]), default="placement")
-def main(model: str, endpoint: str, path: Path, mode: str, study: str):
+@click.option("--baseline-meaning", type=(str, click.Path(path_type=Path, exists=True)))
+def main(model: str, endpoint: str, path: Path, mode: str, study: str, baseline_meaning: tuple[str, Path] | None):
     positions = [Position.SCOPE] if study == "scope" else [Position.FIRST, Position.LAST]
     orders = [t for t in screen.panel(40) if t.prompt == screen.Prompt.NATIVE]
     files = [e for e in edits.panel(16) if e.prompt == screen.Prompt.NATIVE]
@@ -76,9 +78,15 @@ def main(model: str, endpoint: str, path: Path, mode: str, study: str):
     if mode == "collect":
         asyncio.run(collect.collect(tasks, binding, endpoint, path, 48))
     rows = rank.answers(tasks, path, binding, endpoint)
+    reference = None
+    if baseline_meaning:
+        reference = meaning.panels("snowball", *baseline_meaning, "report")[meaning.Variant.CHECK]
     for pos in positions:
         answers = {t.id: rows[illustrate(t, pos).id] for t in originals}
-        reminder.report(pos, reminder.score(None, orders, files, answers))
+        panel = reminder.score(None, orders, files, answers)
+        reminder.report(pos, panel)
+        if reference:
+            click.echo(json.dumps(dict(position=pos, **paired.comparison(reference, panel))))
 
 
 if __name__ == "__main__":
