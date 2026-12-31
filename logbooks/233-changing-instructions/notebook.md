@@ -304,3 +304,25 @@ bash experiments/post_training/instructions233/serve.sh answer-a snowball --comp
 uv run --no-sync python -m experiments.post_training.instructions233.answer_only \
     snowball ih233-answer-a scratch/233/answer-a.jsonl scratch/233/answer-a-edits.jsonl --mode collect
 ```
+
+### 2026-12-31 02:10 UTC — Combine the release screens and reduce the reference allocation
+
+The compact direct-answer worker reached vLLM initialization twice. Both attempts ended
+in preemption before the collector received an answer. At 01:26 UTC the original release
+worker still awaited admission. Cancel that queued job and run both settings on one
+[replacement worker](https://github.com/marin-community/marin-logbooks/commit/b1c04c9e7fabc77bea8be9c921e4d9cafb9679c2).
+Iris accepted `/dlwh/ih233-pilot-b` with four H100s, eight CPU cores and up to 16 preemption
+retries. Run the thinking work orders and edits first, followed by the direct-answer comparison
+and the development guest. Preserve the first complete response to each request.
+
+At 02:09 UTC the original Qwen job had waited more than three hours without admission.
+Cancel it and use [a single two-device replica](https://github.com/marin-community/marin-logbooks/commit/bbb3a4bcc0051e643108487587052075e365c5a1)
+to keep the same tensor parallelism with fewer resources. Iris accepted
+`/dlwh/ih233-reference-b` at batch priority. The original jobs have zero recorded responses.
+The five active requests total at most 74 H100s, including queued workers.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/serve.sh" pilot-b snowball --compact
+bash "$d/serve.sh" reference-b qwen --compact
+```
