@@ -33,10 +33,11 @@ REPLY_LIMIT = 2048
 
 @click.command()
 @click.option("--smoke", is_flag=True)
+@click.option("--mix", type=click.Choice([m.value for m in rehearsal.Mix]), default="rehearsal")
 @rl_build_options
-def main(smoke: bool) -> ArtifactStep:
-    """Train on book and workshop edits, then export only the final policy."""
-    name = "checkpoints/ih233/rehearsal" + ("-smoke" if smoke else "")
+def main(smoke: bool, mix: str) -> ArtifactStep:
+    """Train on the selected edit mixture, then export only the final policy."""
+    name = f"checkpoints/ih233/{mix}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
     model_id, revision = collect.MODELS["snowball"].split("@")
     model = ArtifactHfModel(
@@ -61,7 +62,7 @@ def main(smoke: bool) -> ArtifactStep:
         retention=replace(preset.retention, resume_checkpoint_count=1),
         export="latest",
     )
-    data = apply("datasets/ih233/rehearsal", rehearsal.build_data, version=version, output=OUT)
+    data = apply(f"datasets/ih233/{mix}", rehearsal.build_data, version=version, output=OUT, mix=rehearsal.Mix(mix))
     reference = EVALUATIONS["eval_lite"]
     sampling = reference.profile.sampling_params.replace(max_generate_length=REPLY_LIMIT)
     primary = replace(

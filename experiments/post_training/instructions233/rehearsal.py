@@ -4,6 +4,7 @@
 """Generate exact-reward practice with decisions that depend on the system message."""
 
 import random
+from enum import StrEnum
 
 from finestore.rl.strata import TaskStrata
 from rigging.filesystem.storage_path import prefix_join
@@ -19,7 +20,7 @@ from taskcompendium.models import (
 )
 from zephyr.writers import write_parquet_file
 
-from experiments.post_training.instructions233 import client, workshop
+from experiments.post_training.instructions233 import client, revisions, workshop
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
 
 TRAIN_SEED = 23336
@@ -86,10 +87,24 @@ def task(example: workshop.Example) -> TaskSpec:
     )
 
 
-def build_data(output: str) -> None:
-    """Write training and a separate same-distribution learning probe in the native task format."""
-    for split, seed, pairs in (("train", TRAIN_SEED, TRAIN_PAIRS), ("validation", PROBE_SEED, PROBE_PAIRS)):
-        rows = practice(seed, pairs)
+class Mix(StrEnum):
+    REHEARSAL = "rehearsal"
+    REVISION = "revision"
+
+
+def training(mix: Mix) -> list[workshop.Example]:
+    """Replace half the matched pairs and leave the probes unchanged."""
+    if mix == Mix.REHEARSAL:
+        return practice(TRAIN_SEED, TRAIN_PAIRS)
+    rows = practice(TRAIN_SEED, TRAIN_PAIRS // 2)
+    rows.extend(revisions.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
+    random.Random(TRAIN_SEED).shuffle(rows)
+    return rows
+
+
+def build_data(output: str, mix: Mix) -> None:
+    """Write training and a common learning probe in the native task format."""
+    for split, rows in (("train", training(mix)), ("validation", practice(PROBE_SEED, PROBE_PAIRS))):
         strata = {e.task.id: TaskStrata(family=e.rule.value, source=e.task.id.partition("/")[0]) for e in rows}
         if len(strata) != len(rows):
             raise ValueError("Duplicate practice identifier")
