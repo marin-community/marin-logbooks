@@ -27,6 +27,7 @@ case "${2:?snowball, qwen, contrast or direct}" in
         served="$model@$rev"
         weights=(--vllm-arg="--revision=$rev")
         if [[ "$2" != snowball ]]; then
+            if [[ $dp == 4 ]]; then placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g); fi
             weights=(--tokenizer "$served")
             model="s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233/events-$2/2026.12.31.1/hf/step-23"
             served="ih233-events-$2@2026.12.31.1-step-23"
