@@ -40,6 +40,7 @@ class ActionMode(StrEnum):
     ON_UPDATE = "on-update"
     LINE = "line"
     HEADER = "header"
+    GROUP = "group"
     PLAN_WRITE = "plan-write"
 
 
@@ -90,8 +91,8 @@ def next_action(history: list[dict[str, str]]) -> str:
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
-    constrained = mode in (ActionMode.LINE, ActionMode.HEADER)
-    header = mode == ActionMode.HEADER
+    constrained = mode in (ActionMode.LINE, ActionMode.HEADER, ActionMode.GROUP)
+    requested = mode
     messages = list(history)
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
     if constrained or mode == ActionMode.ON_UPDATE:
@@ -105,11 +106,18 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
             guidance += ORDER_GUIDANCE
             if mode in (ActionMode.FILTERS, ActionMode.POLICY_LAST):
                 guidance += FILTER_GUIDANCE
-            if header:
+            if requested == ActionMode.HEADER:
                 guidance += (
                     " If the input has a header, exclude it from every calculation. "
                     "For example, use NR>1 in awk to skip a single input header. "
                     "Count all eligible rows when the input has no header."
+                )
+            elif requested == ActionMode.GROUP:
+                guidance += (
+                    " For example, to rename a header and sort book titles below it, use "
+                    "RUN (echo 'title'; sed '1d' books.txt | sort) > titles.txt. "
+                    "Adapt the operations, selection and layout to the actual request. "
+                    "Use the requested output header if any."
                 )
             thinking = mode == ActionMode.PLAN_WRITE
         parts = (guidance, policy) if writing and mode == ActionMode.POLICY_LAST else (policy, guidance)

@@ -145,6 +145,12 @@ def test_policy_moves_after_completion_only_when_the_agent_reported_it():
         history, live.ActionMode.POLICY_LAST
     )
 
+    example = live.action_request(history, live.ActionMode.GROUP)
+    assert "books.txt" in example["messages"][-1]["content"]
+    assert example["messages"][:-1] == history
+    assert live.action_request(history[:-2], live.ActionMode.GROUP) == live.action_request(
+        history[:-2], live.ActionMode.LINE
+    )
     with_header = live.action_request(history, live.ActionMode.HEADER)
     assert "NR>1" in with_header["messages"][-1]["content"]
     assert live.action_request(history[:-2], live.ActionMode.HEADER) == live.action_request(
