@@ -27,7 +27,7 @@ def snapshot(root, phase, previous, *, runs=None, target=None):
     fs.invalidate_cache()
     for path in (runs / "*/*/*/status.json").glob():
         key = str(path)
-        if key in previous:
+        if key in previous and previous[key][0] != "held":
             continue
         try:
             status = json.loads(path.read_text())
@@ -38,6 +38,8 @@ def snapshot(root, phase, previous, *, runs=None, target=None):
         if terminal in TERMINAL:
             band = (status.get("difficulty") or {}).get("band", "UNMEASURED")
             previous[key] = terminal, band
+        else:
+            previous.pop(key, None)
     outcomes = Counter(outcome for outcome, _ in previous.values())
     bins = Counter(band for _, band in previous.values())
     accepted = Counter(band for outcome, band in previous.values() if outcome == "accepted")
