@@ -39,14 +39,14 @@ def remind(task: client.Task, strategy: Strategy) -> client.Task:
 
 @dataclass(frozen=True)
 class Panel:
-    joint: dict[tuple[str, screen.Skill | edits.Rule, int], bool]
+    joint: dict[tuple[str, StrEnum, int], bool]
     context: int
     generated: int
 
 
 def score(strategy: Strategy | None, orders: list[screen.Trial], files: list[edits.Edit], rows: dict) -> Panel:
     """Score pairs on the Decide subset with optional system reminders."""
-    pairs: dict[tuple[str, screen.Skill | edits.Rule, int], list[bool]] = defaultdict(list)
+    pairs: dict[tuple[str, StrEnum, int], list[bool]] = defaultdict(list)
     generated = context = 0
     for case in [*orders, *files]:
         row = rows[f"{strategy}/{case.task.id}" if strategy else case.task.id]
