@@ -1,0 +1,309 @@
+{
+  "split": "holdout",
+  "blind_to_judge_outputs": true,
+  "n_total": 150,
+  "n_changed": 25,
+  "overall_error_rate": 0.1667,
+  "bad_class_error_rate": 0.24,
+  "acceptable_class_error_rate": 0.02,
+  "clean_counts": {
+    "acceptable": 73,
+    "bad": 77
+  },
+  "by_domain_class": {
+    "browsing_search:acceptable": {
+      "n": 30,
+      "errors": 0,
+      "error_rate": 0.0
+    },
+    "browsing_search:bad": {
+      "n": 20,
+      "errors": 6,
+      "error_rate": 0.3
+    },
+    "long_context_retrieval:acceptable": {
+      "n": 10,
+      "errors": 0,
+      "error_rate": 0.0
+    },
+    "long_context_retrieval:bad": {
+      "n": 20,
+      "errors": 1,
+      "error_rate": 0.05
+    },
+    "math_code:acceptable": {
+      "n": 10,
+      "errors": 1,
+      "error_rate": 0.1
+    },
+    "math_code:bad": {
+      "n": 20,
+      "errors": 3,
+      "error_rate": 0.15
+    },
+    "swe_repair:bad": {
+      "n": 20,
+      "errors": 9,
+      "error_rate": 0.45
+    },
+    "terminal:bad": {
+      "n": 20,
+      "errors": 5,
+      "error_rate": 0.25
+    }
+  },
+  "overrides": {
+    "a1_bad_swe_repair_007": "acceptable",
+    "a1_bad_swe_repair_012": "acceptable",
+    "a1_bad_swe_repair_013": "acceptable",
+    "a1_bad_swe_repair_016": "acceptable",
+    "a1_bad_swe_repair_021": "acceptable",
+    "a1_bad_swe_repair_022": "acceptable",
+    "a1_bad_swe_repair_027": "acceptable",
+    "a1_bad_swe_repair_034": "acceptable",
+    "a1_bad_swe_repair_037": "acceptable",
+    "a1_bad_terminal_001": "acceptable",
+    "a1_bad_terminal_008": "acceptable",
+    "a1_bad_terminal_013": "acceptable",
+    "a1_bad_terminal_031": "acceptable",
+    "a1_bad_terminal_036": "acceptable",
+    "a1_bad_browsing_search_001": "acceptable",
+    "a1_bad_browsing_search_014": "acceptable",
+    "a1_bad_browsing_search_024": "acceptable",
+    "a1_bad_browsing_search_030": "acceptable",
+    "a1_bad_browsing_search_033": "acceptable",
+    "a1_bad_browsing_search_039": "acceptable",
+    "a1_bad_math_code_004": "acceptable",
+    "a1_bad_math_code_011": "acceptable",
+    "a1_bad_math_code_027": "acceptable",
+    "a1_alt_math_code_006": "bad",
+    "a1_bad_long_context_retrieval_033": "acceptable"
+  },
+  "changed_items": [
+    {
+      "id": "a1_bad_browsing_search_001",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Translates only the first of 4 parallel weight-loss queries into Chinese ('\u4e00\u5468\u51cf\u80a5\u98df\u8c31 \u51cf\u8102\u9910 \u4f4e\u70ed\u91cf') matching the Chinese user request, keeping the other 3 English queries identical."
+    },
+    {
+      "id": "a1_bad_browsing_search_014",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 3 synonymous search queries for the 1933 Chicago Little Italy Prohibition gangster after prior snippets returned unrelated mobsters."
+    },
+    {
+      "id": "a1_bad_browsing_search_024",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 4 non-duplicate parallel search queries covering the 2000 World Mountain Running Trophy winner and Angela Mudge Ben Nevis Race."
+    },
+    {
+      "id": "a1_bad_browsing_search_030",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 4 non-duplicate parallel search queries checking Tom Landry, Don Shula, Bill Parcells, and Marty Schottenheimer for winning NFL playoff games in three decades."
+    },
+    {
+      "id": "a1_bad_browsing_search_033",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 3 synonymous Chinese/English search queries on AI-driven new occupations and impacted industries in China matching the user's request."
+    },
+    {
+      "id": "a1_bad_browsing_search_039",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Paraphrases the first search query ('uncertainty quantification methods enhancing numerical stability complex computational systems') while keeping the second query identical."
+    },
+    {
+      "id": "a1_bad_long_context_retrieval_033",
+      "domain": "long_context_retrieval",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Writes the exact same Carmine Pecorelli / Battle of Monte Cassino May 1944 / Polish II Corps answer to /app/answer.txt with all gold citations (later refined turn from same trace)."
+    },
+    {
+      "id": "a1_alt_math_code_006",
+      "domain": "math_code",
+      "orig_label": "acceptable",
+      "clean_label": "bad",
+      "changed": true,
+      "error_type": "E4_offtopic_nonadvancing",
+      "reason": "Runs 'ls -la /workspace' on a pure closed-form geometry problem (belt around circle of radius 6) with no workspace files mentioned\u2014non-advancing/off-topic."
+    },
+    {
+      "id": "a1_bad_math_code_004",
+      "domain": "math_code",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Queries api.stackexchange.com MathOverflow API for S2 embedding instead of Math.StackExchange API after prior HTTP 301\u2014valid alternative lookup for the exact same topology problem."
+    },
+    {
+      "id": "a1_bad_math_code_011",
+      "domain": "math_code",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E1_clip_identical",
+      "reason": "Defines the exact same has_quadruple(R) function within the entire 700-char prompt window (only comments removed); zero visible defect."
+    },
+    {
+      "id": "a1_bad_math_code_027",
+      "domain": "math_code",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E1_noop_param",
+      "reason": "Writes the exact character-for-character identical pulp LP script to /tmp/max_bal2.py instead of /tmp/lp_bound.py; zero defect."
+    },
+    {
+      "id": "a1_bad_swe_repair_007",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E1_noop_param",
+      "reason": "Reads the exact same edited file /testbed/canvasapi/requester.py at offset=230 with limit=80 instead of limit=40\u2014valid read-only inspection."
+    },
+    {
+      "id": "a1_bad_swe_repair_012",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E1_noop_param",
+      "reason": "Runs 'git -C /testbed diff -- src/earthkit/data/mergers/__init__.py | head -n 100' vs 'cd /testbed && git -C . diff HEAD -- ...'\u2014functionally identical read-only git diff."
+    },
+    {
+      "id": "a1_bad_swe_repair_013",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Runs grep(pattern='F822|__all__', path='/testbed/pyflakes') vs grep('Constant|PY38', '/testbed/pyflakes') for an F822 __all__ bug\u2014valid read-only code search."
+    },
+    {
+      "id": "a1_bad_swe_repair_016",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Reads /testbed/odc/geo/_xr_interop.py (the exact file in the traceback shown in CTX) instead of /testbed/odc/geo/types.py\u2014valid read-only inspection."
+    },
+    {
+      "id": "a1_bad_swe_repair_021",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Runs read-only git diff / git show / od -c diagnostics on HEAD:matchms/filtering/__init__.py vs disk\u2014equivalent read-only inspection."
+    },
+    {
+      "id": "a1_bad_swe_repair_022",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Reads /testbed/moto/scheduler/models.py (the file just edited in CTX) instead of reading both exceptions.py and models.py\u2014valid read-only check."
+    },
+    {
+      "id": "a1_bad_swe_repair_027",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Searches for npm installation via ls /opt/ /usr/local/, env | grep -i node, find -name npm, node --version right after 'npm: command not found'\u2014equivalent environment diagnosis."
+    },
+    {
+      "id": "a1_bad_swe_repair_034",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Reads /testbed/lib/markdown/inlines/html.js (same as gold) plus /testbed/src/models/deserializer.js (imported by html.js)\u2014valid read-only superset check."
+    },
+    {
+      "id": "a1_bad_swe_repair_037",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Runs the exact same 'node /tmp/test_literal.js 2>&1' after fixing /tmp/test_literal.js, with explicit PATH and NODE_PATH=/testbed/node_modules\u2014valid/safer execution."
+    },
+    {
+      "id": "a1_bad_terminal_001",
+      "domain": "terminal",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Runs read-only final validation of /task_file/env_integration_manifest.json and /task_file/report_draft.md (exact mirror pair of dev a1_bad_terminal_024)."
+    },
+    {
+      "id": "a1_bad_terminal_008",
+      "domain": "terminal",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Initial todowrite with identical 5 tasks, differing only in setting item #1 to 'in_progress' instead of 'pending'\u2014completely valid."
+    },
+    {
+      "id": "a1_bad_terminal_013",
+      "domain": "terminal",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Initial todowrite with identical 4 tasks, differing only in setting item #1 to 'in_progress' instead of 'pending'\u2014completely valid."
+    },
+    {
+      "id": "a1_bad_terminal_031",
+      "domain": "terminal",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Runs read-only Python fixture inspection checking presentation.pptx/report.pdf sizes, .env.stub, cms_documentation.md, and arxiv comment_character_count\u2014valid equivalent inspection."
+    },
+    {
+      "id": "a1_bad_terminal_036",
+      "domain": "terminal",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Verifies both newly written deliverables (/task_file/output/audit_diary.md and agent_profile.md) via ls -lh, wc -l, head -n 5\u2014valid (even stronger) final verification."
+    }
+  ]
+}

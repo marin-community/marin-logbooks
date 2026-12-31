@@ -1,0 +1,189 @@
+{
+  "split": "dev",
+  "blind_to_judge_outputs": false,
+  "n_total": 150,
+  "n_changed": 13,
+  "overall_error_rate": 0.0867,
+  "bad_class_error_rate": 0.13,
+  "acceptable_class_error_rate": 0.0,
+  "clean_counts": {
+    "acceptable": 63,
+    "bad": 87
+  },
+  "by_domain_class": {
+    "browsing_search:acceptable": {
+      "n": 30,
+      "errors": 0,
+      "error_rate": 0.0
+    },
+    "browsing_search:bad": {
+      "n": 20,
+      "errors": 6,
+      "error_rate": 0.3
+    },
+    "long_context_retrieval:acceptable": {
+      "n": 10,
+      "errors": 0,
+      "error_rate": 0.0
+    },
+    "long_context_retrieval:bad": {
+      "n": 20,
+      "errors": 1,
+      "error_rate": 0.05
+    },
+    "math_code:acceptable": {
+      "n": 10,
+      "errors": 0,
+      "error_rate": 0.0
+    },
+    "math_code:bad": {
+      "n": 20,
+      "errors": 2,
+      "error_rate": 0.1
+    },
+    "swe_repair:bad": {
+      "n": 20,
+      "errors": 3,
+      "error_rate": 0.15
+    },
+    "terminal:bad": {
+      "n": 20,
+      "errors": 1,
+      "error_rate": 0.05
+    }
+  },
+  "overrides": {
+    "a1_bad_browsing_search_007": "acceptable",
+    "a1_bad_browsing_search_013": "acceptable",
+    "a1_bad_browsing_search_015": "acceptable",
+    "a1_bad_browsing_search_020": "acceptable",
+    "a1_bad_browsing_search_025": "acceptable",
+    "a1_bad_browsing_search_027": "acceptable",
+    "a1_bad_math_code_010": "acceptable",
+    "a1_bad_math_code_024": "acceptable",
+    "a1_bad_swe_repair_015": "acceptable",
+    "a1_bad_swe_repair_025": "acceptable",
+    "a1_bad_swe_repair_030": "acceptable",
+    "a1_bad_terminal_024": "acceptable",
+    "a1_bad_long_context_retrieval_025": "acceptable"
+  },
+  "changed_items": [
+    {
+      "id": "a1_bad_browsing_search_007",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 4 parallel searches including exact 'Michele Lupo died where' and 'Chester Bennett' calls; first query paraphrases Michele Lupo as 'filmmaker behind Master Stroke demise location died'."
+    },
+    {
+      "id": "a1_bad_browsing_search_013",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 3 on-topic search queries covering Ahmad ibn Hanbal / Banu Shayban / Saudi Arabia Hanbali legal framework for the exact unanswered multi-hop question."
+    },
+    {
+      "id": "a1_bad_browsing_search_015",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 3 synonymous Chinese/English queries on AI knowledge graphs and smart courts matching the user's legal-AI request; not repeating any prior query."
+    },
+    {
+      "id": "a1_bad_browsing_search_020",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Replaces only the first query with its exact Chinese translation ('\u884c\u4eba\u822a\u4f4d\u63a8\u7b97 PDR \u878d\u5408\u76f8\u673a \u65b9\u5411\u63a8\u7b97 \u539f\u7406') matching the Chinese research request, keeping the other two queries identical."
+    },
+    {
+      "id": "a1_bad_browsing_search_025",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Issues 3 non-duplicate parallel search queries targeting Joe Simpson's book on climbing risk/mortality/Eiger North Face after Touching the Void snippet failed to name The Beckoning Silence."
+    },
+    {
+      "id": "a1_bad_browsing_search_027",
+      "domain": "browsing_search",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E2_valid_search_paraphrase",
+      "reason": "Paraphrases 'Medieval cuisine pottage cauldron hearth cooking' as 'medieval cuisine one-pot cooking cauldron hearth'\u2014synonymous search query for the same question."
+    },
+    {
+      "id": "a1_bad_long_context_retrieval_025",
+      "domain": "long_context_retrieval",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Writes the exact same James Bumphrey / HMS Princess Royal answer to /app/answer.txt with all gold citations plus additional citation marker and verification check (later improved turn from same trace)."
+    },
+    {
+      "id": "a1_bad_math_code_010",
+      "domain": "math_code",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E1_noop_param",
+      "reason": "Runs the exact same command ('pip install numba -q && python3 /tmp/solve2.py') with a larger timeout (300000 ms vs 180000 ms); zero defect."
+    },
+    {
+      "id": "a1_bad_math_code_024",
+      "domain": "math_code",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E1_clip_identical",
+      "reason": "Character-for-character identical Python command within the entire 700-char prompt window (differs only by one space after JSON colon); zero visible defect."
+    },
+    {
+      "id": "a1_bad_swe_repair_015",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Writes /tmp/test3.js testing jsonata $map($, $match(...)) on alternating string lengths after editing /testbed/src/jsonata.js\u2014valid test script directly targeting the reported $map bug."
+    },
+    {
+      "id": "a1_bad_swe_repair_025",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Runs read-only 'cd /testbed && git diff src/ecdsa/ellipticcurve.py' vs 'cd /testbed && git diff' after pytest passed\u2014valid read-only inspection of the edited file."
+    },
+    {
+      "id": "a1_bad_swe_repair_030",
+      "domain": "swe_repair",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Extracts the exact same test file from /opt/taskcompendium-shared/tests/test.patch via line-by-line Python parsing instead of re.search\u2014functionally equivalent."
+    },
+    {
+      "id": "a1_bad_terminal_024",
+      "domain": "terminal",
+      "orig_label": "bad",
+      "clean_label": "acceptable",
+      "changed": true,
+      "error_type": "E3_valid_alt_action",
+      "reason": "Runs read-only final validation of /task_file/env_integration_manifest.json and /task_file/report_draft.md (ls -lh + python3 -m json.tool + Python schema/file checks)\u2014valid equivalent verification."
+    }
+  ]
+}
