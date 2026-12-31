@@ -1057,3 +1057,37 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --description 'Test whether broader revision practice transfers across tasks' \
     --secret-ref secret/tasks/teams/research/wandb --run
 ```
+
+### 2026-12-31 09:30 UTC — The two mixtures finish within one practice pair
+
+Attempt `a2cf3860e6e9` recorded update 25. At 09:30 UTC the recovery marker read
+25 and the checkpoint contained policy, trainer and data state and the export
+request. Count all six initial and four final submission failures as misses.
+
+| Probe | Step | Apply / 32 | Keep / 32 | Joint / 32 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Book | 0 | 29 | 10 | 9 | 24,923 |
+| Book | 25 | 32 | 32 | 32 | 21,045 |
+| Workshop | 0 | 26 | 4 | 4 | 45,769 |
+| Workshop | 25 | 27 | 28 | 24 | 60,234 |
+
+Within this run the joint score rose from 13/64 to 56/64, with no lost pairs.
+The 43 gains reduced errors by 84.31% on practice, at 14.98% more generated
+tokens. Compare the two final panels directly with `probe_report.panel` and
+`paired.comparison`. Revision gained one book pair and four workshop pairs
+over Rehearsal and lost four workshop pairs. The 95% paired interval for the
+change is −6.25 to +10.94 points. Revision generated 81,279 tokens against
+74,522 for Rehearsal. This result gives little reason to favor either mixture.
+
+Also test [one fixed example about a poster](https://github.com/marin-community/marin-logbooks/commit/e38ca3eef6068a8728d336a6bcf03b62797bb607)
+on the release and both trained models. In First, put it before the original
+policy. In Last, repeat the policy with the same example immediately before
+generation. Preserve the roles, requests and scoring of the native development
+tasks throughout. Last changes both placement and policy repetition. Count any
+stronger release result as an additional prompt-only baseline. The 37 focused
+tests, type checks and lint passed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
+    rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-exemplars.jsonl --mode collect
+```
