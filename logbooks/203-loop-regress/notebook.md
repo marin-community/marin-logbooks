@@ -793,3 +793,22 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
 
 
 
+
+### 2026-12-31 - Milestone 34: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) SEALED at `23/23 >= 90%` (`USER-1250-seal`, 20/23 Fully Sealed + 3 Agent Families Provisional) & 4-Stage Ladder Decomposition
+
+- **Binding seal (`USER-1250-seal`, `2026-12-31 12:50 EST`):** Sealed `posgate128` at Pass 36 (`23/23` families above `>=90%` validity; `0` new evals launched).
+  - **Provisional counts (3 agent families):** `tb2` `242/267` (`264` attempted, `90.6%` scored, `40.91%`), `ot-tblite` `284/300` (`94.7%` scored, `64.61%`), `swebench-science` `116/118` (`98.3%` scored, `18.97%`).
+  - **Fully sealed (`20/23`):** All `17/17` `chat-17` families (`50.73%`) + `ds-1000` (`200/200`, `69.50%`), `swebench-multilingual` (`100/100`, `56.00%`), `swebench-pro-hard` (`51/51`, `52.94%`); 20-sealed-family mean = **`52.04%`** (3-provisional-family mean = `41.50%`).
+- **Zero-GPU `BATCH` audit jobs (`succeeded`):**
+  - `loopregress-posgate128-pass36` (`cw-us-east-08a`, `2m15s`, `--include-in-progress`): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass36.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass36.json)), merged into `evidence/posgate128_pass36.json`.
+  - `loopregress-ladder-steps-02a-v2` (`cw-us-east-02a`, `1m44s`, read-only item-paired audit of existing `02a` evals): `s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/ladder_steps_paired_02a.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fladder_steps_paired_02a.json)), saved locally as `evidence/ladder_steps_paired_02a.json`.
+- **4-Stage Ladder Decomposition (23-fam | `chat-17` | `agent-6`):**
+  1. **Stage 1 — `SFT1 (step 400407)` [BF16 original]:** `37.35%` | `40.24%` | `29.16%`
+  2. **Stage 2 — `SFT2 (step 404731, unpatched)` [BF16 original] (Step 1 training only, matched):** `42.44%` | `44.03%` | `37.94%` — **`+5.29 pp` paired** (`2,080W/1,609L`, `p < 1e-6`, `n = 17,192`, `9` sig W / `2` sig L; `chat-17 +4.03 pp`, `agent-6 +8.86 pp`).
+  3. **Stage 3 — `SFT2 (unpatched) @ 7,200 s + MXFP8` (Step 2 protocol package only: 7,200 s tool clock + MXFP8 + DSpark k=4 + sticky):** `44.46%` | `44.31%` | `44.88%` — **`+1.75 pp` paired** (`1,562W/1,438L`, `p = 0.025`, `n = 17,155`, `3` sig W / `0` sig L; **`chat-17 +0.09 pp` `0` sig W / `0` sig L** vs. **`agent-6 +6.45 pp` `3` sig W / `0` sig L**, led by `ot-tblite +17.57 pp` and `tb2 +11.67 pp`).
+  4. **Stage 4 — `posgate128 @ 7,200 s + MXFP8` (Step 3 inference-time loop fix: baked brake-head boost + position-gated runtime hook, no retraining; partial sandbox mismatch `60 s -> 300 s` on `agent-6`):** **`50.67%`** | **`50.73%`** | **`50.49%`** — **`+6.12 pp` paired** (`2,597W/1,033L`, `p < 1e-6`, `n = 17,635`, **`13` sig W / `0` sig L**; `chat-17 +6.40 pp` `11` sig W / `0` sig L, `agent-6 +5.34 pp` `2` sig W / `0` sig L); **`0` `#110` merged-boundary artifacts**.
+- **Standalone Sidecars:**
+  - **`RL200` (BF16 original):** `45.54%` (`chat-17 48.79%`, `agent-6 36.33%`) — `+8.14 pp` paired vs. `SFT1`, `+2.89 pp` paired vs. `SFT2 BF16`.
+  - **Earlier static 6-head loop fix (`Arm D`, `7,200 s + MXFP8 + DSpark + sticky`):** `49.01%` (`chat-17 49.22%`, `agent-6 48.42%`) — `+4.31 pp` paired over Stage 3; `posgate128` adds **`+1.69 pp` paired** (`1,868W/1,464L`, `p < 1e-6`, `3` sig W / `1` sig L) over it.
+- **Estimated placement among 21 indexed December-policy models:** would place **11th** on 23-family mean (`50.67%`, 3 provisional) and **10th** on clock-invariant `chat-17` (`50.73%`, all 17 sealed, `+0.69 pp` ahead of `k2-horizon-375b-a23b`).
+- **Marina Stage Ladder report generator:** `scripts/build_posgate_marina_app.py` (iterated with Claude cold reader Rounds 1–3 prior to public release).

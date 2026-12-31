@@ -1,0 +1,2926 @@
+{
+  "elapsed_sec": 49.24,
+  "families": {
+    "gpqa-diamond": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 594,
+          "n_attempted": 594
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 594
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 594
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 594,
+          "n_attempted": 594
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 594,
+        "n_clusters": 198,
+        "paired_boot": {
+          "base": 0.72727,
+          "edit": 0.72727,
+          "delta": 0.0,
+          "ci_lo": -0.0303,
+          "ci_hi": 0.0303
+        },
+        "paired_flips": {
+          "both_pass": 387,
+          "both_fail": 117,
+          "wins": 45,
+          "losses": 45,
+          "net": 0,
+          "mcnemar_p": 1.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 594,
+        "n_clusters": 198,
+        "paired_boot": {
+          "base": 0.72727,
+          "edit": 0.74747,
+          "delta": 0.0202,
+          "ci_lo": -0.01014,
+          "ci_hi": 0.05051
+        },
+        "paired_flips": {
+          "both_pass": 390,
+          "both_fail": 108,
+          "wins": 54,
+          "losses": 42,
+          "net": 12,
+          "mcnemar_p": 0.26147
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 594,
+        "n_clusters": 198,
+        "paired_boot": {
+          "base": 0.74747,
+          "edit": 0.79125,
+          "delta": 0.04377,
+          "ci_lo": 0.01515,
+          "ci_hi": 0.07407
+        },
+        "paired_flips": {
+          "both_pass": 417,
+          "both_fail": 97,
+          "wins": 53,
+          "losses": 27,
+          "net": 26,
+          "mcnemar_p": 0.00487
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 594,
+        "n_clusters": 198,
+        "paired_boot": {
+          "base": 0.72727,
+          "edit": 0.83838,
+          "delta": 0.11111,
+          "ci_lo": 0.07239,
+          "ci_hi": 0.15152
+        },
+        "paired_flips": {
+          "both_pass": 411,
+          "both_fail": 75,
+          "wins": 87,
+          "losses": 21,
+          "net": 66,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 594,
+        "n_clusters": 198,
+        "paired_boot": {
+          "base": 0.72727,
+          "edit": 0.83838,
+          "delta": 0.11111,
+          "ci_lo": 0.06902,
+          "ci_hi": 0.1532
+        },
+        "paired_flips": {
+          "both_pass": 407,
+          "both_fail": 71,
+          "wins": 91,
+          "losses": 25,
+          "net": 66,
+          "mcnemar_p": 0.0
+        }
+      }
+    },
+    "arc-agi-2": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 334,
+          "n_attempted": 334
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 334
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 334
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 334,
+          "n_attempted": 334
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 334,
+        "n_clusters": 167,
+        "paired_boot": {
+          "base": 0.02639,
+          "edit": 0.03403,
+          "delta": 0.00764,
+          "ci_lo": -0.00978,
+          "ci_hi": 0.02657
+        },
+        "paired_flips": {
+          "both_pass": 3,
+          "both_fail": 318,
+          "wins": 8,
+          "losses": 5,
+          "net": 3,
+          "mcnemar_p": 0.58105
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 334,
+        "n_clusters": 167,
+        "paired_boot": {
+          "base": 0.03403,
+          "edit": 0.02778,
+          "delta": -0.00625,
+          "ci_lo": -0.02751,
+          "ci_hi": 0.01727
+        },
+        "paired_flips": {
+          "both_pass": 5,
+          "both_fail": 320,
+          "wins": 3,
+          "losses": 6,
+          "net": -3,
+          "mcnemar_p": 0.50781
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 334,
+        "n_clusters": 167,
+        "paired_boot": {
+          "base": 0.02778,
+          "edit": 0.03264,
+          "delta": 0.00486,
+          "ci_lo": -0.00875,
+          "ci_hi": 0.01891
+        },
+        "paired_flips": {
+          "both_pass": 5,
+          "both_fail": 321,
+          "wins": 5,
+          "losses": 3,
+          "net": 2,
+          "mcnemar_p": 0.72656
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 334,
+        "n_clusters": 167,
+        "paired_boot": {
+          "base": 0.02639,
+          "edit": 0.08056,
+          "delta": 0.05417,
+          "ci_lo": 0.02562,
+          "ci_hi": 0.0882
+        },
+        "paired_flips": {
+          "both_pass": 6,
+          "both_fail": 305,
+          "wins": 21,
+          "losses": 2,
+          "net": 19,
+          "mcnemar_p": 7e-05
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 334,
+        "n_clusters": 167,
+        "paired_boot": {
+          "base": 0.03403,
+          "edit": 0.08056,
+          "delta": 0.04653,
+          "ci_lo": 0.02165,
+          "ci_hi": 0.07574
+        },
+        "paired_flips": {
+          "both_pass": 10,
+          "both_fail": 306,
+          "wins": 17,
+          "losses": 1,
+          "net": 16,
+          "mcnemar_p": 0.00014
+        }
+      }
+    },
+    "simpleqa-verified": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1000,
+          "n_attempted": 1000
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1000
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 1000
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1000,
+          "n_attempted": 1000
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.216,
+          "edit": 0.166,
+          "delta": -0.05,
+          "ci_lo": -0.076,
+          "ci_hi": -0.025
+        },
+        "paired_flips": {
+          "both_pass": 107,
+          "both_fail": 725,
+          "wins": 59,
+          "losses": 109,
+          "net": -50,
+          "mcnemar_p": 0.00014
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.166,
+          "edit": 0.179,
+          "delta": 0.013,
+          "ci_lo": -0.009,
+          "ci_hi": 0.035
+        },
+        "paired_flips": {
+          "both_pass": 110,
+          "both_fail": 765,
+          "wins": 69,
+          "losses": 56,
+          "net": 13,
+          "mcnemar_p": 0.28309
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.179,
+          "edit": 0.189,
+          "delta": 0.01,
+          "ci_lo": -0.012,
+          "ci_hi": 0.031
+        },
+        "paired_flips": {
+          "both_pass": 126,
+          "both_fail": 758,
+          "wins": 63,
+          "losses": 53,
+          "net": 10,
+          "mcnemar_p": 0.40347
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.216,
+          "edit": 0.22,
+          "delta": 0.004,
+          "ci_lo": -0.02,
+          "ci_hi": 0.028
+        },
+        "paired_flips": {
+          "both_pass": 143,
+          "both_fail": 707,
+          "wins": 77,
+          "losses": 73,
+          "net": 4,
+          "mcnemar_p": 0.8066
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 1000,
+        "n_clusters": 1000,
+        "paired_boot": {
+          "base": 0.166,
+          "edit": 0.22,
+          "delta": 0.054,
+          "ci_lo": 0.029,
+          "ci_hi": 0.079
+        },
+        "paired_flips": {
+          "both_pass": 115,
+          "both_fail": 729,
+          "wins": 105,
+          "losses": 51,
+          "net": 54,
+          "mcnemar_p": 2e-05
+        }
+      }
+    },
+    "facts-grounding-v2": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 856,
+          "n_attempted": 856
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 856
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 856
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 856,
+          "n_attempted": 856
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.35164,
+          "edit": 0.39136,
+          "delta": 0.03972,
+          "ci_lo": 0.00467,
+          "ci_hi": 0.07593
+        },
+        "paired_flips": {
+          "both_pass": 196,
+          "both_fail": 416,
+          "wins": 139,
+          "losses": 105,
+          "net": 34,
+          "mcnemar_p": 0.03442
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.39136,
+          "edit": 0.39019,
+          "delta": -0.00117,
+          "ci_lo": -0.03621,
+          "ci_hi": 0.03271
+        },
+        "paired_flips": {
+          "both_pass": 222,
+          "both_fail": 409,
+          "wins": 112,
+          "losses": 113,
+          "net": -1,
+          "mcnemar_p": 1.0
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.39019,
+          "edit": 0.40187,
+          "delta": 0.01168,
+          "ci_lo": -0.02336,
+          "ci_hi": 0.04673
+        },
+        "paired_flips": {
+          "both_pass": 221,
+          "both_fail": 399,
+          "wins": 123,
+          "losses": 113,
+          "net": 10,
+          "mcnemar_p": 0.55807
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.35164,
+          "edit": 0.24182,
+          "delta": -0.10981,
+          "ci_lo": -0.14369,
+          "ci_hi": -0.07593
+        },
+        "paired_flips": {
+          "both_pass": 143,
+          "both_fail": 491,
+          "wins": 64,
+          "losses": 158,
+          "net": -94,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 856,
+        "n_clusters": 856,
+        "paired_boot": {
+          "base": 0.39136,
+          "edit": 0.24182,
+          "delta": -0.14953,
+          "ci_lo": -0.18107,
+          "ci_hi": -0.11916
+        },
+        "paired_flips": {
+          "both_pass": 163,
+          "both_fail": 477,
+          "wins": 44,
+          "losses": 172,
+          "net": -128,
+          "mcnemar_p": 0.0
+        }
+      }
+    },
+    "imo-answerbench": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1596,
+          "n_attempted": 1596
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1596
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 1596
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1596,
+          "n_attempted": 1596
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 1596,
+        "n_clusters": 399,
+        "paired_boot": {
+          "base": 0.55013,
+          "edit": 0.68296,
+          "delta": 0.13283,
+          "ci_lo": 0.10274,
+          "ci_hi": 0.16291
+        },
+        "paired_flips": {
+          "both_pass": 750,
+          "both_fail": 378,
+          "wins": 340,
+          "losses": 128,
+          "net": 212,
+          "mcnemar_p": 0.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 1596,
+        "n_clusters": 399,
+        "paired_boot": {
+          "base": 0.68296,
+          "edit": 0.66416,
+          "delta": -0.0188,
+          "ci_lo": -0.04073,
+          "ci_hi": 0.00313
+        },
+        "paired_flips": {
+          "both_pass": 899,
+          "both_fail": 345,
+          "wins": 161,
+          "losses": 191,
+          "net": -30,
+          "mcnemar_p": 0.12205
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 1596,
+        "n_clusters": 399,
+        "paired_boot": {
+          "base": 0.66416,
+          "edit": 0.7594,
+          "delta": 0.09524,
+          "ci_lo": 0.07268,
+          "ci_hi": 0.11779
+        },
+        "paired_flips": {
+          "both_pass": 956,
+          "both_fail": 280,
+          "wins": 256,
+          "losses": 104,
+          "net": 152,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 1596,
+        "n_clusters": 399,
+        "paired_boot": {
+          "base": 0.55013,
+          "edit": 0.81955,
+          "delta": 0.26942,
+          "ci_lo": 0.23496,
+          "ci_hi": 0.30388
+        },
+        "paired_flips": {
+          "both_pass": 821,
+          "both_fail": 231,
+          "wins": 487,
+          "losses": 57,
+          "net": 430,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 1596,
+        "n_clusters": 399,
+        "paired_boot": {
+          "base": 0.68296,
+          "edit": 0.81955,
+          "delta": 0.13659,
+          "ci_lo": 0.10589,
+          "ci_hi": 0.16729
+        },
+        "paired_flips": {
+          "both_pass": 995,
+          "both_fail": 193,
+          "wins": 313,
+          "losses": 95,
+          "net": 218,
+          "mcnemar_p": 0.0
+        }
+      }
+    },
+    "imo-proofbench": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 240,
+          "n_attempted": 240
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 240
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 240
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 240,
+          "n_attempted": 240
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 240,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.31012,
+          "edit": 0.48155,
+          "delta": 0.17143,
+          "ci_lo": 0.11012,
+          "ci_hi": 0.2381
+        },
+        "paired_flips": {
+          "both_pass": 69,
+          "both_fail": 119,
+          "wins": 47,
+          "losses": 5,
+          "net": 42,
+          "mcnemar_p": 0.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 240,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.48155,
+          "edit": 0.47917,
+          "delta": -0.00238,
+          "ci_lo": -0.06786,
+          "ci_hi": 0.06131
+        },
+        "paired_flips": {
+          "both_pass": 91,
+          "both_fail": 101,
+          "wins": 23,
+          "losses": 25,
+          "net": -2,
+          "mcnemar_p": 0.88543
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 240,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.47917,
+          "edit": 0.49286,
+          "delta": 0.01369,
+          "ci_lo": -0.03571,
+          "ci_hi": 0.0631
+        },
+        "paired_flips": {
+          "both_pass": 95,
+          "both_fail": 104,
+          "wins": 22,
+          "losses": 19,
+          "net": 3,
+          "mcnemar_p": 0.75523
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 240,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.31012,
+          "edit": 0.34464,
+          "delta": 0.03452,
+          "ci_lo": -0.00357,
+          "ci_hi": 0.07262
+        },
+        "paired_flips": {
+          "both_pass": 62,
+          "both_fail": 148,
+          "wins": 18,
+          "losses": 12,
+          "net": 6,
+          "mcnemar_p": 0.36159
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 240,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.48155,
+          "edit": 0.34464,
+          "delta": -0.1369,
+          "ci_lo": -0.20238,
+          "ci_hi": -0.0756
+        },
+        "paired_flips": {
+          "both_pass": 67,
+          "both_fail": 111,
+          "wins": 13,
+          "losses": 49,
+          "net": -36,
+          "mcnemar_p": 0.0
+        }
+      }
+    },
+    "genomeqa": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 5200,
+          "n_attempted": 5200
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 4693
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 5200
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 5200,
+          "n_attempted": 5200
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 4693,
+        "n_clusters": 4693,
+        "paired_boot": {
+          "base": 0.22796,
+          "edit": 0.16002,
+          "delta": -0.06794,
+          "ci_lo": -0.08332,
+          "ci_hi": -0.05299
+        },
+        "paired_flips": {
+          "both_pass": 290,
+          "both_fail": 3431,
+          "wins": 321,
+          "losses": 651,
+          "net": -330,
+          "mcnemar_p": 0.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 4693,
+        "n_clusters": 4693,
+        "paired_boot": {
+          "base": 0.16002,
+          "edit": 0.16179,
+          "delta": 0.00177,
+          "ci_lo": -0.01084,
+          "ci_hi": 0.01443
+        },
+        "paired_flips": {
+          "both_pass": 247,
+          "both_fail": 3717,
+          "wins": 365,
+          "losses": 364,
+          "net": 1,
+          "mcnemar_p": 1.0
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 5200,
+        "n_clusters": 5200,
+        "paired_boot": {
+          "base": 0.196,
+          "edit": 0.32683,
+          "delta": 0.13083,
+          "ci_lo": 0.1149,
+          "ci_hi": 0.14718
+        },
+        "paired_flips": {
+          "both_pass": 495,
+          "both_fail": 3514,
+          "wins": 926,
+          "losses": 265,
+          "net": 661,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 5200,
+        "n_clusters": 5200,
+        "paired_boot": {
+          "base": 0.264,
+          "edit": 0.43083,
+          "delta": 0.16683,
+          "ci_lo": 0.15,
+          "ci_hi": 0.18365
+        },
+        "paired_flips": {
+          "both_pass": 776,
+          "both_fail": 2855,
+          "wins": 1229,
+          "losses": 340,
+          "net": 889,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 4693,
+        "n_clusters": 4693,
+        "paired_boot": {
+          "base": 0.16002,
+          "edit": 0.39859,
+          "delta": 0.23856,
+          "ci_lo": 0.22283,
+          "ci_hi": 0.25467
+        },
+        "paired_flips": {
+          "both_pass": 432,
+          "both_fail": 2764,
+          "wins": 1318,
+          "losses": 179,
+          "net": 1139,
+          "mcnemar_p": 0.0
+        }
+      }
+    },
+    "physics-verified": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 602,
+          "n_attempted": 602
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 602
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 602
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 602,
+          "n_attempted": 602
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 602,
+        "n_clusters": 602,
+        "paired_boot": {
+          "base": 0.69601,
+          "edit": 0.6711,
+          "delta": -0.02492,
+          "ci_lo": -0.06146,
+          "ci_hi": 0.01163
+        },
+        "paired_flips": {
+          "both_pass": 349,
+          "both_fail": 128,
+          "wins": 55,
+          "losses": 70,
+          "net": -15,
+          "mcnemar_p": 0.21033
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 602,
+        "n_clusters": 602,
+        "paired_boot": {
+          "base": 0.6711,
+          "edit": 0.69767,
+          "delta": 0.02658,
+          "ci_lo": -0.00831,
+          "ci_hi": 0.06146
+        },
+        "paired_flips": {
+          "both_pass": 356,
+          "both_fail": 134,
+          "wins": 64,
+          "losses": 48,
+          "net": 16,
+          "mcnemar_p": 0.15607
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 602,
+        "n_clusters": 602,
+        "paired_boot": {
+          "base": 0.69767,
+          "edit": 0.73588,
+          "delta": 0.03821,
+          "ci_lo": 0.00166,
+          "ci_hi": 0.07475
+        },
+        "paired_flips": {
+          "both_pass": 371,
+          "both_fail": 110,
+          "wins": 72,
+          "losses": 49,
+          "net": 23,
+          "mcnemar_p": 0.04505
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 602,
+        "n_clusters": 602,
+        "paired_boot": {
+          "base": 0.69601,
+          "edit": 0.74917,
+          "delta": 0.05316,
+          "ci_lo": 0.02159,
+          "ci_hi": 0.08638
+        },
+        "paired_flips": {
+          "both_pass": 385,
+          "both_fail": 117,
+          "wins": 66,
+          "losses": 34,
+          "net": 32,
+          "mcnemar_p": 0.00179
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 602,
+        "n_clusters": 602,
+        "paired_boot": {
+          "base": 0.6711,
+          "edit": 0.74917,
+          "delta": 0.07807,
+          "ci_lo": 0.03987,
+          "ci_hi": 0.11628
+        },
+        "paired_flips": {
+          "both_pass": 355,
+          "both_fail": 102,
+          "wins": 96,
+          "losses": 49,
+          "net": 47,
+          "mcnemar_p": 0.00012
+        }
+      }
+    },
+    "pdbthink": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 264,
+          "n_attempted": 264
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 264
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 264
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 264,
+          "n_attempted": 264
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 264,
+        "n_clusters": 88,
+        "paired_boot": {
+          "base": 0.49415,
+          "edit": 0.46784,
+          "delta": -0.02632,
+          "ci_lo": -0.08408,
+          "ci_hi": 0.03125
+        },
+        "paired_flips": {
+          "both_pass": 85,
+          "both_fail": 112,
+          "wins": 30,
+          "losses": 37,
+          "net": -7,
+          "mcnemar_p": 0.46382
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 264,
+        "n_clusters": 88,
+        "paired_boot": {
+          "base": 0.46783,
+          "edit": 0.46199,
+          "delta": -0.00585,
+          "ci_lo": -0.07101,
+          "ci_hi": 0.059
+        },
+        "paired_flips": {
+          "both_pass": 76,
+          "both_fail": 110,
+          "wins": 39,
+          "losses": 39,
+          "net": 0,
+          "mcnemar_p": 1.0
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 264,
+        "n_clusters": 88,
+        "paired_boot": {
+          "base": 0.46199,
+          "edit": 0.53947,
+          "delta": 0.07749,
+          "ci_lo": 0.0101,
+          "ci_hi": 0.14468
+        },
+        "paired_flips": {
+          "both_pass": 87,
+          "both_fail": 102,
+          "wins": 47,
+          "losses": 28,
+          "net": 19,
+          "mcnemar_p": 0.03695
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 264,
+        "n_clusters": 88,
+        "paired_boot": {
+          "base": 0.49415,
+          "edit": 0.60819,
+          "delta": 0.11404,
+          "ci_lo": 0.05128,
+          "ci_hi": 0.17768
+        },
+        "paired_flips": {
+          "both_pass": 102,
+          "both_fail": 92,
+          "wins": 50,
+          "losses": 20,
+          "net": 30,
+          "mcnemar_p": 0.00044
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 264,
+        "n_clusters": 88,
+        "paired_boot": {
+          "base": 0.46783,
+          "edit": 0.60819,
+          "delta": 0.14035,
+          "ci_lo": 0.07164,
+          "ci_hi": 0.20944
+        },
+        "paired_flips": {
+          "both_pass": 95,
+          "both_fail": 92,
+          "wins": 57,
+          "losses": 20,
+          "net": 37,
+          "mcnemar_p": 3e-05
+        }
+      }
+    },
+    "frontierscience-olympiad": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 100,
+          "n_attempted": 100
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 100
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 100
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 100,
+          "n_attempted": 100
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.53,
+          "edit": 0.53,
+          "delta": 0.0,
+          "ci_lo": -0.08,
+          "ci_hi": 0.08
+        },
+        "paired_flips": {
+          "both_pass": 44,
+          "both_fail": 38,
+          "wins": 9,
+          "losses": 9,
+          "net": 0,
+          "mcnemar_p": 1.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.53,
+          "edit": 0.48,
+          "delta": -0.05,
+          "ci_lo": -0.14,
+          "ci_hi": 0.04
+        },
+        "paired_flips": {
+          "both_pass": 40,
+          "both_fail": 39,
+          "wins": 8,
+          "losses": 13,
+          "net": -5,
+          "mcnemar_p": 0.38331
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.48,
+          "edit": 0.62,
+          "delta": 0.14,
+          "ci_lo": 0.05,
+          "ci_hi": 0.23
+        },
+        "paired_flips": {
+          "both_pass": 44,
+          "both_fail": 34,
+          "wins": 18,
+          "losses": 4,
+          "net": 14,
+          "mcnemar_p": 0.00434
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.53,
+          "edit": 0.65,
+          "delta": 0.12,
+          "ci_lo": 0.03,
+          "ci_hi": 0.21
+        },
+        "paired_flips": {
+          "both_pass": 47,
+          "both_fail": 29,
+          "wins": 18,
+          "losses": 6,
+          "net": 12,
+          "mcnemar_p": 0.02266
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.53,
+          "edit": 0.65,
+          "delta": 0.12,
+          "ci_lo": 0.02,
+          "ci_hi": 0.22
+        },
+        "paired_flips": {
+          "both_pass": 45,
+          "both_fail": 27,
+          "wins": 20,
+          "losses": 8,
+          "net": 12,
+          "mcnemar_p": 0.0357
+        }
+      }
+    },
+    "frontierscience-research": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 60,
+          "n_attempted": 60
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 60
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 60
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 60,
+          "n_attempted": 60
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 60,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.1,
+          "edit": 0.06667,
+          "delta": -0.03333,
+          "ci_lo": -0.11667,
+          "ci_hi": 0.05
+        },
+        "paired_flips": {
+          "both_pass": 2,
+          "both_fail": 52,
+          "wins": 2,
+          "losses": 4,
+          "net": -2,
+          "mcnemar_p": 0.6875
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 60,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.06667,
+          "edit": 0.1,
+          "delta": 0.03333,
+          "ci_lo": -0.05,
+          "ci_hi": 0.13333
+        },
+        "paired_flips": {
+          "both_pass": 1,
+          "both_fail": 51,
+          "wins": 5,
+          "losses": 3,
+          "net": 2,
+          "mcnemar_p": 0.72656
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 60,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.1,
+          "edit": 0.08333,
+          "delta": -0.01667,
+          "ci_lo": -0.1,
+          "ci_hi": 0.05
+        },
+        "paired_flips": {
+          "both_pass": 3,
+          "both_fail": 52,
+          "wins": 2,
+          "losses": 3,
+          "net": -1,
+          "mcnemar_p": 1.0
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 60,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.1,
+          "edit": 0.06667,
+          "delta": -0.03333,
+          "ci_lo": -0.1,
+          "ci_hi": 0.03333
+        },
+        "paired_flips": {
+          "both_pass": 3,
+          "both_fail": 53,
+          "wins": 1,
+          "losses": 3,
+          "net": -2,
+          "mcnemar_p": 0.625
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 60,
+        "n_clusters": 60,
+        "paired_boot": {
+          "base": 0.06667,
+          "edit": 0.06667,
+          "delta": 0.0,
+          "ci_lo": -0.08333,
+          "ci_hi": 0.08333
+        },
+        "paired_flips": {
+          "both_pass": 1,
+          "both_fail": 53,
+          "wins": 3,
+          "losses": 3,
+          "net": 0,
+          "mcnemar_p": 1.0
+        }
+      }
+    },
+    "ifbench": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 300,
+          "n_attempted": 300
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 300
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 300
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 300,
+          "n_attempted": 300
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 300,
+        "n_clusters": 300,
+        "paired_boot": {
+          "base": 0.46667,
+          "edit": 0.51333,
+          "delta": 0.04667,
+          "ci_lo": -0.01333,
+          "ci_hi": 0.10333
+        },
+        "paired_flips": {
+          "both_pass": 105,
+          "both_fail": 111,
+          "wins": 49,
+          "losses": 35,
+          "net": 14,
+          "mcnemar_p": 0.15566
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 300,
+        "n_clusters": 300,
+        "paired_boot": {
+          "base": 0.51333,
+          "edit": 0.48,
+          "delta": -0.03333,
+          "ci_lo": -0.09333,
+          "ci_hi": 0.02667
+        },
+        "paired_flips": {
+          "both_pass": 108,
+          "both_fail": 110,
+          "wins": 36,
+          "losses": 46,
+          "net": -10,
+          "mcnemar_p": 0.32029
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 300,
+        "n_clusters": 300,
+        "paired_boot": {
+          "base": 0.48,
+          "edit": 0.55333,
+          "delta": 0.07333,
+          "ci_lo": 0.01667,
+          "ci_hi": 0.13
+        },
+        "paired_flips": {
+          "both_pass": 116,
+          "both_fail": 106,
+          "wins": 50,
+          "losses": 28,
+          "net": 22,
+          "mcnemar_p": 0.01685
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 300,
+        "n_clusters": 300,
+        "paired_boot": {
+          "base": 0.46667,
+          "edit": 0.65667,
+          "delta": 0.19,
+          "ci_lo": 0.13,
+          "ci_hi": 0.25
+        },
+        "paired_flips": {
+          "both_pass": 121,
+          "both_fail": 84,
+          "wins": 76,
+          "losses": 19,
+          "net": 57,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 300,
+        "n_clusters": 300,
+        "paired_boot": {
+          "base": 0.51333,
+          "edit": 0.65667,
+          "delta": 0.14333,
+          "ci_lo": 0.08667,
+          "ci_hi": 0.2
+        },
+        "paired_flips": {
+          "both_pass": 134,
+          "both_fail": 83,
+          "wins": 63,
+          "losses": 20,
+          "net": 43,
+          "mcnemar_p": 0.0
+        }
+      }
+    },
+    "livecodebench": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1055,
+          "n_attempted": 1055
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1055
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 1055
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1055,
+          "n_attempted": 1055
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 1055,
+        "n_clusters": 1055,
+        "paired_boot": {
+          "base": 0.57156,
+          "edit": 0.82654,
+          "delta": 0.25498,
+          "ci_lo": 0.22654,
+          "ci_hi": 0.28436
+        },
+        "paired_flips": {
+          "both_pass": 584,
+          "both_fail": 164,
+          "wins": 288,
+          "losses": 19,
+          "net": 269,
+          "mcnemar_p": 0.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 1055,
+        "n_clusters": 1055,
+        "paired_boot": {
+          "base": 0.82654,
+          "edit": 0.8237,
+          "delta": -0.00284,
+          "ci_lo": -0.02464,
+          "ci_hi": 0.01896
+        },
+        "paired_flips": {
+          "both_pass": 801,
+          "both_fail": 115,
+          "wins": 68,
+          "losses": 71,
+          "net": -3,
+          "mcnemar_p": 0.86537
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 1055,
+        "n_clusters": 1055,
+        "paired_boot": {
+          "base": 0.8237,
+          "edit": 0.87393,
+          "delta": 0.05024,
+          "ci_lo": 0.02938,
+          "ci_hi": 0.07109
+        },
+        "paired_flips": {
+          "both_pass": 833,
+          "both_fail": 97,
+          "wins": 89,
+          "losses": 36,
+          "net": 53,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 1055,
+        "n_clusters": 1055,
+        "paired_boot": {
+          "base": 0.57156,
+          "edit": 0.89194,
+          "delta": 0.32038,
+          "ci_lo": 0.291,
+          "ci_hi": 0.34976
+        },
+        "paired_flips": {
+          "both_pass": 593,
+          "both_fail": 104,
+          "wins": 348,
+          "losses": 10,
+          "net": 338,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 1055,
+        "n_clusters": 1055,
+        "paired_boot": {
+          "base": 0.82654,
+          "edit": 0.89194,
+          "delta": 0.0654,
+          "ci_lo": 0.0455,
+          "ci_hi": 0.08531
+        },
+        "paired_flips": {
+          "both_pass": 845,
+          "both_fail": 87,
+          "wins": 96,
+          "losses": 27,
+          "net": 69,
+          "mcnemar_p": 0.0
+        }
+      }
+    },
+    "mrcr": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1196,
+          "n_attempted": 1196
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1196
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 1196
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 1196,
+          "n_attempted": 1196
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 1196,
+        "n_clusters": 1196,
+        "paired_boot": {
+          "base": 0.36663,
+          "edit": 0.385,
+          "delta": 0.01837,
+          "ci_lo": -0.00526,
+          "ci_hi": 0.04229
+        },
+        "paired_flips": {
+          "both_pass": 262,
+          "both_fail": 683,
+          "wins": 138,
+          "losses": 113,
+          "net": 25,
+          "mcnemar_p": 0.12964
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 1196,
+        "n_clusters": 1196,
+        "paired_boot": {
+          "base": 0.385,
+          "edit": 0.3966,
+          "delta": 0.0116,
+          "ci_lo": -0.01143,
+          "ci_hi": 0.03468
+        },
+        "paired_flips": {
+          "both_pass": 289,
+          "both_fail": 668,
+          "wins": 128,
+          "losses": 111,
+          "net": 17,
+          "mcnemar_p": 0.30068
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 1196,
+        "n_clusters": 1196,
+        "paired_boot": {
+          "base": 0.3966,
+          "edit": 0.41771,
+          "delta": 0.02112,
+          "ci_lo": -0.00271,
+          "ci_hi": 0.04413
+        },
+        "paired_flips": {
+          "both_pass": 311,
+          "both_fail": 647,
+          "wins": 132,
+          "losses": 106,
+          "net": 26,
+          "mcnemar_p": 0.10492
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 1196,
+        "n_clusters": 1196,
+        "paired_boot": {
+          "base": 0.36663,
+          "edit": 0.37017,
+          "delta": 0.00353,
+          "ci_lo": -0.01858,
+          "ci_hi": 0.02563
+        },
+        "paired_flips": {
+          "both_pass": 272,
+          "both_fail": 712,
+          "wins": 109,
+          "losses": 103,
+          "net": 6,
+          "mcnemar_p": 0.73139
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 1196,
+        "n_clusters": 1196,
+        "paired_boot": {
+          "base": 0.385,
+          "edit": 0.37017,
+          "delta": -0.01483,
+          "ci_lo": -0.03908,
+          "ci_hi": 0.01016
+        },
+        "paired_flips": {
+          "both_pass": 260,
+          "both_fail": 675,
+          "wins": 121,
+          "losses": 140,
+          "net": -19,
+          "mcnemar_p": 0.26517
+        }
+      }
+    },
+    "longbench-v2": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 503,
+          "n_attempted": 503
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 503
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 503
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 503,
+          "n_attempted": 503
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 503,
+        "n_clusters": 503,
+        "paired_boot": {
+          "base": 0.43141,
+          "edit": 0.47316,
+          "delta": 0.04175,
+          "ci_lo": 0.0,
+          "ci_hi": 0.0835
+        },
+        "paired_flips": {
+          "both_pass": 172,
+          "both_fail": 220,
+          "wins": 66,
+          "losses": 45,
+          "net": 21,
+          "mcnemar_p": 0.05716
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 503,
+        "n_clusters": 503,
+        "paired_boot": {
+          "base": 0.47316,
+          "edit": 0.48708,
+          "delta": 0.01392,
+          "ci_lo": -0.02982,
+          "ci_hi": 0.05567
+        },
+        "paired_flips": {
+          "both_pass": 182,
+          "both_fail": 202,
+          "wins": 63,
+          "losses": 56,
+          "net": 7,
+          "mcnemar_p": 0.58249
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 503,
+        "n_clusters": 503,
+        "paired_boot": {
+          "base": 0.48708,
+          "edit": 0.52883,
+          "delta": 0.04175,
+          "ci_lo": 0.00199,
+          "ci_hi": 0.08151
+        },
+        "paired_flips": {
+          "both_pass": 202,
+          "both_fail": 194,
+          "wins": 64,
+          "losses": 43,
+          "net": 21,
+          "mcnemar_p": 0.05267
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 503,
+        "n_clusters": 503,
+        "paired_boot": {
+          "base": 0.43141,
+          "edit": 0.50696,
+          "delta": 0.07555,
+          "ci_lo": 0.0338,
+          "ci_hi": 0.1173
+        },
+        "paired_flips": {
+          "both_pass": 174,
+          "both_fail": 205,
+          "wins": 81,
+          "losses": 43,
+          "net": 38,
+          "mcnemar_p": 0.00082
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 503,
+        "n_clusters": 503,
+        "paired_boot": {
+          "base": 0.47316,
+          "edit": 0.50696,
+          "delta": 0.0338,
+          "ci_lo": -0.00795,
+          "ci_hi": 0.07555
+        },
+        "paired_flips": {
+          "both_pass": 189,
+          "both_fail": 199,
+          "wins": 66,
+          "losses": 49,
+          "net": 17,
+          "mcnemar_p": 0.13535
+        }
+      }
+    },
+    "multichallenge": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 266,
+          "n_attempted": 266
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 266
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 266
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 266,
+          "n_attempted": 266
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 266,
+        "n_clusters": 266,
+        "paired_boot": {
+          "base": 0.25188,
+          "edit": 0.35338,
+          "delta": 0.1015,
+          "ci_lo": 0.03759,
+          "ci_hi": 0.16541
+        },
+        "paired_flips": {
+          "both_pass": 42,
+          "both_fail": 147,
+          "wins": 52,
+          "losses": 25,
+          "net": 27,
+          "mcnemar_p": 0.0028
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 266,
+        "n_clusters": 266,
+        "paired_boot": {
+          "base": 0.35338,
+          "edit": 0.36466,
+          "delta": 0.01128,
+          "ci_lo": -0.05263,
+          "ci_hi": 0.07519
+        },
+        "paired_flips": {
+          "both_pass": 56,
+          "both_fail": 131,
+          "wins": 41,
+          "losses": 38,
+          "net": 3,
+          "mcnemar_p": 0.82214
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 266,
+        "n_clusters": 266,
+        "paired_boot": {
+          "base": 0.36466,
+          "edit": 0.41353,
+          "delta": 0.04887,
+          "ci_lo": -0.02256,
+          "ci_hi": 0.11654
+        },
+        "paired_flips": {
+          "both_pass": 60,
+          "both_fail": 119,
+          "wins": 50,
+          "losses": 37,
+          "net": 13,
+          "mcnemar_p": 0.19798
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 266,
+        "n_clusters": 266,
+        "paired_boot": {
+          "base": 0.25188,
+          "edit": 0.2218,
+          "delta": -0.03008,
+          "ci_lo": -0.08271,
+          "ci_hi": 0.02256
+        },
+        "paired_flips": {
+          "both_pass": 36,
+          "both_fail": 176,
+          "wins": 23,
+          "losses": 31,
+          "net": -8,
+          "mcnemar_p": 0.34089
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 266,
+        "n_clusters": 266,
+        "paired_boot": {
+          "base": 0.35338,
+          "edit": 0.2218,
+          "delta": -0.13158,
+          "ci_lo": -0.19549,
+          "ci_hi": -0.06767
+        },
+        "paired_flips": {
+          "both_pass": 37,
+          "both_fail": 150,
+          "wins": 22,
+          "losses": 57,
+          "net": -35,
+          "mcnemar_p": 0.0001
+        }
+      }
+    },
+    "supergpqa-2500": {
+      "category": "chat",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 2500,
+          "n_attempted": 2500
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 2500
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 2500
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 2500,
+          "n_attempted": 2500
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 2500,
+        "n_clusters": 2500,
+        "paired_boot": {
+          "base": 0.4696,
+          "edit": 0.5416,
+          "delta": 0.072,
+          "ci_lo": 0.0556,
+          "ci_hi": 0.088
+        },
+        "paired_flips": {
+          "both_pass": 1049,
+          "both_fail": 1021,
+          "wins": 305,
+          "losses": 125,
+          "net": 180,
+          "mcnemar_p": 0.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 2500,
+        "n_clusters": 2500,
+        "paired_boot": {
+          "base": 0.5416,
+          "edit": 0.5456,
+          "delta": 0.004,
+          "ci_lo": -0.01,
+          "ci_hi": 0.0176
+        },
+        "paired_flips": {
+          "both_pass": 1202,
+          "both_fail": 984,
+          "wins": 162,
+          "losses": 152,
+          "net": 10,
+          "mcnemar_p": 0.61159
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 2500,
+        "n_clusters": 2500,
+        "paired_boot": {
+          "base": 0.5456,
+          "edit": 0.584,
+          "delta": 0.0384,
+          "ci_lo": 0.0244,
+          "ci_hi": 0.0528
+        },
+        "paired_flips": {
+          "both_pass": 1246,
+          "both_fail": 922,
+          "wins": 214,
+          "losses": 118,
+          "net": 96,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 2500,
+        "n_clusters": 2500,
+        "paired_boot": {
+          "base": 0.4696,
+          "edit": 0.5688,
+          "delta": 0.0992,
+          "ci_lo": 0.084,
+          "ci_hi": 0.1144
+        },
+        "paired_flips": {
+          "both_pass": 1096,
+          "both_fail": 1000,
+          "wins": 326,
+          "losses": 78,
+          "net": 248,
+          "mcnemar_p": 0.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "source_row_trial_fallback",
+        "n_paired": 2500,
+        "n_clusters": 2500,
+        "paired_boot": {
+          "base": 0.5416,
+          "edit": 0.5688,
+          "delta": 0.0272,
+          "ci_lo": 0.0112,
+          "ci_hi": 0.0428
+        },
+        "paired_flips": {
+          "both_pass": 1185,
+          "both_fail": 909,
+          "wins": 237,
+          "losses": 169,
+          "net": 68,
+          "mcnemar_p": 0.00086
+        }
+      }
+    },
+    "tb2": {
+      "category": "agent",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 267,
+          "n_attempted": 267
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 264
+        },
+        "sft2_mxfp8": {
+          "status": "infra_failed",
+          "clock": "tool",
+          "n_scored": 242
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 267,
+          "n_attempted": 267
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 264,
+        "n_clusters": 89,
+        "paired_boot": {
+          "base": 0.2803,
+          "edit": 0.27652,
+          "delta": -0.00379,
+          "ci_lo": -0.05682,
+          "ci_hi": 0.04906
+        },
+        "paired_flips": {
+          "both_pass": 53,
+          "both_fail": 170,
+          "wins": 20,
+          "losses": 21,
+          "net": -1,
+          "mcnemar_p": 1.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 240,
+        "n_clusters": 86,
+        "paired_boot": {
+          "base": 0.29167,
+          "edit": 0.40833,
+          "delta": 0.11667,
+          "ci_lo": 0.06034,
+          "ci_hi": 0.17842
+        },
+        "paired_flips": {
+          "both_pass": 61,
+          "both_fail": 133,
+          "wins": 37,
+          "losses": 9,
+          "net": 28,
+          "mcnemar_p": 4e-05
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 219,
+        "n_clusters": 80,
+        "paired_boot": {
+          "base": 0.43379,
+          "edit": 0.44292,
+          "delta": 0.00913,
+          "ci_lo": -0.05046,
+          "ci_hi": 0.07143
+        },
+        "paired_flips": {
+          "both_pass": 79,
+          "both_fail": 106,
+          "wins": 18,
+          "losses": 16,
+          "net": 2,
+          "mcnemar_p": 0.86417
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 267,
+        "n_clusters": 89,
+        "paired_boot": {
+          "base": 0.28464,
+          "edit": 0.25843,
+          "delta": -0.02622,
+          "ci_lo": -0.0824,
+          "ci_hi": 0.02996
+        },
+        "paired_flips": {
+          "both_pass": 48,
+          "both_fail": 170,
+          "wins": 21,
+          "losses": 28,
+          "net": -7,
+          "mcnemar_p": 0.3916
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 264,
+        "n_clusters": 89,
+        "paired_boot": {
+          "base": 0.27652,
+          "edit": 0.25758,
+          "delta": -0.01894,
+          "ci_lo": -0.07252,
+          "ci_hi": 0.03396
+        },
+        "paired_flips": {
+          "both_pass": 51,
+          "both_fail": 174,
+          "wins": 17,
+          "losses": 22,
+          "net": -5,
+          "mcnemar_p": 0.5224
+        }
+      }
+    },
+    "ds-1000": {
+      "category": "agent",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 200,
+          "n_attempted": 200
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 200
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 200
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 200,
+          "n_attempted": 200
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.605,
+          "edit": 0.59,
+          "delta": -0.015,
+          "ci_lo": -0.075,
+          "ci_hi": 0.045
+        },
+        "paired_flips": {
+          "both_pass": 101,
+          "both_fail": 62,
+          "wins": 17,
+          "losses": 20,
+          "net": -3,
+          "mcnemar_p": 0.74283
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.59,
+          "edit": 0.66,
+          "delta": 0.07,
+          "ci_lo": 0.015,
+          "ci_hi": 0.125
+        },
+        "paired_flips": {
+          "both_pass": 108,
+          "both_fail": 58,
+          "wins": 24,
+          "losses": 10,
+          "net": 14,
+          "mcnemar_p": 0.02431
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.66,
+          "edit": 0.66,
+          "delta": 0.0,
+          "ci_lo": -0.06,
+          "ci_hi": 0.06
+        },
+        "paired_flips": {
+          "both_pass": 114,
+          "both_fail": 50,
+          "wins": 18,
+          "losses": 18,
+          "net": 0,
+          "mcnemar_p": 1.0
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.605,
+          "edit": 0.61,
+          "delta": 0.005,
+          "ci_lo": -0.05,
+          "ci_hi": 0.06
+        },
+        "paired_flips": {
+          "both_pass": 105,
+          "both_fail": 62,
+          "wins": 17,
+          "losses": 16,
+          "net": 1,
+          "mcnemar_p": 1.0
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 200,
+        "n_clusters": 200,
+        "paired_boot": {
+          "base": 0.59,
+          "edit": 0.61,
+          "delta": 0.02,
+          "ci_lo": -0.035,
+          "ci_hi": 0.075
+        },
+        "paired_flips": {
+          "both_pass": 104,
+          "both_fail": 64,
+          "wins": 18,
+          "losses": 14,
+          "net": 4,
+          "mcnemar_p": 0.59661
+        }
+      }
+    },
+    "ot-tblite": {
+      "category": "agent",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 300,
+          "n_attempted": 300
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 300
+        },
+        "sft2_mxfp8": {
+          "status": "failed",
+          "clock": "tool",
+          "n_scored": 287
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 300,
+          "n_attempted": 300
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 300,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.44523,
+          "edit": 0.46871,
+          "delta": 0.02348,
+          "ci_lo": -0.03208,
+          "ci_hi": 0.0802
+        },
+        "paired_flips": {
+          "both_pass": 108,
+          "both_fail": 127,
+          "wins": 36,
+          "losses": 29,
+          "net": 7,
+          "mcnemar_p": 0.45702
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 287,
+        "n_clusters": 97,
+        "paired_boot": {
+          "base": 0.48646,
+          "edit": 0.6622,
+          "delta": 0.17575,
+          "ci_lo": 0.10426,
+          "ci_hi": 0.24904
+        },
+        "paired_flips": {
+          "both_pass": 127,
+          "both_fail": 77,
+          "wins": 67,
+          "losses": 16,
+          "net": 51,
+          "mcnemar_p": 0.0
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 282,
+        "n_clusters": 96,
+        "paired_boot": {
+          "base": 0.67394,
+          "edit": 0.62408,
+          "delta": -0.04986,
+          "ci_lo": -0.10758,
+          "ci_hi": 0.00709
+        },
+        "paired_flips": {
+          "both_pass": 152,
+          "both_fail": 60,
+          "wins": 28,
+          "losses": 42,
+          "net": -14,
+          "mcnemar_p": 0.11961
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 300,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.44523,
+          "edit": 0.47236,
+          "delta": 0.02714,
+          "ci_lo": -0.04032,
+          "ci_hi": 0.09488
+        },
+        "paired_flips": {
+          "both_pass": 97,
+          "both_fail": 114,
+          "wins": 49,
+          "losses": 40,
+          "net": 9,
+          "mcnemar_p": 0.39657
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 300,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.46871,
+          "edit": 0.47236,
+          "delta": 0.00365,
+          "ci_lo": -0.06083,
+          "ci_hi": 0.06891
+        },
+        "paired_flips": {
+          "both_pass": 107,
+          "both_fail": 117,
+          "wins": 39,
+          "losses": 37,
+          "net": 2,
+          "mcnemar_p": 0.90878
+        }
+      }
+    },
+    "swebench-multilingual": {
+      "category": "agent",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 100,
+          "n_attempted": 100
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 100
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 100
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 100,
+          "n_attempted": 100
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.28,
+          "edit": 0.43,
+          "delta": 0.15,
+          "ci_lo": 0.04,
+          "ci_hi": 0.26
+        },
+        "paired_flips": {
+          "both_pass": 19,
+          "both_fail": 48,
+          "wins": 24,
+          "losses": 9,
+          "net": 15,
+          "mcnemar_p": 0.01353
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.43,
+          "edit": 0.44,
+          "delta": 0.01,
+          "ci_lo": -0.1,
+          "ci_hi": 0.12
+        },
+        "paired_flips": {
+          "both_pass": 28,
+          "both_fail": 41,
+          "wins": 16,
+          "losses": 15,
+          "net": 1,
+          "mcnemar_p": 1.0
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.44,
+          "edit": 0.57,
+          "delta": 0.13,
+          "ci_lo": 0.04,
+          "ci_hi": 0.22
+        },
+        "paired_flips": {
+          "both_pass": 39,
+          "both_fail": 38,
+          "wins": 18,
+          "losses": 5,
+          "net": 13,
+          "mcnemar_p": 0.01062
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.28,
+          "edit": 0.48,
+          "delta": 0.2,
+          "ci_lo": 0.09,
+          "ci_hi": 0.31
+        },
+        "paired_flips": {
+          "both_pass": 20,
+          "both_fail": 44,
+          "wins": 28,
+          "losses": 8,
+          "net": 20,
+          "mcnemar_p": 0.00119
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 100,
+        "n_clusters": 100,
+        "paired_boot": {
+          "base": 0.43,
+          "edit": 0.48,
+          "delta": 0.05,
+          "ci_lo": -0.06,
+          "ci_hi": 0.16
+        },
+        "paired_flips": {
+          "both_pass": 29,
+          "both_fail": 38,
+          "wins": 19,
+          "losses": 14,
+          "net": 5,
+          "mcnemar_p": 0.48685
+        }
+      }
+    },
+    "swebench-pro-hard": {
+      "category": "agent",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 51,
+          "n_attempted": 51
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 51
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 51
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 51,
+          "n_attempted": 51
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 51,
+        "n_clusters": 51,
+        "paired_boot": {
+          "base": 0.11765,
+          "edit": 0.33333,
+          "delta": 0.21569,
+          "ci_lo": 0.11765,
+          "ci_hi": 0.33333
+        },
+        "paired_flips": {
+          "both_pass": 6,
+          "both_fail": 34,
+          "wins": 11,
+          "losses": 0,
+          "net": 11,
+          "mcnemar_p": 0.00098
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 51,
+        "n_clusters": 51,
+        "paired_boot": {
+          "base": 0.33333,
+          "edit": 0.31373,
+          "delta": -0.01961,
+          "ci_lo": -0.15686,
+          "ci_hi": 0.11765
+        },
+        "paired_flips": {
+          "both_pass": 10,
+          "both_fail": 28,
+          "wins": 6,
+          "losses": 7,
+          "net": -1,
+          "mcnemar_p": 1.0
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 51,
+        "n_clusters": 51,
+        "paired_boot": {
+          "base": 0.31373,
+          "edit": 0.41176,
+          "delta": 0.09804,
+          "ci_lo": -0.01961,
+          "ci_hi": 0.21569
+        },
+        "paired_flips": {
+          "both_pass": 14,
+          "both_fail": 28,
+          "wins": 7,
+          "losses": 2,
+          "net": 5,
+          "mcnemar_p": 0.17969
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 51,
+        "n_clusters": 51,
+        "paired_boot": {
+          "base": 0.11765,
+          "edit": 0.27451,
+          "delta": 0.15686,
+          "ci_lo": 0.05882,
+          "ci_hi": 0.27451
+        },
+        "paired_flips": {
+          "both_pass": 5,
+          "both_fail": 36,
+          "wins": 9,
+          "losses": 1,
+          "net": 8,
+          "mcnemar_p": 0.02148
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 51,
+        "n_clusters": 51,
+        "paired_boot": {
+          "base": 0.33333,
+          "edit": 0.27451,
+          "delta": -0.05882,
+          "ci_lo": -0.19608,
+          "ci_hi": 0.05882
+        },
+        "paired_flips": {
+          "both_pass": 10,
+          "both_fail": 30,
+          "wins": 4,
+          "losses": 7,
+          "net": -3,
+          "mcnemar_p": 0.54883
+        }
+      }
+    },
+    "swebench-science": {
+      "category": "agent",
+      "protocol_meta": {
+        "sft1": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 118,
+          "n_attempted": 118
+        },
+        "sft2_bf16": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 118
+        },
+        "sft2_mxfp8": {
+          "status": "succeeded",
+          "clock": "tool",
+          "n_scored": 118
+        },
+        "rl200": {
+          "status": "succeeded",
+          "clock": "standard",
+          "n_scored": 118,
+          "n_attempted": 118
+        }
+      },
+      "step1_sft1_to_sft2_bf16": {
+        "key_mode": "exact",
+        "n_paired": 118,
+        "n_clusters": 118,
+        "paired_boot": {
+          "base": 0.01695,
+          "edit": 0.17797,
+          "delta": 0.16102,
+          "ci_lo": 0.10169,
+          "ci_hi": 0.22881
+        },
+        "paired_flips": {
+          "both_pass": 2,
+          "both_fail": 97,
+          "wins": 19,
+          "losses": 0,
+          "net": 19,
+          "mcnemar_p": 0.0
+        }
+      },
+      "step2_sft2_bf16_to_mxfp8_7200": {
+        "key_mode": "exact",
+        "n_paired": 118,
+        "n_clusters": 118,
+        "paired_boot": {
+          "base": 0.17797,
+          "edit": 0.21186,
+          "delta": 0.0339,
+          "ci_lo": -0.0339,
+          "ci_hi": 0.10169
+        },
+        "paired_flips": {
+          "both_pass": 14,
+          "both_fail": 86,
+          "wins": 11,
+          "losses": 7,
+          "net": 4,
+          "mcnemar_p": 0.48068
+        }
+      },
+      "mxfp8_7200_to_armd": {
+        "key_mode": "exact",
+        "n_paired": 107,
+        "n_clusters": 107,
+        "paired_boot": {
+          "base": 0.2243,
+          "edit": 0.20561,
+          "delta": -0.01869,
+          "ci_lo": -0.08411,
+          "ci_hi": 0.04673
+        },
+        "paired_flips": {
+          "both_pass": 17,
+          "both_fail": 78,
+          "wins": 5,
+          "losses": 7,
+          "net": -2,
+          "mcnemar_p": 0.77441
+        }
+      },
+      "sidecar_sft1_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 118,
+        "n_clusters": 118,
+        "paired_boot": {
+          "base": 0.01695,
+          "edit": 0.08475,
+          "delta": 0.0678,
+          "ci_lo": 0.02542,
+          "ci_hi": 0.11864
+        },
+        "paired_flips": {
+          "both_pass": 2,
+          "both_fail": 108,
+          "wins": 8,
+          "losses": 0,
+          "net": 8,
+          "mcnemar_p": 0.00781
+        }
+      },
+      "sidecar_sft2_bf16_to_rl200": {
+        "key_mode": "exact",
+        "n_paired": 118,
+        "n_clusters": 118,
+        "paired_boot": {
+          "base": 0.17797,
+          "edit": 0.08475,
+          "delta": -0.09322,
+          "ci_lo": -0.16949,
+          "ci_hi": -0.02542
+        },
+        "paired_flips": {
+          "both_pass": 6,
+          "both_fail": 93,
+          "wins": 4,
+          "losses": 15,
+          "net": -11,
+          "mcnemar_p": 0.01921
+        }
+      }
+    }
+  }
+}
