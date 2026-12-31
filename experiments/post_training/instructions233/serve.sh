@@ -28,8 +28,8 @@ case "${2:?snowball, qwen, contrast or direct}" in
         weights=(--vllm-arg="--revision=$rev")
         if [[ "$2" != snowball ]]; then
             weights=(--tokenizer "$served")
-            model="s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233/events-$2/2026.12.30.1/hf/step-23"
-            served="ih233-events-$2@2026.12.30.1-step-23"
+            model="s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233/events-$2/2026.12.31.1/hf/step-23"
+            served="ih233-events-$2@2026.12.31.1-step-23"
         fi
         engine=(--tensor-parallel-size 1 --data-parallel-size "$dp" --vllm-source marin-fork
             --vllm-arg=--reasoning-parser=grug --vllm-arg=--enable-expert-parallel
@@ -55,7 +55,7 @@ if [[ ${1:-} == --compact ]]; then
 fi
 if [[ $# -gt 1 || ( $# == 1 && $1 != --dry-run ) ]]; then exit 2; fi
 uv run --no-sync marin-serve iris "$model" --served-model-name "$served" \
-    "${placement[@]}" --name "ih233-$name" --cluster marin --priority batch --gpu "$gpu" --disk 320g \
+    "${placement[@]}" --name "ih233-$name" --cluster marin --priority interactive --gpu "$gpu" --disk 320g \
     "${engine[@]}" "${weights[@]}" "${limits[@]}" --max-model-len 16384 --max-num-batched-tokens "$batch" \
     --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Measure paired decisions and execution on multi-turn instructions' \

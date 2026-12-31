@@ -2,7 +2,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-# One CPU coordinator with a four-node batch child, as in the #172 run_cards recipe.
+# One CPU coordinator with a four-node training child, as in the #172 run_cards recipe.
 set -euo pipefail
 if [[ $# != 3 || ! $1 =~ ^(contrast|direct)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
     echo "Usage: train.sh direct|contrast CLUSTER preview|submit" >&2
@@ -13,9 +13,9 @@ export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
 recipe=experiments.post_training.instructions233.train
 uv run --no-sync python -m "$recipe" --preset "$1"
 if [[ "$3" == preview ]]; then exit 0; fi
-name="ih233-events-$1-20261230-1"
+name="ih233-events-$1-20261231-1"
 uv run --no-sync iris --cluster=marin job run --no-wait --job-name "$name" \
-    --target-cluster "$2" --priority batch --cpu 4 --memory 16G --disk 25G \
+    --target-cluster "$2" --priority interactive --cpu 4 --memory 16G --disk 25G \
     --enable-extra-resources --extra cpu --max-retries 0 --timeout 43200 \
     --tracking-category sft --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description "Measure transfer of $1 event revisions on Snowball v0.25 with matched supervision" \

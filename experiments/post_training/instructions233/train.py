@@ -15,7 +15,7 @@ from experiments.post_training.instructions233 import collect, practice
 from experiments.post_training.snowball_sft import OPENTHOUGHTS_SPEC, snowball_resources
 from experiments.sft.launcher import ArtifactDatasetSpec, HFModel, SFTPreset, main
 
-VERSION = "2026.12.30.1"
+VERSION = "2026.12.31.1"
 SEED = 23330
 BATCH = 64
 STEPS = 24

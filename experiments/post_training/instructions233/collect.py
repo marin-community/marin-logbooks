@@ -17,8 +17,8 @@ from experiments.post_training.instructions233 import client, screen
 
 MODELS = {
     "snowball": "open-athena/Marin-Snowball-67B-A2B-v0.25@e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2",
-    "contrast": "ih233-events-contrast@2026.12.30.1-step-23",
-    "direct": "ih233-events-direct@2026.12.30.1-step-23",
+    "contrast": "ih233-events-contrast@2026.12.31.1-step-23",
+    "direct": "ih233-events-direct@2026.12.31.1-step-23",
     "qwen": "Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0",
 }
 BUDGET = client.Budget(4096, 12288, 16384)
