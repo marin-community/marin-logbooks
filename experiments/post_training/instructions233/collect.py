@@ -39,7 +39,10 @@ async def collect(tasks: list[client.Task], model: client.Binding, endpoint: str
     connector = aiohttp.TCPConnector(limit_per_host=MAX_PROXY_CONNECTIONS)
     async with aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=520)) as session:
         transport = client.iris_transport(session, hub, endpoint, auth.get_token)
-        return await client.run(tasks, model, BUDGET, endpoint, path, transport, workers=workers)
+        # Start the request timeout only when a connection slot is available.
+        return await client.run(
+            tasks, model, BUDGET, endpoint, path, transport, workers=min(workers, MAX_PROXY_CONNECTIONS)
+        )
 
 
 def report(trials: list[screen.Trial], rows: dict) -> None:
