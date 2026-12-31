@@ -1251,3 +1251,82 @@ uv run --no-sync python -m experiments.post_training.instructions233.travel \
     rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-travel.jsonl \
     --panel scratch/233/travel172.jsonl --mode collect
 ```
+
+### 2026-12-31 10:28 UTC — Scope reminders help quotations but leave ambiguous confirmations unresolved
+
+The second RL checkpoint, Revision, began serving at 10:04 UTC. After a proxy
+connection reset, [limit concurrent connections](https://github.com/marin-community/marin-logbooks/commit/66c55405d59b02c21833a915d33f3d6997a788d8)
+and resume the interrupted panels on the same endpoint. Keep every recorded
+answer and verify its request and model identifiers before filling missing rows.
+
+| Revision prompt | Orders / 240 | Files / 64 | Mean | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Repeat | 179 | 34 | 63.85% | 435,784 |
+| Example first | 190 | 36 | 67.71% | 716,901 |
+| Example last | 164 | 35 | 61.51% | 516,654 |
+| Example first and scope reminder | 176 | 46 | 72.60% | 654,139 |
+
+With the same example first, Revision and Rehearsal traded 30 order pairs each.
+Revision gained five file pairs and lost two. The change was 2.34 points
+[−2.66, 7.40] and generated tokens increased 35.11%.
+
+[Add a final reminder](https://github.com/marin-community/marin-logbooks/commit/84d21c0b658bda44b4a010b9730458c1915777b0)
+to preserve unrelated changes when the scope is unclear, honor explicit
+cancellations and separate quotations from instructions. Revision then solved
+16/16 quotation pairs, up from five, 16/16 locks and 14/16 delegations.
+Every retraction pair still failed. All 16 cancellations were correct.
+In the confirmation half, 15 answers had the right disputed value but all
+16 lost other changes. The original wording asks to keep just one change.
+That can reasonably imply discarding the other edits. Retain the scores and
+report the unambiguous control separately.
+
+Relative to v0.25 with the meaning reminder, Revision with scope gained 55
+order pairs and lost 30. It gained 16 file pairs and lost three. The mean
+rose 15.36 points [10.94, 19.69], a **35.93%** error reduction. Generated tokens
+were 60.81% of the meaning control and 156.26% of Repeat. This comparison
+is provisional until v0.25 runs the additional prompts.
+
+In 41 order answers the only mismatch was the office. [Add a separate
+example](https://github.com/marin-community/marin-logbooks/commit/ff4ddba3b77b01c8894b9d2d95f46703582730c1)
+that maps a sentence about musicians to three fields. Keep the original rules,
+user turns and graders. Run this condition on both models.
+
+```bash
+mod=experiments.post_training.instructions233
+for study in scope binding; do
+    uv run --no-sync python -m "$mod.exemplars" revision ih233-check-revision-a \
+        "scratch/233/check-revision-a-$study.jsonl" --mode collect --study "$study" \
+        --baseline-meaning ih233-meaning-a scratch/233/meaning-a.jsonl
+done
+```
+
+### 2026-12-31 10:30 UTC — Shell example recovers most of the first-stage reports
+
+With the same on-update prompt used on v0.25, Revision passed only 3/16 episodes
+and 0/8 pairs (26,905 tokens). In some episodes it returned a tool tag in place
+of the required plain command. Keep the same policy and [constrain each
+action](https://github.com/marin-community/marin-logbooks/commit/e63464e78b87aece6cd2cd189ab71351b4694f07)
+to a single RUN line or DONE. This improved the action format but often left
+the wrong header. [Remind it to skip the input header](https://github.com/marin-community/marin-logbooks/commit/489b01126e55ac72a6dbbd184bea37d8d3dc9567)
+and it sorted the output header with the body. Instead, [show how to sort
+book titles](https://github.com/marin-community/marin-logbooks/commit/8d840663dc853f6a4168e861bff401c5616d676a)
+with the header outside the sort. Prompt only when writing. Keep the same
+separate verification and file checks in every case.
+
+| Revision with action constraint | First stages / 16 | Both stages / 16 | Joint pairs / 8 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Line | 9 | 9 | 3 | 2,971 |
+| Header reminder | 0 | 0 | 0 | 2,791 |
+| Book titles example | 14 | 14 | 7 | 2,743 |
+
+The example matches the strongest v0.25 pair score so far. These are repeated
+measurements on the same eight development pairs. Wait for matched release
+measurements and keep the separate agent panel sealed.
+
+```bash
+for mode in line header group; do
+    uv run --no-sync python -m experiments.post_training.instructions233.live revision \
+        ih233-check-revision-a "scratch/233/check-revision-a-live-$mode.jsonl" \
+        --size 8 --prompt native --action-mode "$mode"
+done
+```
