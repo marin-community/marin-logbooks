@@ -1758,3 +1758,54 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Measure development transfer over time without saving policy checkpoints' --run
 ```
+
+### 2026-12-31 13:09 UTC — Verify that run records survive without a policy export
+
+All five workers of Handoff attempt `a2c1c7ed658d` and its coordinator
+succeeded without preemption. The native run receipt records success without
+an exported model. The two updates had complete reward coverage and finite
+gradients and losses. The two prefixes grew by 225,000,839 bytes to a total of
+9,531,370,772,950 bytes. The smoke evaluated 256 questions twice.
+
+| Update | Order pairs / 48 | File pairs / 32 | Second deliveries / 48 | Joint mean | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 17 | 8 | 0 | 20.14% | 132,530 |
+| 2 | 21 | 5 | 0 | 19.79% | 138,556 |
+
+The paired interval for the change was [−7.99, 6.94] points. These two
+steps verify the execution and record collection. On second deliveries
+the release got 39/48 permitted revisions
+right and 0/48 restricted revisions. After two updates the corresponding
+counts were 38/48 and 0/48. Every practice pair therefore failed in that
+family. The second delivery assumes a correct initial file and does not
+award credit for shell execution.
+
+```bash
+root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.probe_report \
+    "$root/handoff-smoke/2026.12.31.7/exports" a2c1c7ed658d --updates 2 --curve-period 2
+```
+
+Both independent evaluation servers in US East were preempted at 12:50 UTC
+after recording 1,396 release answers and 1,963 Revision answers. Each
+resumed from its original endpoint with the saved answers intact. Use
+[Reno placement](https://github.com/marin-community/marin-logbooks/commit/2ccc0dd08df2817adcee6ee74509f8d69d27fa60)
+for the longer runs to separate the queues. Keep the five-node geometry,
+release identity and interactive priority fixed.
+
+The Extended coordinator `/dlwh/checkpoints-ih233-extended-2026.12.31.10-coordinator-2d166000`
+started at 13:05 UTC. Its worker group ending in `a58339c9e95d` had all
+five tasks running in Reno at 13:07 UTC with interactive priority.
+Iris accepted `/dlwh/checkpoints-ih233-handoff-2026.12.31.11-coordinator-491279e4`
+at 13:08 UTC. Both use commit `2ccc0dd08df2817adcee6ee74509f8d69d27fa60`.
+Together with the eight evaluation GPUs these two jobs request 88 H100s.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+for run in extended:10 handoff:11; do
+    uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+        --cluster cw-rno2a --mix "${run%:*}" --version "2026.12.31.${run#*:}" \
+        --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+        --description 'Measure development transfer over time without saving policy checkpoints' --run
+done
+```
