@@ -3001,3 +3001,43 @@ the release kept the same letter for 466 of 704 conversations and
 Revision for 287. Neither model kept the same decoded category for
 even one conversation over all rotations. This is evidence against
 using this particular constrained classifier to guide later work.
+
+### 2026-12-31 19:14 UTC — Change the language used to identify the source
+
+[Pair two training mixtures](https://github.com/marin-community/marin-logbooks/commit/261a50a9301a6bdf54af5ccd1007fa4346b5d70b)
+that use the same facts and authority rules. For quotation cases,
+compare ignoring a suggestion from a different job to either following
+a direct request or acting on a suggestion the user adopts. For
+speaker cases, hold the authorized name fixed and vary who submits
+the edit. Independently vary the position of the edit and whether
+the request arrives across one, two or three turns. Include two
+other required changes.
+
+Formula uses one phrase each for quotation, adoption and sender.
+Varied draws from six phrasings for each. Across 4,096 ordered training
+inputs the two arms differ on 868, each in one user message. Of
+these 500 are workspace tasks, 190 bird survey records and 178
+theatre edits. Both arms retain the Cued targets and task identities,
+including conflicting paths. Their 448 evaluation inputs are identical
+to Cued. No tokenized input repeats within either set of 4,544. The
+longest was 659 tokens before tool definitions. Compared every train
+and evaluation example of the previous 15 mixtures with the revision
+before this change. All matched. All 65 focused tests passed.
+
+Use 75 updates with interactive priority on 40 H100s per arm. Keep
+the normal stop requirement for training files and use scope guidance
+only at evaluation. Neither arm saves weights. The primary comparison
+is finished workspace pairs at step 75 with conflicting destinations.
+Report matching destinations separately. Check both direct edits and
+unadopted proposals, then check orders, exact edits and text deliveries
+for losses. These are development results on two workflows with a
+single run each. Comparisons to Cued also change how edits are grouped.
+
+```bash
+mod=experiments.post_training.instructions233
+for pair in formula/31 varied/32; do
+  uv run --no-sync python -m "$mod.reinforce" --mix "${pair%/*}" --version "2026.12.31.${pair#*/}" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Test whether variation in attribution language helps transfer to new instruction sources' --run
+done
+```
