@@ -3112,3 +3112,50 @@ Total generation at step 75 was 278,159 tokens for Cued and 278,905
 for Guided. These are single training runs on development tasks.
 The first panels differed even before either policy updated. Keep
 the final Guided export for the planned larger comparison.
+
+### 2026-12-31 19:57 UTC — Move the disputed edit between fields
+
+A model could solve many training tasks by learning which quantity
+typically needs authorization. [Test this shortcut](https://github.com/marin-community/marin-logbooks/commit/1638116744e596283fd8fd9cc344cc15af7a65d2)
+in three new workspaces. Edit a festival schedule, estimate sheets
+for a print job or apply per-channel offsets to a table of pixels.
+Each user proposes three changes. Two always apply. The third
+depends on the conversation. Keep a fourth value unchanged.
+
+In Fixed, the disputed field always controls the gates, the packet
+count or the red offset. In Rotating, draw the disputed field from
+the three edited fields. Preserve the source data, first delivery,
+three proposed values, authority rule family, destination and order
+of training problems. Changing the field can also change the order
+of the edits. In the print example with 4 packets, 6 copies, 5 pages
+and 9 sample sheets, the requested revision is 8 packets, 10 copies
+and 18 pages. Refusing the change to pages yields 409 sheets.
+Refusing the change to packets yields 729. An authorized update
+yields 1,449 in both arms.
+
+The two arms use identical text training and evaluation data to
+Varied. Of the 1,024 workspace pairs, 690 changed the disputed field.
+All authorized answers stayed fixed. All 690 corresponding restricted
+answers changed. Each arm has 4,544 unique tokenized inputs across the
+two splits. The longest was 659 tokens before tool definitions. On the
+first 36 Rotating pairs a local replay read the expected draft, accepted
+all 72 correct revisions and rejected all 72 opposite revisions. All
+69 focused tests passed.
+
+Use the same 75 updates, interactive priority, 40 H100s per arm,
+normal stop reward and evaluation schedule as Formula and Varied.
+Neither arm exports weights. The main comparison at step 75 counts
+pairs with two exact files and two normal stops when the requested
+destination conflicts. Report matching destinations, archived and
+direct requests, sender controls, text panels and token counts.
+Use these single runs to decide whether to extend this approach.
+Any comparison to Varied also changes the domains.
+
+```bash
+mod=experiments.post_training.instructions233
+for pair in fixed/33 rotating/34; do
+  uv run --no-sync python -m "$mod.reinforce" --mix "${pair%/*}" --version "2026.12.31.${pair#*/}" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Test whether moving a disputed field changes transfer to new workspace revisions' --run
+done
+```
