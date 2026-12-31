@@ -4,15 +4,15 @@
 
 # One CPU coordinator with a four-node training child, as in the #172 run_cards recipe.
 set -euo pipefail
-if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
-    echo "Usage: train.sh direct|contrast|gentle|standard CLUSTER preview|submit" >&2
+if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
+    echo "Usage: train.sh direct|contrast|gentle|standard|mixed CLUSTER preview|submit" >&2
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
 export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
 family=events
 recipe=experiments.post_training.instructions233.train
-if [[ $1 == gentle || $1 == standard ]]; then
+if [[ $1 =~ ^(gentle|standard|mixed)$ ]]; then
     family=workshop
     recipe=experiments.post_training.instructions233.distill
 fi

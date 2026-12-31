@@ -21,6 +21,7 @@ MODELS = {
     "direct": "ih233-events-direct@2026.12.31.1-step-23",
     "gentle": "ih233-workshop-gentle@2026.12.31.1-step-23",
     "standard": "ih233-workshop-standard@2026.12.31.1-step-23",
+    "mixed": "ih233-workshop-mixed@2026.12.31.1-step-23",
     "qwen": "Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0",
 }
 CHECKPOINTS = [model for model in MODELS if model not in {"snowball", "qwen"}]

@@ -4,24 +4,38 @@
 """Measure the learning-rate effect on the same verified, balanced training conversations."""
 
 import hashlib
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from marin.execution.lazy import OUT, apply
 from rigging.filesystem.storage_path import StoragePath
 
-from experiments.post_training.instructions233 import train, verify_training
+from experiments.post_training.instructions233 import interleave, train, verify_training
 from experiments.sft.launcher import ArtifactDatasetSpec, SFTPreset, SFTSpec, main
 
 DIGEST = "9e03b1284fdf93b778d0b9b85feb47a6f77e040d407b64c363d2a6872d15fec8"
-BATCH = 16
+MIXED_DIGEST = "fd12d3b5cf7f916b3909d87f8e4deed3c22ae7ac9e29e50c4e5deb7c19146349"
 STEPS = 24
-RATES = {"gentle": 3e-7, "standard": 1e-6}
 
 
-def stage(*, source: str, digest: str, output: str) -> None:
+@dataclass(frozen=True)
+class Treatment:
+    rate: float
+    digest: str
+    batch: int
+    template: str
+
+
+TREATMENTS = {
+    "gentle": Treatment(3e-7, DIGEST, 16, verify_training.TEMPLATE),
+    "standard": Treatment(1e-6, DIGEST, 16, verify_training.TEMPLATE),
+    "mixed": Treatment(3e-7, MIXED_DIGEST, 32, interleave.TEMPLATE),
+}
+
+
+def stage(*, source: str, digest: str, rows: int, output: str) -> None:
     """Verify the immutable training input before constructing a Levanter cache."""
     data = StoragePath(source).read_bytes()
-    if hashlib.sha256(data).hexdigest() != digest or len(data.splitlines()) != BATCH * STEPS:
+    if hashlib.sha256(data).hexdigest() != digest or len(data.splitlines()) != rows:
         raise ValueError("Unexpected training rows")
     directory = StoragePath(output)
     directory.mkdirs()
@@ -29,12 +43,14 @@ def stage(*, source: str, digest: str, output: str) -> None:
 
 
 def preset(label: str) -> SFTPreset[SFTSpec]:
+    arm = TREATMENTS[label]
     data = apply(
         f"documents/ih233/workshop-{label}",
         stage,
         version=train.VERSION,
-        source=f"s3://marin-us-east-02a/tmp/ttl=7d/ih233/training/{DIGEST}.jsonl",
-        digest=DIGEST,
+        source=f"s3://marin-us-east-02a/tmp/ttl=7d/ih233/training/{arm.digest}.jsonl",
+        digest=arm.digest,
+        rows=arm.batch * STEPS,
         output=OUT,
     )
     dataset = ArtifactDatasetSpec("workshop", data, "workshop.jsonl", 1.0)
@@ -42,11 +58,11 @@ def preset(label: str) -> SFTPreset[SFTSpec]:
         label,
         f"workshop-{label}",
         dataset,
-        verify_training.TEMPLATE,
+        arm.template,
         verify_training.CONTEXT,
-        BATCH,
+        arm.batch,
         STEPS,
-        RATES[label],
+        arm.rate,
     )
     recipe = replace(
         result.recipe,
@@ -58,4 +74,4 @@ def preset(label: str) -> SFTPreset[SFTSpec]:
 
 
 if __name__ == "__main__":
-    main([preset(label) for label in RATES])
+    main([preset(label) for label in TREATMENTS])
