@@ -28,13 +28,15 @@ MODELS = {
 }
 CHECKPOINTS = [model for model in MODELS if model not in {"snowball", "qwen"}]
 BUDGET = client.Budget(4096, 12288, 16384)
+MAX_PROXY_CONNECTIONS = 40
 
 
 async def collect(tasks: list[client.Task], model: client.Binding, endpoint: str, path: Path, workers: int) -> dict:
     """Store first answers locally without reasoning traces."""
     hub = yaml.safe_load(Path("lib/iris/config/marin.yaml").read_text())["dashboard_url"].rstrip("/")
     auth = CfAccessTokenProvider(hub)
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=520)) as session:
+    connector = aiohttp.TCPConnector(limit_per_host=MAX_PROXY_CONNECTIONS)
+    async with aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=520)) as session:
         transport = client.iris_transport(session, hub, endpoint, auth.get_token)
         return await client.run(tasks, model, BUDGET, endpoint, path, transport, workers=workers)
 
