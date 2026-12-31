@@ -20,3 +20,43 @@ This investigation branches from the [compression study at 5c90a5d](https://gith
 3. Require a complete answer for every request, one nonempty reasoning span on each of 128 algebra turns, none on direct GSM8K, no broken markers, at least 243 correct and at most 47,024 generated tokens. The stretch screen requires 244 correct within 40,700 generated and 30,704 reasoning tokens. Only an unchanged-interface checkpoint can advance to the coordinated 23-task, 13-peer release comparison at uncontrolled mean rank ≤8.126357.
 
 Only aggregate results and reproducible procedures are public. The primary study retains the directspace arm and release evaluation.
+
+## 2026-12-31 — The first illegal token comes too late to close the gap
+
+[Audit source c81524b](https://github.com/marin-community/marin-logbooks/commit/c81524b4bf08c9afe3b416781e3caac40a28c0de) ran locally on CPU with the six verified private first-completion captures, the original training files and the release tokenizer. To reproduce with access, set `RECORDS` to the private study root and `TOKENIZER` to the local tokenizer directory.
+
+```bash
+module=experiments.post_training.capabilities172
+uv run python -m "$module.integrity" "$RECORDS/practice" "$TOKENIZER/tokenizer.json"
+uv run python -m "$module.training_boundaries" "$RECORDS" "$TOKENIZER"
+```
+
+[The audit](../../experiments/post_training/capabilities172/integrity.py) matched all 1,536 usage records against the original meter using distances between marker positions. The original grader checks claims, identities, response usage and both counter windows per arm. Returned prompt IDs matched boxperiod exactly and contained no thinking markers. The server meter sees unparsed generation IDs. Its counters agree with the returned IDs, ruling out an answer parser introducing these defects. Algebra and GSM8K are confounded with mode here.
+
+| Checkpoint | Correct | Generated | Nested | Orphan | Unclosed | Strict algebra / direct | Reasoning range |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Release | 244 | 122,102 | 0 | 0 | 0 | 128 / 128 | 92,114 |
+| boxperiod | 243 | 47,024 | 8 | 9 | 0 | 120 / 119 | 31,912–34,509 |
+| boxpeak | 232 | 36,182 | 0 | 11 | 1 | 127 / 117 | 22,400–24,061 |
+| maskmarkers | 239 | 46,013 | 0 | 66 | 2 | 22 / 127 | 7,593–27,580 |
+| maskclose | 236 | 52,493 | 4 | 3 | 7 | 117 / 125 | 37,435–38,816 |
+| barebox | 172 | 42,096 | 1 | 1 | 0 | 127 / 126 | 37,298–37,908 |
+
+Strict algebra requires a leading opening, nonempty interior and exactly one pair. Direct requires zero markers. Completeness is checked separately. Every unclosed turn was empty under the grader and ended without a length cutoff. All compact arms have **undefined official reasoning totals**. Each range uses the original cost for every unambiguous reply, charging unfinished spans through termination. Each malformed reply contributes an interval from zero to its full nonmarker length. This bounds token allocation under the marker protocol, with no estimate of unmarked cognitive work. Missing openings make maskmarkers particularly misleading.
+
+On boxperiod the eight nested algebra replies got 8/8 in 1,535 tokens, versus 117/120 in 33,041 for the rest. All eight reopened after a newline and an earlier box. Nine direct orphans got 8/9 in 1,095 tokens, versus 110/119 in 11,353. All nine immediately preceded a box and six had an earlier box. The two malformed groups consumed 2,630 tokens. The other replies alone cost 44,394 generated and 31,912 reasoning. Only 294 algebra and 88 direct tokens remain from the first illegal ID inclusive. With fixed prefixes, even deleting those suffixes leaves 46,642 tokens, 5,942 over budget. This bounds local savings for fixed prefixes. Decoding may also change earlier choices.
+
+[Training replay](../../experiments/post_training/capabilities172/training_boundaries.py) matched the rendered tokens and loss spans for 544 examples in each of three arms. All 272 thinking targets repeat the final box inside reasoning with a period, then close and emit the same box. All 272 direct targets go from work through a newline to a box. Boxperiod supervises 53,381 tokens. Masking only closings removes 272 and masking both removes 544. The latter leaves only 24 algebra openings and 65 algebra orphans. Across all six arms every nested opening (13) followed a newline after a box and every orphan (90) immediately preceded a box. The evidence favors competing learned continuations around answer formatting and loss of mode control. It does not establish a unique causal feature or rule out numerical sampling variation.
+
+## 2026-12-31 — Matched serving experiment
+
+Use the [pinned practice runtime](../172-snowball-capabilities/release.md) at Marin 75a5690b0ff2e1510d73e576649e3e059f06da9a with its [seven file checksums](runtime.sha256), the same release generation configuration, and the boxperiod manifest pinned in [launch.py](launch.py). Copy release_meter, release_practice, release_parity and marker_policy from the capabilities172 module alongside [processor.py](processor.py) in the campaign's ih172 package. Retain the original top-level ih172_release_meter observer. Use the study checkout's Iris and Rigging packages first on PYTHONPATH and the pinned campaign checkout as the working directory. Supply the original metered release snapshot and an isolated regional output prefix via MARIN_PREFIX.
+
+```bash
+for arm in control guard
+do
+  uv run --no-sync python "$BOOK/launch.py" "$RECORDS" "$SNAPSHOT" "$arm" v1 --submit
+done
+```
+
+Both servers use synchronous scheduling so the processor sees completed output IDs. Keep compilation and CUDA graphs enabled. Each coordinator and its eight-H100 Reno worker use interactive priority. Both use [the original practice requests](../../experiments/post_training/capabilities172/release_practice.py), 16 concurrent, temperature and top-p 1, seeds 172000–172255 and the 32,768 cap. Only guard installs the [constraint](../../experiments/post_training/capabilities172/marker_policy.py). Require an opening first in thinking mode, block restarts and empty spans, block both stop IDs until a token follows the close, and prohibit both markers in direct mode. Report any cutoff or empty reply. Compare to the synchronous control first and the archived standard run separately. These arms test serving only.
