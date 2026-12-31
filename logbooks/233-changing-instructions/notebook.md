@@ -393,3 +393,50 @@ allocation across these jobs is 72 H100s.
 | ih233-events-contrast-20261231-1 | run_levanter_train_lm-0d29b6d4 |
 | ih233-events-direct-20261231-1 | run_levanter_train_lm-37f54960 |
 | ih233-pilot-c, ih233-reference-c, ih233-general-c | No training child |
+
+### 2026-12-31 05:08 UTC — Both interactive training runs completed
+
+Both parents and their four-node training groups succeeded without preemption. Each
+completed 24 steps. The process-zero losses below are training measurements. The
+contrast condition presents a harder decision, so a higher loss cannot tell us whether
+it transfers better.
+
+| Practice | First loss | Final loss | Checkpoint committed UTC | Step completed UTC |
+| --- | ---: | ---: | --- | --- |
+| Direct | 1.43428 | 0.00244 | 04:50:49 | 05:03:51 |
+| Contrast | 1.48343 | 0.01965 | 04:51:51 | 05:05:50 |
+
+Check the two job IDs recorded above in the federated `marin-cw` deployment. This query
+returned one group for each of steps 0 through 23 in both executions. Step 23 appeared
+twice per run with identical values. The offline W&B summaries were present in the logs.
+
+```sql
+SELECT cluster, execution_uid, job_id, step, min(value), max(value), count(*)
+FROM "levanter.metrics"
+WHERE timestamp_ms >= 1798691280000 AND timestamp_ms < 1798692540000
+  AND job_id IN (
+    '/dlwh/ih233-events-direct-20261231-1/run_levanter_train_lm-37f54960',
+    '/dlwh/ih233-events-contrast-20261231-1/run_levanter_train_lm-0d29b6d4'
+  )
+  AND name = 'train_loss' AND process_index = 0
+GROUP BY cluster, execution_uid, job_id, step ORDER BY cluster, step
+```
+
+Each output had executor status SUCCESS and permanent metadata for step 23. The model
+configurations matched the expected architecture, vocabulary, attention heads and depth.
+Each index named 502 tensors and 268,315,531,264 bytes. All 79 listed weight files were
+present and nonempty in each directory. This verifies the inventory. Loading and evaluating
+the weights remains necessary. The two experimental outputs have seven-day storage lifetimes.
+
+Cancel the gated Reno release job at 04:50 UTC and move it to US West. The release worker
+started after contrast training finished. Submit each [checkpoint evaluation](https://github.com/marin-community/marin-logbooks/commit/5e5484a638bbd1e8c6217761feef960593cde254)
+in US East alongside the exports. Use four H100s per model, the same release tokenizer
+and identical development requests. The five outstanding evaluation requests including
+Qwen and the general baseline total 16 H100s. All use interactive priority.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/serve.sh" pilot-d snowball
+bash "$d/serve.sh" score-direct-a direct
+bash "$d/serve.sh" score-contrast-a contrast
+```
