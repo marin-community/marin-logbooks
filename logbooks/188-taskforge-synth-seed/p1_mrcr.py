@@ -365,7 +365,9 @@ def verified_recall_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[C
     return task, controls
 
 
-def validate_screened_dialogues(root: StoragePath, writer: StoragePath, output: StoragePath, wave: str) -> None:
+def validate_screened_dialogues(
+    root: StoragePath, writer: StoragePath, output: StoragePath, wave: str, *, hosted_teachers: bool = False
+) -> None:
     """Validate the fixed transcript without asking an author to reproduce the context."""
     inputs = []
     originals = {}
@@ -385,7 +387,9 @@ def validate_screened_dialogues(root: StoragePath, writer: StoragePath, output: 
                 "solver_image": None,
             }
         )
-    accepted, outcomes = validate_prebuilt_inputs(root, output, wave, "mrcr", inputs, chat_concurrency=6)
+    accepted, outcomes = validate_prebuilt_inputs(
+        root, output, wave, "mrcr", inputs, chat_concurrency=6, hosted_teachers=hosted_teachers
+    )
     entries = []
     for entry, task in accepted:
         original = originals[entry["proposal"]]
@@ -417,7 +421,7 @@ def main():
     if args.stage == "validate":
         if args.root is None or args.writer is None or args.wave is None:
             parser.error("Validating recall tasks requires the screened writer directory, root and wave")
-        validate_screened_dialogues(args.root, args.writer, args.output, args.wave)
+        validate_screened_dialogues(args.root, args.writer, args.output, args.wave, hosted_teachers=args.hosted_teachers)
         return
     if args.dialogues is None or args.seed_manifest is None:
         parser.error("Recall authoring requires a qualified manifest and original dialogue inputs")
