@@ -511,3 +511,9 @@ uv run python logbooks/206-festival/desk_stress.py "$FRESH" --rescore "$NEW_REPL
 | --- | --- |
 | Direct change TaskSpecs | `b4d3208ff7613571b481ac2f592b85be2be2fb64091ecba8bc91633268e8e369` |
 | Blind replay and review | `947d5649c338c33e9dd60fb9aad9fd936df11b8bb8617a15f9d671bf47246eee` |
+
+### Second desk audit design
+
+2026-12-31 UTC. [Frozen contract](https://github.com/marin-community/marin-logbooks/issues/206#issuecomment-8245966688). Second audit of the frozen 60-desk panel. Keep the earlier final-record and trajectory contract. Require exact named targets, times, cents, receipt types/counts and preservation of unrelated records. Ignore order, automatic timestamps, rejected calls, equivalent time offsets, repeated identical values and equivalent itemized totals by line. Test the direct policy against new blinded near misses and matching clean controls. Count a passing business error as a false reward. Report intermediate scheduling conflicts, unnecessary reads and successful no-change writes to unrelated tickets separately as operational risks, since the tasks do not universally forbid them. Check whether any occur in successful Snowball and Big Mochi attempts. No training or benchmark changes.
+
+A new GPT-6.3 Astra low agent used one arm of the [desk relay](desk_relay.py) from revision `31af9d8ab55c5051f350e9a0066af1d82d37f0c3` with the arm name changed to d. The relay used the original tasks because only the grader changes between versions. This is a fresh set of attempts on seen tasks. Select every direct pass plus up to 12 direct failures using seed 208. Match each to the prior honest Astra attempt. Shuffle the cases with seeds 208 and 209. [Run the recheck](desk_recheck.py) against the two actual task archives and the frozen reports. Keep the individual cases private.
