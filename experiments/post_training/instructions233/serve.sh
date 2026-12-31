@@ -43,4 +43,4 @@ uv run --no-sync marin-serve iris "$model" --served-model-name "$served" \
     "${engine[@]}" "${weights[@]}" --max-model-len 16384 --max-num-batched-tokens 7168 \
     --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Measure paired decisions and execution on multi-turn instructions' \
-    --timeout-hours 1 --max-retries-preemption 1 --no-cache --no-wait "$@"
+    --timeout-hours 1 --max-retries-preemption 16 --no-cache --no-wait "$@"
