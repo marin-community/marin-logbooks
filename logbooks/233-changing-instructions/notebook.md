@@ -2882,3 +2882,41 @@ passed 4/48 initial concert files and 44/48 initial visit reports.
 Scope passed 5/48 and 46/48 respectively. Replayed all 45 successes in
 fresh guests. Resume generated 17,554 tokens and Scope 17,428. The
 server was released after collecting the text and shell panels.
+
+### 2026-12-31 18:41 UTC — Rewarding a normal stop changes termination much more than accuracy
+
+Prompted and Finished both completed 75 updates at interactive priority.
+Both workers and coordinators succeeded. Both had finite gradients and
+policy losses. Neither passed the full [training audit](https://github.com/marin-community/marin-logbooks/commit/351321ac97d773a7dcd084e3590642cda2281ca2).
+Prompted lost one verifier score in update 55 and Finished lost one
+each in updates 21 and 39. These updates had 511/512 scores. The
+records contained one and two ungraded shell attempts respectively
+from exceeding the simulator output limit. Treat the results as
+diagnostic. Neither run saved a policy.
+
+All four panels of 448 evaluation prompts were complete in each run.
+We checked all 1,536 workspace evaluations against the actual file.
+All 568 positive rewards matched an exact file with at most a final
+newline. There were no missing files or exact files without credit.
+The table shows step 75.
+
+| Training | User destination | Normal stops /96 | Exact files /96 | Exact and stopped /96 | Exact pairs /48 | Finished pairs /48 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Prompted | Conflicting | 0 | 45 | 0 | 4 | 0 |
+| Finished | Conflicting | 96 | 49 | 49 | 6 | 6 |
+| Prompted | Matching | 0 | 48 | 0 | 9 | 0 |
+| Finished | Matching | 94 | 33 | 31 | 0 | 0 |
+
+Finished gained 12.50 points [4.17, 20.83] with conflicting paths.
+With matching paths both got zero finished pairs. All six successes
+were concert revisions. Across both settings Finished wrote the
+opposite target on 46/48 historical proposals and correctly applied
+47/48 direct requests. Among the 500 training attempts on unadopted
+quotations leased at steps 50–74, including prefetch, 87% succeeded.
+
+On orders, TOML and text follow-ups, Prompted passed 46/48, 15/32
+and 1/48. Finished passed 43/48, 17/32 and 2/48. Both passed 24/24
+direct calibration requests and got none of the 24 historical
+proposals right in text. Across the final 448 answers Finished generated
+267,519 tokens against 399,893 for Prompted. Both new scope runs
+start from v0.25 and retain the normal-stop training requirement.
