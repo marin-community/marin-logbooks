@@ -15,7 +15,7 @@ from rolloutengine.harness.office.desk import ROUTES, DeskSession, DeskSetup
 from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage
 from taskcompendium.models import TaskSpec, TextMessage
 
-from experiments.post_training.festival.browser import FRESH_DIGEST, desk_catalog, desk_digest
+from experiments.post_training.festival.browser import FRESH_RELEASES, desk_catalog, desk_digest
 
 from .desk_eval import COMPLETION, CONTEXT, MOCHI, MOCHI_INDEX, MODEL, REVISION, SAMPLING, attempt, episode
 
@@ -97,8 +97,8 @@ async def verify(
             source_digest = desk_digest(original_path)
         original = desk_catalog(original_path, source_digest)
     mochi = report["model"] == MOCHI
-    if mochi and (digest != FRESH_DIGEST or original_path):
-        raise ValueError("Big Mochi requires the original fresh desk panel")
+    if mochi and (digest not in FRESH_RELEASES or source_digest not in FRESH_RELEASES):
+        raise ValueError("Big Mochi requires a fresh desk panel")
     expected = dict(
         model=MOCHI if mochi else MODEL,
         revision=MOCHI_INDEX if mochi else REVISION,
@@ -124,7 +124,8 @@ async def verify(
     pairs: Counter[tuple[bool, bool]] = Counter()
     cases = {}
     results = {}
-    for task, row in zip(tasks.values(), report["rows"], strict=True):
+
+    async def verified_attempt(task: TaskSpec, row: dict) -> dict:
         source = original[task.id] if original else task
         frozen = await replay(source, row)
         observed = frozen["observations"]
@@ -140,15 +141,20 @@ async def verify(
             scored = await replay(task, row)
             if dict(scored, digest=frozen["digest"], reward=frozen["reward"]) != frozen:
                 raise ValueError(("Changed trajectory", task.id))
+        return scored
+
+    for task, row in zip(tasks.values(), report["rows"], strict=True):
+        scored = await verified_attempt(task, row)
         results[task.id] = dict(public_trace(scored), original_passed=row["reward"] == 1)
         if mochi:
             results[task.id]["model"] = MOCHI
         if baseline:
             other = baseline[task.id]
-            if other["digest"] != row["digest"] or await replay(task, other) != other:
+            if other["digest"] != row["digest"]:
                 raise ValueError(("Snowball comparison failed to reproduce", task.id))
-            results[task.id]["snowball"] = dict(public_trace(other), original_passed=other["reward"] == 1)
-            pairs[other["reward"] == 1, row["reward"] == 1] += 1
+            control_attempt = await verified_attempt(task, other)
+            results[task.id]["snowball"] = dict(public_trace(control_attempt), original_passed=other["reward"] == 1)
+            pairs[control_attempt["reward"] == 1, scored["reward"] == 1] += 1
         case = await records(task, scored)
         raw = json.dumps(case, sort_keys=True, ensure_ascii=False)
         cases[sha256(raw.encode()).hexdigest()[:16]] = raw

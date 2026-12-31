@@ -213,6 +213,32 @@ uv run python -m experiments.post_training.office.desk_worlds \
   outputs/office/desk-brief-glm.jsonl outputs/office/desk-fresh-v1.parquet
 ```
 
+### Grade ticket writes and reschedules
+
+Use the atomic release to check the history of successful edits as well as
+the final records. It uses the original GLM requests and tools. The grader
+checks which tickets received writes, including updates that only advance a
+version stamp. A move that changes both time boundaries must set them in
+one calendar patch. A change to just one boundary is valid when the other
+stays fixed. You can still change unrelated fields separately on the same
+record. A second effective change to the same field fails even if it corrects
+a mistake. Failed calls do not count.
+
+Build the release from the frozen private archive and open it in the browser.
+
+```bash
+uv run python -m experiments.post_training.office.desk_atomic \
+  outputs/office/desk-fresh-v1.parquet outputs/office/desk-fresh-atomic-v1.parquet
+uv run python -m experiments.post_training.festival.browser \
+  --desk outputs/office/desk-fresh-atomic-v1.parquet
+```
+
+For paired replay of a run collected on the original release, use the atomic
+archive as the first argument to `desk_replay` and append
+`--original outputs/office/desk-fresh-v1.parquet`. The replay checks both
+saved attempts before rescoring. Open the resulting comparison with the
+same atomic archive. The browser checks that each report matches its release.
+
 ### Compare Big Mochi with Snowball
 
 Use the original Big Mochi RL step 200 BF16 policy directory for

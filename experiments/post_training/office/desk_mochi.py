@@ -27,7 +27,7 @@ from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import SecretBehavior
 from rigging.timing import Duration
 
-from experiments.post_training.festival.browser import FRESH_DIGEST, desk_catalog
+from experiments.post_training.festival.browser import desk_catalog, fresh_digest
 
 from .desk_eval import CONTEXT, MOCHI, MOCHI_INDEX, run_panel
 
@@ -112,9 +112,10 @@ def main():
     with TemporaryDirectory() as folder:
         path = Path(folder) / "tasks.parquet"
         path.write_bytes(args.archive.read_bytes())
-        tasks = list(desk_catalog(path, FRESH_DIGEST).values())
+        digest = fresh_digest(path)
+        tasks = list(desk_catalog(path, digest).values())
     with remote_inference(inference(args.weights)) as session:
-        run_panel(tasks, session.model.endpoint, FRESH_DIGEST, args.output, MOCHI, MOCHI_INDEX)
+        run_panel(tasks, session.model.endpoint, digest, args.output, MOCHI, MOCHI_INDEX)
 
 
 if __name__ == "__main__":

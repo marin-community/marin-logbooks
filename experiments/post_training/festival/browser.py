@@ -40,6 +40,8 @@ REVIEWED_GUIDED_DIGEST = "a6d98572d21fb96a098d258b566c6a4d45064577db9cc4d9f76967
 DESK_PAIRS = {DESK_DIGEST: GUIDED_DIGEST, REVIEWED_DIGEST: REVIEWED_GUIDED_DIGEST}
 BRIEF_DIGEST = "7f15533797ca9a4624221dca62c41ec9e6129ed09c91af5ea172dc6f9daf83e9"
 FRESH_DIGEST = "0403a6d21e2377e89d03e594dc7862298ef79db8807326edf0b3fdfa9ed4b31e"
+ATOMIC_DIGEST = "f5633f9ef652fd506ad3050af0584c277908d08edbdaa13ebebdab728ccdbcdc"
+FRESH_RELEASES = {FRESH_DIGEST, ATOMIC_DIGEST}
 WEB = Path(__file__).with_name("web")
 
 
@@ -181,8 +183,15 @@ def inspections(task: TaskSpec) -> list[Action]:
 
 def desk_digest(path: Path) -> str:
     digest = sha256(path.read_bytes()).hexdigest()
-    if digest not in (BRIEF_DIGEST, FRESH_DIGEST) and digest not in DESK_PAIRS and digest not in DESK_PAIRS.values():
+    if digest not in {BRIEF_DIGEST, *FRESH_RELEASES, *DESK_PAIRS, *DESK_PAIRS.values()}:
         raise ValueError("Unexpected service desk release")
+    return digest
+
+
+def fresh_digest(path: Path) -> str:
+    digest = desk_digest(path)
+    if digest not in FRESH_RELEASES:
+        raise ValueError("Expected a fresh desk release")
     return digest
 
 
@@ -434,11 +443,12 @@ def main():
     if args.desk_fresh:
         if digest != BRIEF_DIGEST or not desk:
             parser.error("Combine fresh cases only with the brief desk release")
-        fresh = desk_catalog(args.desk_fresh, FRESH_DIGEST)
+        release = fresh_digest(args.desk_fresh)
+        fresh = desk_catalog(args.desk_fresh, release)
         if any(t.interaction_tools != next(iter(desk.values())).interaction_tools for t in fresh.values()):
             raise ValueError("Incompatible desk tool descriptions")
         if args.desk_fresh_results:
-            results = desk_results(args.desk_fresh_results, fresh, FRESH_DIGEST) | (results or {})
+            results = desk_results(args.desk_fresh_results, fresh, release) | (results or {})
         desk = fresh | desk
     uvicorn.run(
         browser(catalog(args.archive), desk, results),
