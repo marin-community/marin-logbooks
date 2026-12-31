@@ -1634,3 +1634,9 @@ Use the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-c
 Iris preempted the diagnostic coordinator while its inference worker was waiting for batch admission. The restarted coordinator stopped at the existing start marker. The original job ended with zero claims, zero replies and zero usage windows. We preserved the marker and verified all three control receipts again.
 
 Use a separate destination and lock for `ih172-release28-practice-plainanswerb-e433717881`. The replacement preview matched the original model, evaluation bundle, tokenizer, 256 requests and Reno batch settings. Keep the original thresholds and diagnostic restriction.
+
+### 2026-12-31 Interactive scheduling for the practice diagnostic
+
+The second coordinator timed out after the inference worker spent four hours waiting for placement. The worker never started. We verified zero claims, replies and usage windows and preserved the start marker.
+
+Request interactive priority for both the coordinator and inference worker in Reno under `ih172-release28-practice-plainansweri-e433717881`. Use a separate lock and destination. The preview checked the same inference export, evaluator, tokenizer and 256 distinct requests. All three control receipts matched. The scoring rules, thresholds and diagnostic restriction remain unchanged. Future study jobs also request interactive priority.
