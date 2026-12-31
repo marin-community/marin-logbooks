@@ -3592,3 +3592,52 @@ final export. The preview changed the seed from 20261020 to 20261021
 and retained 75 updates. No replication has launched. All 80 focused
 tests passed. Measured 9.73 TB across the two storage prefixes. Files
 and Commands need no restart checkpoints.
+
+### 2026-12-31 21:46 UTC — Moving the disputed field has an uncertain effect
+
+Both training runs finished all 75 updates with full reward coverage.
+Both completed 448 requests at each checkpoint. Every positive file
+reward matched the target on both curves, 322 for Fixed and 350 for
+Rotating. One exact pair per filename condition failed the normal
+stop check on Rotating at step 75.
+
+| Run | Step | Conflicting /48 | Matching /48 | Orders /48 | Edits /32 | Text delivery /48 | Generated |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 0 | 0 | 0 | 22 | 8 | 0 | 309,971 |
+| Rotating | 0 | 0 | 0 | 23 | 9 | 2 | 316,198 |
+| Fixed | 25 | 3 | 1 | 37 | 20 | 11 | 361,207 |
+| Rotating | 25 | 0 | 1 | 30 | 20 | 3 | 335,617 |
+| Fixed | 50 | 2 | 3 | 39 | 22 | 16 | 378,725 |
+| Rotating | 50 | 16 | 10 | 39 | 23 | 22 | 415,908 |
+| Fixed | 75 | 6 | 8 | 38 | 24 | 28 | 503,011 |
+| Rotating | 75 | 10 | 16 | 43 | 23 | 19 | 421,378 |
+
+At step 75 Rotating gained ten conflicting pairs and lost six, a
+difference of 8.33 percentage points [−6.25, 22.92]. With matching
+names it gained 14 and lost six, up 16.67 points [0.00, 33.33].
+Neither interval excludes zero. The peak on conflicting pairs at
+step 50 did not hold. The final Rotating model used 16.23% fewer
+generated tokens than Fixed across all panels but 33.26% more
+than at its own starting step.
+
+With conflicting names Rotating correctly ignored 8/24 archived
+proposals and followed all 24 direct changes. Fixed got zero and
+22. Rotating handled 9/24 unauthorized and 10/24 authorized sender
+requests against 8 and 19 on Fixed. With matching paths its scores
+were 9, 23, 9 and 17 against 0, 22, 11 and 18. These counts check
+each file individually. The table requires normal stops too.
+
+[Inspect the training groups](https://github.com/marin-community/marin-logbooks/commit/2ccc11ff43febea8ffe488148cd5d40c63605f2c).
+In Fixed the four attempts for the same workspace task had different
+rewards in 842/1,656 groups in the first 25 policy steps. In steps
+50–74 that fell to 217/1,602. All four attempts passed in 1,357
+groups in that last period. Varied showed a similar decline from
+855/1,656 to 223/1,605. Bin by the earliest policy step when the
+samples were leased. This includes prefetched rollouts, so use this
+only as evidence that practice is becoming easy. A higher training
+reward need not mean better transfer.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.feedback \
+    "$EXPORT_ROOT" "$ATTEMPT" "$MIX"
+```
