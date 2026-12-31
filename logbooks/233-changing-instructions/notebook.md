@@ -440,3 +440,52 @@ bash "$d/serve.sh" pilot-d snowball
 bash "$d/serve.sh" score-direct-a direct
 bash "$d/serve.sh" score-contrast-a contrast
 ```
+
+### 2026-12-31 05:18 UTC — Short event supervision leaves substantial execution errors
+
+Both servers loaded the step 23 weights. Score the first answer on each side of every
+development pair. Each mean weights work orders and exact files equally. Each prompt
+has 480 order responses and 128 file responses per checkpoint with thinking enabled.
+
+| Training | Prompt | Orders / 240 | Files / 64 | Mean | Order tokens per reply |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Direct | Native | 31 | 11 | 15.05% | 50.33 |
+| Direct | Decide | 30 | 23 | 24.22% | 50.68 |
+| Direct | Review | 28 | 4 | 8.96% | 49.52 |
+| Direct | Resolved | 82 | 16 | 29.58% | 54.65 |
+| Contrast | Native | 31 | 13 | 16.61% | 48.35 |
+| Contrast | Decide | 27 | 14 | 16.56% | 45.23 |
+| Contrast | Review | 24 | 11 | 13.59% | 44.16 |
+| Contrast | Resolved | 68 | 14 | 25.10% | 52.14 |
+
+Even when explicitly supplied the effective inputs, the stronger checkpoint missed
+158 of 240 order pairs. Check arithmetic, field order and copying alongside permission
+decisions. With thinking disabled, the highest eligible scores were 6.67% for direct
+and 4.69% for contrast. Each native checkpoint passed zero of 16 workspace episodes.
+Direct declared the first stage done eight times and contrast ten times. No first file
+passed content checks. This gives no evidence of a better follow-up policy.
+
+The first live invocation rejected the lowercase prompt before sending requests. Run
+the same command with the accepted enum name. The [CLI fix](https://github.com/marin-community/marin-logbooks/commit/c6e52f3b8f49adcc945fba05036ee51adf2b032f)
+restores the documented spelling for future runs. All 18 focused tests passed.
+
+```bash
+for model in direct contrast; do
+    tag=score-$model-a
+    mod=experiments.post_training.instructions233
+    uv run --no-sync python -m "$mod.rank" "$model" "ih233-$tag" "scratch/233/$tag.jsonl" "scratch/233/$tag-edits.jsonl"
+    uv run --no-sync python -m "$mod.answer_only" "$model" "ih233-$tag" "scratch/233/$tag-direct.jsonl" "scratch/233/$tag-direct-edits.jsonl" --mode report
+done
+```
+
+Use the existing four-GPU deployments for all three general evaluations. Cancel the
+unadmitted two-GPU release request in Reno. Move the reference to US West with
+`bash experiments/post_training/instructions233/serve.sh reference-d qwen` after
+cancelling the gated Reno job. The handover validated all 1,762 saved requests.
+The general evaluations and release screens are still in progress.
+
+Next test whether verified demonstrations across several activities can preserve
+execution while teaching scoped revisions. Require correct final answers on both
+sides for paired practice. Keep all confirmation and live evaluation tasks out of
+demonstration generation. Skipping pairs the teacher misses may bias the curriculum
+toward easier decisions, so measure the acceptance rate per rule.
