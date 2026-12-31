@@ -18,12 +18,11 @@ from finestore.rl.run_records import (
 )
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.post_training.instructions233 import paired, rehearsal, reminder
+from experiments.post_training.instructions233 import curve, paired, rehearsal, reminder, workshop
 
 
-def panel(rows: list[EvaluationTaskRow], step: int) -> reminder.Panel:
+def panel(rows: list[EvaluationTaskRow], step: int, cases: list[workshop.Example]) -> reminder.Panel:
     """Keep failures and require both branches of each expected probe exactly once."""
-    cases = rehearsal.practice(rehearsal.PROBE_SEED, rehearsal.PROBE_PAIRS)
     expected = {c.task.id: c for c in cases}
     decisions: dict[tuple[str, StrEnum, int], dict[int, bool]] = {}
     tokens = 0
@@ -48,7 +47,8 @@ def panel(rows: list[EvaluationTaskRow], step: int) -> reminder.Panel:
 @click.argument("export_root")
 @click.argument("attempt_id")
 @click.option("--updates", type=click.IntRange(1), required=True)
-def main(export_root: str, attempt_id: str, updates: int) -> None:
+@click.option("--curve-period", type=click.IntRange(1))
+def main(export_root: str, attempt_id: str, updates: int, curve_period: int | None) -> None:
     """Check the attempt receipt and all updates before reporting practice changes."""
     if export_root.startswith("s3://"):
         configure_coreweave_s3()
@@ -56,7 +56,10 @@ def main(export_root: str, attempt_id: str, updates: int) -> None:
     if record is None or record.result is None or record.result.state != LaunchState.SUCCEEDED:
         raise ValueError("Missing successful native receipt")
     model = record.result.model
-    if model is None or model.global_step != updates:
+    if curve_period is not None:
+        if model is not None or updates % curve_period:
+            raise ValueError("Expected a checkpoint-free curve with complete evaluation periods")
+    elif model is None or model.global_step != updates:
         raise ValueError("Missing final policy")
     metrics = read_attempt_metrics(export_root, attempt_id)
     for i in range(1, updates + 1):
@@ -66,14 +69,18 @@ def main(export_root: str, attempt_id: str, updates: int) -> None:
         if not all(math.isfinite(step[k]) for k in ("policy/raw_grad_norm", "policy/policy_loss")):
             raise ValueError(f"Nonfinite training metric at step {i}")
     rows = read_evaluations(export_root, attempt_id=attempt_id)
-    before, after = panel(rows, 0), panel(rows, updates)
-    change = paired.comparison(before, after)
-    # The native score table supplies completion counts only.
-    del change["total_token_ratio"]
-    for i, p in [(0, before), (updates, after)]:
-        solved = Counter(source for (source, _, _), passed in p.joint.items() if passed)
-        click.echo(json.dumps(dict(step=i, joint=solved, tokens=p.generated)))
-    click.echo(json.dumps(change))
+    cases = curve.probes() if curve_period else rehearsal.practice(rehearsal.PROBE_SEED, rehearsal.PROBE_PAIRS)
+    before = panel(rows, 0, cases)
+    for i in range(0, updates + 1, curve_period or updates):
+        current = panel(rows, i, cases)
+        solved = Counter(source for (source, _, _), passed in current.joint.items() if passed)
+        totals = Counter(source for source, _, _ in current.joint)
+        click.echo(json.dumps(dict(step=i, joint=solved, pairs=totals, tokens=current.generated)))
+        if i:
+            change = paired.comparison(before, current)
+            # The native score table supplies completion counts only.
+            del change["total_token_ratio"]
+            click.echo(json.dumps(change))
 
 
 if __name__ == "__main__":

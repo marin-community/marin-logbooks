@@ -23,12 +23,13 @@ from marin.rl.skyrl import (
 from skyrlrecipe import ContextBudget, RecipePatch, SkyRLRecipe, sections
 
 from experiments.models import ModelConfig, download_model
-from experiments.post_training.instructions233 import collect, rehearsal
+from experiments.post_training.instructions233 import collect, curve, rehearsal
 from experiments.post_training.rl_compose import _training_config, cluster_config_path
 from experiments.post_training.rl_presets import NO_DRAFT, Training
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
 
 REPLY_LIMIT = 2048
+CURVE_PERIODS = 3
 
 
 @click.command()
@@ -36,7 +37,7 @@ REPLY_LIMIT = 2048
 @click.option("--mix", type=click.Choice([m.value for m in rehearsal.Mix]), default="rehearsal")
 @rl_build_options
 def main(smoke: bool, mix: str) -> ArtifactStep:
-    """Train on the selected edit mixture, then export only the final policy."""
+    """Measure a learning curve in memory or train and export the final policy."""
     name = f"checkpoints/ih233/{mix}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
     model_id, revision = collect.MODELS["snowball"].split("@")
@@ -51,29 +52,31 @@ def main(smoke: bool, mix: str) -> ArtifactStep:
     workload = layout.workload
     assert isinstance(workload, Training)
     plan = workload.plan
-    steps = 2 if smoke else preset.updates
+    study = rehearsal.Mix(mix)
+    period = 2 if smoke else preset.updates
+    steps = period * CURVE_PERIODS if study.learning_curve and not smoke else period
     preset = replace(
         preset.with_updates(steps),
         recipe=replace(preset.recipe, layout=layout),
         model=model,
         default_draft=None,
-        checkpoints="latest",
-        checkpoint_every=steps,
+        checkpoints="none" if study.learning_curve else "latest",
+        checkpoint_every=None if study.learning_curve else steps,
         retention=replace(preset.retention, resume_checkpoint_count=1),
-        export="latest",
+        export="none" if study.learning_curve else "latest",
     )
-    data = apply(f"datasets/ih233/{mix}", rehearsal.build_data, version=version, output=OUT, mix=rehearsal.Mix(mix))
+    data = apply(f"datasets/ih233/{mix}", rehearsal.build_data, version=version, output=OUT, mix=study)
     reference = EVALUATIONS["eval_lite"]
     sampling = reference.profile.sampling_params.replace(max_generate_length=REPLY_LIMIT)
     primary = replace(
         reference,
         name="practice",
         file="validation",
-        every=steps,
+        every=period,
         at_start=True,
         profile=reference.profile.replace(sampling_params=sampling),
     )
-    size = rehearsal.PROBE_PAIRS * 4
+    size = curve.SAMPLES if study.learning_curve else rehearsal.PROBE_PAIRS * 4
     config = _training_config(preset, (), model, NO_DRAFT)
     _, in_flight = workload.batch_parameters(config)
     config = config.merge(

@@ -67,7 +67,7 @@ GROUPS = ("fern", "moss", "rose", "iris", "lily", "mint", "reed", "sage")
 @dataclass(frozen=True)
 class Example:
     task: Task
-    rule: Rule
+    rule: StrEnum
     expected: str
 
 
