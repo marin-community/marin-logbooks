@@ -1,0 +1,152 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Audit original Snowball completion IDs independently of the release state machine."""
+
+import hashlib
+import json
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+import click
+from tokenizers import Tokenizer
+
+from . import practice_report, release_practice
+from .release_meter import END_THINK, START_THINK, Usage
+
+MARKERS = (START_THINK, END_THINK)
+ARMS = ("boxperiod", "release", "boxpeak", "maskmarkers", "maskclose", "barebox")
+
+
+@dataclass(frozen=True)
+class Boundary:
+    usage: Usage
+    positions: tuple[int, ...]
+    errors: tuple[int, ...]
+    mode_ok: bool
+
+    @property
+    def bounds(self) -> tuple[int, int]:
+        if self.errors:
+            return 0, self.usage.generated - len(self.positions)
+        return self.usage.reasoning, self.usage.reasoning
+
+
+def inspect_ids(tokens: list[int], finish: str, thinking: bool) -> Boundary:
+    """Use gaps between consecutive marker positions, including any unfinished suffix."""
+    positions = tuple(i for i, token in enumerate(tokens) if token in MARKERS)
+    marks = tuple(tokens[i] for i in positions)
+    errors = tuple(i for i, previous in zip(positions, (END_THINK, *marks), strict=False) if tokens[i] == previous)
+    stops = (*positions[1:], len(tokens))
+    interior = sum(stop - i - 1 for i, stop in zip(positions, stops, strict=False) if tokens[i] == START_THINK)
+    usage = Usage(
+        len(tokens),
+        interior,
+        1,
+        int(interior > 0),
+        int(marks[-1:] == (START_THINK,)),
+        int(bool(errors)),
+        int(finish == "length"),
+    )
+    mode_ok = (marks == MARKERS and positions[0] == 0 and interior > 0) if thinking else not marks
+    return Boundary(usage, positions, errors, mode_ok)
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def verify_receipt(root: Path) -> None:
+    files = {p.name: digest(p.read_bytes()) for p in root.iterdir()}
+    expected = (root.parent / f"practice-{root.name}.verified").read_text().strip()
+    if digest(json.dumps(files, sort_keys=True).encode()) != expected:
+        raise ValueError("Capture changed since verification")
+
+
+def response(root: Path, index: int) -> dict:
+    return json.loads((root / f"{index}.json").read_bytes())["response"]
+
+
+def audit(root: Path, reference: Path, panel: list[dict], tok: Tokenizer) -> list[practice_report.Result]:
+    """Verify the official records and emit only grouped diagnostics."""
+    verify_receipt(root)
+    rows = practice_report.read_arm(root, panel, tok)
+    groups = defaultdict(Counter)
+    for i, (item, result) in enumerate(zip(panel, rows, strict=True)):
+        data = response(root, i)
+        base = response(reference, i)
+        prompt = data["prompt_token_ids"]
+        thinking = item["family"] == "algebra"
+        expected = "Reasoning: /think" if thinking else "Reasoning: /nothink"
+        if (
+            prompt != base["prompt_token_ids"]
+            or len(prompt) != result.prompt_tokens
+            or set(MARKERS).intersection(prompt)
+            or expected not in tok.decode(prompt)
+        ):
+            raise ValueError("Unexpected rendered prompt")
+        (choice,) = data["choices"]
+        tokens = choice["token_ids"]
+        check = inspect_ids(tokens, choice["finish_reason"], thinking)
+        if check.usage != result.usage:
+            raise ValueError("Official and independent counts differ")
+        stratum = "malformed" if check.errors else "unclosed" if check.usage.unclosed else "complete"
+        stats = groups[item["family"], stratum]
+        stats.update(
+            n=1,
+            correct=int(result.correct),
+            empty=int(result.empty),
+            unclosed=check.usage.unclosed,
+            cutoff=check.usage.cutoffs,
+            generated=len(tokens),
+            mode_ok=int(check.mode_ok),
+            low=check.bounds[0],
+            high=check.bounds[1],
+        )
+        for j in check.errors:
+            before = tok.decode(tokens[:j], skip_special_tokens=False)
+            after = tok.decode(tokens[j + 1 :], skip_special_tokens=False)
+            kind = "nested" if tokens[j] == START_THINK else "orphan"
+            stats[kind] += 1
+            stats[kind + "_newline"] += int(before.endswith("\n"))
+            stats[kind + "_prior_box"] += int(r"\boxed{" in before)
+            stats[kind + "_next_box"] += int(after.startswith(r"\boxed{"))
+        if check.errors:
+            stats["from_first_error"] += len(tokens) - check.errors[0]
+        if thinking and check.positions:
+            stats["starts_open"] += int(tokens[0] == START_THINK)
+    for key, group in sorted(groups.items()):
+        print(root.name, *key, dict(group))
+    print(
+        root.name,
+        "all",
+        practice_report.summary(rows),
+        "range",
+        tuple(sum(g[k] for g in groups.values()) for k in ("low", "high")),
+    )
+    return rows
+
+
+@click.command()
+@click.argument("practice", type=click.Path(path_type=Path))
+@click.argument("tokenizer", type=click.Path(path_type=Path))
+@click.argument("additional", nargs=-1, type=click.Path(path_type=Path))
+def main(practice: Path, tokenizer: Path, additional: tuple[Path, ...]):
+    raw = (practice / "practice.jsonl").read_bytes()
+    release_practice.prompts(raw)
+    if digest(tokenizer.read_bytes()) != practice_report.TOKENIZER_SHA:
+        raise ValueError("Unexpected tokenizer")
+    panel = list(map(json.loads, raw.splitlines()))
+    tok = Tokenizer.from_file(str(tokenizer))
+    reference = practice / "boxperiod"
+    arms = [reference, *additional] if additional else [practice / arm for arm in ARMS]
+    results = [audit(root, reference, panel, tok) for root in arms]
+    for left in range(len(additional)):
+        right = left + 1
+        paired = practice_report.paired(results[left], results[right])
+        print(arms[left].name, arms[right].name, "gained", paired["gained"], "lost", paired["lost"])
+
+
+if __name__ == "__main__":
+    main()
