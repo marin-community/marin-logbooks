@@ -1375,3 +1375,58 @@ uv run --no-sync python -m "$mod.exemplars" revision ih233-check-revision-a \
     --same-prompt ih233-meaning-a scratch/233/meaning-a-exemplars.jsonl \
     --baseline-meaning ih233-meaning-a scratch/233/meaning-a.jsonl
 ```
+
+### 2026-12-31 10:50 UTC — Both RL checkpoints benefit from the same field example
+
+[Add the musicians example](https://github.com/marin-community/marin-logbooks/commit/ff4ddba3b77b01c8894b9d2d95f46703582730c1)
+after the scope reminder. The example distinguishes the venue city and the
+rehearsal site, and maps the number of musicians to headcount. It supplies
+no order or configuration values. [One more instruction](https://github.com/marin-community/marin-logbooks/commit/53ae4e4418a0d8f6e6f3f8dfa5fae6923cbe9946)
+asks for a silent check of field types, missing values and earlier edits.
+Freeze the development prompt set here. Run all three variants on the release
+and on both RL checkpoints.
+
+| Model and prompt | Orders / 240 | Files / 64 | Mean | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Revision, scope | 176 | 46 | 72.60% | 654,139 |
+| Revision, field example | 197 | 46 | 76.98% | 708,925 |
+| Revision, field example and extra check | 166 | 43 | 68.18% | 677,889 |
+| Rehearsal, field example | 192 | 45 | 75.16% | 508,669 |
+
+On Revision, the field example gained 38 order pairs and lost 17 against scope.
+The two file scores hid three gains and three losses. The difference was
+4.38 points [−0.52, 9.11]. Among replies containing five fields, the number
+of blank offices fell from 47 to 18 and item names given as counts fell from
+20 to 18. Eight completions ran out of tokens, up from four. The field example
+solved 31/40 authority, 33/40 persistence, 35/40 composition, 36/40 revision,
+33/40 source and 29/40 condition pairs. It solved one original retraction pair.
+
+Against the release meaning prompt, Revision with the field example gained
+64 order and 15 file pairs and lost 18 and two. That is 19.74 points
+[15.42, 23.85] or **46.16% fewer failures** at 65.90% of generated tokens.
+Rehearsal with the same example reduced errors by 41.90%. These figures
+depend on the remaining release trials. The 80% joint target remains unmet.
+
+Comparing Revision with Rehearsal under the same example gives 36 gains
+and 30 losses. The weighted advantage of 1.82 points [−3.23, 6.88] came
+with 39.37% more generated tokens. Both checkpoints passed the same seven
+shell pairs with the book titles example. Replaying every reported success
+gave 14/16 verified episodes on each at 2,695 and 2,743 tokens respectively.
+The broader training mix has yet to show a clear advantage.
+
+All 27 Revision outputs were complete when the endpoint was released.
+Iris accepted `/dlwh/ih233-matched-a` in US East at 10:42 UTC. The Reno
+release job was still gated at 10:47 UTC with zero answers. Cancel that job
+and [place the comparison in US East](https://github.com/marin-community/marin-logbooks/commit/adec87e8a18928eb97c43ebed4e871d3a130029d)
+with the same four-way data parallelism. Iris accepted `/dlwh/ih233-travel-b`
+at 10:47 UTC and confirmed interactive priority on both servers.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/serve.sh" matched-a rehearsal
+bash "$d/serve.sh" travel-b snowball --east
+for study in binding validation scope; do
+    uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
+        rehearsal ih233-matched-a "scratch/233/matched-a-$study.jsonl" --mode collect --study "$study"
+done
+```
