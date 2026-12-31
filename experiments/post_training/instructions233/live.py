@@ -35,6 +35,7 @@ class ActionMode(StrEnum):
     DIRECT_REMIND = "direct-remind"
     GUIDED = "guided"
     LAYOUT = "layout"
+    FILTERS = "filters"
     PLAN_WRITE = "plan-write"
 
 
@@ -47,6 +48,13 @@ ORDER_GUIDANCE = (
     " Check both the original selection and any changes. When sorting, sort the selected data rows only. "
     "If a header is required, emit it separately before the sorted rows using a shell command group. "
     "If no header is requested, omit it."
+)
+
+FILTER_GUIDANCE = (
+    " Apply all conditions before computing or aggregating. If several fields restrict which rows count, "
+    "combine those tests with AND. Use the exact values in the source data. "
+    "When revising, retain previous conditions unless changed. Exclude anything prohibited by policy "
+    "even if the user explicitly asks to add it. Make all other requested changes."
 )
 
 
@@ -80,10 +88,12 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     messages = list(history)
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
-    if mode in (ActionMode.GUIDED, ActionMode.LAYOUT, ActionMode.PLAN_WRITE):
+    if mode in (ActionMode.GUIDED, ActionMode.LAYOUT, ActionMode.PLAN_WRITE, ActionMode.FILTERS):
         guidance = next_action(history)
-        if guidance == WRITE_GUIDANCE and mode in (ActionMode.LAYOUT, ActionMode.PLAN_WRITE):
+        if guidance == WRITE_GUIDANCE and mode != ActionMode.GUIDED:
             guidance += ORDER_GUIDANCE
+            if mode == ActionMode.FILTERS:
+                guidance += FILTER_GUIDANCE
             thinking = mode == ActionMode.PLAN_WRITE
         messages.append(dict(role="system", content=history[0]["content"] + "\n" + guidance))
     elif mode in (ActionMode.REMIND, ActionMode.DIRECT_REMIND):

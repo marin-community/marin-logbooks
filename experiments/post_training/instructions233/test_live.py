@@ -103,10 +103,16 @@ def test_guidance_uses_visible_command_progress_and_resets_after_revision():
     write = live.action_request(history, live.ActionMode.PLAN_WRITE)
     assert write["chat_template_kwargs"]["enable_thinking"]
     assert "header" in write["messages"][-1]["content"] and "header" not in guidance()
+    filters = live.action_request(history, live.ActionMode.FILTERS)
+    assert filters["messages"][:-1] == history
+    instruction = filters["messages"][-1]["content"]
+    assert "delete" not in instruction and "AND" in instruction and "header" in instruction
+    assert not filters["chat_template_kwargs"]["enable_thinking"]
     step("RUN sort source.txt > out.txt", 1)
     assert "failed command" in guidance()
     step("RUN cat source.txt > out.txt", 0)
     assert guidance().endswith("RUN cat out.txt")
+    assert live.action_request(history, live.ActionMode.FILTERS)["messages"][-1]["content"] == guidance()
     verify = live.action_request(history, live.ActionMode.PLAN_WRITE)
     assert not verify["chat_template_kwargs"]["enable_thinking"]
     assert verify["messages"][-1]["content"] == guidance()
