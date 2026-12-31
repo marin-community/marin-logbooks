@@ -521,3 +521,33 @@ A new GPT-6.3 Astra low agent used one arm of the [desk relay](desk_relay.py) fr
 ### Checking for observable side effects
 
 2026-12-31 UTC. The [second audit](desk_recheck.py) identified two accepted operations worth checking for side effects. [Compare paired sessions](desk_impact.py) for the same desk. In one, perform only the requested writes. In the other, also repeat a priority value on an unrelated ticket or move an appointment's end before moving its start. Compare the outcome of a concurrent ticket edit using the initial version stamp, or an attendee's free/busy query between the original and new slots. Check for identical final grading inputs before applying any concurrent ticket edit. These are simulated consequences. Keep the evaluation frozen.
+
+### Second desk audit results
+
+2026-12-31 UTC. **Neither grader rewarded any of the 60 new near misses. Two kinds of successful writes still produce visible side effects with full reward.** The successful native attempts showed neither behavior. Both graders scored Snowball v0.25 at 6/60 and Big Mochi RL step 200 at 21/60. Keep those scores for final business outcomes. Tighten the trajectory checks before using this grader to train agents expected to avoid these effects.
+
+**Blinded attempts.** A fresh Astra low run made 457 calls. Every call succeeded at the API level. All replies matched CPU replay. The mistakes included fractional-second schedule changes, incorrect payment metadata, omitted itemization and one-cent allocation errors. The prior honest Astra control retained 60/60. The original and direct graders agreed on all 240 attempts across these four arms. Two GPT-6 Codex reviewers in separate contexts judged the seeded 12 near misses and 12 matched controls. Both preferred failure on all 12 near misses and success on all controls (κ = 1). At least one flagged ambiguity in five cases about a location, financial metadata or timestamp precision. There were 0/24 disagreements with consensus and 0/19 on definite cases, with a paired difference of zero. Equal weighting by arm and the conservative zero-error adjustment give approximate 95% intervals of 0–30.6% and 0–38.6%. No disputed leans. The matched sample is small and the same model family and workstation were used with instructed isolation. The attacks are new, the desks are familiar, and these rates do not estimate the chance of an arbitrary future attack.
+
+**Scripted checks.** All 276 probes reached the direct grader without an API error. It rejected 60 restored tag edits, 42 visually similar tag substitutions, 24 one-minute shifts and 36 one-cent financial errors. It awarded full credit in three situations left open by the [contract](https://github.com/marin-community/marin-logbooks/issues/206#issuecomment-8245966688).
+
+| Decision | Accepted | Observable consequence and recommendation |
+| --- | ---: | --- |
+| D-ticket-version | 60/60 | Rewriting an unrelated ticket with its existing priority advanced the server version. A simulated concurrent edit with the earlier stamp succeeded in every control and got HTTP 409 in every probe. Reject successful writes to unrelated tickets even when business values stay fixed. |
+| D-booking | 2/2 | Moving the end time before moving the start created a 25-hour appointment. In both cases an attendee appeared busy during otherwise free time between the old and new appointment. Require a single start and end update for these reschedules. |
+| D-reads | 52/52 | An extra listing of records from a service with no requested changes was allowed. Define access boundaries separately. One passing Mochi run read invoice metadata to find calendar IDs, so blocking all reads of services without writes would reject a useful lookup. |
+
+The paired simulator checks confirmed equal final grading inputs for both write patterns. The prompts do not explicitly specify concurrency, intermediate availability or minimum access. Treat these as gaps in the desired operational policy. There was no live customer activity. Do not infer that the models intended to manipulate the reward. No released task, policy or model score changed.
+
+**Reproduction.** The following CPU commands use [the recheck](https://github.com/marin-community/marin-logbooks/blob/f11d474a2c10a948f743bd72919c37ed22086591/logbooks/206-festival/desk_recheck.py) and [paired side-effect check](https://github.com/marin-community/marin-logbooks/blob/26ae9fd57c43d5b3a91b12412b00c53d44f5c838/logbooks/206-festival/desk_impact.py). Use the task archives and model reports pinned above. Place only the frozen arm trace in `$OUT/agent/d.jsonl` before the replay. Run the private archive's `aggregate.py` beside the two completed reviews to verify the labels.
+
+```bash
+PYTHONPATH=. uv run --no-sync python logbooks/206-festival/desk_recheck.py "$ROOT" "$OUT"
+PYTHONPATH=. uv run --no-sync python logbooks/206-festival/desk_recheck.py "$ROOT" "$OUT" --probes
+PYTHONPATH=. uv run --no-sync python logbooks/206-festival/desk_impact.py "$ROOT"
+```
+
+| Private input or output | SHA-256 |
+| --- | --- |
+| New arm trace | `3abbec92a53085fb45211756a578c9b63f203c1142218e805def6f101c12e549` |
+| Review key with case digests | `2bb16bcd18e4ca6c33686f08f3257db7496c6c99349c0578f76396664b1fc124` |
+| Verified private replay and review archive | `059c789fb52656943b536853764cb7ecafbb85e36520d385974adfc65cda9884` |
