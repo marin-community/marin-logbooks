@@ -102,3 +102,21 @@ def test_part3_report_excludes_infra_errors_in_valid_solve() -> None:
             assert n_valid + n_err == 19
             # Excluding infra errors as invalid can only raise or preserve solve rate
             assert m[f"{k}_valid_solve"] >= m[f"{k}_solve"] - 1e-4
+
+
+def test_part2_report_has_all_5_snowball_24k_checkpoints() -> None:
+    report = json.loads((DATA_DIR / "round2_part2_report.json").read_text())
+    sb24 = [m for m in report["part2_hinted_gpqa"]["models"] if m.get("max_tokens") == 24576]
+    assert len(sb24) == 5
+    assert {m["model_id"] for m in sb24} == {
+        "snowball-0921-sft",
+        "snowball-1005-sft",
+        "snowball-v0.1",
+        "snowball-arm-a",
+        "snowball-v0.2",
+    }
+    for m in sb24:
+        assert 0.0 <= m["h0_length_stop_rate"] <= 1.0
+        assert 0.0 <= m["rr_length_stop_rate"] <= 1.0
+        assert m["h0_parse_fail_rate"] == 0.0
+        assert m["rr_parse_fail_rate"] == 0.0

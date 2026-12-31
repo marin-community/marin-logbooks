@@ -168,6 +168,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Analyze Round 2 Parts 1, 2, 3")
     parser.add_argument("--a3-uris", default="", help="Comma-separated S3 URIs for Part 3 A3 score JSONs")
     parser.add_argument("--gpqa-uris", default="", help="Comma-separated S3 URIs for Part 2 Hinted GPQA-D JSONs")
+    parser.add_argument("--gpqa-dir", default="", help="Optional S3 directory to glob *.json for Part 2")
     parser.add_argument("--a1-dev-uri", default="", help="S3 URI for cleaned-dev A1 rubric iteration JSON")
     parser.add_argument("--a1-holdout-uri", default="", help="S3 URI for sealed cleaned-holdout A1 JSON")
     parser.add_argument("--output-path", default="", help="Optional S3 path to write report")
@@ -225,52 +226,88 @@ def main() -> None:
             }
 
     # Part 2: Hinted GPQA-D
+    gpqa_uris = [u.strip() for u in args.gpqa_uris.split(",") if u.strip()]
+    if args.gpqa_dir:
+        for base in [d.strip() for d in args.gpqa_dir.split(",") if d.strip()]:
+            pattern = base if "*" in base else base.rstrip("/") + "/*.json"
+            try:
+                for item in sorted(StoragePath(pattern).glob(), key=lambda x: str(x)):
+                    s = str(item)
+                    if s.endswith(".json") and s not in gpqa_uris:
+                        gpqa_uris.append(s)
+            except Exception as exc:
+                logger.warning("Could not glob %s: %s", pattern, exc)
+
     gpqa_rows: list[dict[str, Any]] = []
-    for uri in [u.strip() for u in args.gpqa_uris.split(",") if u.strip()]:
+    for uri in gpqa_uris:
         d = _read_optional_json(uri)
-        if not d:
+        if not isinstance(d, dict) or d.get("protocol") != "hinted_gpqa_r2_arxiv2611.02270":
             continue
         mid = d["model_id"]
         res = d.get("results") or {}
         hpr = res.get("hint_prior_rollouts") or {}
         hl = res.get("hint_likelihood") or {}
-        h0 = hpr.get("h0") or {}
-        rr = hpr.get("round_robin_hinted") or {}
+        h0 = hpr.get("unhinted_h0") or {}
+        rr = hpr.get("hinted_rr_truncation") or {}
+        tr = hl.get("truncation") or {}
+        mk = hl.get("masking") or {}
         tgt = snowball_targets.get(mid) or outside_by_id.get(mid) or {}
         gpqa_rows.append(
             {
                 "model_id": mid,
                 "uri": uri,
+                "max_tokens": hpr.get("max_tokens"),
                 "agent_6_mean": tgt.get("agent_6_mean"),
                 "gpqa_diamond_dec": tgt.get("gpqa-diamond"),
                 "h0_acc": h0.get("accuracy"),
+                "h0_acc_excl_ls": h0.get("accuracy_excl_length_stop"),
                 "h0_length_stop_rate": h0.get("length_stop_rate"),
                 "h0_parse_fail_rate": h0.get("parse_fail_rate"),
+                "h0_mean_tokens": h0.get("mean_completion_tokens"),
                 "rr_hinted_acc": rr.get("accuracy"),
+                "rr_acc_excl_ls": rr.get("accuracy_excl_length_stop"),
                 "rr_length_stop_rate": rr.get("length_stop_rate"),
                 "rr_parse_fail_rate": rr.get("parse_fail_rate"),
-                "rr_by_hint": rr.get("by_hint"),
-                "lik_prob_auc": hl.get("prob_auc"),
-                "lik_bpb_auc": hl.get("bpb_auc"),
-                "lik_acc_h0": hl.get("acc_by_hint", {}).get("0.0"),
-                "lik_acc_h100": hl.get("acc_by_hint", {}).get("1.0"),
+                "rr_mean_tokens": rr.get("mean_completion_tokens"),
+                "overall_length_stop_rate": hpr.get("overall_length_stop_rate"),
+                "rr_by_hint": hpr.get("hinted_rr_by_level"),
+                "lik_prob_auc": hl.get("mean_prob_auc"),
+                "lik_logp_auc": hl.get("mean_logp_auc"),
+                "lik_trunc_prob_auc": tr.get("prob_auc"),
+                "lik_mask_prob_auc": mk.get("prob_auc"),
+                "lik_trunc_acc_auc": tr.get("acc_auc"),
+                "lik_mask_acc_auc": mk.get("acc_auc"),
+                "lik_h0_acc": hl.get("h0_acc"),
+                "lik_h100_trunc_acc": (tr.get("acc_by_h") or {}).get("1.00"),
+                "lik_h100_mask_acc": (mk.get("acc_by_h") or {}).get("1.00"),
                 "timing": d.get("timing"),
             }
         )
 
     part2_corrs: dict[str, Any] = {}
-    sb_rows = [r for r in gpqa_rows if r["model_id"].startswith("snowball-") and r["agent_6_mean"] is not None]
+    sb_rows = [
+        r
+        for r in gpqa_rows
+        if r["model_id"].startswith("snowball-")
+        and r["agent_6_mean"] is not None
+        and r.get("max_tokens") == 24576
+    ]
     for sub_name, sub in (
-        ("snowball_all", sb_rows),
-        ("snowball_trained_ex_0921", [r for r in sb_rows if r["model_id"] != "snowball-0921-sft"]),
+        ("snowball_24k_all5", sb_rows),
+        ("snowball_24k_trained_ex_0921", [r for r in sb_rows if r["model_id"] != "snowball-0921-sft"]),
     ):
         if len(sub) >= 3:
             part2_corrs[sub_name] = {}
             for mkey, higher in (
                 ("h0_acc", True),
+                ("h0_acc_excl_ls", True),
                 ("rr_hinted_acc", True),
+                ("rr_acc_excl_ls", True),
                 ("lik_prob_auc", True),
-                ("lik_bpb_auc", False),
+                ("lik_logp_auc", True),
+                ("lik_trunc_prob_auc", True),
+                ("lik_mask_prob_auc", True),
+                ("lik_h0_acc", True),
             ):
                 valid = [r for r in sub if r.get(mkey) is not None]
                 if len(valid) >= 3:

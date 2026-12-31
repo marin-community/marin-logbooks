@@ -844,16 +844,14 @@ Following user approval of the smallest first pilot (`<= 40 GPU-hr` hard cap, `<
 
 Under a hard **`40.0 GPU-hr`** Round 2 cap, we executed three targeted follow-ups to the Round 1 pilot: (1) stratified dev/holdout **A1 judge calibration + full 300-item label audit** (`scripts/calibrate_a1_judge.py`, `data/a1_dev_adjudication.json`, `data/a1_holdout_adjudication_blind.json`, `data/round2_part1_a1_cleaned_holdout.json`), (2) **real-harness A3 turn-budgeted completion** from gold prefixes in live Daytona `Terminus-2` containers across `7` December frontier models (`scripts/build_a3_prefixes.py`, `scripts/score_a3_real_harness.py`, `scripts/analyze_round2.py`, `data/round2_part3_report.json`), and (3) **cheap 1-rollout/problem round-robin Hinted GPQA-Diamond (`Hint-Prior`, `24k` max tokens, fail-closed grader) + leak-free hint-conditioned MCQ likelihood** on Snowball full-23 (`scripts/score_hinted_gpqa_r2.py`, running/queued under Kueue).
 
-#### 1. Exact Round 2 Budget Accounting (`34.34 / 40.00 GPU-hr` committed + reserved)
+#### 1. Exact Round 2 Budget Accounting (`36.58` net / `40.12` gross `GPU-hr` across all 3 parts)
 
-- **Completed GPU jobs (`28.84 GPU-hr` total = `7.80 H100-hr + 21.04 GB200-hr`, verified from Iris `task_attempts`):**
+- **Completed GPU jobs (`36.58` net / `40.12` gross `GPU-hr`, verified from Iris `task_attempts`):**
   - **Part 1 (A1 calibration + dev sweeps + sealed blind holdout):** `4.94 GPU-hr` (`Qwen3.8-27B` `R1–R8` + verdicts + preempted retry `1.35 H100-hr`; `Beam-1.0-501B` `R4–R11` + sealed `R12–R14` holdout `3.59 GB200-hr`, final holdout run `1.12 GB200-hr`).
-  - **Part 2 (`snowball-v0.1` `12k` canary):** `0.94 H100-hr` (`4× H100`, `14.14 min`).
+  - **Part 2 (Hinted GPQA-D `12k` canary + `5/5` Snowball `24k`):** `0.94 H100-hr` (`12k` canary) + `7.74 H100-hr` net (`11.28 H100-hr` gross incl. `3.54 H100-hr` Kueue preemptions on `cw-rno2a`: `0921-sft` `1.12` net / `2.42` gross, `1005-sft` `1.55` / `2.86`, `v0.1` `1.18` / `1.18`, `arm-a` `2.09` / `2.55`, `v0.2` `1.80` / `2.26`).
   - **Part 3 (Real-harness A3 across `7/7` December frontier models + canary):** `17.13 GPU-hr` (`4.14 H100-hr` [`qwen3.8-27b` `1.11`, `muse-glimmer-30b` `0.96`, `nemotron-3.5-super-vl-120b` `1.87`, canary `0.20`] + `12.99 GB200-hr` [`inkling-2-small` `2.84`, `glm-5.3-flash` `2.39`, `beam-1.0-501b` `2.03`, `k2-horizon-375b` `5.73`]).
   - **Mochi canary (`16× GB200`, failed on startup bug below):** `5.83 GB200-hr` (`21.85 min × 16`).
-- **Reserved for Part 2 (`5` Snowball `24k` jobs, `4× H100` each):** `5.50 H100-hr` (`snowball-v0.1-24k` currently running on `cw-us-west-01a`, `4` queued under Kueue on `cw-rno2a`).
-- **Committed + reserved = `34.34 / 40.00 GPU-hr` (`5.66 GPU-hr` remaining headroom).**
-- **Mochi `16× GB200` `TCPStore` bug diagnosis & budget shortfall (QC #4):** On `amb193-r2-mochi-sft400407`, rank 0 (`Worker pid=12478`, `EngineCore_DP0`) crashed immediately at startup (`04:02:42`) with `torch.distributed.DistNetworkError: EADDRINUSE (port 29500)` because `lib/marin/src/marin/inference/iris_vllm.py` hardcodes `_MASTER_PORT = 29500` (`--master-port 29500`, `--data-parallel-rpc-port 29501`) across multi-node DP16 launches. `EngineCore_DP0` exited cleanly at `04:02:44`, but ranks 1–15 were not aborted and retried `TCPStore` against port `29500` for `2 × 600s` (`21.85 min`, `5.83 GB200-hr`). **Fix:** dynamically allocate an open ephemeral port pair on rank 0 in `iris_vllm.py` (distributed via `VllmCoordinatorActor`) instead of hardcoding `29500`, and fail-fast follower tasks when rank 0 exits during startup. **Budget decision:** A single fixed Mochi `16× GB200` run requires `~7.2–9.3 GB200-hr` (`12–15 min` startup = `3.2–4.0 GB200-hr` + `15–20 min` eval = `4.0–5.3 GB200-hr`), leaving a **`~1.5–3.6 GPU-hr` shortfall** against the `5.66 GPU-hr` headroom under the `40.0 GPU-hr` hard cap. Per `COORD-0015`, Mochi is **not relaunched** and Mistral-1T is skipped.
+- **Mochi `16× GB200` `TCPStore` bug diagnosis & budget shortfall (QC #4):** On `amb193-r2-mochi-sft400407`, rank 0 (`Worker pid=12478`, `EngineCore_DP0`) crashed immediately at startup (`04:02:42`) with `torch.distributed.DistNetworkError: EADDRINUSE (port 29500)` because `lib/marin/src/marin/inference/iris_vllm.py` hardcodes `_MASTER_PORT = 29500` (`--master-port 29500`, `--data-parallel-rpc-port 29501`) across multi-node DP16 launches. `EngineCore_DP0` exited cleanly at `04:02:44`, but ranks 1–15 were not aborted and retried `TCPStore` against port `29500` for `2 × 600s` (`21.85 min`, `5.83 GB200-hr`). **Fix:** dynamically allocate an open ephemeral port pair on rank 0 in `iris_vllm.py` (distributed via `VllmCoordinatorActor`) instead of hardcoding `29500`, and fail-fast follower tasks when rank 0 exits during startup. **Budget decision:** Before Part 2 finished, committed + `5.50 H100-hr` reserved stood at `34.34 / 40.00 GPU-hr` (`5.66 GPU-hr` headroom), leaving a **`~1.5–3.6 GPU-hr` shortfall** against a fixed Mochi `16× GB200` run (`~7.2–9.3 GB200-hr`); actual Part 2 completion brought gross spend to `40.12 GPU-hr`. Per `COORD-0015`, Mochi was **not relaunched** and Mistral-1T was skipped.
 
 #### 2. Part 1 — A1 Judge Label Audit & Sealed Blind Holdout Gate (`Beam-1.0-501B`, `R14_causal_think_8k`)
 
@@ -908,10 +906,34 @@ Built `19` live-verified gold-prefix tasks (`4` `ot-tblite` + `15` `terminal-ben
   1. **A3 `k=50%` (`+0.613` valid-only / `+0.655` raw) is comparable to `C10` (`+0.536`) and NOT distinguishable from `C10`, `SuperGPQA`, or `k=0%` at `n=7`** (every 95% CI spans `~1.2–1.4` and crosses `0`). **`GPQA-D (+0.964 [+0.698, +1.000])` remains the best single ladder on this frontier panel.**
   2. **Excluding `GradedRolloutInterrupted` as invalid does NOT rescue `k=75%`:** `k=75%` still collapses (`rho = -0.144` on `agent_6_mean`, `+0.018` on `tb2`) due to **ceiling compression + small-n binary quantization** — all 7 frontier models sit in a `14.2 pp` ceiling band (`64.7%–78.9%`) across `n_valid = 17–19`, where a single task flips `5.3–5.9 pp`.
 
-#### 4. Part 2 — Hinted GPQA-D (`24k` Fail-Closed `Hint-Prior` + Leak-Free Likelihood, QC #5)
+#### 4. Part 2 — Hinted GPQA-D (`5/5` Snowball Full-23 at `24k`, Fail-Closed `Hint-Prior` + Leak-Free Likelihood, `data/round2_part2_report.json`)
 
-- **`snowball-v0.1` `12k` canary (`0.94 H100-hr`):** confirmed why `12k` is still too short (`65.7%` length-stop rate at `H=0`, `h0_acc = 20.2%`, `rr_hinted_acc = 47.0%`, `lik_prob_auc = 0.258`).
-- **`24k` Snowball full-23 fleet (`5.50 H100-hr` reserved, kept queued per QC #5):** `snowball-v0.1-24k` admitted on `cw-us-west-01a` and is actively running (`1782/1782` hint-likelihood cells done, `200/396` `24k` rollouts done with **`0` length stops** so far — eliminating the `12k` truncation confound); the other 4 Snowball full-23 checkpoints (`0921-sft`, `1005-sft`, `arm-a`, `v0.2`) remain queued in Kueue on `cw-rno2a`. Full Part 2 correlations will be appended as an addendum once the 5 Snowball `24k` jobs complete.
+All **5/5 Snowball full-23** checkpoints completed the `24k`-token (`24,576`) fail-closed `Hint-Prior` rollout protocol (`198` `H=0` + `198` round-robin truncation-hinted `H ∈ {0.1..0.9}`, answer-redacted, `0` parse fails) plus leak-free hint-conditioned MCQ answer likelihood (`1,782` cells, zero generation) in **`7.74 H100-hr` net** (`11.28 H100-hr` gross incl. `3.54 H100-hr` Kueue preemptions on `cw-rno2a`; note the earlier `12k` canary on `snowball-v0.1` scored `h0 = 62.63% [ls = 10.6%]`, `rr = 78.28% [ls = 6.1%]`, `lik_prob_auc = 0.4208` in `0.94 H100-hr`):
+
+| Snowball Checkpoint (`24k`) | Agent-6 | Official GPQA-D | `H=0` fail-closed (`excl_ls`, `ls%`, tok) | `rr_hnt` fail-closed (`excl_ls`, `ls%`, tok) | `lik_probAUC` (`tr / mk`) | `lik_logpAUC` | `H100-hr` (net / gross) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `snowball-0921-sft` | `7.05%` | `55.70%` | `42.93%` (`80.2%`, `46.5%`, `13.2k`) | `61.62%` (`83.6%`, `26.3%`, `7.6k`) | `0.4051` (`0.412 / 0.398`) | `-1.1315` | `1.12 / 2.42` |
+| `snowball-1005-sft` | `14.65%` | `75.25%` | `34.85%` (`74.2%`, `53.0%`, `14.7k`) | `51.01%` (`87.1%`, `41.4%`, `11.2k`) | `0.4166` (`0.412 / 0.421`) | `-1.0933` | `1.55 / 2.86` |
+| `snowball-v0.1` | `17.54%` | `60.27%` | `59.09%` (`62.2%`, `5.1%`, `5.0k`) | `78.79%` (`80.4%`, `2.0%`, `3.6k`) | `0.4204` (`0.421 / 0.420`) | `-1.1979` | `1.18 / 1.18` |
+| `snowball-arm-a` | `21.93%` | `58.75%` | `51.51%` (`83.6%`, `38.4%`, `12.9k`) | `68.18%` (`90.0%`, `24.2%`, `9.1k`) | `0.4150` (`0.417 / 0.413`) | `-1.2043` | `2.09 / 2.55` |
+| `snowball-v0.2` | `22.98%` | `70.20%` | `60.10%` (`82.6%`, `27.3%`, `10.7k`) | `74.24%` (`90.7%`, `18.2%`, `8.4k`) | `0.4149` (`0.419 / 0.411`) | `-1.2097` | `1.80 / 2.26` |
+
+**Spearman ρ on Snowball Full-23 (`24k`, `data/round2_part2_report.json`, 5,000 bootstrap resamples):**
+
+| Metric | All-5 vs `agent_6_mean` ρ `[95% CI]` (pairs, $R^2$) | Trained-4 (`ex 0921`) vs `agent_6_mean` ρ (pairs) | All-5 vs Official `GPQA-D` ρ (pairs) |
+| --- | --- | --- | --- |
+| `H=0` fail-closed (`h0_acc`) | **`+0.800`** `[+0.111, +1.000]` (`8/10`, `0.415`) | **`+0.800`** (`5/6`, `0.496`) | `0.000` (`6/10`) |
+| `rr_hnt` fail-closed (`rr_hinted_acc`) | `+0.600` `[-1.000, +1.000]` (`7/10`, `0.273`) | `+0.400` (`4/6`, `0.347`) | `-0.100` (`5/10`) |
+| `rr_hnt` excl. length stops (`rr_acc_excl_ls`) | `+0.700` `[-0.875, +1.000]` (`8/10`, `0.359`) | **`+0.800`** (`5/6`, `0.362`) | `+0.300` (`6/10`) |
+| `lik_prob_auc` *(zero-gen)* | `+0.100` `[-1.000, +1.000]` (`5/10`, `0.445`) | `-0.800` (`1/6`, `0.329`) | `+0.500` (`7/10`) |
+| `lik_logp_auc` *(zero-gen)* | **`-0.900`** `[-1.000, -0.111]` (`1/10`, `0.540`) | **`-1.000`** (`0/6`, `0.709`) | `+0.100` (`5/10`) |
+| `lik_trunc_prob_auc` / `lik_h0_acc` | `+0.600` (`7/10`) / `+0.616` (`7/10`) | `+0.400` (`4/6`) / `+0.633` (`4/6`) | `-0.100` / `+0.462` |
+| *Baseline: `C10` / `C10_plain` (`0.45 H100-hr`)* | **`+0.900`** (`9/10`) / **`+1.000`** (`10/10`) | **`+1.000`** (`6/6`) / **`+1.000`** (`6/6`) | — |
+
+- **Part 2 verdict:** **NO-GO as a within-family replacement for `C10`/`C10_plain`.**
+  1. Raising `max_tokens` from `768` (Round 1 `ρ = -1.000`) to `24,576` flipped Snowball generative ranking positive (`h0_acc = +0.800`, `rr_hinted_acc = +0.600`), confirming Round 1's truncation-trap diagnosis.
+  2. **However, even `24k` max tokens still hits `27.3%–53.0%` length stops at `H=0` and `18.2%–41.4%` at `rr_hinted` on 4 of 5 checkpoints** (`0921-sft`, `1005-sft`, `arm-a`, `v0.2`), causing `24k` `H=0` to correlate at `ρ = 0.000` with official full-length December GPQA-D (notably truncating `#1` GPQA checkpoint `snowball-1005-sft` on `53.0%` of `H=0` rollouts) while short-CoT `snowball-v0.1` (`5.1%` ls, `5.0k` mean tok) dominates fail-closed `rr_hinted_acc` (`78.8%`).
+  3. Round-robin `Hint-Prior` (`+0.600` all-5, `+0.400` trained-4) fails to outperform unhinted `H=0` (`+0.800`) or `C10`/`C10_plain` (`+1.000` trained-4 at `3–4×` lower compute), and zero-generation `hint_likelihood` inverts (`lik_logp_auc = -0.900` all-5 / `-1.000` trained-4; `lik_prob_auc = -0.800` trained-4).
 
 ## Final decision
 
