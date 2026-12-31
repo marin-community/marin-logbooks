@@ -2066,3 +2066,76 @@ uv run --no-sync python -m "$mod" --mix concise --smoke --version 2026.12.31.14 
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description "Measure development transfer over time without saving policy checkpoints" --run
 ```
+
+### 2026-12-31 14:31 UTC — More updates help orders and leave most follow-up files wrong
+
+Both US East jobs finished with successful coordinator, worker and native
+receipts. Every step had complete verifier coverage, finite gradient norm
+and finite policy loss. Each measurement covers 256 answers. Both members
+must pass. Average the three family percentages with equal weight.
+
+| Training | Step | Orders / 48 | Exact edits / 32 | Second files / 48 | Mean | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Extended | 0 | 12 | 10 | 0 | 18.75% | 139,351 |
+| Extended | 25 | 36 | 15 | 5 | 44.10% | 149,771 |
+| Extended | 50 | 42 | 16 | 9 | 52.08% | 146,358 |
+| Extended | 75 | 44 | 16 | 11 | 54.86% | 162,097 |
+| Handoff | 0 | 20 | 6 | 0 | 20.14% | 143,140 |
+| Handoff | 25 | 31 | 11 | 9 | 39.24% | 175,852 |
+| Handoff | 50 | 40 | 11 | 16 | 50.35% | 152,538 |
+| Handoff | 75 | 44 | 11 | 5 | 45.49% | 155,783 |
+
+At 75 updates the within-run gains were 36.11 points [29.51, 42.71]
+and 25.35 [18.40, 32.29]. Even the initial measurements differ under
+the same release. These small samples can screen ideas but cannot
+establish the effect of a mixture from one run per condition. The second
+file probe provides a perfect first file and requires only the new text.
+It measures an easier subtask than the shell study.
+
+Handoff solved 22 of 24 direct calibration changes at step 75 and zero
+of the 24 cases where the suggestion came from an archived memo. For the
+concert files, authorized and unauthorized cases fell from 16 and 18
+at step 50 to 8 and 14 at step 75. There was no policy export.
+
+```bash
+root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+mod=experiments.post_training.instructions233.probe_report
+uv run --no-sync python -m "$mod" "$root/extended/2026.12.31.12/exports" a003e3f846aa --updates 75 --curve-period 25
+uv run --no-sync python -m "$mod" "$root/handoff/2026.12.31.13/exports" a02e84330392 --updates 75 --curve-period 25
+```
+
+### 2026-12-31 14:31 UTC — Reject summaries and literal writes
+
+The Revision endpoint completed all five summary study files, each with
+704 rows. Retain the cost of every discarded summary. Nearly all notes
+hit the limit, including all 96 follow-up file requests. The fallback
+also has a shorter final answer allowance, so the difference cannot be
+attributed to the eight completed summaries.
+
+| Revision presentation | Order pairs / 240 | Exact edits / 64 | Mean | Second deliveries / 48 |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 179 | 33 | 63.07% | 4 |
+| Native with summary | 186 | 32 | 63.75% | 2 |
+| Field example | 192 | 41 | 72.03% | 12 |
+| Field example with summary | 182 | 43 | 71.51% | 12 |
+
+Native gained 0.68 points [−3.18, 4.38] at 1.689 times the generation
+cost. The field example lost 0.52 [−5.73, 4.74] at 1.491 times the cost.
+Both exceed the 1.25 limit. Repeating the one-pass field example scored
+below the earlier 76.98% development result on this model.
+
+All 576 development shell episodes were recorded, and claimed successes
+were verified by replay in clean guests. With Group, the release passed
+18/72 pairs and Revision passed 19/72. All came from visit totals.
+Revision gained three and lost two, a difference of 1.39 points
+[−4.17, 6.94], and generated 7.08% more tokens. With Literal both models
+passed zero pairs at 6.33 and 6.35 times their own Group generation cost.
+Both servers were released after checking the output counts.
+
+On concerts with Literal, the release got 47/48 initial files right.
+In 36 of those it issued only simple reads before claiming completion
+on the update. Revision got 46 initial files right, repeated that behavior
+three times and finished 19 individual episodes successfully. It never
+solved both sides of the same pair. The action prompt currently suggests
+verification after any read of the output, even before the revision has
+been written. Test a correction to that prompt on development data.
