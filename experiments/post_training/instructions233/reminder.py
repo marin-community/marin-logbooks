@@ -6,6 +6,7 @@
 import asyncio
 import random
 from collections import defaultdict
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
@@ -36,11 +37,19 @@ def remind(task: client.Task, strategy: Strategy) -> client.Task:
     return client.Task(f"{strategy}/{task.id}", (*task.messages, reminder))
 
 
-def report(strategy: Strategy, orders: list[screen.Trial], files: list[edits.Edit], rows: dict) -> None:
+@dataclass(frozen=True)
+class Panel:
+    joint: dict[tuple[str, screen.Skill | edits.Rule, int], bool]
+    context: int
+    generated: int
+
+
+def score(strategy: Strategy | None, orders: list[screen.Trial], files: list[edits.Edit], rows: dict) -> Panel:
+    """Score pairs on the Decide subset with optional system reminders."""
     pairs: dict[tuple[str, screen.Skill | edits.Rule, int], list[bool]] = defaultdict(list)
     generated = context = 0
     for case in [*orders, *files]:
-        row = rows[f"{strategy}/{case.task.id}"]
+        row = rows[f"{strategy}/{case.task.id}" if strategy else case.task.id]
         args = (row["answer"], row["finish_reason"], row["flags"]["unclosed_think"])
         generated += row["usage"]["completion_tokens"]
         context += row["usage"]["prompt_tokens"]
@@ -48,23 +57,33 @@ def report(strategy: Strategy, orders: list[screen.Trial], files: list[edits.Edi
             pairs["orders", case.skill, case.pair].append(screen.grade(case, *args).correct)
         else:
             pairs["files", case.rule, case.number].append(edits.grade(case, *args).whole)
+    return Panel({k: left and right for k, (left, right) in pairs.items()}, context, generated)
+
+
+def report(strategy: Strategy, panel: Panel) -> None:
     totals = defaultdict(int)
     wins = defaultdict(int)
-    for (suite, rule, _), (left, right) in pairs.items():
+    for (suite, rule, _), won in panel.joint.items():
         totals[suite] += 1
-        wins[suite] += int(left and right)
-        wins[rule.value] += int(left and right)
-    score = rank.Score(wins["orders"], wins["files"], totals["orders"], totals["files"], generated)
+        wins[suite] += int(won)
+        wins[rule.value] += int(won)
+    score = rank.Score(wins["orders"], wins["files"], totals["orders"], totals["files"], panel.generated)
     click.echo(
         dict(
             strategy=strategy.value,
             pairs=dict(totals),
             wins=dict(wins),
             average=float(score.average),
-            prompt_tokens=context,
-            generated_tokens=generated,
+            prompt_tokens=panel.context,
+            generated_tokens=panel.generated,
         )
     )
+
+
+def requests(orders: list[screen.Trial], files: list[edits.Edit]) -> list[client.Task]:
+    tasks = [remind(case.task, strategy) for case in [*orders, *files] for strategy in Strategy]
+    random.Random(233).shuffle(tasks)
+    return tasks
 
 
 @click.command()
@@ -75,14 +94,13 @@ def report(strategy: Strategy, orders: list[screen.Trial], files: list[edits.Edi
 def main(model: str, endpoint: str, path: Path, mode: str):
     orders = [t for t in screen.panel(40) if t.prompt == screen.Prompt.DECIDE]
     files = [e for e in edits.panel(16) if e.prompt == screen.Prompt.DECIDE]
-    tasks = [remind(case.task, strategy) for case in [*orders, *files] for strategy in Strategy]
-    random.Random(233).shuffle(tasks)
+    tasks = requests(orders, files)
     binding = client.Binding(collect.MODELS[model], collect.MODELS[model].split("@")[1])
     if mode == "collect":
         asyncio.run(collect.collect(tasks, binding, endpoint, path, 64))
     rows = rank.answers(tasks, path, binding, endpoint)
     for strategy in Strategy:
-        report(strategy, orders, files, rows)
+        report(strategy, score(strategy, orders, files, rows))
 
 
 if __name__ == "__main__":
