@@ -118,6 +118,7 @@ def main() -> None:
     parser.add_argument("--family", action="append", choices=sorted(FAMILIES), required=True)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--hosted-teachers", action="store_true")
+    parser.add_argument("--resume-held", action="store_true", help="Resume validation from the same frozen inputs")
     args = parser.parse_args()
     families = frozenset(args.family)
     inputs = stage(args.root, args.output, families, args.limit)
@@ -132,6 +133,7 @@ def main() -> None:
             family,
             selected,
             chat_concurrency=3,
+            resume_held=args.resume_held,
             hosted_teachers=args.hosted_teachers,
         )
         write(args.output / "pre-release" / f"{family}.json", [entry for entry, _ in accepted])
