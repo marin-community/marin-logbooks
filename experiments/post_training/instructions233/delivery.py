@@ -16,6 +16,7 @@ from experiments.post_training.instructions233 import collect, live, replay, scr
 COUNT = 24
 START = 23370
 MODES = (live.ActionMode.GROUP, live.ActionMode.LITERAL)
+REVISION_MODES = (live.ActionMode.PRESERVE, live.ActionMode.REFRESH)
 
 
 def explicit_check(case: live.Assignment) -> live.Assignment:
@@ -65,9 +66,11 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
-def main(model: str, endpoint: str, path: Path, mode: str) -> None:
-    group, literal = [asyncio.run(attempts(model, endpoint, path, action, mode)) for action in MODES]
-    click.echo(json.dumps(replay.comparison(group, literal)))
+@click.option("--study", type=click.Choice(["writes", "revision"]), default="writes")
+def main(model: str, endpoint: str, path: Path, mode: str, study: str) -> None:
+    actions = REVISION_MODES if study == "revision" else MODES
+    before, after = [asyncio.run(attempts(model, endpoint, path, action, mode)) for action in actions]
+    click.echo(json.dumps(replay.comparison(before, after)))
 
 
 if __name__ == "__main__":

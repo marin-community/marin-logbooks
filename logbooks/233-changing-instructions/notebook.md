@@ -2174,3 +2174,36 @@ for run in concise:15 dispatch:16; do
         --description "Measure development transfer over time without saving policy checkpoints" --run
 done
 ```
+
+### 2026-12-31 14:42 UTC — Separate the new request from the previous readback
+
+The Concise smoke run `a360bf5f9dfe` succeeded on all five workers
+and the coordinator. Its two updates had complete verifier coverage,
+finite loss and finite gradient norms. Both 256-answer panels were
+complete. The joint mean was 4.17% at step zero and 6.94% at step two,
+with 36,286 and 51,743 generated tokens. No weights were saved.
+Iris accepted the two longer runs from
+[the same source](https://github.com/marin-community/marin-logbooks/commit/5ae2b722b680c2d475bea2b2ba22a1c091cf54d7)
+as `/dlwh/checkpoints-ih233-dispatch-2026.12.31.16-coordinator-f5f2ab90`
+and `/dlwh/checkpoints-ih233-concise-2026.12.31.15-coordinator-b0f1fd76`.
+The hub reported interactive priority for both coordinators and their
+training jobs.
+
+In the previous Group study both models sometimes inserted an invented
+header into a file of numbers. The example in Group had shown a header.
+Preserve replaces that example with general guidance on editing and
+calculation. Refresh uses identical guidance on the initial request. On
+an update it suggests adapting the previous command and treats an initial
+read of the existing output as preparation for editing. The agent must
+still select the changes, act, verify and finish. Use the same 72
+development pairs, budgets, one-line grammar and replay tests. All 50
+tests pass. Compare Refresh to Preserve within each model and compare
+models under each prompt. Do not reuse the independent shell test.
+
+```bash
+bash experiments/post_training/instructions233/serve.sh refresh-release-a snowball
+bash experiments/post_training/instructions233/serve.sh refresh-revision-a revision --compact
+mod=experiments.post_training.instructions233.delivery
+uv run --no-sync python -m "$mod" snowball ih233-refresh-release-a scratch/233/refresh-release-a --mode collect --study revision
+uv run --no-sync python -m "$mod" revision ih233-refresh-revision-a scratch/233/refresh-revision-a --mode collect --study revision
+```

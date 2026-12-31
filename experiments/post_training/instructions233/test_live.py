@@ -195,3 +195,35 @@ def test_literal_protocol_preserves_blank_lines_and_does_not_expand_shell_variab
         live.episode(live.ShellSimMachineFactory(), send, "test", case, screen.Prompt.NATIVE, live.ActionMode.LITERAL)
     )
     assert result["passed"]
+
+
+def test_refresh_keeps_old_readback_from_triggering_premature_completion():
+    history = [
+        dict(role="system", content="Verify with RUN cat out.txt as your last command."),
+        dict(role="user", content="Make a copy."),
+        dict(role="assistant", content="RUN cat source.txt"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout="Write everything twice."))),
+    ]
+
+    def guidance():
+        response = live.action_request(history, live.ActionMode.REFRESH)
+        assert response["messages"][:-1] == history
+        result = response["messages"][-1]["content"]
+        assert "Write everything twice." not in result
+        return result
+
+    assert live.action_request(history, live.ActionMode.REFRESH) == live.action_request(
+        history, live.ActionMode.PRESERVE
+    )
+    readback = [dict(role="assistant", content="RUN cat out.txt"), history[3]]
+    write = [dict(role="assistant", content="RUN cat source.txt > out.txt"), history[3]]
+    history.extend([*write, *readback])
+    assert "DONE" in guidance()
+    history.extend([dict(role="assistant", content="DONE"), dict(role="user", content="Make it uppercase.")])
+    assert "Adapt the earlier write" in guidance()
+    history.extend(readback)
+    assert "Adapt the earlier write" in guidance()
+    history.extend([dict(role="assistant", content="RUN sed 's/a/A/g' source.txt > out.txt"), history[3]])
+    assert guidance().endswith("RUN cat out.txt")
+    history.extend(readback)
+    assert "Adapt the earlier write" not in guidance() and "DONE" in guidance()
