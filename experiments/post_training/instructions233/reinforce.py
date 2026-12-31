@@ -81,7 +81,7 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
     size = curve.SAMPLES if study.learning_curve else rehearsal.PROBE_PAIRS * 4
     config = _training_config(preset, (), model, NO_DRAFT)
     if study.action_probes:
-        size = len(curve.with_actions())
+        size = len(curve.with_actions()) + (len(curve.aligned()) if study.path_probes else 0)
         config = config.merge(
             RecipePatch(
                 environment=sections.Environment(

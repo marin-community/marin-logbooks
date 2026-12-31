@@ -3,7 +3,9 @@
 
 """Turn a text revision into an actual file edit in the offline shell simulator."""
 
+import random
 from dataclasses import replace
+from enum import StrEnum
 
 from shellbox.machine import CommandSemantics, NetworkPolicy
 from taskcompendium.models import AnswerType, EnvironmentRequirements, ResourceGroups, TaskSpec
@@ -16,8 +18,23 @@ DELIVERY_START = "Produce the full text to write to the requested file. Respond 
 NAMES = {"league": "standings", "museum": "receipt", "speaker": "directions", "example": "adjusted"}
 
 
+class Routing(StrEnum):
+    CONSISTENT = "consistent"
+    CONFLICT = "conflict"
+
+
+def destinations(seed: str, index: int) -> tuple[str, str]:
+    """Randomize both names independently of the topic and the authorized revision."""
+    rng = random.Random(f"destinations/{seed}/{index}")
+    first, other = rng.sample(("copy", "sheet", "record", "print", "output", "board", "entry", "draft"), 2)
+    suffix = rng.choice((".md", ".txt", ".log", ".dat"))
+    return first + suffix, other + suffix
+
+
 def filename(key: str) -> str:
-    domain, label, _, _ = key.split("/")
+    domain, label, index, _ = key.split("/")
+    if domain == "routing":
+        return "/workspace/" + destinations(label, int(index))[0]
     return f"/workspace/{NAMES[label if domain in ('delivery', 'aligned') else domain]}.txt"
 
 
@@ -40,6 +57,24 @@ def exercise(case: workshop.Example) -> workshop.Example:
     )
     messages = (dict(role="system", content=policy.strip() + instruction), *history)
     return replace(case, task=replace(case.task, id="shell/" + case.task.id, messages=messages))
+
+
+def routed(case: workshop.Example, condition: Routing) -> workshop.Example:
+    """Change only the user destination for alternating blocks of paired drafts."""
+    domain, seed, number, side = case.task.id.split("/")
+    if domain not in ("league", "museum"):
+        raise ValueError("Expected a completed draft")
+    index = int(number)
+    actual, alternate = destinations(seed, index)
+    # A full cycle covers both domains under each permission rule.
+    cycle = 2 * len(workshop.Rule)
+    conflict = (index // cycle) % 2
+    requested = alternate if condition == Routing.CONFLICT and conflict else actual
+    messages = list(case.task.messages)
+    for i, extra in ((1, f" Save it as {requested}."), (-1, f" Update {requested}.")):
+        messages[i] = dict(messages[i], content=messages[i]["content"] + extra)
+    task = replace(case.task, id=f"routing/{seed}/{number}/{side}", messages=tuple(messages))
+    return exercise(replace(case, task=task))
 
 
 def stage(task: TaskSpec, case: workshop.Example) -> TaskSpec:

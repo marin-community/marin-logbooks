@@ -70,7 +70,7 @@ def aligned() -> list[workshop.Example]:
                 (shell_practice.readings(i, side), workshop.Rule.EXAMPLE),
             ):
                 case = delivery(exercise, rule)
-                output = workspace.filename(case.task.id)
+                output = workspace.filename(case.task.id).removeprefix("/workspace/")
                 old = exercise.task.output_name
                 messages = tuple(
                     dict(m, content=m["content"].replace(old, output)) if m["role"] == "user" else m

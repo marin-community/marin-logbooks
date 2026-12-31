@@ -107,10 +107,16 @@ class Mix(StrEnum):
     DISPATCH = "dispatch"
     TERMINAL = "terminal"
     DOCUMENT = "document"
+    CONSISTENT = "consistent"
+    CONFLICT = "conflict"
+
+    @property
+    def path_probes(self) -> bool:
+        return self in (Mix.CONSISTENT, Mix.CONFLICT)
 
     @property
     def action_probes(self) -> bool:
-        return self in (Mix.TERMINAL, Mix.DOCUMENT)
+        return self.path_probes or self in (Mix.TERMINAL, Mix.DOCUMENT)
 
     @property
     def learning_curve(self) -> bool:
@@ -123,6 +129,9 @@ def training(mix: Mix) -> list[workshop.Example]:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
     if mix.action_probes:
         rows = training(Mix.DRAFTS)
+        if mix.path_probes:
+            condition = workspace.Routing(mix.value)
+            return [workspace.routed(r, condition) if r.task.id.startswith(("museum/", "league/")) else r for r in rows]
         if mix == Mix.DOCUMENT:
             return rows
         return [workspace.exercise(r) if r.task.id.startswith(("museum/", "league/")) else r for r in rows]
@@ -143,6 +152,8 @@ def build_data(output: str, mix: Mix) -> None:
     """Write training and a common learning probe in the native task format."""
     if mix.action_probes:
         validation = curve.with_actions()
+        if mix.path_probes:
+            validation.extend(curve.aligned())
     elif mix.learning_curve:
         validation = curve.probes()
     else:

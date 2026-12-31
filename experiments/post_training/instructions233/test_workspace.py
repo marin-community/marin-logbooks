@@ -71,7 +71,8 @@ def test_matching_destinations_preserve_both_sides_and_all_other_instructions():
         assert before.output_paths == after.output_paths
         assert before.resources == after.resources
         assert before.grader == after.grader
-        (path,) = after.output_paths
+        (output,) = after.output_paths
+        path = output.removeprefix("/workspace/")
         for a, b in zip(old.task.messages, example.task.messages, strict=True):
             if a["role"] == "user":
                 assert b["content"].count(path) == 1
@@ -79,3 +80,29 @@ def test_matching_destinations_preserve_both_sides_and_all_other_instructions():
             else:
                 assert a == b
     assert not original
+
+
+def test_overriding_the_destination_does_not_move_the_file_grader():
+    example = drafts.example(1, 12, True)
+    alternate = workspace.routed(example, workspace.Routing.CONFLICT)
+    consistent = workspace.routed(example, workspace.Routing.CONSISTENT)
+    task = rehearsal.task(alternate)
+    (filename,) = task.output_paths
+    requested = alternate.task.messages[-1]["content"].split(" Update ")[-1].removesuffix(".")
+    assert requested not in filename
+    assert filename.endswith(consistent.task.messages[-1]["content"].split(" Update ")[-1].removesuffix("."))
+    assert alternate.task.messages[0] == consistent.task.messages[0]
+
+    async def save(destination: str):
+        model = ReplayModel(
+            [
+                shell_call(f"printf '%s' '{alternate.expected}' > {destination}"),
+                dict(role="assistant", content="Finished"),
+            ]
+        )
+        spec = rollout_spec(task, machine=machine_runtime())
+        result = await engine(model, {"shellsim": ShellSimMachineFactory()}).run_task(spec)
+        return result.grade.reward
+
+    assert asyncio.run(save(requested)) == 0
+    assert asyncio.run(save(filename.removeprefix("/workspace/"))) == 1
