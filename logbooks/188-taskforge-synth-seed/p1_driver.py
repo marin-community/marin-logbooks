@@ -235,7 +235,9 @@ def main():
         work = Path(directory)
         if any(image for _, _, image in cohorts) and not args.prepare:
             setup_pi(work)
-        os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
+        os.environ["GLM_RELAY_JOB"] = (
+            args.shared_teacher_routes[0] if args.shared_teacher_routes else "/serve/teacher-deepseek-west-188"
+        )
         asyncio.run(
             drive(
                 root,

@@ -19,7 +19,7 @@ from rigging.filesystem.storage_path import StoragePath
 PHASES = {"agentic": AGENTIC, "chat": CHAT}
 
 
-async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str]) -> None:
+async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str], *, resume: bool) -> None:
     """Run the standard fresh P1 driver for agentic and chat cohorts."""
     audit = root / "p1/human-audit"
     packet = audit / "review-bundle-v11.json"
@@ -40,10 +40,23 @@ async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str]
         "slots": {phase: len(families) * COUNT for phase, families in PHASES.items()},
         "receipt_reuse": 0,
     }
-    if (output / "launch.json").exists():
-        raise ValueError("Use a fresh output prefix for a fresh P1 run")
-    write(output / "launch.json", receipt)
-    print("P1_FRESH_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
+    original = output / "launch.json"
+    if resume:
+        previous = read(original)
+        for field in ("packet_sha256", "runtime", "judge", "slots"):
+            if previous[field] != receipt[field]:
+                raise ValueError(f"Cannot resume P1 with a changed {field}")
+        receipt.pop("receipt_reuse")
+        write(
+            output / "provider-recovery.json",
+            {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]},
+        )
+        print("P1_RECOVERY_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
+    else:
+        if original.exists():
+            raise ValueError("Use a fresh output prefix for a fresh P1 run")
+        write(original, receipt)
+        print("P1_FRESH_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
     launcher = Path(__file__).with_name("p1_driver.py")
     jobs = {}
     for phase in PHASES:
@@ -63,6 +76,7 @@ async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str]
             "--packet-judge",
             "--shared-teacher-routes",
             *routes,
+            *(("--resume-held",) if resume else ()),
         )
     codes = await asyncio.gather(*(job.wait() for job in jobs.values()))
     outcomes = dict(zip(jobs, codes, strict=True))
@@ -77,8 +91,9 @@ def main() -> None:
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("deepseek_route")
     parser.add_argument("mistral_route")
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
-    asyncio.run(launch(args.root, args.output, (args.deepseek_route, args.mistral_route)))
+    asyncio.run(launch(args.root, args.output, (args.deepseek_route, args.mistral_route), resume=args.resume))
 
 
 if __name__ == "__main__":

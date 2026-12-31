@@ -19,6 +19,7 @@ from iris.resources.state import JobState
 from p0_compare_judges import HOSTED, HOSTED_SECRET, HOSTED_TEACHERS, HOSTED_URL
 from p1_difficulty import author_difficulty_brief
 from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
+from p1_readiness import ProviderReadiness
 from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_instructions
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
@@ -218,6 +219,11 @@ async def drive(
     if stage == "p0" and phase == "agentic" and not prepare and not resume_held:
         await transport(root)
     gate = asyncio.Semaphore(6 if stage == "p1" else 3)
+    readiness = (
+        ProviderReadiness(dict(load_policy(Path("lib/taskforge/src/taskforge/policy/defaults")).entries))
+        if packet_judge and not prepare
+        else None
+    )
     selected = [
         (index, key, proposals)
         for index, (key, proposals) in enumerate(groups.items(), 1)
@@ -358,6 +364,8 @@ async def drive(
             else:
                 width = chat_concurrency or (12 if stage == "p1" else 8)
                 pool, concurrency = str(6 * width), str(width)
+            if readiness is not None and not hosted_teachers:
+                await readiness.wait(policy)
             started = time.time()
             driver = await asyncio.create_subprocess_exec(
                 sys.executable,
