@@ -1673,3 +1673,45 @@ d=experiments/post_training/instructions233
 bash "$d/serve.sh" confirm-release-a snowball --confirmation
 bash "$d/serve.sh" confirm-revision-a revision --confirmation
 ```
+
+### 2026-12-31 12:41 UTC — The improvement does not transfer to independent shell tasks
+
+[The selected system](https://github.com/marin-community/marin-logbooks/blob/3048c2df01fd4025c3a0c4564b9768ec9e245e45/logbooks/233-changing-instructions/notebook.md#2026-12-31-1230-utc--select-revision-with-the-field-example-for-independent-evaluation)
+failed the shell transfer criterion. Check the original commitment before
+replaying every claimed success in a fresh guest, including tool observations
+and both saved file states. Require success on both sides of a policy change.
+Each column after the first measures a different quantity over the same
+128 pairs of two-stage tasks.
+
+| System | First file correct / 256 | Both stages / 256 | Pairs / 128 | Generated tokens | Calls per episode |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v0.25 On-update | 188 | 38 | 0 | 72,374 | 7.33 |
+| v0.25 Group | 119 | 45 | 12 | 49,415 | 7.93 |
+| Revision Group | 124 | 37 | 8 | 59,460 | 8.08 |
+
+On the shared Group prompt, Revision lost four pairs and gained none.
+The difference was −3.13 points [−6.25, −0.78] with 20.3% more generated
+tokens. Against On-update, the development winner on v0.25, Revision
+gained 6.25 points [3.13, 10.16] with 17.8% fewer tokens. Neither result
+meets the ten-point threshold. All pair successes were on stock orders.
+No system passed a pair on dispatch, release settings or ticket triage.
+
+For each episode with a correct first delivery, count the second delivery
+as successful, unfinished, or finished with an incorrect file. For Revision
+the counts were 37, 10 and 77. For v0.25 Group they were 45, 2 and 72.
+For v0.25 On-update they were 38, 19 and 131. No completed second delivery
+with correct files failed solely for missing verification in this subset.
+Revision passed eight episodes on the allowed side and 29 on the restricted
+side. Requiring both rules out credit for consistently declining a change.
+
+Both jobs ran at interactive priority. Use the original private key with
+the [replay grader](https://github.com/marin-community/marin-logbooks/blob/3048c2df01fd4025c3a0c4564b9768ec9e245e45/experiments/post_training/instructions233/replay.py).
+
+```bash
+for mode in group on-update; do
+    uv run --no-sync python -m experiments.post_training.instructions233.replay \
+        "$key" --prompt native --action-mode group --baseline-action-mode "$mode" \
+        --baseline ih233-confirm-release-a "confirm-release-a-$mode.jsonl" \
+        --candidate revision ih233-confirm-revision-a confirm-revision-a-group.jsonl
+done
+```
