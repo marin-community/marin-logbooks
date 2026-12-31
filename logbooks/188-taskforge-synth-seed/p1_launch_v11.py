@@ -28,8 +28,13 @@ async def launch(
     resume: bool,
     infra_runtime: str | None,
     workspace_validity_recovery: bool = False,
+    resume_phase: str | None = None,
 ) -> None:
     """Run the standard fresh P1 driver for agentic and chat cohorts."""
+    if resume_phase is not None and not workspace_validity_recovery:
+        raise ValueError("Single-phase launch requires workspace validity recovery")
+    phases = (resume_phase,) if resume_phase is not None else tuple(PHASES)
+    suffix = f"-{resume_phase}" if resume_phase is not None else ""
     audit = root / "p1/human-audit"
     packet = audit / "review-bundle-v11.json"
     seal = read(audit / "review-bundle-v11-receipt.json")
@@ -71,7 +76,8 @@ async def launch(
             recovery = output / "together-measurement-recovery.json"
             if workspace_validity_recovery:
                 receipt["workspace_authoring"] = "Build and check staged inputs and the private oracle together"
-                recovery = output / "together-workspace-validity-recovery.json"
+                receipt["resumed_phases"] = phases
+                recovery = output / f"together-workspace-validity-recovery{suffix}.json"
         write(recovery, {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]})
         print("P1_RECOVERY_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
     else:
@@ -83,7 +89,7 @@ async def launch(
         await readmit_difficulty(root / "p1", apply=True, legacy=False)
     launcher = Path(__file__).with_name("p1_driver.py")
     jobs = {}
-    for phase in PHASES:
+    for phase in phases:
         jobs[phase] = await asyncio.create_subprocess_exec(
             sys.executable,
             str(launcher),
@@ -103,7 +109,7 @@ async def launch(
         )
     codes = await asyncio.gather(*(job.wait() for job in jobs.values()))
     outcomes = dict(zip(jobs, codes, strict=True))
-    write(output / "launcher-outcomes.json", outcomes)
+    write(output / f"launcher-outcomes{suffix}.json", outcomes)
     if any(codes):
         raise RuntimeError(f"P1 launcher processes exited with {outcomes}")
 
@@ -116,6 +122,7 @@ def main() -> None:
     parser.add_argument("mistral_route", nargs="?")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--workspace-validity-recovery", action="store_true")
+    parser.add_argument("--phase", choices=tuple(PHASES), help="Resume a single pilot phase in a separate Iris root")
     parser.add_argument("--together", action="store_true")
     parser.add_argument("--infra-runtime", help="Exact runtime commit with the Shellbox lifecycle fix")
     args = parser.parse_args()
@@ -123,6 +130,8 @@ def main() -> None:
         parser.error("The infrastructure fix records a Together checkpoint resumption")
     if args.workspace_validity_recovery and not args.infra_runtime:
         parser.error("Workspace validity recovery needs the tested runtime commit")
+    if args.phase and not args.workspace_validity_recovery:
+        parser.error("Single-phase launch requires workspace validity recovery")
     if args.together:
         if args.deepseek_route or args.mistral_route:
             parser.error("Together mode does not use relay aliases")
@@ -139,6 +148,7 @@ def main() -> None:
             resume=args.resume,
             infra_runtime=args.infra_runtime,
             workspace_validity_recovery=args.workspace_validity_recovery,
+            resume_phase=args.phase,
         )
     )
 
