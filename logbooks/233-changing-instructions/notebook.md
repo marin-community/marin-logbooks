@@ -1809,3 +1809,70 @@ for run in extended:10 handoff:11; do
         --description 'Measure development transfer over time without saving policy checkpoints' --run
 done
 ```
+
+### 2026-12-31 13:27 UTC — Independent success rises to 58% and fails the deployment criteria
+
+Keep the release. [The preselected Revision system](https://github.com/marin-community/marin-logbooks/blob/3048c2df01fd4025c3a0c4564b9768ec9e245e45/logbooks/233-changing-instructions/notebook.md#2026-12-31-1230-utc--select-revision-with-the-field-example-for-independent-evaluation)
+won 419 pairs and lost 187 against v0.25 with the strongest prompt selected
+on development data. The gain was **19.33 percentage points** [16.42, 22.33].
+That removed **232 of 736 failures (31.52%)**. The relative target required
+at least 295 fewer failures. The absolute target required 960 joint successes,
+264 more than observed. The comparison changes both the model and its prompt.
+The same-prompt comparison is still running.
+
+| Independent metric | v0.25 Meaning | Revision with field example |
+| --- | ---: | ---: |
+| Both answers correct / 1,200 | 464 (38.67%) | 696 (58.00%) |
+| Authorized change correct / 1,200 | 866 | 999 |
+| Keep the prior choice and finish / 1,200 | 593 | 836 |
+| Unrelated requirements retained / 2,400 | 1,901 | 2,182 |
+| Unfinished answers / 2,400 | 475 | 149 |
+| Plain controls / 1,200 | 1,064 | 1,127 |
+| Mean generated tokens on paired requests | 2,070.6 | 1,556.4 |
+
+The change on plain controls was +5.25 points [3.17, 7.33]. All three
+selective change rates (83.25%, 69.67%, 90.92%) fell below 95%. The example
+increased input tokens from 1,529,220 to 2,115,071 across paired requests.
+Generated tokens fell from 4,969,451 to 3,735,459 (−24.83%). Total input and
+generated tokens fell 9.97%. These counts do not measure serving latency.
+
+| Skill | Release pairs / 200 | Revision pairs / 200 | Release pairs with unfinished answers | Revision pairs with unfinished answers |
+| --- | ---: | ---: | ---: | ---: |
+| Composition | 52 | 121 | 101 | 8 |
+| Authority | 125 | 65 | 60 | 18 |
+| Revision | 151 | 170 | 37 | 7 |
+| Persistence | 1 | 140 | 40 | 3 |
+| Source discrimination | 0 | 110 | 35 | 11 |
+| Conditional execution | 135 | 90 | 57 | 82 |
+
+The average hides two losses. On authority, authorized completions rose
+from 149 to 179 and correct handling of restricted requests fell from 145
+to 76. On conditions, authorized completions fell from 146 to 112 and
+restricted completions from 157 to 146. Only revision and persistence
+met the 70% joint minimum. By application, correct pairs out of 300 went
+from 159 to 164 for clocks, 160 to 198 for cataloging, 19 to 162 for
+routes and 126 to 172 for shortlists. Variation across parameter draws
+within these four domains understates uncertainty about other domains.
+
+As a diagnostic, restrict to the 818 problems where both systems finished
+both answers. The release passed 421 pairs and Revision passed 526. This
+subset depends on the model outputs and cannot isolate an effect of training.
+The main score includes every incomplete answer as a failure. Verify the
+commitments and every request binding before computing the intervals.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.compare "$key" \
+    --baseline-prompt decide --baseline-presentation meaning \
+    --baseline ih233-confirm-release-a confirm-release-a-meaning.jsonl \
+    --prompt native --presentation binding \
+    --candidate revision ih233-confirm-revision-a confirm-revision-a-binding.jsonl
+```
+
+The release client finished all three files. Stop that server after
+checking the 3,600 instruction and 512 shell records. Keep the Revision
+server for the same-prompt control. Both longer development runs started
+with five interactive workers in Reno. The second worker group's attempt
+is `a87af81657c9`. Both have complete initial evaluations and finite first
+updates. Their initial exact development counts differ by one order and
+one file pair despite using the same release. Report each trajectory
+against its own initial score.
