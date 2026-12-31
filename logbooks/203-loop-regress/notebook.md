@@ -676,6 +676,23 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - Safety gate: premature `<|eot_id|>` empty finals **`77 / 7,596 = 1.01%`**, **`0` `#110` artifacts**.
   - Active `posgate128` queue (`5` running, `3` pending): `livecodebench` **`80.2%`**, `ot-tblite` **`67.3%`**, `genomeqa` `32.7%`, `tb2` `24.3%`, `longbench-v2` `18.7%` (`supergpqa-2500`, `swebench-pro-hard`, `swebench-science` pending).
 
+### 2026-12-30 - Milestone 27: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Pass 12 (`16/23` Audited, `livecodebench` **`89.13%` `+5.49 pp` `p<1e-6`** & **`+0.49 pp` / `−9.6%` Tokens Over Arm D**, **`52.26%`** Cumulative Paired Mean **`+1.30 pp` Ahead of Arm D** & **`+5.95 pp` Over Unpatched MXFP8**, **`0.94%` Empty Finals Across `n = 8,728`**, ZERO Regressions vs. Unpatched SFT2)
+
+- **Zero-GPU `BATCH` audit jobs (`cw-us-east-08a`, `succeeded`):**
+  - Updated `scripts/audit_h3_orth_23fam.py` to auto-discover both `loopv2-posgate128-armd-<fam>` and dedicated `BATCH` runs (`loopv2-posgate128-armd-batch-<fam>` for `longbench-v2`, `supergpqa-2500`, `swebench-pro-hard`, `swebench-science`), picking the highest-coverage / succeeded run per family.
+  - `loopregress-posgate128-pass11` (`evidence/posgate128_pass11.json`, finalized `imo-answerbench` at `1,596/1,596` `succeeded` and updated `swebench-multilingual` to `99/100`).
+  - `loopregress-posgate128-pass12` (`1m40s`, incremental on the 9 unsealed families, merged with Pass 11): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass12.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass12.json)), merged summary `evidence/posgate128_pass12.json`.
+- **Newly audited & finalized `posgate128` families (`16/23` total, `14/16` at `100%`, `n = 8,728` paired items):**
+  - **`livecodebench` (`1,021/1,055 = 96.8%` — NEW STAT. SIG. WIN!):** **`89.13%`** — **`+0.49 pp [−1.27, +2.25]`** (`46W/41L`, `p = 0.668`, `#115` cut `2.9×` `2.84% → 0.98%`, length stops cut `2.3×` `4.50% → 1.96%`, tok **`−9.6%`**) vs. **Arm D MXFP8 `tool7200`** (`88.64%`); **`+5.49 pp [+3.23, +7.64]` (`93W/37L`, `p < 1e-6`, `#115` cut `9.6×` `9.40% → 0.98%`, length stops cut `5.7×` `11.26% → 1.96%`, tok `−35.7%`)** vs. unpatched SFT2 MXFP8 (`83.64%`); **`+5.19 pp [+3.13, +7.35]` (`88W/35L`, `p < 1e-6`, tok `−34.2%`)** vs. SFT2 BF16 (`83.94%`); `5/1,021` (`0.49%`) non-length empty finals (`4` losses vs. Arm D, `2` vs. MXFP8), `0` `#110`.
+  - **`imo-answerbench` (`1,596/1,596 = 100%` `succeeded`, finalized from Pass 10's `93.4%`):** **`77.44%`** — **`+1.50 pp [−0.50, +3.57]`** (`142W/118L`, `#115` `6.08% → 3.95%`, tok `−1.6%`) vs. Arm D (`75.94%`); **`+11.03 pp [+8.58, +13.47]` (`271W/95L`, `p < 1e-20`, `#115` cut `4.3×` `17.11% → 3.95%`, tok `−15.5%`)** vs. unpatched SFT2 MXFP8 (`66.42%`); **`+9.15 pp [+6.77, +11.53]` (`240W/94L`, `p < 1e-15`, tok `−14.0%`)** vs. SFT2 BF16 (`68.30%`); `12/1,596` (`0.75%`) empty finals, `0` `#110`.
+  - **`swebench-multilingual` (`99/100 = 99.0%`, updated from `94.0%`):** **`56.57%`** — parity vs. Arm D (`57.58%`, `−1.01 pp [−11.11, +9.09]`, `12W/13L`, `p = 1.0`); **`+12.12 pp [+2.02, +22.22]` (`20W/8L`, `p = 0.0357`, len cut `2.0×` `41.4% → 20.2%`, tok `−35.3%`)** vs. unpatched SFT2 MXFP8 (`44.44%`); **`+13.13 pp [+2.02, +24.24]` (`22W/9L`, `p = 0.0295`)** vs. SFT2 BF16 (`43.43%`); `0` `#110`.
+- **Cumulative `16/23` `posgate128` Paired Aggregate (`n = 8,728` paired items):**
+  - **vs. Arm D MXFP8 `tool7200`:** **`50.95% → 52.26%` (`+1.30 pp` ahead of Arm D! `11W/0T/5L`, `744W/713L`, `net +31`; `1` stat. sig. win [`gpqa-diamond +2.86 pp`], `1` stat. sig. loss [`mrcr −3.33 pp`])**.
+  - **vs. unpatched SFT2 MXFP8 `tool7200`:** **`46.31% → 52.26%` (`+5.95 pp`! `12W/1T/3L`, `9` stat. sig. wins, `1,046W/632L`, `net +414`, ZERO regressions!)**.
+  - **vs. canonical SFT2 BF16:** **`45.84% → 52.26%` (`+6.42 pp`! `14W/0T/2L`, `9` stat. sig. wins, `1,061W/623L`, `net +438`, ZERO regressions!)**.
+  - **Safety gate (`n = 8,728`):** premature `<|eot_id|>` empty finals **`82 / 8,728 = 0.94%`** (back below `1.0%`), **`0` `#110` merged-boundary artifacts**.
+  - **Active `posgate128` queue (`7` running, `0` pending — all 7 actively advancing):** `ot-tblite` **`249/300` scored (`263/300 = 87.7%` attempted)**, `longbench-v2` **`370/503 = 73.6%`** (`batch-longbench`), `swebench-pro-hard` **`22/51 = 43.1%`** (`batch-swepro`), `genomeqa` `1,701/4,693 = 36.3%`, `tb2` `83/267 = 31.1%` (`90` attempted), `supergpqa-2500` `743/2,500 = 29.7%` (`batch-supergpqa`), `swebench-science` `7/118 = 5.9%` (`8` attempted, `batch-swesci`).
+
 
 
 

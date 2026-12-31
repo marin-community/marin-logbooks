@@ -297,9 +297,9 @@ def main() -> int:
 
     for fam in target_fams:
         cand_ids = (
-            [f"{args.run_prefix}a2-{fam}", f"{args.run_prefix}{fam}"]
+            [f"{args.run_prefix}a2-{fam}", f"{args.run_prefix}{fam}", f"{args.run_prefix}batch-{fam}"]
             if fam in JUDGED_CHAT_8
-            else [f"{args.run_prefix}{fam}", f"{args.run_prefix}a2-{fam}"]
+            else [f"{args.run_prefix}{fam}", f"{args.run_prefix}batch-{fam}", f"{args.run_prefix}a2-{fam}"]
         )
         best_cand: tuple[tuple[int, int, int], str, str, int, int] | None = None
         for cid in cand_ids:
