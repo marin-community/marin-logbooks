@@ -95,8 +95,9 @@ def verifier_instructions(family: str) -> str:
             "tree in a clean directory. Run the embedded oracle from the task's working directory, work "
             "out the correct state from those fixtures, and verify that the oracle passes and the no-op "
             "fails. Build the positive control from the oracle's final files, using paths relative to the worker "
-            "root and octal strings such as 600 for control file modes. Replay each negative control "
-            "against a clean initial tree and check its actual reward. Correct missing inputs and the oracle "
+            "root and octal strings such as 600 for control file modes. Workspace-state assertions produce binary "
+            "rewards. Expect 1 for a correct workspace and 0 for an incorrect workspace. Replay each negative "
+            "control against a clean initial tree and check its actual reward. Correct missing inputs and the oracle "
             "in task.json before retrying the same draft. "
             "Keep the original solver image and use an offline worker and grader."
         )
