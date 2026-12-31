@@ -2822,3 +2822,30 @@ done
 uv run --no-sync python -m "$mod.probe_report" "$GUIDED_EXPORTS" "$GUIDED_ATTEMPT" \
   --updates 75 --curve-period 25 --with-actions --paths --exported-curve
 ```
+
+### 2026-12-31 18:25 UTC — Carry the scope reminder into the shell
+
+Use [two prompts](https://github.com/marin-community/marin-logbooks/commit/ca37167446110eb025458f779b0f5ec0808d6a9c)
+on the same 72 development pairs as the earlier Group comparison. Both
+use Group on the initial delivery. After DONE and a new user request,
+Resume asks for a fresh write using the visible source. Reading the
+previous output first still requires a write. Scope adds only the fixed
+scope reminder when asking for the revised write. The original policy
+remains last. Keep the single-line command constraint, disabled thinking,
+six calls per stage and shell verification rules identical.
+
+Collect both arms on the release model and repeat with Guided if it
+exports successfully. Measure completed pairs, generation and per-workflow
+success after replay. The written reference files and proposal boundaries
+are unavailable to the agent. All 61 local tests passed.
+
+A second training sample in Finished hit the simulator output limit at
+update 39. Both step-50 evaluation panels are complete. No export or
+evaluation data was removed when retiring the completed Rehearsal pilot
+restart state. The separate export still has all 39 indexed shards.
+The two storage prefixes totalled 8.76 TB after cleanup.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+  snowball "$ENDPOINT" "$OUTPUT_PREFIX" --mode collect --study scope
+```
