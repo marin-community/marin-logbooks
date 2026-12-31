@@ -489,3 +489,85 @@ execution while teaching scoped revisions. Require correct final answers on both
 sides for paired practice. Keep all confirmation and live evaluation tasks out of
 demonstration generation. Skipping pairs the teacher misses may bias the curriculum
 toward easier decisions, so measure the acceptance rate per rule.
+
+### 2026-12-31 05:29 UTC — Select Decide for the release and reject both event checkpoints
+
+The release completed the development screens on `ih233-pilot-d`. Use Decide for the
+precommitted comparison. Review passed more order pairs but lost four file pairs and
+used 45% more generated tokens. The advantage of Decide on the combined measure was
+0.625 percentage points. Treat this as a selection rule. The difference is too small
+to infer a stable preference across applications.
+
+| Release prompt | Orders / 240 | Files / 64 | Mean | Generated tokens / 608 replies |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 86 | 17 | 31.20% | 361,459 |
+| Decide | 100 | 23 | 38.80% | 504,836 |
+| Review | 112 | 19 | 38.18% | 734,119 |
+| Resolved | 156 | 21 | 48.91% | 271,858 |
+
+With thinking disabled, Review led at 14.84%. On Decide with thinking enabled, direct
+training lowered the score by 14.58 points and contrast lowered it by 22.24. Both miss
+the transfer objective by a large margin. Keep confirmation sealed.
+
+In the 40 authority pairs the release made 26 exact forbidden edits with Native, nine
+with Decide and 13 with Review. With the resolved inputs given in the system message,
+it made 39. This counts only answers that match the entire counterfactual record,
+including its recalculated total. Even when the initial system text explicitly
+contains the right quantity, later requests often determine the answer. Test a
+[system reminder](https://github.com/marin-community/marin-logbooks/commit/7754cb990aeb0e5b4f0c28b462b2b25409951793)
+immediately before generation as a separate prompt-only comparison. Count a stronger
+release variant as an additional baseline for any proposed improvement.
+
+**Scope ambiguity.** In the original file tasks, “Keep just the change to X” can mean
+to discard the other changes. Snowball kept X but dropped both independent edits in
+16 of 16 Decide cases. The original ranking stays fixed. In a [separate diagnostic](https://github.com/marin-community/marin-logbooks/commit/125bf18e1764377a0955a1b7b2bb27d515098907)
+the last request explicitly confirms or withdraws one edit while keeping all others.
+Native and Decide each rose from 0 to 16 correct pairs. Review rose from 0 to 15.
+Replacing that rule alone would give Decide 51.30%, still ahead of Review at 49.90%.
+Use explicit scope in future evaluations. The confirmation retractions already say
+to retain the other adjustments. The quoted example is a separate failure. Decide
+copied the example's proposed value in all 16 cases where it should have stayed out.
+
+**General capabilities.** Use the same native template and 4,096-token limit. Each
+cell gives passes and unfinished answers. The remaining answers finished and failed.
+
+| Model | IFEval / 541 | IFBench / 300 | GSM8K / 1,319 | Mean GSM8K tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 379 / 124 | 102 / 161 | 1,241 / 29 | 624.3 |
+| Direct | 373 / 53 | 97 / 103 | 394 / 4 | 152.4 |
+| Contrast | 385 / 53 | 89 / 94 | 360 / 6 | 151.8 |
+
+The arithmetic regression of more than 64 percentage points rules out both models
+even apart from the multi-turn results. The reduced completion length coincides with
+the loss of accuracy. These observations cannot isolate its cause. On the native
+workspace screen the release solved 0/16 episodes, 14 ending at the call limit for
+generated tokens. No first file was verified successfully. Revisit the action
+protocol on development before measuring transfer on the reserved tasks.
+
+**External reference.** The full Qwen work order scores were 199, 187, 204 and 237
+of 240 in table order. Review gained 12 persistence pairs and lost nine authority
+pairs relative to Native. All 512 file responses began with two extra newlines.
+The primary exact file score was zero for every prompt. Removing only those two
+newlines for diagnosis yielded 32, 33, 32 and 48 of 64 pairs. The clarified retraction
+cases passed all 16 pairs per prompt on parsed settings. Qwen also failed all 16
+native workspace episodes. Nine ended at the generation limit.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.rank" snowball ih233-pilot-d scratch/233/pilot-d{,-edits}.jsonl
+uv run --no-sync python -m "$mod.bounds" snowball ih233-pilot-d scratch/233/pilot-d.jsonl
+uv run --no-sync python -m "$mod.clarify" snowball ih233-pilot-d scratch/233/pilot-d-clarified.jsonl --mode report
+uv run --no-sync python -m "$mod.reminder" snowball ih233-pilot-d scratch/233/pilot-d-reminder.jsonl --mode collect
+```
+
+At 05:23 UTC submit the [teacher collection](https://github.com/marin-community/marin-logbooks/commit/e2fa24e2957de35eeeb10070593a51b2ee442db9)
+on four interactive H100s in US East. Generate 256 pairs per rule across bakery,
+printing, lap timing and arcade tasks. Keep only pairs where both first answers
+are exact after trimming outer whitespace. Measure retention by rule before choosing
+a balanced sample size. Keep model traces private.
+
+```bash
+bash experiments/post_training/instructions233/serve.sh demo-a qwen --teacher
+umask 077
+uv run --no-sync python -m experiments.post_training.instructions233.demonstrate ih233-demo-a scratch/233/demo-a.jsonl --mode collect
+```
