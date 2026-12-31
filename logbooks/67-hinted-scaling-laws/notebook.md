@@ -1051,6 +1051,60 @@ python logbooks/67-hinted-scaling-laws/forecast/plot_forecast.py --by-width <out
 - d1024 checkpoint: `s3://marin-us-east-08a/marin/users/dml/snowflake-contam/d1024/sft-clean/2026.12.03.1/checkpoints/step-262148`; export: `s3://marin-us-east-02a/marin/exports/grug/snowflake/d1024-sft-step262148/hf-bf16`.
 - Forecast table: [`forecasts_h0_snowflake_sft_3rungs.csv`](forecast/forecasts_h0_snowflake_sft_3rungs.csv).
 
+### 2026-12-31 20:28 UTC - Adding d2048 raises the Mochi-SFT masking forecast from 0.433 to 0.545
+
+Mochi-SFT scored 0.419 unhinted on OlympiadBench. Adding the fifth Mochiko increased the absolute error of every method. Masking remained closest, but its error grew from 1.4 to 12.7 percentage points. All four 90% intervals lie above the observed score.
+
+#### Results
+
+The columns show forecasts for the same held-out Mochi-SFT checkpoint (step 400407). The three fits end at d1024, d1536 and d2048 respectively. Error is forecast minus observed accuracy.
+
+| Method | Three rungs | Four rungs | Five rungs | Five-rung 90% interval | Five-rung error |
+|---|---:|---:|---:|---:|---:|
+| Masking law | 0.151 | 0.433 | 0.545 | 0.505–0.578 | +0.127 |
+| Hinted ensemble | 0.154 | 0.512 | 0.612 | 0.565–0.643 | +0.194 |
+| Truncation law | 0.158 | 0.591 | 0.679 | 0.616–0.725 | +0.261 |
+| Sigmoid baseline | 0.191 | 0.678 | 0.870 | 0.825–0.910 | +0.452 |
+
+![Five-rung forecasts and observed Mochi-SFT accuracy](figures/forecast_mochiko_sft_five.png)
+
+The four-rung laws also underestimated d2048 itself. Before reading its scores, we evaluated the four-rung fits at the d2048 compute estimate. Masking predicted 0.063, truncation 0.048, the ensemble 0.056 and the sigmoid 0.102. The observed score was **0.136**, up from 0.046 at d1536. At full hint strength d2048 scored 0.831 with masking and 0.562 with truncation. The sigmoid came closest at d2048 and missed Mochi-SFT by the most.
+
+The new rung is still a factor of 227 below the target in estimated training FLOPs. The intervals quantify variation across problems at fixed rungs. They do not account for choosing different widths, training seeds or the compute proxy. We should keep the earlier recipe-ranking results separate and avoid using the fitted levels as calibrated forecasts of large-model accuracy.
+
+#### Evaluation
+
+- We used the d2048 SFT export at step 302416 after 262K context extension, under `s3://marin-us-east-02a/marin/exports/grug/mochiko/d2048-sft-step302416/hf-bf16/`. The export ID was `e92da401b1c1b1ca004f4f541374018446cdccbc970292d0fdaa60e23123a63b`.
+- The first four serving jobs failed before scoring because the export lacked tokenizer files. We cancelled one queued replacement before it started. The successful jobs used the tokenizer files from the d1536 SFT step 124326 export (tokenizer.json SHA-256 `6a61ca2105a54e9984169b409581f31cc50330d1b47104af13c221b05e462e45`). The two exports have matching generation settings.
+- Iris placed all four batch jobs on cw-us-west-01a without a region constraint. Each used one H100 and a local BF16 Marin vLLM server. Jobs `mochiko67-d2048-s{0,1,2,3}-p1` ran between 19:00 and 20:15 UTC. All succeeded.
+- We split the archived paper-protocol matrix by row index modulo four. It covers 658 problems with 32 unhinted completions per problem and 16 at each of ten levels for each hint method. Masking keeps the answer intact and truncation redacts it. The sampler uses completion format, temperature 0.4, top-p 1, top-k 1000 for hints and no top-k cutoff otherwise, with a 1,024-token generation budget.
+- The four CSVs contain all 13,818 distinct prompt keys and 231,616 completions, with no grader errors. Excluding problems 2255, 2276 and 2341 leaves 13,755 prompts over 655 problems. We kept the original target scores, including one grader error counted as a miss.
+- We used the same log10 training FLOPs convention as on December 17. The d2048 ladder configuration gives 20,072 steps at batch 11,264 and 9.20131 × 10²¹ pretraining FLOPs. Multiplying by 1.3577 gives 1.24926 × 10²². The four-rung refit reproduced all published forecasts and intervals to three decimal places. The five-rung fit uses 200 paired problem bootstrap draws with seed 0 and central 90% intervals.
+
+#### Reproduction
+
+Run from [Marin b84100c4d5](https://github.com/marin-community/marin/tree/b84100c4d5098b902de235dd213f27eaff0c25f8) with `BOOK` pointing to this logbook directory at [6a6e50bfd](https://github.com/marin-community/marin-logbooks/tree/6a6e50bfd1cf52e0a5c0da65d0273eb60c520448/logbooks/67-hinted-scaling-laws). Use the Marin checkout's merged fitter, which supports omitting bits per byte. The local fit used Python 3.12.12, NumPy 2.3.5, SciPy 1.17.0 and pandas 2.2.2.
+
+Copy [sample.py](https://github.com/marin-community/marin-logbooks/blob/010803c9238de1297f58fb5c369938ad116509a0/scratch_olymp/sample.py) to `scratch_olymp/sample.py`. The original launch used pass 1. Choose a fresh pass number for any rerun to preserve the archived scores.
+
+```bash
+bash "$BOOK/mochiko_sft/d2048.sh" prepare
+for shard in 0 1 2 3; do
+  bash "$BOOK/mochiko_sft/d2048.sh" score "$shard" "$PASS"
+done
+```
+
+To reproduce the fit without generating new rollouts, use the score files under `s3://marin-us-east-02a/marin/experiments/hinted-scaling-laws/`. Copy `olympiadbench-v2/mochiko-sft/mochiko_sft_d{512,768,1024,1536}.p1.csv` and `olympiadbench-v2/mochiko-sft/mochiko_sft_d2048.p1.shard{0,1,2,3}.csv` to `$SCORES/sft/mochiko262/`. Copy `mix25-olympiadbench/mochi_sft_completion{,.part2}.csv` to `$SCORES/sft/raw/`. Use only those files. The [checksums](forecast/mochiko_sft_five.sha256) also cover the prompt matrix at `olympiadbench-v2/inputs/requests_paper_protocol.json.gz`.
+
+```bash
+sed "s|<scores>|$SCORES|g" "$BOOK/forecast/configs/mochiko_sft_five.json" > five.json
+uv run --frozen python "$BOOK/forecast/forecast_stage.py" "$BOOK/delphi-olympiadbench" five.json out
+uv run --frozen python "$BOOK/forecast/plot_forecast.py" out/forecasts_h0_mochiko_sft_five.csv \
+  out/forecast_curves_mochiko_sft_five.json "Mochiko SFT" out/forecast_mochiko_sft_five.png
+```
+
+For three and four rungs use `mochiko_sft.json` instead, deleting d1536 from both labels and FLOPs for the three-rung fit. For the intermediate d2048 prediction, evaluate the four-rung fit with `fit_ladder(ladder).forecasts(np.log10(9.20131e21 * 1.3577))`. [Five-rung estimates](forecast/forecasts_h0_mochiko_sft_five.csv).
+
 ## Final decision
 
 - Selected approach and evidence:
