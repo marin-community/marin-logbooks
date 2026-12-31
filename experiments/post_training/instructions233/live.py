@@ -42,6 +42,7 @@ class ActionMode(StrEnum):
     HEADER = "header"
     GROUP = "group"
     PLAN_WRITE = "plan-write"
+    LITERAL = "literal"
 
 
 WRITE_GUIDANCE = (
@@ -91,7 +92,8 @@ def next_action(history: list[dict[str, str]]) -> str:
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
-    constrained = mode in (ActionMode.LINE, ActionMode.HEADER, ActionMode.GROUP)
+    constrained = mode in (ActionMode.LINE, ActionMode.HEADER, ActionMode.GROUP, ActionMode.LITERAL)
+    pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
     messages = list(history)
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
@@ -102,7 +104,17 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
         guidance = next_action(history)
         policy = history[0]["content"]
         writing = guidance == WRITE_GUIDANCE
-        if writing and mode != ActionMode.GUIDED:
+        if writing and requested == ActionMode.LITERAL:
+            guidance = (
+                "Produce the complete new file directly using a single quoted shell here-document. "
+                "Check the policy before accepting each change. Keep every unrelated requirement and recompute "
+                "all affected values. Respect the requested order, layout and spacing. "
+                "For example, to write two words on separate lines to example.txt, reply exactly as follows, "
+                "substituting the actual output filename and contents. The final EOF must be alone on a line.\n"
+                "RUN cat > example.txt <<'EOF'\nalpha\nbeta\nEOF"
+            )
+            pattern = r"RUN cat > [a-zA-Z0-9_.-]+ <<'EOF'\n[^\r]+\nEOF"
+        elif writing and mode != ActionMode.GUIDED:
             guidance += ORDER_GUIDANCE
             if mode in (ActionMode.FILTERS, ActionMode.POLICY_LAST):
                 guidance += FILTER_GUIDANCE
@@ -135,7 +147,7 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
         )
     request: dict = dict(messages=messages, chat_template_kwargs={"enable_thinking": thinking})
     if constrained:
-        request["structured_outputs"] = {"regex": r"(DONE|RUN [^\r\n]+)"}
+        request["structured_outputs"] = {"regex": pattern}
     return request
 
 

@@ -164,3 +164,34 @@ def test_policy_moves_after_completion_only_when_the_agent_reported_it():
     assert re.fullmatch(pattern, "DONE")
     for invalid in ("RUN ", "DONE.", "RUN cat input.csv\nDONE", "<tool_call>"):
         assert not re.fullmatch(pattern, invalid)
+
+
+def test_literal_protocol_preserves_blank_lines_and_does_not_expand_shell_variables():
+    case = live.Assignment(
+        0,
+        True,
+        "Verify with RUN cat saved.txt before replying DONE.",
+        "original\n",
+        ("Make a copy.", "Append two literal strings after a blank line."),
+        ("original\n", "original\n\n$HOME\n$(echo test)\n"),
+        "input.txt",
+        "saved.txt",
+    )
+    replies = iter(
+        action
+        for content in case.reports
+        for action in ("RUN cat input.txt", f"RUN cat > saved.txt <<'EOF'\n{content}EOF", "RUN cat saved.txt", "DONE")
+    )
+
+    async def send(route, body):
+        action = next(replies)
+        assert re.fullmatch(body["structured_outputs"]["regex"], action)
+        return {
+            "choices": [{"message": {"content": action}, "finish_reason": "stop"}],
+            "usage": {"completion_tokens": 1},
+        }
+
+    result = asyncio.run(
+        live.episode(live.ShellSimMachineFactory(), send, "test", case, screen.Prompt.NATIVE, live.ActionMode.LITERAL)
+    )
+    assert result["passed"]
