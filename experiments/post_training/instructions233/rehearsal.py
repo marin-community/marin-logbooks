@@ -124,10 +124,23 @@ class Mix(StrEnum):
     ROTATING = "rotating"
     FILES = "files"
     COMMANDS = "commands"
+    PARTIAL = "partial"
+    TRANSCRIPT = "transcript"
 
     @property
     def scope_probes(self) -> bool:
-        return self in (Mix.CUED, Mix.GUIDED, Mix.FORMULA, Mix.VARIED, Mix.FIXED, Mix.ROTATING, Mix.FILES, Mix.COMMANDS)
+        return self in (
+            Mix.CUED,
+            Mix.GUIDED,
+            Mix.FORMULA,
+            Mix.VARIED,
+            Mix.FIXED,
+            Mix.ROTATING,
+            Mix.FILES,
+            Mix.COMMANDS,
+            Mix.PARTIAL,
+            Mix.TRANSCRIPT,
+        )
 
     @property
     def requires_stop(self) -> bool:
@@ -179,6 +192,18 @@ def training(mix: Mix) -> list[workshop.Example]:
         return draft_training(revisions.Wording.ORIGINAL)
     if mix == Mix.GUIDED:
         return [with_scope(row) for row in training(Mix.CUED)]
+    if mix in (Mix.PARTIAL, Mix.TRANSCRIPT):
+        rows = training(Mix.FILES)
+        count = TRAIN_PAIRS // 2 if mix == Mix.PARTIAL else TRAIN_PAIRS
+        omitted = set(random.Random(TRAIN_SEED).sample(range(TRAIN_PAIRS), count))
+        for i, row in enumerate(rows):
+            if row.initial is None:
+                continue
+            index = int(row.task.id.split("/")[-2])
+            if index in omitted:
+                initial = replace(row.initial, location=workshop.SourceLocation.TRANSCRIPT)
+                rows[i] = replace(row, initial=initial)
+        return rows
     if mix in (Mix.FILES, Mix.COMMANDS):
         history = derived.History(mix.value)
         rows = training(Mix.VARIED)

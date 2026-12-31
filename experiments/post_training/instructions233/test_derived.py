@@ -45,3 +45,29 @@ def test_both_histories_stage_the_same_raw_and_edited_files_and_grade_the_author
     for exercise in (files, commands):
         assert asyncio.run(save(exercise, exercise.revised)) == 1
         assert asyncio.run(save(exercise, other.revised)) == 0
+
+
+def test_revision_can_recover_a_transcript_only_source_without_overwriting_the_previous_edit():
+    row = next(r for r in rehearsal.training(rehearsal.Mix.TRANSCRIPT) if r.initial is not None)
+    assert row.initial is not None
+    _, _, seed, number, side = row.task.id.split("/")
+    edit = derived.exercise(int(seed), int(number), bool(int(side)), derived.History.FILES)
+    assert row.task.messages == edit.row.task.messages
+    task = next(rehearsal.training_tasks([row], rehearsal.Mix.TRANSCRIPT))
+    (output,) = task.output_paths
+    source = row.initial.name
+    data = row.task.messages[1]["content"].split("Input data\n")[1]
+    model = ReplayModel(
+        [
+            shell_call(f"cat {source}", call_id="missing"),
+            shell_call(f"cat {output}", call_id="read"),
+            shell_call(f"cat > {source} <<'EOF'\n{data}\nEOF\n{edit.revised}"),
+            dict(role="assistant", content="Saved."),
+        ]
+    )
+    spec = rollout_spec(task, machine=machine_runtime(), max_turns=4)
+    result = asyncio.run(engine(model, {"shellsim": ShellSimMachineFactory()}).run_task(spec))
+    first, second, _ = tool_observations(result)
+    assert "No such file" in first["stderr"]
+    assert second["stdout"] == row.initial.output
+    assert result.grade.reward == 1

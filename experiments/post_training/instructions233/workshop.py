@@ -64,11 +64,17 @@ NAMES = ("Ada", "Pat", "Luz", "Tom", "Jia", "Ray", "Ivo", "Pia")
 GROUPS = ("fern", "moss", "rose", "iris", "lily", "mint", "reed", "sage")
 
 
+class SourceLocation(StrEnum):
+    BOTH = "both"
+    TRANSCRIPT = "transcript"
+
+
 @dataclass(frozen=True)
 class InitialFiles:
     name: str
     source: str
     output: str
+    location: SourceLocation = SourceLocation.BOTH
 
 
 @dataclass(frozen=True)

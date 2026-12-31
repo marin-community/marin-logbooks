@@ -93,10 +93,9 @@ def stage(task: TaskSpec, case: workshop.Example) -> TaskSpec:
     if case.initial is None:
         resources = (inline_resource(output, case.task.messages[2]["content"].encode()),)
     else:
-        resources = (
-            inline_resource(output, case.initial.output.encode()),
-            inline_resource("workspace/" + case.initial.name, case.initial.source.encode()),
-        )
+        resources = (inline_resource(output, case.initial.output.encode()),)
+        if case.initial.location == workshop.SourceLocation.BOTH:
+            resources += (inline_resource("workspace/" + case.initial.name, case.initial.source.encode()),)
     requirements = EnvironmentRequirements(
         command_semantics=CommandSemantics.SHELL_SIMULATOR,
         capabilities=("shell", "filesystem"),
