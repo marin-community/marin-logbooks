@@ -6,7 +6,7 @@ related_issues: []
 research_branch: "codex/172-snowball-integrity"
 marin_base_revision: "deb02da31f1625165bf160892848fe69402c4fdb"
 archive_template_revision: "4f8574c98722d200a1926171062d1d652da28cbd"
-status: active
+status: complete
 ---
 
 # Can Snowball keep reasoning boundaries intact under compression?
@@ -163,3 +163,34 @@ Asyncguard succeeded with no failed or preempted coordinator attempts. Logs conf
 Four answers improved and two regressed. All 17 originally malformed replies retained their grades (16 correct) and together saved 319 tokens. Twelve first diverged exactly at the illegal ID and saved 100 tokens. Only 118 of 256 replies were identical. The 239 other replies added 9,672 tokens. Masking changes execution and batching, and the control is historical. The net gain of two answers is too small to establish an accuracy benefit.
 
 All 128 algebra replies had one leading nonempty reasoning pair and all 128 direct replies were marker-free. No malformed, unclosed, truncated or empty replies occurred. The 41,289 reasoning tokens exceed the target by 10,585 and even exceed the original conservative upper bound by 6,780. Generation exceeds the target by 15,677. This is a serving result. Do not nominate the checkpoint.
+
+## 2026-12-31 — Synchronous V2 guard clears boundaries with 664 more tokens
+
+The nativeguard coordinator succeeded and the logs confirm synchronous V2 execution. [Paired analysis d3f96d9](https://github.com/marin-community/marin-logbooks/commit/d3f96d96149bc5b769e9767c9ace9adcb316bdd7) matched the control and nativeguard receipts, IDs and both counter windows. The control had seven nested openings across six replies, one of them also unclosed, plus eight direct orphans. Its reasoning interval is 32,307–34,973. The guarded 34,922 lies inside this interval. No direction of reasoning change is established.
+
+| Group | Control correct | Guard correct | Control generated | Guard generated |
+|---|---:|---:|---:|---:|
+| Fixed long nine | 8 | 9 | 11,307 | 14,940 |
+| Other 119 algebra | 117 | 117 | 23,711 | 21,169 |
+| Direct GSM8K | 114 | 119 | 13,221 | 12,794 |
+| All | 239 | 245 | 48,239 | 48,903 |
+
+Seven answers improved and one regressed. With only eight discordant pairs, the exact two-sided sign test gives 18/256 (0.0703) before accounting for repeated comparisons. On the 14 malformed control cases, guard gained two answers, lost none and saved 487 tokens. Eight of those pairs first diverged at the illegal token and saved 433 tokens. The remaining 242 questions added 1,151 tokens. Only 122 response pairs had identical output IDs. Variability across scheduled batches limits causal interpretation beyond the structural guarantee of the mask.
+
+## Decision for #172
+
+**Keep both marker labels and add strict per-mode checks to the practice screen. Use the guard only for diagnosis.** None of the guarded runs met the first milestone. All three had zero malformed, unclosed, empty or truncated replies, exactly one nonempty leading pair on each algebra turn and no markers on any direct turn. This covers 768 completions on the same 256 questions. The implementation is specific to these headers and cannot guarantee an answer before the length cap.
+
+| Comparison | Correct | Generated | Reasoning | Malformed replies |
+|---|---:|---:|---:|---:|
+| V1 pass → guard | 236 → 236 | 49,436 → 54,977 | Unknown → 38,868 | 22 → 0 |
+| V2 synchronous control → guard | 239 → 245 | 48,239 → 48,903 | Unknown → 34,922 | 14 → 0 |
+| V2 standard archive → default-scheduling guard | 243 → 245 | 47,024 → 56,377 | Unknown → 41,289 | 17 → 0 |
+
+The shortest guarded run still spent 1,879 more tokens than standard boxperiod. It reached 2.64× reasoning and 2.50× total compression relative to release. It needs another 4,218 reasoning and 8,203 total tokens saved to meet the practice budgets. No unchanged-interface checkpoint qualifies for the Figure 2 comparison. No full-suite run or Marin contribution PR follows from this result.
+
+For the next checkpoint-only test, keep the existing training examples and supervised boundaries. Upweight the direct transition into the final box and the thinking transition out of the inner box, keeping other token weights and the optimizer fixed. These are the decisions at which direct turns can borrow a closing marker or a thinking turn can restart. Predict fewer orphans and nested openings without losing initiation. Reject the change if unclosed replies rise or direct accuracy falls. Test shorter pre-box derivations independently, with the long nine and other 119 reported separately. The guard alone provided no consistent generation savings.
+
+All five coordinators succeeded. Iris recorded normal worker teardown after each collection. The five new captures contain 1,280 first replies in 2,575 private objects, under 4 MB of payload in total. The two original named markers, official grading and release metering are unchanged. No panel response entered training.
+
+The final CPU run added test_release_distill.py to the four suites above. All 47 tests passed, and the repository lint entry point passed on every file in this study.
