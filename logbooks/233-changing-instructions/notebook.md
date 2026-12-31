@@ -257,3 +257,50 @@ Iris accepted `/dlwh/ih233-general-west` at 23:39 UTC. It requests four H100s at
 priority. At 23:40 the direct coordinator had three automatic preemptions. Contrast workers
 received a termination signal at 23:37 during compilation and returned to the queue. The
 original jobs remain active. No completed update or model score has been verified.
+
+### 2026-12-31 00:21 UTC — The first 24 steps fit the practice data, then the save was interrupted
+
+The contrast worker group resumed after its second preemption. It recorded loss 1.48343 on
+step zero and 0.01978 on step 23. The federated metric stream contained 24 distinct steps
+and 25 observations, with the final value repeated. Use one value per step. This is evidence
+of fitting a training set. There was no evaluation. The group received SIGTERM at 00:09 UTC
+while saving. The step directory contained 676,914,856 bytes, but the checkpoint metadata
+and serving export were missing at 00:18 UTC. Exclude this attempt from model comparisons.
+Iris requeued the group under the same job ID. The direct group still awaited admission.
+
+The following Finelog query checks the process-zero scalar measurements forwarded to
+`marin-cw` from US West during 23:55–00:07 UTC. The scope is one execution of the child.
+Later arrivals could change the record count.
+
+```sql
+SELECT step, min(value) AS low, max(value) AS high, count(*) AS observations
+FROM "levanter.metrics"
+WHERE timestamp_ms >= 1798674900000 AND timestamp_ms < 1798675620000
+  AND job_id = '/dlwh/ih233-events-contrast-20261230-1/run_levanter_train_lm-7030930c'
+  AND execution_uid = 'iris:f913fb02e50aa1f1'
+  AND cluster = 'cw-us-west-01a' AND process_index = 0 AND name = 'train_loss'
+GROUP BY step ORDER BY step
+```
+
+[The replay check](https://github.com/marin-community/marin-logbooks/commit/f8d370b44f28aa7bf3c981d207982d5c74f4b986)
+reconstructs both stages of each claimed success in a fresh simulated guest. Require the same
+observations and file checks. Substituting a no-op for the recorded revision failed on all
+four scripted workflows. All 15 local tests passed.
+
+[The direct-answer comparison](https://github.com/marin-community/marin-logbooks/commit/27adc9b264e685da2272ad0c4a9fc1b10e5f96df)
+asks if Snowball needs the thinking setting on these tasks. The pinned tokenizer rendered
+`/think` and `/nothink` in the system header. Change that setting alone in the requests.
+Count responses with reasoning and measure completion cost even if Snowball ignores the
+setting. Keep the original thinking comparison. If a direct-answer prompt wins the combined
+development comparison, require the candidate to beat that stronger baseline as well.
+
+The two development servers were waiting for admission. Kueue reported that no single
+node could satisfy the reference server's CPU and GPU requests. Use eight CPU cores and
+four H100s at batch priority on the additional release worker. Iris accepted
+`/dlwh/ih233-answer-a` at 00:21 UTC. No development scores were available at submission.
+
+```bash
+bash experiments/post_training/instructions233/serve.sh answer-a snowball --compact
+uv run --no-sync python -m experiments.post_training.instructions233.answer_only \
+    snowball ih233-answer-a scratch/233/answer-a.jsonl scratch/233/answer-a-edits.jsonl --mode collect
+```
