@@ -635,3 +635,19 @@ PYTHONPATH=. uv run python logbooks/206-festival/desk_after.py compare outputs/o
 | Length stops | 45/512 | 70/512 |
 
 The verifier graded all 1,024 rollouts. Batch pass counts out of 128 were 41, 45, 51, 56, 52, 60, 62 and 64. The batches reused training tasks with sampling at temperature 0.7. These figures describe the learning curve. Use the paired greedy panel to assess transfer. The private dashboard required a separate Marina login, so this record uses the native attempt metrics.
+
+### Greedy desk outcomes after eight updates
+
+2026-12-31 UTC. The paired evaluation found **one additional success on each split**. This run shows progress under sampling on training tasks. Transfer to unfamiliar operations remains uncertain. The held-out net gain rests on two newly solved cases and one regression across just ten families using familiar APIs.
+
+| Greedy split | Release | Step 8 | Gains | Losses | Families up / unchanged / down |
+|---|---:|---:|---:|---:|---:|
+| Training | 4/40 | 5/40 | 3 | 2 | 3 / 15 / 2 |
+| Held-out operations | 2/20 | 3/20 | 2 | 1 | 2 / 7 / 1 |
+| All | 6/60 | 8/60 | 5 | 3 | 5 / 22 / 3 |
+
+[Paired replay](desk_after.py) reproduced the recorded observations and scores of all 120 attempts. The export weight index and release revision matched the run inputs. The new policy used an average of 7,258 completion tokens per task, up from 6,073. Across both splits, length stops fell from 14 to 13 and turn-limit stops increased from 6 to 8. The four-H100 evaluator used about 0.55 H100-hours. The full pilot used about 47.2 H100-hours including the failed startup, training, export and evaluation, excluding queue time and prior baseline work.
+
+As a separate check, read the training attempt with `finestore.rl.rollouts.iter_rollouts`, grouping by `task_id` and `policy_step` (1–4 versus 5–8). Reconstruct calls by decoding each stored `arguments_json` once and charge stored prompt and response token counts. Replay with [the CPU evaluation grader](../../experiments/post_training/office/desk_replay.py). In 60 trajectories the training context ended immediately after a tool call. End those replays at the boundary with no further action. All 1,024 scores matched. First-turn prompt lengths matched the corresponding baseline tasks. This verifies score consistency across the two paths. A shared grader bug could still affect both.
+
+All 40 training tasks appeared in each half. Giving each task equal weight, sampled success rose from 36.6% to 47.9%. Twenty-seven tasks improved, seven tied and six declined. The gap with greedy evaluation was already large in batch one. Different decoding settings, rollout limits and serving paths prevent attributing that gap to a single cause. A useful follow-up would compare both frozen policies under matched sampling on fresh held-out families before scaling training.
