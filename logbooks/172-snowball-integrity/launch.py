@@ -60,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("records", type=Path)
     parser.add_argument("snapshot", type=Path)
-    parser.add_argument("arm", choices=["control", "guard"])
+    parser.add_argument("arm", choices=["control", "guard", "pass"])
     parser.add_argument("run_id")
     parser.add_argument("--submit", action="store_true")
     args = parser.parse_args()
@@ -76,8 +76,9 @@ def main():
     assert digest(receipt) == CHECKPOINT
     assert model.revision == "6783e9743478bd25a9ce03ab3460e84d6a9814b0"
     options = ("--generation-config", str(PACKAGE), "--no-async-scheduling")
-    if args.arm == "guard":
-        options += ("--logits-processors", "experiments.evaluation.campaigns.ih172.processor:Boundaries")
+    if args.arm != "control":
+        processor = {"guard": "Boundaries", "pass": "PassThrough"}[args.arm]
+        options += ("--logits-processors", f"experiments.evaluation.campaigns.ih172.processor:{processor}")
     model = replace(
         model,
         name="ih172-release28-boxperiod",

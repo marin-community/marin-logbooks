@@ -80,3 +80,11 @@ uv run python -m experiments.post_training.capabilities172.integrity \
   "$RECORDS/practice" "$TOKENIZER/tokenizer.json" \
   scratch/ih172-integrity-control-v1 scratch/ih172-integrity-guard-v1
 ```
+
+## 2026-12-31 — Correcting the runner mismatch
+
+Both coordinators succeeded without failure or preemption. [Analysis 1d48790](https://github.com/marin-community/marin-logbooks/commit/1d4879078a522e77c6d645ebd63444ee599552da) verified all 515 objects per arm and both native windows. The synchronous control scored 239 in 48,239 generated tokens with 14 malformed replies, including one unclosed reply. Guard scored 236 in 54,977 generated and 38,868 reasoning tokens with 128 valid thinking and 128 valid direct replies, zero malformed, unclosed, empty or cut off. Only one pair had identical output IDs. No pair first diverged at the control's illegal marker.
+
+**The first comparison mixes a runner change with the constraint.** Startup logs show that the [pinned vLLM build](https://github.com/marin-community/vllm/blob/01911be34fac8715347962a8d791ca34a879e01e/vllm/config/vllm.py#L2745-L2755) falls back to Model Runner V1 for custom processors. Disregard the first delta as an estimate of the decoder effect. Launch `pass v1 --submit` with the same configuration and the same three-argument adapter returning unchanged logits. Compare this V1 control to the original guard. Retain the unmodified synchronous control as a separate reference.
+
+The first balanced box is also too late to explain the generation gap. On archived boxperiod, only 1,785 tokens follow that box across 256 replies, including stops and final answers. The shortest original ID prefix containing the balanced expression already accounts for 45,239 tokens. Among the 120 clean algebra replies, only 296 reasoning tokens follow it. Release spends 22,287 reasoning tokens after the first box. An inner box occurs on all 128 release replies and 115 of 120 clean boxperiod algebra replies. Every unclosed reply across the original six arms had a complete box, but its span never closed. The grader correctly treats the final answer as empty.

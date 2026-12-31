@@ -14,3 +14,17 @@ class Boundaries(AdapterLogitsProcessor):
 
     def new_req_logits_processor(self, params):
         return constrain
+
+
+def unchanged(prompt, output, logits):
+    return logits
+
+
+class PassThrough(AdapterLogitsProcessor):
+    """Exercise the same V1 adapter and history path without modifying logits."""
+
+    def is_argmax_invariant(self):
+        return False
+
+    def new_req_logits_processor(self, params):
+        return unchanged
