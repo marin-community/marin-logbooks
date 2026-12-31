@@ -2286,3 +2286,52 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description "Measure development transfer over time without saving policy checkpoints" --run
 ```
+
+### 2026-12-31 15:11 UTC — Check repeated runs of the same presentation
+
+The policy study completed all 1,216 requests per model. Both serving
+jobs were released after checking the two shell panels and the policy
+file on each. Repeating the initial system message at the end did not
+give a clear gain.
+
+| Model | Repeat policy | Orders / 240 | Files / 64 | Mean | Generated | Input |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | No | 140 | 25 | 48.70% | 546,521 | 380,904 |
+| v0.25 | Yes | 143 | 26 | 50.10% | 414,929 | 429,720 |
+| Revision | No | 192 | 46 | 75.94% | 717,492 | 380,904 |
+| Revision | Yes | 195 | 42 | 73.44% | 628,348 | 429,720 |
+
+The paired differences were +1.41 points [−4.38, 7.55] and −2.50
+[−7.08, 1.98]. Total token counts fell by 8.93% and 3.67%. Retain
+the existing 57.24% release baseline.
+
+For a stability check use only the original field example in three
+separate development runs. Use the Binding column from the original
+study, the one-pass Binding control of the summary experiment and the
+Binding control of the policy experiment. Validate each full panel with
+`rank.answers` and the original ordering and model. Restrict to the
+common 608 requests. Score each run separately with `reminder.score`
+and count how many times each pair succeeded across all three runs.
+All three used temperature zero. The surrounding batches and endpoints
+varied. These are repeated measurements on fixed weights.
+
+| Model | Family | Never | Once | Twice | All three |
+| --- | --- | ---: | ---: | ---: | ---: |
+| v0.25 | Orders | 65 | 37 | 50 | 88 |
+| v0.25 | Files | 35 | 7 | 7 | 15 |
+| Revision | Orders | 15 | 20 | 54 | 151 |
+| Revision | Files | 16 | 2 | 7 | 39 |
+
+Revision changed outcomes on 83 of 304 pairs. Its three scores were
+76.98%, 72.03% and 75.94%. Fifteen of its sixteen never-solved files
+were the ambiguous retraction cases. The release failed all 40 order
+authority pairs in every run with the field example. This is specific
+to that presentation and does not describe its strongest prompt.
+
+In the separate native Extended curve at step 75, all 24 gauge updates
+that quoted an archived suggestion were wrong. Comparing only visible
+answers with both references in the paired data shows 22 exactly match
+the opposite reference and two match neither. The same model applied
+the quoted change in all eight TOML examples where it should be ignored.
+The retraction pairs passed all eight undo requests but none of the
+eight confirmations.
