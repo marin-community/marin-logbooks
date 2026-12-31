@@ -2335,3 +2335,19 @@ the opposite reference and two match neither. The same model applied
 the quoted change in all eight TOML examples where it should be ignored.
 The retraction pairs passed all eight undo requests but none of the
 eight confirmations.
+
+### 2026-12-31 15:18 UTC — Verify the workspace rewards before the smoke run
+
+Round-tripped the Terminal data through Parquet and TaskSpec. In new
+ShellSim workspaces read the staged document and write either the target
+or its paired alternative. Every initial file matched the first delivery.
+All 2,048 correct training writes earned one and all 2,048 opposite writes
+earned zero. Together with the earlier validation check that makes 4,288
+graded executions. The focused suite passes all 52 tests.
+
+Use `probe_report --with-actions` for this comparison so a missing shell
+panel fails even if the text records are complete. As a negative control
+the option rejected the completed text-only Concise smoke receipt as
+incomplete. Both full previews specify 75 updates, validation every 25,
+four turns, the ShellSim backend alone and no weight saves. The latest
+two-prefix storage check was 9,542,612,055,121 bytes.

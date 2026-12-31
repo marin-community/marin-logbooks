@@ -48,8 +48,11 @@ def panel(rows: list[EvaluationTaskRow], step: int, cases: list[workshop.Example
 @click.argument("attempt_id")
 @click.option("--updates", type=click.IntRange(1), required=True)
 @click.option("--curve-period", type=click.IntRange(1))
-def main(export_root: str, attempt_id: str, updates: int, curve_period: int | None) -> None:
+@click.option("--with-actions", is_flag=True, help="Require every workspace probe in addition to the text probes.")
+def main(export_root: str, attempt_id: str, updates: int, curve_period: int | None, with_actions: bool) -> None:
     """Check the attempt receipt and all updates before reporting practice changes."""
+    if with_actions and not curve_period:
+        raise click.UsageError("Workspace probes require --curve-period")
     if export_root.startswith("s3://"):
         configure_coreweave_s3()
     record = read_attempt(export_root, attempt_id)
@@ -70,7 +73,7 @@ def main(export_root: str, attempt_id: str, updates: int, curve_period: int | No
             raise ValueError(f"Nonfinite training metric at step {i}")
     rows = read_evaluations(export_root, attempt_id=attempt_id)
     if curve_period:
-        cases = curve.with_actions() if any(r.task_id.startswith("shell/") for r in rows) else curve.probes()
+        cases = curve.with_actions() if with_actions else curve.probes()
     else:
         cases = rehearsal.practice(rehearsal.PROBE_SEED, rehearsal.PROBE_PAIRS)
     before = panel(rows, 0, cases)
