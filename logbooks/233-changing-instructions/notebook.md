@@ -2972,3 +2972,32 @@ the final answer. All 63 focused tests passed.
 uv run --no-sync python -m experiments.post_training.instructions233.register \
   "$MODEL" "$ENDPOINT" "$OUTPUT_PREFIX" --mode collect --study rotation
 ```
+
+### 2026-12-31 19:10 UTC — Reject the category prepass
+
+Every condition returned all 704 answers. The mean weights orders and
+exact edits equally. Tokens include both calls on those two families.
+Text follow-ups are scored separately.
+
+| Model | Assessment | Orders /240 | Edits /64 | Mean | Generated tokens | Follow-ups /48 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | None | 142 | 25 | 49.11% | 556,807 | 2 |
+| v0.25 | Selected | 113 | 29 | 46.20% | 615,913 | 6 |
+| v0.25 | Constant | 112 | 27 | 44.43% | 689,352 | 2 |
+| Revision | None | 198 | 44 | 75.63% | 703,861 | 7 |
+| Revision | Selected | 146 | 43 | 64.01% | 1,060,531 | 9 |
+| Revision | Constant | 184 | 43 | 71.93% | 690,275 | 13 |
+
+Against no assessment the release lost 2.92 points [−9.90, 4.01]
+with 40.88% more total tokens. Revision lost 11.61 points
+[−17.76, −5.63] with 63.17% more total tokens. Against a constant
+assessment Revision lost 7.92 points [−13.85, −2.03]. The number
+of incomplete final replies on Revision rose from 12 to 71 across
+all 704 requests with the extra decision call.
+
+In the separate rotation diagnostic the release chose A on 2,926 of
+3,520 trials and Revision did so on 2,971. Across all five placements
+the release kept the same letter for 466 of 704 conversations and
+Revision for 287. Neither model kept the same decoded category for
+even one conversation over all rotations. This is evidence against
+using this particular constrained classifier to guide later work.
