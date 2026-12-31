@@ -662,6 +662,20 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - Safety gate: premature `<|eot_id|>` empty finals **`65 / 6,104 = 1.06%`**, **`0` `#110` artifacts**.
   - Active `posgate128` queue (`6` running, `3` pending): `imo-answerbench` **`82.1%`**, `livecodebench` **`73.7%`**, `ot-tblite` **`62.3%`**, `genomeqa` `31.2%`, `tb2` `24.0%`, `longbench-v2` just started (`supergpqa-2500`, `swebench-pro-hard`, `swebench-science` pending).
 
+### 2026-12-30 - Milestone 26: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Pass 10 (`15/23` Audited, **`50.04%`** Paired Mean, `imo-answerbench` **`78.05%` `+10.74 pp` `p<1e-18`** & **`+1.61 pp` Over Arm D**, **`1.01%` Empty Finals Across `n = 7,596`**, ZERO Regressions vs. Unpatched SFT2)
+
+- **Zero-GPU `BATCH` audit job (`cw-us-east-08a`, `succeeded`):**
+  - `loopregress-posgate128-pass10` (`3m14s`, merged with Pass 9): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass10.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass10.json)), merged summary `evidence/posgate128_pass10.json`.
+- **Newly audited `posgate128` family (`15/23` total, `n = 7,596` paired items):**
+  - **`imo-answerbench` (`1,490/1,596 = 93.4%` — MONSTER STAT. SIG. WIN!):** **`78.05%`** — **`+1.61 pp [−0.40, +3.61]`** (`129W/105L`, `#115 5.8% → 3.8%`, len `16.0% → 13.2%`, tok `−2.2%`) vs. **Arm D MXFP8 `tool7200`** (`76.44%`); **`+10.74 pp [+8.30, +13.26]` (`244W/84L`, `p < 1e-18`, `#115` cut `4.5×` `17.0% → 3.8%`, tok `−16.0%`)** vs. unpatched SFT2 MXFP8 (`67.31%`); **`+8.66 pp [+6.24, +11.11]` (`216W/87L`, `p < 1e-13`)** vs. SFT2 BF16 (`69.40%`); `12` empty finals (`0.81%`, `3` losses), `0` `#110`.
+  - Updated `swebench-multilingual` (`94/100` `94.0%`): **`59.57%`** (`+1.06 pp` vs. Arm D `58.51%`, **`+14.89 pp` `p = 0.0094`** & `−35.2%` tok vs. unpatched SFT2 MXFP8 `44.68%`).
+- **Cumulative `15/23` `posgate128` Paired Aggregate (`n = 7,596`):**
+  - **vs. Arm D MXFP8 `tool7200`:** **`48.54% → 50.04%` (`+1.50 pp` ahead of Arm D! `11W/0T/4L`, `685W/657L`, `net +28`)**.
+  - **vs. unpatched SFT2 MXFP8 `tool7200`:** **`43.90% → 50.04%` (`+6.14 pp`! `11W/1T/3L`, `8` stat. sig. wins, `926W/582L`, ZERO regressions!)**.
+  - **vs. canonical SFT2 BF16:** **`43.46% → 50.04%` (`+6.59 pp`! `13W/0T/2L`, `949W/580L`, ZERO regressions!)**.
+  - Safety gate: premature `<|eot_id|>` empty finals **`77 / 7,596 = 1.01%`**, **`0` `#110` artifacts**.
+  - Active `posgate128` queue (`5` running, `3` pending): `livecodebench` **`80.2%`**, `ot-tblite` **`67.3%`**, `genomeqa` `32.7%`, `tb2` `24.3%`, `longbench-v2` `18.7%` (`supergpqa-2500`, `swebench-pro-hard`, `swebench-science` pending).
+
 
 
 
