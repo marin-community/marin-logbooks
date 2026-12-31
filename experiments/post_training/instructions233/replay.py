@@ -116,21 +116,31 @@ def comparison(baseline: dict[tuple[str, int, bool], Attempt], candidate: dict[t
 @click.argument("key", type=click.Path(path_type=Path, exists=True))
 @click.option("--prompt", type=click.Choice([prompt.value for prompt in screen.CUES]), required=True)
 @click.option("--action-mode", type=click.Choice([v.value for v in live.ActionMode]), default="native")
+@click.option("--baseline-action-mode", type=click.Choice([v.value for v in live.ActionMode]))
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True)
 @click.option(
     "--candidate",
     type=(click.Choice(collect.CHECKPOINTS), str, click.Path(path_type=Path, exists=True)),
     required=True,
 )
-def main(key: Path, prompt: str, action_mode: str, baseline: tuple[str, Path], candidate: tuple[str, str, Path]):
+def main(
+    key: Path,
+    prompt: str,
+    action_mode: str,
+    baseline_action_mode: str | None,
+    baseline: tuple[str, Path],
+    candidate: tuple[str, str, Path],
+):
     cases = transfer.panel(key.read_text().strip())
     if client._digest([asdict(c) for c in cases]) != COMMITMENT:
         raise ValueError("Transfer fixtures changed")
     selected = screen.Prompt(prompt)
     mode = live.ActionMode(action_mode)
-    before = asyncio.run(audit(cases, selected, mode, "snowball", *baseline))
+    control = live.ActionMode(baseline_action_mode or action_mode)
+    before = asyncio.run(audit(cases, selected, control, "snowball", *baseline))
     after = asyncio.run(audit(cases, selected, mode, *candidate))
-    click.echo(json.dumps(dict(action_mode=mode, **comparison(before, after)), indent=2))
+    result = dict(baseline_action_mode=control, action_mode=mode, **comparison(before, after))
+    click.echo(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

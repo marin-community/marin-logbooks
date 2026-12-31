@@ -12,7 +12,12 @@ batch=7168
 hours=1
 limits=()
 placement=(--target-cluster cw-us-west-01a --cpu 32 --memory 320g)
-if [[ "${3:-}" == --east ]]; then
+if [[ "${3:-}" == --confirmation ]]; then
+    [[ "$2" =~ ^(snowball|rehearsal|revision|drafts)$ ]] || exit 2
+    [[ $# == 3 || ( $# == 4 && "$4" == --dry-run ) ]] || exit 2
+    placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g)
+    hours=3
+elif [[ "${3:-}" == --east ]]; then
     [[ "$2" == snowball ]] || exit 2
     [[ $# == 3 || ( $# == 4 && "$4" == --dry-run ) ]] || exit 2
     placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g)
@@ -71,7 +76,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, rehearsal,
     *) exit 2 ;;
 esac
 shift 2
-if [[ "${1:-}" == --east ]]; then shift; fi
+if [[ "${1:-}" == --east || "${1:-}" == --confirmation ]]; then shift; fi
 if [[ "${1:-}" == --teacher && "$dp" == 2 && "$gpu" == H100x4 ]]; then shift; fi
 if [[ "${1:-}" == --pair && "$dp" == 2 ]]; then shift; fi
 if [[ ${1:-} == --compact ]]; then
