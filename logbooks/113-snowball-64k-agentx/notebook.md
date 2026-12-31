@@ -657,3 +657,26 @@ per tray, matching admissions and rank hints, frozen request membership,
 dependencies and output budgets. Each arm completed 2,864 turns and
 1,531,264 output tokens. The vLLM workers logged shutdown errors after
 completing the workload. No request failed in either arm.
+
+## December 31, 2026 — Separate chat acceptance from route replay
+
+For chat workloads, check the same endpoint on each arm before starting the
+timer. Run from the repository root with the server root URL and served model
+name. This check sends one short request and accepts a usage event after the
+finished choice. An error, an unfinished choice or a missing `[DONE]` fails
+the check. The fixed-token completions workload keeps its own warmup.
+
+```bash
+uv run --no-project --with httpx python logbooks/113-snowball-64k-agentx/chat_preflight.py --server "$SERVER" --model "$MODEL"
+```
+
+This carries the stream validation from [Marin #12098](https://github.com/marin-community/marin/commit/c90515588f)
+without the private route frame. Use ordinary OpenAI HTTP for AgentX and
+the [gRPC contract](https://github.com/marin-community/marin/pull/12044)
+for exact-token RL. Validate predictor routes on that connection when
+[route capture](https://github.com/marin-community/marin/pull/12051) is enabled.
+The [archived 65,535 + 1 probe](https://github.com/marin-community/marin-logbooks/blob/0e7683a6ca5de55444bddf807af8db1a4df59b07/experiments/evaluation/knotmeter/native_snowball_probe.py)
+uses the earlier unary protocol. Keep that revision paired with its original
+server for historical comparisons. The later [#12086 launcher](https://github.com/marin-community/marin/commit/9c42e4e161)
+also checks workload and weight URLs for credentials before allocating devices.
+This split changes no reported throughput or makespan measurement.
