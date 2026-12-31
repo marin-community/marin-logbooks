@@ -133,3 +133,18 @@ tests=experiments/post_training/capabilities172
 uv run --no-sync --with pytest-xdist --with pytest-asyncio python -m pytest -n 0 -q \
   "$tests"/test_{marker_policy,integrity,release_practice,release_meter}.py
 ```
+
+## 2026-12-31 — V1 guard clears errors at equal accuracy and higher cost
+
+The pass coordinator succeeded after the worker admission retry. Startup logs confirm V1, synchronous scheduling and the pass-through adapter. [Analysis d3f96d9](https://github.com/marin-community/marin-logbooks/commit/d3f96d96149bc5b769e9767c9ace9adcb316bdd7) checked both private receipts, request and prompt identities, grades, original IDs and all counter deltas. Use the audit command above with pass and guard in that order.
+
+| Group | Pass correct | Guard correct | Pass generated | Guard generated |
+|---|---:|---:|---:|---:|
+| Nine algebra questions above 512 tokens in archived boxperiod | 8 | 9 | 12,035 | 14,489 |
+| Other 119 algebra | 117 | 117 | 22,133 | 25,555 |
+| Direct GSM8K | 111 | 110 | 15,268 | 14,933 |
+| All | 236 | 236 | 49,436 | 54,977 |
+
+Pass had eight nested openings in seven algebra replies plus 15 direct orphans. No empty, unclosed or truncated replies occurred. Its official reasoning total is unknown, with diagnostic range 27,524–37,430. Guard produced all 128 valid thinking spans and 128 direct replies, no boundary or completion failures and 38,868 reasoning tokens. That exceeds even the pass upper bound by 1,438. Three answers improved and three regressed.
+
+On the 22 affected questions both arms got the same 20 correct. Guard generated 912 fewer tokens there and 6,453 more on the other 234. Exactly 128 pairs had identical IDs. For 11 of the 22 failures (four algebra and seven direct), IDs matched until the illegal token and first diverged there. Those 11 saved 330 tokens. These are descriptive subsets selected by the control. Equal seeds do not isolate the effect at every position. The observed total change was +5,541. Keep the guard as a diagnostic. It fails the panel accuracy and cost gates.
