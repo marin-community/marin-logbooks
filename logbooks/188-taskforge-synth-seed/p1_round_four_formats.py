@@ -35,6 +35,10 @@ FAMILIES = frozenset(
 )
 
 
+class MissingStdioSampleError(ValueError):
+    """A frozen stdio item has no test pair that can be shown verbatim."""
+
+
 def add_solver_instruction(task: TaskSpec, instruction: str) -> TaskSpec:
     """Append a format or example to the final user turn."""
     events = list(task.context.events)
@@ -55,10 +59,12 @@ def repair_format(task: TaskSpec, family: str) -> TaskSpec:
         if visible and samples_match_cases(task, spec, visible):
             return task
         samples = [
-            pair for pair in stdio_case_bytes(task, spec) if all(part.strip() and b"```" not in part for part in pair)
+            pair
+            for pair in stdio_case_bytes(task, spec)
+            if all(part.strip() and part.endswith(b"\n") and b"```" not in part for part in pair)
         ]
         if not samples:
-            raise ValueError("The staged stdio tests contain no nonempty sample")
+            raise MissingStdioSampleError("The staged stdio tests contain no verbatim sample")
         given, expected = min(samples, key=lambda pair: (sum(map(len, pair)), pair))
         prompt = f"### Sample Input\n```\n{given.decode()}```\n### Sample Output\n```\n{expected.decode()}```"
         return add_solver_instruction(task, prompt)
@@ -79,7 +85,7 @@ def stage(root: StoragePath, output: StoragePath, families: frozenset[str], limi
     if sha256(packet.read_bytes()).hexdigest() != receipt["sha256"]:
         raise ValueError("The V6 review packet differs from its seal")
     dropped, _ = exact_review_dispositions(p1, p1 / "r5/round-four-dispositions.json", VERIFIED_SOURCE)
-    inputs, counts = [], Counter()
+    inputs, counts, withheld = [], Counter(), []
     for entry in read(audit / f"review-unblinding-key-v{VERIFIED_SOURCE}.json").values():
         family = entry["family"]
         if family not in families or entry["final_digest"] in dropped or (limit is not None and counts[family] >= limit):
@@ -88,14 +94,20 @@ def stage(root: StoragePath, output: StoragePath, families: frozenset[str], limi
         submission = piece.submission
         if submission is None or submission.digest != entry["final_digest"]:
             raise ValueError("A V6 format repair received the wrong submission version")
-        task = repair_format(submission.task, family)
+        try:
+            task = repair_format(submission.task, family)
+        except MissingStdioSampleError:
+            withheld.append({"family": family, "final_digest": submission.digest, "reason": "no_verbatim_stdio_sample"})
+            continue
         path = output / "inputs" / family / (submission.digest + TASK_SUFFIX)
         path.write_text(task.model_dump_json())
         (path.parent / (submission.digest + CONTROLS_SUFFIX)).write_bytes(CONTROLS.dump_json(submission.controls))
         inputs.append({**entry, "input": str(path), "solver_image": None})
         counts[family] += 1
     write(output / "input-plan.json", inputs)
+    write(output / "format-withheld.json", withheld)
     print("TF188_R5_FORMAT_PLAN", dict(counts), flush=True)
+    print("TF188_R5_FORMAT_WITHHELD", dict(Counter(row["family"] for row in withheld)), flush=True)
     return inputs
 
 
@@ -111,6 +123,8 @@ def main() -> None:
     inputs = stage(args.root, args.output, families, args.limit)
     for family in sorted(families):
         selected = [entry for entry in inputs if entry["family"] == family]
+        if not selected:
+            continue
         accepted, outcomes = validate_prebuilt_inputs(
             args.root,
             args.output,

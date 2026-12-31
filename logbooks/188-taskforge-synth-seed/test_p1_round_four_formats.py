@@ -1,8 +1,9 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import pytest
 from p1_closed_form import states_closed_form
-from p1_round_four_formats import repair_format
+from p1_round_four_formats import MissingStdioSampleError, repair_format
 from rolloutengine.test_support import arithmetic_task
 from taskcompendium.grader import verifyit_package
 from taskcompendium.models import GraderMachine, ResourceGroups, TextMessage, verifyit_spec
@@ -45,3 +46,19 @@ def test_sample_repair_uses_an_existing_nonempty_case() -> None:
     assert repaired.grader == task.grader
     assert repaired.resources == task.resources
     assert repair_format(repaired, "livecodebench") == repaired
+
+
+def test_sample_repair_refuses_unrepresentable_existing_output() -> None:
+    spec = StdioSpec(command="python3 solution.py", submission_path="/app/solution.py")
+    placement = GraderMachine(environment=requirements(image=GRADER_BASE_IMAGE))
+    task = arithmetic_task(
+        grader=verifyit_package(spec, placement=placement).grader,
+        resources=ResourceGroups(
+            verifier=(
+                inline_resource("cases/input_1.txt", b"2 3\n"),
+                inline_resource("cases/output_1.txt", b"5"),
+            )
+        ),
+    )
+    with pytest.raises(MissingStdioSampleError, match="no verbatim sample"):
+        repair_format(task, "livecodebench")
