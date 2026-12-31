@@ -1914,5 +1914,7 @@ Use the study storage prefix with the existing worked input and Boxperiod export
 ```bash
 module=experiments.post_training.capabilities172.release_rl
 uv run --no-sync python -m "$module" --version 2026.12.31.1
-uv run --no-sync python -m "$module" --version 2026.12.31.1 --tracking-gh-issue 172 --run
+uv run --no-sync python -m "$module" --version 2026.12.31.1 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+The local argument parser rejected a bare issue number before submission. The command above uses the validated full issue URL. The graph and experiment version are unchanged.
