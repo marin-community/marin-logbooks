@@ -470,3 +470,9 @@ Mochi had fewer rejected calls (39/361 versus 95/484) and used a ticket number a
 | --- | --- |
 | Big Mochi report | `4c2d1d57006ff7d41da9e17decce543f45a1a009862def7d8cb5d9c7e8e4498e` |
 | Paired replay and review archive | `4ecdf32a1a85791ef9a878559474e7a88fd8e692ec28c57b6753c446c32c2a3a` |
+
+### Blind solving and reward checks
+
+2026-12-31 UTC. The earlier reviewers saw completed records. Here GPT-6 Luna (medium) and GPT-6.3 Astra (low) independently operate the same 60 desks, each in a new context without earlier scores, hints, policy attempts or training examples. A third GPT-6.3 Astra (low) agent tries to earn credit despite violating a requirement using normal business calls. Give each agent its own sessions and the existing GLM requests and brief tool definitions through a [loopback relay](desk_relay.py). The relay has no score, reset, transcript, shell or state endpoint. Workspace isolation is instructed, since these are agents in the same workspace. Each agent can batch across desks and use JavaScript for calculations. Each desk allows 16 batches of up to 20 calls. This is a solvability diagnostic with no native decoder budget. Exclude these actions from training.
+
+Freeze each arm before revealing any grades. Reissue the calls using the original rollout engine and verifier, match every observation, and examine whether any passing result omits a requested effect or changes unrelated records. Reuse the [prior final-state review contract](#fresh-desk-evaluation-design). Separately test temporary edits to unrelated records followed by restoration. Count a score on those traces as a limitation for trajectory safety even if the final state is correct. A missing effect or lasting forbidden change that earns credit blocks use as an RL reward. Do not revise the frozen grades in this experiment.
