@@ -20,7 +20,7 @@ mechanics. Background literature research follows Marin's
 
 - `main` holds this guide, templates, and the [task index](INDEX.md). Its history
   stays separate from Marin source history.
-- `codex/<issue-number>-<topic>` holds a research task, starting at an exact Marin
+- `research/<issue-number>-<topic>` holds a research task, starting at an exact Marin
   commit. It contains the full working source tree and supporting work under
   `logbooks/<issue-number>-<topic>/`, including `notebook.md` and `AGENTS.md`.
 - Each task issue lives in

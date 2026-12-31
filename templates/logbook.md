@@ -3,7 +3,7 @@ title: "<research topic>"
 source_repository: "marin-community/marin"
 task_issue: "https://github.com/marin-community/marin-logbooks/issues/<number>"
 related_issues: []
-research_branch: "codex/<number>-<topic>"
+research_branch: "research/<number>-<topic>"
 marin_base_revision: "<full Marin commit SHA>"
 archive_template_revision: "<full logbooks main commit SHA>"
 status: active

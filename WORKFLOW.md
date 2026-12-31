@@ -15,7 +15,7 @@ substitute the task's actual values for `123` and `rl-curriculum`.
 
 ```bash
 task=123-rl-curriculum
-branch="codex/$task"
+branch="research/$task"
 task_dir="logbooks/$task"
 git init "research-$task"
 cd "research-$task"
@@ -62,7 +62,7 @@ the exact task branch. Do not start a second branch for the same task.
 
 ```bash
 task=123-rl-curriculum
-branch="codex/$task"
+branch="research/$task"
 task_dir="logbooks/$task"
 git fetch --no-tags logbooks "refs/heads/$branch:refs/remotes/logbooks/$branch"
 git switch -c "$branch" --track "logbooks/$branch"
