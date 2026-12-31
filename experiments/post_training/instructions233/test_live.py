@@ -3,6 +3,7 @@
 
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import click
@@ -143,3 +144,11 @@ def test_policy_moves_after_completion_only_when_the_agent_reported_it():
     assert live.action_request(history, live.ActionMode.ON_UPDATE) == live.action_request(
         history, live.ActionMode.POLICY_LAST
     )
+
+    constrained = live.action_request(history, live.ActionMode.LINE)
+    pattern = constrained.pop("structured_outputs")["regex"]
+    assert constrained == live.action_request(history, live.ActionMode.ON_UPDATE)
+    assert re.fullmatch(pattern, "RUN awk '{print $1}' input.csv > report.csv")
+    assert re.fullmatch(pattern, "DONE")
+    for invalid in ("RUN ", "DONE.", "RUN cat input.csv\nDONE", "<tool_call>"):
+        assert not re.fullmatch(pattern, invalid)

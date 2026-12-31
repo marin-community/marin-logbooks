@@ -38,6 +38,7 @@ class ActionMode(StrEnum):
     FILTERS = "filters"
     POLICY_LAST = "policy-last"
     ON_UPDATE = "on-update"
+    LINE = "line"
     PLAN_WRITE = "plan-write"
 
 
@@ -88,6 +89,9 @@ def next_action(history: list[dict[str, str]]) -> str:
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
+    if mode == ActionMode.LINE:
+        request = action_request(history, ActionMode.ON_UPDATE)
+        return dict(request, structured_outputs={"regex": r"(DONE|RUN [^\r\n]+)"})
     messages = list(history)
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
     if mode == ActionMode.ON_UPDATE:
