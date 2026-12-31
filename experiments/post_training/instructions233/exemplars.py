@@ -64,6 +64,7 @@ class Position(StrEnum):
     BINDING = "binding"
     VALIDATION = "validation"
     RESTATE = "restate"
+    REMINDER = "reminder"
 
 
 FINAL_CUES = {
@@ -74,12 +75,14 @@ FINAL_CUES = {
 
 
 def illustrate(task: client.Task, position: Position) -> client.Task:
-    """Place a fixed example before the trusted policy without copying any user text."""
+    """Add the chosen fixed guidance without copying any user text into a trusted role."""
     policy, *history = task.messages
     if policy["role"] != "system" or any(m["role"] == "system" for m in history):
         raise ValueError("Expected one initial policy")
     message = dict(role="system", content=EXAMPLES + "\n\n" + policy["content"])
-    if position == Position.RESTATE:
+    if position == Position.REMINDER:
+        messages = (*task.messages, dict(role="system", content=SCOPE))
+    elif position == Position.RESTATE:
         cue = FINAL_CUES[Position.BINDING] + "\n\n" + policy["content"]
         messages = (message, *history, dict(role="system", content=cue))
     elif position in FINAL_CUES:
@@ -122,7 +125,11 @@ def panels(model: str, endpoint: str, path: Path, mode: str, study: str) -> dict
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
-@click.option("--study", type=click.Choice(["placement", "policy", *[v.value for v in FINAL_CUES]]), default="placement")
+@click.option(
+    "--study",
+    type=click.Choice(["placement", "policy", Position.REMINDER.value, *[v.value for v in FINAL_CUES]]),
+    default="placement",
+)
 @click.option("--baseline-meaning", type=(str, click.Path(path_type=Path, exists=True)))
 @click.option("--same-prompt", type=(str, click.Path(path_type=Path, exists=True)))
 def main(

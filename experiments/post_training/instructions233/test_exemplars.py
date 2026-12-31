@@ -3,7 +3,7 @@
 
 import pytest
 
-from experiments.post_training.instructions233 import client, exemplars
+from experiments.post_training.instructions233 import client, exemplars, rehearsal
 
 
 @pytest.mark.parametrize("position", list(exemplars.FINAL_CUES))
@@ -48,3 +48,10 @@ def test_restate_repeats_only_the_trusted_policy():
     after = exemplars.illustrate(task, exemplars.Position.RESTATE)
     assert after.messages[:-1] == before.messages[:-1]
     assert after.messages[-1] == dict(role="system", content=before.messages[-1]["content"] + "\n\n" + rules)
+
+
+def test_serving_reproduces_the_guidance_used_in_training_without_a_second_example():
+    example = rehearsal.binding(122, 4, True)
+    request = exemplars.illustrate(example.task, exemplars.Position.REMINDER)
+    assert request.messages[:-1] == example.task.messages
+    assert request.messages == rehearsal.with_scope(example).task.messages
