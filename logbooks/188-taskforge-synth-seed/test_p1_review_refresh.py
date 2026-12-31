@@ -5,6 +5,7 @@ import sys
 from base64 import b64decode
 from dataclasses import replace
 from hashlib import sha256
+from pathlib import Path
 from types import SimpleNamespace
 
 import p1_grader_audit
@@ -157,6 +158,19 @@ def test_small_reviewed_workspace_sample_can_keep_distinct_templates() -> None:
     rows[-1]["capability_coverage"]["cluster"] = "b"
     with pytest.raises(ValueError, match="template coverage"):
         checked_template_coverage(rows)
+
+
+def test_packet_honors_exact_verifier_screen_exclusions(tmp_path: Path) -> None:
+    cohort = StoragePath(str(tmp_path))
+    good = {"family": "frontierscience-research", "workpiece": "first", "final_digest": "checked"}
+    bad = {**good, "workpiece": "second"}
+    write(cohort / "accepted-index.json", [good, bad])
+    screened = cohort / "judge-screened-index.json"
+    write(screened, [good])
+    assert list(additional_cohorts([cohort], {}, use_judge_screen=True)) == [(cohort, [good], "additional", 1)]
+    write(screened, [{**good, "final_digest": "wrong"}])
+    with pytest.raises(ValueError, match="different submission"):
+        list(additional_cohorts([cohort], {}, use_judge_screen=True))
 
 
 def test_difficulty_replay_keeps_the_baseline_when_its_revision_fails_holdout(tmp_path) -> None:

@@ -325,7 +325,11 @@ def workspace_replay_layout(task: TaskSpec, solver_files: dict) -> dict:
 
 
 def additional_cohorts(
-    additional: list[StoragePath], family_cohorts: dict[str, StoragePath], *, round_two: bool = False
+    additional: list[StoragePath],
+    family_cohorts: dict[str, StoragePath],
+    *,
+    round_two: bool = False,
+    use_judge_screen: bool = False,
 ):
     """Choose exact inputs where a reviewed slice is superseded by the full family."""
     if set(family_cohorts.values()) - set(additional):
@@ -333,9 +337,14 @@ def additional_cohorts(
     screened_families = WITHIN_FAMILY_FAMILIES if round_two else LEGACY_WITHIN_FAMILY
     covered = set()
     for prefix in additional:
-        rows = [
-            row for row in read(prefix / "accepted-index.json") if family_cohorts.get(row["family"], prefix) == prefix
-        ]
+        accepted = read(prefix / "accepted-index.json")
+        judge_screen = prefix / "judge-screened-index.json"
+        if use_judge_screen and judge_screen.exists():
+            original = {row["workpiece"]: row for row in accepted}
+            accepted = read(judge_screen)
+            if any(original.get(row["workpiece"]) != row for row in accepted):
+                raise ValueError("Judge screening selected a different submission")
+        rows = [row for row in accepted if family_cohorts.get(row["family"], prefix) == prefix]
         if any(row["family"] in screened_families for row in rows):
             seal = prefix / "within-family-receipt.json"
             if not seal.exists():
@@ -632,7 +641,9 @@ def review_selections(args, difficulty_replay: StoragePath | None):
                 if remaining:
                     retained.append((prefix, remaining, cohort, len(remaining)))
             selected = retained
-        replacements = list(additional_cohorts(args.additional, args.family_cohorts, round_two=True))
+        replacements = list(
+            additional_cohorts(args.additional, args.family_cohorts, round_two=True, use_judge_screen=True)
+        )
         new_entries = [entry for _, entries, _, _ in replacements for entry in entries]
         actual_replacements = {entry["family"] for entry in new_entries if entry["proposal"] not in refreshed}
         if actual_replacements != args.replacement_families or any(
