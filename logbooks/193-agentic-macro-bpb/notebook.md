@@ -770,6 +770,76 @@ To connect small post-training ladders (`Mochiko d512–d1536`, `d2048` when rea
   3. **Step 3 (Hinted GPQA-D check, `~15–20 GPU-hr`):** Run **F** on the `5` Snowball full-23 + `4` spread Mochi checkpoints first (`sft-400407`, `launch28`, `launch27`, `sft2-404731`) before paying for all 15 Marin checkpoints.
   4. **Gate to full build:** Only after Steps 1–3 pass do we invest in **A3 real-harness `k=50%/75%` container resume** (if chained pivots fail on the `n=8` frontier) and **E (`d1536` no-tool SFT adversarial ablation)**.
 
+### Multi-Band Pilot Results (COORD-1930-USER-pilotgo, 2026-12-30)
+
+Following user approval of the smallest first pilot (`<= 40 GPU-hr` hard cap, `< $5` judge calls, no containers), we built all five decontaminated pilot datasets in one in-region CPU job (`scripts/build_pilot_datasets.py`: `300` A1 items [`200` near-miss bad + `100` multi-teacher passing alternatives], `80` traces × `3` consecutive decisive pivots = `240` pivots across 5 domains, `150` B1 items [`50` each: `mini-swe-agent`, `Terminus-2`, `OpenCode`], `150` B2 items [`75` harness callable + `25` harness irrelevance + `35` BFCL callable + `15` BFCL irrelevance], and `198 × 9` Hinted GPQA-Diamond cells from `Idavidrein/gpqa@83022cef`) and scored them with one unified vLLM session per checkpoint (`scripts/score_pilot.py`, `scripts/launch_pilot_fleet.py`, `scripts/analyze_pilot.py`; sealed report: `data/pilot_report.json`).
+
+#### 1. Exact Budget Accounting & Budget-Cap Stop (`39.93 / 40.00 GPU-hr`, `$0.00` API judge)
+
+- **Completed (`16/21` models): `20.79 GPU-hr`** (`14.19 H100-hr` + `6.60 GB200-hr`):
+  - `4` Mochiko SFT rungs (`d512–d1536`, `1× H100`, `chained + B1 + B2`): **`0.468 H100-hr` total** (`0.104–0.122 H100-hr` each).
+  - `3` H100 Dec frontier models (`qwen3.8-27b` incl. `300`-item A1 judge = `0.753`, `muse-glimmer-30b` = `0.589`, `nvidia-nemotron-3.5-super-vl-120b` = `1.348`): **`2.690 H100-hr`**.
+  - `4` GB200 Dec frontier models (`beam-1.0` = `1.166`, `glm-5.3-flash` = `1.293`, `inkling-2-small` = `1.699`, `k2-horizon-375b` = `2.442`): **`6.600 GB200-hr`**.
+  - `5` Snowball full-23 checkpoints (`4× H100`, `gpqa_hinted + B1 + B2`, `3,864` completions each): **`11.030 H100-hr`** (`v0.1` `1.078`, `0921-sft` `2.127`, `1005-sft` `2.374`, `arm-a` `2.696`, `v0.2` `2.754`).
+- **Budget-cap stop (`4` Mochi `16× GB200` runs cancelled + `mistral-large-4-1t` held): `19.14 GB200-hr` partial**:
+  - Mochi `16× GB200` finished `240/240` chained pivots in `~66s`, but `3,564` Hinted GPQA-D rollouts at `max_tokens = 768` paced at `~500 rollouts / 4.5 min` (`~10.5 GB200-hr/ckpt` projected → `~69 GPU-hr` total if allowed to complete). We cancelled all 4 Mochi jobs at `01:19:14 UTC` (`mochi-sft-400407` `5.923`, `mochi-sft2-404731` `5.881`, `mochi-launch27-v2` `3.651`, `mochi-launch28-v2` `3.685 GB200-hr`) and held `mistral-large-4-1t-a52b`, holding **exact total pilot spend at `39.93 / 40.00 GPU-hr`** (`$0.00` external API cost; internal `Qwen/Qwen3.8-27B` served the A1 judge inside its Part 2 session).
+
+#### 2. Part 1 — A1 Judge Calibration (`qwen3.8-27b`, `300` items): **NO-GO (fails `<= 5%` gate by 5.5×)**
+
+- **False-accept rate (`FAR`): `27.5%` (`55/200` near-miss wrong actions falsely marked `MATCH`)** vs hard gate `<= 5.0%`; `0` parse failures. Every single domain exceeds `20%` FAR: `browsing_search` `40.0%` (`16/40`), `swe_repair` `30.0%` (`12/40`), `terminal` `22.5%` (`9/40`), `math_code` `22.5%` (`9/40`), `long_context_retrieval` `22.5%` (`9/40`).
+- **True-accept rate (`TAR`): `79.0%` (`79/100` multi-teacher passing alternatives marked `MATCH`)** vs `>= 85%` target (`browsing_search` `95.0%`, `long_context_retrieval` `65.0%`, `math_code` `45.0%`).
+- **Verdict:** Do **not** build an open-weight 27B LLM-judged A1 pseudo-harness; it falsely accepts more than 1 in 4 plausible near-miss errors while rejecting 21% of genuine passing alternatives.
+
+#### 3. Part 2 — Chained Pivots (`A3-fallback`) & Interface Bands (`B1`, `B2`): Clean Low-Scale Staircase, Top-Cluster Failure
+
+| Model / Cohort | Agent-6 | `chain_all3` | `chain_mean_zbits` | `B1` EM *(mswe / t2 / oc)* | `B2` Overall *(hC / hI / bC / bI)* |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `inkling-2-small` | `73.60%` | `0.010` | `2.724` | `50.7%` *(4 / 100 / 48)* | `60.7%` *(48 / 20 / 100 / 100)* |
+| `glm-5.3-flash` | `71.89%` | `0.010` | `2.810` | `99.3%` *(100 / 98 / 100)* | `95.3%` *(95 / 88 / 100 / 100)* |
+| `beam-1.0-501b-a23b-nvfp4` | `64.42%` | `0.010` | `2.739` | `98.7%` *(98 / 98 / 100)* | `93.3%` *(100 / 60 / 100 / 100)* |
+| `qwen3.8-27b` | `61.40%` | `0.010` | `2.779` | `98.0%` *(100 / 94 / 100)* | `90.0%` *(100 / 40 / 100 / 100)* |
+| `k2-horizon-375b-a23b` | `58.47%` | `0.020` | `2.795` | `98.0%` *(100 / 98 / 96)* | `79.3%` *(85 / 24 / 100 / 93)* |
+| `muse-glimmer-30b` | `55.33%` | `0.030` | `2.760` | `98.0%` *(100 / 98 / 96)* | `74.7%` *(80 / 8 / 100 / 100)* |
+| `nvidia-nemotron-3.5-super-vl-120b` | `54.08%` | `0.020` | `2.781` | `96.7%` *(100 / 98 / 92)* | `88.7%` *(79 / 96 / 100 / 100)* |
+| `mochiko-d512-sft` | — | `0.010` | `3.292` | `0.7%` *(0 / 0 / 2)* | `0.0%` *(0 / 0 / 0 / 0)* |
+| `mochiko-d768-sft` | — | `0.010` | `3.239` | `10.7%` *(20 / 12 / 0)* | `0.0%` *(0 / 0 / 0 / 0)* |
+| `mochiko-d1024-sft` | — | `0.010` | `3.163` | `40.0%` *(76 / 42 / 2)* | `10.0%` *(19 / 0 / 0 / 7)* |
+| `mochiko-d1536-sft` | — | `0.010` | `3.066` | `85.3%` *(82 / 74 / 100)* | `54.7%` *(63 / 0 / 100 / 0)* |
+
+**Pre-specified Top-Cluster & Ladder Tests (`data/pilot_report.json`, 10,000 bootstrap resamples):**
+
+| Panel / Cut | `chain_all3_acc` | `chain_mean_zbits` | `B1` Exact Match | `B2` Overall | `Composite (chain + B1/B2)` | Official `GPQA-D` |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Mochiko SFT (`d512–d1536`, `n=4` vs width)** | `nan` *(const `1%`)* | **`+1.000`** `[+1.0,+1.0]` (`100%`, `R²=0.993`) | **`+1.000`** `[+1.0,+1.0]` (`100%`, `R²=0.982`) | **`+0.949`** `[+0.82,+1.0]` (`91.7%`, `R²=0.881`) | **`+1.000`** (`100%`, `R²=0.990`) | — |
+| **Dec Frontier (`>=50%`, `n=7` completed)** | `-0.837` `[-0.97,-0.55]` (`21.4%`) | `+0.286` `[-0.81,+1.00]` (`61.9%`, `R²=0.05`) | `+0.185` `[-0.73,+1.00]` (`64.3%`) | `+0.143` `[-0.76,+1.00]` (`61.9%`, `R²=0.03`) | `-0.214` `[-0.96,+0.76]` (`42.9%`) | **`+0.964`** `[+0.70,+1.00]` (`95.2%`, `R²=0.78`) |
+| *Sensitivity: Dec Frontier excl. Inkling (`n=6`)* | `-0.820` (`23.3%`) | `-0.143` (`46.7%`) | `+0.941` (`90.0%`, *saturated `96.7–99.3%`*) | **`+0.829`** (`86.7%`, *`74.7–95.3%`*) | — | **`+0.943`** (`93.3%`) |
+| **Snowball trained (`n=4`, bonus B1/B2 bridge)** | — | — | `+0.316` `[-1.0,+1.0]` (`58.3%`, *3/4 at `98%`*) | `+0.738` `[-1.0,+1.0]` (`75.0%`, `R²=0.43`) | — | `-0.400` (`33.3%`) |
+
+- **Key Part 2 findings:**
+  1. **Band B (`B1` + `B2`) works as designed on small-to-mid models:** On Mochiko SFT (`0.47 H100-hr` total), `B1` (`0.7% → 10.7% → 40.0% → 85.3%`) and `B2` (`0.0% → 0.0% → 10.0% → 54.7%`) form an exact capability staircase: `mini-swe-agent` & `Terminus-2` light up at `d768–d1024`, `OpenCode` & `B2 callable` emerge sharply at `d1536`, and `B2 irrelevance` (`0%` at `d1536`) is the final skill to emerge at Snowball/frontier scale.
+  2. **BFCL is 100% saturated on frontier models; harness-native B2 carries all remaining variance:** Across all 7 frontier models, BFCL callable (`100%` on `7/7`) and BFCL irrelevance (`93–100%`) are at ceiling, whereas harness-native callable (`79–100%` excl. Inkling) and harness-native irrelevance (`8–96%`, where models over-eagerly invoke `run_shell` for out-of-scope DevOps actions) span `20.7 pp` (`74.7–95.3%`, `ρ = +0.829` on `n=6` excl. Inkling). `inkling-2-small` scores `100%` on `Terminus-2` and `BFCL` but drops to `4%` (`mini-swe-agent`) / `48%` (`OpenCode`, `hC`) under text-only `reasoning_effort=none`, showing why native harness-template formatting matters.
+  3. **Chained pivots (`A3-fallback`) do NOT rescue frontier ranking:** `chain_all3_acc` floors at `1–3%` (zero-CoT accuracy `~0.25^3`), and `chain_mean_zbits` stays compressed (`2.724–2.810`, `ρ = +0.286` on `n=7`, `-0.143` on `n=6`). Separating the `>= 50%` frontier requires real execution (turn-budgeted A3 container resume) or strong generative reasoning benchmarks (`GPQA-D`), not deeper teacher-forced choice chains.
+
+#### 4. Part 3 (F) — Hinted GPQA-Diamond on Snowball (`n=5` & trained `n=4`): Short-Budget Truncation Trap (`ρ = -1.000`)
+
+| Snowball Checkpoint | Agent-6 | Official GPQA-D | Hinted `H=0` | `mask_auc` (`H=0..1`) | `trunc_auc` (`H=0..1`) | `mean_hint_auc` | Mean completion tok/resp |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `snowball-0921-sft` | `7.05%` | `55.7%` | `35.1%` | `58.4%` (`35.1 → 83.8%`) | `54.6%` (`35.1 → 80.3%`) | **`56.5%`** | `397.3` |
+| `snowball-1005-sft` | `14.65%` | `75.3%` | `33.6%` | `53.2%` (`33.6 → 81.1%`) | `53.0%` (`33.6 → 73.7%`) | **`53.1%`** | `449.8` |
+| `snowball-v0.1` | `17.54%` | `60.3%` | `38.4%` | `40.3%` (`38.4 → 84.6%`) | `55.7%` (`38.4 → 77.8%`) | **`48.0%`** | `435.9` |
+| `snowball-arm-a` | `21.93%` | `58.8%` | `24.5%` | `44.2%` (`24.5 → 70.5%`) | `42.9%` (`24.5 → 68.9%`) | **`43.5%`** | `517.6` |
+| `snowball-v0.2` | `22.98%` | `70.2%` | `21.5%` | `38.4%` (`21.5 → 65.2%`) | `39.5%` (`21.5 → 63.4%`) | **`39.0%`** | `555.3` |
+
+- **Result (`n=5` all / `n=4` trained excl. `0921-sft`):** `mean_hint_auc` **inverts perfectly at `ρ = -1.000 [-1.00, -1.00]`** (`0%` pairs right, `R² = 0.906` / `0.956`), with `mask_auc` (`-0.900` / `-0.800`) and `trunc_auc` (`-0.700` / `-0.800`) both strongly negative.
+- **Root cause (proven by `InferenceProxy` token counts):** Even under `Reasoning: /nothink`, RL-trained Snowball checkpoints emit `+40%` longer solutions (`397.3 → 555.3` mean tokens/response). Under a fixed budget-compatible `max_tokens = 768` cap, `arm-a` and `v0.2` truncate before emitting `Answer: (X)`, collapsing `H=0` below 25% chance (`24.5%`, `21.5%`) and dragging the entire hint curve downward. The same rollout-length cost caused Mochi (`16× GB200`) to pace at `~8.5 GB200-hr` for `gpqa_hinted` alone.
+- **Practical takeaway for Band F:** Generative Hinted GPQA-D faces a hard cost–confound tradeoff on RL reasoning checkpoints: short token caps invert RL rankings via response-length truncation, while full-CoT token caps (`4k–16k` × `3,564` rollouts) erase the cost advantage over unhinted GPQA-D / `SuperGPQA-2500`.
+
+#### 5. Pilot Synthesis & Next-Step Recommendation
+
+1. **Keep & promote:** **Interface Bands `B1` + harness-native `B2`** (`0.12 H100-hr/ckpt` on Mochiko; clean monotonic `d512 → d1536` staircase without floor collapse, `ρ = +1.000` / `+0.949`, and `20.7 pp` unsaturated spread on frontier models via harness-native tool choice & irrelevance — drop saturated BFCL splits and evaluate with each model's native tool schema/template).
+2. **Drop / do not build:** (a) **A1 27B open-weight LLM-judged pseudo-harness** (`27.5%` FAR vs `<= 5%` gate), (b) **A3-fallback chained teacher-forced pivots** (`1–3%` floor, `ρ = +0.286` / `-0.143` on frontier), and (c) **short-budget generative Hinted GPQA-D on RL checkpoints** (`ρ = -1.000` truncation confound; `~8.5 GB200-hr/ckpt` on Mochi even at `768` tokens).
+3. **What remains if frontier discrimination is required:** Real execution via **A3 turn-budgeted container resume** (`k = 50%/75%` gold prefixes in real Harbor/Daytona harnesses) for frontier models, paired with **`B1`/`B2` + `C10_plain`** for low/mid post-training ladders (`Mochiko d512–d2048` → `Mochi`).
+
 ## Final decision
 
 - Selected approach and evidence: **Complete 4-phase verdict across all 59 Phase 3 models, 54 Phase 2 models, 5 native-template diagnostics, and 15 Phase 4 RL checkpoints (including held-out `big-mochi-rl-step105/150/200`)**:

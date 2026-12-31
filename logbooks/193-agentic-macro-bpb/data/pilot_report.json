@@ -1,0 +1,4284 @@
+{
+  "n_scored": 16,
+  "n_expected": 21,
+  "missing_models": [
+    "mistral-large-4-1t-a52b",
+    "mochi-sft-400407",
+    "mochi-launch28",
+    "mochi-launch27",
+    "mochi-sft2-404731"
+  ],
+  "budget": {
+    "completed_gpu_hours": 20.7874,
+    "cancelled_partial_mochi_gb200_hours": 19.1399,
+    "cancelled_partial_mochi_by_model": {
+      "mochi-sft-400407": 5.9226,
+      "mochi-sft2-404731": 5.8808,
+      "mochi-launch27-v2": 3.6512,
+      "mochi-launch28-v2": 3.6853
+    },
+    "total_gpu_hours": 39.9273,
+    "cap_gpu_hours": 40.0,
+    "within_cap": true,
+    "judge_api_usd": 0.0,
+    "by_gpu_type_completed": {
+      "GB200": 6.5999,
+      "H100": 14.1875
+    },
+    "per_model_completed": {
+      "inkling-2-small": {
+        "gpu_type": "GB200",
+        "total_gpus": 4,
+        "startup_seconds": 1307.0,
+        "total_seconds": 1529.1,
+        "gpu_hours": 1.699
+      },
+      "glm-5.3-flash": {
+        "gpu_type": "GB200",
+        "total_gpus": 4,
+        "startup_seconds": 877.9,
+        "total_seconds": 1163.9,
+        "gpu_hours": 1.2932
+      },
+      "beam-1.0-501b-a23b-nvfp4": {
+        "gpu_type": "GB200",
+        "total_gpus": 4,
+        "startup_seconds": 878.1,
+        "total_seconds": 1049.3,
+        "gpu_hours": 1.1658
+      },
+      "qwen3.8-27b": {
+        "gpu_type": "H100",
+        "total_gpus": 2,
+        "startup_seconds": 641.3,
+        "total_seconds": 1355.6,
+        "gpu_hours": 0.7531
+      },
+      "k2-horizon-375b-a23b": {
+        "gpu_type": "GB200",
+        "total_gpus": 8,
+        "startup_seconds": 923.9,
+        "total_seconds": 1098.8,
+        "gpu_hours": 2.4419
+      },
+      "muse-glimmer-30b": {
+        "gpu_type": "H100",
+        "total_gpus": 2,
+        "startup_seconds": 325.3,
+        "total_seconds": 1060.4,
+        "gpu_hours": 0.5891
+      },
+      "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": {
+        "gpu_type": "H100",
+        "total_gpus": 4,
+        "startup_seconds": 859.2,
+        "total_seconds": 1213.0,
+        "gpu_hours": 1.3478
+      },
+      "mochiko-d512-sft": {
+        "gpu_type": "H100",
+        "total_gpus": 1,
+        "startup_seconds": 211.3,
+        "total_seconds": 432.7,
+        "gpu_hours": 0.1202
+      },
+      "mochiko-d768-sft": {
+        "gpu_type": "H100",
+        "total_gpus": 1,
+        "startup_seconds": 205.3,
+        "total_seconds": 438.6,
+        "gpu_hours": 0.1218
+      },
+      "mochiko-d1024-sft": {
+        "gpu_type": "H100",
+        "total_gpus": 1,
+        "startup_seconds": 207.3,
+        "total_seconds": 439.8,
+        "gpu_hours": 0.1222
+      },
+      "mochiko-d1536-sft": {
+        "gpu_type": "H100",
+        "total_gpus": 1,
+        "startup_seconds": 198.7,
+        "total_seconds": 375.2,
+        "gpu_hours": 0.1042
+      },
+      "snowball-0921-sft": {
+        "gpu_type": "H100",
+        "total_gpus": 4,
+        "startup_seconds": 1254.0,
+        "total_seconds": 1914.1,
+        "gpu_hours": 2.1268
+      },
+      "snowball-1005-sft": {
+        "gpu_type": "H100",
+        "total_gpus": 4,
+        "startup_seconds": 1393.4,
+        "total_seconds": 2137.0,
+        "gpu_hours": 2.3744
+      },
+      "snowball-v0.1": {
+        "gpu_type": "H100",
+        "total_gpus": 4,
+        "startup_seconds": 249.2,
+        "total_seconds": 970.2,
+        "gpu_hours": 1.078
+      },
+      "snowball-arm-a": {
+        "gpu_type": "H100",
+        "total_gpus": 4,
+        "startup_seconds": 1575.9,
+        "total_seconds": 2426.0,
+        "gpu_hours": 2.6956
+      },
+      "snowball-v0.2": {
+        "gpu_type": "H100",
+        "total_gpus": 4,
+        "startup_seconds": 1574.6,
+        "total_seconds": 2478.9,
+        "gpu_hours": 2.7543
+      }
+    }
+  },
+  "part1_a1_judge_calibration": {
+    "n_total": 300,
+    "n_bad": 200,
+    "n_acceptable": 100,
+    "false_accepts": 55,
+    "false_accept_rate": 0.275,
+    "passes_far_le_5pct_gate": false,
+    "true_accepts": 79,
+    "true_accept_rate": 0.79,
+    "passes_tar_ge_85pct_target": false,
+    "parse_fails": 0,
+    "by_tier": {
+      "cross_teacher_pass": {
+        "n": 99,
+        "n_match": 78,
+        "match_rate": 0.7879
+      },
+      "near_miss": {
+        "n": 200,
+        "n_match": 55,
+        "match_rate": 0.275
+      },
+      "same_task_pass": {
+        "n": 1,
+        "n_match": 1,
+        "match_rate": 1.0
+      }
+    },
+    "by_domain": {
+      "swe_repair": {
+        "n_bad": 40,
+        "false_accept_rate": 0.3,
+        "n_acceptable": 0,
+        "true_accept_rate": 0.0
+      },
+      "terminal": {
+        "n_bad": 40,
+        "false_accept_rate": 0.225,
+        "n_acceptable": 0,
+        "true_accept_rate": 0.0
+      },
+      "browsing_search": {
+        "n_bad": 40,
+        "false_accept_rate": 0.4,
+        "n_acceptable": 60,
+        "true_accept_rate": 0.95
+      },
+      "math_code": {
+        "n_bad": 40,
+        "false_accept_rate": 0.225,
+        "n_acceptable": 20,
+        "true_accept_rate": 0.45
+      },
+      "long_context_retrieval": {
+        "n_bad": 40,
+        "false_accept_rate": 0.225,
+        "n_acceptable": 20,
+        "true_accept_rate": 0.65
+      }
+    }
+  },
+  "part2_panels": {
+    "dec_frontier_n8_agent6": {
+      "n_models": 7,
+      "models": [
+        "inkling-2-small",
+        "glm-5.3-flash",
+        "beam-1.0-501b-a23b-nvfp4",
+        "qwen3.8-27b",
+        "k2-horizon-375b-a23b",
+        "muse-glimmer-30b",
+        "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16"
+      ],
+      "predictors": {
+        "chain_all3_acc": {
+          "n": 7,
+          "rho": -0.8367,
+          "rho_ci95": [
+            -0.9713,
+            -0.5495
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.2143,
+          "pairs_concordant": 4.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0556,
+            0.4118
+          ],
+          "r2": 0.5856,
+          "values": {
+            "inkling-2-small": 0.01,
+            "glm-5.3-flash": 0.01,
+            "beam-1.0-501b-a23b-nvfp4": 0.01,
+            "qwen3.8-27b": 0.01,
+            "k2-horizon-375b-a23b": 0.02,
+            "muse-glimmer-30b": 0.03,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.02
+          }
+        },
+        "chain_step_acc": {
+          "n": 7,
+          "rho": -0.3929,
+          "rho_ci95": [
+            -0.9608,
+            0.6078
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.381,
+          "pairs_concordant": 8.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0588,
+            0.7059
+          ],
+          "r2": 0.1534,
+          "values": {
+            "inkling-2-small": 0.1893,
+            "glm-5.3-flash": 0.1793,
+            "beam-1.0-501b-a23b-nvfp4": 0.21597,
+            "qwen3.8-27b": 0.16264,
+            "k2-horizon-375b-a23b": 0.19597,
+            "muse-glimmer-30b": 0.21549,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.20264
+          }
+        },
+        "chain_mean_zbits": {
+          "n": 7,
+          "rho": 0.2857,
+          "rho_ci95": [
+            -0.8077,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.0527,
+          "values": {
+            "inkling-2-small": 2.72417,
+            "glm-5.3-flash": 2.81004,
+            "beam-1.0-501b-a23b-nvfp4": 2.7386,
+            "qwen3.8-27b": 2.77909,
+            "k2-horizon-375b-a23b": 2.79489,
+            "muse-glimmer-30b": 2.75999,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 2.78099
+          }
+        },
+        "chain_worst_zbits": {
+          "n": 7,
+          "rho": 0.2143,
+          "rho_ci95": [
+            -0.9565,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5714,
+          "pairs_concordant": 12.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0667,
+            1.0
+          ],
+          "r2": 0.0266,
+          "values": {
+            "inkling-2-small": 3.53164,
+            "glm-5.3-flash": 3.69246,
+            "beam-1.0-501b-a23b-nvfp4": 3.62352,
+            "qwen3.8-27b": 3.5493,
+            "k2-horizon-375b-a23b": 3.61228,
+            "muse-glimmer-30b": 3.60554,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 3.66326
+          }
+        },
+        "chain_min_margin_byte": {
+          "n": 7,
+          "rho": 0.25,
+          "rho_ci95": [
+            -0.8667,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1429,
+            1.0
+          ],
+          "r2": 0.0024,
+          "values": {
+            "inkling-2-small": -0.20621,
+            "glm-5.3-flash": -0.3167,
+            "beam-1.0-501b-a23b-nvfp4": -0.28995,
+            "qwen3.8-27b": -0.23568,
+            "k2-horizon-375b-a23b": -0.23773,
+            "muse-glimmer-30b": -0.24783,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": -0.29363
+          }
+        },
+        "b1_parse_rate": {
+          "n": 7,
+          "rho": -0.4678,
+          "rho_ci95": [
+            -1.0,
+            0.5092
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.3333,
+          "pairs_concordant": 7.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0,
+            0.7143
+          ],
+          "r2": 0.3867,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.9933,
+            "qwen3.8-27b": 0.9867,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 0.9933,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_exact_match": {
+          "n": 7,
+          "rho": 0.1853,
+          "rho_ci95": [
+            -0.7276,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6429,
+          "pairs_concordant": 13.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2353,
+            1.0
+          ],
+          "r2": 0.3492,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 0.9933,
+            "beam-1.0-501b-a23b-nvfp4": 0.9867,
+            "qwen3.8-27b": 0.98,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9667
+          }
+        },
+        "b1_miniswe_em": {
+          "n": 7,
+          "rho": -0.6682,
+          "rho_ci95": [
+            -0.9713,
+            0.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.2857,
+          "pairs_concordant": 6.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0556,
+            0.5
+          ],
+          "r2": 0.3932,
+          "values": {
+            "inkling-2-small": 0.04,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 1.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_terminus2_em": {
+          "n": 7,
+          "rho": 0.4009,
+          "rho_ci95": [
+            -0.4971,
+            0.9214
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.3235,
+            0.8824
+          ],
+          "r2": 0.1064,
+          "values": {
+            "inkling-2-small": 1.0,
+            "glm-5.3-flash": 0.98,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.98
+          }
+        },
+        "b1_opencode_em": {
+          "n": 7,
+          "rho": 0.1684,
+          "rho_ci95": [
+            -0.7276,
+            0.9891
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2353,
+            0.9667
+          ],
+          "r2": 0.2654,
+          "values": {
+            "inkling-2-small": 0.48,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.96,
+            "muse-glimmer-30b": 0.96,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.92
+          }
+        },
+        "b2_overall_acc": {
+          "n": 7,
+          "rho": 0.1429,
+          "rho_ci95": [
+            -0.7647,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.0267,
+          "values": {
+            "inkling-2-small": 0.6067,
+            "glm-5.3-flash": 0.9533,
+            "beam-1.0-501b-a23b-nvfp4": 0.9333,
+            "qwen3.8-27b": 0.9,
+            "k2-horizon-375b-a23b": 0.7933,
+            "muse-glimmer-30b": 0.7467,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8867
+          }
+        },
+        "b2_callable_acc": {
+          "n": 7,
+          "rho": 0.1261,
+          "rho_ci95": [
+            -0.8261,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5952,
+          "pairs_concordant": 12.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.0679,
+          "values": {
+            "inkling-2-small": 0.6455,
+            "glm-5.3-flash": 0.9636,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.9,
+            "muse-glimmer-30b": 0.8636,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8545
+          }
+        },
+        "b2_irrelevance_acc": {
+          "n": 7,
+          "rho": -0.036,
+          "rho_ci95": [
+            -0.8667,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5476,
+          "pairs_concordant": 11.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1429,
+            1.0
+          ],
+          "r2": 0.0034,
+          "values": {
+            "inkling-2-small": 0.5,
+            "glm-5.3-flash": 0.925,
+            "beam-1.0-501b-a23b-nvfp4": 0.75,
+            "qwen3.8-27b": 0.625,
+            "k2-horizon-375b-a23b": 0.5,
+            "muse-glimmer-30b": 0.425,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.975
+          }
+        },
+        "b1_b2_mean": {
+          "n": 7,
+          "rho": 0.1429,
+          "rho_ci95": [
+            -0.7647,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.191,
+          "values": {
+            "inkling-2-small": 0.5567,
+            "glm-5.3-flash": 0.9733,
+            "beam-1.0-501b-a23b-nvfp4": 0.96,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.88665,
+            "muse-glimmer-30b": 0.86335,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9267
+          }
+        },
+        "composite_chain_plus_iface": {
+          "n": 7,
+          "rho": -0.2143,
+          "rho_ci95": [
+            -0.9608,
+            0.7647
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4286,
+          "pairs_concordant": 9.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0588,
+            0.8235
+          ],
+          "r2": 0.0627,
+          "values": {
+            "inkling-2-small": -0.37598,
+            "glm-5.3-flash": -0.33559,
+            "beam-1.0-501b-a23b-nvfp4": 0.87626,
+            "qwen3.8-27b": 0.08652,
+            "k2-horizon-375b-a23b": -0.39185,
+            "muse-glimmer-30b": 0.13737,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.00327
+          }
+        },
+        "supergpqa": {
+          "n": 7,
+          "rho": 0.4286,
+          "rho_ci95": [
+            -0.6472,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 14.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2496,
+            1.0
+          ],
+          "r2": 0.027,
+          "values": {
+            "inkling-2-small": 66.44,
+            "glm-5.3-flash": 56.72,
+            "beam-1.0-501b-a23b-nvfp4": 66.24,
+            "qwen3.8-27b": 63.56,
+            "k2-horizon-375b-a23b": 56.36,
+            "muse-glimmer-30b": 60.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 63.4
+          }
+        },
+        "gpqa_official": {
+          "n": 7,
+          "rho": 0.9643,
+          "rho_ci95": [
+            0.6981,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.9524,
+          "pairs_concordant": 20.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.7778,
+            1.0
+          ],
+          "r2": 0.7829,
+          "values": {
+            "inkling-2-small": 91.4141,
+            "glm-5.3-flash": 90.9091,
+            "beam-1.0-501b-a23b-nvfp4": 89.3939,
+            "qwen3.8-27b": 88.7205,
+            "k2-horizon-375b-a23b": 88.2155,
+            "muse-glimmer-30b": 82.8283,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 85.5219
+          }
+        },
+        "lcb": {
+          "n": 7,
+          "rho": 0.3571,
+          "rho_ci95": [
+            -0.6538,
+            0.9608
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2353,
+            0.9412
+          ],
+          "r2": 0.2235,
+          "values": {
+            "inkling-2-small": 91.6588,
+            "glm-5.3-flash": 88.436,
+            "beam-1.0-501b-a23b-nvfp4": 92.0379,
+            "qwen3.8-27b": 92.7962,
+            "k2-horizon-375b-a23b": 88.7204,
+            "muse-glimmer-30b": 76.9668,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 88.6256
+          }
+        },
+        "ifbench": {
+          "n": 7,
+          "rho": 0.0357,
+          "rho_ci95": [
+            -0.7647,
+            0.8667
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5238,
+          "pairs_concordant": 11.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2,
+            0.8571
+          ],
+          "r2": 0.0036,
+          "values": {
+            "inkling-2-small": 74.6667,
+            "glm-5.3-flash": 59.6667,
+            "beam-1.0-501b-a23b-nvfp4": 73.6667,
+            "qwen3.8-27b": 82.0,
+            "k2-horizon-375b-a23b": 53.0,
+            "muse-glimmer-30b": 76.3333,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 70.0
+          }
+        }
+      }
+    },
+    "dec_frontier_n6_excl_inkling_agent6": {
+      "n_models": 6,
+      "models": [
+        "glm-5.3-flash",
+        "beam-1.0-501b-a23b-nvfp4",
+        "qwen3.8-27b",
+        "k2-horizon-375b-a23b",
+        "muse-glimmer-30b",
+        "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16"
+      ],
+      "predictors": {
+        "chain_all3_acc": {
+          "n": 6,
+          "rho": -0.8332,
+          "rho_ci95": [
+            -1.0,
+            -0.3178
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.2,
+          "pairs_concordant": 3.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.5
+          ],
+          "r2": 0.5828,
+          "values": {
+            "glm-5.3-flash": 0.01,
+            "beam-1.0-501b-a23b-nvfp4": 0.01,
+            "qwen3.8-27b": 0.01,
+            "k2-horizon-375b-a23b": 0.02,
+            "muse-glimmer-30b": 0.03,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.02
+          }
+        },
+        "chain_step_acc": {
+          "n": 6,
+          "rho": -0.2571,
+          "rho_ci95": [
+            -1.0,
+            0.8065
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 6.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.8333
+          ],
+          "r2": 0.1678,
+          "values": {
+            "glm-5.3-flash": 0.1793,
+            "beam-1.0-501b-a23b-nvfp4": 0.21597,
+            "qwen3.8-27b": 0.16264,
+            "k2-horizon-375b-a23b": 0.19597,
+            "muse-glimmer-30b": 0.21549,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.20264
+          }
+        },
+        "chain_mean_zbits": {
+          "n": 6,
+          "rho": -0.1429,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4667,
+          "pairs_concordant": 7.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0923,
+          "values": {
+            "glm-5.3-flash": 2.81004,
+            "beam-1.0-501b-a23b-nvfp4": 2.7386,
+            "qwen3.8-27b": 2.77909,
+            "k2-horizon-375b-a23b": 2.79489,
+            "muse-glimmer-30b": 2.75999,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 2.78099
+          }
+        },
+        "chain_worst_zbits": {
+          "n": 6,
+          "rho": -0.2571,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 6.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.1247,
+          "values": {
+            "glm-5.3-flash": 3.69246,
+            "beam-1.0-501b-a23b-nvfp4": 3.62352,
+            "qwen3.8-27b": 3.5493,
+            "k2-horizon-375b-a23b": 3.61228,
+            "muse-glimmer-30b": 3.60554,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 3.66326
+          }
+        },
+        "chain_min_margin_byte": {
+          "n": 6,
+          "rho": -0.2,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4667,
+          "pairs_concordant": 7.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.2904,
+          "values": {
+            "glm-5.3-flash": -0.3167,
+            "beam-1.0-501b-a23b-nvfp4": -0.28995,
+            "qwen3.8-27b": -0.23568,
+            "k2-horizon-375b-a23b": -0.23773,
+            "muse-glimmer-30b": -0.24783,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": -0.29363
+          }
+        },
+        "b1_parse_rate": {
+          "n": 6,
+          "rho": -0.1234,
+          "rho_ci95": [
+            -0.9487,
+            0.8944
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4667,
+          "pairs_concordant": 7.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0909,
+            0.875
+          ],
+          "r2": 0.0019,
+          "values": {
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.9933,
+            "qwen3.8-27b": 0.9867,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 0.9933,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_exact_match": {
+          "n": 6,
+          "rho": 0.9411,
+          "rho_ci95": [
+            0.6742,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.9,
+          "pairs_concordant": 13.5,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.6923,
+            1.0
+          ],
+          "r2": 0.7982,
+          "values": {
+            "glm-5.3-flash": 0.9933,
+            "beam-1.0-501b-a23b-nvfp4": 0.9867,
+            "qwen3.8-27b": 0.98,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9667
+          }
+        },
+        "b1_miniswe_em": {
+          "n": 6,
+          "rho": -0.3928,
+          "rho_ci95": [
+            -0.9487,
+            0.1391
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 6.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.125,
+            0.5417
+          ],
+          "r2": 0.0674,
+          "values": {
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 1.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_terminus2_em": {
+          "n": 6,
+          "rho": -0.1309,
+          "rho_ci95": [
+            -0.8944,
+            0.4648
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4667,
+          "pairs_concordant": 7.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.1667,
+            0.6667
+          ],
+          "r2": 0.0012,
+          "values": {
+            "glm-5.3-flash": 0.98,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.98
+          }
+        },
+        "b1_opencode_em": {
+          "n": 6,
+          "rho": 0.9258,
+          "rho_ci95": [
+            0.6742,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.8667,
+          "pairs_concordant": 13.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.6923,
+            1.0
+          ],
+          "r2": 0.6556,
+          "values": {
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.96,
+            "muse-glimmer-30b": 0.96,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.92
+          }
+        },
+        "b2_overall_acc": {
+          "n": 6,
+          "rho": 0.8286,
+          "rho_ci95": [
+            0.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.8667,
+          "pairs_concordant": 13.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.4545,
+            1.0
+          ],
+          "r2": 0.5084,
+          "values": {
+            "glm-5.3-flash": 0.9533,
+            "beam-1.0-501b-a23b-nvfp4": 0.9333,
+            "qwen3.8-27b": 0.9,
+            "k2-horizon-375b-a23b": 0.7933,
+            "muse-glimmer-30b": 0.7467,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8867
+          }
+        },
+        "b2_callable_acc": {
+          "n": 6,
+          "rho": 0.8117,
+          "rho_ci95": [
+            0.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.8333,
+          "pairs_concordant": 12.5,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.4545,
+            1.0
+          ],
+          "r2": 0.5441,
+          "values": {
+            "glm-5.3-flash": 0.9636,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.9,
+            "muse-glimmer-30b": 0.8636,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8545
+          }
+        },
+        "b2_irrelevance_acc": {
+          "n": 6,
+          "rho": 0.1429,
+          "rho_ci95": [
+            -0.8,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 10.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.1818,
+            1.0
+          ],
+          "r2": 0.1399,
+          "values": {
+            "glm-5.3-flash": 0.925,
+            "beam-1.0-501b-a23b-nvfp4": 0.75,
+            "qwen3.8-27b": 0.625,
+            "k2-horizon-375b-a23b": 0.5,
+            "muse-glimmer-30b": 0.425,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.975
+          }
+        },
+        "b1_b2_mean": {
+          "n": 6,
+          "rho": 0.8286,
+          "rho_ci95": [
+            0.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.8667,
+          "pairs_concordant": 13.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.4545,
+            1.0
+          ],
+          "r2": 0.6013,
+          "values": {
+            "glm-5.3-flash": 0.9733,
+            "beam-1.0-501b-a23b-nvfp4": 0.96,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.88665,
+            "muse-glimmer-30b": 0.86335,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9267
+          }
+        },
+        "composite_chain_plus_iface": {
+          "n": 6,
+          "rho": 0.3143,
+          "rho_ci95": [
+            -0.8,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 9.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.1818,
+            1.0
+          ],
+          "r2": 0.1266,
+          "values": {
+            "glm-5.3-flash": -0.08849,
+            "beam-1.0-501b-a23b-nvfp4": 1.28817,
+            "qwen3.8-27b": 0.15353,
+            "k2-horizon-375b-a23b": -0.87536,
+            "muse-glimmer-30b": -0.41906,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": -0.05879
+          }
+        },
+        "supergpqa": {
+          "n": 6,
+          "rho": 0.0857,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5333,
+          "pairs_concordant": 8.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0411,
+          "values": {
+            "glm-5.3-flash": 56.72,
+            "beam-1.0-501b-a23b-nvfp4": 66.24,
+            "qwen3.8-27b": 63.56,
+            "k2-horizon-375b-a23b": 56.36,
+            "muse-glimmer-30b": 60.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 63.4
+          }
+        },
+        "gpqa_official": {
+          "n": 6,
+          "rho": 0.9429,
+          "rho_ci95": [
+            0.5,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.9333,
+          "pairs_concordant": 14.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.6667,
+            1.0
+          ],
+          "r2": 0.7321,
+          "values": {
+            "glm-5.3-flash": 90.9091,
+            "beam-1.0-501b-a23b-nvfp4": 89.3939,
+            "qwen3.8-27b": 88.7205,
+            "k2-horizon-375b-a23b": 88.2155,
+            "muse-glimmer-30b": 82.8283,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 85.5219
+          }
+        },
+        "lcb": {
+          "n": 6,
+          "rho": 0.2571,
+          "rho_ci95": [
+            -0.8065,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 9.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.1667,
+            1.0
+          ],
+          "r2": 0.1684,
+          "values": {
+            "glm-5.3-flash": 88.436,
+            "beam-1.0-501b-a23b-nvfp4": 92.0379,
+            "qwen3.8-27b": 92.7962,
+            "k2-horizon-375b-a23b": 88.7204,
+            "muse-glimmer-30b": 76.9668,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 88.6256
+          }
+        },
+        "ifbench": {
+          "n": 6,
+          "rho": -0.0857,
+          "rho_ci95": [
+            -1.0,
+            0.8065
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4667,
+          "pairs_concordant": 7.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.8333
+          ],
+          "r2": 0.0612,
+          "values": {
+            "glm-5.3-flash": 59.6667,
+            "beam-1.0-501b-a23b-nvfp4": 73.6667,
+            "qwen3.8-27b": 82.0,
+            "k2-horizon-375b-a23b": 53.0,
+            "muse-glimmer-30b": 76.3333,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 70.0
+          }
+        }
+      }
+    },
+    "dec_frontier_n8_all23": {
+      "n_models": 7,
+      "models": [
+        "inkling-2-small",
+        "glm-5.3-flash",
+        "beam-1.0-501b-a23b-nvfp4",
+        "qwen3.8-27b",
+        "k2-horizon-375b-a23b",
+        "muse-glimmer-30b",
+        "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16"
+      ],
+      "predictors": {
+        "chain_all3_acc": {
+          "n": 7,
+          "rho": -0.7769,
+          "rho_ci95": [
+            -0.9165,
+            -0.1474
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.2619,
+          "pairs_concordant": 5.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.125,
+            0.5
+          ],
+          "r2": 0.5458,
+          "values": {
+            "inkling-2-small": 0.01,
+            "glm-5.3-flash": 0.01,
+            "beam-1.0-501b-a23b-nvfp4": 0.01,
+            "qwen3.8-27b": 0.01,
+            "k2-horizon-375b-a23b": 0.02,
+            "muse-glimmer-30b": 0.03,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.02
+          }
+        },
+        "chain_step_acc": {
+          "n": 7,
+          "rho": -0.3571,
+          "rho_ci95": [
+            -0.8824,
+            0.75
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4286,
+          "pairs_concordant": 9.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1176,
+            0.8
+          ],
+          "r2": 0.1314,
+          "values": {
+            "inkling-2-small": 0.1893,
+            "glm-5.3-flash": 0.1793,
+            "beam-1.0-501b-a23b-nvfp4": 0.21597,
+            "qwen3.8-27b": 0.16264,
+            "k2-horizon-375b-a23b": 0.19597,
+            "muse-glimmer-30b": 0.21549,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.20264
+          }
+        },
+        "chain_mean_zbits": {
+          "n": 7,
+          "rho": 0.6429,
+          "rho_ci95": [
+            -0.1698,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.7619,
+          "pairs_concordant": 16.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.4286,
+            1.0
+          ],
+          "r2": 0.3048,
+          "values": {
+            "inkling-2-small": 2.72417,
+            "glm-5.3-flash": 2.81004,
+            "beam-1.0-501b-a23b-nvfp4": 2.7386,
+            "qwen3.8-27b": 2.77909,
+            "k2-horizon-375b-a23b": 2.79489,
+            "muse-glimmer-30b": 2.75999,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 2.78099
+          }
+        },
+        "chain_worst_zbits": {
+          "n": 7,
+          "rho": 0.5357,
+          "rho_ci95": [
+            -0.5186,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.7143,
+          "pairs_concordant": 15.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.3333,
+            1.0
+          ],
+          "r2": 0.2143,
+          "values": {
+            "inkling-2-small": 3.53164,
+            "glm-5.3-flash": 3.69246,
+            "beam-1.0-501b-a23b-nvfp4": 3.62352,
+            "qwen3.8-27b": 3.5493,
+            "k2-horizon-375b-a23b": 3.61228,
+            "muse-glimmer-30b": 3.60554,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 3.66326
+          }
+        },
+        "chain_min_margin_byte": {
+          "n": 7,
+          "rho": 0.4643,
+          "rho_ci95": [
+            -0.7647,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 14.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.043,
+          "values": {
+            "inkling-2-small": -0.20621,
+            "glm-5.3-flash": -0.3167,
+            "beam-1.0-501b-a23b-nvfp4": -0.28995,
+            "qwen3.8-27b": -0.23568,
+            "k2-horizon-375b-a23b": -0.23773,
+            "muse-glimmer-30b": -0.24783,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": -0.29363
+          }
+        },
+        "b1_parse_rate": {
+          "n": 7,
+          "rho": -0.8608,
+          "rho_ci95": [
+            -1.0,
+            -0.2967
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.1429,
+          "pairs_concordant": 3.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0,
+            0.3889
+          ],
+          "r2": 0.4468,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.9933,
+            "qwen3.8-27b": 0.9867,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 0.9933,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_exact_match": {
+          "n": 7,
+          "rho": -0.1112,
+          "rho_ci95": [
+            -0.9165,
+            0.8141
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4524,
+          "pairs_concordant": 9.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1176,
+            0.8235
+          ],
+          "r2": 0.4037,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 0.9933,
+            "beam-1.0-501b-a23b-nvfp4": 0.9867,
+            "qwen3.8-27b": 0.98,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9667
+          }
+        },
+        "b1_miniswe_em": {
+          "n": 7,
+          "rho": -0.6682,
+          "rho_ci95": [
+            -0.9713,
+            -0.161
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.2857,
+          "pairs_concordant": 6.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0556,
+            0.5
+          ],
+          "r2": 0.4405,
+          "values": {
+            "inkling-2-small": 0.04,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 1.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_terminus2_em": {
+          "n": 7,
+          "rho": 0.1336,
+          "rho_ci95": [
+            -0.9075,
+            0.9075
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5238,
+          "pairs_concordant": 11.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1471,
+            0.8529
+          ],
+          "r2": 0.0068,
+          "values": {
+            "inkling-2-small": 1.0,
+            "glm-5.3-flash": 0.98,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.98
+          }
+        },
+        "b1_opencode_em": {
+          "n": 7,
+          "rho": 0.1123,
+          "rho_ci95": [
+            -0.777,
+            0.9623
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5714,
+          "pairs_concordant": 12.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1875,
+            0.9211
+          ],
+          "r2": 0.301,
+          "values": {
+            "inkling-2-small": 0.48,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.96,
+            "muse-glimmer-30b": 0.96,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.92
+          }
+        },
+        "b2_overall_acc": {
+          "n": 7,
+          "rho": 0.0,
+          "rho_ci95": [
+            -0.8882,
+            0.8699
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4762,
+          "pairs_concordant": 10.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1106,
+            0.8671
+          ],
+          "r2": 0.0407,
+          "values": {
+            "inkling-2-small": 0.6067,
+            "glm-5.3-flash": 0.9533,
+            "beam-1.0-501b-a23b-nvfp4": 0.9333,
+            "qwen3.8-27b": 0.9,
+            "k2-horizon-375b-a23b": 0.7933,
+            "muse-glimmer-30b": 0.7467,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8867
+          }
+        },
+        "b2_callable_acc": {
+          "n": 7,
+          "rho": 0.1261,
+          "rho_ci95": [
+            -0.7647,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5952,
+          "pairs_concordant": 12.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.0652,
+          "values": {
+            "inkling-2-small": 0.6455,
+            "glm-5.3-flash": 0.9636,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.9,
+            "muse-glimmer-30b": 0.8636,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8545
+          }
+        },
+        "b2_irrelevance_acc": {
+          "n": 7,
+          "rho": -0.0721,
+          "rho_ci95": [
+            -1.0,
+            0.6471
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4048,
+          "pairs_concordant": 8.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0,
+            0.7059
+          ],
+          "r2": 0.001,
+          "values": {
+            "inkling-2-small": 0.5,
+            "glm-5.3-flash": 0.925,
+            "beam-1.0-501b-a23b-nvfp4": 0.75,
+            "qwen3.8-27b": 0.625,
+            "k2-horizon-375b-a23b": 0.5,
+            "muse-glimmer-30b": 0.425,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.975
+          }
+        },
+        "b1_b2_mean": {
+          "n": 7,
+          "rho": 0.0,
+          "rho_ci95": [
+            -0.8882,
+            0.8699
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4762,
+          "pairs_concordant": 10.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1106,
+            0.8671
+          ],
+          "r2": 0.2314,
+          "values": {
+            "inkling-2-small": 0.5567,
+            "glm-5.3-flash": 0.9733,
+            "beam-1.0-501b-a23b-nvfp4": 0.96,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.88665,
+            "muse-glimmer-30b": 0.86335,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9267
+          }
+        },
+        "composite_chain_plus_iface": {
+          "n": 7,
+          "rho": 0.2143,
+          "rho_ci95": [
+            -0.8824,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5714,
+          "pairs_concordant": 12.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1176,
+            1.0
+          ],
+          "r2": 0.0074,
+          "values": {
+            "inkling-2-small": -0.37598,
+            "glm-5.3-flash": -0.33559,
+            "beam-1.0-501b-a23b-nvfp4": 0.87626,
+            "qwen3.8-27b": 0.08652,
+            "k2-horizon-375b-a23b": -0.39185,
+            "muse-glimmer-30b": 0.13737,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.00327
+          }
+        },
+        "supergpqa": {
+          "n": 7,
+          "rho": 0.8214,
+          "rho_ci95": [
+            -0.0667,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.8095,
+          "pairs_concordant": 17.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.4286,
+            1.0
+          ],
+          "r2": 0.3553,
+          "values": {
+            "inkling-2-small": 66.44,
+            "glm-5.3-flash": 56.72,
+            "beam-1.0-501b-a23b-nvfp4": 66.24,
+            "qwen3.8-27b": 63.56,
+            "k2-horizon-375b-a23b": 56.36,
+            "muse-glimmer-30b": 60.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 63.4
+          }
+        },
+        "gpqa_official": {
+          "n": 7,
+          "rho": 0.7143,
+          "rho_ci95": [
+            -0.1765,
+            0.9608
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.7143,
+          "pairs_concordant": 15.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.3529,
+            0.9412
+          ],
+          "r2": 0.4606,
+          "values": {
+            "inkling-2-small": 91.4141,
+            "glm-5.3-flash": 90.9091,
+            "beam-1.0-501b-a23b-nvfp4": 89.3939,
+            "qwen3.8-27b": 88.7205,
+            "k2-horizon-375b-a23b": 88.2155,
+            "muse-glimmer-30b": 82.8283,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 85.5219
+          }
+        },
+        "lcb": {
+          "n": 7,
+          "rho": 0.5714,
+          "rho_ci95": [
+            -0.1852,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 14.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.3529,
+            1.0
+          ],
+          "r2": 0.2159,
+          "values": {
+            "inkling-2-small": 91.6588,
+            "glm-5.3-flash": 88.436,
+            "beam-1.0-501b-a23b-nvfp4": 92.0379,
+            "qwen3.8-27b": 92.7962,
+            "k2-horizon-375b-a23b": 88.7204,
+            "muse-glimmer-30b": 76.9668,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 88.6256
+          }
+        },
+        "ifbench": {
+          "n": 7,
+          "rho": 0.6429,
+          "rho_ci95": [
+            -0.1923,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.7619,
+          "pairs_concordant": 16.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.4286,
+            1.0
+          ],
+          "r2": 0.2521,
+          "values": {
+            "inkling-2-small": 74.6667,
+            "glm-5.3-flash": 59.6667,
+            "beam-1.0-501b-a23b-nvfp4": 73.6667,
+            "qwen3.8-27b": 82.0,
+            "k2-horizon-375b-a23b": 53.0,
+            "muse-glimmer-30b": 76.3333,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 70.0
+          }
+        }
+      }
+    },
+    "dec_frontier_top7_agent6": {
+      "n_models": 6,
+      "models": [
+        "inkling-2-small",
+        "glm-5.3-flash",
+        "beam-1.0-501b-a23b-nvfp4",
+        "qwen3.8-27b",
+        "k2-horizon-375b-a23b",
+        "muse-glimmer-30b"
+      ],
+      "predictors": {
+        "chain_all3_acc": {
+          "n": 6,
+          "rho": -0.8452,
+          "rho_ci95": [
+            -1.0,
+            -0.6642
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.2,
+          "pairs_concordant": 3.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.5
+          ],
+          "r2": 0.5878,
+          "values": {
+            "inkling-2-small": 0.01,
+            "glm-5.3-flash": 0.01,
+            "beam-1.0-501b-a23b-nvfp4": 0.01,
+            "qwen3.8-27b": 0.01,
+            "k2-horizon-375b-a23b": 0.02,
+            "muse-glimmer-30b": 0.03
+          }
+        },
+        "chain_step_acc": {
+          "n": 6,
+          "rho": -0.3143,
+          "rho_ci95": [
+            -1.0,
+            0.8
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 6.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.8182
+          ],
+          "r2": 0.1231,
+          "values": {
+            "inkling-2-small": 0.1893,
+            "glm-5.3-flash": 0.1793,
+            "beam-1.0-501b-a23b-nvfp4": 0.21597,
+            "qwen3.8-27b": 0.16264,
+            "k2-horizon-375b-a23b": 0.19597,
+            "muse-glimmer-30b": 0.21549
+          }
+        },
+        "chain_mean_zbits": {
+          "n": 6,
+          "rho": 0.2571,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 9.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0301,
+          "values": {
+            "inkling-2-small": 2.72417,
+            "glm-5.3-flash": 2.81004,
+            "beam-1.0-501b-a23b-nvfp4": 2.7386,
+            "qwen3.8-27b": 2.77909,
+            "k2-horizon-375b-a23b": 2.79489,
+            "muse-glimmer-30b": 2.75999
+          }
+        },
+        "chain_worst_zbits": {
+          "n": 6,
+          "rho": 0.0286,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4667,
+          "pairs_concordant": 7.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0021,
+          "values": {
+            "inkling-2-small": 3.53164,
+            "glm-5.3-flash": 3.69246,
+            "beam-1.0-501b-a23b-nvfp4": 3.62352,
+            "qwen3.8-27b": 3.5493,
+            "k2-horizon-375b-a23b": 3.61228,
+            "muse-glimmer-30b": 3.60554
+          }
+        },
+        "chain_min_margin_byte": {
+          "n": 6,
+          "rho": 0.0857,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5333,
+          "pairs_concordant": 8.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0266,
+          "values": {
+            "inkling-2-small": -0.20621,
+            "glm-5.3-flash": -0.3167,
+            "beam-1.0-501b-a23b-nvfp4": -0.28995,
+            "qwen3.8-27b": -0.23568,
+            "k2-horizon-375b-a23b": -0.23773,
+            "muse-glimmer-30b": -0.24783
+          }
+        },
+        "b1_parse_rate": {
+          "n": 6,
+          "rho": -0.3237,
+          "rho_ci95": [
+            -1.0,
+            0.8944
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 6.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.875
+          ],
+          "r2": 0.3906,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.9933,
+            "qwen3.8-27b": 0.9867,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 0.9933
+          }
+        },
+        "b1_exact_match": {
+          "n": 6,
+          "rho": 0.0304,
+          "rho_ci95": [
+            -0.8944,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5667,
+          "pairs_concordant": 8.5,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.1364,
+            1.0
+          ],
+          "r2": 0.3735,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 0.9933,
+            "beam-1.0-501b-a23b-nvfp4": 0.9867,
+            "qwen3.8-27b": 0.98,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98
+          }
+        },
+        "b1_miniswe_em": {
+          "n": 6,
+          "rho": -0.6761,
+          "rho_ci95": [
+            -1.0,
+            0.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.2667,
+          "pairs_concordant": 4.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.5
+          ],
+          "r2": 0.4021,
+          "values": {
+            "inkling-2-small": 0.04,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 1.0
+          }
+        },
+        "b1_terminus2_em": {
+          "n": 6,
+          "rho": 0.5071,
+          "rho_ci95": [
+            -0.4264,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 10.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.3462,
+            1.0
+          ],
+          "r2": 0.1739,
+          "values": {
+            "inkling-2-small": 1.0,
+            "glm-5.3-flash": 0.98,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98
+          }
+        },
+        "b1_opencode_em": {
+          "n": 6,
+          "rho": 0.0,
+          "rho_ci95": [
+            -0.92,
+            0.9487
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5333,
+          "pairs_concordant": 8.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.125,
+            0.9091
+          ],
+          "r2": 0.3263,
+          "values": {
+            "inkling-2-small": 0.48,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.96,
+            "muse-glimmer-30b": 0.96
+          }
+        },
+        "b2_overall_acc": {
+          "n": 6,
+          "rho": 0.1429,
+          "rho_ci95": [
+            -0.8,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 10.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.1818,
+            1.0
+          ],
+          "r2": 0.006,
+          "values": {
+            "inkling-2-small": 0.6067,
+            "glm-5.3-flash": 0.9533,
+            "beam-1.0-501b-a23b-nvfp4": 0.9333,
+            "qwen3.8-27b": 0.9,
+            "k2-horizon-375b-a23b": 0.7933,
+            "muse-glimmer-30b": 0.7467
+          }
+        },
+        "b2_callable_acc": {
+          "n": 6,
+          "rho": -0.058,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5,
+          "pairs_concordant": 7.5,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.1406,
+          "values": {
+            "inkling-2-small": 0.6455,
+            "glm-5.3-flash": 0.9636,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.9,
+            "muse-glimmer-30b": 0.8636
+          }
+        },
+        "b2_irrelevance_acc": {
+          "n": 6,
+          "rho": 0.5508,
+          "rho_ci95": [
+            -0.5,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.7667,
+          "pairs_concordant": 11.5,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.3182,
+            1.0
+          ],
+          "r2": 0.2823,
+          "values": {
+            "inkling-2-small": 0.5,
+            "glm-5.3-flash": 0.925,
+            "beam-1.0-501b-a23b-nvfp4": 0.75,
+            "qwen3.8-27b": 0.625,
+            "k2-horizon-375b-a23b": 0.5,
+            "muse-glimmer-30b": 0.425
+          }
+        },
+        "b1_b2_mean": {
+          "n": 6,
+          "rho": 0.1429,
+          "rho_ci95": [
+            -0.8,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 10.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.1818,
+            1.0
+          ],
+          "r2": 0.1717,
+          "values": {
+            "inkling-2-small": 0.5567,
+            "glm-5.3-flash": 0.9733,
+            "beam-1.0-501b-a23b-nvfp4": 0.96,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.88665,
+            "muse-glimmer-30b": 0.86335
+          }
+        },
+        "composite_chain_plus_iface": {
+          "n": 6,
+          "rho": -0.2,
+          "rho_ci95": [
+            -1.0,
+            0.8065
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 6.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            0.8333
+          ],
+          "r2": 0.0823,
+          "values": {
+            "inkling-2-small": -0.35279,
+            "glm-5.3-flash": -0.31422,
+            "beam-1.0-501b-a23b-nvfp4": 0.82293,
+            "qwen3.8-27b": 0.08182,
+            "k2-horizon-375b-a23b": -0.36716,
+            "muse-glimmer-30b": 0.12942
+          }
+        },
+        "supergpqa": {
+          "n": 6,
+          "rho": 0.5429,
+          "rho_ci95": [
+            -0.6,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.7333,
+          "pairs_concordant": 11.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.2727,
+            1.0
+          ],
+          "r2": 0.0833,
+          "values": {
+            "inkling-2-small": 66.44,
+            "glm-5.3-flash": 56.72,
+            "beam-1.0-501b-a23b-nvfp4": 66.24,
+            "qwen3.8-27b": 63.56,
+            "k2-horizon-375b-a23b": 56.36,
+            "muse-glimmer-30b": 60.0
+          }
+        },
+        "gpqa_official": {
+          "n": 6,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 15.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.7516,
+          "values": {
+            "inkling-2-small": 91.4141,
+            "glm-5.3-flash": 90.9091,
+            "beam-1.0-501b-a23b-nvfp4": 89.3939,
+            "qwen3.8-27b": 88.7205,
+            "k2-horizon-375b-a23b": 88.2155,
+            "muse-glimmer-30b": 82.8283
+          }
+        },
+        "lcb": {
+          "n": 6,
+          "rho": 0.3143,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 9.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.3052,
+          "values": {
+            "inkling-2-small": 91.6588,
+            "glm-5.3-flash": 88.436,
+            "beam-1.0-501b-a23b-nvfp4": 92.0379,
+            "qwen3.8-27b": 92.7962,
+            "k2-horizon-375b-a23b": 88.7204,
+            "muse-glimmer-30b": 76.9668
+          }
+        },
+        "ifbench": {
+          "n": 6,
+          "rho": -0.1429,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4667,
+          "pairs_concordant": 7.0,
+          "pairs_total": 15,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0045,
+          "values": {
+            "inkling-2-small": 74.6667,
+            "glm-5.3-flash": 59.6667,
+            "beam-1.0-501b-a23b-nvfp4": 73.6667,
+            "qwen3.8-27b": 82.0,
+            "k2-horizon-375b-a23b": 53.0,
+            "muse-glimmer-30b": 76.3333
+          }
+        }
+      }
+    },
+    "mochi_n4_agent6": {
+      "n_models": 0,
+      "models": [],
+      "predictors": {}
+    },
+    "mochi_plus_dec_n12_agent6": {
+      "n_models": 7,
+      "models": [
+        "inkling-2-small",
+        "glm-5.3-flash",
+        "beam-1.0-501b-a23b-nvfp4",
+        "qwen3.8-27b",
+        "k2-horizon-375b-a23b",
+        "muse-glimmer-30b",
+        "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16"
+      ],
+      "predictors": {
+        "chain_all3_acc": {
+          "n": 7,
+          "rho": -0.8367,
+          "rho_ci95": [
+            -0.9713,
+            -0.5495
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.2143,
+          "pairs_concordant": 4.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0556,
+            0.4118
+          ],
+          "r2": 0.5856,
+          "values": {
+            "inkling-2-small": 0.01,
+            "glm-5.3-flash": 0.01,
+            "beam-1.0-501b-a23b-nvfp4": 0.01,
+            "qwen3.8-27b": 0.01,
+            "k2-horizon-375b-a23b": 0.02,
+            "muse-glimmer-30b": 0.03,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.02
+          }
+        },
+        "chain_step_acc": {
+          "n": 7,
+          "rho": -0.3929,
+          "rho_ci95": [
+            -0.9608,
+            0.6078
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.381,
+          "pairs_concordant": 8.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0588,
+            0.7059
+          ],
+          "r2": 0.1534,
+          "values": {
+            "inkling-2-small": 0.1893,
+            "glm-5.3-flash": 0.1793,
+            "beam-1.0-501b-a23b-nvfp4": 0.21597,
+            "qwen3.8-27b": 0.16264,
+            "k2-horizon-375b-a23b": 0.19597,
+            "muse-glimmer-30b": 0.21549,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.20264
+          }
+        },
+        "chain_mean_zbits": {
+          "n": 7,
+          "rho": 0.2857,
+          "rho_ci95": [
+            -0.8077,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.0527,
+          "values": {
+            "inkling-2-small": 2.72417,
+            "glm-5.3-flash": 2.81004,
+            "beam-1.0-501b-a23b-nvfp4": 2.7386,
+            "qwen3.8-27b": 2.77909,
+            "k2-horizon-375b-a23b": 2.79489,
+            "muse-glimmer-30b": 2.75999,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 2.78099
+          }
+        },
+        "chain_worst_zbits": {
+          "n": 7,
+          "rho": 0.2143,
+          "rho_ci95": [
+            -0.9565,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5714,
+          "pairs_concordant": 12.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0667,
+            1.0
+          ],
+          "r2": 0.0266,
+          "values": {
+            "inkling-2-small": 3.53164,
+            "glm-5.3-flash": 3.69246,
+            "beam-1.0-501b-a23b-nvfp4": 3.62352,
+            "qwen3.8-27b": 3.5493,
+            "k2-horizon-375b-a23b": 3.61228,
+            "muse-glimmer-30b": 3.60554,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 3.66326
+          }
+        },
+        "chain_min_margin_byte": {
+          "n": 7,
+          "rho": 0.25,
+          "rho_ci95": [
+            -0.8667,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1429,
+            1.0
+          ],
+          "r2": 0.0024,
+          "values": {
+            "inkling-2-small": -0.20621,
+            "glm-5.3-flash": -0.3167,
+            "beam-1.0-501b-a23b-nvfp4": -0.28995,
+            "qwen3.8-27b": -0.23568,
+            "k2-horizon-375b-a23b": -0.23773,
+            "muse-glimmer-30b": -0.24783,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": -0.29363
+          }
+        },
+        "b1_parse_rate": {
+          "n": 7,
+          "rho": -0.4678,
+          "rho_ci95": [
+            -1.0,
+            0.5092
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.3333,
+          "pairs_concordant": 7.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0,
+            0.7143
+          ],
+          "r2": 0.3867,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.9933,
+            "qwen3.8-27b": 0.9867,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 0.9933,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_exact_match": {
+          "n": 7,
+          "rho": 0.1853,
+          "rho_ci95": [
+            -0.7276,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6429,
+          "pairs_concordant": 13.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2353,
+            1.0
+          ],
+          "r2": 0.3492,
+          "values": {
+            "inkling-2-small": 0.5067,
+            "glm-5.3-flash": 0.9933,
+            "beam-1.0-501b-a23b-nvfp4": 0.9867,
+            "qwen3.8-27b": 0.98,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9667
+          }
+        },
+        "b1_miniswe_em": {
+          "n": 7,
+          "rho": -0.6682,
+          "rho_ci95": [
+            -0.9713,
+            0.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.2857,
+          "pairs_concordant": 6.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0556,
+            0.5
+          ],
+          "r2": 0.3932,
+          "values": {
+            "inkling-2-small": 0.04,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 1.0,
+            "muse-glimmer-30b": 1.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 1.0
+          }
+        },
+        "b1_terminus2_em": {
+          "n": 7,
+          "rho": 0.4009,
+          "rho_ci95": [
+            -0.4971,
+            0.9214
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.3235,
+            0.8824
+          ],
+          "r2": 0.1064,
+          "values": {
+            "inkling-2-small": 1.0,
+            "glm-5.3-flash": 0.98,
+            "beam-1.0-501b-a23b-nvfp4": 0.98,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.98,
+            "muse-glimmer-30b": 0.98,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.98
+          }
+        },
+        "b1_opencode_em": {
+          "n": 7,
+          "rho": 0.1684,
+          "rho_ci95": [
+            -0.7276,
+            0.9891
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2353,
+            0.9667
+          ],
+          "r2": 0.2654,
+          "values": {
+            "inkling-2-small": 0.48,
+            "glm-5.3-flash": 1.0,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.96,
+            "muse-glimmer-30b": 0.96,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.92
+          }
+        },
+        "b2_overall_acc": {
+          "n": 7,
+          "rho": 0.1429,
+          "rho_ci95": [
+            -0.7647,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.0267,
+          "values": {
+            "inkling-2-small": 0.6067,
+            "glm-5.3-flash": 0.9533,
+            "beam-1.0-501b-a23b-nvfp4": 0.9333,
+            "qwen3.8-27b": 0.9,
+            "k2-horizon-375b-a23b": 0.7933,
+            "muse-glimmer-30b": 0.7467,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8867
+          }
+        },
+        "b2_callable_acc": {
+          "n": 7,
+          "rho": 0.1261,
+          "rho_ci95": [
+            -0.8261,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5952,
+          "pairs_concordant": 12.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.0679,
+          "values": {
+            "inkling-2-small": 0.6455,
+            "glm-5.3-flash": 0.9636,
+            "beam-1.0-501b-a23b-nvfp4": 1.0,
+            "qwen3.8-27b": 1.0,
+            "k2-horizon-375b-a23b": 0.9,
+            "muse-glimmer-30b": 0.8636,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.8545
+          }
+        },
+        "b2_irrelevance_acc": {
+          "n": 7,
+          "rho": -0.036,
+          "rho_ci95": [
+            -0.8667,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5476,
+          "pairs_concordant": 11.5,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1429,
+            1.0
+          ],
+          "r2": 0.0034,
+          "values": {
+            "inkling-2-small": 0.5,
+            "glm-5.3-flash": 0.925,
+            "beam-1.0-501b-a23b-nvfp4": 0.75,
+            "qwen3.8-27b": 0.625,
+            "k2-horizon-375b-a23b": 0.5,
+            "muse-glimmer-30b": 0.425,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.975
+          }
+        },
+        "b1_b2_mean": {
+          "n": 7,
+          "rho": 0.1429,
+          "rho_ci95": [
+            -0.7647,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.1765,
+            1.0
+          ],
+          "r2": 0.191,
+          "values": {
+            "inkling-2-small": 0.5567,
+            "glm-5.3-flash": 0.9733,
+            "beam-1.0-501b-a23b-nvfp4": 0.96,
+            "qwen3.8-27b": 0.94,
+            "k2-horizon-375b-a23b": 0.88665,
+            "muse-glimmer-30b": 0.86335,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.9267
+          }
+        },
+        "composite_chain_plus_iface": {
+          "n": 7,
+          "rho": -0.2143,
+          "rho_ci95": [
+            -0.9608,
+            0.7647
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4286,
+          "pairs_concordant": 9.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.0588,
+            0.8235
+          ],
+          "r2": 0.0627,
+          "values": {
+            "inkling-2-small": -0.37598,
+            "glm-5.3-flash": -0.33559,
+            "beam-1.0-501b-a23b-nvfp4": 0.87626,
+            "qwen3.8-27b": 0.08652,
+            "k2-horizon-375b-a23b": -0.39185,
+            "muse-glimmer-30b": 0.13737,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 0.00327
+          }
+        },
+        "supergpqa": {
+          "n": 7,
+          "rho": 0.4286,
+          "rho_ci95": [
+            -0.6472,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 14.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2496,
+            1.0
+          ],
+          "r2": 0.027,
+          "values": {
+            "inkling-2-small": 66.44,
+            "glm-5.3-flash": 56.72,
+            "beam-1.0-501b-a23b-nvfp4": 66.24,
+            "qwen3.8-27b": 63.56,
+            "k2-horizon-375b-a23b": 56.36,
+            "muse-glimmer-30b": 60.0,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 63.4
+          }
+        },
+        "gpqa_official": {
+          "n": 7,
+          "rho": 0.9643,
+          "rho_ci95": [
+            0.6981,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.9524,
+          "pairs_concordant": 20.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.7778,
+            1.0
+          ],
+          "r2": 0.7829,
+          "values": {
+            "inkling-2-small": 91.4141,
+            "glm-5.3-flash": 90.9091,
+            "beam-1.0-501b-a23b-nvfp4": 89.3939,
+            "qwen3.8-27b": 88.7205,
+            "k2-horizon-375b-a23b": 88.2155,
+            "muse-glimmer-30b": 82.8283,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 85.5219
+          }
+        },
+        "lcb": {
+          "n": 7,
+          "rho": 0.3571,
+          "rho_ci95": [
+            -0.6538,
+            0.9608
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.619,
+          "pairs_concordant": 13.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2353,
+            0.9412
+          ],
+          "r2": 0.2235,
+          "values": {
+            "inkling-2-small": 91.6588,
+            "glm-5.3-flash": 88.436,
+            "beam-1.0-501b-a23b-nvfp4": 92.0379,
+            "qwen3.8-27b": 92.7962,
+            "k2-horizon-375b-a23b": 88.7204,
+            "muse-glimmer-30b": 76.9668,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 88.6256
+          }
+        },
+        "ifbench": {
+          "n": 7,
+          "rho": 0.0357,
+          "rho_ci95": [
+            -0.7647,
+            0.8667
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5238,
+          "pairs_concordant": 11.0,
+          "pairs_total": 21,
+          "pairs_ci95": [
+            0.2,
+            0.8571
+          ],
+          "r2": 0.0036,
+          "values": {
+            "inkling-2-small": 74.6667,
+            "glm-5.3-flash": 59.6667,
+            "beam-1.0-501b-a23b-nvfp4": 73.6667,
+            "qwen3.8-27b": 82.0,
+            "k2-horizon-375b-a23b": 53.0,
+            "muse-glimmer-30b": 76.3333,
+            "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": 70.0
+          }
+        }
+      }
+    },
+    "mochiko_sft_n4_width": {
+      "n_models": 4,
+      "models": [
+        "mochiko-d512-sft",
+        "mochiko-d768-sft",
+        "mochiko-d1024-sft",
+        "mochiko-d1536-sft"
+      ],
+      "predictors": {
+        "chain_all3_acc": {
+          "n": 4,
+          "rho": null,
+          "rho_ci95": [
+            null,
+            null
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5,
+          "pairs_concordant": 3.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            null,
+            null
+          ],
+          "r2": null,
+          "values": {
+            "mochiko-d512-sft": 0.01,
+            "mochiko-d768-sft": 0.01,
+            "mochiko-d1024-sft": 0.01,
+            "mochiko-d1536-sft": 0.01
+          }
+        },
+        "chain_step_acc": {
+          "n": 4,
+          "rho": 0.8,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.8333,
+          "pairs_concordant": 5.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.4899,
+          "values": {
+            "mochiko-d512-sft": 0.08286,
+            "mochiko-d768-sft": 0.10238,
+            "mochiko-d1024-sft": 0.12084,
+            "mochiko-d1536-sft": 0.11084
+          }
+        },
+        "chain_mean_zbits": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.9926,
+          "values": {
+            "mochiko-d512-sft": 3.29167,
+            "mochiko-d768-sft": 3.23932,
+            "mochiko-d1024-sft": 3.1634,
+            "mochiko-d1536-sft": 3.06565
+          }
+        },
+        "chain_worst_zbits": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.9973,
+          "values": {
+            "mochiko-d512-sft": 4.10562,
+            "mochiko-d768-sft": 4.03509,
+            "mochiko-d1024-sft": 3.98566,
+            "mochiko-d1536-sft": 3.8513
+          }
+        },
+        "chain_min_margin_byte": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.9955,
+          "values": {
+            "mochiko-d512-sft": -0.41618,
+            "mochiko-d768-sft": -0.38759,
+            "mochiko-d1024-sft": -0.34357,
+            "mochiko-d1536-sft": -0.2801
+          }
+        },
+        "b1_parse_rate": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.9658,
+          "values": {
+            "mochiko-d512-sft": 0.0333,
+            "mochiko-d768-sft": 0.1533,
+            "mochiko-d1024-sft": 0.5733,
+            "mochiko-d1536-sft": 0.94
+          }
+        },
+        "b1_exact_match": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.9822,
+          "values": {
+            "mochiko-d512-sft": 0.0067,
+            "mochiko-d768-sft": 0.1067,
+            "mochiko-d1024-sft": 0.4,
+            "mochiko-d1536-sft": 0.8533
+          }
+        },
+        "b1_miniswe_em": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.8156,
+          "values": {
+            "mochiko-d512-sft": 0.0,
+            "mochiko-d768-sft": 0.2,
+            "mochiko-d1024-sft": 0.76,
+            "mochiko-d1536-sft": 0.82
+          }
+        },
+        "b1_terminus2_em": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.981,
+          "values": {
+            "mochiko-d512-sft": 0.0,
+            "mochiko-d768-sft": 0.12,
+            "mochiko-d1024-sft": 0.42,
+            "mochiko-d1536-sft": 0.74
+          }
+        },
+        "b1_opencode_em": {
+          "n": 4,
+          "rho": 0.6325,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.75,
+          "pairs_concordant": 4.5,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.7711,
+          "values": {
+            "mochiko-d512-sft": 0.02,
+            "mochiko-d768-sft": 0.0,
+            "mochiko-d1024-sft": 0.02,
+            "mochiko-d1536-sft": 1.0
+          }
+        },
+        "b2_overall_acc": {
+          "n": 4,
+          "rho": 0.9487,
+          "rho_ci95": [
+            0.8165,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.9167,
+          "pairs_concordant": 5.5,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.5,
+            1.0
+          ],
+          "r2": 0.8811,
+          "values": {
+            "mochiko-d512-sft": 0.0,
+            "mochiko-d768-sft": 0.0,
+            "mochiko-d1024-sft": 0.1,
+            "mochiko-d1536-sft": 0.5467
+          }
+        },
+        "b2_callable_acc": {
+          "n": 4,
+          "rho": 0.9487,
+          "rho_ci95": [
+            0.8165,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.9167,
+          "pairs_concordant": 5.5,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.5,
+            1.0
+          ],
+          "r2": 0.8751,
+          "values": {
+            "mochiko-d512-sft": 0.0,
+            "mochiko-d768-sft": 0.0,
+            "mochiko-d1024-sft": 0.1273,
+            "mochiko-d1536-sft": 0.7455
+          }
+        },
+        "b2_irrelevance_acc": {
+          "n": 4,
+          "rho": 0.2582,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5833,
+          "pairs_concordant": 3.5,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0095,
+          "values": {
+            "mochiko-d512-sft": 0.0,
+            "mochiko-d768-sft": 0.0,
+            "mochiko-d1024-sft": 0.025,
+            "mochiko-d1536-sft": 0.0
+          }
+        },
+        "b1_b2_mean": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.9587,
+          "values": {
+            "mochiko-d512-sft": 0.00335,
+            "mochiko-d768-sft": 0.05335,
+            "mochiko-d1024-sft": 0.25,
+            "mochiko-d1536-sft": 0.7
+          }
+        },
+        "composite_chain_plus_iface": {
+          "n": 4,
+          "rho": 1.0,
+          "rho_ci95": [
+            1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 1.0,
+          "pairs_concordant": 6.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            1.0,
+            1.0
+          ],
+          "r2": 0.9901,
+          "values": {
+            "mochiko-d512-sft": -1.04947,
+            "mochiko-d768-sft": -0.65075,
+            "mochiko-d1024-sft": 0.15337,
+            "mochiko-d1536-sft": 1.54684
+          }
+        }
+      }
+    }
+  },
+  "part3_hinted_gpqa": {
+    "snowball_all5_agent6": {
+      "n_models": 5,
+      "models": [
+        "snowball-0921-sft",
+        "snowball-1005-sft",
+        "snowball-v0.1",
+        "snowball-arm-a",
+        "snowball-v0.2"
+      ],
+      "predictors": {
+        "gpqa_h0": {
+          "n": 5,
+          "rho": -0.7,
+          "rho_ci95": [
+            -1.0,
+            0.6667
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.2,
+          "pairs_concordant": 2.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.75
+          ],
+          "r2": 0.5049,
+          "values": {
+            "snowball-0921-sft": 0.35101,
+            "snowball-1005-sft": 0.33586,
+            "snowball-v0.1": 0.38384,
+            "snowball-arm-a": 0.24495,
+            "snowball-v0.2": 0.21465
+          }
+        },
+        "gpqa_mask_auc": {
+          "n": 5,
+          "rho": -0.9,
+          "rho_ci95": [
+            -1.0,
+            -0.1111
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.1,
+          "pairs_concordant": 1.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.5
+          ],
+          "r2": 0.7995,
+          "values": {
+            "snowball-0921-sft": 0.58428,
+            "snowball-1005-sft": 0.53157,
+            "snowball-v0.1": 0.40309,
+            "snowball-arm-a": 0.44192,
+            "snowball-v0.2": 0.38415
+          }
+        },
+        "gpqa_trunc_auc": {
+          "n": 5,
+          "rho": -0.7,
+          "rho_ci95": [
+            -1.0,
+            0.6667
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.2,
+          "pairs_concordant": 2.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.75
+          ],
+          "r2": 0.6107,
+          "values": {
+            "snowball-0921-sft": 0.5464,
+            "snowball-1005-sft": 0.52999,
+            "snowball-v0.1": 0.55682,
+            "snowball-arm-a": 0.42866,
+            "snowball-v0.2": 0.3952
+          }
+        },
+        "gpqa_mean_hint_auc": {
+          "n": 5,
+          "rho": -1.0,
+          "rho_ci95": [
+            -1.0,
+            -1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.0,
+          "pairs_concordant": 0.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.0
+          ],
+          "r2": 0.9063,
+          "values": {
+            "snowball-0921-sft": 0.56534,
+            "snowball-1005-sft": 0.53078,
+            "snowball-v0.1": 0.47996,
+            "snowball-arm-a": 0.43529,
+            "snowball-v0.2": 0.38967
+          }
+        },
+        "gpqa_official": {
+          "n": 5,
+          "rho": 0.3,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 6.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0942,
+          "values": {
+            "snowball-0921-sft": 55.7,
+            "snowball-1005-sft": 75.25,
+            "snowball-v0.1": 60.27,
+            "snowball-arm-a": 58.75,
+            "snowball-v0.2": 70.2
+          }
+        },
+        "b1_exact_match": {
+          "n": 5,
+          "rho": 0.2236,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.55,
+          "pairs_concordant": 5.5,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0021,
+          "values": {
+            "snowball-0921-sft": 0.98,
+            "snowball-1005-sft": 0.98,
+            "snowball-v0.1": 0.7867,
+            "snowball-arm-a": 0.9867,
+            "snowball-v0.2": 0.98
+          }
+        },
+        "b2_overall_acc": {
+          "n": 5,
+          "rho": -0.1539,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.45,
+          "pairs_concordant": 4.5,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.1681,
+          "values": {
+            "snowball-0921-sft": 0.88,
+            "snowball-1005-sft": 0.7,
+            "snowball-v0.1": 0.6,
+            "snowball-arm-a": 0.7667,
+            "snowball-v0.2": 0.7667
+          }
+        },
+        "b1_b2_mean": {
+          "n": 5,
+          "rho": -0.2,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 4.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0664,
+          "values": {
+            "snowball-0921-sft": 0.93,
+            "snowball-1005-sft": 0.84,
+            "snowball-v0.1": 0.69335,
+            "snowball-arm-a": 0.8767,
+            "snowball-v0.2": 0.87335
+          }
+        },
+        "supergpqa": {
+          "n": 5,
+          "rho": 0.5,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 6.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.5106,
+          "values": {
+            "snowball-0921-sft": 34.6,
+            "snowball-1005-sft": 33.52,
+            "snowball-v0.1": 46.88,
+            "snowball-arm-a": 43.88,
+            "snowball-v0.2": 42.8
+          }
+        }
+      }
+    },
+    "snowball_trained4_agent6": {
+      "n_models": 4,
+      "models": [
+        "snowball-1005-sft",
+        "snowball-v0.1",
+        "snowball-arm-a",
+        "snowball-v0.2"
+      ],
+      "predictors": {
+        "gpqa_h0": {
+          "n": 4,
+          "rho": -0.8,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.1667,
+          "pairs_concordant": 1.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.7153,
+          "values": {
+            "snowball-1005-sft": 0.33586,
+            "snowball-v0.1": 0.38384,
+            "snowball-arm-a": 0.24495,
+            "snowball-v0.2": 0.21465
+          }
+        },
+        "gpqa_mask_auc": {
+          "n": 4,
+          "rho": -0.8,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.1667,
+          "pairs_concordant": 1.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.5419,
+          "values": {
+            "snowball-1005-sft": 0.53157,
+            "snowball-v0.1": 0.40309,
+            "snowball-arm-a": 0.44192,
+            "snowball-v0.2": 0.38415
+          }
+        },
+        "gpqa_trunc_auc": {
+          "n": 4,
+          "rho": -0.8,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.1667,
+          "pairs_concordant": 1.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.8076,
+          "values": {
+            "snowball-1005-sft": 0.52999,
+            "snowball-v0.1": 0.55682,
+            "snowball-arm-a": 0.42866,
+            "snowball-v0.2": 0.3952
+          }
+        },
+        "gpqa_mean_hint_auc": {
+          "n": 4,
+          "rho": -1.0,
+          "rho_ci95": [
+            -1.0,
+            -1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.0,
+          "pairs_concordant": 0.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            0.0
+          ],
+          "r2": 0.9564,
+          "values": {
+            "snowball-1005-sft": 0.53078,
+            "snowball-v0.1": 0.47996,
+            "snowball-arm-a": 0.43529,
+            "snowball-v0.2": 0.38967
+          }
+        },
+        "gpqa_official": {
+          "n": 4,
+          "rho": -0.4,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.3333,
+          "pairs_concordant": 2.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.1566,
+          "values": {
+            "snowball-1005-sft": 75.25,
+            "snowball-v0.1": 60.27,
+            "snowball-arm-a": 58.75,
+            "snowball-v0.2": 70.2
+          }
+        },
+        "b1_exact_match": {
+          "n": 4,
+          "rho": 0.3162,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5833,
+          "pairs_concordant": 3.5,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0962,
+          "values": {
+            "snowball-1005-sft": 0.98,
+            "snowball-v0.1": 0.7867,
+            "snowball-arm-a": 0.9867,
+            "snowball-v0.2": 0.98
+          }
+        },
+        "b2_overall_acc": {
+          "n": 4,
+          "rho": 0.7379,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.75,
+          "pairs_concordant": 4.5,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.4247,
+          "values": {
+            "snowball-1005-sft": 0.7,
+            "snowball-v0.1": 0.6,
+            "snowball-arm-a": 0.7667,
+            "snowball-v0.2": 0.7667
+          }
+        },
+        "b1_b2_mean": {
+          "n": 4,
+          "rho": 0.6,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6667,
+          "pairs_concordant": 4.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.2224,
+          "values": {
+            "snowball-1005-sft": 0.84,
+            "snowball-v0.1": 0.69335,
+            "snowball-arm-a": 0.8767,
+            "snowball-v0.2": 0.87335
+          }
+        },
+        "supergpqa": {
+          "n": 4,
+          "rho": 0.2,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.5,
+          "pairs_concordant": 3.0,
+          "pairs_total": 6,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.3327,
+          "values": {
+            "snowball-1005-sft": 33.52,
+            "snowball-v0.1": 46.88,
+            "snowball-arm-a": 43.88,
+            "snowball-v0.2": 42.8
+          }
+        }
+      }
+    },
+    "mochi_n4_agent6": {
+      "n_models": 0,
+      "models": [],
+      "predictors": {}
+    },
+    "marin_pooled9_agent6": {
+      "n_models": 5,
+      "models": [
+        "snowball-0921-sft",
+        "snowball-1005-sft",
+        "snowball-v0.1",
+        "snowball-arm-a",
+        "snowball-v0.2"
+      ],
+      "predictors": {
+        "gpqa_h0": {
+          "n": 5,
+          "rho": -0.7,
+          "rho_ci95": [
+            -1.0,
+            0.6667
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.2,
+          "pairs_concordant": 2.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.75
+          ],
+          "r2": 0.5049,
+          "values": {
+            "snowball-0921-sft": 0.35101,
+            "snowball-1005-sft": 0.33586,
+            "snowball-v0.1": 0.38384,
+            "snowball-arm-a": 0.24495,
+            "snowball-v0.2": 0.21465
+          }
+        },
+        "gpqa_mask_auc": {
+          "n": 5,
+          "rho": -0.9,
+          "rho_ci95": [
+            -1.0,
+            -0.1111
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.1,
+          "pairs_concordant": 1.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.5
+          ],
+          "r2": 0.7995,
+          "values": {
+            "snowball-0921-sft": 0.58428,
+            "snowball-1005-sft": 0.53157,
+            "snowball-v0.1": 0.40309,
+            "snowball-arm-a": 0.44192,
+            "snowball-v0.2": 0.38415
+          }
+        },
+        "gpqa_trunc_auc": {
+          "n": 5,
+          "rho": -0.7,
+          "rho_ci95": [
+            -1.0,
+            0.6667
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.2,
+          "pairs_concordant": 2.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.75
+          ],
+          "r2": 0.6107,
+          "values": {
+            "snowball-0921-sft": 0.5464,
+            "snowball-1005-sft": 0.52999,
+            "snowball-v0.1": 0.55682,
+            "snowball-arm-a": 0.42866,
+            "snowball-v0.2": 0.3952
+          }
+        },
+        "gpqa_mean_hint_auc": {
+          "n": 5,
+          "rho": -1.0,
+          "rho_ci95": [
+            -1.0,
+            -1.0
+          ],
+          "rho_ci_excludes_0": true,
+          "pairs_right": 0.0,
+          "pairs_concordant": 0.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            0.0
+          ],
+          "r2": 0.9063,
+          "values": {
+            "snowball-0921-sft": 0.56534,
+            "snowball-1005-sft": 0.53078,
+            "snowball-v0.1": 0.47996,
+            "snowball-arm-a": 0.43529,
+            "snowball-v0.2": 0.38967
+          }
+        },
+        "gpqa_official": {
+          "n": 5,
+          "rho": 0.3,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 6.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0942,
+          "values": {
+            "snowball-0921-sft": 55.7,
+            "snowball-1005-sft": 75.25,
+            "snowball-v0.1": 60.27,
+            "snowball-arm-a": 58.75,
+            "snowball-v0.2": 70.2
+          }
+        },
+        "b1_exact_match": {
+          "n": 5,
+          "rho": 0.2236,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.55,
+          "pairs_concordant": 5.5,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0021,
+          "values": {
+            "snowball-0921-sft": 0.98,
+            "snowball-1005-sft": 0.98,
+            "snowball-v0.1": 0.7867,
+            "snowball-arm-a": 0.9867,
+            "snowball-v0.2": 0.98
+          }
+        },
+        "b2_overall_acc": {
+          "n": 5,
+          "rho": -0.1539,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.45,
+          "pairs_concordant": 4.5,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.1681,
+          "values": {
+            "snowball-0921-sft": 0.88,
+            "snowball-1005-sft": 0.7,
+            "snowball-v0.1": 0.6,
+            "snowball-arm-a": 0.7667,
+            "snowball-v0.2": 0.7667
+          }
+        },
+        "b1_b2_mean": {
+          "n": 5,
+          "rho": -0.2,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.4,
+          "pairs_concordant": 4.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.0664,
+          "values": {
+            "snowball-0921-sft": 0.93,
+            "snowball-1005-sft": 0.84,
+            "snowball-v0.1": 0.69335,
+            "snowball-arm-a": 0.8767,
+            "snowball-v0.2": 0.87335
+          }
+        },
+        "supergpqa": {
+          "n": 5,
+          "rho": 0.5,
+          "rho_ci95": [
+            -1.0,
+            1.0
+          ],
+          "rho_ci_excludes_0": false,
+          "pairs_right": 0.6,
+          "pairs_concordant": 6.0,
+          "pairs_total": 10,
+          "pairs_ci95": [
+            0.0,
+            1.0
+          ],
+          "r2": 0.5106,
+          "values": {
+            "snowball-0921-sft": 34.6,
+            "snowball-1005-sft": 33.52,
+            "snowball-v0.1": 46.88,
+            "snowball-arm-a": 43.88,
+            "snowball-v0.2": 42.8
+          }
+        }
+      }
+    },
+    "snowball_proxy_completion_tokens": {
+      "snowball-0921-sft": {
+        "total_completion_tokens": 1535122,
+        "mean_tokens_per_response": 397.3
+      },
+      "snowball-1005-sft": {
+        "total_completion_tokens": 1738176,
+        "mean_tokens_per_response": 449.8
+      },
+      "snowball-v0.1": {
+        "total_completion_tokens": 1684349,
+        "mean_tokens_per_response": 435.9
+      },
+      "snowball-arm-a": {
+        "total_completion_tokens": 1999863,
+        "mean_tokens_per_response": 517.6
+      },
+      "snowball-v0.2": {
+        "total_completion_tokens": 2145673,
+        "mean_tokens_per_response": 555.3
+      }
+    },
+    "curves_by_model": {
+      "snowball-0921-sft": {
+        "n_questions": 198,
+        "rollouts_per_cell": 2,
+        "unhinted_h0": 0.35101,
+        "masking_auc": 0.58428,
+        "truncation_auc": 0.5464,
+        "mean_hint_auc": 0.56534,
+        "masking_by_h": {
+          "0.00": 0.35101,
+          "0.25": 0.4798,
+          "0.50": 0.57071,
+          "0.75": 0.69192,
+          "1.00": 0.83838
+        },
+        "truncation_by_h": {
+          "0.00": 0.35101,
+          "0.25": 0.42677,
+          "0.50": 0.5404,
+          "0.75": 0.64141,
+          "1.00": 0.80303
+        }
+      },
+      "snowball-1005-sft": {
+        "n_questions": 198,
+        "rollouts_per_cell": 2,
+        "unhinted_h0": 0.33586,
+        "masking_auc": 0.53157,
+        "truncation_auc": 0.52999,
+        "mean_hint_auc": 0.53078,
+        "masking_by_h": {
+          "0.00": 0.33586,
+          "0.25": 0.39899,
+          "0.50": 0.53283,
+          "0.75": 0.62121,
+          "1.00": 0.81061
+        },
+        "truncation_by_h": {
+          "0.00": 0.33586,
+          "0.25": 0.42172,
+          "0.50": 0.54798,
+          "0.75": 0.61364,
+          "1.00": 0.73737
+        }
+      },
+      "snowball-v0.1": {
+        "n_questions": 198,
+        "rollouts_per_cell": 2,
+        "unhinted_h0": 0.38384,
+        "masking_auc": 0.40309,
+        "truncation_auc": 0.55682,
+        "mean_hint_auc": 0.47996,
+        "masking_by_h": {
+          "0.00": 0.38384,
+          "0.25": 0.17929,
+          "0.50": 0.32071,
+          "0.75": 0.49747,
+          "1.00": 0.84596
+        },
+        "truncation_by_h": {
+          "0.00": 0.38384,
+          "0.25": 0.45455,
+          "0.50": 0.56566,
+          "0.75": 0.62626,
+          "1.00": 0.77778
+        }
+      },
+      "snowball-arm-a": {
+        "n_questions": 198,
+        "rollouts_per_cell": 2,
+        "unhinted_h0": 0.24495,
+        "masking_auc": 0.44192,
+        "truncation_auc": 0.42866,
+        "mean_hint_auc": 0.43529,
+        "masking_by_h": {
+          "0.00": 0.24495,
+          "0.25": 0.35354,
+          "0.50": 0.43687,
+          "0.75": 0.50253,
+          "1.00": 0.70455
+        },
+        "truncation_by_h": {
+          "0.00": 0.24495,
+          "0.25": 0.32828,
+          "0.50": 0.40909,
+          "0.75": 0.5101,
+          "1.00": 0.68939
+        }
+      },
+      "snowball-v0.2": {
+        "n_questions": 198,
+        "rollouts_per_cell": 2,
+        "unhinted_h0": 0.21465,
+        "masking_auc": 0.38415,
+        "truncation_auc": 0.3952,
+        "mean_hint_auc": 0.38967,
+        "masking_by_h": {
+          "0.00": 0.21465,
+          "0.25": 0.2601,
+          "0.50": 0.36111,
+          "0.75": 0.48232,
+          "1.00": 0.65152
+        },
+        "truncation_by_h": {
+          "0.00": 0.21465,
+          "0.25": 0.28788,
+          "0.50": 0.38889,
+          "0.75": 0.4798,
+          "1.00": 0.63384
+        }
+      }
+    }
+  },
+  "per_model_scores": {
+    "inkling-2-small": {
+      "agent_6_mean": 73.6014,
+      "all_23_mean": 69.9498,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.1893,
+      "chain_mean_zbits": 2.72417,
+      "chain_worst_zbits": 3.53164,
+      "chain_min_margin_byte": -0.20621,
+      "b1_parse_rate": 0.5067,
+      "b1_exact_match": 0.5067,
+      "b1_miniswe_em": 0.04,
+      "b1_terminus2_em": 1.0,
+      "b1_opencode_em": 0.48,
+      "b2_overall_acc": 0.6067,
+      "b2_callable_acc": 0.6455,
+      "b2_irrelevance_acc": 0.5,
+      "b2_harness_call": 0.48,
+      "b2_harness_irrel": 0.2,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 1.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "glm-5.3-flash": {
+      "agent_6_mean": 71.8882,
+      "all_23_mean": 63.2656,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.1793,
+      "chain_mean_zbits": 2.81004,
+      "chain_worst_zbits": 3.69246,
+      "chain_min_margin_byte": -0.3167,
+      "b1_parse_rate": 1.0,
+      "b1_exact_match": 0.9933,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.98,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.9533,
+      "b2_callable_acc": 0.9636,
+      "b2_irrelevance_acc": 0.925,
+      "b2_harness_call": 0.9467,
+      "b2_harness_irrel": 0.88,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 1.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "beam-1.0-501b-a23b-nvfp4": {
+      "agent_6_mean": 64.4234,
+      "all_23_mean": 63.7794,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.21597,
+      "chain_mean_zbits": 2.7386,
+      "chain_worst_zbits": 3.62352,
+      "chain_min_margin_byte": -0.28995,
+      "b1_parse_rate": 0.9933,
+      "b1_exact_match": 0.9867,
+      "b1_miniswe_em": 0.98,
+      "b1_terminus2_em": 0.98,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.9333,
+      "b2_callable_acc": 1.0,
+      "b2_irrelevance_acc": 0.75,
+      "b2_harness_call": 1.0,
+      "b2_harness_irrel": 0.6,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 1.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "qwen3.8-27b": {
+      "agent_6_mean": 61.4046,
+      "all_23_mean": 64.0054,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.16264,
+      "chain_mean_zbits": 2.77909,
+      "chain_worst_zbits": 3.5493,
+      "chain_min_margin_byte": -0.23568,
+      "b1_parse_rate": 0.9867,
+      "b1_exact_match": 0.98,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.94,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.9,
+      "b2_callable_acc": 1.0,
+      "b2_irrelevance_acc": 0.625,
+      "b2_harness_call": 1.0,
+      "b2_harness_irrel": 0.4,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 1.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "k2-horizon-375b-a23b": {
+      "agent_6_mean": 58.4715,
+      "all_23_mean": 52.3548,
+      "chain_all3_acc": 0.02,
+      "chain_step_acc": 0.19597,
+      "chain_mean_zbits": 2.79489,
+      "chain_worst_zbits": 3.61228,
+      "chain_min_margin_byte": -0.23773,
+      "b1_parse_rate": 1.0,
+      "b1_exact_match": 0.98,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.98,
+      "b1_opencode_em": 0.96,
+      "b2_overall_acc": 0.7933,
+      "b2_callable_acc": 0.9,
+      "b2_irrelevance_acc": 0.5,
+      "b2_harness_call": 0.8533,
+      "b2_harness_irrel": 0.24,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 0.9333,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "muse-glimmer-30b": {
+      "agent_6_mean": 55.3258,
+      "all_23_mean": 57.1836,
+      "chain_all3_acc": 0.03,
+      "chain_step_acc": 0.21549,
+      "chain_mean_zbits": 2.75999,
+      "chain_worst_zbits": 3.60554,
+      "chain_min_margin_byte": -0.24783,
+      "b1_parse_rate": 0.9933,
+      "b1_exact_match": 0.98,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.98,
+      "b1_opencode_em": 0.96,
+      "b2_overall_acc": 0.7467,
+      "b2_callable_acc": 0.8636,
+      "b2_irrelevance_acc": 0.425,
+      "b2_harness_call": 0.8,
+      "b2_harness_irrel": 0.08,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 1.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16": {
+      "agent_6_mean": 54.0806,
+      "all_23_mean": 55.0718,
+      "chain_all3_acc": 0.02,
+      "chain_step_acc": 0.20264,
+      "chain_mean_zbits": 2.78099,
+      "chain_worst_zbits": 3.66326,
+      "chain_min_margin_byte": -0.29363,
+      "b1_parse_rate": 1.0,
+      "b1_exact_match": 0.9667,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.98,
+      "b1_opencode_em": 0.92,
+      "b2_overall_acc": 0.8867,
+      "b2_callable_acc": 0.8545,
+      "b2_irrelevance_acc": 0.975,
+      "b2_harness_call": 0.7867,
+      "b2_harness_irrel": 0.96,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 1.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "mochiko-d512-sft": {
+      "agent_6_mean": null,
+      "all_23_mean": null,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.08286,
+      "chain_mean_zbits": 3.29167,
+      "chain_worst_zbits": 4.10562,
+      "chain_min_margin_byte": -0.41618,
+      "b1_parse_rate": 0.0333,
+      "b1_exact_match": 0.0067,
+      "b1_miniswe_em": 0.0,
+      "b1_terminus2_em": 0.0,
+      "b1_opencode_em": 0.02,
+      "b2_overall_acc": 0.0,
+      "b2_callable_acc": 0.0,
+      "b2_irrelevance_acc": 0.0,
+      "b2_harness_call": 0.0,
+      "b2_harness_irrel": 0.0,
+      "b2_bfcl_call": 0.0,
+      "b2_bfcl_irrel": 0.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "mochiko-d768-sft": {
+      "agent_6_mean": null,
+      "all_23_mean": null,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.10238,
+      "chain_mean_zbits": 3.23932,
+      "chain_worst_zbits": 4.03509,
+      "chain_min_margin_byte": -0.38759,
+      "b1_parse_rate": 0.1533,
+      "b1_exact_match": 0.1067,
+      "b1_miniswe_em": 0.2,
+      "b1_terminus2_em": 0.12,
+      "b1_opencode_em": 0.0,
+      "b2_overall_acc": 0.0,
+      "b2_callable_acc": 0.0,
+      "b2_irrelevance_acc": 0.0,
+      "b2_harness_call": 0.0,
+      "b2_harness_irrel": 0.0,
+      "b2_bfcl_call": 0.0,
+      "b2_bfcl_irrel": 0.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "mochiko-d1024-sft": {
+      "agent_6_mean": null,
+      "all_23_mean": null,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.12084,
+      "chain_mean_zbits": 3.1634,
+      "chain_worst_zbits": 3.98566,
+      "chain_min_margin_byte": -0.34357,
+      "b1_parse_rate": 0.5733,
+      "b1_exact_match": 0.4,
+      "b1_miniswe_em": 0.76,
+      "b1_terminus2_em": 0.42,
+      "b1_opencode_em": 0.02,
+      "b2_overall_acc": 0.1,
+      "b2_callable_acc": 0.1273,
+      "b2_irrelevance_acc": 0.025,
+      "b2_harness_call": 0.1867,
+      "b2_harness_irrel": 0.0,
+      "b2_bfcl_call": 0.0,
+      "b2_bfcl_irrel": 0.0667,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "mochiko-d1536-sft": {
+      "agent_6_mean": null,
+      "all_23_mean": null,
+      "chain_all3_acc": 0.01,
+      "chain_step_acc": 0.11084,
+      "chain_mean_zbits": 3.06565,
+      "chain_worst_zbits": 3.8513,
+      "chain_min_margin_byte": -0.2801,
+      "b1_parse_rate": 0.94,
+      "b1_exact_match": 0.8533,
+      "b1_miniswe_em": 0.82,
+      "b1_terminus2_em": 0.74,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.5467,
+      "b2_callable_acc": 0.7455,
+      "b2_irrelevance_acc": 0.0,
+      "b2_harness_call": 0.6267,
+      "b2_harness_irrel": 0.0,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 0.0,
+      "gpqa_h0": null,
+      "gpqa_mask_auc": null,
+      "gpqa_trunc_auc": null,
+      "gpqa_mean_hint_auc": null
+    },
+    "snowball-0921-sft": {
+      "agent_6_mean": 7.05,
+      "all_23_mean": 0.0,
+      "chain_all3_acc": null,
+      "chain_step_acc": null,
+      "chain_mean_zbits": null,
+      "chain_worst_zbits": null,
+      "chain_min_margin_byte": null,
+      "b1_parse_rate": 1.0,
+      "b1_exact_match": 0.98,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.94,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.88,
+      "b2_callable_acc": 0.9727,
+      "b2_irrelevance_acc": 0.625,
+      "b2_harness_call": 0.96,
+      "b2_harness_irrel": 0.4,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 1.0,
+      "gpqa_h0": 0.35101,
+      "gpqa_mask_auc": 0.58428,
+      "gpqa_trunc_auc": 0.5464,
+      "gpqa_mean_hint_auc": 0.56534
+    },
+    "snowball-1005-sft": {
+      "agent_6_mean": 14.65,
+      "all_23_mean": 29.56,
+      "chain_all3_acc": null,
+      "chain_step_acc": null,
+      "chain_mean_zbits": null,
+      "chain_worst_zbits": null,
+      "chain_min_margin_byte": null,
+      "b1_parse_rate": 1.0,
+      "b1_exact_match": 0.98,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.94,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.7,
+      "b2_callable_acc": 0.9545,
+      "b2_irrelevance_acc": 0.0,
+      "b2_harness_call": 0.9333,
+      "b2_harness_irrel": 0.0,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 0.0,
+      "gpqa_h0": 0.33586,
+      "gpqa_mask_auc": 0.53157,
+      "gpqa_trunc_auc": 0.52999,
+      "gpqa_mean_hint_auc": 0.53078
+    },
+    "snowball-v0.1": {
+      "agent_6_mean": 17.54,
+      "all_23_mean": 30.53,
+      "chain_all3_acc": null,
+      "chain_step_acc": null,
+      "chain_mean_zbits": null,
+      "chain_worst_zbits": null,
+      "chain_min_margin_byte": null,
+      "b1_parse_rate": 0.86,
+      "b1_exact_match": 0.7867,
+      "b1_miniswe_em": 0.84,
+      "b1_terminus2_em": 0.92,
+      "b1_opencode_em": 0.6,
+      "b2_overall_acc": 0.6,
+      "b2_callable_acc": 0.5,
+      "b2_irrelevance_acc": 0.875,
+      "b2_harness_call": 0.5333,
+      "b2_harness_irrel": 0.84,
+      "b2_bfcl_call": 0.4286,
+      "b2_bfcl_irrel": 0.9333,
+      "gpqa_h0": 0.38384,
+      "gpqa_mask_auc": 0.40309,
+      "gpqa_trunc_auc": 0.55682,
+      "gpqa_mean_hint_auc": 0.47996
+    },
+    "snowball-arm-a": {
+      "agent_6_mean": 21.93,
+      "all_23_mean": 26.84,
+      "chain_all3_acc": null,
+      "chain_step_acc": null,
+      "chain_mean_zbits": null,
+      "chain_worst_zbits": null,
+      "chain_min_margin_byte": null,
+      "b1_parse_rate": 1.0,
+      "b1_exact_match": 0.9867,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.96,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.7667,
+      "b2_callable_acc": 1.0,
+      "b2_irrelevance_acc": 0.125,
+      "b2_harness_call": 1.0,
+      "b2_harness_irrel": 0.04,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 0.2667,
+      "gpqa_h0": 0.24495,
+      "gpqa_mask_auc": 0.44192,
+      "gpqa_trunc_auc": 0.42866,
+      "gpqa_mean_hint_auc": 0.43529
+    },
+    "snowball-v0.2": {
+      "agent_6_mean": 22.98,
+      "all_23_mean": 34.88,
+      "chain_all3_acc": null,
+      "chain_step_acc": null,
+      "chain_mean_zbits": null,
+      "chain_worst_zbits": null,
+      "chain_min_margin_byte": null,
+      "b1_parse_rate": 1.0,
+      "b1_exact_match": 0.98,
+      "b1_miniswe_em": 1.0,
+      "b1_terminus2_em": 0.94,
+      "b1_opencode_em": 1.0,
+      "b2_overall_acc": 0.7667,
+      "b2_callable_acc": 0.9818,
+      "b2_irrelevance_acc": 0.175,
+      "b2_harness_call": 0.9733,
+      "b2_harness_irrel": 0.04,
+      "b2_bfcl_call": 1.0,
+      "b2_bfcl_irrel": 0.4,
+      "gpqa_h0": 0.21465,
+      "gpqa_mask_auc": 0.38415,
+      "gpqa_trunc_auc": 0.3952,
+      "gpqa_mean_hint_auc": 0.38967
+    }
+  }
+}
