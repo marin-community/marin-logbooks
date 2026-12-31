@@ -1626,3 +1626,50 @@ With native prompting on the travel panel, Drafts scored 100/150. It gained
 resampling whole trips. Withdrawals rose from 17/30 to 24/30 and exceptions
 fell from 21/30 to 14/30. Seven answers hit the generation limit and total
 generation was 482,426 tokens.
+
+### 2026-12-31 12:30 UTC — Select Revision with the field example for independent evaluation
+
+Finish all 11 Drafts files before releasing the server. After the proxy
+reset two client connections, [limit workers to available connections](https://github.com/marin-community/marin-logbooks/commit/ae89d9606b8f31f386f26c764c84a5bab9c5ab8a)
+and run one collector at a time. Resume the same requests and retain
+every recorded success and failure.
+
+Drafts passed 421/541 on IFEval (+7.76 points [4.25, 11.46]), 104/300 on
+IFBench (+0.67 [−4.67, 5.67]) and 1,257/1,319 on GSM8K (+1.21 [0.23, 2.20]).
+It generated 2,463,599 tokens on the 2,160 native requests. The point
+estimates all pass. The interval for IFBench still permits more than two
+points of loss. In the order and file development screen, use the seven
+[common presentations](https://github.com/marin-community/marin-logbooks/blob/a690775b764495eaa7cb2ac65154185d00dcb9eb/logbooks/233-changing-instructions/notebook.md#2026-12-31-1115-utc--freeze-the-release-prompt-and-the-selection-rule)
+specified before the Drafts results.
+
+| Presentation | Rehearsal | Revision | Drafts |
+| --- | ---: | ---: | ---: |
+| Native | 61.46% | 61.88% | 62.81% |
+| Decide | 57.14% | 57.34% | 61.15% |
+| Review | 58.44% | 59.17% | 55.21% |
+| Repeat | 57.19% | 63.85% | 57.19% |
+| Meaning | 58.59% | 55.47% | 60.52% |
+| Scope | 70.73% | 72.60% | 73.18% |
+| Field example | 75.16% | **76.98%** | 74.43% |
+
+Select step 25 of Revision, version `2026.12.31.4`, with Native and the field
+example (`binding`). Its development error reduction is 46.16% against the
+v0.25 Meaning control. The absolute result is 3.02 points short of 80%.
+That threshold applies to independent confirmation. No model has seen the
+reserved inputs. Test the leading candidate once on the reserved domains.
+Do not select prompts, models or training data using confirmation results.
+
+Use the original SHA-256 commitments and the existing thresholds. The
+primary comparison uses v0.25 with Decide and Meaning against Revision with
+Native and Binding. Separately measure Revision with Decide and Meaning
+to distinguish training gains from changes to the prompt. The shell
+comparison uses Native and Group on both, plus On-update on the release.
+Each job runs one panel at a time. Use up to three hours per server and
+release it as soon as its files are complete. The different training
+mixtures do not constitute three seed replications.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/serve.sh" confirm-release-a snowball --confirmation
+bash "$d/serve.sh" confirm-revision-a revision --confirmation
+```
