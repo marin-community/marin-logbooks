@@ -130,7 +130,7 @@ def offline(cases: list[confirmation.Case], model: str, endpoint: str, path: Pat
 
 @click.command()
 @click.argument("key", type=click.Path(path_type=Path, exists=True))
-@click.option("--prompt", type=click.Choice(list(COMMITMENTS)), required=True)
+@click.option("--prompt", type=click.Choice([prompt.value for prompt in COMMITMENTS]), required=True)
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True, metavar="ENDPOINT FILE")
 @click.option(
     "--candidate",

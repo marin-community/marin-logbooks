@@ -110,7 +110,7 @@ def comparison(baseline: dict[tuple[str, int, bool], Attempt], candidate: dict[t
 
 @click.command()
 @click.argument("key", type=click.Path(path_type=Path, exists=True))
-@click.option("--prompt", type=click.Choice(list(screen.CUES)), required=True)
+@click.option("--prompt", type=click.Choice([prompt.value for prompt in screen.CUES]), required=True)
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True)
 @click.option(
     "--candidate",

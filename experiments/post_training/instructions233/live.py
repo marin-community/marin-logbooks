@@ -241,7 +241,7 @@ async def run_panel(model: str, endpoint: str, path: Path, cases: list[Assignmen
 @click.argument("endpoint")
 @click.argument("output", type=click.Path(path_type=Path))
 @click.option("--size", type=click.IntRange(1, 32), default=8)
-@click.option("--prompt", type=click.Choice(list(screen.CUES)), default="native")
+@click.option("--prompt", type=click.Choice([prompt.value for prompt in screen.CUES]), default="native")
 def main(model: str, endpoint: str, output: Path, size: int, prompt: str) -> None:
     """Run the two-turn file development screen."""
     asyncio.run(run(collect.MODELS[model], endpoint, output, size, screen.Prompt(prompt)))

@@ -5,6 +5,7 @@ import asyncio
 import json
 from pathlib import Path
 
+import click
 import pytest
 
 from experiments.post_training.instructions233 import live, screen
@@ -53,3 +54,11 @@ def test_two_stage_workspace_accepts_only_authorized_addition(tmp_path: Path):
     path.write_text(record + record)
     with pytest.raises(ValueError, match="duplicate episode"):
         live.unfinished_cases(cases, "replay", "test", screen.Prompt.NATIVE, path)
+
+
+def test_documented_prompt_names_select_only_deployable_modes():
+    for prompt in ("native", "review", "decide"):
+        with live.main.make_context("live", ["snowball", "endpoint", "panel.jsonl", "--prompt", prompt]) as ctx:
+            assert screen.Prompt(ctx.params["prompt"]) in screen.CUES
+    with pytest.raises(click.BadParameter):
+        live.main.make_context("live", ["snowball", "endpoint", "panel.jsonl", "--prompt", "oracle"])
