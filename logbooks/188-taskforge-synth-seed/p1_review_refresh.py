@@ -595,14 +595,7 @@ def difficulty_yield(rows: list[dict], qualified: set[str], key: dict, *, includ
     return results
 
 
-def render(args, difficulty_replay: StoragePath | None = None):
-    rows = []
-    packet_documents = PacketDocuments()
-    facts_publishers = Counter()
-    key = {}
-    dispositions = Counter()
-    holdout_exclusions = Counter()
-    review_exclusions = Counter()
+def review_withdrawals(args) -> tuple[set[str], set[str]]:
     withheld_digests, withheld_proposals = (
         exact_review_dispositions(args.p1, args.review_dispositions) if args.version >= 5 else (set(), set())
     )
@@ -614,10 +607,11 @@ def render(args, difficulty_replay: StoragePath | None = None):
         prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_four_dispositions, 6)
         withheld_digests.update(prior_digests)
         withheld_proposals.update(prior_proposals)
-    used_workpieces = set()
-    qualified_workpieces = set()
-    full_evidence = args.version >= 4
-    file_limit = None if full_evidence else FILE_LIMIT
+    return withheld_digests, withheld_proposals
+
+
+def review_selections(args, difficulty_replay: StoragePath | None):
+    expected_families = set()
     if args.version >= 7:
         selected, expected_families = prior_packet_selections(args.p1, args.version - 1, args.replacement_families)
         replacements = list(additional_cohorts(args.additional, args.family_cohorts, round_two=True))
@@ -631,6 +625,46 @@ def render(args, difficulty_replay: StoragePath | None = None):
         )
     if difficulty_replay is not None:
         selected = list(difficulty_replay_selections(selected, difficulty_replay))
+    return selected, expected_families
+
+
+def prepare_review_audit(args, output: StoragePath) -> None:
+    """Select the exact holdout-screened submissions for fresh verifier evidence."""
+    selected, expected_families = review_selections(args, args.difficulty_replay)
+    digests, proposals = review_withdrawals(args)
+    result = []
+    for prefix, entries, _, _ in selected:
+        _, _, verdicts, _, _ = checked_cohort(prefix)
+        result.extend(
+            entry
+            for entry in entries
+            if entry["final_digest"] not in digests
+            and entry["proposal"] not in proposals
+            and verdicts[entry["workpiece"]]["verdict"] == "INDEPENDENT"
+        )
+    if len({entry["workpiece"] for entry in result}) != len(result):
+        raise ValueError("The audit index contains duplicate workpieces")
+    counts = Counter(entry["family"] for entry in result)
+    if counts.keys() != expected_families:
+        raise ValueError("The audit index does not cover the preceding packet's families")
+    write(output, result)
+    print("P1_REFRESH_AUDIT_PLAN", dict(counts), flush=True)
+
+
+def render(args, difficulty_replay: StoragePath | None = None):
+    rows = []
+    packet_documents = PacketDocuments()
+    facts_publishers = Counter()
+    key = {}
+    dispositions = Counter()
+    holdout_exclusions = Counter()
+    review_exclusions = Counter()
+    withheld_digests, withheld_proposals = review_withdrawals(args)
+    used_workpieces = set()
+    qualified_workpieces = set()
+    full_evidence = args.version >= 4
+    file_limit = None if full_evidence else FILE_LIMIT
+    selected, expected_families = review_selections(args, difficulty_replay)
     for prefix, entries, cohort, count in selected:
         if len(entries) != count:
             raise ValueError(f"Unexpected selected count for {cohort}")
@@ -951,7 +985,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("build", "verify"))
+    parser.add_argument("action", choices=("prepare-audit", "build", "verify"))
     parser.add_argument("p1", type=StoragePath)
     parser.add_argument("pins", type=StoragePath)
     parser.add_argument("version", type=int)
@@ -959,6 +993,7 @@ def main():
     parser.add_argument("--replace-family", action="append", default=[])
     parser.add_argument("--judge-receipts", type=StoragePath)
     parser.add_argument("--reference-receipts", type=StoragePath)
+    parser.add_argument("--audit-index", type=StoragePath)
     parser.add_argument("--workspace-receipts", type=StoragePath)
     parser.add_argument("--review-dispositions", type=StoragePath)
     parser.add_argument("--round-three-dispositions", type=StoragePath)
@@ -984,6 +1019,11 @@ def main():
     args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}
     if len(args.family_cohorts) != len(args.family_cohort):
         parser.error("An authoritative cohort may be selected once per family")
+    if args.action == "prepare-audit":
+        if args.version < 7 or args.audit_index is None:
+            parser.error("Preparing a V7 or later exact audit requires --audit-index")
+        prepare_review_audit(args, args.audit_index)
+        return
     target = args.p1 / "human-audit"
     bundle = target / f"review-bundle-v{args.version}.json"
     index = target / f"review-unblinding-key-v{args.version}.json"
