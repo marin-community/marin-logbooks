@@ -19,6 +19,7 @@ from marin.rl.skyrl import (
     SkyRLRolePlan,
 )
 from marin.training.training import LevanterCheckpoint
+from rigging.filesystem.cluster_config import marin_temp_bucket
 from skyrlrecipe import ContextBudget, RecipePatch, sections
 from skyrlrecipe.declared import EvaluationProfile
 from skyrlrecipe.sampling import EvalSamplingParams
@@ -537,7 +538,47 @@ _TRAIN_MEDIUM_WORKFLOWS = replace(
     budget="40 H100s for 4 updates and export, runtime unmeasured",
 )
 
+# The short desk pilot starts from the released policy used in the paired baseline.
+_DESK_REVISION = "2f41ab13f4180c9c96819c95b4fb222aa2d84e31"
+_TRAIN_DESK = replace(
+    _TRAIN_MEDIUM_WORKFLOWS.with_updates(8),
+    name="train-desk",
+    model=ArtifactHfModel(
+        ArtifactStep.adopt(
+            f"models/snowball-desk-{_DESK_REVISION}",
+            "2026.12.31",
+            marin_temp_bucket(14, f"desk-206/snowball-v025-{_DESK_REVISION}", source_prefix=MODEL_URI),
+            kind=LevanterCheckpoint,
+            read_only=True,
+        ),
+        "open-athena/Marin-Snowball-67B-A2B-v0.25",
+        _DESK_REVISION,
+        relative_path="",
+    ),
+    default_draft=None,
+    recipe=replace(
+        _TRAIN_MEDIUM_WORKFLOWS.recipe,
+        layout=replace(
+            _TRAIN_MEDIUM_WORKFLOWS.recipe.layout,
+            workload=Training(replace(_P40_PLAN, train_batch_size=32, policy_mini_batch_size=32)),
+            priority=_INTERACTIVE_PRIORITY,
+        ),
+        config=_TRAIN_MEDIUM_WORKFLOWS.recipe.config.merge(
+            RecipePatch(
+                generator=sections.Generator(
+                    chat_template_kwargs={"enable_thinking": True},
+                    sampling_params=sections.SamplingParams(temperature=0.7, stop_token_ids=(128001, 128008, 128009)),
+                    trajectory_reward_shaping=sections.TrajectoryRewardShaping(enabled=False),
+                ),
+            )
+        ),
+    ),
+    checkpoint_every=4,
+    budget="40 interactive H100s, eight updates and final export, estimated 30 to 60 H100-hours",
+)
+
 _PRESETS = (
+    _TRAIN_DESK,
     _snowball(
         held_out_tasks=_DEFAULT_EVAL_LITE,
         name="speed-short",

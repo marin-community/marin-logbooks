@@ -592,3 +592,18 @@ uv run --no-sync python -m experiments.post_training.office.desk_replay \
 | --- | --- |
 | Atomic TaskSpecs | `f5633f9ef652fd506ad3050af0584c277908d08edbdaa13ebebdab728ccdbcdc` |
 | Validation ZIP | `a00706fc1cab014166f5a601b7e22d6a6b50ad3b9b4479515f98e6bb2e0c2aa3` |
+
+### Release Snowball desk RL design
+
+2026-12-31 UTC. Test whether eight RLOO updates improve end-to-end completion under the [atomic contract](#atomic-desk-validation) from release Snowball v0.25 at `2f41ab13f4180c9c96819c95b4fb222aa2d84e31`. Hold out both examples of each of ten operation families by [sorting salted hashes of the operation names](desk_split.py). Fit on the remaining 40 tasks from 20 families. Each split shares the desk APIs and ticket patterns. This is a within-suite test with previously inspected outcomes. It cannot measure transfer to unseen APIs.
+
+Use [the runner](../../experiments/post_training/snowball_rl.py) with one interactive 40-H100 allocation (32 policy and 8 rollout), 32 prompts × four samples per update, temperature 0.7, thinking enabled and binary terminal reward without shaping. Use 24,576 tokens per request, up to 8,192 new tokens and 16 turns for training. No draft. Keep the latest export. Estimated 30–60 H100-hours before evaluation. The CPU job `desk-206-v025-stage` stages the pinned public release with the Levanter model cache in a temporary regional prefix. Keep private selections and outputs off the public branch. Training selection `desk-atomic-206@2026.12.31.2112855` has content SHA-256 `45fef8ea28ca013deea18dbd7122a27c0b0e5babb057b4b80a2ce87ae023ceb2`. It excludes the original development panel and EvalLite.
+
+Use the [frozen release evaluation](../../experiments/post_training/office/desk_eval.py) with the same greedy settings before and after training. The original policy passed 4/40 training desks and 2/20 held-out desks. Count gains and losses separately on each split. Treat improvement on training tasks alone as fitting this panel. Native logs stay private. Track compute here since the runner's numeric issue option targets a different repository.
+
+```bash
+PYTHONPATH=. uv run python logbooks/206-festival/desk_split.py outputs/office outputs/office/desk-rl
+uv run python -m experiments.post_training.snowball_rl --preset train-desk --tasks desk-atomic-206 --priority interactive --version 2026.12.31 --tracking-category rl --description 'Marin Logbooks 206 desk RL from Snowball v0.25 on 20 training operation families' --plan
+```
+
+Replace `--plan` with `--run --wait` after checking the pinned artifacts.
