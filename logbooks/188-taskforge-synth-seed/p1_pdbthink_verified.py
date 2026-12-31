@@ -258,9 +258,17 @@ def stage(qualified: StoragePath, output: StoragePath, screens: list, count: int
     print("P1_PDBTHINK_VERIFIED_PLAN", len(inputs), dict(categories), flush=True)
 
 
-def validate(root: StoragePath, output: StoragePath, wave: str, resume_held: bool) -> None:
+def validate(
+    root: StoragePath,
+    output: StoragePath,
+    wave: str,
+    resume_held: bool,
+    shared_teacher_routes: tuple[str, str] | None = None,
+) -> None:
     inputs = read(output / "input-plan.json")
-    accepted, outcomes = validate_prebuilt_inputs(root, output, wave, FAMILY, inputs, resume_held=resume_held)
+    accepted, outcomes = validate_prebuilt_inputs(
+        root, output, wave, FAMILY, inputs, resume_held=resume_held, shared_teacher_routes=shared_teacher_routes
+    )
     entries = []
     for entry, task in accepted:
         evidence = StoragePath(entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json")
@@ -280,6 +288,7 @@ def main() -> None:
     parser.add_argument("--root", type=StoragePath)
     parser.add_argument("--wave")
     parser.add_argument("--resume-held", action="store_true")
+    parser.add_argument("--shared-teacher-routes", nargs=2, metavar=("DEEPSEEK", "MISTRAL"))
     args = parser.parse_args()
     if args.operation == "stage":
         if args.qualified is None or not args.reuse_screen:
@@ -288,7 +297,11 @@ def main() -> None:
     else:
         if args.root is None or args.wave is None:
             parser.error("Validation requires a root and wave")
-        validate(args.root, args.output, args.wave, args.resume_held)
+        routes = args.shared_teacher_routes
+        if routes and any(not route.startswith("/serve/teacher-") for route in routes):
+            parser.error("Shared teachers must be registered Iris serving aliases")
+        route_pair = (routes[0], routes[1]) if routes else None
+        validate(args.root, args.output, args.wave, args.resume_held, route_pair)
 
 
 if __name__ == "__main__":

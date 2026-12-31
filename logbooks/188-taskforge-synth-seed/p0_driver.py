@@ -209,6 +209,7 @@ async def drive(
     target_existing=False,
     max_modify_rounds: int | None = None,
     hosted_teachers: bool = False,
+    shared_teacher_routes: tuple[str, str] | None = None,
 ):
     if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
         raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
@@ -228,6 +229,12 @@ async def drive(
     async def cohort(index, key, proposals):
         family, role, image = key
         policy = json.loads((HERE / "overlays" / f"{role}-author.json").read_text())
+        if shared_teacher_routes is not None:
+            deepseek, mistral = shared_teacher_routes
+            author, counterpart = (deepseek, mistral) if role == "deepseek" else (mistral, deepseek)
+            policy.update(
+                {"author.relay_job": author, "solver.relay_job": counterpart, "adversary.relay_job": counterpart}
+            )
         policy.update(
             {
                 "proposals.environments": ["container"] if image else ["reasoning"],
@@ -394,6 +401,11 @@ async def drive(
                 "backoff_events": recoveries,
                 "exit_code": status,
             }
+            if shared_teacher_routes is not None:
+                receipt["teacher_routes"] = {
+                    "author": policy["author.relay_job"],
+                    "counterpart": policy["solver.relay_job"],
+                }
             if previous:
                 receipt["started"] = min(started, previous["started"])
                 receipt["backoff_events"] += previous["backoff_events"]

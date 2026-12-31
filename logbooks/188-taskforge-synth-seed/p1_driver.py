@@ -45,6 +45,7 @@ def validate_prebuilt_inputs(
     chat_concurrency: int = 12,
     resume_held: bool = False,
     hosted_teachers: bool = False,
+    shared_teacher_routes: tuple[str, str] | None = None,
 ) -> tuple[list[tuple[dict, TaskSpec]], Counter[str]]:
     """Run normal P1 validation and retain the original proposal for each built task."""
     by_input = {entry["input"]: entry for entry in inputs}
@@ -77,6 +78,7 @@ def validate_prebuilt_inputs(
                 preserve_driver_index=resume_held,
                 max_modify_rounds=0,
                 hosted_teachers=hosted_teachers,
+                shared_teacher_routes=shared_teacher_routes,
             )
         )
     entries, outcomes = [], Counter()
