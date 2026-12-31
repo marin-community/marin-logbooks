@@ -2636,3 +2636,42 @@ from [this revision](https://github.com/marin-community/marin-logbooks/commit/c9
 Each run replaced a completed group of workers. Hold the training
 reward fixed so the only experimental change is the filename.
 A separate experiment should reward completing the job after editing.
+
+### 2026-12-31 16:54 UTC — Separate finding the destination from choosing a valid edit
+
+Before training, Consistent and Conflict both scored zero of 48 pairs
+under each destination condition. These are repeated samples of v0.25
+on the same problems. Matching the filename raised exact files from
+3 to 40 and from 7 to 36 out of 96 respectively. The corresponding
+counts with a normal stop rose from 1 to 32 and from 4 to 30.
+Among the 48 matching-path requests that should leave one proposal
+unapplied, each run passed only one. They produced exactly the opposite
+answer in 36 and 33 cases. Matching a destination makes execution easier
+without fixing the underlying decision.
+
+[The next reward test](https://github.com/marin-community/marin-logbooks/commit/8acac46e8b80fff6028c93d27db1128a2705539c)
+changes the file verifier on the research branch. In Prompted and
+Finished the file tasks from Conflict now ask for a brief confirmation
+after saving. Prompted retains the file-only reward. Finished requires
+a normal stop as well. The reward does not judge the wording of the
+confirmation. Both models receive the same requests, destinations,
+order and grader targets. Evaluation retains the existing prompts and
+separate checks of archived files and termination.
+
+Checked both serialized training sets. Only 2,048 file tasks differ in
+the required stop reason. The 2,048 text records and 448 validation
+records match exactly. All 57 experiment tests passed. Of 285 additional
+grading, schema and runtime tests, 283 passed locally. Bubblewrap could
+not set up loopback on this host. Both affected tests passed with four
+stop-reason cases on an interactive CPU worker using Iris USERNS.
+
+Run a two-update Finished smoke at version 25 using the same layout.
+Require complete verifier coverage, finite gradients, both evaluations
+and successful worker and coordinator receipts. Check archived attempts
+for positive training rewards without a stop, and replay the strict
+check on correct files that exhausted the turn limit. If these checks
+pass, compare versions 26 (Prompted) and 27 (Finished) at update 75.
+Use the same primary comparison of exact, normally finished pairs with
+conflicting destinations, and retain the matching and text panels.
+Previews set four turns at both levels and disable checkpoint saves.
+Keep the combined request at or below 80 interactive H100s.
