@@ -1918,3 +1918,17 @@ uv run --no-sync python -m "$module" --version 2026.12.31.1 --tracking-gh-issue 
 ```
 
 The local argument parser rejected a bare issue number before submission. The command above uses the validated full issue URL. The graph and experiment version are unchanged.
+
+### 2026-12-31 Synchronous stopping pilot
+
+The first SkyRL worker group stopped during prompt loading, before any policy update. Its asynchronous buffer allowed two stale steps and opened three batches of 128 prompts. With one spare, the loader needed 385 distinct prompts. The training split contains 368. This attempt provides no evidence about looping or accuracy.
+
+Set maximum staleness to zero so each update draws from the current policy. The native dispatch calculation now requires 129 prompts. The study also checks that both updates fit within 256 distinct training slots without needing to reuse prompts. Keep the same Boxperiod weights, split, seed, rewards, optimizer, sampling settings and monitoring protocol. The new version stages separate artifacts. Local checks accepted all 512 reference answers, found no practice template overlap and measured a maximum prompt length of 840 tokens. All 28 targeted tests passed, including a regression for the three-batch failure.
+
+After the previous coordinator exits, use the same interactive allocation and two-hour worker cap. The new attempt has an estimated cost of 20–40 H100-hours and an upper bound of 80 H100-hours.
+
+```bash
+module=experiments.post_training.capabilities172.release_rl
+uv run --no-sync python -m "$module" --version 2026.12.31.2
+uv run --no-sync python -m "$module" --version 2026.12.31.2 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

@@ -133,7 +133,20 @@ def stopping_recipe(preset: Preset) -> SkyRLRecipe:
         overlong=sections.Overlong(penalty_scale=0.0),
         successful_length=sections.SuccessfulLength(penalty_per_token=0.0),
     )
-    return base.merge(RecipePatch(generator=sections.Generator(trajectory_reward_shaping=shaping)))
+    return base.merge(
+        RecipePatch(
+            trainer=sections.Trainer(rollout_buffer=sections.RolloutBuffer(max_staleness_steps=0)),
+            generator=sections.Generator(trajectory_reward_shaping=shaping),
+        )
+    )
+
+
+def check_prompt_pool(batch_size: int, buffer: sections.RolloutBuffer, available: int) -> None:
+    """Require a full pass without reuse and the spare prompt SkyRL needs beyond open batches."""
+    window = buffer.dispatch_batches or buffer.max_staleness_steps + 1
+    required = max(UPDATES * batch_size, window * batch_size + 1)
+    if available < required:
+        raise ValueError(f"Stopping smoke needs {required} distinct training prompts, found {available}")
 
 
 def experiment(version: str) -> ArtifactStep:
@@ -148,13 +161,17 @@ def experiment(version: str) -> ArtifactStep:
     if not isinstance(workload, Training) or layout.priority != "interactive":
         raise ValueError("Requires interactive training")
     plan = workload.plan
-    if plan.train_batch_size * UPDATES > release_practice.TRAIN_COUNTS["algebra"] - materialize.SMOKE_ROWS:
-        raise ValueError("Too few training tasks for a single pass")
+    recipe = stopping_recipe(preset)
+    check_prompt_pool(
+        plan.train_batch_size,
+        recipe.trainer.rollout_buffer,
+        release_practice.TRAIN_COUNTS["algebra"] - materialize.SMOKE_ROWS,
+    )
     spec = SkyRLSpec(
         name=ARM,
         version=version,
         model=preset.model,
-        config_yaml=yaml.safe_dump(stopping_recipe(preset).to_skyrl(), sort_keys=False),
+        config_yaml=yaml.safe_dump(recipe.to_skyrl(), sort_keys=False),
         train_data=workload.training_data(data),
         validation_data=(ArtifactDataSource(data, relative_path="validation.parquet"),),
         evaluation_data=(),
