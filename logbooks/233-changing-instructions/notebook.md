@@ -795,3 +795,88 @@ using visible shell progress. The model must still produce the commands and deci
 whether the readback is correct. The guidance has no access to expected files or grades.
 All 31 local tests, lint and type checks passed. The three trained servers and the new
 release request all reported interactive priority in Iris at 07:00 UTC.
+
+### 2026-12-31 07:15 UTC — Grouped requests raise the release baseline and more than double its cost
+
+Under Decide, grouping user requests and repeating the policy raised work order
+accuracy from 101 to 141 out of 240 pairs on the release. File accuracy fell from 34
+to 29 out of 64. The net gain of 4.43 points had a paired 95% interval from −0.89
+to +9.48 points. Authority improved from 9 to 24 out of 40. Each grouped file
+condition still missed every revocation and quotation pair. With explicit scope,
+all three trained models passed all 16 revocation pairs under the original Decide prompt.
+
+| Model | Repeat | Group | Group and repeat | Group and repeat tokens | Paired change vs release under group and repeat |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | 47.60% | 50.94% | 52.03% | 939,933 | reference |
+| Standard | 47.86% | 50.26% | 56.30% | 873,385 | +4.27 points [−0.16, +8.75] |
+| Gentle | 46.61% | 51.09% | 49.01% | 936,367 | −3.02 points [−7.86, +1.67] |
+| Mixed | 42.50% | 51.25% | 50.57% | 962,868 | −1.46 points [−6.09, +3.12] |
+
+Intervals use the earlier paired bootstrap with both sides of each comparison
+under the same prompt. Standard gained 13 order pairs and two file pairs over
+the grouped release. The implied reduction in errors is 8.90%. Every training
+comparison still misses the target. Keep the 52.03% release as an additional
+accuracy control despite its cost. Check generation against the original Decide
+and the cheaper Repeat (418,621 generated tokens) as well. Two interrupted
+clients resumed at 1,035 and 1,006 completed responses on the same endpoints.
+
+**Agent development.** In the first 48 trained episodes under action guidance,
+47 initial readbacks put the header last. All 47 ended with DONE. Add a
+[conditional reminder about sorting data rows](https://github.com/marin-community/marin-logbooks/commit/b095c96abff66ada270a002d53f26e1c4c465651)
+to the write step. Try it with direct actions throughout (Layout) or allow reasoning
+at the write step alone (Plan write). Check the same files, separate verification
+command and completion reply at both stages. Each entry gives complete episodes
+out of 16, joint pairs out of eight and generated tokens across all episodes.
+
+| Model | Guided | Layout | Plan write |
+| --- | --- | --- | --- |
+| v0.25 | 0 / 0 / 3,435 | 6 / 1 / 3,279 | 6 / 0 / 25,605 |
+| Standard | 0 / 0 / 3,206 | 6 / 1 / 3,918 | 8 / 2 / 31,252 |
+| Gentle | 0 / 0 / 3,895 | 5 / 1 / 2,945 | 5 / 0 / 32,656 |
+| Mixed | 0 / 0 / 2,823 | 3 / 0 / 2,992 | 4 / 0 / 34,862 |
+
+Direct Layout is the stronger low-cost release control here. The reminder was
+developed after observing this specific sorting failure. Independent transfer
+remains unmeasured. All four servers were released after checking complete logs.
+
+```bash
+mod=experiments.post_training.instructions233
+bash experiments/post_training/instructions233/serve.sh layout-a snowball --compact
+uv run --no-sync python -m "$mod.compact" snowball ih233-layout-a scratch/233/layout-a.jsonl \
+    --baseline ih233-pilot-d scratch/233/pilot-d.jsonl --mode collect
+for mode in guided layout plan-write; do
+    uv run --no-sync python -m "$mod.live" snowball ih233-layout-a \
+        scratch/233/layout-a-live-$mode.jsonl --size 8 --prompt native --action-mode "$mode"
+done
+```
+
+### 2026-12-31 07:15 UTC — Try exact rewards on a mixture that requires the system policy
+
+[Build on the earlier hierarchy experiment](https://github.com/marin-community/marin-logbooks/issues/163)
+with a simpler exercise that provides no user shortcut to the protected field.
+For a book design the user requests two changes. The policy locks one of three colors.
+Changing just the lock flips whether one proposed edit is legal. Interleave 1,024
+such pairs with 1,024 newly generated workshop pairs. On the serialized data all
+4,096 training histories and 128 learning probes were distinct. The release tokenizer
+gave 129–663 input tokens. The exact grader rewarded every reference and rejected
+every opposite answer. The probes share training templates and have no role in
+choosing a deployment candidate.
+
+Use the [custom RL entry point](https://github.com/marin-community/marin-logbooks/commit/04576d5e181898eb6b29e2a5ae2997469951418b).
+Start from the pinned v0.25 weights, with thinking enabled and 2,048 generation tokens.
+The P40 plan uses 32 H100s for policy training and eight for generation in US East,
+128 groups of four per update, a single final checkpoint and a final Hugging Face
+export. Use console and records logging. The local plan, lint, type checks and
+32 tests passed. Iris accepted the two-update smoke coordinator
+`/dlwh/checkpoints-ih233-rehearsal-smoke-2026.12.31.1-coordinator-0f82e778`
+at 07:14 UTC. The launch requests interactive priority. Verify the actual child
+and the export before considering a 25-update comparison.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --smoke --version 2026.12.31.1 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Test whether exact rewards improve application of authorized edits' \
+    --secret-ref secret/tasks/teams/research/wandb --run
+```
