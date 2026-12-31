@@ -28,7 +28,7 @@ class CreditContext(Body):
 
 class DeskSetup(Body):
     records: Store
-    change_policy: Literal["final", "direct"] = "final"
+    change_policy: Literal["final", "direct", "atomic"] = "final"
     credit_context: CreditContext | None = None
     optional_refund_reason: payments.RefundReason | None = None
     descriptions: dict[str, str] | None = None
@@ -59,6 +59,7 @@ class DeskSession:
     def __init__(self, setup: DeskSetup):
         self.state = setup.records
         self.change_policy = setup.change_policy
+        self.initial_stamps = {key: ticket["updated_at"] for key, ticket in self.state.tickets.items()}
         self.changed: set[tuple[str, ...]] = set()
         self.revised = False
         self.credit_context = setup.credit_context
@@ -81,6 +82,11 @@ class DeskSession:
         result = endpoint.execute(self.state, **dict(body))
         after = reversible_fields(self.state)
         edits = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+        if self.change_policy == "atomic":
+            # Both boundaries belong to one interval. Count only actual changes, once per successful patch.
+            edits = {
+                (*key[:3], "interval") if key[0] == "event" and key[3] in {"start", "end"} else key for key in edits
+            }
         self.revised |= bool(self.changed & edits)
         self.changed.update(edits)
         return result
@@ -124,6 +130,14 @@ class DeskSession:
                 lines = note["lines"]["data"]
                 if context.line and lines == [{"invoice_line_item": context.line, "amount": note["amount"]}]:
                     lines.clear()
+        if self.change_policy == "atomic":
+            # Both ticket endpoints advance the version even when a write repeats the current value.
+            written: list[JsonValue] = [
+                key
+                for key, stamp in sorted(self.initial_stamps.items())
+                if self.state.tickets[key]["updated_at"] != stamp
+            ]
+            return StateSubmission({"records": state, "revised": self.revised, "written_tickets": written})
         if self.change_policy == "direct":
             return StateSubmission({"records": state, "revised": self.revised})
         return StateSubmission(state)

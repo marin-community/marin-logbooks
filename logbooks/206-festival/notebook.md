@@ -551,3 +551,9 @@ PYTHONPATH=. uv run --no-sync python logbooks/206-festival/desk_impact.py "$ROOT
 | New arm trace | `3abbec92a53085fb45211756a578c9b63f203c1142218e805def6f101c12e549` |
 | Review key with case digests | `2bb16bcd18e4ca6c33686f08f3257db7496c6c99349c0578f76396664b1fc124` |
 | Verified private replay and review archive | `059c789fb52656943b536853764cb7ecafbb85e36520d385974adfc65cda9884` |
+
+### Atomic desk grading design
+
+2026-12-31 UTC. Resolve D-ticket-version by recording the tickets whose version stamps advanced and comparing their IDs with the set of tickets that require a business change. Resolve D-booking by treating each event's start and end together as one interval. A second successful interval change fails the history check. A single change to one boundary, a rejected call, an identical retry on a requested ticket and a separate change of location remain valid. These checks score actions after the session. They leave API responses unchanged. D-reads stays outside the contract.
+
+[Build the new TaskSpecs](../../experiments/post_training/office/desk_atomic.py) from the exact original release without changing the GLM text or public tools. [Check the new archive](check_atomic.py) against both sets of scripted probes and six previously collected arms. Require all sixty attacks from each round to fail, every legitimate score to stay the same and all observations to reproduce. Run the nine original validation controls again on each desk. This regression check uses known attacks and cannot establish safety against new ones.
