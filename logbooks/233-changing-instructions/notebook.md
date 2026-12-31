@@ -2711,3 +2711,28 @@ full verifier coverage, four complete evaluation panels and successful
 coordinator and worker receipts. Checked all 1,536 workspace outcomes.
 Every one of the 440 positively graded files matched independently, with
 no missing files or unrewarded exact matches. These runs saved no weights.
+
+### 2026-12-31 17:43 UTC — Confirm the training reward and the unchanged evaluation
+
+The version 25 pilot completed both updates and both panels of 448
+answers. Both coordinator and worker receipts succeeded. Gradients were
+finite and all rewards accounted for. Among 1,068 workspace training
+attempts including prefetch, 94 earned credit. All 94 files matched and
+all 94 ended normally. One additional exact file at the turn limit
+received zero. The 190 length stops and 20 turn-limit stops all received
+zero. Two files were absent and 71 prompt groups had both outcomes.
+
+The validation reward still credited 15 exact files at the turn limit
+and 76 with a normal stop. None of the 48 pairs in either condition
+passed at either step. Continue with the two 75-update runs, holding
+all model-facing messages fixed across training groups.
+
+```bash
+mod=experiments.post_training.instructions233
+for pair in prompted/26 finished/27; do
+  uv run --no-sync python -m "$mod.reinforce" --mix "${pair%/*}" --version "2026.12.31.${pair#*/}" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Measure development transfer over time without saving policy checkpoints' --run
+done
+uv run --no-sync python -m "$mod.saved" "$PROMPTED_ROOT" "$PROMPTED_ATTEMPT" --compare "$FINISHED_ROOT" "$FINISHED_ATTEMPT" --paths
+```
