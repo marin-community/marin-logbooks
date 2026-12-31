@@ -700,3 +700,43 @@ bash experiments/post_training/instructions233/train.sh mixed cw-us-east-02a sub
 
 The 28 focused tests passed. Neither verified demonstrations nor fitted training
 losses count as evidence of model generalization.
+
+### 2026-12-31 06:34 UTC — Separate gains and losses under the stronger baseline
+
+The [paired analysis](https://github.com/marin-community/marin-logbooks/commit/44e4314509312ce42b379260400dd2802de6901a)
+compares the same model with and without policy repetition. On the release, 12 file
+pairs switched from failure to success and one went the other way. The corresponding
+counts were 41 and 40 for work orders. Resampling pairs 10,000 times within each rule
+gave a 95% interval of +2.71 to +15.05 percentage points for the 8.80-point improvement.
+The combined input and output token count fell by 3.44%. These intervals cover the
+parameter draws in this development set. They exclude uncertainty from choosing the
+prompt and sampling new task families.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.paired \
+    --baseline ih233-pilot-d scratch/233/pilot-d.jsonl
+```
+
+All three training runs reported 24 distinct updates. Finelog returned two copies of
+the final loss per execution with matching values. Use the earlier training query with
+the following execution IDs, the workshop job names and the interval from 05:48 to
+06:31 UTC on December 31. Each permanent checkpoint has step 23 and a false temporary flag.
+
+| Run | Execution | Child suffix | First loss | Last loss | Checkpoint UTC |
+| --- | --- | --- | ---: | ---: | --- |
+| Gentle | `iris:f3d0ddeaf4d58b24` | `62101da9` | 0.77425 | 0.70848 | 06:24:14 |
+| Standard | `iris:8050c1807573667c` | `41ff7cb6` | 0.77497 | 0.47926 | 06:23:16 |
+| Mixed | `iris:8a1010193f208647` | `460fd98a` | 0.78374 | 0.71643 | 06:32:15 |
+
+The Gentle and Standard coordinators and workers succeeded without preemption.
+Their offline tracker summaries are present. For both models the executor reported
+SUCCESS, the export matched the model dimensions and the index named 502 tensors
+and 134,157,765,632 bytes. Every one of the 39 listed files was present and nonempty.
+This checks the inventory only. The Mixed export is still writing.
+Serve each model with the original tokenizer and four interactive H100s in US East.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/serve.sh" check-standard-a standard
+bash "$d/serve.sh" check-gentle-a gentle
+```
