@@ -26,20 +26,23 @@ case "${2:?snowball, qwen, contrast or direct}" in
         rev=995ad96eacd98c81ed38be0c5b274b04031597b0
         served="$model@$rev"
         weights=(--vllm-arg="--revision=$rev")
-        engine=(--tensor-parallel-size 2 --data-parallel-size 2 --vllm-arg=--reasoning-parser=qwen3
+        engine=(--tensor-parallel-size 2 --data-parallel-size 1 --vllm-arg=--reasoning-parser=qwen3
             --vllm-arg='--limit-mm-per-prompt={"image":0,"video":0}')
         ;;
     *) exit 2 ;;
 esac
+gpu=H100x4
+if [[ "$2" == qwen ]]; then gpu=H100x2; fi
 shift 2
 placement=(--target-cluster cw-us-west-01a --cpu 32 --memory 320g)
 if [[ ${1:-} == --compact ]]; then
     placement=(--target-cluster cw-rno2a --cpu 8 --memory 256g)
+    if [[ "$gpu" == H100x2 ]]; then placement=(--target-cluster cw-rno2a --cpu 4 --memory 128g); fi
     shift
 fi
 if [[ $# -gt 1 || ( $# == 1 && $1 != --dry-run ) ]]; then exit 2; fi
 uv run --no-sync marin-serve iris "$model" --served-model-name "$served" \
-    "${placement[@]}" --name "ih233-$name" --cluster marin --priority batch --gpu H100x4 --disk 320g \
+    "${placement[@]}" --name "ih233-$name" --cluster marin --priority batch --gpu "$gpu" --disk 320g \
     "${engine[@]}" "${weights[@]}" --max-model-len 16384 --max-num-batched-tokens 7168 \
     --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Measure paired decisions and execution on multi-turn instructions' \
