@@ -1640,3 +1640,36 @@ Use a separate destination and lock for `ih172-release28-practice-plainanswerb-e
 The second coordinator timed out after the inference worker spent four hours waiting for placement. The worker never started. We verified zero claims, replies and usage windows and preserved the start marker.
 
 Request interactive priority for both the coordinator and inference worker in Reno under `ih172-release28-practice-plainansweri-e433717881`. Use a separate lock and destination. The preview checked the same inference export, evaluator, tokenizer and 256 distinct requests. All three control receipts matched. The scoring rules, thresholds and diagnostic restriction remain unchanged. Future study jobs also request interactive priority.
+
+### 2026-12-31 Unboxed direct answers missed the practice thresholds
+
+Iris recorded interactive priority for both jobs. We verified all 256 first replies against the saved requests and both usage windows. Removing the box from labeled direct targets saved 6,913 generated tokens and cost five correct answers against the labeled control. The entire saving came from algebra. The export remains diagnostic because the native save failed.
+
+| Practice run | Algebra correct / 128 | Algebra tokens | GSM8K correct / 128 | GSM8K tokens | Correct / 256 | Generated tokens | Malformed replies |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 128 | 95,366 | 116 | 26,736 | 244 | 122,102 | 0 |
+| Punctuation | 125 | 34,576 | 118 | 12,448 | 243 | 47,024 | 17 |
+| Labeled box | 124 | 40,408 | 117 | 12,997 | 241 | 53,405 | 36 |
+| Unboxed label | 120 | 33,491 | 116 | 13,001 | 236 | 46,492 | 22 |
+
+Against release, six answers improved and fourteen regressed. Generation fell by a factor of 2.63. Six algebra replies had extra openings, including one unclosed reply with no graded answer. Sixteen GSM8K replies had stray closing markers. No reply hit the token limit. These marker errors prevent a reliable reasoning count. The answer label appeared in 42 algebra replies but in none of their graded portions. It appeared in 103 graded GSM8K replies, and 30 still contained boxes.
+
+On the same nine long algebra questions, generated tokens fell from 14,082 with the labeled box to 11,123 with the unboxed label, with one loss and no gains. The other 119 fell from 26,326 to 22,368, with two gains and five losses. GSM8K added four tokens with four gains and five losses. Keep the full evaluation closed.
+
+### 2026-12-31 Boxed direct answers without intermediate steps
+
+The punctuation control missed the generated token ceiling by 6,324 tokens. Holding algebra fixed would leave 6,124 tokens for 128 GSM8K replies, about 48 per reply. Changing the final answer label and box left the direct replies near 100 tokens each. Test whether reserving worked steps for thinking mode reduces direct generation and stray closing markers. This may reduce arithmetic accuracy or cause premature stops on algebra.
+
+Use the punctuation control as the paired comparison. Retain every thinking target and replace each direct reply with its original final box alone. We verified all 544 rows in order, including 272 unchanged thinking examples and 272 direct targets. The longest example has 896 tokens. There are 29,722 supervised tokens, so the relative loss contribution from direct replies also changes.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=7add84aca76f43461d17409866052eaf6509397a62915c6fa8d84f922a75530c
+uv run --no-sync python -m "$module" prepare "$singlemode" "$barebox" --arm barebox
+echo "$sha  $barebox/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm barebox
+```
+
+Verify uploaded bytes under `barebox/$sha/`. Use Reno job `ih172-release28-barebox-7add84aca76f` with interactive priority for the coordinator and all children. Run `train "$sha" --arm barebox --run` from release at peak 2e-6, batch size 32, unpacked length 2,048 for one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export.
+
+Use the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Compare paired grades and generated tokens against release and punctuation, separating the same nine long algebra questions. Check direct replies for boxes and stray markers, and all 128 algebra replies for reasoning coverage and unclosed spans. Require complete accounting, zero malformed replies, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the matched 23-task evaluation.

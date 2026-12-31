@@ -236,10 +236,14 @@ def test_thinking_transition_preserves_the_final_box_and_direct_solution(arm: Ar
 
 
 @pytest.mark.parametrize(
-    ("arm", "answer"),
-    [(Arm.ANSWER_LINE, r"\boxed{\frac{1}{6}}"), (Arm.PLAIN_ANSWER, r"\frac{1}{6}")],
+    ("arm", "expected"),
+    [
+        (Arm.ANSWER_LINE, "1/2 * 1/3\n= 1/6\nAnswer: " + r"\boxed{\frac{1}{6}}"),
+        (Arm.PLAIN_ANSWER, "1/2 * 1/3\n= 1/6\nAnswer: " + r"\frac{1}{6}"),
+        (Arm.BARE_BOX, r"\boxed{\frac{1}{6}}"),
+    ],
 )
-def test_direct_answer_label_preserves_nested_braces_and_thinking_targets(arm: Arm, answer: str):
+def test_direct_formats_preserve_nested_braces_and_thinking_targets(arm: Arm, expected: str):
     question = {"role": "user", "content": "Half of a third?"}
     work = "1/2 * 1/3\n= 1/6"
     box = r"\boxed{\frac{1}{6}}"
@@ -248,7 +252,7 @@ def test_direct_answer_label_preserves_nested_braces_and_thinking_targets(arm: A
     assert pair is not None
     thinking, direct = pair
     changed = with_final_cue(direct, arm)
-    assert changed["messages"] == [question, {"role": "assistant", "content": work + "\nAnswer: " + answer}]
+    assert changed["messages"] == [question, {"role": "assistant", "content": expected}]
     assert direct["messages"][1]["content"] == work + "\n" + box
     assert with_final_cue(thinking, arm) == with_final_cue(thinking, Arm.BOX_PERIOD)
 
