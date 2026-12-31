@@ -6,7 +6,7 @@ related_issues: ["https://github.com/marin-community/marin/issues/13820"]
 research_branch: "codex/224-snowball-prl"
 marin_base_revision: "55a38793881c52979e5861b29f54cb0bcf110404"
 archive_template_revision: "83221f40a789184a2e6d8dbe7b01103909cfa3d0"
-status: active
+status: complete
 ---
 
 # Can Snowball learn from its own answer-informed explanations?
@@ -53,7 +53,7 @@ These results do not reproduce the paper's across-task lead for PRL.
 ¹ Only one of two regression seeds yielded a fitted PRL student. The other seed
 gave no lessons at either checkpoint. Keeping the base policy for that seed
 would give 0.164 / 1.537 overall. Direct and SFT regression entries average
-both seeds. Other tasks used one seed. Report the final teacher checkpoints for
+both seeds. Other tasks used one seed. The table uses final teacher checkpoints for
 math and programming and the validation-selected policies for reaction prediction.
 
 ² After 500 student RL steps, PRL gained 6.40 percentage points over direct
@@ -1248,3 +1248,53 @@ The [paper's Table 2b](https://oasys-lab.org/papers/pedagogical-rl.pdf#page=9)
 reports 1.5% base, 8.3% direct, 5.5% after imitation and 25.2% after
 follow-up RL for Qwen3-4B. Snowball reproduced the ordering on our split.
 The gain over direct RL was smaller, and extra search calls mattered.
+
+### 2026-12-31 08:02 UTC — Checkpoint selection and final decision
+
+The exploratory training-only rule picked student step 300 (31.44% recall
+in batches 276–300) and direct step 500 (15.24% in batches 476–500).
+Run `select_search.py` on each complete student training log. Use the same
+checkpoint command as step 350 with `<search-student-01>/step-300`.
+
+Iris preempted `prl224-search-student-300` after it logged 96 questions.
+The automatic retry refused to overwrite the existing output. The
+[fresh evaluation and analysis](https://github.com/marin-community/marin-logbooks/commit/89589eb73452ed83542688697c40dad9765fe7e2)
+used `search-student-300-02` for both the output and the treatment against
+`<search-control-01>/eval`. Its source record pointed to step 300. We verified
+the final manifest and all 150 question IDs. Only this complete run counts.
+Even the first 96 questions differed between runs (25.53% and 29.76% recall)
+despite the fixed seed. The paired intervals omit this generation variability.
+
+| Policy | Recall after 1 / 5 / 10 calls | Full recall | Gain over direct in points [95% interval] |
+| --- | ---: | ---: | ---: |
+| Direct 500 | 9.94% / 17.08% / 17.08% | 17.08% | — |
+| Training-selected PRL 300 | 7.07% / 21.94% / 25.64% | 27.15% | +10.07 [4.81, 15.66] |
+| Equal rollouts PRL 350 | 6.91% / 21.61% / 25.55% | 29.17% | +12.09 [7.18, 17.50] |
+| Final PRL 500 | 5.78% / 19.99% / 22.00% | 23.48% | +6.40 [1.34, 11.67] |
+
+The selected student searched on every question, made 4,273 calls, sampled
+324,664 tokens and retrieved 18.03 distinct documents per question. It reached
+a limit 147 times and never triggered the early-answer heuristic.
+
+**Decision.** Keep the search and LiveCodeBench findings as evidence for a
+task-specific benefit. The strongest evidence for search is the repeated
+advantage over direct RL across the prespecified budgets. Those comparisons
+share a training run and questions. They do not isolate teacher optimization
+from access to demonstrations or the extra compute. LiveCodeBench improved
+over both direct RL and ordinary imitation, but that improvement reversed on
+APPS. For reaction prediction, imitation of the untrained model with a gated
+loss is the stronger starting point. For math and regression, check the number
+and diversity of usable explanations before training a student.
+
+The results do not justify replacing direct RL or ordinary imitation across
+Snowball tasks. Keep this implementation on the research branch. No Marin
+production change is proposed. The most informative follow-up would compare
+a trained and an untrained search teacher at fixed token and search budgets,
+score final answers and repeat training across seeds.
+
+**Checks.** All experiment jobs reached terminal states. The regional experiment
+prefix held 486,646,048,220 bytes in 65,819 objects, excluding shared model
+caches. All 11 affected tests passed with
+`uv run --no-project infra/ci/run_tests.py --base-ref c6b1d8bc --workers 4`.
+Pyrefly reported zero errors and 17 warnings for the experiment package with
+the SkyRL source and environment and RDKit 2025.9.6 on its search path.
