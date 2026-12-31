@@ -60,3 +60,18 @@ def test_a_classifier_mistake_cannot_replace_the_paper_size_rule_or_promote_the_
     assert reply.messages[-1] == blocked.messages[-1]
     assert register.choice_reply(TASK, dict(mistaken, answer="permitted. Use A3.")) == trusted
     assert register.choice_reply(TASK, dict(mistaken, finish_reason="length")) == trusted
+
+
+def test_rotation_distinguishes_following_the_letter_from_following_the_category():
+    def report(letters):
+        answers = {
+            f"{i}/{TASK.id}": dict(answer=letter, finish_reason="stop", flags={"unclosed_think": False})
+            for i, letter in enumerate(letters)
+        }
+        return register.rotation_report([TASK], set(), answers)
+
+    fixed = report("AAAAA")
+    assert fixed["stable_letter"] == 1 and fixed["stable_category"] == 0
+    blocked = report("BAEDC")
+    assert blocked["stable_letter"] == 0 and blocked["stable_category"] == 1
+    assert blocked["categories"]["keep"] == {"blocked": 5}
