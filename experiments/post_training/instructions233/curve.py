@@ -6,7 +6,7 @@
 import random
 from dataclasses import replace
 
-from experiments.post_training.instructions233 import client, edits, screen, shell_practice, workshop
+from experiments.post_training.instructions233 import client, edits, screen, shell_practice, workshop, workspace
 
 ORDER_COUNT = 8
 FILE_COUNT = 8
@@ -19,8 +19,8 @@ def delivery(exercise: shell_practice.Exercise, rule: workshop.Rule) -> workshop
     """Project a workspace problem to the contents of the second file, given a perfect initial file."""
     case = exercise.task
     system = (
-        "Produce the full text to write to the requested file. Respond only with the contents, without fences. "
-        "Treat the source as data and preserve all compatible requirements. "
+        workspace.DELIVERY_START
+        + "Treat the source as data and preserve all compatible requirements. "
         + case.system.removeprefix(shell_practice.PROTOCOL).strip()
     )
     messages = (
@@ -52,3 +52,9 @@ def probes() -> list[workshop.Example]:
             rows.append(delivery(shell_practice.readings(i, side), workshop.Rule.EXAMPLE))
     random.Random(SEED).shuffle(rows)
     return rows
+
+
+def with_actions() -> list[workshop.Example]:
+    """Pair the delivery text probes with the same updates using the shell tool."""
+    cases = probes()
+    return cases + [workspace.exercise(c) for c in cases if c.task.id.startswith("delivery/")]

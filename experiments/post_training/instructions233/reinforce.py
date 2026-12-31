@@ -79,10 +79,19 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
     )
     size = curve.SAMPLES if study.learning_curve else rehearsal.PROBE_PAIRS * 4
     config = _training_config(preset, (), model, NO_DRAFT)
+    if study.action_probes:
+        size = len(curve.with_actions())
+        config = config.merge(
+            RecipePatch(environment=sections.Environment(task_sessions={"factory_order": ["shellsim"]}))
+        )
     _, in_flight = workload.batch_parameters(config)
     config = config.merge(
         RecipePatch(
-            context_budget=ContextBudget(request_window_tokens=8192, max_new_tokens_per_turn=REPLY_LIMIT, max_turns=1),
+            context_budget=ContextBudget(
+                request_window_tokens=8192,
+                max_new_tokens_per_turn=REPLY_LIMIT,
+                max_turns=4 if study.action_probes else 1,
+            ),
             trainer=sections.Trainer(
                 project_name="marin-snowball-rl",
                 logger=("console", "records"),

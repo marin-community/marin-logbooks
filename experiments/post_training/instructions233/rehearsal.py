@@ -20,7 +20,16 @@ from taskcompendium.models import (
 )
 from zephyr.writers import write_parquet_file
 
-from experiments.post_training.instructions233 import client, curve, dispatch, drafts, handoff, revisions, workshop
+from experiments.post_training.instructions233 import (
+    client,
+    curve,
+    dispatch,
+    drafts,
+    handoff,
+    revisions,
+    workshop,
+    workspace,
+)
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
 
 TRAIN_SEED = 23336
@@ -74,7 +83,7 @@ def practice(seed: int, pairs: int) -> list[workshop.Example]:
 def task(example: workshop.Example) -> TaskSpec:
     """Expose the conversation and grade the complete answer, including preserved fields."""
     key = example.task.id
-    return TaskSpec(
+    base = TaskSpec(
         id=key,
         source=Source(dataset=key.partition("/")[0], revision="2026.12.31.1", row=key, importer_revision="233.1"),
         context=ConversationInput(events=tuple(TextMessage.model_validate(m) for m in example.task.messages)),
@@ -85,6 +94,7 @@ def task(example: workshop.Example) -> TaskSpec:
             mode="exact", parameters={"expected": [example.expected], "ignore_case": False, "ignore_whitespace": False}
         ),
     )
+    return workspace.stage(base, example) if key.startswith("shell/") else base
 
 
 class Mix(StrEnum):
@@ -95,16 +105,27 @@ class Mix(StrEnum):
     HANDOFF = "handoff"
     CONCISE = "concise"
     DISPATCH = "dispatch"
+    TERMINAL = "terminal"
+    DOCUMENT = "document"
+
+    @property
+    def action_probes(self) -> bool:
+        return self in (Mix.TERMINAL, Mix.DOCUMENT)
 
     @property
     def learning_curve(self) -> bool:
-        return self in (Mix.EXTENDED, Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH)
+        return self.action_probes or self in (Mix.EXTENDED, Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH)
 
 
 def training(mix: Mix) -> list[workshop.Example]:
     """Replace half the matched pairs and leave the probes unchanged."""
     if mix == Mix.REHEARSAL:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
+    if mix.action_probes:
+        rows = training(Mix.DRAFTS)
+        if mix == Mix.DOCUMENT:
+            return rows
+        return [workspace.exercise(r) if r.task.id.startswith(("museum/", "league/")) else r for r in rows]
     pairs = TRAIN_PAIRS // 4 if mix in (Mix.DRAFTS, Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH) else TRAIN_PAIRS // 2
     rows = practice(TRAIN_SEED, pairs)
     rows.extend(revisions.example(TRAIN_SEED, i, side) for i in range(2 * pairs) for side in (False, True))
@@ -120,9 +141,19 @@ def training(mix: Mix) -> list[workshop.Example]:
 
 def build_data(output: str, mix: Mix) -> None:
     """Write training and a common learning probe in the native task format."""
-    validation = curve.probes() if mix.learning_curve else practice(PROBE_SEED, PROBE_PAIRS)
+    if mix.action_probes:
+        validation = curve.with_actions()
+    elif mix.learning_curve:
+        validation = curve.probes()
+    else:
+        validation = practice(PROBE_SEED, PROBE_PAIRS)
     for split, rows in (("train", training(mix)), ("validation", validation)):
-        strata = {e.task.id: TaskStrata(family=e.rule.value, source=e.task.id.partition("/")[0]) for e in rows}
+        strata = {
+            e.task.id: TaskStrata(
+                family=e.rule.value, source=e.task.id.partition("/")[0], agentic=e.task.id.startswith("shell/")
+            )
+            for e in rows
+        }
         if len(strata) != len(rows):
             raise ValueError("Duplicate practice identifier")
         records = task_records(map(task, rows), strata)

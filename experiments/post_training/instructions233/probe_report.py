@@ -36,7 +36,7 @@ def panel(rows: list[EvaluationTaskRow], step: int, cases: list[workshop.Example
         if answer.response_token_count is None:
             raise ValueError("Missing token usage")
         tokens += answer.response_token_count
-        source, _, index, side = row.task_id.split("/")
+        source, *_, index, side = row.task_id.split("/")
         decisions.setdefault((source, case.rule, int(index)), {})[int(side)] = answer.passed
     if expected:
         raise ValueError("Incomplete practice evaluation")
@@ -69,7 +69,10 @@ def main(export_root: str, attempt_id: str, updates: int, curve_period: int | No
         if not all(math.isfinite(step[k]) for k in ("policy/raw_grad_norm", "policy/policy_loss")):
             raise ValueError(f"Nonfinite training metric at step {i}")
     rows = read_evaluations(export_root, attempt_id=attempt_id)
-    cases = curve.probes() if curve_period else rehearsal.practice(rehearsal.PROBE_SEED, rehearsal.PROBE_PAIRS)
+    if curve_period:
+        cases = curve.with_actions() if any(r.task_id.startswith("shell/") for r in rows) else curve.probes()
+    else:
+        cases = rehearsal.practice(rehearsal.PROBE_SEED, rehearsal.PROBE_PAIRS)
     before = panel(rows, 0, cases)
     for i in range(0, updates + 1, curve_period or updates):
         current = panel(rows, i, cases)

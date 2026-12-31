@@ -2242,3 +2242,47 @@ If Reno is still pending without a response, cancel that exact job before
 submitting `bash experiments/post_training/instructions233/serve.sh refresh-revision-b revision --west`.
 Keep the same CPU, RAM, GPU count, model, inference settings and priority.
 Use the new endpoint name and prefix for both clients. Keep the first response to every request.
+
+### 2026-12-31 15:03 UTC — Train on the file the agent actually leaves behind
+
+The Revision replacement `/dlwh/ih233-refresh-revision-b` ran in US West
+after the Reno job was confirmed stopped with no responses. Revision
+scored zero pairs with both Preserve and Refresh. The release used
+10.42% more generated tokens with Refresh than Preserve. Revision used
+9.52% more. The replay check found no gain for either prompt, so set
+both aside.
+
+The next experiment changes how the model delivers a revision during
+training. Document repeats the Drafts mixture. Terminal takes the same
+4,096 problems in the same order and turns the 2,048 museum and league
+updates into file edits using the native shell tool. Put the first correct
+document in the conversation and in the workspace. Grade the captured
+file with the same exact verifier. Giving the answer in chat while
+leaving the old file on disk earns zero. The other half of the mixture
+remains text only.
+
+Both runs use only the offline ShellSim backend with network denied.
+Allow four turns and 2,048 generated tokens per turn within an 8,192-token
+window. Give the original 128 development pairs and 48 new shell pairs
+at each measurement. Each new shell pair is the existing follow-up file
+problem with its first delivery already present on disk. These pairs
+measure the cost of acting with tools on the same requests. They are
+correlated with their text counterparts and cannot establish independent
+transfer. Report the four families separately. Compare against Document
+on shell pairs and check the original three families for losses.
+
+All 52 tests passed. The release tokenizer rendered 4,448 distinct
+requests between 129 and 659 tokens long. Using the rollout engine and
+the serialized evaluation tasks, all 96 correct writes passed and all
+96 opposite-branch writes failed. Check the 2,048 training edits the
+same way. Run a two-update smoke test before the full comparison. Require
+both 352-row evaluations, complete reward coverage, finite updates and
+evidence that the model can get positive feedback from workspace tasks.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix terminal --smoke --version 2026.12.31.17 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description "Measure development transfer over time without saving policy checkpoints" --run
+```
