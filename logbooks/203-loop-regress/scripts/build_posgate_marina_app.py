@@ -629,7 +629,7 @@ def render_html(data: dict, commit_sha: str) -> str:
     <h1>Marin Mochi Snappy<sup>1</sup></h1>
     <p class="lead">
       <strong>Marin Mochi Snappy</strong> combines a new SFT checkpoint, an improved evaluation protocol, and weight editing guided by sparse autoencoders (SAEs) and mechanistic interpretability into a stronger starting point for RL.
-      Together these steps lift the 23-benchmark mean from <strong>{fmt_pct(a23['sft1'])}</strong> to <strong>{fmt_pct(a23['snappy'])}</strong> while cutting chat looping by nearly two-thirds and answer length by a third.
+      Together these steps lift the 23-benchmark mean from <strong>{fmt_pct(a23['sft1'])}</strong> to <strong>{fmt_pct(a23['snappy'])}</strong> while cutting chat looping by about 60% ({fmt_pct(c17['loop_sft1'], 1)} &rarr; {fmt_pct(c17['loop_snappy'], 1)}) and answer length by 30%.
     </p>
 
     <div class="fig">
@@ -690,7 +690,7 @@ def render_html(data: dict, commit_sha: str) -> str:
     <p class="note">
       &Delta; = mean paired difference on shared items; <em>p</em> from a paired sign test.
       Tokens and looping rate are per-benchmark means averaged equally across the 17 chat benchmarks (strict repetition detector: tail compressibility &lt; 0.12, unique 8-word ratio &lt; 0.45, or &ge;120-word repeated block; across all 23 benchmarks, looping falls from {fmt_pct(a23['loop_sft2_mxfp8'], 1)} to {fmt_pct(a23['loop_snappy'], 1)}).<br>
-      <sup>1</sup>Full technical name: Mochi SFT2 + <code>posgate128</code> position-gated runtime weight edit, MXFP8.
+      <sup>1</sup>Technical name: Mochi SFT2 (step 404731) + <code>posgate128</code>, a 3-head weight edit plus a position-gated runtime hook, served with MXFP8 expert weights.
     </p>
 
     <ul class="takeaways">
