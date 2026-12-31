@@ -27,6 +27,7 @@ async def launch(
     *,
     resume: bool,
     infra_runtime: str | None,
+    workspace_validity_recovery: bool = False,
 ) -> None:
     """Run the standard fresh P1 driver for agentic and chat cohorts."""
     audit = root / "p1/human-audit"
@@ -68,6 +69,9 @@ async def launch(
             receipt["band_hardening"] = False
             receipt["shellbox_submit"] = "Inactive parent jobs and attempts are classified as cancellation"
             recovery = output / "together-measurement-recovery.json"
+            if workspace_validity_recovery:
+                receipt["workspace_authoring"] = "Build and check staged inputs and the private oracle together"
+                recovery = output / "together-workspace-validity-recovery.json"
         write(recovery, {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]})
         print("P1_RECOVERY_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
     else:
@@ -75,7 +79,7 @@ async def launch(
             raise ValueError("Use a fresh output prefix for a fresh P1 run")
         write(original, receipt)
         print("P1_FRESH_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
-    if infra_runtime is not None:
+    if infra_runtime is not None and not workspace_validity_recovery:
         await readmit_difficulty(root / "p1", apply=True, legacy=False)
     launcher = Path(__file__).with_name("p1_driver.py")
     jobs = {}
@@ -111,11 +115,14 @@ def main() -> None:
     parser.add_argument("deepseek_route", nargs="?")
     parser.add_argument("mistral_route", nargs="?")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--workspace-validity-recovery", action="store_true")
     parser.add_argument("--together", action="store_true")
     parser.add_argument("--infra-runtime", help="Exact runtime commit with the Shellbox lifecycle fix")
     args = parser.parse_args()
     if args.infra_runtime and not (args.resume and args.together):
         parser.error("The infrastructure fix records a Together checkpoint resumption")
+    if args.workspace_validity_recovery and not args.infra_runtime:
+        parser.error("Workspace validity recovery needs the tested runtime commit")
     if args.together:
         if args.deepseek_route or args.mistral_route:
             parser.error("Together mode does not use relay aliases")
@@ -124,7 +131,16 @@ def main() -> None:
         if not args.deepseek_route or not args.mistral_route:
             parser.error("Specify both teacher aliases or select Together")
         routes = (args.deepseek_route, args.mistral_route)
-    asyncio.run(launch(args.root, args.output, routes, resume=args.resume, infra_runtime=args.infra_runtime))
+    asyncio.run(
+        launch(
+            args.root,
+            args.output,
+            routes,
+            resume=args.resume,
+            infra_runtime=args.infra_runtime,
+            workspace_validity_recovery=args.workspace_validity_recovery,
+        )
+    )
 
 
 if __name__ == "__main__":
