@@ -13,7 +13,7 @@ from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 
 from experiments.post_training.instructions233 import collect, practice
 from experiments.post_training.snowball_sft import OPENTHOUGHTS_SPEC, snowball_resources
-from experiments.sft.launcher import ArtifactDatasetSpec, HFModel, SFTPreset, main
+from experiments.sft.launcher import ArtifactDatasetSpec, HFModel, SFTPreset, SFTSpec, main
 
 VERSION = "2026.12.31.1"
 SEED = 23330
@@ -55,25 +55,40 @@ def preset(arm: practice.Arm) -> SFTPreset:
         run=write_examples,
         build_config=source,
     )
+    dataset = ArtifactDatasetSpec("events", data, "events.jsonl", 1.0)
+    return snowball(arm.value, f"events-{arm}", dataset, TEMPLATE, LENGTH, BATCH, STEPS, 1e-6)
+
+
+def snowball(
+    label: str,
+    name: str,
+    dataset: ArtifactDatasetSpec,
+    template: str,
+    length: int,
+    batch: int,
+    steps: int,
+    rate: float,
+) -> SFTPreset[SFTSpec]:
+    """Use the release weights, four-node mesh and a single unpacked training source."""
     base = OPENTHOUGHTS_SPEC
     if not isinstance(base.model, HFModel):
         raise TypeError("Expected a hub initializer")
     spec = replace(
         base,
-        name=f"checkpoints/ih233/events-{arm}",
+        name=f"checkpoints/ih233/{name}",
         version=VERSION,
         model=replace(base.model, model_ref=collect.MODELS["snowball"]),
-        datasets=[ArtifactDatasetSpec("events", data, "events.jsonl", 1.0)],
-        chat_template=TEMPLATE,
-        seq_len=LENGTH,
+        datasets=[dataset],
+        chat_template=template,
+        seq_len=length,
         pack=False,
-        batch_size=BATCH,
-        num_train_steps=STEPS,
+        batch_size=batch,
+        num_train_steps=steps,
         checkpointer=replace(base.checkpointer, save_interval=None),
-        optimizer=replace(base.optimizer, learning_rate=1e-6),
+        optimizer=replace(base.optimizer, learning_rate=rate),
         env_vars=(("WANDB_MODE", "offline"),),
     )
-    return SFTPreset(arm.value, spec, replace(snowball_resources(4), preemptible=True))
+    return SFTPreset(label, spec, replace(snowball_resources(4), preemptible=True))
 
 
 if __name__ == "__main__":
