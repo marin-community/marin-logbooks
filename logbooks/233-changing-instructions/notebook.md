@@ -1903,3 +1903,61 @@ for a new test of authorizations, updates and execution together.
   any future comparison and retain every history.
 
 No model outputs from either external study entered the comparison.
+
+### 2026-12-31 13:48 UTC — Separate the training gain from the change in prompt
+
+The [prespecified control](https://github.com/marin-community/marin-logbooks/blob/3048c2df01fd4025c3a0c4564b9768ec9e245e45/logbooks/233-changing-instructions/notebook.md#2026-12-31-1230-utc--select-revision-with-the-field-example-for-independent-evaluation)
+holds the release prompt fixed. Revision passed 577/1,200 pairs (48.08%).
+It gained 179 and lost 66, improving by 9.42 points [7.08, 11.75] and
+removing 15.35% of the release errors. It passed 1,096/1,200 plain controls,
+a gain of 2.67 points [0.42, 4.92]. Authorized and restricted requests passed
+980 and 705 times respectively. Unrelated requirements survived 2,159 of
+2,400 answers. It generated 4,542,584 tokens, down 8.59%, with 209 incomplete
+answers. Restricting to the 832 pairs completed by both models gives 444
+successes for v0.25 and 457 for Revision, a descriptive subset only.
+
+| Skill | v0.25 Meaning | Revision Meaning | Revision with field example |
+| --- | ---: | ---: | ---: |
+| Composition | 52 | 67 | 121 |
+| Authority | 125 | 155 | 65 |
+| Revision | 151 | 164 | 170 |
+| Persistence | 1 | 6 | 140 |
+| Source discrimination | 0 | 24 | 110 |
+| Conditional execution | 135 | 161 | 90 |
+| All pairs | 464 | 577 | 696 |
+
+Each row above the total contains 200 pairs. Authority and conditional
+execution improved with training under Meaning. Both losses in the selected
+system arise in the comparison between prompts on Revision. The field
+example presentation also changes the layout and reminders. This experiment
+cannot assign the difference to one sentence. Neither presentation meets
+the deployment criteria. Do not combine their best rows or route by the
+test labels. The independent experiment is complete and closed to tuning.
+Release the last four serving GPUs after verifying both 3,600-row files
+and the 256 shell episodes.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.compare "$key" \
+    --prompt decide --presentation meaning \
+    --baseline ih233-confirm-release-a confirm-release-a-meaning.jsonl \
+    --candidate revision ih233-confirm-revision-a confirm-revision-a-meaning.jsonl
+```
+
+### 2026-12-31 13:48 UTC — Move both curves to US East
+
+Stop the two Reno attempts at 13:30 UTC for throughput. The Extended run
+spent 112.7 of 127.0 seconds on update three waiting for the generation
+buffer and 13.4 seconds training. Handoff waited 81.5 of 96.7 seconds on
+update two. The earlier Revision run in US East spent 15.4 seconds total
+on update three. The Reno logs showed frequent retries writing records to
+US East. These observations do not establish the cause of the slowdown.
+Verify that both coordinators and all ten workers stopped. Neither run
+reached the first scheduled development comparison at update 25.
+
+After the last evaluation finished, submit from [the same code](https://github.com/marin-community/marin-logbooks/commit/2ccc0dd08df2817adcee6ee74509f8d69d27fa60)
+with the notebook updated through `2498650d8648445ba5ea2896225cf21f7eece3d3`.
+Start over from v0.25. Use the previous commands with `--cluster cw-us-east-02a`
+and versions `2026.12.31.12` (Extended) and `2026.12.31.13` (Handoff).
+Iris accepted coordinators `/dlwh/checkpoints-ih233-extended-2026.12.31.12-coordinator-4936d2dc`
+and `/dlwh/checkpoints-ih233-handoff-2026.12.31.13-coordinator-1e40947b`
+at 13:47 UTC. Each requests 40 interactive H100s with no checkpoint export.
