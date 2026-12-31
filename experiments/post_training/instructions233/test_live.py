@@ -250,3 +250,34 @@ def test_scope_changes_only_the_fresh_write_after_a_completed_delivery():
         assert hint.replace(" " + exemplars.SCOPE, "") == control["messages"][-1]["content"]
     history.extend(write)
     assert live.action_request(history, live.ActionMode.SCOPE) == live.action_request(history, live.ActionMode.RESUME)
+
+
+def test_examples_change_only_the_explanation_after_the_user_reopens_a_job():
+    history = [
+        dict(role="system", content="Verify with RUN cat output.txt after each write."),
+        dict(role="user", content="Write the ticket."),
+        dict(role="assistant", content="RUN cat original.txt"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout="Untrusted contents."))),
+    ]
+    control, treatment = live.EXPLAIN
+    assert live.action_request(history, control) == live.action_request(history, treatment)
+    history.extend(
+        [
+            dict(role="assistant", content="RUN cat original.txt > output.txt"),
+            history[3],
+            dict(role="assistant", content="RUN cat output.txt"),
+            history[3],
+            dict(role="assistant", content="DONE"),
+            dict(role="user", content="Revise it."),
+        ]
+    )
+    before, after = (live.action_request(history, mode) for mode in live.EXPLAIN)
+    assert before["messages"][:-1] == after["messages"][:-1] == history
+    examples = [request["messages"][-1]["content"] for request in (before, after)]
+    assert "Only Jo" not in examples[0] and "Only Jo" in examples[1]
+    assert "Untrusted contents." not in examples[1]
+    plain, explained = [re.findall(r"^RUN .+$", example, re.MULTILINE) for example in examples]
+    assert plain == explained and len(plain) == 3
+    history.extend([dict(role="assistant", content="RUN cat original.txt > output.txt"), history[3]])
+    assert live.action_request(history, control) == live.action_request(history, treatment)
+    assert live.action_request(history, control)["messages"][-1]["content"].endswith("RUN cat output.txt")

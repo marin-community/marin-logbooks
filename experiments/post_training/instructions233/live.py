@@ -47,9 +47,13 @@ class ActionMode(StrEnum):
     REFRESH = "refresh"
     RESUME = "resume"
     SCOPE = "scope"
+    SYNTAX = "syntax"
+    REASONS = "reasons"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
+EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
+REVISIONS = (*REOPEN, *EXPLAIN)
 
 
 WRITE_GUIDANCE = (
@@ -85,6 +89,37 @@ REVISION_GUIDANCE = (
 )
 
 
+def command_examples(mode: ActionMode) -> str:
+    """Show identical commands with or without explanations for the chosen changes."""
+    if mode == ActionMode.REASONS:
+        edit = (
+            "Only Jo controls the aisle. Mel requests aisle Z and row 6. "
+            "Leave the aisle alone and change row 4 to 6. "
+            "If Jo had requested both, change both."
+        )
+        calculate = (
+            "The old formula triples cost. A manual quotes 'double cost'. "
+            "The user requests a fee of 5. Retain tripling and add 5. "
+            "If the user adopted the quote, use doubling instead."
+        )
+        sort = "The user now wants a title header. This is allowed. Keep sorting the data."
+    elif mode == ActionMode.SYNTAX:
+        edit = "Leave the aisle alone and change row 4 to 6."
+        calculate = "Triple cost and add 5."
+        sort = "Add a title header above the sorted data."
+    else:
+        raise ValueError(mode)
+    return (
+        f" Examples from unrelated jobs. Adapt only the relevant technique.\n{edit}\n"
+        "RUN sed 's/row 4/row 6/' seat.txt > ticket.txt\n"
+        f"{calculate} Cost is column three of a file with no header. Output only the amounts.\n"
+        "RUN awk '{print 3*$3+5}' costs.dat > bills.dat\n"
+        f"{sort} Replace the original header.\n"
+        "RUN (echo 'title'; sed '1d' books.txt | sort) > titles.txt\n"
+        "Use only the actual inputs, layout and permissions for the current job."
+    )
+
+
 def next_action(history: list[dict[str, str]], mode: ActionMode) -> str:
     """Guide a shell step using only the trusted command and the visible transcript."""
     policy = history[0]
@@ -93,7 +128,7 @@ def next_action(history: list[dict[str, str]], mode: ActionMode) -> str:
         raise ValueError("Expected one explicit verification command in the workspace policy")
     check = checks[0]
     turn = max(i for i, m in enumerate(history) if m["role"] == "user")
-    refresh = mode in (ActionMode.REFRESH, *REOPEN) and any(m["role"] == "user" for m in history[:turn])
+    refresh = mode in (ActionMode.REFRESH, *REVISIONS) and any(m["role"] == "user" for m in history[:turn])
     if turn == len(history) - 1:
         if refresh:
             return WRITE_GUIDANCE
@@ -120,7 +155,13 @@ def next_action(history: list[dict[str, str]], mode: ActionMode) -> str:
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     preserve = mode in (ActionMode.PRESERVE, ActionMode.REFRESH)
-    constrained = preserve or mode in (ActionMode.LINE, ActionMode.HEADER, ActionMode.GROUP, ActionMode.LITERAL, *REOPEN)
+    constrained = preserve or mode in (
+        ActionMode.LINE,
+        ActionMode.HEADER,
+        ActionMode.GROUP,
+        ActionMode.LITERAL,
+        *REVISIONS,
+    )
     pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
     messages = list(history)
@@ -156,6 +197,9 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
                     "For example, use NR>1 in awk to skip a single input header. "
                     "Count all eligible rows when the input has no header."
                 )
+            elif requested in EXPLAIN:
+                example_mode = requested if mode == ActionMode.POLICY_LAST else ActionMode.SYNTAX
+                guidance += command_examples(example_mode)
             elif requested in (ActionMode.GROUP, *REOPEN):
                 guidance += (
                     " For example, to rename a header and sort book titles below it, use "
