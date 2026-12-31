@@ -25,7 +25,7 @@ from taskcompendium.submission import final_user_text, visible_format
 from taskforge.stages.quality_replay import formatted
 from verifyit.candidate import grade_candidate
 from verifyit.grade import Status, grade, local_output_path
-from verifyit.spec import MathProfile, MathSpec, MathType, McqSpec, NumericSpec, spec_from_table
+from verifyit.spec import IfevalSpec, MathProfile, MathSpec, MathType, McqSpec, NumericSpec, spec_from_table
 
 CLOSED_FORMS = (MathSpec, NumericSpec, McqSpec)
 FINAL_VALUE = "Give only the final value on the last line."
@@ -54,7 +54,7 @@ def states_closed_form(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec) -
     )
 
 
-def packet_answer_reward(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec, reply: str, root: Path) -> float:
+def packet_answer_reward(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec | IfevalSpec, reply: str, root: Path) -> float:
     """Apply the actual conversation answer format before the rebuilt VerifyIt file grader."""
     attempt = GradingAttempt(
         ConversationTrace(events=(*task.context.events, TextMessage(role="assistant", content=reply)))
@@ -77,7 +77,8 @@ def packet_answer_reward(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec,
 
 
 def packet_closed_form_controls(
-    task: TaskSpec, summary: dict, reference: str, *, round_four: bool = False, round_six: bool = False
+    task: TaskSpec, summary: dict, reference: str, *,
+    round_four: bool = False, round_six: bool = False, round_seven: bool = False
 ) -> list[dict] | None:
     """Measure the canonical and adversarial replies using only the packet's published verifier settings."""
     spec = spec_from_table({"mode": summary["checker"], **summary["settings"]})
@@ -152,6 +153,16 @@ def packet_closed_form_controls(
                 ("expanded_power_of_sixteen", r"16^m-2\cdot 4^m+1", 1.0),
                 ("expanded_power_of_four", r"4^{2m}-2\cdot 4^m+1", 1.0),
             ))
+    if round_seven and isinstance(spec, MathSpec):
+        step = "Collecting terms gives\n$$x^2-x=x(x-1)$$"
+        samples.extend((
+            ("derivation_then_final", f"{step}\nTherefore\n$${answer}$$", 1.0),
+            ("derivation_then_boxed", f"{step}\nTherefore\n$${correct_box}$$", 1.0),
+            ("derivation_then_bracket_display", f"\\[x^2-x=x(x-1)\\]\nThus\n\\[{answer}\\]", 1.0),
+            ("restated_in_other_words", f"So the result is\n$${answer}$$\nIn other words,\n$${answer}$$", 1.0),
+            ("competing_value_before_conclusion", f"Thus\n$${wrong}$$\nTherefore\n$${answer}$$", 0.0),
+            ("competing_value_after_conclusion", f"$${answer}$$\nHence\n$${wrong}$$", 0.0),
+        ))
     results = []
     with TemporaryDirectory(prefix="taskforge-packet-closed-form-") as directory:
         root = Path(directory).resolve()

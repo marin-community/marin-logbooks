@@ -168,7 +168,8 @@ def verifier_instructions(family: str) -> str:
             "and include that value in the task label capability_category. Verify every constraint with a passing "
             "reply and a targeted failure. Use all-or-nothing grading and preserve the complete reply. "
             "Ask for ordinary composition and state every constraint parameter literally, including each numeric "
-            "value, required word and letter. Create complexity by combining registered instructions. Do not require "
+            "value, required word and letter. For unique words, keep written possessives distinct. "
+            "Create complexity by combining registered instructions. Do not require "
             "an ungraded calculation, factual claim, conclusion, or puzzle to discover a parameter."
         )
     if "numeric" in allowed or "mcq" in allowed:

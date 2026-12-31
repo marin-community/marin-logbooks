@@ -8,10 +8,11 @@ import json
 from base64 import b64decode
 from collections import Counter, defaultdict
 from hashlib import sha256
-from pathlib import PurePosixPath
+from tempfile import TemporaryDirectory
+from pathlib import Path, PurePosixPath
 
 import gemmi
-from p1_closed_form import packet_closed_form_controls
+from p1_closed_form import packet_answer_reward, packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, exact_review_dispositions, read, task_text, write
 from p1_difficulty import reconcile_replays
 from p1_document_registry import (
@@ -43,6 +44,10 @@ from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
 from p1_longbench_contract import longbench_control
 from p1_round_six import effective_task, frozen_rows, round_six_probes, verifier_digest
+from p1_longbench_blind import question_only
+from p1_round_seven import (
+    ORACLE_MINIMUM, blind_admitted, checked_oracle_receipt, exact_oracle, frozen_v9, round_seven_probes, v10_task,
+)
 from p1_round_five import recompute_structure_reference, simpleqa_carry_reason
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from pdbthink_briefs import MIN_WHOLE_CHAIN_POSITIONS, STRUCTURE_REVISION, structure_models
@@ -53,12 +58,13 @@ from taskcompendium.runtime.resources import resource_bytes
 from taskforge.lowering import SCRIPT_JUSTIFICATION
 from taskforge.model.quality import QualityCheck, QualityProfile, QualityStatus
 from taskforge.model.review import Accept, Difficulty
+from taskcompendium.submission import final_user_text
 from taskforge.model.workpiece import WORKPIECE, Workpiece
 from taskforge.stages.quality import canonical_reply, visible_text
 from taskforge.stages.quality_contract import grader_contract_findings, short_answer_aliases
 from taskforge.stages.quality_cues import CHECKLIST_PROFILES, FAMILY_FIT_PROFILES
 from taskforge.stages.quality_replay import HYPHEN_WORD_COUNT, JUDGE_RETRACTION, RECALL_PROBES, exact_word_count
-from taskforge.stages.stdio_samples import SAMPLE_REPLAY, samples_in_prompt, samples_match_cases
+from taskforge.stages.stdio_samples import stdio_case_bytes, SAMPLE_REPLAY, samples_in_prompt, samples_match_cases
 from verifyit.grade import numeric_tolerance
 from verifyit.numeric import numeric_literal
 from verifyit.spec import (
@@ -657,6 +663,10 @@ def review_withdrawals(args) -> tuple[set[str], set[str]]:
         prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_six_dispositions, 8)
         withheld_digests.update(prior_digests)
         withheld_proposals.update(prior_proposals)
+    if args.version >= 10:
+        prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_seven_dispositions, 9)
+        withheld_digests.update(prior_digests)
+        withheld_proposals.update(prior_proposals)
     return withheld_digests, withheld_proposals
 
 
@@ -743,6 +753,12 @@ def render(args, difficulty_replay: StoragePath | None = None):
         round_six = read(args.round_six_dispositions)
     else:
         v8_rows, v8_index, round_six = {}, {}, {}
+    if args.version >= 10:
+        v9, _ = frozen_v9(args.p1)
+        v9_rows = {row["blinded_id"]: row for row in v9}
+        round_seven = read(args.round_seven_dispositions)
+    else:
+        v9_rows, round_seven = {}, {}
     selected, expected_families = review_selections(args, difficulty_replay)
     for prefix, entries, cohort, count in selected:
         if len(entries) != count:
@@ -771,6 +787,8 @@ def render(args, difficulty_replay: StoragePath | None = None):
             controls, reference = checked_controls(piece, entry)
             original = piece.submission.task
             task = effective_task(original, family) if args.version >= 9 else original
+            if args.version >= 10 and family == "ifbench":
+                task = v10_task(original, family)
             if args.version >= 4 and (
                 findings := grader_contract_findings(
                     task,
@@ -794,8 +812,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 if not isinstance(grader, VerifyitGrader) or grader.mode not in MODE_DESCRIPTORS:
                     raise ValueError("The packet requires a registered VerifyIt grader")
                 reproducible_verifier(row["grader_summary"], grader)
-                if task != original:
-                    spec = verifyit_spec(grader)
+                if task != original and isinstance(spec := verifyit_spec(grader), JudgeSpec):
                     row["grader_summary"]["judge_spec"].update(
                         instructions=spec.system_prompt, reference_answers=list(spec.references)
                     )
@@ -837,7 +854,10 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     control = longbench_control(task)
                     if control["reward"] != 0 or control != round_six["no_document"][blinded_id]:
                         raise ValueError("LongBench key can be guessed without the document")
-                    row["no_document_control"] = control
+                    if args.version < 10:
+                        row["no_document_control"] = control
+                    else:
+                        row["clause_majority_control"] = control
                 physics = round_six["physics_rederivation"].get(blinded_id)
                 if (
                     family == "physics-verified"
@@ -850,6 +870,25 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     if physics["reference"] != "supported" or physics["submission_sha256"] != entry["final_digest"]:
                         raise ValueError("Disagreement on a Physics reference lacks independent support")
                     row["physics_reference_verification"] = physics
+            if args.version >= 10 and family == "ifbench" and task != original:
+                spec = verifyit_spec(task.grader)
+                assert isinstance(spec, IfevalSpec)
+                revision = round_seven["ifbench_revisions"][blinded_id]
+                if revision["effective_verifier_sha256"] != verifier_digest(task):
+                    raise ValueError("IFBench checker revision does not match the selected task")
+                reply = exact_oracle(v9_rows[blinded_id])
+                with TemporaryDirectory(prefix="taskforge-v10-ifeval-") as directory:
+                    reward = packet_answer_reward(task, spec, reply, Path(directory).resolve())
+                if reward != 1:
+                    raise ValueError(f"Revised IFBench checker rejected its oracle: {blinded_id}")
+                row["ifbench_checker_replay"] = {**revision, "reward": reward}
+            if args.version >= 10 and family == "livecodebench":
+                spec = verifyit_spec(task.grader)
+                assert isinstance(spec, StdioSpec)
+                pairs = stdio_case_bytes(task, spec)
+                row["stdio_input_inventory"] = {
+                    "cases": len(pairs), "max_input_bytes": max(len(test_input) for test_input, _ in pairs)
+                }
             if args.version >= 6 and family == "mrcr":
                 evidence = piece.evidence_for(piece.submission)
                 if evidence is None or evidence.quality is None:
@@ -939,6 +978,15 @@ def render(args, difficulty_replay: StoragePath | None = None):
                         fingerprint, document_fingerprint(solver_context)
                     ):
                         raise ValueError(f"Packet context does not match the licensed document for {blinded_id}")
+                    if args.version >= 10 and family == "longbench-v2":
+                        blind = round_seven["no_document"][blinded_id]
+                        question = question_only(final_user_text(task.context.events), source_record["document"])
+                        if (
+                            not blind_admitted(blind) or blind["submission_sha256"] != entry["final_digest"]
+                            or blind["question_sha256"] != sha256(question.encode()).hexdigest()
+                        ):
+                            raise ValueError("LongBench item lacks a passing exact document-free solve")
+                        row["no_document_control"] = blind
                     source = source_record["ref"]
                     domain = source_record["document_domain"]
                     if notice := source_record.get("document_license_text"):
@@ -954,7 +1002,19 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 digest = entry["final_digest"]
                 role = entry["author_role"]
                 measured = read(args.judge_receipts / role / f"{digest}.json")
-                if args.version >= 9:
+                if args.version >= 10:
+                    if measured["effective_verifier_sha256"] != verifier_digest(task):
+                        raise ValueError("Exact oracle replays do not bind the runtime verifier")
+                    peer_id = measured["peer_blinded_id"]
+                    prior = v9_rows[blinded_id]
+                    expected_probes = round_seven_probes(
+                        task, prior, reference.reply, v9_rows[peer_id] if peer_id else None
+                    )
+                    oracle = checked_oracle_receipt(measured, prior)
+                    if oracle["passed"] < ORACLE_MINIMUM or exact_oracle(row) != exact_oracle(prior):
+                        raise ValueError("The visible exact reference did not pass four replay trials")
+                    row["judge_oracle_replay"] = oracle
+                elif args.version >= 9:
                     if measured["effective_verifier_sha256"] != verifier_digest(task):
                         raise ValueError("Round 6 judge controls do not bind the emitted runtime grader")
                     other = ""
@@ -983,6 +1043,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     canonical_reply(task) or reference.reply,
                     round_four=args.version >= 7,
                     round_six=args.version >= 9,
+                    round_seven=args.version >= 10,
                 )
                 if args.version >= 5 and task.grader.mode in {Mode.MATH, Mode.NUMERIC, Mode.MCQ}
                 else None
@@ -1002,7 +1063,9 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 closed_form_probes,
                 workspace_probes,
                 judge_connection,
-                verifier_digest(task) if args.version >= 9 and judge_probes is not None else None,
+                verifier_digest(task)
+                if (args.version >= 9 and judge_probes is not None) or (args.version >= 10 and task != original)
+                else None,
             )
             difficulty = piece.difficulty
             if not full_evidence and difficulty is None:
@@ -1165,6 +1228,7 @@ def main():
     parser.add_argument("--round-four-dispositions", type=StoragePath)
     parser.add_argument("--round-five-dispositions", type=StoragePath)
     parser.add_argument("--round-six-dispositions", type=StoragePath)
+    parser.add_argument("--round-seven-dispositions", type=StoragePath)
     parser.add_argument("--difficulty-replay", type=StoragePath, help="Apply the independently screened TARGET replay")
     parser.add_argument(
         "--family-cohort",
@@ -1185,6 +1249,8 @@ def main():
         parser.error("V8 and later require exact V7 reviewer dispositions")
     if args.version >= 9 and args.round_six_dispositions is None:
         parser.error("V9 requires exact V8 reviewer dispositions")
+    if args.version >= 10 and args.round_seven_dispositions is None:
+        parser.error("V10 requires exact V9 reviewer dispositions")
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)
     args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}
