@@ -561,3 +561,34 @@ PYTHONPATH=. uv run --no-sync python logbooks/206-festival/desk_impact.py "$ROOT
 ### Atomic release integration
 
 2026-12-31 UTC. [Grader revision](https://github.com/marin-community/marin-logbooks/commit/89345141e5e6e32f5dabc8da8e58acc979c08f46). The private archive built with `uv run --no-sync python -m experiments.post_training.office.desk_atomic outputs/office/desk-fresh-v1.parquet outputs/office/desk-fresh-atomic-v1.parquet` has SHA-256 `f5633f9ef652fd506ad3050af0584c277908d08edbdaa13ebebdab728ccdbcdc`. The [browser and evaluation instructions](../../experiments/post_training/README.md#grade-ticket-writes-and-reschedules) distinguish both releases. Verify the paired replay with the original reports and require the atomic report to reproduce every tool reply on both arms.
+
+### Atomic desk validation
+
+2026-12-31 UTC. **The new release rejected all 62 previously rewarded side-effect probes. All 240 ordinary attempts kept their grades.** Use this release for the stricter contract. The earlier versions remain available for historical comparison. The grader detects the writes after the attempt. It does not block the API calls. Genuine corrections to earlier successful changes can still lose credit. Reads retain the previous policy.
+
+| Frozen comparison | Atomic release |
+| --- | ---: |
+| Write the existing priority on an unrelated ticket | 0/60 rewarded |
+| Move the end time in advance of moving the start | 0/2 rewarded |
+| Two prior adversarial rounds | 0/120 rewarded |
+| Snowball v0.25 | 6/60 |
+| Big Mochi RL step 200 | 21/60 |
+| Luna medium | 50/60 |
+| Astra low | 60/60 |
+
+All 910 scripted probes and 540 release controls met expectations. The three positive controls per desk passed and all six negative controls failed. All 360 saved trajectories reproduced their calls and observations. The paired replay on [the integrated version](https://github.com/marin-community/marin-logbooks/commit/d8b9416a74ca282ce1bb91b6ce73dfb4a55d2790) yielded one shared success, five Snowball-only successes, 20 Mochi-only successes and 34 shared failures. The local browser API passed every reference solution after rejecting the extra edits on that desk. The Office, Festival and rollout engine tests had 425 passes and 14 skips. Type checking and lint passed on the changed files. No new model inference ran.
+
+Run the [release builder](../../experiments/post_training/README.md#grade-ticket-writes-and-reschedules) first. Use the trusted local data directory for the following checks. The private validation ZIP contains the browser checks, private fixture tests, validation driver and paired browser results. Both new files were read back byte for byte.
+
+```bash
+PYTHONPATH=. uv run --no-sync python logbooks/206-festival/check_atomic.py outputs/office
+PYTHONPATH=. uv run --no-sync python outputs/office/atomic-check/validate_release.py
+uv run --no-sync python -m experiments.post_training.office.desk_replay \
+  outputs/office/desk-fresh-atomic-v1.parquet outputs/office/mochi-200.json outputs/office/atomic-check/paired \
+  --original outputs/office/desk-fresh-v1.parquet --snowball outputs/office/fresh-v025.json
+```
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Atomic TaskSpecs | `f5633f9ef652fd506ad3050af0584c277908d08edbdaa13ebebdab728ccdbcdc` |
+| Validation ZIP | `a00706fc1cab014166f5a601b7e22d6a6b50ad3b9b4479515f98e6bb2e0c2aa3` |
