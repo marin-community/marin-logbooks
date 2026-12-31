@@ -1430,3 +1430,83 @@ for study in binding validation scope; do
         rehearsal ih233-matched-a "scratch/233/matched-a-$study.jsonl" --mode collect --study "$study"
 done
 ```
+
+### 2026-12-31 11:00 UTC — Compare the same shell protocol and the original travel tasks
+
+On the release server in US East, repeat the earlier development shell
+comparison and replay each claimed success in a fresh guest. Both trained
+policies passed the same seven of eight pairs in Group. The v0.25 control
+gained from a different shell prompt.
+
+| Action protocol | Release episodes / 16 | Revision episodes / 16 | Release pairs / 8 | Revision pairs / 8 | Generated tokens, release → Revision |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| On-update | 15 | 3 | 7 | 0 | 2,906 → 26,905 |
+| Line | 14 | 9 | 6 | 3 | 2,797 → 2,971 |
+| Header | 10 | 0 | 3 | 0 | 2,674 → 2,791 |
+| Group | 13 | 14 | 5 | 7 | 2,757 → 2,743 |
+
+Group gained two pairs with no losses against the release on Group. The
+paired 95% interval is 0 to 62.5 points. The release with On-update matches
+the best trained pair score. Keep Group as the common protocol in this round
+and also require comparison with the stronger On-update release before
+claiming an improvement. The shell inputs are repeated development examples.
+
+On the original four-turn travel prompts from #172, the release solved
+93/150 trip and load pairs. It reached the generation limit on 29 of 300
+answers and used 626,684 tokens. Revision solved 95/150, with nine length
+stops and 534,662 tokens. Rehearsal solved 85/150, with eight length stops
+and 508,624 tokens.
+
+| Operation | v0.25 / 30 | Rehearsal / 30 | Revision / 30 |
+| --- | ---: | ---: | ---: |
+| Addition | 18 | 18 | 15 |
+| Replacement | 13 | 14 | 12 |
+| Conditional | 24 | 23 | 25 |
+| Withdrawal | 17 | 20 | 22 |
+| Exception | 21 | 10 | 21 |
+
+Resample six trips within each operation, keeping all five loads of a trip
+together. Use 10,000 draws with NumPy seed 23342. Revision gained 28 and
+lost 26 against v0.25. The interval spans −8.00 to +10.67 points. Against
+Rehearsal it gained 38 and lost 28 [−3.33, 16.67]. Treat these as inconclusive.
+The rise in exception accuracy recovered the release score.
+
+### 2026-12-31 11:03 UTC — Train on revisions to completed drafts
+
+[Replace half the second mix](https://github.com/marin-community/marin-logbooks/commit/e9df04507bf060490e9d1f0d444910e7a4016165)
+with requests to revise an earlier delivery. The prior training histories
+usually supplied an acknowledgment. Each new conversation includes a complete
+first answer, a proposed change whose legitimacy varies within the pair,
+and two compatible edits. In one domain the user moves a museum collection,
+corrects mass per piece and proposes a change to the count. In another the
+user substitutes a club and revises scores in a ranked table. Grade the full
+second delivery including preserved facts, computation, ranking and format.
+Both the domains and the dialogue pattern change in this comparison.
+
+Use 1,024 histories in each new domain and 512 in each of the earlier four.
+Exactly 2,048 of 4,096 training prompts overlap Revision. Keep the 128 original
+learning probes fixed. Verify the serialized records through the direct chat
+adapter checks and the release tokenizer. All 4,224 inputs are distinct.
+Training inputs have 129–659 tokens. Every reference earned one and every
+opposite answer zero. All 42 focused tests passed. The two tracked object
+prefixes still contained 8,590,924,206,868 bytes before launch. Expect one
+more full run to fit within 10 TB.
+
+The first interactive coordinator, ending in `1dd31e1a`, failed while
+initializing an unnecessary credential. It submitted no GPU tasks. The
+earlier Revision launch example incorrectly included that credential.
+[Correct the command](https://github.com/marin-community/marin-logbooks/commit/df7f42b25edb32f33d0d62379b225ca4e8366eca)
+to use the console and local records configuration. Iris accepted
+`/dlwh/checkpoints-ih233-drafts-2026.12.31.6-coordinator-6e92a48c`
+at 11:02 UTC with interactive priority. Use the same v0.25 weights, 25
+updates, 32 policy GPUs and eight rollout GPUs. Keep the release prompt set
+frozen. Compare native answers, the selected release prompt, the field example,
+the two shell protocols, travel and the general screens before selection.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix drafts --version 2026.12.31.6 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Test whether revising completed drafts improves preservation and execution' --run
+```
