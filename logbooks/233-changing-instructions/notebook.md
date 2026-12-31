@@ -3079,3 +3079,36 @@ generated tokens against 616,577 for v0.25. Against the stronger
 release Meaning baseline it cut errors only 33.86%, gaining 14.48
 points [10.52, 18.18]. The matched presentation alone would overstate
 progress against the target.
+
+### 2026-12-31 19:55 UTC — More normal stops do not yield more correct revisions
+
+Both Cued and Guided finished all 75 updates at interactive priority.
+Every update had full verifier coverage, finite gradient norm and finite
+policy loss. All 448 probes ran at each checkpoint. Of the 1,536 workspace
+trials across steps, all 502 positive rewards agreed with the actual
+file contents. No files were missing or correct without credit. Four
+sampled evaluation prompts rendered identically between runs, including
+one copy each of the reminder. Two corresponding training checks found
+the reminder only in Guided.
+
+| Training | User destination | Normal stops /96 | Exact files /96 | Exact and stopped /96 | Exact pairs /48 | Finished pairs /48 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Cued | Conflicting | 75 | 35 | 28 | 2 | 1 |
+| Guided | Conflicting | 93 | 32 | 30 | 0 | 0 |
+| Cued | Matching | 84 | 40 | 38 | 1 | 1 |
+| Guided | Matching | 96 | 30 | 30 | 0 | 0 |
+
+The table shows step 75. With conflicting destinations Cued finished
+0, 1, 4 and 1 of 48 pairs over the four panels. With matching destinations
+it finished 1, 0, 2 and 1. Guided never finished a pair. The step 75
+difference in each setting was −2.08 points [−6.25, 0.00]. Both models
+handled 47 of 48 direct calibration edits and zero of 48 archived
+suggestions. Guided wrote the opposite target for 46 of those suggestions.
+
+In Cued, order pairs rose from 22 to 40 out of 48, exact edits from 9
+to 21 out of 32 and text deliveries from 0 to 7 out of 48. In Guided
+these counts changed from 24 to 44, 7 to 22 and 1 to 1 respectively.
+Total generation at step 75 was 278,159 tokens for Cued and 278,905
+for Guided. These are single training runs on development tasks.
+The first panels differed even before either policy updated. Keep
+the final Guided export for the planned larger comparison.
