@@ -390,7 +390,8 @@ archives exclude those credentials. The machine must permit network access.
 
 TaskSpec validation ties the grader to the answer:
 
-- An in-process `VerifyitGrader` cannot grade `file` or `workspace_state` answers.
+- An in-process `VerifyitGrader` can grade one captured `file` output. By default the file is graded even at a turn limit. Set `TaskSpec.file_stop_reason="stop"` to require a normal stop as well. An absent or different stop reason then gives `submission_failure` with zero reward. This setting requires a local file verifier and excludes model judges.
+- A `workspace_state` answer requires a grader with a placement.
 - A `VerifyitGrader` with a placement cannot grade `native_action` answers. Its workspace modes (`stdio`, `pytest`, `junit`, and `gotest`) cannot grade `text`, `number`, or `json` answers.
 - `ScriptGrader.answer_path` must be `None` for `file`, `state`, and `workspace_state` answers. `conversation_path` must not replace a verifier resource.
 - Answer paths, output paths, and output directories must lie outside `/tests` and `/logs/verifier`.

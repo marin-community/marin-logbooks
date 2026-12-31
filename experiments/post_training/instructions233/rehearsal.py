@@ -4,6 +4,7 @@
 """Generate exact-reward practice with decisions that depend on the system message."""
 
 import random
+from collections.abc import Iterator
 from enum import StrEnum
 
 from finestore.rl.strata import TaskStrata
@@ -109,10 +110,16 @@ class Mix(StrEnum):
     DOCUMENT = "document"
     CONSISTENT = "consistent"
     CONFLICT = "conflict"
+    PROMPTED = "prompted"
+    FINISHED = "finished"
+
+    @property
+    def requests_confirmation(self) -> bool:
+        return self in (Mix.PROMPTED, Mix.FINISHED)
 
     @property
     def path_probes(self) -> bool:
-        return self in (Mix.CONSISTENT, Mix.CONFLICT)
+        return self.requests_confirmation or self in (Mix.CONSISTENT, Mix.CONFLICT)
 
     @property
     def action_probes(self) -> bool:
@@ -127,6 +134,10 @@ def training(mix: Mix) -> list[workshop.Example]:
     """Replace half the matched pairs and leave the probes unchanged."""
     if mix == Mix.REHEARSAL:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
+    if mix.requests_confirmation:
+        return [
+            workspace.request_confirmation(r) if r.task.id.startswith("shell/") else r for r in training(Mix.CONFLICT)
+        ]
     if mix.action_probes:
         rows = training(Mix.DRAFTS)
         if mix.path_probes:
@@ -148,6 +159,15 @@ def training(mix: Mix) -> list[workshop.Example]:
     return rows
 
 
+def training_tasks(rows: list[workshop.Example], mix: Mix) -> Iterator[TaskSpec]:
+    """Change the stop requirement only on the file training split of the reward experiment."""
+    for row in rows:
+        spec = task(row)
+        if mix == Mix.FINISHED and spec.answer_type == AnswerType.FILE:
+            spec = TaskSpec.model_validate(dict(spec.model_dump(), file_stop_reason="stop"))
+        yield spec
+
+
 def build_data(output: str, mix: Mix) -> None:
     """Write training and a common learning probe in the native task format."""
     if mix.action_probes:
@@ -167,5 +187,6 @@ def build_data(output: str, mix: Mix) -> None:
         }
         if len(strata) != len(rows):
             raise ValueError("Duplicate practice identifier")
-        records = task_records(map(task, rows), strata)
+        tasks = training_tasks(rows, mix) if split == "train" else map(task, rows)
+        records = task_records(tasks, strata)
         write_parquet_file(records, prefix_join(output, f"{split}.parquet"), schema=TASK_SCHEMA)

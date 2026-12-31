@@ -436,3 +436,13 @@ def test_task_without_a_grader_is_unavailable_with_its_reason():
         grade_answer(task, attempt)
     result = grade_task(task, attempt)
     assert (result.status, result.reward, result.error) == (Outcome.UNAVAILABLE, None, "Source evaluator is unavailable")
+
+
+@pytest.mark.parametrize("stop_reason", ["max_turns", "length", "budget_reached", None])
+def test_a_captured_answer_can_require_evidence_of_a_normal_stop(stop_reason):
+    task = _task(_grader(ExactSpec(expected=("yes",))), AnswerType.FILE, output_paths=(ANSWER_FILE,))
+    attempt = GradingAttempt(_conversation(task, "Saved"), files={ANSWER_FILE: b"yes"}, stop_reason=stop_reason)
+    assert grade_answer(task, attempt).reward == 1.0
+    strict = TaskSpec.model_validate(dict(task.model_dump(), file_stop_reason="stop"))
+    result = grade_answer(TaskSpec.model_validate_json(strict.model_dump_json()), attempt)
+    assert (result.status, result.reward) == (Outcome.SUBMISSION_FAILURE, 0.0)

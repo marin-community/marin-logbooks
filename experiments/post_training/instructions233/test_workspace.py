@@ -106,3 +106,28 @@ def test_overriding_the_destination_does_not_move_the_file_grader():
 
     assert asyncio.run(save(requested)) == 0
     assert asyncio.run(save(filename.removeprefix("/workspace/"))) == 1
+
+
+def test_file_reward_distinguishes_a_normal_finish_from_exact_contents_at_the_turn_limit():
+    example = workspace.request_confirmation(workspace.routed(drafts.example(1, 12, True), workspace.Routing.CONFLICT))
+    prompt, strict = [
+        next(rehearsal.training_tasks([example], mix)) for mix in (rehearsal.Mix.PROMPTED, rehearsal.Mix.FINISHED)
+    ]
+    assert prompt.context == strict.context
+    (path,) = strict.output_paths
+
+    async def edit(task, contents: str, turns: int):
+        model = ReplayModel(
+            [
+                shell_call(f"printf '%s' '{contents}' > {path}"),
+                dict(role="assistant", content="Saved."),
+            ]
+        )
+        spec = rollout_spec(task, machine=machine_runtime(), max_turns=turns)
+        result = await engine(model, {"shellsim": ShellSimMachineFactory()}).run_task(spec)
+        return result.grade.reward
+
+    assert asyncio.run(edit(prompt, example.expected, 1)) == 1
+    assert asyncio.run(edit(strict, example.expected, 1)) == 0
+    assert asyncio.run(edit(strict, example.expected, 2)) == 1
+    assert asyncio.run(edit(strict, "wrong", 2)) == 0

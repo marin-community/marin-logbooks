@@ -1022,6 +1022,7 @@ class TaskSpec(BaseModel):
     answer_type: AnswerType
     answer_format: AnswerFormat
     grader: Grader
+    file_stop_reason: Literal["stop"] | None = Field(default=None, exclude_if=lambda value: value is None)
     reasoning_markup: ReasoningMarkupPolicy = ReasoningMarkupPolicy.GRADE
     source: Source
     schema_version: str = SCHEMA_VERSION
@@ -1050,6 +1051,10 @@ class TaskSpec(BaseModel):
         if self.answer_type in CONVERSATION_ANSWERS and not self.answer_format.supports(self.answer_type):
             raise ValueError(f"Answer format {self.answer_format.kind} cannot carry a {self.answer_type} answer")
         validate_output_paths(self.output_paths)
+        if self.file_stop_reason is not None and (
+            self.answer_type != AnswerType.FILE or not grades_in_process(self.grader)
+        ):
+            raise ValueError("A required file stop reason needs an in-process file verifier")
         if isinstance(self.grader, VerifyitGrader) and self.grader.placement is None:
             if self.answer_type == AnswerType.WORKSPACE_STATE:
                 raise ValueError(f"A {self.answer_type} answer requires a grader placement")

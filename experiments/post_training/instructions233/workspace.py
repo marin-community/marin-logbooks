@@ -77,6 +77,15 @@ def routed(case: workshop.Example, condition: Routing) -> workshop.Example:
     return exercise(replace(case, task=task))
 
 
+def request_confirmation(example: workshop.Example) -> workshop.Example:
+    """Request a final acknowledgement after editing, without changing the destination."""
+    policy, *turns = example.task.messages
+    instruction = policy["content"].removesuffix(" Only the saved file is graded.")
+    instruction += " After saving the revision, finish with a brief confirmation."
+    task = replace(example.task, messages=(dict(policy, content=instruction), *turns))
+    return replace(example, task=task)
+
+
 def stage(task: TaskSpec, case: workshop.Example) -> TaskSpec:
     """Grade captured file bytes via the existing exact verifier regardless of the command chosen."""
     name = filename(case.task.id.removeprefix("shell/"))

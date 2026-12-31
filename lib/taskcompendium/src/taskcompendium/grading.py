@@ -125,6 +125,8 @@ def answer_submission(task: TaskSpec, attempt: GradingAttempt) -> Submission:
             raise SubmissionFailure("State submission requires captured state")
         return attempt.state
     if task.answer_type == AnswerType.FILE and len(task.output_paths) == 1:
+        if task.file_stop_reason is not None and task.file_stop_reason != attempt.stop_reason:
+            raise SubmissionFailure(f"File submission requires a normal stop, got {attempt.stop_reason!r}")
         return file_submission(task.output_paths[0], attempt)
     raise TypeError(f"A {task.answer_type} answer is not extracted from the attempt")
 
