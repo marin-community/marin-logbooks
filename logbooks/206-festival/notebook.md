@@ -622,3 +622,16 @@ PYTHONPATH=. uv run python logbooks/206-festival/desk_after.py compare outputs/o
 2026-12-31 UTC. The interactive allocation for attempt `afd7a74c5f72` used about 4.2 H100-hours and exited during loader initialization. It recorded zero updates and produced no trained policy. The inherited asynchronous recipe reserved three batches of 32 prompts plus one spare, exceeding the 40 distinct training tasks. The original scores remain the only measurements available.
 
 [Set staleness to zero](../../experiments/post_training/snowball_rl.py) to reserve one batch plus one spare. Keep all four completions per prompt, all eight updates and the original family split. The [runner](../../experiments/post_training/rl_compose.py) now rejects selections with too few rows at construction time. The loader still checks distinct identifiers. The [regression test](../../experiments/post_training/rl_tests/test_runner_models.py) constructs the corrected job and rejects the previous window on 40 rows. The updated plan uses `--version 2026.12.31.2` and the same locked selection. All 67 runner tests and changed-file lint passed. A separate targeted Pyrefly check reported three existing diagnostics on unchanged lines in the runner and its tests.
+
+### Snowball desk training result
+
+2026-12-31 UTC. The [corrected recipe](https://github.com/marin-community/marin-logbooks/commit/ccdacb47180b15141cda5d29074daef116877630) completed eight synchronous RLOO updates in one run. Iris and the native receipt both reported success for `af6f42b110d5`. The step-eight export had all 39 indexed shards and both tokenizer files matched the release byte for byte. Worker durations imply about 31.8 H100-hours for training and 10.8 for export, plus the earlier 4.2 for startup failure. Training used five hosts and export used four sequentially.
+
+| Sampled training outcome | Updates 1–4 | Updates 5–8 |
+|---|---:|---:|
+| Grader passes | 193/512 (37.7%) | 238/512 (46.5%) |
+| Groups with at least one pass | 95/128 | 104/128 |
+| Groups with mixed rewards | 87/128 | 86/128 |
+| Length stops | 45/512 | 70/512 |
+
+The verifier graded all 1,024 rollouts. Batch pass counts out of 128 were 41, 45, 51, 56, 52, 60, 62 and 64. The batches reused training tasks with sampling at temperature 0.7. These figures describe the learning curve. Use the paired greedy panel to assess transfer. The private dashboard required a separate Marina login, so this record uses the native attempt metrics.
