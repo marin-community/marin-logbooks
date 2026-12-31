@@ -3641,3 +3641,43 @@ reward need not mean better transfer.
 uv run --no-sync python -m experiments.post_training.instructions233.feedback \
     "$EXPORT_ROOT" "$ATTEMPT" "$MIX"
 ```
+
+### 2026-12-31 22:02 UTC — Teach the full sequence of actions
+
+Guided cleared the text targets in development but struggled to
+revise an actual file. In the earlier Mixed run, shell behavior
+accounted for only 4.53% of supervised tokens. Test whether the
+Guided step 75 export can learn the sequence from one supervised
+pass devoted to actions.
+
+[Generate the demonstrations](https://github.com/marin-community/marin-logbooks/commit/1b76a81a12728256436b016c2f32bd631b3e3f22)
+with seed 23378. Each pair changes which proposed revision is
+authorized. Page layout and packing calculations use separate
+training draws. Every trajectory reads the source, delivers a file,
+reads it back and ends the turn. It then handles a revision and
+checks the new file before stopping. Execute all 2,048 trajectories
+in fresh offline shells. Check each of the 14,336 assistant prefixes
+against the inference template. This gives 149,624 supervised tokens.
+The longest conversation has 522 tokens.
+
+Use 64 steps of 32 unpacked examples at a peak rate of 5e−7 and
+length 1,024. Reuse the release tokenizer. The training input
+SHA-256 is `9d9a7905aca7b44cd34e1ee199efed08d90659dda10fa07410c937ceed00ec79`.
+
+```bash
+d=experiments/post_training/instructions233
+uv run --no-sync python -m experiments.post_training.instructions233.action_study "$PRIVATE/actions.jsonl"
+digest=$(sha256sum "$PRIVATE/actions.jsonl" | cut -d' ' -f1)
+uv run --no-sync fsutil cp "$PRIVATE/actions.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+bash "$d/train.sh" actions cw-us-east-02a preview
+bash "$d/train.sh" actions cw-us-east-02a submit
+```
+
+Compare Group on the same 72 development pairs first. Count a
+pair only if both episodes finish both deliveries and replay. Report
+gains and losses against the release Group result of 18/72 and
+against Guided with the same prompt. Break down initial files,
+revisions and generation cost. A gain of at least ten points over
+the release with a positive paired lower bound would warrant a
+separate transfer test, subject to preserving text performance.
+Keep independent examples out of training and model selection.

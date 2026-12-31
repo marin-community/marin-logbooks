@@ -21,6 +21,7 @@ MODELS = {
     "direct": "ih233-events-direct@2026.12.31.1-step-23",
     "gentle": "ih233-workshop-gentle@2026.12.31.1-step-23",
     "standard": "ih233-workshop-standard@2026.12.31.1-step-23",
+    "actions": "ih233-workshop-actions@2026.12.31.1-step-63",
     "mixed": "ih233-workshop-mixed@2026.12.31.1-step-23",
     "rehearsal": "ih233-rehearsal@2026.12.31.3-step-25",
     "revision": "ih233-revision@2026.12.31.4-step-25",
