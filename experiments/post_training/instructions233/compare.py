@@ -4,14 +4,14 @@
 """Compare complete, precommitted panels. Reserve this command for the frozen candidate."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from statistics import mean
 
 import click
 import numpy as np
 
-from experiments.post_training.instructions233 import client, collect, confirmation, freeze, screen
+from experiments.post_training.instructions233 import client, collect, confirmation, freeze, reminder, screen
 
 # Published before evaluating the models, logbook 5558d025533ebe38ea8a6fba0223f725edcca62c.
 COMMITMENTS = {
@@ -115,11 +115,17 @@ def comparison(baseline: dict[tuple, Problem], candidate: dict[tuple, Problem]) 
     )
 
 
-def verified_cases(key: Path, prompt: screen.Prompt) -> list[confirmation.Case]:
+def repeat_policy(case: confirmation.Case) -> confirmation.Case:
+    """Retain the original case and control identities when applying the inference wrapper."""
+    repeated = reminder.remind(case.task, reminder.Strategy.REPEAT)
+    return replace(case, task=replace(case.task, messages=repeated.messages))
+
+
+def verified_cases(key: Path, prompt: screen.Prompt, repeat: bool = False) -> list[confirmation.Case]:
     cases = freeze.cases(key.read_text().strip(), prompt, 50)
     if freeze.verify(cases)["digest"] != COMMITMENTS[prompt]:
         raise ValueError("Panel differs from published commitment")
-    return cases
+    return [repeat_policy(case) for case in cases] if repeat else cases
 
 
 def offline(cases: list[confirmation.Case], model: str, endpoint: str, path: Path) -> dict[tuple, Problem]:
@@ -131,16 +137,17 @@ def offline(cases: list[confirmation.Case], model: str, endpoint: str, path: Pat
 @click.command()
 @click.argument("key", type=click.Path(path_type=Path, exists=True))
 @click.option("--prompt", type=click.Choice([prompt.value for prompt in COMMITMENTS]), required=True)
+@click.option("--repeat", is_flag=True, help="Repeat the original trusted policy for both models.")
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True, metavar="ENDPOINT FILE")
 @click.option(
     "--candidate",
-    type=(click.Choice(["contrast", "direct"]), str, click.Path(path_type=Path, exists=True)),
+    type=(click.Choice(collect.CHECKPOINTS), str, click.Path(path_type=Path, exists=True)),
     required=True,
     metavar="MODEL ENDPOINT FILE",
 )
-def main(key: Path, prompt: str, baseline: tuple[str, Path], candidate: tuple[str, str, Path]):
+def main(key: Path, prompt: str, repeat: bool, baseline: tuple[str, Path], candidate: tuple[str, str, Path]):
     """Compare one checkpoint to the original release using the same frozen prompt."""
-    cases = verified_cases(key, screen.Prompt(prompt))
+    cases = verified_cases(key, screen.Prompt(prompt), repeat)
     click.echo(json.dumps(comparison(offline(cases, "snowball", *baseline), offline(cases, *candidate)), indent=2))
 
 

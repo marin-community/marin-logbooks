@@ -12,7 +12,7 @@ from experiments.post_training.instructions233 import client, collect, edits, ra
 
 
 @click.command()
-@click.argument("model", type=click.Choice(["snowball", "contrast", "direct"]))
+@click.argument("model", type=click.Choice(["snowball", *collect.CHECKPOINTS]))
 @click.argument("endpoint")
 @click.argument("orders", type=click.Path(path_type=Path))
 @click.argument("changes", type=click.Path(path_type=Path))

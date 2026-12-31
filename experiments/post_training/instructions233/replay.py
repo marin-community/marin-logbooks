@@ -114,7 +114,7 @@ def comparison(baseline: dict[tuple[str, int, bool], Attempt], candidate: dict[t
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True)
 @click.option(
     "--candidate",
-    type=(click.Choice(["direct", "contrast"]), str, click.Path(path_type=Path, exists=True)),
+    type=(click.Choice(collect.CHECKPOINTS), str, click.Path(path_type=Path, exists=True)),
     required=True,
 )
 def main(key: Path, prompt: str, baseline: tuple[str, Path], candidate: tuple[str, str, Path]):

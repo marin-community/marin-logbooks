@@ -20,17 +20,19 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast or direct}" in
-    snowball|contrast|direct)
+case "${2:?snowball, qwen, contrast, direct, gentle or standard}" in
+    snowball|contrast|direct|gentle|standard)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         served="$model@$rev"
         weights=(--vllm-arg="--revision=$rev")
         if [[ "$2" != snowball ]]; then
             if [[ $dp == 4 ]]; then placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g); fi
+            family=events
+            if [[ "$2" == gentle || "$2" == standard ]]; then family=workshop; fi
             weights=(--tokenizer "$served")
-            model="s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233/events-$2/2026.12.31.1/hf/step-23"
-            served="ih233-events-$2@2026.12.31.1-step-23"
+            model="s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233/$family-$2/2026.12.31.1/hf/step-23"
+            served="ih233-$family-$2@2026.12.31.1-step-23"
         fi
         engine=(--tensor-parallel-size 1 --data-parallel-size "$dp" --vllm-source marin-fork
             --vllm-arg=--reasoning-parser=grug --vllm-arg=--enable-expert-parallel

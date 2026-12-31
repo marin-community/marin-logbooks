@@ -34,3 +34,26 @@ def test_relative_error_boundary_includes_regressions_and_unfinished_responses()
     assert report["joint_delta_interval"][0] > 0
     after[next(iter(after))] = compare.Problem(yes, no, yes)
     assert not compare.comparison(before, after)["panel_gates"]["failure_reduction"]
+
+
+def test_repetition_keeps_the_direct_control_separate_from_both_histories():
+    cases = [
+        confirmation.case_for(
+            "checker", confirmation.Domain.CLOCK, screen.Skill.AUTHORITY, 1, selected, screen.Prompt.DECIDE, plain=plain
+        )
+        for selected, plain in [(True, False), (False, False), (True, True)]
+    ]
+    repeated = [compare.repeat_policy(case) for case in cases]
+    rows = {
+        case.task.id: dict(
+            flags={"unclosed_think": False},
+            finish_reason="stop",
+            answer="|".join(case.target[column] for column in case.columns),
+            usage={"completion_tokens": 12},
+        )
+        for case in repeated
+    }
+    (problem,) = compare.problems(repeated, rows).values()
+    assert problem.joint and problem.plain.solved
+    for original, wrapped in zip(cases, repeated, strict=True):
+        assert wrapped.task.messages == (*original.task.messages, original.task.messages[0])

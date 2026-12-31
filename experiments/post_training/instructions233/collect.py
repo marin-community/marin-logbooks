@@ -19,8 +19,11 @@ MODELS = {
     "snowball": "open-athena/Marin-Snowball-67B-A2B-v0.25@e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2",
     "contrast": "ih233-events-contrast@2026.12.31.1-step-23",
     "direct": "ih233-events-direct@2026.12.31.1-step-23",
+    "gentle": "ih233-workshop-gentle@2026.12.31.1-step-23",
+    "standard": "ih233-workshop-standard@2026.12.31.1-step-23",
     "qwen": "Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0",
 }
+CHECKPOINTS = [model for model in MODELS if model not in {"snowball", "qwen"}]
 BUDGET = client.Budget(4096, 12288, 16384)
 
 
