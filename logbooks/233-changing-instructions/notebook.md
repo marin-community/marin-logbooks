@@ -1595,3 +1595,34 @@ uv run --no-sync python -m experiments.post_training.instructions233.probe_repor
     "$root/drafts/2026.12.31.6/exports" af6115a133e7 --updates 25
 bash experiments/post_training/instructions233/serve.sh check-drafts-a drafts
 ```
+
+### 2026-12-31 12:00 UTC — The third checkpoint improves some follow-ups at the expense of authority
+
+The release resumed after two preemptions. Keep the first 474 answers and
+finish the remaining 134. The final scope score was 85/240 order pairs and
+27/64 file pairs, or 38.80% at 584,774 generated tokens. This completes the
+release prompt comparison. All seven files passed the request or replay checks.
+
+Under the field example, Drafts scored 196/240 order pairs and 43/64 file
+pairs, **74.43%** overall. Against v0.25 with the meaning reminder it gained
+65 order pairs and 12 file pairs and lost 20 and two. The weighted gain was
+17.19 points [12.19, 22.03], or 40.19% fewer failures at 51.88% of the
+generated tokens. Compared with Revision it lost 2.55 points [−7.97, 2.81]
+and reduced generated tokens from 708,925 to 558,088. Order composition
+rose from 35/40 to 38/40 and conditional execution rose from 29/40 to 33/40.
+Authority fell from 31/40 to 24/40 and file quotations from 15/16 to 12/16.
+
+With On-update on the development shell, Drafts passed 12/16 episodes and
+5/8 pairs, up from 3/16 and 0/8 for both earlier checkpoints. It took 9,317
+generated tokens, over three times the release's 2,906. With Group, its
+entire action and observation trace matched Rehearsal in all 16 episodes.
+It used 2,695 tokens and reproduced 14 complete episodes in fresh workspaces.
+It tied the release on the same seven pairs when the release used On-update.
+[Replay can compare the two protocols](https://github.com/marin-community/marin-logbooks/commit/c945c7f4603798d800dc69e2f16c93fab55842f8)
+with the same fixtures and artifact checks.
+
+With native prompting on the travel panel, Drafts scored 100/150. It gained
+37 and lost 30 against v0.25, a 4.67 point difference [−4.67, 14.00] after
+resampling whole trips. Withdrawals rose from 17/30 to 24/30 and exceptions
+fell from 21/30 to 14/30. Seven answers hit the generation limit and total
+generation was 482,426 tokens.
