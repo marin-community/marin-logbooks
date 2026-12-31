@@ -1717,3 +1717,37 @@ Follow the [frozen practice protocol](#2026-12-29-practice-protocol-before-seein
 The coordinator and all four training workers succeeded on their first attempt. One execution recorded 17 distinct finite losses from step 0 through 16, starting at 0.766038 and ending at 0.281000. The native checkpoint write completed. The inference export matched the punctuation control on config and index hashes and all 79 shard sizes (268,315,593,568 bytes). The step-16 manifest has SHA-256 `b2b07b6d3253f1f8b50a6c90fff2b5cef05161ece0b58f8b6bcee79151312d95`.
 
 Use Reno job `ih172-release28-practice-directspace-e433717881` with interactive priority for both coordinator and inference worker. The preview verified the pinned evaluator, tokenizer, generation settings and all 256 distinct requests. The saved release and punctuation replies matched their receipts. Apply the [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) and comparisons above to the first replies. Keep the 23-task evaluation closed until the accuracy, length and accounting requirements all pass.
+
+### 2026-12-31 A space reduced extra openings but cost four GSM8K answers
+
+The coordinator and inference worker both received interactive priority. The coordinator verified both metered windows and completed all 256 requests. Each first reply matched its claim and request. No answer was empty, hit the cutoff or left a reasoning span open.
+
+| Practice group | Correct, release → punctuation → space | Generated tokens, same order | Malformed replies, same order |
+| --- | ---: | ---: | ---: |
+| Algebra | 128 → 125 → 125 | 95,366 → 34,576 → 35,207 | 0 → 8 → 2 |
+| GSM8K | 116 → 118 → 114 | 26,736 → 12,448 → 15,264 | 0 → 9 → 11 |
+| Total | 244 → 243 → 239 | 122,102 → 47,024 → 50,471 | 0 → 17 → 13 |
+
+Against release, five answers improved and ten regressed. Generated tokens fell by a factor of 2.42. All 128 algebra replies contained reasoning. Both extra openings followed a newline. All 11 stray GSM8K closings immediately preceded a box. The malformed markers prevent a reliable reasoning total. Reject this checkpoint for the full evaluation.
+
+Against punctuation, the same nine long algebra questions used 13,945 → 12,189 tokens with unchanged grades. The other 119 used 20,631 → 23,018 with two gains and two losses. GSM8K added 2,816 tokens with one gain and five losses. The separator change reduced one kind of marker error while increasing the other.
+
+### 2026-12-31 Three thinking solutions per four questions
+
+Moving from one quarter to one half thinking targets reduced algebra generation from 46,598 to 34,576 and increased correct answers from 120 to 125. Test whether another 136 thinking targets reduce long algebra replies further. Less supervision on direct replies may hurt GSM8K accuracy or increase stray closings. Return to the punctuation control's original newline and peak learning rate.
+
+Within each subject and question length quartile, keep the first pair of each four in the balanced assignment and train the second pair entirely in thinking mode. Hold the selected questions, derivations, answer values and shuffle fixed.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=fc9c14aa0696bf9b6674b7c0cf2b1f76786a62062af0cdbbd4c204a0809dbfc0
+uv run --no-sync python -m "$module" prepare "$practice" "$threequarter" --arm threequarter
+echo "$sha  $threequarter/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm threequarter
+```
+
+All 544 questions matched the punctuation control in order. The 272 original thinking targets and 136 retained direct targets matched exactly. The other 136 preserved the work and answer with the punctuation control's thinking format. Thinking targets cover 288 of 384 algebra and 120 of 160 GSM8K examples. The longest example has 944 tokens and supervision covers 54,496 tokens. The dry run, 58 tests, lint and type checks passed.
+
+Verify uploaded bytes under `threequarter/$sha/`. Use Reno job `ih172-release28-threequarter-fc9c14aa0696` with interactive priority for the coordinator and children. Run `train "$sha" --arm threequarter --run` from release at peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require a successful coordinator and four trainer tasks, 17 finite losses in one execution and a verified step-16 export.
+
+Compare first replies against release, the punctuation control and the quarter-thinking trial on the [frozen practice panel](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Report paired grades, marker errors and token totals, separating the same nine long algebra questions. Require full accounting, all 128 algebra replies with reasoning, zero malformed replies, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before the 23-task comparison.

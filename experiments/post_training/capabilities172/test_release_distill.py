@@ -258,7 +258,13 @@ def test_direct_formats_preserve_nested_braces_and_thinking_targets(arm: Arm, ex
     assert with_final_cue(thinking, arm) == with_final_cue(thinking, Arm.BOX_PERIOD)
 
 
-def test_quarter_thinking_keeps_control_selection_and_shuffle_in_each_quartile():
+@pytest.mark.parametrize(
+    ("assignment", "fixed_mode", "thinking_per_group"),
+    [(ModeAssignment.QUARTER, ModeAssignment.DIRECT, 2), (ModeAssignment.THREE_QUARTER, ModeAssignment.THINKING, 6)],
+)
+def test_mode_mix_keeps_control_selection_and_shuffle_in_each_quartile(
+    assignment: ModeAssignment, fixed_mode: ModeAssignment, thinking_per_group: int
+):
     pool = [
         Assessment(
             i,
@@ -280,17 +286,15 @@ def test_quarter_thinking_keeps_control_selection_and_shuffle_in_each_quartile()
         return rows
 
     control = select(ModeAssignment.BALANCED)
-    direct = select(ModeAssignment.DIRECT)
-    quarter = select(ModeAssignment.QUARTER)
+    fixed = select(fixed_mode)
+    mixture = select(assignment)
     counts = [0] * 4
-    for row, original, plain in zip(quarter, control, direct, strict=True):
-        if row["chat_template_kwargs"]["enable_thinking"]:
-            assert row == original
-            index = int(row["messages"][0]["content"].split()[-1])
-            counts[index // 8] += 1
-        else:
-            assert row == plain
-    assert counts == [2, 2, 2, 2]
+    for row, original, alternate in zip(mixture, control, fixed, strict=True):
+        thinking = row["chat_template_kwargs"]["enable_thinking"]
+        assert row in (original, alternate)
+        index = int(row["messages"][0]["content"].split()[-1])
+        counts[index // 8] += int(thinking)
+    assert counts == [thinking_per_group] * 4
 
 
 @pytest.mark.parametrize(
