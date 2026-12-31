@@ -3681,3 +3681,61 @@ revisions and generation cost. A gain of at least ten points over
 the release with a positive paired lower bound would warrant a
 separate transfer test, subject to preserving text performance.
 Keep independent examples out of training and model selection.
+
+### 2026-12-31 22:23 UTC — Does the agent know which inputs are on disk?
+
+Files finished all 75 updates with full verifier coverage and four
+panels of 448 examples each. At step 75 it solved 31/48 order pairs,
+22/32 configuration edits and 22/48 text deliveries. It used 564,114
+generated tokens across the panel. All 340 rewarded files from the
+four panels matched their targets.
+
+| Filenames at step 75 | Exact files /96 | Exact and stopped /96 | Exact pairs /48 | Both stopped and exact /48 |
+| --- | ---: | ---: | ---: | ---: |
+| Conflicting | 63 | 45 | 20 | 11 |
+| Matching | 61 | 37 | 21 | 8 |
+
+Read all 192 final workspace transcripts. In 91, the first tool
+arguments included the input filename and a tool result contained
+“No such file”. The source is present in the user message. Only
+the first delivery is on disk. Of those 91, 26 finished with the
+right file and 42 left the right file but exhausted the four turns.
+Only one of those 42 repeated an identical tool name and argument
+string. None of the other 101 episodes left a correct file without
+stopping. This association could depend on the type of task.
+
+[Vary only which files are staged](https://github.com/marin-community/marin-logbooks/commit/719d7cd55d69e38e946cfba5b5c965deaaa3f09d).
+Files provides both the input and the previous result on disk for
+all 1,024 training pairs. Partial omits the input for a random 512
+pairs. Transcript omits it for all pairs. Both sides always see
+identical file inventories. All three retain the previous delivery
+on disk, the full input in the user message, the same targets, the
+same 2,048 text examples and the same evaluation cases.
+
+Compare each new run with Files at step 75 on conflicting paths,
+requiring two correct files and normal stops. Report matching paths
+and all text scores too. Track missing-file errors, exact files left
+at the turn limit and tokens. Treat both comparisons as exploratory.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.availability" "$EXPORT_ROOT" "$ATTEMPT" --step 75
+uv run --no-sync python -m "$mod.reinforce" --mix "$MIX" --version "$VERSION" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Test whether keeping the raw input only in the conversation changes transfer on file revisions' --run
+```
+
+Use `partial` with version `2026.12.31.38` and `transcript` with
+`2026.12.31.39`. Both previews passed.
+
+### 2026-12-31 22:23 UTC — Keep the tokenizer identical for Actions
+
+The first launch spent several minutes staging weight shards in a
+tokenizer cache. Stop it before the first update. The Guided export
+contains byte-identical copies of the pinned tokenizer JSON, tokenizer
+configuration and chat template. [Load them directly](https://github.com/marin-community/marin-logbooks/commit/7830345cec9bc79f646a0ac033e78b8fbd5ad96c)
+for version `2026.12.31.37`. All workers joined. The offline tracker
+skipped the YAML artifact because it could not serialize a bfloat16
+dtype. Use the committed recipe. Run `delivery` with `--study actions`
+to compare Group with Direct, which uses the same unassisted reply
+format as the demonstrations.
