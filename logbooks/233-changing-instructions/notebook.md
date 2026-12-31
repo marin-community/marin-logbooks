@@ -2947,3 +2947,28 @@ Use the same four-H100 serving configuration. All 62 focused tests pass.
 uv run --no-sync python -m experiments.post_training.instructions233.register \
   "$MODEL" "$ENDPOINT" "$OUTPUT_PREFIX" --mode collect --study choice
 ```
+
+### 2026-12-31 18:56 UTC — Check for a preference for a particular answer token
+
+Both models completed the first 704 classifications. Neither used the
+quoted label. The release gave identical categories to the two branches
+of 233/352 pairs and Revision did so on 347/352. Revision chose blocked
+695 times, including 347/352 requests where the proposed edit should
+be applied. The release chose permitted on 126/352 authorized branches
+and 119/352 restricted branches. The presentation itself might drive
+these choices.
+
+[Rotate the categories](https://github.com/marin-community/marin-logbooks/commit/31133c9e08)
+through five letter positions once per conversation. Keep the definitions
+and transcript fixed. Shuffle the 3,520 resulting prompts before
+collection. Count identical letter choices across all five rotations
+separately from identical decoded categories. The output letters and
+their positions move together. This comparison cannot distinguish
+between letter and position bias. The rotation is diagnostic only.
+Do not substitute its results for the original classification before
+the final answer. All 63 focused tests passed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.register \
+  "$MODEL" "$ENDPOINT" "$OUTPUT_PREFIX" --mode collect --study rotation
+```
