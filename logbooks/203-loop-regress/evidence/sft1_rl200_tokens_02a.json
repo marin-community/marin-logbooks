@@ -1,0 +1,442 @@
+{
+  "elapsed_sec": 4.24,
+  "families": {
+    "gpqa-diamond": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 594,
+        "n_with_tokens": 594,
+        "n_from_attempt": 594,
+        "n_from_sample": 0,
+        "total_tokens": 18440599,
+        "mean_tokens": 31044.78
+      },
+      "rl200": {
+        "n_scored": 594,
+        "n_with_tokens": 594,
+        "n_from_attempt": 594,
+        "n_from_sample": 0,
+        "total_tokens": 8107164,
+        "mean_tokens": 13648.42
+      }
+    },
+    "arc-agi-2": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 334,
+        "n_with_tokens": 334,
+        "n_from_attempt": 334,
+        "n_from_sample": 0,
+        "total_tokens": 26918582,
+        "mean_tokens": 80594.56
+      },
+      "rl200": {
+        "n_scored": 334,
+        "n_with_tokens": 334,
+        "n_from_attempt": 334,
+        "n_from_sample": 0,
+        "total_tokens": 26336067,
+        "mean_tokens": 78850.5
+      }
+    },
+    "simpleqa-verified": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 1000,
+        "n_with_tokens": 1000,
+        "n_from_attempt": 1000,
+        "n_from_sample": 0,
+        "total_tokens": 99626,
+        "mean_tokens": 99.63
+      },
+      "rl200": {
+        "n_scored": 1000,
+        "n_with_tokens": 1000,
+        "n_from_attempt": 1000,
+        "n_from_sample": 0,
+        "total_tokens": 91070,
+        "mean_tokens": 91.07
+      }
+    },
+    "facts-grounding-v2": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 856,
+        "n_with_tokens": 856,
+        "n_from_attempt": 856,
+        "n_from_sample": 0,
+        "total_tokens": 1625382,
+        "mean_tokens": 1898.81
+      },
+      "rl200": {
+        "n_scored": 856,
+        "n_with_tokens": 856,
+        "n_from_attempt": 856,
+        "n_from_sample": 0,
+        "total_tokens": 2219272,
+        "mean_tokens": 2592.61
+      }
+    },
+    "imo-answerbench": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 1596,
+        "n_with_tokens": 1596,
+        "n_from_attempt": 1596,
+        "n_from_sample": 0,
+        "total_tokens": 123717133,
+        "mean_tokens": 77517.0
+      },
+      "rl200": {
+        "n_scored": 1596,
+        "n_with_tokens": 1596,
+        "n_from_attempt": 1596,
+        "n_from_sample": 0,
+        "total_tokens": 68327179,
+        "mean_tokens": 42811.52
+      }
+    },
+    "imo-proofbench": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 240,
+        "n_with_tokens": 240,
+        "n_from_attempt": 240,
+        "n_from_sample": 0,
+        "total_tokens": 20817850,
+        "mean_tokens": 86741.04
+      },
+      "rl200": {
+        "n_scored": 240,
+        "n_with_tokens": 240,
+        "n_from_attempt": 240,
+        "n_from_sample": 0,
+        "total_tokens": 12928004,
+        "mean_tokens": 53866.68
+      }
+    },
+    "genomeqa": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 5200,
+        "n_with_tokens": 5200,
+        "n_from_attempt": 5200,
+        "n_from_sample": 0,
+        "total_tokens": 218016669,
+        "mean_tokens": 41926.28
+      },
+      "rl200": {
+        "n_scored": 5200,
+        "n_with_tokens": 5200,
+        "n_from_attempt": 5200,
+        "n_from_sample": 0,
+        "total_tokens": 150857511,
+        "mean_tokens": 29011.06
+      }
+    },
+    "physics-verified": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 602,
+        "n_with_tokens": 602,
+        "n_from_attempt": 602,
+        "n_from_sample": 0,
+        "total_tokens": 10104784,
+        "mean_tokens": 16785.36
+      },
+      "rl200": {
+        "n_scored": 602,
+        "n_with_tokens": 602,
+        "n_from_attempt": 602,
+        "n_from_sample": 0,
+        "total_tokens": 5142710,
+        "mean_tokens": 8542.71
+      }
+    },
+    "pdbthink": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 264,
+        "n_with_tokens": 264,
+        "n_from_attempt": 264,
+        "n_from_sample": 0,
+        "total_tokens": 11471983,
+        "mean_tokens": 43454.48
+      },
+      "rl200": {
+        "n_scored": 264,
+        "n_with_tokens": 264,
+        "n_from_attempt": 264,
+        "n_from_sample": 0,
+        "total_tokens": 9756605,
+        "mean_tokens": 36956.84
+      }
+    },
+    "frontierscience-olympiad": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 100,
+        "n_with_tokens": 100,
+        "n_from_attempt": 100,
+        "n_from_sample": 0,
+        "total_tokens": 4461419,
+        "mean_tokens": 44614.19
+      },
+      "rl200": {
+        "n_scored": 100,
+        "n_with_tokens": 100,
+        "n_from_attempt": 100,
+        "n_from_sample": 0,
+        "total_tokens": 2008539,
+        "mean_tokens": 20085.39
+      }
+    },
+    "frontierscience-research": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 60,
+        "n_with_tokens": 60,
+        "n_from_attempt": 60,
+        "n_from_sample": 0,
+        "total_tokens": 2470314,
+        "mean_tokens": 41171.9
+      },
+      "rl200": {
+        "n_scored": 60,
+        "n_with_tokens": 60,
+        "n_from_attempt": 60,
+        "n_from_sample": 0,
+        "total_tokens": 1297134,
+        "mean_tokens": 21618.9
+      }
+    },
+    "ifbench": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 300,
+        "n_with_tokens": 300,
+        "n_from_attempt": 300,
+        "n_from_sample": 0,
+        "total_tokens": 7000388,
+        "mean_tokens": 23334.63
+      },
+      "rl200": {
+        "n_scored": 300,
+        "n_with_tokens": 300,
+        "n_from_attempt": 300,
+        "n_from_sample": 0,
+        "total_tokens": 4046017,
+        "mean_tokens": 13486.72
+      }
+    },
+    "livecodebench": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 1055,
+        "n_with_tokens": 1055,
+        "n_from_attempt": 1055,
+        "n_from_sample": 0,
+        "total_tokens": 63426012,
+        "mean_tokens": 60119.44
+      },
+      "rl200": {
+        "n_scored": 1055,
+        "n_with_tokens": 1055,
+        "n_from_attempt": 1055,
+        "n_from_sample": 0,
+        "total_tokens": 23544248,
+        "mean_tokens": 22316.82
+      }
+    },
+    "mrcr": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 1196,
+        "n_with_tokens": 1196,
+        "n_from_attempt": 1196,
+        "n_from_sample": 0,
+        "total_tokens": 453326,
+        "mean_tokens": 379.04
+      },
+      "rl200": {
+        "n_scored": 1196,
+        "n_with_tokens": 1196,
+        "n_from_attempt": 1196,
+        "n_from_sample": 0,
+        "total_tokens": 453153,
+        "mean_tokens": 378.89
+      }
+    },
+    "longbench-v2": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 503,
+        "n_with_tokens": 503,
+        "n_from_attempt": 503,
+        "n_from_sample": 0,
+        "total_tokens": 5076877,
+        "mean_tokens": 10093.19
+      },
+      "rl200": {
+        "n_scored": 503,
+        "n_with_tokens": 503,
+        "n_from_attempt": 503,
+        "n_from_sample": 0,
+        "total_tokens": 4036592,
+        "mean_tokens": 8025.03
+      }
+    },
+    "multichallenge": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 266,
+        "n_with_tokens": 266,
+        "n_from_attempt": 266,
+        "n_from_sample": 0,
+        "total_tokens": 103272,
+        "mean_tokens": 388.24
+      },
+      "rl200": {
+        "n_scored": 266,
+        "n_with_tokens": 266,
+        "n_from_attempt": 266,
+        "n_from_sample": 0,
+        "total_tokens": 183307,
+        "mean_tokens": 689.12
+      }
+    },
+    "supergpqa-2500": {
+      "category": "chat",
+      "sft1": {
+        "n_scored": 2500,
+        "n_with_tokens": 2500,
+        "n_from_attempt": 2500,
+        "n_from_sample": 0,
+        "total_tokens": 100052586,
+        "mean_tokens": 40021.03
+      },
+      "rl200": {
+        "n_scored": 2500,
+        "n_with_tokens": 2500,
+        "n_from_attempt": 2500,
+        "n_from_sample": 0,
+        "total_tokens": 54497909,
+        "mean_tokens": 21799.16
+      }
+    },
+    "tb2": {
+      "category": "agent",
+      "sft1": {
+        "n_scored": 267,
+        "n_with_tokens": 254,
+        "n_from_attempt": 254,
+        "n_from_sample": 0,
+        "total_tokens": 4449733,
+        "mean_tokens": 17518.63
+      },
+      "rl200": {
+        "n_scored": 267,
+        "n_with_tokens": 255,
+        "n_from_attempt": 255,
+        "n_from_sample": 0,
+        "total_tokens": 4677061,
+        "mean_tokens": 18341.42
+      }
+    },
+    "ds-1000": {
+      "category": "agent",
+      "sft1": {
+        "n_scored": 200,
+        "n_with_tokens": 190,
+        "n_from_attempt": 190,
+        "n_from_sample": 0,
+        "total_tokens": 468769,
+        "mean_tokens": 2467.21
+      },
+      "rl200": {
+        "n_scored": 200,
+        "n_with_tokens": 190,
+        "n_from_attempt": 190,
+        "n_from_sample": 0,
+        "total_tokens": 553415,
+        "mean_tokens": 2912.71
+      }
+    },
+    "ot-tblite": {
+      "category": "agent",
+      "sft1": {
+        "n_scored": 300,
+        "n_with_tokens": 294,
+        "n_from_attempt": 294,
+        "n_from_sample": 0,
+        "total_tokens": 5261699,
+        "mean_tokens": 17896.94
+      },
+      "rl200": {
+        "n_scored": 300,
+        "n_with_tokens": 297,
+        "n_from_attempt": 297,
+        "n_from_sample": 0,
+        "total_tokens": 5800610,
+        "mean_tokens": 19530.67
+      }
+    },
+    "swebench-multilingual": {
+      "category": "agent",
+      "sft1": {
+        "n_scored": 100,
+        "n_with_tokens": 100,
+        "n_from_attempt": 100,
+        "n_from_sample": 0,
+        "total_tokens": 4973287,
+        "mean_tokens": 49732.87
+      },
+      "rl200": {
+        "n_scored": 100,
+        "n_with_tokens": 100,
+        "n_from_attempt": 100,
+        "n_from_sample": 0,
+        "total_tokens": 5498665,
+        "mean_tokens": 54986.65
+      }
+    },
+    "swebench-pro-hard": {
+      "category": "agent",
+      "sft1": {
+        "n_scored": 51,
+        "n_with_tokens": 51,
+        "n_from_attempt": 51,
+        "n_from_sample": 0,
+        "total_tokens": 4693436,
+        "mean_tokens": 92028.16
+      },
+      "rl200": {
+        "n_scored": 51,
+        "n_with_tokens": 51,
+        "n_from_attempt": 51,
+        "n_from_sample": 0,
+        "total_tokens": 4266200,
+        "mean_tokens": 83650.98
+      }
+    },
+    "swebench-science": {
+      "category": "agent",
+      "sft1": {
+        "n_scored": 118,
+        "n_with_tokens": 118,
+        "n_from_attempt": 118,
+        "n_from_sample": 0,
+        "total_tokens": 7759417,
+        "mean_tokens": 65757.77
+      },
+      "rl200": {
+        "n_scored": 118,
+        "n_with_tokens": 118,
+        "n_from_attempt": 118,
+        "n_from_sample": 0,
+        "total_tokens": 9012103,
+        "mean_tokens": 76373.75
+      }
+    }
+  }
+}

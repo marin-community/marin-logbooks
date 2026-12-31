@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Build the v2 minimalist public static Marina report for posgate128 (USER-V2-SPEC).
+"""Build the v2 minimalist public static Marina report for posgate128 (USER-V2-SPEC + USER-tokens).
 
 Generates:
   - <out_dir>/applet.toml
   - <out_dir>/dist/index.html
-  - <out_dir>/dist/main_figure.png   (4-bar 23-family stage ladder only)
-  - <out_dir>/dist/step3_deltas.png  (per-family paired delta for Step 3 only)
+  - <out_dir>/dist/main_figure.png   (2-panel side-by-side: LEFT 23-fam score, RIGHT 17-chat tokens)
+  - <out_dir>/dist/step3_deltas.png  (single-series per-family paired delta for Step 3 only)
 
-Reads existing verified evidence JSONs (recomputes nothing except simple formatting):
+Reads existing verified evidence JSONs:
   - logbooks/203-loop-regress/evidence/coord_1110_dec2026_ranking.json
   - logbooks/203-loop-regress/evidence/ladder_steps_paired_02a.json
   - logbooks/203-loop-regress/evidence/posgate128_pass36.json
+  - logbooks/203-loop-regress/evidence/sft1_rl200_tokens_02a.json
 """
 
 from __future__ import annotations
@@ -95,6 +96,10 @@ def fmt_pct(val: float) -> str:
     return f"{val:.2f}%"
 
 
+def fmt_k(val: float) -> str:
+    return f"{val / 1000.0:.1f}k"
+
+
 def fmt_delta(val: float, digits: int = 2) -> str:
     sign = "+" if val >= 0 else "\u2212"
     return f"{sign}{abs(val):.{digits}f} pp"
@@ -140,10 +145,11 @@ def _unpack_step(d: dict) -> dict:
     }
 
 
-def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
+def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path, sft1_tok_path: Path) -> dict:
     coord = json.loads(coord_path.read_text(encoding="utf-8"))
     ladder = json.loads(ladder_path.read_text(encoding="utf-8"))
     posgate = json.loads(posgate_path.read_text(encoding="utf-8"))
+    sft1_tok = json.loads(sft1_tok_path.read_text(encoding="utf-8"))
 
     by_slug = {r["model_slug"]: r for r in coord["leaderboard_ge15"]}
     sft1_r = by_slug[MODEL_SLUGS["sft1"]]
@@ -168,6 +174,12 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
         rl_meta = rl200_r["per_family_meta"][fam]
         ad_meta = armd_r["per_family_meta"][fam]
 
+        # Per-family mean completion tokens per response (measured from eval records)
+        tok_s1 = float(sft1_tok["families"][fam]["sft1"]["mean_tokens"])
+        tok_s2 = float(pd["vs_bf16"]["tokens"]["base_total"]) / float(pd["vs_bf16"]["n_paired"])
+        tok_s3 = float(pd["vs_mxfp8_tool7200"]["tokens"]["base_total"]) / float(pd["vs_mxfp8_tool7200"]["n_paired"])
+        tok_s4 = float(pd["vs_mxfp8_tool7200"]["tokens"]["edit_total"]) / float(pd["vs_mxfp8_tool7200"]["n_paired"])
+
         rows.append(
             {
                 "family": fam,
@@ -182,6 +194,10 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
                 "posgate": float(pd["edit_recorded_score"]) * 100.0,
                 "rl200": float(rl200_r["per_family_pct"][fam]),
                 "armd": float(armd_r["per_family_pct"][fam]),
+                "tok_sft1": tok_s1,
+                "tok_sft2_bf16": tok_s2,
+                "tok_sft2_mxfp8": tok_s3,
+                "tok_posgate": tok_s4,
                 "step1": _unpack_step(ld["step1_sft1_to_sft2_bf16"]),
                 "step2": _unpack_step(ld["step2_sft2_bf16_to_mxfp8_7200"]),
                 "step3": _unpack_step(pd["vs_mxfp8_tool7200"]),
@@ -189,7 +205,6 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
                 "rl_vs_sft2": _unpack_step(ld["sidecar_sft2_bf16_to_rl200"]),
                 "armd_vs_mxfp8": _unpack_step(ld["mxfp8_7200_to_armd"]),
                 "pos_vs_armd": _unpack_step(pd["vs_armd_mxfp8_tool7200"]),
-                "merged_110": int(pd["vs_mxfp8_tool7200"]["extraction_110"]["edit_merged_110"]),
                 "uris": {
                     "sft1": f"{EVALS_ROOT_02A}/{s1_meta['run_id']}",
                     "sft2_bf16": f"{EVALS_ROOT_02A}/{s2_meta['run_id']}",
@@ -219,6 +234,10 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
                 "sig_l": sum(1 for r in subset if r[k]["sig_dir"] < 0),
             }
 
+        t1 = sum(r["tok_sft1"] for r in subset) / n
+        t2 = sum(r["tok_sft2_bf16"] for r in subset) / n
+        t3 = sum(r["tok_sft2_mxfp8"] for r in subset) / n
+        t4 = sum(r["tok_posgate"] for r in subset) / n
         return {
             "sft1": sum(r["sft1"] for r in subset) / n,
             "sft2_bf16": sum(r["sft2_bf16"] for r in subset) / n,
@@ -226,6 +245,11 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
             "posgate": sum(r["posgate"] for r in subset) / n,
             "rl200": sum(r["rl200"] for r in subset) / n,
             "armd": sum(r["armd"] for r in subset) / n,
+            "tok_sft1": t1,
+            "tok_sft2_bf16": t2,
+            "tok_sft2_mxfp8": t3,
+            "tok_posgate": t4,
+            "tok_step3_pct": 100.0 * (t4 - t3) / t3,
             "step1": _agg_step("step1"),
             "step2": _agg_step("step2"),
             "step3": _agg_step("step3"),
@@ -233,7 +257,6 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
             "rl_vs_sft2": _agg_step("rl_vs_sft2"),
             "armd_vs_mxfp8": _agg_step("armd_vs_mxfp8"),
             "pos_vs_armd": _agg_step("pos_vs_armd"),
-            "merged_110": sum(r["merged_110"] for r in subset),
         }
 
     chat_rows = [r for r in rows if r["category"] == "chat"]
@@ -253,23 +276,34 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path) -> dict:
         "agent6": _agg(agent_rows),
         "est_rank_23": 1 + sum(1 for r in lb23 if r["mean_23_pct"] > all23["posgate"]),
         "est_rank_17": 1 + sum(1 for r in lb17 if r["mean_chat17_pct"] > chat17["posgate"]),
-        "posgate_json_name": posgate_path.name,
-        "ladder_json_name": ladder_path.name,
     }
 
 
 def render_main_figure(data: dict, out_png: Path) -> None:
-    """One clean figure: 4 bars for the 23-family mean + 4 values + 3 step deltas. Nothing else."""
+    """Two simple side-by-side panels over the same 4 stages:
+    LEFT: 23-family mean score (4 bars, 4 values, 3 small step deltas; no arrows, no gridlines).
+    RIGHT: 17 chat families mean completion tokens per response (4 bars, 4 values, 1 Step-3 callout; no gridlines).
+    """
     a23 = data["all23"]
-    vals = [a23["sft1"], a23["sft2_bf16"], a23["sft2_mxfp8"], a23["posgate"]]
-    step_deltas = [a23["step1"]["delta"], a23["step2"]["delta"], a23["step3"]["delta"]]
+    c17 = data["chat17"]
+
+    score_vals = [a23["sft1"], a23["sft2_bf16"], a23["sft2_mxfp8"], a23["posgate"]]
+    score_deltas = [a23["step1"]["delta"], a23["step2"]["delta"], a23["step3"]["delta"]]
+
+    tok_vals_k = [
+        c17["tok_sft1"] / 1000.0,
+        c17["tok_sft2_bf16"] / 1000.0,
+        c17["tok_sft2_mxfp8"] / 1000.0,
+        c17["tok_posgate"] / 1000.0,
+    ]
+    tok_step3_pct = c17["tok_step3_pct"]  # -34.5%
+
     labels = [
         "SFT1\n(BF16)",
         "SFT2\n(BF16)",
-        "SFT2\n(7,200 s + MXFP8)",
-        "posgate128\n(7,200 s + MXFP8)",
+        "SFT2\n7,200 s +\nMXFP8",
+        "posgate128\n7,200 s +\nMXFP8",
     ]
-    # Ordinal blue ramp (validated light-mode ramp)
     colors = ["#93c5fd", "#60a5fa", "#2563eb", "#1e3a8a"]
 
     plt.rcParams.update(
@@ -279,67 +313,87 @@ def render_main_figure(data: dict, out_png: Path) -> None:
         }
     )
 
-    fig, ax = plt.subplots(figsize=(8.6, 4.1), dpi=220)
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.4, 3.85), dpi=220)
     fig.patch.set_facecolor("#ffffff")
-    ax.set_facecolor("#ffffff")
-
     xs = np.arange(4)
-    bars = ax.bar(xs, vals, width=0.52, color=colors, edgecolor="none", zorder=3)
 
-    ax.yaxis.grid(True, color="#e2e8f0", linewidth=0.8, zorder=0)
-    ax.set_axisbelow(True)
-
-    # 4 bar values cleanly above each bar
-    for x, v in zip(xs, vals):
-        ax.text(x, v + 0.9, f"{v:.2f}%", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color="#0f172a")
-
-    # 3 step deltas cleanly centered above the transitions
-    for i, d in enumerate(step_deltas):
+    # --- LEFT PANEL: 23-family mean score ---
+    ax_l.set_facecolor("#ffffff")
+    ax_l.bar(xs, score_vals, width=0.56, color=colors, edgecolor="none")
+    for x, v in zip(xs, score_vals):
+        ax_l.text(x, v + 1.0, f"{v:.2f}%", ha="center", va="bottom", fontsize=9.6, fontweight="bold", color="#0f172a")
+    for i, d in enumerate(score_deltas):
         mid_x = i + 0.5
-        top_y = max(vals[i], vals[i + 1]) + 5.6
-        ax.annotate(
-            "",
-            xy=(i + 0.82, top_y - 0.8),
-            xytext=(i + 0.18, top_y - 0.8),
-            arrowprops=dict(arrowstyle="->", color="#64748b", lw=1.2),
-        )
-        ax.text(mid_x, top_y, fmt_delta(d), ha="center", va="bottom", fontsize=9.2, fontweight="bold", color="#1e40af")
+        mid_y = max(score_vals[i], score_vals[i + 1]) + 5.2
+        ax_l.text(mid_x, mid_y, fmt_delta(d), ha="center", va="bottom", fontsize=8.3, fontweight="bold", color="#1e40af")
 
-    ax.set_xticks(xs)
-    ax.set_xticklabels(labels, fontsize=9.5, color="#0f172a")
-    ax.set_ylim(0, 62)
-    ax.set_yticks(range(0, 61, 10))
-    ax.set_yticklabels([f"{y}%" for y in range(0, 61, 10)], fontsize=9.0, color="#475569")
-    ax.set_ylabel("23-family equal-weight mean (%)", fontsize=9.8, color="#0f172a", labelpad=8)
-    ax.set_title("Mochi 535B stage ladder: training \u2192 eval protocol \u2192 loop fix", fontsize=11.8, fontweight="bold", color="#0f172a", pad=12)
+    ax_l.set_xticks(xs)
+    ax_l.set_xticklabels(labels, fontsize=8.4, color="#0f172a")
+    ax_l.set_ylim(0, 62)
+    ax_l.set_yticks(range(0, 61, 20))
+    ax_l.set_yticklabels([f"{y}%" for y in range(0, 61, 20)], fontsize=8.6, color="#475569")
+    ax_l.set_ylabel("Equal-weight mean (%)", fontsize=9.2, color="#0f172a", labelpad=6)
+    ax_l.set_title("23-family mean score", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
 
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_color("#cbd5e1")
-    ax.spines["bottom"].set_color("#94a3b8")
-    ax.tick_params(axis="x", length=0, pad=8)
+    # --- RIGHT PANEL: 17 chat families mean output tokens ---
+    ax_r.set_facecolor("#ffffff")
+    ax_r.bar(xs, tok_vals_k, width=0.56, color=colors, edgecolor="none")
+    for x, v in zip(xs, tok_vals_k):
+        ax_r.text(x, v + 0.85, f"{v:.1f}k", ha="center", va="bottom", fontsize=9.6, fontweight="bold", color="#0f172a")
 
-    plt.tight_layout()
+    # Single callout: Step-3 token reduction (-34.5%)
+    ax_r.text(
+        2.5,
+        max(tok_vals_k[2], tok_vals_k[3]) + 3.8,
+        f"\u2212{abs(tok_step3_pct):.1f}%",
+        ha="center",
+        va="bottom",
+        fontsize=10.2,
+        fontweight="bold",
+        color="#047857",
+    )
+
+    ax_r.set_xticks(xs)
+    ax_r.set_xticklabels(labels, fontsize=8.4, color="#0f172a")
+    ax_r.set_ylim(0, 46.5)
+    ax_r.set_yticks(range(0, 41, 10))
+    ax_r.set_yticklabels([f"{y}k" for y in range(0, 41, 10)], fontsize=8.6, color="#475569")
+    ax_r.set_ylabel("Mean completion tokens", fontsize=9.2, color="#0f172a", labelpad=6)
+    ax_r.set_title("Chat families (17): tokens per response", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
+
+    for ax in (ax_l, ax_r):
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.spines["left"].set_color("#cbd5e1")
+        ax.spines["bottom"].set_color("#94a3b8")
+        ax.tick_params(axis="x", length=0, pad=6)
+        ax.grid(False)
+
+    # Single short footnote beneath right panel explaining agent exclusion
+    fig.text(
+        0.74,
+        0.015,
+        "Agent benchmarks excluded: their token counts cover whole multi-turn sessions and depend on the time limit.",
+        ha="center",
+        va="bottom",
+        fontsize=7.3,
+        color="#475569",
+        style="italic",
+    )
+
+    plt.subplots_adjust(left=0.07, right=0.985, top=0.88, bottom=0.23, wspace=0.24)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=220)
     plt.close(fig)
 
 
 def render_step3_figure(data: dict, out_png: Path) -> None:
-    """One simple secondary figure: per-family paired delta for Step 3 only."""
-    rows = data["rows"]  # already sorted by step3 delta descending
-    labels = []
-    vals = []
+    """One clean secondary figure: per-family paired delta for Step 3 only (no *, no †, no n= clutter)."""
+    rows = data["rows"]  # sorted by step3 delta descending
+    labels = [r["family"] for r in rows]
+    vals = [r["step3"]["delta"] for r in rows]
     colors = []
-    for r in rows:
-        lbl = r["family"]
-        if lbl == "arc-agi-2":
-            lbl += "\u2020"
-        if r["provisional"]:
-            lbl += f" (n={r['pos_scored']}/{r['pos_benchmark']})"
-        labels.append(lbl)
-        d = r["step3"]["delta"]
-        vals.append(d)
+    for r, d in zip(rows, vals):
         if d >= 0:
             colors.append("#1d4ed8" if r["step3"]["sig"] else "#93c5fd")
         else:
@@ -352,37 +406,35 @@ def render_step3_figure(data: dict, out_png: Path) -> None:
         }
     )
 
-    fig, ax = plt.subplots(figsize=(8.6, 7.2), dpi=220)
+    fig, ax = plt.subplots(figsize=(8.4, 6.9), dpi=220)
     fig.patch.set_facecolor("#ffffff")
     ax.set_facecolor("#ffffff")
 
     ys = np.arange(len(rows))
     ax.barh(ys, vals, height=0.68, color=colors, edgecolor="none", zorder=3)
     ax.axvline(0.0, color="#64748b", linewidth=1.0, zorder=4)
-    ax.xaxis.grid(True, color="#e2e8f0", linewidth=0.7, zorder=0)
-    ax.set_axisbelow(True)
 
-    for y, v, r in zip(ys, vals, rows):
+    for y, v in zip(ys, vals):
         sign = "+" if v >= 0 else "\u2212"
         rounded_1 = math.floor(abs(v) * 10.0 + 0.5) / 10.0
-        star = "*" if r["step3"]["sig"] else ""
         if v >= 0:
-            ax.text(v + 0.45, y, f"{sign}{rounded_1:.1f}{star}", va="center", ha="left", fontsize=8.3, color="#0f172a")
+            ax.text(v + 0.45, y, f"{sign}{rounded_1:.1f}", va="center", ha="left", fontsize=8.4, color="#0f172a")
         else:
-            ax.text(v - 0.45, y, f"{sign}{rounded_1:.1f}{star}", va="center", ha="right", fontsize=8.3, color="#0f172a")
+            ax.text(v - 0.45, y, f"{sign}{rounded_1:.1f}", va="center", ha="right", fontsize=8.4, color="#0f172a")
 
     ax.set_yticks(ys)
-    ax.set_yticklabels(labels, fontsize=8.8, color="#1e293b")
+    ax.set_yticklabels(labels, fontsize=8.9, color="#1e293b")
     ax.invert_yaxis()
-    ax.set_xlim(-6.5, 26.0)
-    ax.set_xlabel("Step 3 paired delta: posgate128 minus unpatched SFT2 @ 7,200 s + MXFP8 (pp)", fontsize=9.2, color="#0f172a", labelpad=8)
-    ax.set_title("Per-family gain from posgate128 (Step 3; * = 95% CI excludes 0)", fontsize=10.5, fontweight="bold", color="#0f172a", pad=10)
+    ax.set_xlim(-5.5, 25.5)
+    ax.set_xlabel("Gain from posgate128 (percentage points)", fontsize=9.4, color="#0f172a", labelpad=8)
+    ax.set_title("Per-family gain from posgate128", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
 
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_color("#cbd5e1")
     ax.spines["bottom"].set_color("#94a3b8")
     ax.tick_params(axis="y", length=0, pad=6)
+    ax.grid(False)
 
     plt.tight_layout()
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -400,19 +452,14 @@ def render_html(data: dict, commit_sha: str) -> str:
     tb2_r = next(r for r in rows if r["family"] == "tb2")
     ot_r = next(r for r in rows if r["family"] == "ot-tblite")
 
-    # Plain per-family rows
+    # Plain per-family rows (4 scores + posgate128 gain only; ‡ for provisional, † for arc-agi-2)
     fam_trs = []
     for r in rows:
         name = html.escape(r["family"])
         if r["family"] == "arc-agi-2":
             name += "<sup>&dagger;</sup>"
         if r["provisional"]:
-            name += f' <span class="muted">(prov. {r["pos_scored"]}/{r["pos_benchmark"]})</span>'
-        s3_col = fmt_pct(r["sft2_mxfp8"])
-        if r["family"] == "tb2":
-            s3_col += ' <span class="muted">(242/267)</span>'
-        elif r["family"] == "ot-tblite":
-            s3_col += ' <span class="muted">(287/300)</span>'
+            name += "<sup>&ddagger;</sup>"
         st3 = r["step3"]
         star3 = "*" if st3["sig"] else ""
         fam_trs.append(
@@ -420,16 +467,14 @@ def render_html(data: dict, commit_sha: str) -> str:
               <td>{name}</td>
               <td class="num">{fmt_pct(r['sft1'])}</td>
               <td class="num">{fmt_pct(r['sft2_bf16'])}</td>
-              <td class="num">{s3_col}</td>
+              <td class="num">{fmt_pct(r['sft2_mxfp8'])}</td>
               <td class="num"><strong>{fmt_pct(r['posgate'])}</strong></td>
-              <td class="num">{fmt_delta(r['step1']['delta'])}</td>
-              <td class="num">{fmt_delta(r['step2']['delta'])}</td>
               <td class="num"><strong>{fmt_delta(st3['delta'])}{star3}</strong> <span class="muted">({st3['wins']}W/{st3['losses']}L, {fmt_p_html(st3['p'])})</span></td>
             </tr>"""
         )
 
-    # Collapsible per-family S3 receipts
-    receipt_blocks = []
+    # All 23 per-family S3 receipts inside ONE outer <details> (C8)
+    receipt_items = []
     m_labels = [
         ("sft1", "SFT1"),
         ("sft2_bf16", "SFT2 BF16"),
@@ -440,15 +485,17 @@ def render_html(data: dict, commit_sha: str) -> str:
     ]
     for fam in ALL_23:
         r = next(x for x in rows if x["family"] == fam)
-        lis = []
-        for mk, ml in m_labels:
-            uri = r["uris"][mk]
-            lis.append(
-                f'<li><strong>{html.escape(ml)}:</strong> '
-                f'<a href="{html.escape(filer_url(uri))}" target="_blank" rel="noopener">Filer</a> &middot; '
-                f'<code class="uri">{html.escape(uri)}</code></li>'
-            )
-        receipt_blocks.append(f'<details class="nested"><summary>{html.escape(fam)}</summary><ul class="receipts">{"".join(lis)}</ul></details>')
+        links = " &middot; ".join(
+            f'<a href="{html.escape(filer_url(r["uris"][mk]))}" target="_blank" rel="noopener" title="{html.escape(r["uris"][mk])}">{html.escape(ml)}</a>'
+            for mk, ml in m_labels
+        )
+        uris = "<br>".join(
+            f'<span class="muted">{html.escape(ml)}:</span> <code class="uri">{html.escape(r["uris"][mk])}</code>'
+            for mk, ml in m_labels
+        )
+        receipt_items.append(
+            f'<li><strong>{html.escape(fam)}</strong> ({links})<div class="uri-block">{uris}</div></li>'
+        )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -463,27 +510,27 @@ def render_html(data: dict, commit_sha: str) -> str:
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       color: #0f172a;
       background: #ffffff;
-      line-height: 1.55;
-      font-size: 15.5px;
+      line-height: 1.52;
+      font-size: 15px;
     }}
     main {{
-      max-width: 880px;
+      max-width: 900px;
       margin: 0 auto;
-      padding: 28px 20px 56px;
+      padding: 24px 20px 52px;
     }}
     h1 {{
-      margin: 0 0 8px;
-      font-size: 26px;
+      margin: 0 0 6px;
+      font-size: 25px;
       line-height: 1.2;
       letter-spacing: -0.01em;
     }}
     .lead {{
-      margin: 0 0 18px;
+      margin: 0 0 14px;
       color: #334155;
-      max-width: 74ch;
+      max-width: 76ch;
     }}
     .fig {{
-      margin: 14px 0 18px;
+      margin: 10px 0 14px;
       text-align: center;
     }}
     .fig img {{
@@ -497,10 +544,10 @@ def render_html(data: dict, commit_sha: str) -> str:
       border-collapse: collapse;
       font-size: 13.5px;
       font-variant-numeric: tabular-nums;
-      margin: 12px 0;
+      margin: 10px 0 6px;
     }}
     th, td {{
-      padding: 7px 9px;
+      padding: 6px 8px;
       border-bottom: 1px solid #e2e8f0;
       text-align: left;
       vertical-align: top;
@@ -514,50 +561,45 @@ def render_html(data: dict, commit_sha: str) -> str:
     td.num, th.num {{ text-align: right; white-space: nowrap; }}
     .table-scroll {{ overflow-x: auto; }}
     .muted {{ color: #64748b; font-size: 12px; }}
-    .note {{ color: #475569; font-size: 12.5px; margin: 4px 0 16px; }}
+    .note {{ color: #475569; font-size: 12.5px; margin: 4px 0 14px; }}
     ul.takeaways {{
-      margin: 12px 0 24px;
+      margin: 10px 0 20px;
       padding-left: 20px;
-      max-width: 74ch;
+      max-width: 76ch;
     }}
-    ul.takeaways li {{ margin-bottom: 8px; }}
-    hr {{
-      border: 0;
-      border-top: 1px solid #e2e8f0;
-      margin: 24px 0 16px;
-    }}
+    ul.takeaways li {{ margin-bottom: 6px; }}
     details.section {{
       border-top: 1px solid #e2e8f0;
-      padding: 12px 0;
+      padding: 11px 0;
     }}
     details.section:last-of-type {{
       border-bottom: 1px solid #e2e8f0;
     }}
     details.section > summary {{
       cursor: pointer;
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 600;
       color: #0f172a;
-      list-style-position: outside;
     }}
     details.section > div {{
-      margin-top: 12px;
+      margin-top: 10px;
     }}
     details.nested {{
-      margin: 4px 0;
+      margin-top: 10px;
     }}
     details.nested > summary {{
       cursor: pointer;
-      font-size: 13.5px;
+      font-size: 14px;
       font-weight: 600;
       color: #1d4ed8;
     }}
     ul.receipts {{
-      margin: 6px 0 10px;
+      margin: 8px 0 0;
       padding-left: 18px;
       font-size: 12.5px;
     }}
-    ul.receipts li {{ margin-bottom: 4px; }}
+    ul.receipts li {{ margin-bottom: 8px; }}
+    .uri-block {{ margin-top: 2px; line-height: 1.4; }}
     p {{ margin: 0 0 10px; max-width: 74ch; }}
     code {{
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -567,7 +609,7 @@ def render_html(data: dict, commit_sha: str) -> str:
       border-radius: 3px;
     }}
     code.uri {{
-      font-size: 11px;
+      font-size: 10.5px;
       word-break: break-all;
     }}
     a {{ color: #1d4ed8; text-decoration: none; }}
@@ -578,11 +620,11 @@ def render_html(data: dict, commit_sha: str) -> str:
   <main>
     <h1>Mochi 535B <code>posgate128</code></h1>
     <p class="lead">
-      <strong><code>posgate128</code></strong> is an inference-time loop fix on Mochi SFT2 (a 3-head linear weight edit plus a position-gated runtime hook, with no retraining) that lifts the 23-benchmark December-policy mean from <strong>{fmt_pct(a23['sft2_mxfp8'])}</strong> to <strong>{fmt_pct(a23['posgate'])}</strong>.
+      <strong><code>posgate128</code></strong> is an inference-time loop fix on Mochi SFT2 (a 3-head weight edit plus a position-gated runtime hook, with no retraining) that lifts the 23-benchmark December-policy mean from <strong>{fmt_pct(a23['sft2_mxfp8'])}</strong> to <strong>{fmt_pct(a23['posgate'])}</strong> while cutting chat response length by a third.
     </p>
 
     <div class="fig">
-      <img src="./main_figure.png" alt="Four-stage bar chart showing 23-family equal-weight mean rising from 37.35% (SFT1) to 42.44% (SFT2), 44.46% (SFT2 at 7200s + MXFP8), and 50.67% (posgate128)">
+      <img src="./main_figure.png" alt="Two-panel bar chart: left shows 23-family mean score rising from 37.35% to 50.67%; right shows 17-chat mean completion tokens dropping 34.5% from 37.6k to 24.6k">
     </div>
 
     <div class="table-scroll">
@@ -592,7 +634,8 @@ def render_html(data: dict, commit_sha: str) -> str:
             <th>Stage</th>
             <th>What changed</th>
             <th class="num">23-family mean</th>
-            <th class="num">Paired &Delta; vs. previous (p)</th>
+            <th class="num">&Delta; vs. previous (p)</th>
+            <th class="num">Mean output tokens (chat)</th>
           </tr>
         </thead>
         <tbody>
@@ -601,43 +644,45 @@ def render_html(data: dict, commit_sha: str) -> str:
             <td>Baseline (BF16, original clock)</td>
             <td class="num">{fmt_pct(a23['sft1'])}</td>
             <td class="num">&mdash;</td>
+            <td class="num">{fmt_k(c17['tok_sft1'])}</td>
           </tr>
           <tr>
             <td>2. SFT2 (step 404731)</td>
             <td>Training checkpoint only (same BF16 protocol)</td>
             <td class="num">{fmt_pct(a23['sft2_bf16'])}</td>
             <td class="num">{fmt_delta(a23['step1']['delta'])} ({fmt_p_html(a23['step1']['p_pooled'])})</td>
+            <td class="num">{fmt_k(c17['tok_sft2_bf16'])}</td>
           </tr>
           <tr>
             <td>3. SFT2 @ 7,200 s + MXFP8</td>
             <td>Eval protocol only (7,200 s tool clock, 8-bit expert weights, speculative decoding, session routing)</td>
             <td class="num">{fmt_pct(a23['sft2_mxfp8'])}</td>
             <td class="num">{fmt_delta(a23['step2']['delta'])} ({fmt_p_html(a23['step2']['p_pooled'])})</td>
+            <td class="num">{fmt_k(c17['tok_sft2_mxfp8'])}</td>
           </tr>
           <tr>
             <td><strong>4. posgate128 @ 7,200 s + MXFP8</strong></td>
             <td><strong>Inference-time loop fix (weight edit + runtime hook, no retraining)</strong></td>
             <td class="num"><strong>{fmt_pct(a23['posgate'])}</strong></td>
             <td class="num"><strong>{fmt_delta(a23['step3']['delta'])} ({fmt_p_html(a23['step3']['p_pooled'])})</strong></td>
+            <td class="num"><strong>{fmt_k(c17['tok_posgate'])} (&minus;{abs(c17['tok_step3_pct']):.1f}%)</strong></td>
           </tr>
         </tbody>
       </table>
     </div>
     <p class="note">
-      Paired &Delta; is the equal-weight mean of item-paired deltas on shared scored items (exact two-sided paired sign test <em>p</em> on pooled wins/losses).
+      &Delta; = mean paired difference on shared items; <em>p</em> from a paired sign test. Token counts are per-family means averaged equally across the 17 chat benchmarks.
     </p>
 
     <ul class="takeaways">
       <li>
-        <strong>The loop fix drives the chat gain; the eval protocol drives half the agent jump.</strong>
-        Moving to 7,200 s + MXFP8 (Stage 2 &rarr; 3) barely changed the 17 chat benchmarks ({fmt_delta(c17['step2']['delta'])}, 0 significant shifts) while lifting the 6 agent benchmarks by {fmt_delta(g6['step2']['delta'])}.
-        Adding <code>posgate128</code> (Stage 3 &rarr; 4) added <strong>{fmt_delta(a23['step3']['delta'])}</strong> overall ({a23['step3']['sig_w']} significant wins, {a23['step3']['sig_l']} losses; 17 chat {fmt_delta(c17['step3']['delta'])}, 6 agent {fmt_delta(g6['step3']['delta'])}) with {a23['merged_110']} answer-extraction errors.
+        <strong>Score:</strong> Under the same 7,200 s + MXFP8 protocol, <code>posgate128</code> adds <strong>{fmt_delta(a23['step3']['delta'])}</strong> ({fmt_p_html(a23['step3']['p_pooled'])}), with {a23['step3']['sig_w']} significant family wins and {a23['step3']['sig_l']} significant losses ({fmt_delta(c17['step3']['delta'])} on the 17 chat benchmarks, {fmt_delta(g6['step3']['delta'])} on the 6 agent benchmarks).
       </li>
       <li>
-        <strong>Estimated rank:</strong> Added to the 21 indexed December-policy models, <code>posgate128</code> would place <strong>{data['est_rank_23']}th</strong> on the 23-family mean ({fmt_pct(a23['posgate'])}, behind <code>k2-horizon-375b-a23b</code> at 52.24%) and <strong>{data['est_rank_17']}th</strong> on the 17 clock-invariant chat benchmarks ({fmt_pct(c17['posgate'])}, ahead of <code>k2-horizon-375b-a23b</code> at 50.04%).
+        <strong>Tokens:</strong> <code>posgate128</code> also writes about a third fewer tokens per answer on the 17 chat benchmarks ({fmt_k(c17['tok_sft2_mxfp8'])} &rarr; {fmt_k(c17['tok_posgate'])}, <strong>&minus;{abs(c17['tok_step3_pct']):.1f}%</strong>).
       </li>
       <li>
-        <strong>Sealed state (2026-12-31 12:50 EST):</strong> 20 of 23 families are complete ({fmt_pct(s20['posgate'])} mean); 3 agent families are provisional above 90% coverage (<code>tb2</code> 242/267, <code>ot-tblite</code> 284/300, <code>swebench-science</code> 116/118). The <code>SFT1 @ 7,200 s</code> H100 run is excluded.
+        <strong>Rank &amp; seal state:</strong> Would rank <strong>{data['est_rank_23']}th of 22</strong> on the December leaderboard (<strong>{data['est_rank_17']}th</strong> on the 17 chat benchmarks). Sealed 2026-12-31 12:50 EST with 20 of 23 families complete ({fmt_pct(s20['posgate'])} mean) and 3 agent families provisional above 90% coverage (<code>tb2</code> 242/267, <code>ot-tblite</code> 284/300, <code>swebench-science</code> 116/118); the <code>SFT1 @ 7,200 s</code> H100 run is excluded.
       </li>
     </ul>
 
@@ -645,8 +690,11 @@ def render_html(data: dict, commit_sha: str) -> str:
       <summary>Per-family results (23 benchmarks)</summary>
       <div>
         <div class="fig">
-          <img src="./step3_deltas.png" alt="Horizontal bar chart of per-family paired deltas for Step 3 only (posgate128 minus unpatched SFT2 at 7200s + MXFP8)">
+          <img src="./step3_deltas.png" alt="Horizontal bar chart of per-family gain from posgate128 over unpatched SFT2 at 7200s + MXFP8">
         </div>
+        <p class="note" style="text-align:center;">
+          Dark blue bars mark benchmarks whose 95% bootstrap confidence interval excludes zero.
+        </p>
         <div class="table-scroll">
           <table>
             <thead>
@@ -656,9 +704,7 @@ def render_html(data: dict, commit_sha: str) -> str:
                 <th class="num">SFT2</th>
                 <th class="num">SFT2 7200+MXFP8</th>
                 <th class="num">posgate128</th>
-                <th class="num">Step 1 &Delta;</th>
-                <th class="num">Step 2 &Delta;</th>
-                <th class="num">Step 3 &Delta; (W/L, p)</th>
+                <th class="num">posgate128 gain (W/L, p)</th>
               </tr>
             </thead>
             <tbody>
@@ -667,8 +713,9 @@ def render_html(data: dict, commit_sha: str) -> str:
           </table>
         </div>
         <p class="note">
-          Sorted by Step 3 paired &Delta;. Asterisks (*) mark 95% question-level bootstrap CIs excluding zero.
-          <sup>&dagger;</sup><code>arc-agi-2</code> recorded columns use <code>pass@2</code> (SFT1 {fmt_pct(arc_r['sft1'])}, SFT2 {fmt_pct(arc_r['sft2_bf16'])}, Stage 3 {fmt_pct(arc_r['sft2_mxfp8'])}, <code>posgate128</code> {fmt_pct(arc_r['posgate'])}); paired &Delta; uses trial accuracy across all 334 shared trials.
+          Sorted by <code>posgate128</code> paired gain; asterisks (*) mark 95% bootstrap CIs excluding zero.
+          <sup>&ddagger;</sup>Provisional at 12:50 EST: <code>tb2</code> (242/267 scored, 264 attempted), <code>ot-tblite</code> (284/300), <code>swebench-science</code> (116/118); Stage 3 was also incomplete on <code>tb2</code> (242/267) and <code>ot-tblite</code> (287/300).
+          <sup>&dagger;</sup><code>arc-agi-2</code> scores use <code>pass@2</code> (SFT1 {fmt_pct(arc_r['sft1'])}, SFT2 {fmt_pct(arc_r['sft2_bf16'])}, Stage 3 {fmt_pct(arc_r['sft2_mxfp8'])}, <code>posgate128</code> {fmt_pct(arc_r['posgate'])}); paired gain uses trial accuracy on 334 shared trials.
         </p>
       </div>
     </details>
@@ -676,9 +723,6 @@ def render_html(data: dict, commit_sha: str) -> str:
     <details class="section">
       <summary>Sidecars: RL200 and earlier static loop fix</summary>
       <div>
-        <p>
-          These two models sit outside the ladder: RL200 branches from SFT1 under the original BF16 protocol, and the earlier static 6-head loop fix is an intermediate edit under the 7,200 s + MXFP8 protocol.
-        </p>
         <div class="table-scroll">
           <table>
             <thead>
@@ -687,7 +731,7 @@ def render_html(data: dict, commit_sha: str) -> str:
                 <th class="num">23-fam</th>
                 <th class="num">17 chat</th>
                 <th class="num">6 agent</th>
-                <th>Key paired comparison</th>
+                <th>Summary</th>
               </tr>
             </thead>
             <tbody>
@@ -696,14 +740,14 @@ def render_html(data: dict, commit_sha: str) -> str:
                 <td class="num">{fmt_pct(a23['rl200'])}</td>
                 <td class="num">{fmt_pct(c17['rl200'])}</td>
                 <td class="num">{fmt_pct(g6['rl200'])}</td>
-                <td>{fmt_delta(a23['rl_vs_sft1']['delta'])} vs. SFT1 ({fmt_p_html(a23['rl_vs_sft1']['p_pooled'])}); {fmt_delta(a23['rl_vs_sft2']['delta'])} vs. SFT2 BF16. On the 17 chat benchmarks, <code>posgate128</code> leads RL200 by {fmt_delta(c17['posgate'] - c17['rl200'])} (agent scores are not comparable across clocks).</td>
+                <td>Branches directly from SFT1 via RL under the original BF16 protocol ({fmt_delta(a23['rl_vs_sft1']['delta'])} paired vs. SFT1, {fmt_p_html(a23['rl_vs_sft1']['p_pooled'])}; {fmt_delta(a23['rl_vs_sft2']['delta'])} vs. SFT2 BF16).</td>
               </tr>
               <tr>
                 <td><strong>Earlier static 6-head loop fix</strong> (7,200 s + MXFP8)</td>
                 <td class="num">{fmt_pct(a23['armd'])}</td>
                 <td class="num">{fmt_pct(c17['armd'])}</td>
                 <td class="num">{fmt_pct(g6['armd'])}</td>
-                <td>{fmt_delta(a23['armd_vs_mxfp8']['delta'])} over Stage 3. <code>posgate128</code> adds {fmt_delta(a23['pos_vs_armd']['delta'])} ({a23['pos_vs_armd']['wins']:,}W/{a23['pos_vs_armd']['losses']:,}L, {fmt_p_html(a23['pos_vs_armd']['p_pooled'])}) while eliminating the static fix&rsquo;s &minus;7.50 pp long-range copy regression.</td>
+                <td>An earlier static weight edit ({fmt_delta(a23['armd_vs_mxfp8']['delta'])} over Stage 3) that <code>posgate128</code> beats by {fmt_delta(a23['pos_vs_armd']['delta'])} paired ({a23['pos_vs_armd']['wins']:,}W/{a23['pos_vs_armd']['losses']:,}L, {fmt_p_html(a23['pos_vs_armd']['p_pooled'])}).</td>
               </tr>
             </tbody>
           </table>
@@ -715,12 +759,9 @@ def render_html(data: dict, commit_sha: str) -> str:
       <summary>What <code>posgate128</code> changes</summary>
       <div>
         <p>
-          Unmodified SFT2 frequently entered long-period repetition loops that filled its 131k context window.
-          <code>posgate128</code> fixes this with zero retraining via two parts:
-          (1) a static linear boost on 3 attention brake heads baked directly into the BF16 weights (layers 35 and 46), and
-          (2) a CUDA-graph-safe runtime hook combining probe-gated copier-head cuts (0.00% false-positive rate on legitimate copying) with latched sparse-autoencoder clamps orthogonalized against exit tokens (preventing premature empty answers).
-          A linear position gate ramps both parts from 0 at token 128 to full strength at token 256 so positions &le; 128 remain bit-for-bit unmodified SFT2, which removed early <code>no_think</code> flips on SimpleQA.
-          8-bit expert quantization (MXFP8) with speculative decoding passed the standing log-probability parity gate against BF16 (<code>mean |&Delta;logprob| = 0.053</code>, hook verified active on 100% of workers).
+          Unmodified SFT2 often falls into repetition loops that run to the end of its context window.
+          <code>posgate128</code> fixes this without retraining: a small weight edit to 3 attention heads, plus a runtime hook that steps in only when a loop starts.
+          Both parts stay off for the first 128 tokens, so short answers are unchanged.
         </p>
       </div>
     </details>
@@ -729,10 +770,10 @@ def render_html(data: dict, commit_sha: str) -> str:
       <summary>Protocol caveats</summary>
       <div>
         <ul>
-          <li><strong>Step 2 protocol bundle:</strong> Stage 3 changes four serving settings together &mdash; 7,200 s tool-only clock, 8-bit expert weights (MXFP8), speculative decoding, and session-pinned routing. Because the 17 chat benchmarks moved by only {fmt_delta(c17['step2']['delta'])} (0 significant shifts), the {fmt_delta(g6['step2']['delta'])} agent jump comes mainly from the tool clock (and possibly session routing on multi-turn runs).</li>
-          <li><strong>Strongest confound on <code>tb2</code>:</strong> Under the original wall clock, long decode turns exhausted episode budgets before shell work finished. Switching to the 7,200 s tool clock lifted unpatched SFT2 by {fmt_delta(tb2_r['step2']['delta'])} on <code>tb2</code> (and {fmt_delta(ot_r['step2']['delta'])} on <code>ot-tblite</code>), so cross-clock agent gaps over SFT1 or RL200 must not be attributed to model weights or <code>posgate128</code>.</li>
-          <li><strong>Sandbox timeout difference in Step 3 (agents only):</strong> <code>posgate128</code> ran with a 300 s sandbox output-collection timeout fix, whereas Stage 3 ran at 60 s (leaving Stage 3 incomplete on <code>tb2</code> 242/267 and <code>ot-tblite</code> 287/300). Step 3 on the 17 chat benchmarks is an exact protocol match.</li>
-          <li><strong>Provisional families:</strong> Sealed at 12:50 EST with 3 agent families above 90% coverage still finishing final retries: <code>tb2</code> (242/267 scored, 264 attempted), <code>ot-tblite</code> (284/300), and <code>swebench-science</code> (116/118).</li>
+          <li><strong>Step 2 protocol bundle:</strong> Stage 3 changes four serving settings together (7,200 s tool clock, 8-bit expert weights, speculative decoding, and session routing); the 17 chat benchmarks barely moved ({fmt_delta(c17['step2']['delta'])}), so the {fmt_delta(g6['step2']['delta'])} agent gain comes mainly from the tool clock and session routing.</li>
+          <li><strong>Strongest confound on <code>tb2</code>:</strong> Switching from the original wall clock to the 7,200 s tool clock lifted unpatched SFT2 by {fmt_delta(tb2_r['step2']['delta'])} on <code>tb2</code> ({fmt_delta(ot_r['step2']['delta'])} on <code>ot-tblite</code>), so cross-clock agent gains over SFT1 or RL200 cannot be attributed to model weights or <code>posgate128</code>.</li>
+          <li><strong>Step 3 sandbox timeout (agents only):</strong> <code>posgate128</code> used a 300 s sandbox output-collection timeout while Stage 3 used 60 s (leaving Stage 3 incomplete on <code>tb2</code> 242/267 and <code>ot-tblite</code> 287/300), whereas the 17 chat benchmarks match exactly.</li>
+          <li><strong>Provisional families:</strong> Three <code>posgate128</code> agent benchmarks were sealed above 90% coverage before final retries finished: <code>tb2</code> (242/267 scored, 264 attempted), <code>ot-tblite</code> (284/300), and <code>swebench-science</code> (116/118).</li>
         </ul>
       </div>
     </details>
@@ -744,12 +785,17 @@ def render_html(data: dict, commit_sha: str) -> str:
           <li><strong>Hugging Face model (private):</strong> <a href="https://huggingface.co/open-athena/mochi-sft2-step404731-armH3-orth/tree/1dff08c78994ff4e8356db30ebcd9a3070bcb625" target="_blank" rel="noopener"><code>open-athena/mochi-sft2-step404731-armH3-orth</code></a> @ <code>1dff08c78994</code> (private repository; visibility unchanged).</li>
           <li><strong>Logbook &amp; code:</strong> <a href="https://github.com/marin-community/marin-logbooks/issues/203" target="_blank" rel="noopener">marin-community/marin-logbooks#203</a> &middot; branch <code>codex/203-loop-regress</code> @ commit <code>{html.escape(commit_sha)}</code>.</li>
           <li><strong>Paired evidence JSONs:</strong>
-            <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/ladder_steps_paired_02a.json'))}" target="_blank" rel="noopener">Stages 1&ndash;3 &amp; sidecars paired JSON (Filer)</a> &middot;
-            <a href="{html.escape(filer_url('s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass36.json'))}" target="_blank" rel="noopener">Stage 4 posgate128 paired JSON (Filer)</a>.
+            <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/ladder_steps_paired_02a.json'))}" target="_blank" rel="noopener">Stages 1&ndash;3 &amp; sidecars (Filer)</a> &middot;
+            <a href="{html.escape(filer_url('s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass36.json'))}" target="_blank" rel="noopener">Stage 4 posgate128 (Filer)</a> &middot;
+            <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/sft1_rl200_tokens_02a.json'))}" target="_blank" rel="noopener">SFT1 tokens (Filer)</a>.
           </li>
         </ul>
-        <p class="muted">Per-family S3 evaluation traces (Filer requires Marin login):</p>
-        {''.join(receipt_blocks)}
+        <details class="nested">
+          <summary>S3 receipts (23 benchmarks)</summary>
+          <ul class="receipts">
+            {''.join(receipt_items)}
+          </ul>
+        </details>
       </div>
     </details>
   </main>
@@ -770,19 +816,24 @@ def main() -> int:
     parser.add_argument("--coord-json", default="logbooks/203-loop-regress/evidence/coord_1110_dec2026_ranking.json")
     parser.add_argument("--ladder-json", default="logbooks/203-loop-regress/evidence/ladder_steps_paired_02a.json")
     parser.add_argument("--posgate-json", default="logbooks/203-loop-regress/evidence/posgate128_pass36.json")
+    parser.add_argument("--sft1-tokens-json", default="logbooks/203-loop-regress/evidence/sft1_rl200_tokens_02a.json")
     parser.add_argument("--out-dir", default="/Users/benfeuer/Documents/experiments/active/loop-regress/marina-posgate128-report")
-    parser.add_argument("--commit-sha", default="db9da27b8e4")
+    parser.add_argument("--commit-sha", default="b67a32ab4b5")
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir)
     dist_dir = out_dir / "dist"
     dist_dir.mkdir(parents=True, exist_ok=True)
-    # Remove any v1 stale assets so dist/ stays spotless
     stale = dist_dir / "delta_heatmap.png"
     if stale.exists():
         stale.unlink()
 
-    data = load_data(Path(args.coord_json), Path(args.ladder_json), Path(args.posgate_json))
+    data = load_data(
+        Path(args.coord_json),
+        Path(args.ladder_json),
+        Path(args.posgate_json),
+        Path(args.sft1_tokens_json),
+    )
     render_main_figure(data, dist_dir / "main_figure.png")
     render_step3_figure(data, dist_dir / "step3_deltas.png")
 
@@ -792,12 +843,16 @@ def main() -> int:
 
     applet_toml = (
         'title = "Mochi 535B posgate128 — December Policy Results"\n'
-        'description = "Concise 4-stage ladder showing SFT1 -> SFT2 -> SFT2 @ 7,200 s + MXFP8 -> posgate128 on marin-2026-12-10."\n'
+        'description = "Concise 4-stage ladder (score + chat tokens) for SFT1 -> SFT2 -> SFT2 @ 7,200 s + MXFP8 -> posgate128."\n'
     )
     (out_dir / "applet.toml").write_text(applet_toml, encoding="utf-8")
 
-    print(f"Built v2 minimalist Marina app in {out_dir}")
+    print(f"Built v2 minimalist Marina app (with token panel) in {out_dir}")
     print(f"  HTML size: {len(html_text):,} bytes")
+    print(
+        f"  Chat-17 tokens/resp: {data['chat17']['tok_sft1']:,.0f} -> {data['chat17']['tok_sft2_bf16']:,.0f} "
+        f"-> {data['chat17']['tok_sft2_mxfp8']:,.0f} -> {data['chat17']['tok_posgate']:,.0f} ({data['chat17']['tok_step3_pct']:+.1f}%)"
+    )
     print("  PII/script hygiene check: PASSED (0 matches)")
     return 0
 
