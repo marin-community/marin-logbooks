@@ -3274,3 +3274,37 @@ v0.25 it gained 35 and lost 21, up 9.33 points [0.67, 18.00] with
 545,834 generated tokens against 626,684. Against Revision it gained
 37 and lost 25, up 8 points [−1.33, 16.67]. Resample whole trips within
 operation as before. These are text tasks.
+
+### 2026-12-31 20:32 UTC — Repeat the development score and reject command masking
+
+All three field-example panels completed on the same Guided weights.
+The order and edit scores each get half the weight. The first result
+remains the original measurement.
+
+| Run | Orders /240 | Edits /64 | Mean | Generated |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 235 | 40 | 80.21% | 421,490 |
+| 2 | 237 | 42 | 82.19% | 423,656 |
+| 3 | 230 | 46 | 83.85% | 424,780 |
+
+All three trials passed the same 223 work orders and 35 edits.
+Another 17 orders and 12 edits changed outcomes at least once.
+No run solved any of the 16 ambiguous retraction pairs. Repeated
+greedy evaluation does not substitute for independent training seeds.
+
+On #233's two-stage workspaces, neither Readback nor the repeated
+Syntax control passed a pair on either model. Comparing Syntax
+to Readback, the number of last gauge reads that used the proposed
+calibration on the old selection fell from 40 to 29 of 48 on v0.25
+and from 45 to 29 on Guided. No revised gauge file passed. Across
+all three workflows v0.25 completed 27 of 144 episodes with Syntax
+and 29 with Readback. Guided completed one and two respectively.
+Successful episodes replayed in clean guests. Guided did part of
+this comparison while serving other development requests.
+
+An expired session interrupted the release Syntax client after 76
+episodes and the Guided general client after 605 responses. Both
+resumed with the original model and endpoint after checking existing
+records. Guided passed 434/541 strict IFEval prompts, up from 379 on
+v0.25. It reached the limit or left thinking unclosed on 65 prompts
+against 124. It used 820,604 generated tokens against 1,075,167.
