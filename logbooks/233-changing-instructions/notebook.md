@@ -1197,3 +1197,57 @@ advance this model to confirmation.
 uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
     rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-exemplars.jsonl --mode report
 ```
+
+### 2026-12-31 10:03 UTC — Check preservation on the earlier travel tasks
+
+Use the [#172 generator](https://github.com/marin-community/marin-logbooks/blob/850653e062f3515dafc8a4cbc612167678fa5c39/experiments/post_training/capabilities172/constraint_load.py)
+and a [v0.25 collector](https://github.com/marin-community/marin-logbooks/commit/acd93128148f5d2a306d5d862c86755e44cc5e82).
+Select all four-turn histories with short gaps. The 30 trips each appear at
+five loads, with both variants of each trip. Each operation has six trips.
+Validate the foil against the other variant's target, check one changed field
+and count 16 required entries including the skipped services. Later messages
+are identical within each pair. Keep the archived user turns and the original
+4,096-token extended completion budget. No task-specific reminders. Treat the
+five loads as repeated observations on each trip.
+
+| Active services | Rehearsal both correct / 30 | Disputed field / 30 | All other fields / 30 |
+| ---: | ---: | ---: | ---: |
+| 1 | 16 | 21 | 18 |
+| 2 | 18 | 22 | 22 |
+| 4 | 20 | 26 | 23 |
+| 8 | 15 | 24 | 16 |
+| 16 | 16 | 23 | 19 |
+
+Rehearsal solved 85/150 trip and load pairs. Count all eight length stops
+as failures. The 300 replies cost 508,624 tokens. Wait for the same v0.25
+control before attributing any change to training. In the separate direct
+answer screen, Review led Rehearsal at 171/240 orders and 32/64 file pairs
+(60.63%, 399,866 generated tokens). All 22 expected files were complete when
+the Rehearsal server was released.
+
+The following commands use a checkout with the archived commit fetched.
+The local panel SHA-256 is `8db6ba0a7b8b3706c9d26a3c8c14bac4d4471466fb20babdd5af284cafee05b8`.
+
+```bash
+ref=850653e062f3515dafc8a4cbc612167678fa5c39
+mkdir -p scratch/233/archive172
+git archive "$ref" experiments/post_training/{capabilities172,hierarchy163} | tar -x -C scratch/233/archive172
+umask 077
+uv run --no-sync python - <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import experiments.post_training
+experiments.post_training.__path__.append(str(Path('scratch/233/archive172/experiments/post_training').resolve()))
+from experiments.post_training.capabilities172 import constraint_load as travel
+print(travel.__file__)
+a=[t for t in travel.trials() if t.mode=='history' and t.turns==4 and t.gap=='short']
+assert len(a)==300
+s=''.join(json.dumps(dict(id=t.task.id,messages=t.task.messages,target=t.target,foil=t.foil,operation=t.operation))+'\n' for t in a).encode()
+print(hashlib.sha256(s).hexdigest(),len(s))
+Path("scratch/233/travel172.jsonl").write_bytes(s)
+PY
+uv run --no-sync python -m experiments.post_training.instructions233.travel \
+    rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-travel.jsonl \
+    --panel scratch/233/travel172.jsonl --mode collect
+```
