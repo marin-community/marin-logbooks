@@ -6,7 +6,7 @@
 import argparse
 import json
 from base64 import b64decode
-from collections import Counter
+from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import PurePosixPath
 
@@ -395,6 +395,37 @@ def selections(
     return selected
 
 
+def prior_packet_selections(
+    p1: StoragePath, version: int, replacement_families: frozenset[str]
+) -> tuple[list[tuple[StoragePath, list[dict], str, int]], set[str]]:
+    """Retain only previously reviewed digests for families without a replacement."""
+    directory = p1 / "human-audit"
+    raw = (directory / f"review-bundle-v{version}.json").read_bytes()
+    receipt = read(directory / f"review-bundle-v{version}-receipt.json")
+    key = read(directory / f"review-unblinding-key-v{version}.json")
+    if sha256(raw).hexdigest() != receipt["sha256"]:
+        raise ValueError("The preceding review packet differs from its seal")
+    rows = json.loads(raw)
+    families = Counter(row["family"] for row in rows)
+    if len(rows) != len(key) or families != receipt["families"]:
+        raise ValueError("The preceding packet and selection index differ")
+    groups = defaultdict(list)
+    for row in rows:
+        blinded_id = row["blinded_id"]
+        entry = key[blinded_id]
+        expected = packet_item_id(entry["workpiece"], entry["final_digest"])
+        if blinded_id != expected or row["family"] != entry["family"]:
+            raise ValueError("The preceding index identifies the wrong submission")
+        if entry["family"] not in replacement_families:
+            groups[StoragePath(entry["holdout_root"]).parent].append(entry)
+    selected = [(prefix, entries, f"retained_v{version}", len(entries)) for prefix, entries in groups.items()]
+    return selected, set(families)
+
+
+def packet_item_id(workpiece: str, final_digest: str) -> str:
+    return sha256(encoded(["p1-repair-review", workpiece, final_digest])).hexdigest()[:16]
+
+
 def difficulty_replay_selections(selected, run: StoragePath):
     """Apply optional revisions after their own independent holdout screen completes."""
     prefix = run / "pre-release"
@@ -587,9 +618,17 @@ def render(args, difficulty_replay: StoragePath | None = None):
     qualified_workpieces = set()
     full_evidence = args.version >= 4
     file_limit = None if full_evidence else FILE_LIMIT
-    selected = selections(
-        args.p1, args.additional, args.replacement_families, args.family_cohorts, round_two=args.version >= 5
-    )
+    if args.version >= 7:
+        selected, expected_families = prior_packet_selections(args.p1, args.version - 1, args.replacement_families)
+        replacements = list(additional_cohorts(args.additional, args.family_cohorts, round_two=True))
+        actual_replacements = {entry["family"] for _, entries, _, _ in replacements for entry in entries}
+        if actual_replacements != args.replacement_families:
+            raise ValueError("Each new screening cohort must replace a named family")
+        selected.extend(replacements)
+    else:
+        selected = selections(
+            args.p1, args.additional, args.replacement_families, args.family_cohorts, round_two=args.version >= 5
+        )
     if difficulty_replay is not None:
         selected = list(difficulty_replay_selections(selected, difficulty_replay))
     for prefix, entries, cohort, count in selected:
@@ -628,7 +667,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 raise ValueError(f"Packet contains an invalid VerifyIt contract in {family}: {findings}")
             if seeds[path]["family"] != entry["family"] or seeds[path]["text"] != task_text(piece.submission.task):
                 raise ValueError("Holdout evidence is for a different task version")
-            blinded_id = sha256(encoded(["p1-repair-review", path, entry["final_digest"]])).hexdigest()[:16]
+            blinded_id = packet_item_id(path, entry["final_digest"])
             row, cut = review_entry(blinded_id, entry, args.pins, max_bytes=None if full_evidence else MAX_ENTRY_BYTES)
             if args.version >= 5 and family in ROUND_TWO_TEMPLATE_SHARES:
                 member = templates[path]
@@ -830,9 +869,12 @@ def render(args, difficulty_replay: StoragePath | None = None):
     )
     if args.version >= 7 and structure_answers and max(structure_answers.values()) / counts["pdbthink"] > 0.25:
         raise ValueError("PDBThink answer frequencies are too concentrated")
-    if any(counts[family] < count for family, count in EXPECTED.items() if family not in args.replacement_families) or (
-        not args.additional and counts != EXPECTED
-    ):
+    if args.version >= 7:
+        if counts.keys() != expected_families:
+            raise ValueError(f"Refreshed packet family coverage changed: {dict(counts)}")
+    elif any(
+        counts[family] < count for family, count in EXPECTED.items() if family not in args.replacement_families
+    ) or (not args.additional and counts != EXPECTED):
         raise ValueError(f"Refreshed packet family coverage changed: {dict(counts)}")
     if args.replacement_families - counts.keys():
         raise ValueError("No holdout-qualified items for a requested replacement family")

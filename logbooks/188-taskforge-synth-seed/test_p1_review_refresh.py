@@ -17,7 +17,7 @@ from p1_driver import groups
 from p1_grader_audit import seal
 from p1_grader_probes import checked_judge_probes, checked_workspace_probes, judge_review_probes, packet_judge_pin
 from p1_quality import choice_verifier, require_judge_commitment
-from p1_review_bundle import MAX_ENTRY_BYTES, review_entry
+from p1_review_bundle import MAX_ENTRY_BYTES, encoded, review_entry
 from p1_review_bundle_v2 import resource_contents, resource_maps
 from p1_review_refresh import (
     additional_cohorts,
@@ -28,6 +28,8 @@ from p1_review_refresh import (
     checked_template_coverage,
     difficulty_replay_selections,
     difficulty_yield,
+    packet_item_id,
+    prior_packet_selections,
     reproducible_verifier,
     verify_presentation,
     workspace_replay_layout,
@@ -88,6 +90,42 @@ def test_difficulty_yield_includes_every_passing_band() -> None:
     without_hard = {identity: entry for identity, entry in key.items() if identity != "too_hard"}
     with pytest.raises(ValueError, match="regardless of band"):
         difficulty_yield(rows[:2], qualified, without_hard)
+
+
+def test_updated_packet_retains_only_sealed_prior_versions_for_other_families(tmp_path) -> None:
+    p1 = StoragePath(str(tmp_path))
+    audit = p1 / "human-audit"
+    cohort = p1 / "screened"
+    key = {}
+    for family in ("tb2", "pdbthink"):
+        path = str(cohort / f"{family}.json")
+        identity = packet_item_id(path, "validated")
+        key[identity] = {
+            "family": family,
+            "workpiece": path,
+            "final_digest": "validated",
+            "holdout_root": str(cohort / "decon"),
+        }
+    payload = encoded([{"blinded_id": identity, "family": row["family"]} for identity, row in key.items()])
+    write(
+        audit / "review-bundle-v6-receipt.json",
+        {
+            "sha256": sha256(payload).hexdigest(),
+            "families": {
+                "tb2": 1,
+                "pdbthink": 1,
+            },
+        },
+    )
+    write(audit / "review-unblinding-key-v6.json", key)
+    (audit / "review-bundle-v6.json").write_bytes(payload)
+    selected, families = prior_packet_selections(p1, 6, frozenset({"pdbthink"}))
+    assert families == {"tb2", "pdbthink"}
+    assert selected == [(cohort, [next(iter(key.values()))], "retained_v6", 1)]
+    next(iter(key.values()))["final_digest"] = "unreviewed"
+    write(audit / "review-unblinding-key-v6.json", key)
+    with pytest.raises(ValueError, match="wrong submission"):
+        prior_packet_selections(p1, 6, frozenset({"pdbthink"}))
 
 
 def test_difficulty_replay_keeps_the_baseline_when_its_revision_fails_holdout(tmp_path) -> None:
