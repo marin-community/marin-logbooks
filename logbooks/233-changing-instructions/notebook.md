@@ -983,3 +983,77 @@ of errors was on identifying authorized senders, with two of six pairs solved.
 Sample counts per workshop rule are small. These probes measure new inputs from
 the training generators. They do not establish improvements on new domains,
 general capabilities or independent agent work.
+
+### 2026-12-31 09:09 UTC — Exact rewards improve native decisions on new development tasks
+
+The rehearsal export finished at 08:40 UTC. The coordinator, trainer and export
+succeeded with no preemptions. The receipt for `af2ae0ee78e3` identified step 25.
+The index listed 502 tensors spanning 39 nonempty shards and 134,157,840,032 bytes
+of tensor data. Serve that export with the original tokenizer on `ih233-check-rehearsal-a`.
+
+| Prompt | Order pairs / 240 | File pairs / 64 | Equal family average | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| v0.25 native | 86 | 17 | 31.20% | 361,459 |
+| v0.25 group and repeat | 141 | 29 | 52.03% | 939,933 |
+| Rehearsal native | 175 | 32 | 61.46% | 331,772 |
+| Rehearsal Decide | 158 | 31 | 57.14% | 416,951 |
+| Rehearsal Review | 153 | 34 | 58.44% | 569,413 |
+| Rehearsal Repeat | 162 | 30 | 57.19% | 427,361 |
+| Rehearsal Check | 157 | 32 | 57.71% | 453,517 |
+| Rehearsal group | 137 | 28 | 50.42% | 637,762 |
+| Rehearsal group and repeat | 150 | 29 | 53.91% | 578,374 |
+| Rehearsal resolved inputs, diagnostic only | 225 | 39 | 77.34% | 245,181 |
+
+Use `paired.comparison` on the two native panels scored with `reminder.score`.
+Native error fell by 43.98% against native v0.25. Against the stronger grouped
+release, native rehearsal gained 56 order pairs and lost 22, gained three file
+pairs and lost none. That reduces errors by **19.65%** and saves 64.70% of
+generated tokens. The 95% paired interval for the 9.43 point gain is +5.21 to
++13.85 points. It excludes uncertainty from choosing prompts on development data.
+Under the same grouped prompt the gain was 1.88 points [−2.97, +6.88].
+
+Native rehearsal passed 32 composition, 29 authority, 31 revision, 18 persistence,
+31 source and 34 condition pairs out of 40 each. It solved all 32 file pairs
+on locks and delegation. It missed all 16 quotation pairs on the disputed setting.
+On all 16 retraction pairs it got that setting right on both sides and lost at
+least one other setting. [Test wording sensitivity](https://github.com/marin-community/marin-logbooks/commit/7ac981d1a9118f4717e41a610520516a5e8b3ae5)
+separately. Exclude field definitions and scope clarifications from selection.
+
+On the plain general checks resample the paired binary score differences 10,000
+times per suite with one NumPy generator seeded at 23339, in table order.
+
+| Suite | Release | Rehearsal | Gains | Losses | 95% interval for change in points |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| IFEval | 379/541 | 413/541 | 65 | 31 | +2.77 to +9.80 |
+| IFBench | 102/300 | 98/300 | 21 | 25 | −5.67 to +3.00 |
+| GSM8K | 1241/1319 | 1251/1319 | 29 | 19 | −0.30 to +1.74 |
+
+The three point estimates clear the two-point loss threshold. IFBench remains
+uncertain, with 157 unfinished generations. Keep the original cutoffs and count
+all unfinished replies as misses. The interactive server was preempted after
+these panels finished. Resume pending development diagnostics from saved replies.
+
+### 2026-12-31 09:09 UTC — Vary the training mix at fixed compute
+
+[Replace half of the rehearsal conversations](https://github.com/marin-community/marin-logbooks/commit/eca88926a3cc1f84f69fe8ef80be2ddf9ce2d1a0)
+with lighting sheet edits and bird survey records. Each of the four domains
+contributes 1,024 conversations. Exactly 2,048 training prompts overlap the earlier
+run and the 128 probes are unchanged. All training inputs were distinct and
+tokenized to 129–663 tokens. VerifyIt accepted each reference and rejected its
+opposite. All 36 focused tests passed. From the same base weights use the same
+25 updates, group size, step size and generation budget. Compare native responses,
+the earlier prompts, general checks and two-stage workspace performance before
+opening any independent confirmation data.
+
+Iris accepted `/dlwh/checkpoints-ih233-revision-2026.12.31.4-coordinator-25d9aae4`
+at 09:03 UTC. The coordinator and training child ending in `a2cf3860e6e9` both
+reported interactive priority. Five workers each requested eight H100s.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix revision --version 2026.12.31.4 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Test whether broader revision practice transfers across tasks' \
+    --secret-ref secret/tasks/teams/research/wandb --run
+```
