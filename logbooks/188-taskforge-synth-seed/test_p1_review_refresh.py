@@ -13,7 +13,6 @@ import pytest
 from p1_audit import main as audit_index
 from p1_closed_form import packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, l1_shard_name, project_screened, read, write
-from p1_difficulty import DifficultyFeedback
 from p1_driver import groups
 from p1_grader_audit import seal
 from p1_grader_probes import checked_judge_probes, checked_workspace_probes, judge_review_probes, packet_judge_pin
@@ -604,18 +603,16 @@ def test_repair_keeps_original_author_assignment_when_retaining_an_accept(tmp_pa
     assert dict(cohorts) == {("ifbench", "mistral", None): [second]}
 
 
-@pytest.mark.parametrize("aim", [False, True])
-def test_disjoint_primary_wave_keeps_the_scheduled_author_roles(tmp_path, aim: bool) -> None:
+def test_disjoint_primary_wave_keeps_the_scheduled_author_roles(tmp_path) -> None:
     root = StoragePath(str(tmp_path))
     proposals = [f"ifbench/slot-{index:03d}.proposal.json" for index in range(4)]
     write(
         root / "p1/chat-specialized-v1/ifbench/sample.json",
         {"sample": [{"proposal": uri, "seed_id": uri} for uri in proposals]},
     )
-    feedback = {"ifbench": DifficultyFeedback()} if aim else {}
-    full, _ = groups(root, "chat", ("ifbench",), count=4, feedback=feedback)
-    canary, _ = groups(root, "chat", ("ifbench",), count=1, feedback=feedback)
-    remaining, _ = groups(root, "chat", ("ifbench",), count=3, offset=1, feedback=feedback)
+    full, _ = groups(root, "chat", ("ifbench",), count=4)
+    canary, _ = groups(root, "chat", ("ifbench",), count=1)
+    remaining, _ = groups(root, "chat", ("ifbench",), count=3, offset=1)
     assert set(canary) == {("ifbench", "deepseek", None)}
     assert {role: canary.get(role, []) + remaining[role] for role in remaining} == dict(full)
     assert {proposal for rows in full.values() for proposal in rows} == set(proposals)
@@ -758,9 +755,7 @@ def test_measured_control_screen_retains_only_the_passing_replacement(tmp_path, 
         task = TaskSpec(
             id=task_id,
             source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
-            context=ConversationInput(
-                events=(TextMessage(role="user", content="What is the net force on the cart?"),)
-            ),
+            context=ConversationInput(events=(TextMessage(role="user", content="What is the net force on the cart?"),)),
             environment_requirements=EnvironmentRequirements(),
             answer_type=AnswerType.TEXT,
             answer_format=PlainText(),
@@ -883,9 +878,7 @@ def test_structure_packet_binds_the_staged_file_to_the_oracle_answer() -> None:
         update={
             "context": ConversationInput(
                 events=(
-                    TextMessage(
-                        role="user", content="Read /workspace/structure.cif and count the interface residues."
-                    ),
+                    TextMessage(role="user", content="Read /workspace/structure.cif and count the interface residues."),
                 )
             ),
             "resources": ResourceGroups(worker=(inline_resource("workspace/structure.cif", cif),)),

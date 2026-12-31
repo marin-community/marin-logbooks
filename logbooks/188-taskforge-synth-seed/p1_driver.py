@@ -12,7 +12,6 @@ from tempfile import TemporaryDirectory
 
 from families import ADVERSARY_BYPASS_FAMILIES, ALL_FAMILIES, CHAT_FAMILIES
 from p0_driver import drive, setup_pi
-from p1_difficulty import DifficultyFeedback, target_rows
 from p1_seeds import family_quality_inputs
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TaskSpec
@@ -111,7 +110,6 @@ def groups(
     count=COUNT,
     offset=0,
     skip_accepted: frozenset[str] = frozenset(),
-    feedback: dict[str, DifficultyFeedback] | None = None,
 ):
     cohorts = defaultdict(list)
     quality_policies = []
@@ -143,8 +141,6 @@ def groups(
             or len({row["seed_id"] for row in admitted}) != len(admitted)
         ):
             raise ValueError(f"P1 {family} repair inputs must identify distinct qualified seeds")
-        if feedback is not None and family in feedback:
-            rows = target_rows(family, rows, admitted, feedback[family])
         rows = rows[offset:]
         planned.update(row["proposal"] for row in rows)
         pending = [(rank, row) for rank, row in enumerate(rows, offset) if row["proposal"] not in skip_accepted]

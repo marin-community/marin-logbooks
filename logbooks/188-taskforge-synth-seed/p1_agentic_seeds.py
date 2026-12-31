@@ -60,7 +60,6 @@ def seed_key(seed):
 
 def previous_run(families):
     used = defaultdict(set)
-    weights = defaultdict(lambda: 1.0)
     for sample in (ROOT / "p0/driver-inputs/agentic/*/sample.json").glob():
         for item in read(sample)["sample"]:
             uri = item["proposal"]
@@ -73,21 +72,7 @@ def previous_run(families):
             values = [seed["knobs"][key] for key, _ in knobs]
             leaf = seed["taxonomy_leaf"]
             used[family, seed_key(seed)].add((leaf, *values))
-            pref = PurePosixPath(family, path.name.removesuffix(".proposal.json").removeprefix("slot-"))
-            run = ROOT / "p0/agentic-v1" / sample.parent.name / str(pref) / "workpiece.json"
-            if not run.exists():
-                continue
-            old = read(run)
-            verdict = next((item.get("band") for item in reversed(old["decisions"]) if item["kind"] == "accept"), None)
-            if verdict not in ("too_easy", "too_hard"):
-                continue
-            for index, (_, levels) in enumerate(knobs):
-                neighbor = levels.index(values[index]) + (1 if verdict == "too_easy" else -1)
-                if 0 <= neighbor < len(levels):
-                    cell = list(values)
-                    cell[index] = levels[neighbor]
-                    weights[family, (leaf, *cell)] += 0.5
-    return used, weights
+    return used
 
 
 def available_seeds():
@@ -146,13 +131,15 @@ def qualified_proposals(
         path.write_text(document)
         (evidence / "env.json").write_text(json.dumps(environment, sort_keys=True))
         (evidence / "evidence.json").write_text(json.dumps(record, sort_keys=True))
-        selected.append({
-            "rank": rank,
-            "proposal": str(path),
-            "seed_id": row["seed_id"],
-            "capability_category": capability,
-            "seed_qualification": row["seed_qualification"],
-        })
+        selected.append(
+            {
+                "rank": rank,
+                "proposal": str(path),
+                "seed_id": row["seed_id"],
+                "capability_category": capability,
+                "seed_qualification": row["seed_qualification"],
+            }
+        )
     (root / "sample.json").write_text(json.dumps({"sample": selected}))
     print("P1_AGENTIC_QUALIFIED", name, len(selected), len(environments), flush=True)
 
@@ -172,7 +159,7 @@ def main():
         return
     families = {family.name: family for family in FAMILIES}
     leaves = json.loads((Path(__file__).parent / "taxonomies/agentic.json").read_text())
-    used, bias = previous_run(families)
+    used = previous_run(families)
     sources = available_seeds()
     rng = random.Random(18801)
     screens = []
@@ -184,7 +171,8 @@ def main():
         source_rows = list(sources[name].values())
         if not source_rows:
             raise ValueError(f"No checked source environment for {name}")
-        ranked = sorted(itertools.product(source_rows, cells), key=lambda item: rng.expovariate(bias[name, item[1]]))
+        ranked = list(itertools.product(source_rows, cells))
+        rng.shuffle(ranked)
         drawn = [item for item in ranked if item[1] not in used[name, seed_key(item[0][0])]][:80]
         for rank, ((base, evidence), (leaf, *values)) in enumerate(drawn, 101):
             seed = {**base, "taxonomy_leaf": leaf, "knobs": dict(zip(keys, values, strict=True))}
