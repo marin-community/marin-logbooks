@@ -1330,3 +1330,48 @@ for mode in line header group; do
         --size 8 --prompt native --action-mode "$mode"
 done
 ```
+
+### 2026-12-31 10:37 UTC — The second RL run clears all three general screens
+
+Compare Revision with the v0.25 release on the same 2,160 native, zero-shot
+requests. Preserve all recorded responses when resuming after proxy timeouts.
+Within each suite, sample paired differences with replacement 10,000 times
+with NumPy seed 23339 in the order shown. Intervals describe differences in
+percentage points. Grade unfinished answers as failures.
+
+| Suite | v0.25 | Revision | Gains | Losses | Difference [95% interval] | Mean generated tokens, v0.25 → Revision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| IFEval | 379/541 | 413/541 | 72 | 38 | +6.28 [2.59, 9.99] | 1,987 → 1,740 |
+| IFBench | 102/300 | 116/300 | 34 | 20 | +4.67 [0.00, 9.67] | 3,095 → 2,942 |
+| GSM8K | 1,241/1,319 | 1,252/1,319 | 32 | 21 | +0.83 [−0.30, 1.90] | 624 → 481 |
+
+The trained model generated 2,458,380 tokens against 2,827,062 for v0.25.
+The lower bounds clear the two-point loss limit in all three suites.
+Revision left 84 IFEval, 143 IFBench and eight arithmetic answers unfinished.
+The native screens do not address the effect of the deployment prompt on
+plain requests. The separate plain controls remain reserved.
+
+With native prompting Revision solved 177/240 order pairs and 32/64 file
+pairs, or 61.88% at 435,071 tokens. All 16 native retraction pairs passed
+when unrelated changes were explicitly retained. Decide, Review and the
+resolved control also passed all 16 clarified pairs. On the unchanged tasks
+with the release meaning prompt, Revision scored 55.47%, a difference of
+−1.77 points [−7.24, 3.65]. Prompt choice matters for the comparison.
+
+[Report paired differences under both controls](https://github.com/marin-community/marin-logbooks/commit/88dd26fbaac4e64a1d0d75320c261e43166b5a58).
+With the example first, Revision reduced errors by 54.94% against the release
+using the same example, but only 24.48% against the stronger meaning prompt.
+Keep the strongest release prompt as the primary control. Separately replay
+all successful on-update, line, header and group development episodes from
+Revision and the v0.25 on-update successes using `replay.audit`. All reported
+successes reproduced in fresh guests.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.rank" revision ih233-check-revision-a \
+    scratch/233/check-revision-a{,-edits}.jsonl
+uv run --no-sync python -m "$mod.exemplars" revision ih233-check-revision-a \
+    scratch/233/check-revision-a-exemplars.jsonl --mode report \
+    --same-prompt ih233-meaning-a scratch/233/meaning-a-exemplars.jsonl \
+    --baseline-meaning ih233-meaning-a scratch/233/meaning-a.jsonl
+```
