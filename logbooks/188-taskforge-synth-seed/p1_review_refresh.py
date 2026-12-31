@@ -631,7 +631,7 @@ def review_selections(args, difficulty_replay: StoragePath | None):
                 entry[field] != original[field] for field in ("family", "final_digest", "proposal")
             ):
                 raise ValueError("A selective format repair does not identify a retained submission")
-        refreshed = {entry["proposal"] for entry in repairs}
+        refreshed = {entry["proposal"]: entry["family"] for entry in repairs}
         if len(refreshed) != len(repairs):
             raise ValueError("The selective format repair plan repeats a proposal")
         if refreshed:
@@ -647,7 +647,7 @@ def review_selections(args, difficulty_replay: StoragePath | None):
         new_entries = [entry for _, entries, _, _ in replacements for entry in entries]
         actual_replacements = {entry["family"] for entry in new_entries if entry["proposal"] not in refreshed}
         if actual_replacements != args.replacement_families or any(
-            entry["proposal"] in refreshed and entry["family"] in args.replacement_families for entry in new_entries
+            entry["proposal"] in refreshed and entry["family"] != refreshed[entry["proposal"]] for entry in new_entries
         ):
             raise ValueError("Each new screening cohort must replace a named family")
         selected.extend(replacements)

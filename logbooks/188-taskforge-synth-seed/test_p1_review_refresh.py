@@ -143,6 +143,9 @@ def test_updated_packet_retains_only_sealed_prior_versions_for_other_families(tm
     assert selected[-1] == (repair, [changed], "additional", 1)
     assert all(row != genomeqa for _, rows, _, _ in selected for row in rows)
     assert tb2 in selected[0][1]
+    write(repair / "accepted-index.json", [{**changed, "family": "gpqa-diamond"}])
+    with pytest.raises(ValueError, match="replace a named family"):
+        review_selections(args, None)
     next(iter(key.values()))["final_digest"] = "unreviewed"
     write(audit / "review-unblinding-key-v6.json", key)
     with pytest.raises(ValueError, match="wrong submission"):
