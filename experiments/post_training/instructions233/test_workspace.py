@@ -44,3 +44,16 @@ def test_a_correct_file_at_the_turn_limit_does_not_count_as_a_finished_pair():
     assert result["exact_pairs"] == 1
     assert result["finished_pairs"] == 0
     assert result["rewarded_without_exact_file"] == 1
+
+
+def test_development_comparison_pairs_within_workflow_before_resampling():
+    completed = saved.FileResult(True, True, True)
+    incomplete = saved.FileResult(True, True, False)
+    results = {
+        "shell/delivery/example/1/0": completed,
+        "shell/delivery/example/1/1": incomplete,
+        "shell/delivery/speaker/1/0": completed,
+        "shell/delivery/speaker/1/1": completed,
+    }
+    panel = saved.finished(results, 75)
+    assert panel.joint == {("shell", "example", 1): False, ("shell", "speaker", 1): True}

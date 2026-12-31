@@ -6,6 +6,7 @@
 import json
 from collections import Counter
 from dataclasses import dataclass
+from enum import StrEnum
 
 import click
 from finestore.layout import BlobTables, parse_uri
@@ -14,7 +15,7 @@ from finestore.rl.rollouts import ROLLOUT_ATTEMPTS_TABLE
 from finestore.rl.run_records import read_evaluations, run_records_root
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.post_training.instructions233 import curve, workspace
+from experiments.post_training.instructions233 import curve, paired, reminder, workshop, workspace
 
 
 @dataclass(frozen=True)
@@ -42,14 +43,28 @@ def report(results: dict[str, FileResult]) -> dict[str, int]:
     )
 
 
-@click.command()
-@click.argument("export_root")
-@click.argument("attempt_id")
-def main(export_root: str, attempt_id: str) -> None:
-    """Read only captured workspace files for the validation panel in a given attempt."""
+def finished(results: dict[str, FileResult], tokens: int) -> reminder.Panel:
+    """Require both matched files and normal termination on each branch."""
+    joint: dict[tuple[str, StrEnum, int], bool] = {}
+    for key, result in results.items():
+        if key.endswith("/0"):
+            other = results[key[:-1] + "1"]
+            _, _, label, index, _ = key.split("/")
+            joint["shell", workshop.Rule(label), int(index)] = (
+                result.exact and result.stopped and other.exact and other.stopped
+            )
+    if len(joint) * 2 != len(results):
+        raise ValueError("Incomplete or duplicate workspace pairs")
+    return reminder.Panel(joint, 0, tokens)
+
+
+def panels(export_root: str, attempt_id: str) -> dict[int, reminder.Panel]:
+    """Compare captured workspace files to both targets and to the starting file."""
     if export_root.startswith("s3://"):
         configure_coreweave_s3()
-    tasks = {r.task.id: r.expected.encode() for r in curve.with_actions() if r.task.id.startswith("shell/")}
+    cases = {r.task.id: r for r in curve.with_actions() if r.task.id.startswith("shell/")}
+    tasks = {key: case.expected.encode() for key, case in cases.items()}
+    scores = {}
     rows = read_evaluations(export_root, attempt_id=attempt_id)
     view = ReadView(run_records_root(export_root))
     attempts = {
@@ -67,9 +82,14 @@ def main(export_root: str, attempt_id: str) -> None:
         results = {}
         stops: Counter[str] = Counter()
         selected = [r for r in rows if r.task_id in tasks and r.step == step]
+        labels: Counter[str] = Counter()
+        tokens = 0
         blobs = {}
         for item in selected:
             (answer,) = item.answers
+            if answer.response_token_count is None:
+                raise ValueError("Missing workspace token usage")
+            tokens += answer.response_token_count
             if answer.rollout_id is None:
                 raise ValueError("Missing rollout identity")
             attempt = attempts.pop(answer.rollout_id)
@@ -90,11 +110,44 @@ def main(export_root: str, attempt_id: str) -> None:
         for key, name in blobs.items():
             actual = contents[name]
             exact = actual in (tasks[key], tasks[key] + b"\n")
+            other = tasks[key[:-1] + str(1 - int(key[-1]))]
+            initial = cases[key].task.messages[2]["content"].encode().removesuffix(b"\n")
+            content = actual.removesuffix(b"\n")
+            if exact:
+                label = "exact"
+            elif content == other:
+                label = "opposite"
+            elif content == initial:
+                label = "unchanged"
+            else:
+                label = "other"
+            labels[f"{key.split('/')[2]}/{key[-1]}/{label}"] += 1
             result = results[key]
             results[key] = FileResult(result.rewarded, exact, result.stopped)
         if results.keys() != tasks.keys():
             raise ValueError("Incomplete workspace evaluation")
-        click.echo(json.dumps(dict(step=step, stops=stops, **report(results))))
+        scores[step] = finished(results, tokens)
+        click.echo(
+            json.dumps(dict(step=step, stops=stops, files=labels, missing=len(tasks) - len(blobs), **report(results)))
+        )
+    return scores
+
+
+@click.command()
+@click.argument("export_root")
+@click.argument("attempt_id")
+@click.option("--compare", type=(str, str), help="Second export root and attempt. Resample within workflow.")
+def main(export_root: str, attempt_id: str, compare: tuple[str, str] | None) -> None:
+    """Check one workspace evaluation series or compare two matched series."""
+    before = panels(export_root, attempt_id)
+    if compare:
+        after = panels(*compare)
+        if before.keys() != after.keys():
+            raise ValueError("Different evaluation steps")
+        for step, reference in before.items():
+            delta = paired.comparison(reference, after[step])
+            del delta["total_token_ratio"]
+            click.echo(json.dumps(dict(step=step, **delta)))
 
 
 if __name__ == "__main__":
