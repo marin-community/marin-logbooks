@@ -9,12 +9,15 @@ from collections import Counter
 from enum import StrEnum
 
 import click
+from finestore.reader import ReadView
+from finestore.rl.rollouts import ROLLOUT_ATTEMPTS_TABLE
 from finestore.rl.run_records import (
     EvaluationTaskRow,
     LaunchState,
     read_attempt,
     read_attempt_metrics,
     read_evaluations,
+    run_records_root,
 )
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
@@ -41,6 +44,22 @@ def panel(rows: list[EvaluationTaskRow], step: int, cases: list[workshop.Example
     if expected:
         raise ValueError("Incomplete practice evaluation")
     return reminder.Panel({key: pair[0] and pair[1] for key, pair in decisions.items()}, 0, tokens)
+
+
+def missing_rewards(export_root: str, attempt_id: str) -> Counter[str]:
+    """Count ungraded training attempts by cause, including prefetched work."""
+    rows = ReadView(run_records_root(export_root)).iter_rows(
+        ROLLOUT_ATTEMPTS_TABLE,
+        columns=["failure", "outcome"],
+        where=[("attempt_id", "==", attempt_id), ("phase", "==", "train")],
+    )
+    causes: Counter[str] = Counter()
+    for row in rows:
+        outcome = row["outcome"]
+        if outcome["reward"] is None:
+            failure = row["failure"] or {}
+            causes[failure.get("cause_type") or failure.get("exception_type") or outcome["status"]] += 1
+    return causes
 
 
 @click.command()
@@ -81,12 +100,22 @@ def main(
     elif model is None or model.global_step != updates:
         raise ValueError("Missing final policy")
     metrics = read_attempt_metrics(export_root, attempt_id)
+    incomplete = {}
     for i in range(1, updates + 1):
         step = metrics[i]
-        if step["trainer/global_step"] != i or step["reward/verifier_score_coverage"] != 1:
-            raise ValueError(f"Incomplete reward accounting at step {i}")
+        if step["trainer/global_step"] != i:
+            raise ValueError(f"Mismatched update at step {i}")
+        coverage = step["reward/verifier_score_coverage"]
+        if coverage != 1:
+            incomplete[i] = coverage
         if not all(math.isfinite(step[k]) for k in ("policy/raw_grad_norm", "policy/policy_loss")):
             raise ValueError(f"Nonfinite training metric at step {i}")
+    if incomplete:
+        causes = missing_rewards(export_root, attempt_id)
+        raise ValueError(
+            f"Incomplete verifier coverage by step {incomplete}. "
+            f"Ungraded training attempts including prefetch {dict(causes)}"
+        )
     rows = read_evaluations(export_root, attempt_id=attempt_id)
     if curve_period:
         cases = curve.with_actions() if with_actions else curve.probes()
