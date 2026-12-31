@@ -52,6 +52,7 @@ POSITIVE = frozenset({"COPY", "EDITED", "VARIANT"})
 WINDOW = 3000
 CONTROL_COUNT = 20
 CONCURRENCY = 4
+HOSTED_COMPARISON_ATTEMPTS = 3
 L1_RECEIPT = "seed-decon-encoder-cpu.json"
 
 
@@ -168,9 +169,7 @@ async def teacher(role, *, hosted=False):
         for key, value in policy.entries.items()
         if key.startswith("provider.") and key not in ("provider.pool", "provider.unavailable_wait")
     }
-    fields.update(model=model, hold_timeout=0)
-    if not hosted:
-        fields["max_attempts"] = 1
+    fields.update(model=model, hold_timeout=0, max_attempts=HOSTED_COMPARISON_ATTEMPTS if hosted else 1)
     provider = TypeAdapter(LLMProviderConfig).validate_python(fields)
     async with GlmClient(source, provider, limit_output=False, effort=effort) as client:
         if hosted:
