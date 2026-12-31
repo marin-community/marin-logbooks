@@ -1876,3 +1876,30 @@ is `a87af81657c9`. Both have complete initial evaluations and finite first
 updates. Their initial exact development counts differ by one order and
 one file pair despite using the same release. Report each trajectory
 against its own initial score.
+
+### 2026-12-31 13:40 UTC — Audit external tests for overlap and scope
+
+[The original instruction-following proposal](https://github.com/marin-community/marin-logbooks/blob/16ab243241d54f3063d2a9f2ba811165521393e1/logbooks/158-user-model-rl/instruction-following.md)
+suggests checking both aligned and conflicting instructions. Check two
+public sources before choosing further evaluations. Neither substitutes
+for a new test of authorizations, updates and execution together.
+
+* [IHEval, multi-turn rule following](https://github.com/ytyz1307zzh/IHEval/tree/726a62924c3050045954df94347d53fe2bd1090d/benchmark/rule-following/multi-turn)
+  uses all 541 IFEval keys. For 500 keys the ordered instruction IDs and
+  parameters after omitting null values also match the existing IFEval
+  check. The reference prompts differ. The two aligned and four conflict
+  conditions keep the 541 answer specifications fixed. Treat them as a
+  related diagnostic on familiar constraints.
+* [ComplexIF, verifiable split](https://github.com/zhichaoxu-shufe/ComplexIF-Benchmark/blob/87fa74b1e363236726228aba5e912c7804d26993/README.md#data-and-protocol)
+  matches the published checksum. It contains 1,245 distinct trace IDs.
+  Each history has four to ten user turns. Of 2,132 constraint instances,
+  1,496 match a checker ID and parameter set from the existing IFBench
+  screen. No complete user turn matched an IFBench prompt after stripping
+  surrounding whitespace. All 2,132 scopes are global, so this is a test
+  of cumulative instructions. Tokenize through the last user turn with
+  the v0.25 template. The histories supply no nonempty system prompt.
+  The maximum length is 22,742
+  input tokens and 51 histories exceed 12,288. Use a longer context for
+  any future comparison and retain every history.
+
+No model outputs from either external study entered the comparison.
