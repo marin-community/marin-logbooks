@@ -35,10 +35,11 @@ Measure whether the student continues to produce complete thinking blocks.
 
 ## Summary
 
-Snowball learned useful behaviors from answer-informed lessons. Training the
-teacher improved transfer to LiveCodeBench. On APPS and reaction prediction,
-the highest scores came from imitating an untrained teacher. On hard math and
-regression, the main trained teacher rarely supplied useful, diverse lessons.
+**Partial replication.** Snowball improved on direct RL for held-out
+document retrieval and LiveCodeBench. On APPS and reaction prediction, the
+highest scores came from imitating an untrained teacher. The main trained
+teacher rarely supplied useful, diverse lessons for hard math and regression.
+These results do not reproduce the paper's across-task lead for PRL.
 
 | Held-out task | Base | Direct RL | Untrained teacher, ordinary SFT | PRL |
 | --- | ---: | ---: | ---: | ---: |
@@ -47,13 +48,21 @@ regression, the main trained teacher rarely supplied useful, diverse lessons.
 | APPS hard pass@8 | 5% | 19% | 36% | 18% |
 | LiveCodeBench hard pass@8 | 21% | 12% | 21% | 29% |
 | Reaction pass@1 / pass@8 | 1.025% / 6.2% | 6.400% / 22.6% | 10.725% / 28.8% | 9.975% / 28.0% |
-| BrowseComp-Plus document recall | 2.74% | 17.08% | — | In progress |
+| BrowseComp-Plus document recall | 2.74% | 17.08% | — | 23.48%² |
 
 ¹ Only one of two regression seeds yielded a fitted PRL student. The other seed
 gave no lessons at either checkpoint. Keeping the base policy for that seed
 would give 0.164 / 1.537 overall. Direct and SFT regression entries average
 both seeds. Other tasks used one seed. Report the final teacher checkpoints for
 math and programming and the validation-selected policies for reaction prediction.
+
+² After 500 student RL steps, PRL gained 6.40 percentage points over direct
+RL [paired 95% interval 1.34, 11.67]. The same student at step 350 reached
+29.17% with the same total rollout count as direct RL, using 2.98 times as
+many sampled training tokens. Imitation of the trained teacher alone gave
+10.47%. We did not run an untrained search teacher. The final student reached
+a generation, turn or context limit on every question. Recall measures retrieved
+documents and leaves answer quality unresolved.
 
 **What the controls show.** On the same untrained teacher samples, switching
 ordinary SFT to the paper's gated loss gave 0.272 / 1.643 on regression and
@@ -1203,3 +1212,39 @@ These cost 12,737,741 and 19,223,420 sampled tokens respectively, or
 31,961,161 total versus 10,724,820 for direct RL. This comparison does
 not hold computation fixed. The full 500-step student and the training-only
 selector remain separate comparisons.
+
+### 2026-12-31 06:27 UTC — Final search recall exceeded direct RL but fell after step 350
+
+The [student](https://github.com/marin-community/marin-logbooks/commit/7502befdca5b4f3835dbf0af13180a2bcb990d01)
+completed 500 batches and 491 nonzero updates. All 500 rollout files, 20
+checkpoint directories, the final adapter and 150 evaluation episodes were
+present. The student used 16,000 rollouts, 26,591,031 sampled tokens and
+451,729 search calls. Including the teacher gives 20,800 training rollouts
+and 39,328,772 sampled tokens. The direct control used 16,000 rollouts and
+10,724,820 sampled tokens. Neither count charges for scoring, imitation
+updates, retrieved text or embedding queries.
+
+| Final PRL versus | Recall difference in percentage points [paired 95% interval] |
+| --- | ---: |
+| Base | +20.74 [15.20, 26.45] |
+| Direct RL | +6.40 [1.34, 11.67] |
+| Imitation of the trained teacher | +13.02 [7.94, 18.22] |
+| Step 350 | −5.69 [−11.05, −0.64] |
+
+The final policy searched on all 150 questions and made 4,289 searches. It averaged
+14.84 distinct documents, generated 259,745 tokens and triggered no early-answer
+flags. It reached a limit on **150 of 150 questions**. After the first call it
+trailed direct RL by 4.16 points [−7.90, −0.75]. The differences through five
+and ten calls were +2.91 [−1.94, 7.94] and +4.92 [−0.02, 9.96]. There is
+little evidence here for a gain under a short search budget.
+
+At [12c10f8](https://github.com/marin-community/marin-logbooks/commit/12c10f89f98ce24ddfdfa19ca5b62d586686a9cc),
+repeat the paired search command with the direct evaluation as reference and
+`<search-student-01>/eval` as treatment. Then use the final student as
+reference against `<search-base-01>`, `<search-imitate-01>/eval` and
+`<search-student-350>`. Reverse the last three signs for the table.
+
+The [paper's Table 2b](https://oasys-lab.org/papers/pedagogical-rl.pdf#page=9)
+reports 1.5% base, 8.3% direct, 5.5% after imitation and 25.2% after
+follow-up RL for Qwen3-4B. Snowball reproduced the ordering on our split.
+The gain over direct RL was smaller, and extra search calls mattered.
