@@ -41,6 +41,7 @@ from p1_quality import (
 from p1_reference_verification import checked_reference_receipt, closed_form_spec
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
+from p1_round_five import recompute_structure_reference, simpleqa_carry_reason
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from pdbthink_briefs import MIN_WHOLE_CHAIN_POSITIONS, STRUCTURE_REVISION, structure_models
 from rigging.filesystem.storage_path import StoragePath
@@ -52,7 +53,7 @@ from taskforge.model.quality import QualityCheck, QualityProfile, QualityStatus
 from taskforge.model.review import Accept, Difficulty
 from taskforge.model.workpiece import WORKPIECE, Workpiece
 from taskforge.stages.quality import canonical_reply, visible_text
-from taskforge.stages.quality_contract import grader_contract_findings
+from taskforge.stages.quality_contract import grader_contract_findings, short_answer_aliases
 from taskforge.stages.quality_cues import CHECKLIST_PROFILES, FAMILY_FIT_PROFILES
 from taskforge.stages.quality_replay import HYPHEN_WORD_COUNT, JUDGE_RETRACTION, RECALL_PROBES, exact_word_count
 from taskforge.stages.stdio_samples import SAMPLE_REPLAY, samples_in_prompt, samples_match_cases
@@ -115,7 +116,8 @@ def checked_cohort(prefix: StoragePath):
         or not flags <= seeds.keys()
         or sum(group["submitted"] for group in l1["families"].values()) != len(seeds)
         or any(
-            l2[field] != CONTROL_COUNT for field in ("known_positives", "screen_positive_hits", "verified_positive_hits")
+            l2[field] != CONTROL_COUNT
+            for field in ("known_positives", "screen_positive_hits", "verified_positive_hits")
         )
     ):
         raise ValueError(f"Incomplete holdout coverage in {prefix.parent.name}")
@@ -225,7 +227,20 @@ def reproducible_verifier(summary: dict, grader: VerifyitGrader) -> None:
         raise ValueError("A packet judge requires its VerifyIt judge rubric")
 
 
-def checked_structure_evidence(task: TaskSpec, source: dict, *, require_whole_chains: bool = False) -> dict:
+def normalize_simpleqa_references(row: dict, spec: JudgeSpec) -> tuple[str, ...]:
+    """Expose aliases as values while retaining the exact VerifyIt settings for replay."""
+    aliases = short_answer_aliases(spec.exact_gate_answers)
+    if not aliases:
+        raise ValueError("SimpleQA requires decoded factual aliases")
+    row["grader_summary"]["judge_spec"]["reference_answers"] = [scrub(alias) for alias in aliases]
+    if row["reference_answer"] == list(spec.references):
+        row["reference_answer"] = [scrub(alias) for alias in aliases]
+    return aliases
+
+
+def checked_structure_evidence(
+    task: TaskSpec, source: dict, *, require_whole_chains: bool = False, recompute: bool = False
+) -> dict:
     """Bind the solver's staged structure and integer verifier to the pinned query result."""
     mounted = [
         resource
@@ -268,6 +283,8 @@ def checked_structure_evidence(task: TaskSpec, source: dict, *, require_whole_ch
             "positions": positions,
             "deposition_revision": gemmi.cif.as_string(metadata.find_value("_taskforge_source.deposition_revision")),
         }
+    if recompute:
+        edition["recomputed_reference"] = recompute_structure_reference(resource_bytes(mounted[0]).decode(), source)
     return {
         **edition,
         "solver_file": mounted[0].path,
@@ -481,7 +498,8 @@ def checked_checklist_alignment(
         or quality is None
         or quality.profile is not profile
         or not any(
-            check.check is QualityCheck.SEMANTIC_CUES and check.status is QualityStatus.PASS for check in quality.checks
+            check.check is QualityCheck.SEMANTIC_CUES and check.status is QualityStatus.PASS
+            for check in quality.checks
         )
     ):
         raise ValueError("Checklist is missing its passing prompt-alignment review")
@@ -494,7 +512,9 @@ def checked_round_four_evidence(piece: Workpiece, family: str) -> dict:
     assert submission is not None
     task = submission.task
     profile = quality_profile(family)
-    curated = profile in FAMILY_FIT_PROFILES or profile in CHECKLIST_PROFILES or profile is QualityProfile.LIVECODEBENCH
+    curated = (
+        profile in FAMILY_FIT_PROFILES or profile in CHECKLIST_PROFILES or profile is QualityProfile.LIVECODEBENCH
+    )
     if not curated or profile is QualityProfile.RESEARCH_CHECKLIST:
         return {}
     evidence = piece.evidence_for(submission)
@@ -558,7 +578,9 @@ def workspace_spread(rows: list[dict]) -> dict:
             "images": images,
             "task_types": task_types,
             "task_types_by_image": {
-                image: Counter(row["capability_coverage"]["category"] for row in members if row["worker_image"] == image)
+                image: Counter(
+                    row["capability_coverage"]["category"] for row in members if row["worker_image"] == image
+                )
                 for image in images
             },
         }
@@ -614,6 +636,10 @@ def review_withdrawals(args) -> tuple[set[str], set[str]]:
         withheld_proposals.update(prior_proposals)
     if args.version >= 7:
         prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_four_dispositions, 6)
+        withheld_digests.update(prior_digests)
+        withheld_proposals.update(prior_proposals)
+    if args.version >= 8:
+        prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_five_dispositions, 7)
         withheld_digests.update(prior_digests)
         withheld_proposals.update(prior_proposals)
     return withheld_digests, withheld_proposals
@@ -825,10 +851,26 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     if relation is None or relation != source_record.get("world_relation"):
                         raise ValueError("SimpleQA needs a scoped, single-valued world fact")
                     row["source_uniqueness"]["world_relation"] = relation
+                if args.version >= 8:
+                    aliases = normalize_simpleqa_references(row, verifyit_spec(task.grader))
+                    prompt = "\n".join(text for _, text in visible_text(task))
+                    rate = piece.difficulty.counterpart_pass_rate if piece.difficulty else None
+                    reason = simpleqa_carry_reason(
+                        prompt, source_record, aliases, rate, row.get("reference_verification", {})
+                    )
+                    if reason:
+                        raise ValueError(f"SimpleQA item {blinded_id}: {reason}")
+                    row["capability_coverage"]["category"] = relation
+                    row["source_uniqueness"]["independent_support"] = (
+                        "blind counterpart" if rate and rate > 0 else "independent reference replay"
+                    )
             if args.version >= 6 and family == "pdbthink":
                 seed_resource = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
                 row["structure_replay"] = checked_structure_evidence(
-                    task, read(StoragePath(seed_resource)), require_whole_chains=args.version >= 7
+                    task,
+                    read(StoragePath(seed_resource)),
+                    require_whole_chains=args.version >= 7,
+                    recompute=args.version >= 8,
                 )
             if args.version >= 6 and family in LONG_CONTEXT_FAMILIES:
                 solver_context = "\n".join(value for _, value in visible_text(task))
@@ -1033,6 +1075,7 @@ def main():
     parser.add_argument("--review-dispositions", type=StoragePath)
     parser.add_argument("--round-three-dispositions", type=StoragePath)
     parser.add_argument("--round-four-dispositions", type=StoragePath)
+    parser.add_argument("--round-five-dispositions", type=StoragePath)
     parser.add_argument("--difficulty-replay", type=StoragePath, help="Apply the independently screened TARGET replay")
     parser.add_argument(
         "--family-cohort",
@@ -1049,6 +1092,8 @@ def main():
         parser.error("V6 and later require exact V5 reviewer dispositions")
     if args.version >= 7 and args.round_four_dispositions is None:
         parser.error("V7 and later require exact V6 reviewer dispositions")
+    if args.version >= 8 and args.round_five_dispositions is None:
+        parser.error("V8 and later require exact V7 reviewer dispositions")
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)
     args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}

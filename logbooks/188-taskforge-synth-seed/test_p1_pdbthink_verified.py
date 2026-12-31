@@ -3,8 +3,9 @@
 
 from hashlib import sha256
 
-from p1_pdbthink_verified import largest_component, queries, verified_task
+from p1_pdbthink_verified import verified_task
 from p1_review_refresh import checked_structure_evidence
+from pdbthink_briefs import largest_component, queries
 from taskcompendium.models import verifyit_spec
 from taskforge.policy import GRADER_BASE_IMAGE
 from verifyit.candidate import grade_candidate

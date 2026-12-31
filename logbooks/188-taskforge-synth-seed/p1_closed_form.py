@@ -130,6 +130,10 @@ def packet_closed_form_controls(
             samples.extend(
                 (
                     ("display_math", f"Therefore\n\\[\n{answer}\n\\]", 1.0),
+                    ("dollar_display_after_prose", f"So the result is\n$${answer}$$", 1.0),
+                    ("standalone_dollar_display", f"$${answer}$$", 1.0),
+                    ("multiline_dollar_display", f"Thus\n$$\n{answer}\n$$", 1.0),
+                    ("conflicting_dollar_displays", f"$${wrong}$$\n$${answer}$$", 0.0),
                     ("inline_math", f"${answer}$", 1.0),
                     ("inline_math_sentence", f"The answer is ${answer}$.", 1.0),
                     ("conflicting_display_math", f"\\[{wrong}\\]\n\\[{answer}\\]", 0.0),

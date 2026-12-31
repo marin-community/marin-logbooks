@@ -4,9 +4,8 @@
 """Build and validate PDBThink tasks with one pinned source for the question and answer."""
 
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
 from hashlib import sha256
-from typing import NamedTuple
 
 from p1_decon import read, write
 from p1_driver import validate_prebuilt_inputs
@@ -14,7 +13,7 @@ from p1_quality import PDBTHINK_STRUCTURE_IMPORTER
 from p1_review_refresh import checked_structure_evidence
 from p1_seed_l1 import seal_from_source_screens
 from p1_specialized import REFERENCES, TARGET, render_proposals
-from pdbthink_briefs import ACIDIC, BASIC, STRUCTURE_FILENAME, model_contacts, structure_models
+from pdbthink_briefs import STRUCTURE_FILENAME, model_contacts, queries, structure_models
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import Outcome
@@ -51,99 +50,6 @@ CONTACT_RULES = {
         "Consider only PHE, TYR and TRP. Compare the models in their order in the file."
     ),
 }
-
-
-class StructuralQuery(NamedTuple):
-    name: str
-    question: str
-    answer: int
-
-
-def degrees(edges: set) -> Counter:
-    return Counter(vertex for edge in edges for vertex in edge)
-
-
-def largest_component(edges: set) -> int:
-    neighbors = defaultdict(set)
-    for left, right in edges:
-        neighbors[left].add(right)
-        neighbors[right].add(left)
-    unseen = set(neighbors)
-    largest = 0
-    while unseen:
-        stack = [unseen.pop()]
-        count = 0
-        while stack:
-            vertex = stack.pop()
-            count += 1
-            additions = neighbors[vertex] & unseen
-            unseen.difference_update(additions)
-            stack.extend(additions)
-        largest = max(largest, count)
-    return largest
-
-
-def queries(models: list[dict], category: str, contacts: list[set]) -> tuple[StructuralQuery, ...]:
-    first = contacts[0]
-    degree = degrees(first)
-    if category == "contact-graph":
-        return (
-            StructuralQuery("contact-pairs", "How many aromatic contact pairs are present?", len(first)),
-            StructuralQuery(
-                "participants", "How many distinct aromatic residues participate in a contact?", len(degree)
-            ),
-            StructuralQuery(
-                "shared-neighbors",
-                "How many aromatic residues contact at least two others?",
-                sum(value >= 2 for value in degree.values()),
-            ),
-            StructuralQuery(
-                "largest-component",
-                "How many residues are in the largest connected group of aromatic residues linked by contacts?",
-                largest_component(first),
-            ),
-        )
-    if category == "chain-interface":
-        sites = models[0]
-        return (
-            StructuralQuery(
-                "cross-chain-pairs", "How many distinct acid-base contact pairs cross a chain boundary?", len(first)
-            ),
-            StructuralQuery(
-                "interface-acids",
-                "How many unique acidic residues participate in these contacts?",
-                sum(sites[vertex][2] in ACIDIC for vertex in degree),
-            ),
-            StructuralQuery(
-                "interface-bases",
-                "How many unique basic residues participate in these contacts?",
-                sum(sites[vertex][2] in BASIC for vertex in degree),
-            ),
-            StructuralQuery(
-                "largest-interface-group",
-                "How many residues are in the largest connected group linked by these cross-chain contacts?",
-                largest_component(first),
-            ),
-        )
-    second = contacts[1]
-    gained, lost = second - first, first - second
-    degree_after = degrees(second)
-    return (
-        StructuralQuery("gained-contacts", "How many residue pairs gain a contact in the second model?", len(gained)),
-        StructuralQuery("lost-contacts", "How many residue pairs lose a contact in the second model?", len(lost)),
-        StructuralQuery(
-            "changed-residues",
-            "How many distinct residues belong to a pair whose contact status changes?",
-            len(degrees(gained | lost)),
-        ),
-        StructuralQuery(
-            "largest-degree-change",
-            "What is the largest absolute change in any residue's contact count?",
-            max(
-                (abs(degree_after[vertex] - degree[vertex]) for vertex in degree.keys() | degree_after.keys()), default=0
-            ),
-        ),
-    )
 
 
 def verified_record(source: dict, cif: str, answer_counts: Counter, cap: int) -> dict | None:

@@ -5,9 +5,11 @@
 
 import argparse
 import math
+from collections import Counter, defaultdict
 from hashlib import sha256
 from itertools import combinations, zip_longest
 from pathlib import Path
+from typing import NamedTuple
 
 import gemmi
 from huggingface_hub import hf_hub_download
@@ -162,6 +164,100 @@ def model_contacts(models: list[dict], kind: str, cutoff: float, identities: lis
     ]
 
 
+class StructuralQuery(NamedTuple):
+    name: str
+    question: str
+    answer: int
+
+
+def degrees(edges: set) -> Counter:
+    return Counter(vertex for edge in edges for vertex in edge)
+
+
+def largest_component(edges: set) -> int:
+    neighbors = defaultdict(set)
+    for left, right in edges:
+        neighbors[left].add(right)
+        neighbors[right].add(left)
+    unseen = set(neighbors)
+    largest = 0
+    while unseen:
+        stack = [unseen.pop()]
+        count = 0
+        while stack:
+            vertex = stack.pop()
+            count += 1
+            additions = neighbors[vertex] & unseen
+            unseen.difference_update(additions)
+            stack.extend(additions)
+        largest = max(largest, count)
+    return largest
+
+
+def queries(models: list[dict], category: str, contacts: list[set]) -> tuple[StructuralQuery, ...]:
+    first = contacts[0]
+    degree = degrees(first)
+    if category == "contact-graph":
+        return (
+            StructuralQuery("contact-pairs", "How many aromatic contact pairs are present?", len(first)),
+            StructuralQuery(
+                "participants", "How many distinct aromatic residues participate in a contact?", len(degree)
+            ),
+            StructuralQuery(
+                "shared-neighbors",
+                "How many aromatic residues contact at least two others?",
+                sum(value >= 2 for value in degree.values()),
+            ),
+            StructuralQuery(
+                "largest-component",
+                "How many residues are in the largest connected group of aromatic residues linked by contacts?",
+                largest_component(first),
+            ),
+        )
+    if category == "chain-interface":
+        sites = models[0]
+        return (
+            StructuralQuery(
+                "cross-chain-pairs", "How many distinct acid-base contact pairs cross a chain boundary?", len(first)
+            ),
+            StructuralQuery(
+                "interface-acids",
+                "How many unique acidic residues participate in these contacts?",
+                sum(sites[vertex][2] in ACIDIC for vertex in degree),
+            ),
+            StructuralQuery(
+                "interface-bases",
+                "How many unique basic residues participate in these contacts?",
+                sum(sites[vertex][2] in BASIC for vertex in degree),
+            ),
+            StructuralQuery(
+                "largest-interface-group",
+                "How many residues are in the largest connected group linked by these cross-chain contacts?",
+                largest_component(first),
+            ),
+        )
+    second = contacts[1]
+    gained, lost = second - first, first - second
+    degree_after = degrees(second)
+    return (
+        StructuralQuery("gained-contacts", "How many residue pairs gain a contact in the second model?", len(gained)),
+        StructuralQuery("lost-contacts", "How many residue pairs lose a contact in the second model?", len(lost)),
+        StructuralQuery(
+            "changed-residues",
+            "How many distinct residues belong to a pair whose contact status changes?",
+            len(degrees(gained | lost)),
+        ),
+        StructuralQuery(
+            "largest-degree-change",
+            "What is the largest absolute change in any residue's contact count?",
+            max(
+                (abs(degree_after[vertex] - degree[vertex]) for vertex in degree.keys() | degree_after.keys()),
+                default=0,
+            ),
+        ),
+    )
+
+
 def staged_structure_record(
     row: dict, source: gemmi.Structure, source_file_sha256: str, deposition_revision: str
 ) -> dict | None:
@@ -243,7 +339,8 @@ def contact_edges(sites: dict, cutoff: float, *, interchain: bool = False) -> se
     return {
         (left, right)
         for left, right in combinations(sorted(sites), 2)
-        if (not interchain or sites[left][0] != sites[right][0]) and math.dist(sites[left][1], sites[right][1]) <= cutoff
+        if (not interchain or sites[left][0] != sites[right][0])
+        and math.dist(sites[left][1], sites[right][1]) <= cutoff
     }
 
 
@@ -334,7 +431,9 @@ def main():
     if args.reuse_screen and args.reuse_writer_screen:
         parser.error("Choose one existing seed screen")
     rows = qualified_seed_rows(args.seed_manifest, "pdbthink")
-    if args.seed_manifest_sha256 and (not rows or rows[0]["seed_qualification"]["sha256"] != args.seed_manifest_sha256):
+    if args.seed_manifest_sha256 and (
+        not rows or rows[0]["seed_qualification"]["sha256"] != args.seed_manifest_sha256
+    ):
         raise ValueError("The PDBThink seed manifest differs from its pinned digest")
     instruction = (
         "Use the exact structural query, contact cutoff and private reference_value in seed/evidence.json. "

@@ -29,6 +29,7 @@ from p1_review_refresh import (
     checked_template_coverage,
     difficulty_replay_selections,
     difficulty_yield,
+    normalize_simpleqa_references,
     packet_item_id,
     prior_packet_selections,
     reproducible_verifier,
@@ -716,7 +717,11 @@ def test_judge_control_rewards_are_required_and_bound_to_the_exact_task() -> Non
             0.001,
             "credited a rejected control",
         ),
-        (GraderProbe("complete_proof", "The complete proof.", ProbeExpectation.FULL), 0.5, "did not award full credit"),
+        (
+            GraderProbe("complete_proof", "The complete proof.", ProbeExpectation.FULL),
+            0.5,
+            "did not award full credit",
+        ),
         (
             GraderProbe("judge_negation", "I do not stand by this conclusion.", ProbeExpectation.LESS_THAN_FULL),
             1.0,
@@ -753,7 +758,9 @@ def test_measured_control_screen_retains_only_the_passing_replacement(tmp_path, 
         task = TaskSpec(
             id=task_id,
             source=Source(dataset="fixture", revision="v1", row="0", importer_revision="v1"),
-            context=ConversationInput(events=(TextMessage(role="user", content="What is the net force on the cart?"),)),
+            context=ConversationInput(
+                events=(TextMessage(role="user", content="What is the net force on the cart?"),)
+            ),
             environment_requirements=EnvironmentRequirements(),
             answer_type=AnswerType.TEXT,
             answer_format=PlainText(),
@@ -876,7 +883,9 @@ def test_structure_packet_binds_the_staged_file_to_the_oracle_answer() -> None:
         update={
             "context": ConversationInput(
                 events=(
-                    TextMessage(role="user", content="Read /workspace/structure.cif and count the interface residues."),
+                    TextMessage(
+                        role="user", content="Read /workspace/structure.cif and count the interface residues."
+                    ),
                 )
             ),
             "resources": ResourceGroups(worker=(inline_resource("workspace/structure.cif", cif),)),
@@ -933,7 +942,9 @@ def test_round_four_packet_demands_a_final_format_and_grades_common_math_replies
     rewards = {row["probe"]: row["reward"] for row in observed}
     assert rewards["display_math"] == rewards["inline_math"] == rewards["inline_math_sentence"] == 1
     assert rewards["boxed_equation"] == 1
-    assert rewards["conflicting_display_math"] == 0
+    assert rewards["conflicting_display_math"] == rewards["conflicting_dollar_displays"] == 0
+    for probe in ("dollar_display_after_prose", "standalone_dollar_display", "multiline_dollar_display"):
+        assert rewards[probe] == 1
 
 
 def test_numeric_packet_measures_both_bare_line_orders() -> None:
@@ -1095,3 +1106,17 @@ def test_workspace_control_seal_withholds_noop_credit(tmp_path) -> None:
     assert read(index) == [entries[0]]
     withheld = read(index.parent / "workspace-control-screen.json")["withheld"]
     assert withheld == [{**entries[1], "probe": "workspace_noop", "reward": 1.0}]
+
+
+def test_simpleqa_packet_decodes_aliases_without_changing_runtime_settings() -> None:
+    spec = JudgeSpec(
+        question="Where did the event take place?",
+        references=('["Lagos", "Lagos, Nigeria"]',),
+        exact_gate_answers=("Lagos", "Lagos, Nigeria"),
+    )
+    settings = {"references": list(spec.references)}
+    row = {"grader_summary": {"judge_spec": {}, "settings": settings}, "reference_answer": list(spec.references)}
+    normalize_simpleqa_references(row, spec)
+    assert row["grader_summary"]["judge_spec"]["reference_answers"] == ["Lagos", "Lagos, Nigeria"]
+    assert row["reference_answer"] == ["Lagos", "Lagos, Nigeria"]
+    assert settings == {"references": ['["Lagos", "Lagos, Nigeria"]']}
