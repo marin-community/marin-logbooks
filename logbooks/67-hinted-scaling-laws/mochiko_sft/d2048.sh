@@ -5,7 +5,7 @@ set -euo pipefail
 root=s3://marin-us-east-02a/marin
 matrix=$root/experiments/hinted-scaling-laws/olympiadbench-v2
 model=$root/exports/grug/mochiko/d2048-sft-step302416/hf-bf16/
-flags=(--target-cluster cw-us-east-02a --priority batch --tracking-category evaluation
+flags=(--target-cluster cw-rno2a --priority batch --tracking-category evaluation
        --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/67)
 comp='{"cudagraph_mode":"PIECEWISE","splitting_ops":["vllm::unified_attention_with_output","vllm::unified_kv_cache_update","vllm::grug_moe_short_conv"]}'
 # The d2048 export contains weights only. Use the same tokenizer as the d1536 evaluation.
@@ -18,7 +18,7 @@ case "$1" in
     done
     ;;
   serve)
-    name=mochiko67-d2048b-r${2:?replica number}
+    name=mochiko67-d2048c-r${2:?replica number}
     uv run --frozen marin-serve iris "$model" --cluster marin "${flags[@]}" \
       --description "Serve Mochiko d2048 SFT step 302416 for hinted OlympiadBench" \
       --tokenizer scratch_olymp/tokenizer --gpu H100x1 --memory 128GB --disk 150GB --name "$name" --endpoint-name "/serve/$name" \
