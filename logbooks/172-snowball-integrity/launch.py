@@ -43,8 +43,8 @@ def digest(data: bytes) -> str:
 
 def check_workspace():
     with ZipFile(io.BytesIO(create_workspace_zip(Path.cwd()))) as archive:
-        for name in ("release_meter", "release_practice", "release_parity", "marker_policy", "processor"):
-            directory = Path(__file__).parent if name == "processor" else SOURCE
+        for name in ("release_meter", "release_practice", "release_parity", "marker_policy", "processor", "worker"):
+            directory = Path(__file__).parent if name in {"worker", "processor"} else SOURCE
             assert archive.read(str(PACKAGE / f"{name}.py")) == (directory / f"{name}.py").read_bytes()
         assert archive.read(str(PACKAGE) + "_release_meter.py") == (SOURCE / "release_meter.py").read_bytes()
         assert digest(archive.read(str(PACKAGE / "generation_config.json"))) == (
@@ -60,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("records", type=Path)
     parser.add_argument("snapshot", type=Path)
-    parser.add_argument("arm", choices=["control", "guard", "pass"])
+    parser.add_argument("arm", choices=["control", "guard", "pass", "nativeguard", "asyncguard"])
     parser.add_argument("run_id")
     parser.add_argument("--submit", action="store_true")
     args = parser.parse_args()
@@ -75,8 +75,12 @@ def main():
     receipt = (args.records / "boxperiod/boxperiod.manifest").read_bytes()
     assert digest(receipt) == CHECKPOINT
     assert model.revision == "6783e9743478bd25a9ce03ab3460e84d6a9814b0"
-    options = ("--generation-config", str(PACKAGE), "--no-async-scheduling")
-    if args.arm != "control":
+    options = ("--generation-config", str(PACKAGE))
+    if args.arm != "asyncguard":
+        options += ("--no-async-scheduling",)
+    if args.arm in {"nativeguard", "asyncguard"}:
+        options += ("--worker-cls", "experiments.evaluation.campaigns.ih172.worker.BoundaryWorker")
+    elif args.arm != "control":
         processor = {"guard": "Boundaries", "pass": "PassThrough"}[args.arm]
         options += ("--logits-processors", f"experiments.evaluation.campaigns.ih172.processor:{processor}")
     model = replace(
