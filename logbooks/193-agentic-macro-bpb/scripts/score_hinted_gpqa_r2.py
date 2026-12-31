@@ -51,7 +51,9 @@ from marin.inference.iris import remote_inference
 from marin.inference.vllm_release import load_vllm_gpu_release
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from score_phase2_choices import fetch_prompt_logprobs, load_marin_checkpoint_model, sum_suffix_ll
+from score_mochiko import MOCHIKO_CHECKPOINTS, build_mochiko_model_config
+from score_phase2_choices import fetch_prompt_logprobs, sum_suffix_ll
+from score_phase4_banks import resolve_phase4_checkpoint
 
 THINK_TAG_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 
@@ -230,17 +232,24 @@ def load_gpqa_diamond_questions(seed: int = SEED) -> list[dict[str, Any]]:
 
 
 def grade_mcq_fail_closed(content: str, finish_reason: str | None, gold_letter: str) -> dict[str, Any]:
-    """Fail-closed MCQ grader: length-stops NEVER count, unclosed think NEVER counts, missing answer -> 0."""
-    is_length_stop = finish_reason == "length"
+    """Fail-closed MCQ grader: length-stops and timeouts NEVER count, unclosed think NEVER counts, missing answer -> 0."""
+    is_timeout = finish_reason == "timeout"
+    is_length_stop = finish_reason in ("length", "timeout")
     if is_length_stop:
-        return {"correct": 0.0, "parsed": None, "length_stop": True, "parse_fail": False}
+        return {
+            "correct": 0.0,
+            "parsed": None,
+            "length_stop": True,
+            "timeout_fail": is_timeout,
+            "parse_fail": False,
+        }
     if not content:
-        return {"correct": 0.0, "parsed": None, "length_stop": False, "parse_fail": True}
+        return {"correct": 0.0, "parsed": None, "length_stop": False, "timeout_fail": False, "parse_fail": True}
     cleaned = THINK_TAG_RE.sub("", content)
     # Fail closed if an unclosed <think> or <|start_think|> tag appears
     low = cleaned.lower()
     if ("<think>" in low and "</think>" not in low) or ("<|start_think|>" in low and "<|end_think|>" not in low):
-        return {"correct": 0.0, "parsed": None, "length_stop": False, "parse_fail": True}
+        return {"correct": 0.0, "parsed": None, "length_stop": False, "timeout_fail": False, "parse_fail": True}
     cleaned = cleaned.strip()
 
     m = STRICT_ANSWER_RE.findall(cleaned)
@@ -256,11 +265,12 @@ def grade_mcq_fail_closed(content: str, finish_reason: str | None, gold_letter: 
         if ml:
             pred = ml.group(1).upper()
     if pred is None:
-        return {"correct": 0.0, "parsed": None, "length_stop": False, "parse_fail": True}
+        return {"correct": 0.0, "parsed": None, "length_stop": False, "timeout_fail": False, "parse_fail": True}
     return {
         "correct": 1.0 if pred == gold_letter else 0.0,
         "parsed": pred,
         "length_stop": False,
+        "timeout_fail": False,
         "parse_fail": False,
     }
 
@@ -274,7 +284,11 @@ def chat_complete_full(
     temperature: float,
     max_tokens: int,
 ) -> tuple[str, str | None, int]:
-    """Call /v1/chat/completions with native thinking enabled, returning (content, finish_reason, completion_tokens)."""
+    """Call /v1/chat/completions with native thinking enabled, returning (content, finish_reason, completion_tokens).
+
+    Gracefully returns ("", "timeout", 0) after retries on ReadTimeout/HTTP errors instead of
+    aborting the entire ThreadPoolExecutor batch.
+    """
     payload = {
         "model": model_id,
         "messages": messages,
@@ -282,7 +296,7 @@ def chat_complete_full(
         "top_p": 1.0,
         "max_tokens": max_tokens,
     }
-    for attempt in range(4):
+    for attempt in range(8):
         try:
             resp = client.post(f"{base_url}/chat/completions", json=payload)
             resp.raise_for_status()
@@ -294,11 +308,12 @@ def chat_complete_full(
             usage = data.get("usage") or {}
             comp_toks = int(usage.get("completion_tokens") or 0)
             return content, finish_reason, comp_toks
-        except Exception:
-            if attempt == 3:
-                raise
-            time.sleep(2.0 * (attempt + 1))
-    return "", "error", 0
+        except Exception as exc:
+            logger.warning("chat_complete_full attempt %d/8 failed (%s): %s", attempt + 1, type(exc).__name__, exc)
+            if attempt == 7:
+                return "", "timeout", 0
+            time.sleep(min(60.0, 5.0 * (attempt + 1)))
+    return "", "timeout", 0
 
 
 def run_hint_prior_rollouts(
@@ -369,9 +384,16 @@ def run_hint_prior_rollouts(
         futs = [pool.submit(eval_one, *t) for t in tasks]
         for idx, fut in enumerate(as_completed(futs), 1):
             rows.append(fut.result())
-            if idx % 100 == 0 or idx == len(futs):
+            if idx % 25 == 0 or idx == len(futs):
                 n_ls = sum(1 for r in rows if r["length_stop"])
-                logger.info("Hint-Prior GPQA-D: %d/%d done (length_stops=%d)", idx, len(futs), n_ls)
+                n_to = sum(1 for r in rows if r.get("timeout_fail"))
+                logger.info(
+                    "Hint-Prior GPQA-D: %d/%d done (length_stops=%d timeouts=%d)",
+                    idx,
+                    len(futs),
+                    n_ls,
+                    n_to,
+                )
 
     def summarize(sub: list[dict[str, Any]]) -> dict[str, Any]:
         n = max(1, len(sub))
@@ -382,6 +404,8 @@ def run_hint_prior_rollouts(
             "accuracy_excl_length_stop": round(sum(r["correct"] for r in non_ls) / max(1, len(non_ls)), 5),
             "length_stops": sum(1 for r in sub if r["length_stop"]),
             "length_stop_rate": round(sum(1 for r in sub if r["length_stop"]) / n, 5),
+            "timeouts": sum(1 for r in sub if r.get("timeout_fail")),
+            "timeout_rate": round(sum(1 for r in sub if r.get("timeout_fail")) / n, 5),
             "parse_fails": sum(1 for r in sub if r["parse_fail"]),
             "parse_fail_rate": round(sum(1 for r in sub if r["parse_fail"]) / n, 5),
             "mean_completion_tokens": round(float(np.mean([r["completion_tokens"] for r in sub])), 1),
@@ -505,7 +529,7 @@ def run_hint_conditioned_likelihood(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Redesigned Hinted GPQA-D scorer (#193 Round 2).")
-    parser.add_argument("--model-kind", required=True, choices=("marin", "external"))
+    parser.add_argument("--model-kind", required=True, choices=("marin", "external", "mochiko"))
     parser.add_argument("--model-id", required=True)
     parser.add_argument("--model-yaml", default=None)
     parser.add_argument("--target-cluster", required=True)
@@ -522,8 +546,19 @@ def main() -> None:
     questions = load_gpqa_diamond_questions(seed=SEED)
     logger.info("Loaded %d GPQA-Diamond questions", len(questions))
 
-    if args.model_kind == "marin":
-        model, _, _, weights, revision = load_marin_checkpoint_model(args.model_id)
+    if args.model_kind == "mochiko":
+        meta = MOCHIKO_CHECKPOINTS[args.model_id]
+        model = build_mochiko_model_config(args.model_id, meta)
+        serve_len = min(int(meta["max_ctx"]), max(16384, args.max_tokens + 4096))
+        model = replace(
+            model,
+            apply_chat_template=True,
+            serve=replace(model.serve, max_model_len=serve_len),
+        )
+        weights = meta["s3"]
+        revision = None
+    elif args.model_kind == "marin":
+        model, _, _, weights, revision = resolve_phase4_checkpoint(args.model_id)
         if "<user>" in model.location:
             assert args.s3_user_prefix, f"--s3-user-prefix required for {model.location}"
             resolved = model.location.replace("<user>", args.s3_user_prefix)
@@ -578,7 +613,7 @@ def main() -> None:
         logger.info("Ready %s (%dx%s) in %.1fs", args.model_id, total_gpus, gpu_type, timings["startup_seconds"])
 
         limits = httpx.Limits(max_connections=args.concurrency + 16, max_keepalive_connections=args.concurrency + 8)
-        with httpx.Client(limits=limits, timeout=1200.0) as client:
+        with httpx.Client(limits=limits, timeout=2400.0) as client:
             _, _, explicit_bos_id, _ = probe_tokenizer_bos(
                 client, base_url, api_model, weights=weights, revision=revision
             )

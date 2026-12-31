@@ -196,13 +196,16 @@ def main() -> None:
         p4_doc = json.loads(p4_paired_path.read_text())
         for cid, entry in (p4_doc.get("checkpoints") or {}).items():
             tgt = marin_targets.setdefault(cid, {})
-            if entry.get("agent_6_mean") is not None and tgt.get("agent_6_mean") is None:
-                tgt["agent_6_mean"] = entry["agent_6_mean"]
+            ag6_p4 = entry.get("agent_6_mean")
+            if ag6_p4 is None:
+                ag6_p4 = entry.get("agent_6_mean_pct")
+            if ag6_p4 is not None and tgt.get("agent_6_mean") is None:
+                tgt["agent_6_mean"] = ag6_p4
             bms = entry.get("benchmarks") or {}
-            if bms.get("tb2", {}).get("score") is not None and tgt.get("tb2") is None:
-                tgt["tb2"] = bms["tb2"]["score"]
-            if bms.get("ot-tblite", {}).get("score") is not None and tgt.get("ot-tblite") is None:
-                tgt["ot-tblite"] = bms["ot-tblite"]["score"]
+            if (bms.get("tb2", {}).get("score") or bms.get("tb2", {}).get("mean_pct")) is not None and tgt.get("tb2") is None:
+                tgt["tb2"] = bms["tb2"].get("score") if bms["tb2"].get("score") is not None else bms["tb2"].get("mean_pct")
+            if (bms.get("ot-tblite", {}).get("score") or bms.get("ot-tblite", {}).get("mean_pct")) is not None and tgt.get("ot-tblite") is None:
+                tgt["ot-tblite"] = bms["ot-tblite"].get("score") if bms["ot-tblite"].get("score") is not None else bms["ot-tblite"].get("mean_pct")
             if bms.get("gpqa-diamond", {}).get("score") is not None and tgt.get("gpqa-diamond") is None:
                 tgt["gpqa-diamond"] = bms["gpqa-diamond"]["score"]
 
@@ -216,7 +219,9 @@ def main() -> None:
             if not mid_p2:
                 continue
             met = m.get("metrics") or {}
-            if met.get("C10_macro_choice_bpb") is not None:
+            if met.get("C10_midlate_k6_hard_zbits") is not None:
+                c10_all_by_id[mid_p2] = float(met["C10_midlate_k6_hard_zbits"])
+            elif met.get("C10_macro_choice_bpb") is not None:
                 c10_all_by_id[mid_p2] = float(met["C10_macro_choice_bpb"])
             elif met.get("C10") is not None:
                 c10_all_by_id[mid_p2] = float(met["C10"])
@@ -339,6 +344,17 @@ def main() -> None:
         and r["agent_6_mean"] is not None
         and (r.get("max_tokens") or 0) >= 32768
     ]
+    mochiko_width_map = {
+        "mochiko-d512-sft": 512.0,
+        "mochiko-d768-sft": 768.0,
+        "mochiko-d1024-sft": 1024.0,
+        "mochiko-d1536-sft": 1536.0,
+        "mochi-sft-400407": 6144.0,
+    }
+    mochiko_ladder = [r for r in gpqa_rows if r["model_id"] in mochiko_width_map]
+    for r in mochiko_ladder:
+        r["width"] = mochiko_width_map[r["model_id"]]
+    mochiko_ladder.sort(key=lambda r: r["width"])
     for sub_name, sub in (
         ("snowball_24k_all5", sb_rows_24k),
         ("snowball_24k_trained_ex_0921", [r for r in sb_rows_24k if r["model_id"] != "snowball-0921-sft"]),
@@ -374,6 +390,18 @@ def main() -> None:
                             [r["gpqa_diamond_dec"] for r in valid],
                             higher_x_better=higher,
                         )
+    if len(mochiko_ladder) >= 3:
+        part2_corrs["mochiko_sft_width_ladder"] = {}
+        for mkey in ("h0_acc", "rr_hinted_acc", "lik_prob_auc", "lik_logp_auc", "lik_h0_acc"):
+            valid = [r for r in mochiko_ladder if r.get(mkey) is not None]
+            if len(valid) >= 3:
+                part2_corrs["mochiko_sft_width_ladder"][mkey] = {
+                    "vs_log_width": correlation_summary(
+                        [r[mkey] for r in valid],
+                        [math.log2(r["width"]) for r in valid],
+                        higher_x_better=True,
+                    )
+                }
 
     # Part 3: Real-Harness A3
     a3_uris = [u.strip() for u in args.a3_uris.split(",") if u.strip()]
@@ -544,7 +572,13 @@ def main() -> None:
 
     dec_ext_a3 = [r for r in a3_rows if r["panel"] == "dec_external" and r["agent_6_mean"] is not None]
     dec_front_a3 = [r for r in dec_ext_a3 if float(r["agent_6_mean"]) >= 47.0]
-    oct_ext_a3 = [r for r in a3_rows if r["panel"] == "oct_external" and r["oct_agent_8_mean"] is not None]
+    oct_ext_a3 = [
+        r
+        for r in a3_rows
+        if r["panel"] == "oct_external"
+        and r["oct_agent_8_mean"] is not None
+        and (r.get("k50_n_valid") or 0) > 0
+    ]
     mochi_a3 = [r for r in a3_rows if r["panel"] == "mochi_family" and r["agent_6_mean"] is not None]
 
     part3_corrs: dict[str, Any] = _compute_a3_panel_corrs(
