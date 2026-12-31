@@ -702,6 +702,42 @@ All cutoffs were locked strictly from ground-truth benchmark distributions (`age
   1. **Answerable in the negative for cross-lab base comparison:** Paloma's `+0.643` across all 13 base lineages is driven by the weak tail (`ling-lite-1.5` `0.878 bpb` / `0.69%`, `trinity-mini` `0.832 bpb` / `2.00%`). Once those two are dropped (`n=11`), Paloma loses significance (`+0.491 [-0.04, +0.85]`, `R²=0.12`), and inside the top 7 (`n=7`) it is pure chance (`-0.071`, `52.4%`) because `marin-mochi-base` (`0.703 bpb`) and `base-trinity-large` (`0.726 bpb`) beat `base-nemotron-3.5-super-vl-120b` (`0.773 bpb`) and `base-gemma-4-31b` (`0.783 bpb`) on Paloma while trailing by `16–26 pp` downstream. `Base Uncheatable` (post-cutoff text) is consistently stronger than Paloma (`+0.857` all-13, `+0.764` on `n=11`) but also loses statistical significance inside the top 7 (`+0.464 [-0.56, +1.00]`, `66.7%`).
   2. **NOT answerable for controlled same-recipe pretraining decisions:** `#193` has only `n=4–7` strong base lineages and compares each base model against *its own lab's* post-training release (confounding base capability with post-training recipe/RL budget). Deciding whether Paloma or Uncheatable ranks strong base checkpoints *within a fixed pretraining program* requires evaluating `>= 10–15` strong base checkpoints under one fixed SFT+RL recipe.
 
+### Mochiko Ladder (`d512–d1536` × 5 Stages + Mochi Anchors): Paloma, Uncheatable & `C10_plain` (2026-12-30)
+
+To test Paloma macro BPB and `C10_plain` on a controlled single-lineage ladder trained through every Mochi stage (`4K → 16K → 65K → 262K → SFT at 262K`, `marin#13190`, `logbooks#67`), we inventoried existing artifacts and scored all **20/20** already-exported Mochiko HF-BF16 checkpoints (`d512, d768, d1024, d1536 × ctx4k, ctx16k, ctx65k, ctx262k, sft`) on our exact Phase 3 suite (`Paloma` 16 subsets + `Uncheatable` 7 subsets + `C10_plain` at both matched 4K and Phase-3 16K windows) in **`6.06 H100-hours` total** (`1× H100` each on `cw-us-east-02a`, `INTERACTIVE` priority, zero retries; scripts: `scripts/score_mochiko.py`, `scripts/launch_mochiko_fleet.py`, `scripts/analyze_mochiko.py`; sealed report: `data/mochiko_report.json`).
+
+#### 1. Inventory of existing vs newly scored Mochiko data
+
+- **Checkpoints (`20` exported HF-BF16 + `2` Mochi `d6144` Phase 3 anchors):** all 20 seed-0 Mochiko checkpoints live at `s3://marin-us-east-02a/marin/exports/grug/mochiko/<size>-<stage>-step<N>/hf-bf16` (`d512`: steps `3930/5083/5267/5300/5384`; `d768`: `11420/14769/15303/15398/15642`; `d1024`: `30552/39512/40941/41195/41848`; `d1536`: `90767/117386/121631/122385/124326`; `d2048` has no Mix25 4K/SFT export — only `#169` long-context ablations).
+- **Previously existing losses:** Levanter Paloma at `ctx4k` only (`marin#9126`: `d768=1.0793`, `d1024=0.9952`, `d1536=0.9184`); **zero** Paloma on `ctx16k/65k/262k/sft`, **zero** Uncheatable, **zero** `C10`/`C10_plain`. Our Phase 3 vLLM Paloma scorer matches `#9126` within `0.001–0.004 bpb` (`1.0830 / 0.9941 / 0.9141`).
+- **Existing downstream evals (`logbooks#67`, zero new agentic evals run):**
+  - **FLOORED at `d512–d1536`:** OlympiadBench unhinted completion (`H=0`: `0.005–0.046` vs Mochi `0.378` base / `0.419` SFT), OlympiadBench chat (`0.009–0.022` on `d512–d1024`, lifting only at `d1536 = 0.130` vs Mochi `0.607`), SWE-bench Pro Patch-Match exact match (`0.000` below `H=1` at `d1024`), and Next-Action exact match (`0.001–0.010`).
+  - **NOT floored at `d512–d1536`:** OlympiadBench hinted `masking_auc` (`0.060–0.281`, `H=1`: `0.145–0.699`), `truncation_auc` (`0.007–0.127`, near floor only at `d512`), Next-Action Token F1 on SFT (`0.228 → 0.263 → 0.282 → 0.309 → 0.418`), and SWE-PreTrain `AgenticBPB` (`0.374 → 0.066` across `4K base`, `65K LCE`, `65K SFT`, `Mochi base`, `Mochi-SFT`).
+
+#### 2. Complete `4 × 5` Mochiko + Mochi `d6144` table (`data/mochiko_report.json`)
+
+| Rung | Stage | `Paloma` BPB | `Uncheatable` BPB | `C10_plain@4k` | `C10_plain@16k` | Olymp `H=0` *(floored)* | Olymp `mask_auc` | `NAF1` *(65K-SFT twin)* | `AgenticBPB@65K` | `H100-hr` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `d512` | `ctx4k` / `16k` / `65k` / `262k` | `1.1938` / `1.1828` / `1.1826` / `1.1850` | `0.8566` / `0.8455` / `0.8450` / `0.8468` | `3.1273` / `3.1181` / `3.1124` / `3.1092` | — / `3.4609` / `3.4636` / `3.4601` | `0.006` (`4k`/`65k`) | `0.0649` (`4k`) / `0.0601` (`65k`) | — | `0.3736` (`4k`) / `0.3042` (`65k`) | `1.05` |
+| `d512` | **`sft`** | `1.1925` *(+0.0075 worse)* | `0.8525` *(+0.0058 worse)* | `3.0937` *(-0.0155 better)* | **`3.4430`** *(-0.0171 better)* | `0.005` | `0.0623` | `0.228` | `0.2759` | `0.29` |
+| `d768` | `ctx4k` / `16k` / `65k` / `262k` | `1.0830` / `1.0733` / `1.0733` / `1.0741` | `0.7503` / `0.7408` / `0.7406` / `0.7414` | `3.0730` / `3.0712` / `3.0661` / `3.0744` | — / `3.4019` / `3.4027` / `3.4077` | `0.012` / `0.011` | `0.1095` / `0.1066` | — | `0.3056` / `0.2429` | `1.31` |
+| `d768` | **`sft`** | `1.0781` *(+0.0040 worse)* | `0.7445` *(+0.0030 worse)* | `3.0577` *(-0.0167 better)* | **`3.3666`** *(-0.0411 better)* | `0.009` | `0.0870` | `0.263` | `0.2116` | `0.37` |
+| `d1024` | `ctx4k` / `16k` / `65k` / `262k` | `0.9941` / `0.9848` / `0.9846` / `0.9858` | `0.6714` / `0.6628` / `0.6626` / `0.6634` | `3.0093` / `3.0226` / `3.0289` / `3.0219` | — / `3.3484` / `3.3543` / `3.3601` | `0.017` / `0.017` | `0.1276` / `0.1424` | — | `0.2455` / `0.1851` | `1.08` |
+| `d1024` | **`sft`** | `0.9887` *(+0.0029 worse)* | `0.6655` *(+0.0021 worse)* | `3.0138` *(-0.0081 better)* | **`3.3190`** *(-0.0411 better)* | `0.014` | `0.1261` | `0.282` | `0.1585` | `0.31` |
+| `d1536` | `ctx4k` / `16k` / `65k` / `262k` | `0.9141` / `0.9051` / `0.9053` / `0.9066` | `0.6008` / `0.5932` / `0.5933` / `0.5945` | `2.9334` / `2.9328` / `2.9266` / `2.9324` | — / `3.2254` / `3.2212` / `3.2293` | `0.035` / `0.042` | `0.2636` / `0.2785` | — | `0.2398` / `0.1491` | `1.31` |
+| `d1536` | **`sft`** | `0.9103` *(+0.0038 worse)* | `0.5977` *(+0.0032 worse)* | `2.9266` *(-0.0058 better)* | **`3.1887`** *(-0.0406 better)* | `0.046` | `0.2811` | `0.309` | `0.1239` | `0.35` |
+| `d6144` | `ctx262k` *(Mochi base)* | `0.7030` | `0.4598` | — | `2.8906` | `0.378` | — | — | `0.0809` | Ph3 |
+| `d6144` | **`sft`** *(Mochi-SFT)* | `0.7048` *(+0.0017 worse)* | `0.4604` *(+0.0006 worse)* | — | **`2.8294`** *(-0.0613 better)* | `0.419` *(chat `0.607`)* | — | `0.418` | `0.0660` | Ph3 |
+
+#### 3. Verdict: Rungs vs Stages
+
+1. **Across rungs at any fixed stage (`d512 → d768 → d1024 → d1536 → d6144`):** **BOTH `Paloma`/`Uncheatable` AND `C10_plain` rank every rung with `ρ = +1.000` (`100%` pairs: `6/6` on 4 Mochikos, `10/10` incl. Mochi)** against width, `masking_auc`, `Next-Action F1`, and `AgenticBPB`. Within a single fixed architecture/tokenizer/data mix spanning `~5.3` decades of compute, Paloma tracks scale cleanly (showing our earlier cross-lab strong-base failure `ρ = -0.07` is caused by cross-lab corpus/tokenizer/post-training confounding rather than a breakdown of same-recipe scaling).
+2. **Across stages at fixed width (`ctx4k → ctx16k → ctx65k → ctx262k → sft`):**
+   - **`ctx4k → ctx16k` (LR decay + 29% extra pretrain tokens):** `Paloma` and `Uncheatable` improve cleanly on `4/4` rungs (`-0.0090` to `-0.0110 bpb`).
+   - **`ctx65k → ctx262k` (4× >65K long-context mix):** `Paloma` and `Uncheatable` (scored at 4K) slightly worsen on `4/4` rungs (`+0.0008` to `+0.0024 bpb`), and `C10_plain@16k` is flat/slightly worse (`+0.005` to `+0.008` on `d768–d1536`) because 16K prompts do not exercise 262K retrieval.
+   - **`ctx262k → sft` (the decisive post-training transition):** **`Paloma` and `Uncheatable` INVERT on `5/5` rungs (`100%`)**, worsening by `+0.0017` to `+0.0075 bpb` (`Paloma`) and `+0.0006` to `+0.0058 bpb` (`Uncheatable`) on every width from `d512` to `d6144`. Conversely, **`C10_plain@16k` improves on `5/5` rungs (`100%`)** with SFT gains growing with scale (`-0.017 → -0.041 → -0.041 → -0.041 → -0.061` zbits), and `C10_plain@4k` improves on `4/4` Mochiko rungs (`-0.006` to `-0.017` zbits).
+3. **Pooled rung × stage ranking against non-floored targets:** Against agentic `AgenticBPB@65K`, across `LCE65K + SFT` (`n=8` Mochiko; `n=10` incl. Mochi), **`C10_plain@16k` achieves `ρ = +1.000` (`28/28` and `45/45` pairs right, $R^2 = 0.89 / 0.83$)**, whereas `Paloma` and `Uncheatable` drop to `+0.905` (`24/28`, missing **all `4/4` within-rung `LCE → SFT` pairs**) and `+0.916` (`79/91` on `n=14`). Against completion-format OlympiadBench `masking_auc` (`n=12`), both `Paloma` (`+0.937`, `89.4%`) and `C10_plain@4k/16k` (`+0.930` / `+0.952`, `89.4%` / `92.9%`) track scale strongly (completion-format OlympiadBench itself slightly dips on SFT at `d768/d1024` due to chat-format shift, while rising strongly in chat format at `d1536` and Mochi).
+
 ### Multi-Band Agentic Eval Design & Pilot Plan (COORD-1900, Design Only — No Launches)
 
 *Status: proposed design + pilot plan awaiting user approval. Nothing in this section has been launched.*
@@ -976,9 +1012,11 @@ This section gives every commit, script, Iris command, model revision/path, bank
   ```bash
   uv run iris --cluster=marin job run --job-name amb193-verify-all-artifacts --target-cluster cw-rno2a     --priority INTERACTIVE --enable-extra-resources --cpu 4 --memory 8g     --tracking-category evaluation --tracking-gh-issue marin-community/marin-logbooks#193 --     uv run python logbooks/193-agentic-macro-bpb/scripts/verify_artifacts.py
   ```
-- **Local focused unit tests (`22/22` passing) & top-cluster robustness re-analysis (local CPU, zero S3 access):**
+- **Local focused unit tests (`22/22` passing) & top-cluster / Mochiko re-analysis:**
   ```bash
   uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_topcluster.py
+  uv run python logbooks/193-agentic-macro-bpb/scripts/launch_mochiko_fleet.py --s3-user-prefix <user> --target-cluster cw-us-east-02a --priority interactive
+  uv run python logbooks/193-agentic-macro-bpb/scripts/analyze_mochiko.py --scores-root s3://marin-us-east-02a/marin/users/<user>/agentic-macro-bpb/v5_mochiko/scores --emit-b64-gz
   uv run pytest -o addopts="" logbooks/193-agentic-macro-bpb/scripts/test_*.py
   ```
 
