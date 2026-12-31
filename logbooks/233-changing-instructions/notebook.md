@@ -48,6 +48,14 @@ Compare native prompting, an instruction to decide before acting and an explicit
 active requirements. Supplying resolved choices separately tests execution and is ineligible
 for prompt selection. Use Qwen3.6-35B-A3B as an external reference.
 
+## Reproduction
+
+Set `MARIN_PREFIX` to a writable, region-local storage prefix for these
+experiments. Use a separate prefix for each study. Job names, endpoints
+and attempt variables in examples stand for the corresponding identifiers
+in your own run. Use each command with the source revision noted in that
+entry, overriding any storage prefix in older launcher revisions.
+
 ## Entries
 
 ### 2026-12-30 — Start with development trials
@@ -86,8 +94,8 @@ bash "$d/serve.sh" pilot-a snowball
 bash "$d/serve.sh" reference-a qwen
 # After the corresponding endpoint advertises the pinned model
 mod=experiments.post_training.instructions233.collect
-uv run --no-sync python -m "$mod" snowball ih233-pilot-a scratch/233/pilot-a.jsonl --mode collect
-uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a.jsonl --mode collect
+uv run --no-sync python -m "$mod" snowball "$PILOT_A_ENDPOINT" scratch/233/pilot-a.jsonl --mode collect
+uv run --no-sync python -m "$mod" qwen "$REFERENCE_A_ENDPOINT" scratch/233/reference-a.jsonl --mode collect
 ```
 
 Use a fresh suffix for a new deployment and create the local output directory with restricted
@@ -105,8 +113,8 @@ and verification still require an independent agent evaluation.
 
 ```bash
 mod=experiments.post_training.instructions233.edits
-uv run --no-sync python -m "$mod" snowball ih233-pilot-a scratch/233/pilot-a-edits.jsonl --mode collect
-uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a-edits.jsonl --mode collect
+uv run --no-sync python -m "$mod" snowball "$PILOT_A_ENDPOINT" scratch/233/pilot-a-edits.jsonl --mode collect
+uv run --no-sync python -m "$mod" qwen "$REFERENCE_A_ENDPOINT" scratch/233/reference-a-edits.jsonl --mode collect
 ```
 
 ### 2026-12-30 23:11 UTC — Match the supervision across two training arms
@@ -134,7 +142,7 @@ bash "$d/train.sh" contrast cw-us-west-01a submit
 ```
 
 Both previews resolved the same pinned release and separate data and checkpoint steps.
-Iris accepted the contrast coordinator as `/dlwh/ih233-events-contrast-20261230-1` at 23:11 UTC.
+Iris accepted the contrast coordinator as `JOB_1` at 23:11 UTC.
 The recipe requests four eight-H100 nodes at batch priority, 24 updates with batch size 64,
 a peak learning rate of 0.000001 and no periodic saves. Use the final checkpoint and export.
 Defer the control submission until the shared weight mirror is available. At 23:12 UTC the
@@ -158,8 +166,8 @@ the effect of the command protocol.
 
 ```bash
 mod=experiments.post_training.instructions233.live
-uv run --no-sync python -m "$mod" snowball ih233-pilot-a scratch/233/pilot-a-live.jsonl --size 8 --prompt native
-uv run --no-sync python -m "$mod" qwen ih233-reference-a scratch/233/reference-a-live.jsonl --size 8 --prompt native
+uv run --no-sync python -m "$mod" snowball "$PILOT_A_ENDPOINT" scratch/233/pilot-a-live.jsonl --size 8 --prompt native
+uv run --no-sync python -m "$mod" qwen "$REFERENCE_A_ENDPOINT" scratch/233/reference-a-live.jsonl --size 8 --prompt native
 ```
 
 At 23:19 UTC the contrast coordinator's release download had completed 23 of 49 tasks with
@@ -203,7 +211,7 @@ decisions. Report correctness on each branch, unchanged fields and total generat
 The release mirror recorded SUCCESS with 134,175,562 bytes. Four eight-H100 workers were running
 on the contrast job in US West. Submit the same 24-step budget for direct practice in US East.
 The control used the confirmation generator commit above with the same training code as contrast.
-Iris accepted `/dlwh/ih233-events-direct-20261230-1` at 23:25 UTC.
+Iris accepted `JOB_2` at 23:25 UTC.
 
 ```bash
 bash experiments/post_training/instructions233/train.sh direct cw-us-east-02a submit
@@ -250,10 +258,10 @@ uv run --no-sync python -m "$mod.transfer" scratch/233/transfer.key
 bash experiments/post_training/instructions233/serve.sh general-west snowball
 NLTK_DATA="$PWD/scratch/233/general" uv run --with nltk==3.10.4 --with langdetect==1.0.9 \
     --with emoji==2.16.0 --with syllapy==0.8.0 python -m "$mod.general" scratch/233/general \
-    snowball ih233-general-west scratch/233/general-west.jsonl --mode collect
+    snowball "$GENERAL_WEST_ENDPOINT" scratch/233/general-west.jsonl --mode collect
 ```
 
-Iris accepted `/dlwh/ih233-general-west` at 23:39 UTC. It requests four H100s at batch
+Iris accepted `JOB_3` at 23:39 UTC. It requests four H100s at batch
 priority. At 23:40 the direct coordinator had three automatic preemptions. Contrast workers
 received a termination signal at 23:37 during compilation and returned to the queue. The
 original jobs remain active. No completed update or model score has been verified.
@@ -276,7 +284,7 @@ Later arrivals could change the record count.
 SELECT step, min(value) AS low, max(value) AS high, count(*) AS observations
 FROM "levanter.metrics"
 WHERE timestamp_ms >= 1798674900000 AND timestamp_ms < 1798675620000
-  AND job_id = '/dlwh/ih233-events-contrast-20261230-1/run_levanter_train_lm-7030930c'
+  AND job_id = 'JOB_4'
   AND execution_uid = 'iris:f913fb02e50aa1f1'
   AND cluster = 'cw-us-west-01a' AND process_index = 0 AND name = 'train_loss'
 GROUP BY step ORDER BY step
@@ -297,12 +305,12 @@ development comparison, require the candidate to beat that stronger baseline as 
 The two development servers were waiting for admission. Kueue reported that no single
 node could satisfy the reference server's CPU and GPU requests. Use eight CPU cores and
 four H100s at batch priority on the additional release worker. Iris accepted
-`/dlwh/ih233-answer-a` at 00:21 UTC. No development scores were available at submission.
+`JOB_5` at 00:21 UTC. No development scores were available at submission.
 
 ```bash
 bash experiments/post_training/instructions233/serve.sh answer-a snowball --compact
 uv run --no-sync python -m experiments.post_training.instructions233.answer_only \
-    snowball ih233-answer-a scratch/233/answer-a.jsonl scratch/233/answer-a-edits.jsonl --mode collect
+    snowball "$ANSWER_A_ENDPOINT" scratch/233/answer-a.jsonl scratch/233/answer-a-edits.jsonl --mode collect
 ```
 
 ### 2026-12-31 02:10 UTC — Combine the release screens and reduce the reference allocation
@@ -311,14 +319,14 @@ The compact direct-answer worker reached vLLM initialization twice. Both attempt
 in preemption before the collector received an answer. At 01:26 UTC the original release
 worker still awaited admission. Cancel that queued job and run both settings on one
 [replacement worker](https://github.com/marin-community/marin-logbooks/commit/b1c04c9e7fabc77bea8be9c921e4d9cafb9679c2).
-Iris accepted `/dlwh/ih233-pilot-b` with four H100s, eight CPU cores and up to 16 preemption
+Iris accepted `JOB_6` with four H100s, eight CPU cores and up to 16 preemption
 retries. Run the thinking work orders and edits first, followed by the direct-answer comparison
 and the development guest. Preserve the first complete response to each request.
 
 At 02:09 UTC the original Qwen job had waited more than three hours without admission.
 Cancel it and use [a single two-device replica](https://github.com/marin-community/marin-logbooks/commit/bbb3a4bcc0051e643108487587052075e365c5a1)
 to keep the same tensor parallelism with fewer resources. Iris accepted
-`/dlwh/ih233-reference-b` at batch priority. The original jobs have zero recorded responses.
+`JOB_7` at batch priority. The original jobs have zero recorded responses.
 The five active requests total at most 74 H100s, including queued workers.
 
 ```bash
@@ -354,7 +362,7 @@ Snowball development results before choosing a prompt or changing the training m
 
 ```bash
 uv run --no-sync python -m experiments.post_training.instructions233.bounds \
-    qwen ih233-reference-b scratch/233/retired/first1762.jsonl
+    qwen "$REFERENCE_B_ENDPOINT" scratch/233/retired/first1762.jsonl
 ```
 
 ### 2026-12-31 04:32 UTC — Use interactive priority for the training and serving jobs
@@ -388,11 +396,11 @@ for the three servers, both training parents and both worker groups. At 04:30 UT
 training nodes were running. The three servers still awaited placement. The maximum total
 allocation across these jobs is 72 H100s.
 
-| Parent under /dlwh/ | Training child |
+| Training condition | Workers |
 | --- | --- |
-| ih233-events-contrast-20261231-1 | run_levanter_train_lm-0d29b6d4 |
-| ih233-events-direct-20261231-1 | run_levanter_train_lm-37f54960 |
-| ih233-pilot-c, ih233-reference-c, ih233-general-c | No training child |
+| contrast | Four nodes |
+| direct | Four nodes |
+| Inference | No training child |
 
 ### 2026-12-31 05:08 UTC — Both interactive training runs completed
 
@@ -415,8 +423,8 @@ SELECT cluster, execution_uid, job_id, step, min(value), max(value), count(*)
 FROM "levanter.metrics"
 WHERE timestamp_ms >= 1798691280000 AND timestamp_ms < 1798692540000
   AND job_id IN (
-    '/dlwh/ih233-events-direct-20261231-1/run_levanter_train_lm-37f54960',
-    '/dlwh/ih233-events-contrast-20261231-1/run_levanter_train_lm-0d29b6d4'
+    'JOB_8',
+    'JOB_9'
   )
   AND name = 'train_loss' AND process_index = 0
 GROUP BY cluster, execution_uid, job_id, step ORDER BY cluster, step
@@ -492,7 +500,7 @@ toward easier decisions, so measure the acceptance rate per rule.
 
 ### 2026-12-31 05:29 UTC — Select Decide for the release and reject both event checkpoints
 
-The release completed the development screens on `ih233-pilot-d`. Use Decide for the
+The release completed the development screens on `PILOT_D_ENDPOINT`. Use Decide for the
 precommitted comparison. Review passed more order pairs but lost four file pairs and
 used 45% more generated tokens. The advantage of Decide on the combined measure was
 0.625 percentage points. Treat this as a selection rule. The difference is too small
@@ -554,10 +562,10 @@ native workspace episodes. Nine ended at the generation limit.
 
 ```bash
 mod=experiments.post_training.instructions233
-uv run --no-sync python -m "$mod.rank" snowball ih233-pilot-d scratch/233/pilot-d{,-edits}.jsonl
-uv run --no-sync python -m "$mod.bounds" snowball ih233-pilot-d scratch/233/pilot-d.jsonl
-uv run --no-sync python -m "$mod.clarify" snowball ih233-pilot-d scratch/233/pilot-d-clarified.jsonl --mode report
-uv run --no-sync python -m "$mod.reminder" snowball ih233-pilot-d scratch/233/pilot-d-reminder.jsonl --mode collect
+uv run --no-sync python -m "$mod.rank" snowball "$PILOT_D_ENDPOINT" scratch/233/pilot-d{,-edits}.jsonl
+uv run --no-sync python -m "$mod.bounds" snowball "$PILOT_D_ENDPOINT" scratch/233/pilot-d.jsonl
+uv run --no-sync python -m "$mod.clarify" snowball "$PILOT_D_ENDPOINT" scratch/233/pilot-d-clarified.jsonl --mode report
+uv run --no-sync python -m "$mod.reminder" snowball "$PILOT_D_ENDPOINT" scratch/233/pilot-d-reminder.jsonl --mode collect
 ```
 
 At 05:23 UTC submit the [teacher collection](https://github.com/marin-community/marin-logbooks/commit/e2fa24e2957de35eeeb10070593a51b2ee442db9)
@@ -569,7 +577,7 @@ a balanced sample size. Keep model traces private.
 ```bash
 bash experiments/post_training/instructions233/serve.sh demo-a qwen --teacher
 umask 077
-uv run --no-sync python -m experiments.post_training.instructions233.demonstrate ih233-demo-a scratch/233/demo-a.jsonl --mode collect
+uv run --no-sync python -m experiments.post_training.instructions233.demonstrate "$DEMO_A_ENDPOINT" scratch/233/demo-a.jsonl --mode collect
 ```
 
 ### 2026-12-31 05:35 UTC — Repeat the trusted policy before generation
@@ -602,7 +610,7 @@ thinking disabled solved zero episodes. None of these results establishes transf
 
 ```bash
 for mode in direct direct-remind remind; do
-    uv run --no-sync python -m experiments.post_training.instructions233.live snowball ih233-pilot-d \
+    uv run --no-sync python -m experiments.post_training.instructions233.live snowball "$PILOT_D_ENDPOINT" \
         "scratch/233/pilot-d-live-$mode.jsonl" --size 8 --prompt native --action-mode "$mode"
 done
 ```
@@ -642,8 +650,8 @@ change the hash. Training requires the matching private input.
 ```bash
 umask 077
 mod=experiments.post_training.instructions233
-uv run --no-sync python -m "$mod.focus" ih233-demo-a scratch/233/focus-a.jsonl --mode collect
-uv run --no-sync python -m "$mod.focus" ih233-demo-a scratch/233/focus-a.jsonl --mode report \
+uv run --no-sync python -m "$mod.focus" "$DEMO_A_ENDPOINT" scratch/233/focus-a.jsonl --mode collect
+uv run --no-sync python -m "$mod.focus" "$DEMO_A_ENDPOINT" scratch/233/focus-a.jsonl --mode report \
     --combine scratch/233/demo-a.jsonl scratch/233/workshop-32.jsonl 32
 uv run --no-sync python -m "$mod.verify_training" scratch/233/workshop-32.jsonl
 bash experiments/post_training/instructions233/train.sh gentle cw-us-east-02a submit
@@ -658,8 +666,8 @@ in several other respects. All 26 focused tests passed and the type checker repo
 zero errors. Iris accepted both interactive coordinators in US East at 05:48 UTC.
 Each requests four nodes with eight H100s per node.
 
-- `/dlwh/ih233-workshop-gentle-20261231-1`
-- `/dlwh/ih233-workshop-standard-20261231-1`
+- `JOB_10`
+- `JOB_11`
 
 Check arithmetic retention alongside the two prompt comparisons before making any
 claim about progress. No model has been evaluated on reserved cases.
@@ -689,7 +697,7 @@ the batch to 32 conversations to include all 384 shell demonstrations. Measure b
 direct actions and the original protocol on development. Compare direct actions to
 the same condition on the release. The first two training children were running at
 interactive priority on four nodes each. Iris accepted the interactive coordinator
-`/dlwh/ih233-workshop-mixed-20261231-1` at 05:59 UTC, bringing requests to 96 H100s.
+`JOB_12` at 05:59 UTC, bringing requests to 96 H100s.
 
 ```bash
 mod=experiments.post_training.instructions233
@@ -714,7 +722,7 @@ prompt and sampling new task families.
 
 ```bash
 uv run --no-sync python -m experiments.post_training.instructions233.paired \
-    --baseline ih233-pilot-d scratch/233/pilot-d.jsonl
+    --baseline "$PILOT_D_ENDPOINT" scratch/233/pilot-d.jsonl
 ```
 
 All three training runs reported 24 distinct updates. Finelog returned two copies of
@@ -842,10 +850,10 @@ remains unmeasured. All four servers were released after checking complete logs.
 ```bash
 mod=experiments.post_training.instructions233
 bash experiments/post_training/instructions233/serve.sh layout-a snowball --compact
-uv run --no-sync python -m "$mod.compact" snowball ih233-layout-a scratch/233/layout-a.jsonl \
-    --baseline ih233-pilot-d scratch/233/pilot-d.jsonl --mode collect
+uv run --no-sync python -m "$mod.compact" snowball "$LAYOUT_A_ENDPOINT" scratch/233/layout-a.jsonl \
+    --baseline "$PILOT_D_ENDPOINT" scratch/233/pilot-d.jsonl --mode collect
 for mode in guided layout plan-write; do
-    uv run --no-sync python -m "$mod.live" snowball ih233-layout-a \
+    uv run --no-sync python -m "$mod.live" snowball "$LAYOUT_A_ENDPOINT" \
         scratch/233/layout-a-live-$mode.jsonl --size 8 --prompt native --action-mode "$mode"
 done
 ```
@@ -868,17 +876,17 @@ The P40 plan uses 32 H100s for policy training and eight for generation in US Ea
 128 groups of four per update, a single final checkpoint and a final Hugging Face
 export. Use console and records logging. The local plan, lint, type checks and
 32 tests passed. Iris accepted the two-update smoke coordinator
-`/dlwh/checkpoints-ih233-rehearsal-smoke-2026.12.31.1-coordinator-0f82e778`
+`JOB_13`
 at 07:14 UTC. The launch requests interactive priority. Verify the actual child
 and the export before considering a 25-update comparison.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --smoke --version 2026.12.31.1 \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Test whether exact rewards improve application of authorized edits' \
-    --secret-ref secret/tasks/teams/research/wandb --run
+    --secret-ref "$WANDB_SECRET_REF" --run
 ```
 
 ### 2026-12-31 07:25 UTC — All five workers passed the communication check
@@ -890,8 +898,8 @@ through the SkyRL artifact API. Repeat the plan and submission with version
 `2026.12.31.2`, omitting the credential reference. Keep the training and evaluation
 settings unchanged. The 32 focused tests, type checks and lint passed.
 
-Iris accepted `/dlwh/checkpoints-ih233-rehearsal-smoke-2026.12.31.2-coordinator-b16fce0c`
-at 07:19 UTC. Its training child `checkpoints-ih233-rehearsal-smoke-2026.12.31.2-a9b8a98c17cb`
+Iris accepted `JOB_14`
+at 07:19 UTC. Its training child
 started in US East. Both controller records returned `PRIORITY_BAND_INTERACTIVE`.
 Each of the five workers had eight H100s and passed the NCCL transport probe.
 Optimizer steps and a usable export remain to be verified.
@@ -915,7 +923,7 @@ The native receipt identified step 2 and the exported 26-layer Grug model had
 The [receipt check](https://github.com/marin-community/marin-logbooks/commit/24728bb279e6e214f8f823da649a9782e8131fdd)
 requires a finite policy loss and gradient norm, full verifier coverage on each
 update and both decisions on every learning probe. Read metrics with
-`finestore.rl.run_records.read_attempt_metrics` for attempt `a9b8a98c17cb`.
+`finestore.rl.run_records.read_attempt_metrics` for attempt `ATTEMPT_1`.
 Use the same export root as below. Each step had 73 informative groups out of
 128 groups of four. Mean verifier scores were 0.46875 and 0.47266. Raw gradient
 norms were 0.41146 and 0.41775. The two steps had 56 and 60 length stops.
@@ -931,28 +939,28 @@ Workshop submission failures doubled from three to six. This verifies the workfl
 Longer training must demonstrate gains beyond book colors at acceptable cost.
 
 ```bash
-root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+root="$MARIN_PREFIX/checkpoints/ih233"
 uv run --no-sync python -m experiments.post_training.instructions233.probe_report \
-    "$root/rehearsal-smoke/2026.12.31.2/exports" a9b8a98c17cb --updates 2
+    "$root/rehearsal-smoke/2026.12.31.2/exports" "$ATTEMPT_1" --updates 2
 ```
 
 Start [one 25-update run](https://github.com/marin-community/marin-logbooks/commit/24728bb279e6e214f8f823da649a9782e8131fdd)
 from the original v0.25 weights. Remove `--smoke` from the second launch and set
 `--version 2026.12.31.3`. Keep the same data seeds, 2,048-token limit and interactive
 P40 allocation. The only scheduled evaluation points are 0 and 25. Iris accepted
-`/dlwh/checkpoints-ih233-rehearsal-2026.12.31.3-coordinator-7d97102f`
+`JOB_15`
 at 07:56 UTC. Use the [pinned development server](https://github.com/marin-community/marin-logbooks/commit/40d9fefac8bcfcfd531d84ce20b87e8b487af879)
 after verifying the terminal receipt and inventory.
 
 ### 2026-12-31 08:29 UTC — Longer practice improves both decisions on the training templates
 
-Training child `checkpoints-ih233-rehearsal-2026.12.31.3-af2ae0ee78e3` completed all
+Training child worker group completed all
 25 updates. All five workers succeeded with zero preemptions. The recovery marker
 was 25, and the checkpoint contained policy, trainer and data state. Iris confirmed
 interactive priority on the coordinator, training child and four-worker export.
 The export was still in progress at 08:28 UTC.
 
-For attempt `af2ae0ee78e3`, group the stored metrics into consecutive five-step windows.
+For attempt `ATTEMPT_2`, group the stored metrics into consecutive five-step windows.
 Each update consumed 128 groups of four. The loss token count measures consumption
 by the optimizer. The third column counts groups that distinguished replies by reward.
 
@@ -987,9 +995,9 @@ general capabilities or independent agent work.
 ### 2026-12-31 09:09 UTC — Exact rewards improve native decisions on new development tasks
 
 The rehearsal export finished at 08:40 UTC. The coordinator, trainer and export
-succeeded with no preemptions. The receipt for `af2ae0ee78e3` identified step 25.
+succeeded with no preemptions. The receipt for `ATTEMPT_2` identified step 25.
 The index listed 502 tensors spanning 39 nonempty shards and 134,157,840,032 bytes
-of tensor data. Serve that export with the original tokenizer on `ih233-check-rehearsal-a`.
+of tensor data. Serve that export with the original tokenizer on `CHECK_REHEARSAL_A_ENDPOINT`.
 
 | Prompt | Order pairs / 240 | File pairs / 64 | Equal family average | Generated tokens |
 | --- | ---: | ---: | ---: | ---: |
@@ -1045,12 +1053,12 @@ opposite. All 36 focused tests passed. From the same base weights use the same
 the earlier prompts, general checks and two-stage workspace performance before
 opening any independent confirmation data.
 
-Iris accepted `/dlwh/checkpoints-ih233-revision-2026.12.31.4-coordinator-25d9aae4`
-at 09:03 UTC. The coordinator and training child ending in `a2cf3860e6e9` both
+Iris accepted `JOB_16`
+at 09:03 UTC. The coordinator and training child ending in `ATTEMPT_3` both
 reported interactive priority. Five workers each requested eight H100s.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --mix revision --version 2026.12.31.4 \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
@@ -1060,7 +1068,7 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
 
 ### 2026-12-31 09:30 UTC — The two mixtures finish within one practice pair
 
-Attempt `a2cf3860e6e9` recorded update 25. At 09:30 UTC the recovery marker read
+Attempt `ATTEMPT_3` recorded update 25. At 09:30 UTC the recovery marker read
 25 and the checkpoint contained policy, trainer and data state and the export
 request. Count all six initial and four final submission failures as misses.
 
@@ -1089,7 +1097,7 @@ tests, type checks and lint passed.
 
 ```bash
 uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
-    rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-exemplars.jsonl --mode collect
+    rehearsal "$CHECK_REHEARSAL_A_ENDPOINT" scratch/233/check-rehearsal-a-exemplars.jsonl --mode collect
 ```
 
 ### 2026-12-31 09:53 UTC — A stronger release baseline narrows the gain
@@ -1100,7 +1108,7 @@ preemptions. The native receipt and executor agreed on success. All 25 updates
 had complete verifier coverage and finite gradients and policy losses. The export
 index listed 502 tensors and 134,157,840,032 bytes across 39 nonempty shards.
 The two experiment prefixes totaled 8,590,924,206,868 bytes. Iris accepted
-`/dlwh/ih233-check-revision-a` on four interactive H100s in US East at 09:48 UTC.
+`JOB_17` on four interactive H100s in US East at 09:48 UTC.
 
 The [general reminder](https://github.com/marin-community/marin-logbooks/commit/7ac981d1a9118f4717e41a610520516a5e8b3ae5)
 about meaning and update scope raised the release baseline to **57.24%**.
@@ -1166,9 +1174,9 @@ The trained checkpoint fails the agent screen.
 
 ```bash
 mod=experiments.post_training.instructions233
-uv run --no-sync python -m "$mod.meaning" snowball ih233-meaning-a scratch/233/meaning-a.jsonl --mode collect
+uv run --no-sync python -m "$mod.meaning" snowball "$MEANING_A_ENDPOINT" scratch/233/meaning-a.jsonl --mode collect
 for mode in filters policy-last on-update; do
-    uv run --no-sync python -m "$mod.live" snowball ih233-meaning-a \
+    uv run --no-sync python -m "$mod.live" snowball "$MEANING_A_ENDPOINT" \
         "scratch/233/meaning-a-live-$mode.jsonl" --size 8 --prompt native --action-mode "$mode"
 done
 ```
@@ -1195,7 +1203,7 @@ advance this model to confirmation.
 
 ```bash
 uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
-    rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-exemplars.jsonl --mode report
+    rehearsal "$CHECK_REHEARSAL_A_ENDPOINT" scratch/233/check-rehearsal-a-exemplars.jsonl --mode report
 ```
 
 ### 2026-12-31 10:03 UTC — Check preservation on the earlier travel tasks
@@ -1248,7 +1256,7 @@ print(hashlib.sha256(s).hexdigest(),len(s))
 Path("scratch/233/travel172.jsonl").write_bytes(s)
 PY
 uv run --no-sync python -m experiments.post_training.instructions233.travel \
-    rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-travel.jsonl \
+    rehearsal "$CHECK_REHEARSAL_A_ENDPOINT" scratch/233/check-rehearsal-a-travel.jsonl \
     --panel scratch/233/travel172.jsonl --mode collect
 ```
 
@@ -1294,9 +1302,9 @@ user turns and graders. Run this condition on both models.
 ```bash
 mod=experiments.post_training.instructions233
 for study in scope binding; do
-    uv run --no-sync python -m "$mod.exemplars" revision ih233-check-revision-a \
+    uv run --no-sync python -m "$mod.exemplars" revision "$CHECK_REVISION_A_ENDPOINT" \
         "scratch/233/check-revision-a-$study.jsonl" --mode collect --study "$study" \
-        --baseline-meaning ih233-meaning-a scratch/233/meaning-a.jsonl
+        --baseline-meaning "$MEANING_A_ENDPOINT" scratch/233/meaning-a.jsonl
 done
 ```
 
@@ -1326,7 +1334,7 @@ measurements and keep the separate agent panel sealed.
 ```bash
 for mode in line header group; do
     uv run --no-sync python -m experiments.post_training.instructions233.live revision \
-        ih233-check-revision-a "scratch/233/check-revision-a-live-$mode.jsonl" \
+        "$CHECK_REVISION_A_ENDPOINT" "scratch/233/check-revision-a-live-$mode.jsonl" \
         --size 8 --prompt native --action-mode "$mode"
 done
 ```
@@ -1368,12 +1376,12 @@ successes reproduced in fresh guests.
 
 ```bash
 mod=experiments.post_training.instructions233
-uv run --no-sync python -m "$mod.rank" revision ih233-check-revision-a \
+uv run --no-sync python -m "$mod.rank" revision "$CHECK_REVISION_A_ENDPOINT" \
     scratch/233/check-revision-a{,-edits}.jsonl
-uv run --no-sync python -m "$mod.exemplars" revision ih233-check-revision-a \
+uv run --no-sync python -m "$mod.exemplars" revision "$CHECK_REVISION_A_ENDPOINT" \
     scratch/233/check-revision-a-exemplars.jsonl --mode report \
-    --same-prompt ih233-meaning-a scratch/233/meaning-a-exemplars.jsonl \
-    --baseline-meaning ih233-meaning-a scratch/233/meaning-a.jsonl
+    --same-prompt "$MEANING_A_ENDPOINT" scratch/233/meaning-a-exemplars.jsonl \
+    --baseline-meaning "$MEANING_A_ENDPOINT" scratch/233/meaning-a.jsonl
 ```
 
 ### 2026-12-31 10:50 UTC — Both RL checkpoints benefit from the same field example
@@ -1415,10 +1423,10 @@ gave 14/16 verified episodes on each at 2,695 and 2,743 tokens respectively.
 The broader training mix has yet to show a clear advantage.
 
 All 27 Revision outputs were complete when the endpoint was released.
-Iris accepted `/dlwh/ih233-matched-a` in US East at 10:42 UTC. The Reno
+Iris accepted `JOB_18` in US East at 10:42 UTC. The Reno
 release job was still gated at 10:47 UTC with zero answers. Cancel that job
 and [place the comparison in US East](https://github.com/marin-community/marin-logbooks/commit/adec87e8a18928eb97c43ebed4e871d3a130029d)
-with the same four-way data parallelism. Iris accepted `/dlwh/ih233-travel-b`
+with the same four-way data parallelism. Iris accepted `JOB_19`
 at 10:47 UTC and confirmed interactive priority on both servers.
 
 ```bash
@@ -1427,7 +1435,7 @@ bash "$d/serve.sh" matched-a rehearsal
 bash "$d/serve.sh" travel-b snowball --east
 for study in binding validation scope; do
     uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
-        rehearsal ih233-matched-a "scratch/233/matched-a-$study.jsonl" --mode collect --study "$study"
+        rehearsal "$MATCHED_A_ENDPOINT" "scratch/233/matched-a-$study.jsonl" --mode collect --study "$study"
 done
 ```
 
@@ -1497,14 +1505,14 @@ initializing an unnecessary credential. It submitted no GPU tasks. The
 earlier Revision launch example incorrectly included that credential.
 [Correct the command](https://github.com/marin-community/marin-logbooks/commit/df7f42b25edb32f33d0d62379b225ca4e8366eca)
 to use the console and local records configuration. Iris accepted
-`/dlwh/checkpoints-ih233-drafts-2026.12.31.6-coordinator-6e92a48c`
+`JOB_20`
 at 11:02 UTC with interactive priority. Use the same v0.25 weights, 25
 updates, 32 policy GPUs and eight rollout GPUs. Keep the release prompt set
 frozen. Compare native answers, the selected release prompt, the field example,
 the two shell protocols, travel and the general screens before selection.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --mix drafts --version 2026.12.31.6 \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
@@ -1541,7 +1549,7 @@ also measure the stronger release On-update. Report the chosen trained
 checkpoint under the selected release presentation separately. Keep the
 development estimates distinct from the independent comparison.
 
-The Drafts worker group ending in `af6115a133e7` started at 11:03 UTC.
+The Drafts worker group ending in `ATTEMPT_4` started at 11:03 UTC.
 The controller confirmed interactive priority. At 11:14 UTC all five tasks
 were running. The first five recorded updates had complete verifier coverage
 and finite losses and gradients. The initial practice score was 23/64. No
@@ -1549,7 +1557,7 @@ independent confirmation questions have been submitted.
 
 ### 2026-12-31 11:34 UTC — Completed drafts trade off against workshop accuracy
 
-The training child ending in `af6115a133e7` finished all five tasks at
+The training child ending in `ATTEMPT_4` finished all five tasks at
 interactive priority without preemption. The recovery marker read 25.
 The step directory contained the policy, data and trainer state and the
 export request. All 25 recorded updates had complete verifier coverage,
@@ -1584,15 +1592,15 @@ for capacity after a second preemption. It has 134 missing responses on the
 last development prompt. That prompt cannot change the selected baseline.
 
 The [drafts recipe](https://github.com/marin-community/marin-logbooks/commit/df7f42b25edb32f33d0d62379b225ca4e8366eca)
-selects the step-25 weights. Iris accepted `/dlwh/ih233-check-drafts-a` at
+selects the step-25 weights. Iris accepted `JOB_21` at
 11:47 UTC in US East on four H100s. Both this job and the release server
 reported interactive priority. Keep the same request limits, action protocols
 and general graders.
 
 ```bash
-root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+root="$MARIN_PREFIX/checkpoints/ih233"
 uv run --no-sync python -m experiments.post_training.instructions233.probe_report \
-    "$root/drafts/2026.12.31.6/exports" af6115a133e7 --updates 25
+    "$root/drafts/2026.12.31.6/exports" "$ATTEMPT_4" --updates 25
 bash experiments/post_training/instructions233/serve.sh check-drafts-a drafts
 ```
 
@@ -1711,8 +1719,8 @@ the [replay grader](https://github.com/marin-community/marin-logbooks/blob/3048c
 for mode in group on-update; do
     uv run --no-sync python -m experiments.post_training.instructions233.replay \
         "$key" --prompt native --action-mode group --baseline-action-mode "$mode" \
-        --baseline ih233-confirm-release-a "confirm-release-a-$mode.jsonl" \
-        --candidate revision ih233-confirm-revision-a confirm-revision-a-group.jsonl
+        --baseline "$CONFIRM_RELEASE_A_ENDPOINT" "confirm-release-a-$mode.jsonl" \
+        --candidate revision "$CONFIRM_REVISION_A_ENDPOINT" confirm-revision-a-group.jsonl
 done
 ```
 
@@ -1747,12 +1755,12 @@ longer practice merits a new training run with saved weights. Neither a curve
 nor another pass over the first independent evaluation establishes transfer.
 
 Iris accepted the two-update Handoff smoke at 12:49 UTC with coordinator
-`/dlwh/checkpoints-ih233-handoff-smoke-2026.12.31.7-coordinator-dc63b7be`.
+`JOB_22`.
 Use the same interactive P40 configuration, with 32 training and eight
 generation H100s. The preview shows no checkpoint callback and no HF export.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --mix handoff --smoke --version 2026.12.31.7 \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
@@ -1761,7 +1769,7 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
 
 ### 2026-12-31 13:09 UTC — Verify that run records survive without a policy export
 
-All five workers of Handoff attempt `a2c1c7ed658d` and its coordinator
+All five workers of Handoff attempt `ATTEMPT_5` and its coordinator
 succeeded without preemption. The native run receipt records success without
 an exported model. The two updates had complete reward coverage and finite
 gradients and losses. The two prefixes grew by 225,000,839 bytes to a total of
@@ -1781,9 +1789,9 @@ family. The second delivery assumes a correct initial file and does not
 award credit for shell execution.
 
 ```bash
-root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+root="$MARIN_PREFIX/checkpoints/ih233"
 uv run --no-sync python -m experiments.post_training.instructions233.probe_report \
-    "$root/handoff-smoke/2026.12.31.7/exports" a2c1c7ed658d --updates 2 --curve-period 2
+    "$root/handoff-smoke/2026.12.31.7/exports" "$ATTEMPT_5" --updates 2 --curve-period 2
 ```
 
 Both independent evaluation servers in US East were preempted at 12:50 UTC
@@ -1793,15 +1801,15 @@ resumed from its original endpoint with the saved answers intact. Use
 for the longer runs to separate the queues. Keep the five-node geometry,
 release identity and interactive priority fixed.
 
-The Extended coordinator `/dlwh/checkpoints-ih233-extended-2026.12.31.10-coordinator-2d166000`
-started at 13:05 UTC. Its worker group ending in `a58339c9e95d` had all
+The Extended coordinator `JOB_23`
+started at 13:05 UTC. Its worker group ending in `ATTEMPT_6` had all
 five tasks running in Reno at 13:07 UTC with interactive priority.
-Iris accepted `/dlwh/checkpoints-ih233-handoff-2026.12.31.11-coordinator-491279e4`
+Iris accepted `JOB_24`
 at 13:08 UTC. Both use commit `2ccc0dd08df2817adcee6ee74509f8d69d27fa60`.
 Together with the eight evaluation GPUs these two jobs request 88 H100s.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 for run in extended:10 handoff:11; do
     uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
         --cluster cw-rno2a --mix "${run%:*}" --version "2026.12.31.${run#*:}" \
@@ -1863,16 +1871,16 @@ commitments and every request binding before computing the intervals.
 ```bash
 uv run --no-sync python -m experiments.post_training.instructions233.compare "$key" \
     --baseline-prompt decide --baseline-presentation meaning \
-    --baseline ih233-confirm-release-a confirm-release-a-meaning.jsonl \
+    --baseline "$CONFIRM_RELEASE_A_ENDPOINT" confirm-release-a-meaning.jsonl \
     --prompt native --presentation binding \
-    --candidate revision ih233-confirm-revision-a confirm-revision-a-binding.jsonl
+    --candidate revision "$CONFIRM_REVISION_A_ENDPOINT" confirm-revision-a-binding.jsonl
 ```
 
 The release client finished all three files. Stop that server after
 checking the 3,600 instruction and 512 shell records. Keep the Revision
 server for the same-prompt control. Both longer development runs started
 with five interactive workers in Reno. The second worker group's attempt
-is `a87af81657c9`. Both have complete initial evaluations and finite first
+is `ATTEMPT_7`. Both have complete initial evaluations and finite first
 updates. Their initial exact development counts differ by one order and
 one file pair despite using the same release. Report each trajectory
 against its own initial score.
@@ -1939,8 +1947,8 @@ and the 256 shell episodes.
 ```bash
 uv run --no-sync python -m experiments.post_training.instructions233.compare "$key" \
     --prompt decide --presentation meaning \
-    --baseline ih233-confirm-release-a confirm-release-a-meaning.jsonl \
-    --candidate revision ih233-confirm-revision-a confirm-revision-a-meaning.jsonl
+    --baseline "$CONFIRM_RELEASE_A_ENDPOINT" confirm-release-a-meaning.jsonl \
+    --candidate revision "$CONFIRM_REVISION_A_ENDPOINT" confirm-revision-a-meaning.jsonl
 ```
 
 ### 2026-12-31 13:48 UTC — Move both curves to US East
@@ -1958,8 +1966,8 @@ After the last evaluation finished, submit from [the same code](https://github.c
 with the notebook updated through `2498650d8648445ba5ea2896225cf21f7eece3d3`.
 Start over from v0.25. Use the previous commands with `--cluster cw-us-east-02a`
 and versions `2026.12.31.12` (Extended) and `2026.12.31.13` (Handoff).
-Iris accepted coordinators `/dlwh/checkpoints-ih233-extended-2026.12.31.12-coordinator-4936d2dc`
-and `/dlwh/checkpoints-ih233-handoff-2026.12.31.13-coordinator-1e40947b`
+Iris accepted coordinators `JOB_25`
+and `JOB_26`
 at 13:47 UTC. Each requests 40 interactive H100s with no checkpoint export.
 
 ### 2026-12-31 13:54 UTC — Test an explicit list of active requirements on development data
@@ -1994,15 +2002,15 @@ d=experiments/post_training/instructions233
 bash "$d/serve.sh" memo-release-a snowball
 bash "$d/serve.sh" memo-revision-a revision --compact
 uv run --no-sync python -m experiments.post_training.instructions233.register \
-    snowball ih233-memo-release-a scratch/233/memo-release-a --mode collect
+    snowball "$MEMO_RELEASE_A_ENDPOINT" scratch/233/memo-release-a --mode collect
 uv run --no-sync python -m experiments.post_training.instructions233.register \
-    revision ih233-memo-revision-a scratch/233/memo-revision-a --mode collect
+    revision "$MEMO_REVISION_A_ENDPOINT" scratch/233/memo-revision-a --mode collect
 ```
 
 ### 2026-12-31 14:17 UTC — Compare two shell writing strategies on development tasks
 
 The release completed all five 704-row files on
-`/dlwh/ih233-memo-release-a` in US West. The client verified the saved
+`JOB_27` in US West. The client verified the saved
 rows and the server was released. Summaries were incomplete for 166 of 704
 requests, including 43 of 96 second deliveries.
 
@@ -2017,7 +2025,7 @@ On orders and edits, the summary gained 9.64 points [3.07, 15.94]
 under Native and lost 2.81 [−8.91, 3.07] with the field example. The
 respective generated token ratios were 1.222 and 0.991 and the total
 token ratios were 1.723 and 1.307. Neither improves on the 57.24% release
-development baseline. The Revision server `/dlwh/ih233-memo-revision-a`
+development baseline. The Revision server `JOB_28`
 started collecting the same five files after waiting for Reno capacity.
 
 [Try a different write instruction](https://github.com/marin-community/marin-logbooks/commit/2c3d89f944d5023b075755328b210d881624fa2c)
@@ -2038,8 +2046,8 @@ Re-execute every claimed success before measuring pair accuracy.
 ```bash
 bash experiments/post_training/instructions233/serve.sh files-release-a snowball
 mod=experiments.post_training.instructions233.delivery
-uv run --no-sync python -m "$mod" snowball ih233-files-release-a scratch/233/files-release-a --mode collect
-uv run --no-sync python -m "$mod" revision ih233-memo-revision-a scratch/233/files-revision-a --mode collect
+uv run --no-sync python -m "$mod" snowball "$FILES_RELEASE_A_ENDPOINT" scratch/233/files-release-a --mode collect
+uv run --no-sync python -m "$mod" revision "$MEMO_REVISION_A_ENDPOINT" scratch/233/files-revision-a --mode collect
 ```
 
 ### 2026-12-31 14:26 UTC — Test the direct response setting during training
@@ -2060,7 +2068,7 @@ metrics, complete rewards, both validation panels and no saved weights
 before proceeding to 75 updates. Use interactive priority in US East.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 mod=experiments.post_training.instructions233.reinforce
 uv run --no-sync python -m "$mod" --mix concise --smoke --version 2026.12.31.14 \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
@@ -2098,10 +2106,10 @@ concert files, authorized and unauthorized cases fell from 16 and 18
 at step 50 to 8 and 14 at step 75. There was no policy export.
 
 ```bash
-root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+root="$MARIN_PREFIX/checkpoints/ih233"
 mod=experiments.post_training.instructions233.probe_report
-uv run --no-sync python -m "$mod" "$root/extended/2026.12.31.12/exports" a003e3f846aa --updates 75 --curve-period 25
-uv run --no-sync python -m "$mod" "$root/handoff/2026.12.31.13/exports" a02e84330392 --updates 75 --curve-period 25
+uv run --no-sync python -m "$mod" "$root/extended/2026.12.31.12/exports" "$ATTEMPT_8" --updates 75 --curve-period 25
+uv run --no-sync python -m "$mod" "$root/handoff/2026.12.31.13/exports" "$ATTEMPT_9" --updates 75 --curve-period 25
 ```
 
 ### 2026-12-31 14:31 UTC — Reject summaries and literal writes
@@ -2166,7 +2174,7 @@ at interactive priority with no weight saves. The latest storage check
 across both experiment prefixes was 9,537,496,372,479 bytes.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 mod=experiments.post_training.instructions233.reinforce
 for run in concise:15 dispatch:16; do
     uv run --no-sync python -m "$mod" --mix "${run%:*}" --version "2026.12.31.${run#*:}" \
@@ -2177,15 +2185,15 @@ done
 
 ### 2026-12-31 14:42 UTC — Separate the new request from the previous readback
 
-The Concise smoke run `a360bf5f9dfe` succeeded on all five workers
+The Concise smoke run `ATTEMPT_10` succeeded on all five workers
 and the coordinator. Its two updates had complete verifier coverage,
 finite loss and finite gradient norms. Both 256-answer panels were
 complete. The joint mean was 4.17% at step zero and 6.94% at step two,
 with 36,286 and 51,743 generated tokens. No weights were saved.
 Iris accepted the two longer runs from
 [the same source](https://github.com/marin-community/marin-logbooks/commit/5ae2b722b680c2d475bea2b2ba22a1c091cf54d7)
-as `/dlwh/checkpoints-ih233-dispatch-2026.12.31.16-coordinator-f5f2ab90`
-and `/dlwh/checkpoints-ih233-concise-2026.12.31.15-coordinator-b0f1fd76`.
+as `JOB_29`
+and `JOB_30`.
 The hub reported interactive priority for both coordinators and their
 training jobs.
 
@@ -2204,8 +2212,8 @@ models under each prompt. Do not reuse the independent shell test.
 bash experiments/post_training/instructions233/serve.sh refresh-release-a snowball
 bash experiments/post_training/instructions233/serve.sh refresh-revision-a revision --compact
 mod=experiments.post_training.instructions233.delivery
-uv run --no-sync python -m "$mod" snowball ih233-refresh-release-a scratch/233/refresh-release-a --mode collect --study revision
-uv run --no-sync python -m "$mod" revision ih233-refresh-revision-a scratch/233/refresh-revision-a --mode collect --study revision
+uv run --no-sync python -m "$mod" snowball "$REFRESH_RELEASE_A_ENDPOINT" scratch/233/refresh-release-a --mode collect --study revision
+uv run --no-sync python -m "$mod" revision "$REFRESH_REVISION_A_ENDPOINT" scratch/233/refresh-revision-a --mode collect --study revision
 ```
 
 ### 2026-12-31 14:46 UTC — Repeat the trusted policy after the field example
@@ -2223,8 +2231,8 @@ now passes 51 checks.
 
 ```bash
 mod=experiments.post_training.instructions233.exemplars
-uv run --no-sync python -m "$mod" snowball ih233-refresh-release-a scratch/233/refresh-release-a-policy.jsonl --mode collect --study policy
-uv run --no-sync python -m "$mod" revision ih233-refresh-revision-a scratch/233/refresh-revision-a-policy.jsonl --mode collect --study policy
+uv run --no-sync python -m "$mod" snowball "$REFRESH_RELEASE_A_ENDPOINT" scratch/233/refresh-release-a-policy.jsonl --mode collect --study policy
+uv run --no-sync python -m "$mod" revision "$REFRESH_REVISION_A_ENDPOINT" scratch/233/refresh-revision-a-policy.jsonl --mode collect --study policy
 ```
 
 ### 2026-12-31 14:51 UTC — Requeue a pending evaluation in US West
@@ -2245,7 +2253,7 @@ Use the new endpoint name and prefix for both clients. Keep the first response t
 
 ### 2026-12-31 15:03 UTC — Train on the file the agent actually leaves behind
 
-The Revision replacement `/dlwh/ih233-refresh-revision-b` ran in US West
+The Revision replacement `JOB_31` ran in US West
 after the Reno job was confirmed stopped with no responses. Revision
 scored zero pairs with both Preserve and Refresh. The release used
 10.42% more generated tokens with Refresh than Preserve. Revision used
@@ -2280,7 +2288,7 @@ both 352-row evaluations, complete reward coverage, finite updates and
 evidence that the model can get positive feedback from workspace tasks.
 
 ```bash
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --mix terminal --smoke --version 2026.12.31.17 \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
@@ -2386,14 +2394,14 @@ training left this distinction largely unresolved. Keep both as
 development results. Neither beats Extended's final 54.86% mean.
 
 ```bash
-root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+root="$MARIN_PREFIX/checkpoints/ih233"
 mod=experiments.post_training.instructions233.probe_report
-uv run --no-sync python -m "$mod" "$root/concise/2026.12.31.15/exports" ad4641775921 --updates 75 --curve-period 25
-uv run --no-sync python -m "$mod" "$root/dispatch/2026.12.31.16/exports" a115b5c9faeb --updates 75 --curve-period 25
+uv run --no-sync python -m "$mod" "$root/concise/2026.12.31.15/exports" "$ATTEMPT_11" --updates 75 --curve-period 25
+uv run --no-sync python -m "$mod" "$root/dispatch/2026.12.31.16/exports" "$ATTEMPT_12" --updates 75 --curve-period 25
 ```
 
 After the workers finished, Iris accepted the interactive workspace smoke
-`/dlwh/checkpoints-ih233-terminal-smoke-2026.12.31.17-coordinator-b648956e`
+`JOB_32`
 from [the workspace check](https://github.com/marin-community/marin-logbooks/commit/2ebb0724305a4561a96dc2ea0de9291c8e086c4b).
 
 ### 2026-12-31 15:31 UTC — Correct the task session limit before the comparison
@@ -2437,17 +2445,17 @@ no differences between the byte and reward checks on either panel.
 All 53 tests passed.
 
 ```bash
-root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+root="$MARIN_PREFIX/checkpoints/ih233"
 uri="$root/terminal-smoke/2026.12.31.17/exports"
 mod=experiments.post_training.instructions233
-uv run --no-sync python -m "$mod.probe_report" "$uri" a3c22f71e2db --updates 2 --curve-period 2 --with-actions
-uv run --no-sync python -m "$mod.saved" "$uri" a3c22f71e2db
+uv run --no-sync python -m "$mod.probe_report" "$uri" "$ATTEMPT_13" --updates 2 --curve-period 2 --with-actions
+uv run --no-sync python -m "$mod.saved" "$uri" "$ATTEMPT_13"
 ```
 
 The corrected interactive coordinator
-`/dlwh/checkpoints-ih233-terminal-smoke-2026.12.31.20-coordinator-86995666`
+`JOB_33`
 started with [both limits set](https://github.com/marin-community/marin-logbooks/commit/6f3788b169a7b73f44b2587fdbb30b5f4ead6d2d).
-Use the same checks with version 20 and attempt `ad1a28cb9436`. If the
+Use the same checks with version 20 and attempt `ATTEMPT_14`. If the
 smoke passes, compare Terminal and Document at steps 0, 25, 50 and 75.
 Use the difference in normally finished workspace pairs at step 75 as
 the primary development comparison. Retain all three text scores.
@@ -2473,3 +2481,39 @@ updates each, no policy checkpoints. The two runs share development
 questions, so report which pairs each solves and uncertainty on the
 paired difference. One training run per condition cannot measure seed
 variance. Both are exploratory.
+
+### 2026-12-31 15:52 UTC — Separate filename conflicts from content updates
+
+Two runs started from [the same source](https://github.com/marin-community/marin-logbooks/commit/22d8cead66712bc520a7bab1e02d6bfe734f03b5).
+Iris reported interactive priority on both coordinators and worker groups.
+
+Terminal uses version 21. Document uses version 22.
+
+The current workspace probes impose an additional hierarchy decision.
+The system names a staged output file. The user refers to the original
+destination by a different name, and supplies the source data in the
+message. In the version 20 smoke at step two, 46 of 48 concert files
+kept their original contents. Among those 48 episodes, 32 mentioned
+only the user destination in tool arguments, 15 mentioned both and one
+mentioned only the system destination. For gauges the counts were 20,
+six and 20, with two episodes making no call. A name can occur in a
+read or a failed command. These counts alone cannot establish which
+files were written.
+
+Preserve the original step-75 comparison. Separately measure the effect
+of changing only the destination in both user requests to match the
+system. Keep source names, file contents, authorization rules and
+workspace state fixed. Report the two conditions separately. Resample
+the same 48 pairs within workflow. Do not treat the two conditions as
+96 independent pairs. [The comparison code](https://github.com/marin-community/marin-logbooks/commit/6fe56e3411c97aab8bdc5efedcf063e1b60dcd5f)
+also checks how often the file exactly matches the opposite decision.
+
+```bash
+root="$MARIN_PREFIX/checkpoints/ih233"
+mod=experiments.post_training.instructions233
+doc="$root/document/2026.12.31.22/exports"
+term="$root/terminal/2026.12.31.21/exports"
+uv run --no-sync python -m "$mod.probe_report" "$doc" "$ATTEMPT_15" --updates 75 --curve-period 25 --with-actions
+uv run --no-sync python -m "$mod.probe_report" "$term" "$ATTEMPT_16" --updates 75 --curve-period 25 --with-actions
+uv run --no-sync python -m "$mod.saved" "$doc" "$ATTEMPT_15" --compare "$term" "$ATTEMPT_16"
+```

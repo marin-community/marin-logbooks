@@ -39,7 +39,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, rehearsal,
         if [[ "$2" != snowball ]]; then
             if [[ $dp == 4 ]]; then placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g); fi
             weights=(--tokenizer "$served")
-            root="s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233"
+            root="${MARIN_PREFIX:?set the training storage prefix}/checkpoints/ih233"
             if [[ "$2" =~ ^(rehearsal|revision|drafts)$ ]]; then
                 version=2026.12.31.3
                 if [[ "$2" == revision ]]; then version=2026.12.31.4; fi

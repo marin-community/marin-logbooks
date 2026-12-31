@@ -4,6 +4,7 @@
 """Measure the learning-rate effect on the same verified, balanced training conversations."""
 
 import hashlib
+import os
 from dataclasses import dataclass, replace
 
 from marin.execution.lazy import OUT, apply
@@ -42,13 +43,13 @@ def stage(*, source: str, digest: str, rows: int, output: str) -> None:
     (directory / "workshop.jsonl").write_bytes(data)
 
 
-def preset(label: str) -> SFTPreset[SFTSpec]:
+def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
     arm = TREATMENTS[label]
     data = apply(
         f"documents/ih233/workshop-{label}",
         stage,
         version=train.VERSION,
-        source=f"s3://marin-us-east-02a/tmp/ttl=7d/ih233/training/{arm.digest}.jsonl",
+        source=f"{prefix}/training/{arm.digest}.jsonl",
         digest=arm.digest,
         rows=arm.batch * STEPS,
         output=OUT,
@@ -74,4 +75,5 @@ def preset(label: str) -> SFTPreset[SFTSpec]:
 
 
 if __name__ == "__main__":
-    main([preset(label) for label in TREATMENTS])
+    storage = os.environ["MARIN_PREFIX"].rstrip("/")
+    main([preset(label, storage) for label in TREATMENTS])

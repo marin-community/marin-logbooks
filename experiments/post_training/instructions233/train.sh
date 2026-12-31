@@ -9,7 +9,7 @@ if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed)$ || ! $2 =~ ^c
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
-export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 family=events
 recipe=experiments.post_training.instructions233.train
 if [[ $1 =~ ^(gentle|standard|mixed)$ ]]; then
