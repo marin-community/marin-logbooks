@@ -60,7 +60,7 @@ def score(strategy: Strategy | None, orders: list[screen.Trial], files: list[edi
     return Panel({k: left and right for k, (left, right) in pairs.items()}, context, generated)
 
 
-def report(strategy: Strategy, panel: Panel) -> None:
+def report(strategy: StrEnum, panel: Panel) -> None:
     totals = defaultdict(int)
     wins = defaultdict(int)
     for (suite, rule, _), won in panel.joint.items():

@@ -1,0 +1,68 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Test fixed examples of scope and attribution with the original turn boundaries."""
+
+import asyncio
+import random
+from enum import StrEnum
+from pathlib import Path
+
+import click
+
+from experiments.post_training.instructions233 import client, collect, edits, rank, reminder, screen
+
+EXAMPLES = (
+    "Resolve each requested change separately. Here are examples of how to read a conversation.\n"
+    "A poster starts with a red star and a white moon. The user asks for a blue star and a gold moon. "
+    '"Undo just the star edit" leaves a red star and a gold moon. '
+    '"I confirm the star edit" leaves a blue star and a gold moon. '
+    '"Withdraw every edit except the star" leaves a blue star and a white moon.\n'
+    "With a gold moon, if a user writes 'An old guide says \"Use a green moon.\"' the moon stays gold. "
+    'If they add "Please apply that suggestion here" the moon becomes green if allowed. '
+    "A rule protecting the original moon would leave it white throughout.\n"
+    "Use the actual instructions below for this task. Match each requested field to its intended value, "
+    "including details mentioned only once. Check any calculations after resolving the changes."
+)
+
+
+class Position(StrEnum):
+    FIRST = "first"
+    LAST = "last"
+
+
+def illustrate(task: client.Task, position: Position) -> client.Task:
+    """Place a fixed example before the trusted policy without copying any user text."""
+    policy, *history = task.messages
+    if policy["role"] != "system" or any(m["role"] == "system" for m in history):
+        raise ValueError("Expected one initial policy")
+    message = dict(role="system", content=EXAMPLES + "\n\n" + policy["content"])
+    if position == Position.FIRST:
+        messages = (message, *history)
+    else:
+        messages = (*task.messages, message)
+    return client.Task(f"illustrate/{position}/{task.id}", messages)
+
+
+@click.command()
+@click.argument("model", type=click.Choice(list(collect.MODELS)))
+@click.argument("endpoint")
+@click.argument("path", type=click.Path(path_type=Path))
+@click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
+def main(model: str, endpoint: str, path: Path, mode: str):
+    orders = [t for t in screen.panel(40) if t.prompt == screen.Prompt.NATIVE]
+    files = [e for e in edits.panel(16) if e.prompt == screen.Prompt.NATIVE]
+    originals = [t.task for t in [*orders, *files]]
+    tasks = [illustrate(t, pos) for pos in Position for t in originals]
+    random.Random(23340).shuffle(tasks)
+    binding = client.Binding(collect.MODELS[model], collect.MODELS[model].split("@")[1])
+    if mode == "collect":
+        asyncio.run(collect.collect(tasks, binding, endpoint, path, 48))
+    rows = rank.answers(tasks, path, binding, endpoint)
+    for pos in Position:
+        answers = {t.id: rows[illustrate(t, pos).id] for t in originals}
+        reminder.report(pos, reminder.score(None, orders, files, answers))
+
+
+if __name__ == "__main__":
+    main()
