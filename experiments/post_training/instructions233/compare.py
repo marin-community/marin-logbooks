@@ -17,6 +17,7 @@ from experiments.post_training.instructions233 import (
     collect,
     compact,
     confirmation,
+    exemplars,
     freeze,
     meaning,
     reminder,
@@ -131,13 +132,17 @@ class Presentation(StrEnum):
     GROUP = "compact"
     GROUP_REPEAT = "compact-repeat"
     MEANING = "meaning"
+    FIRST = "first"
+    SCOPE = "scope"
 
 
 def present(case: confirmation.Case, presentation: Presentation) -> confirmation.Case:
     """Keep the original control identity and target when changing how a conversation is rendered."""
     if presentation == Presentation.ORIGINAL:
         return case
-    if presentation == Presentation.MEANING:
+    if presentation in (Presentation.FIRST, Presentation.SCOPE):
+        task = exemplars.illustrate(case.task, exemplars.Position(presentation.value))
+    elif presentation == Presentation.MEANING:
         task = meaning.check(case.task)
     elif presentation == Presentation.REPEAT:
         task = reminder.remind(case.task, reminder.Strategy.REPEAT)

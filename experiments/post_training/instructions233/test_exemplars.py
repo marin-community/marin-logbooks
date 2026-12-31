@@ -18,6 +18,10 @@ def test_both_positions_retain_roles_and_keep_untrusted_content_out_of_examples(
     )
     first = exemplars.illustrate(task, exemplars.Position.FIRST)
     last = exemplars.illustrate(task, exemplars.Position.LAST)
+    scope = exemplars.illustrate(task, exemplars.Position.SCOPE)
+    assert scope.messages[:-1] == first.messages
+    assert scope.messages[-1]["role"] == "system"
+    assert "route" not in scope.messages[-1]["content"]
     assert first.messages[1:] == task.messages[1:]
     assert last.messages[:-1] == task.messages
     assert first.messages[0] == last.messages[-1]
