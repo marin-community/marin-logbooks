@@ -37,17 +37,25 @@ case "${2:?snowball, qwen, contrast or direct}" in
             --vllm-arg=--load-format=runai_streamer --vllm-arg='--model-loader-extra-config={"distributed":true}')
         ;;
     qwen)
+        gpu=H100x2
+        dp=1
+        if [[ "${3:-}" == --teacher ]]; then
+            gpu=H100x4
+            dp=2
+            hours=2
+            placement=(--target-cluster cw-us-east-02a --cpu 24 --memory 300g)
+        fi
         model=Qwen/Qwen3.6-35B-A3B
         rev=995ad96eacd98c81ed38be0c5b274b04031597b0
         served="$model@$rev"
         weights=(--vllm-arg="--revision=$rev")
-        engine=(--tensor-parallel-size 2 --data-parallel-size 1 --vllm-arg=--reasoning-parser=qwen3
+        engine=(--tensor-parallel-size 2 --data-parallel-size "$dp" --vllm-arg=--reasoning-parser=qwen3
             --vllm-arg='--limit-mm-per-prompt={"image":0,"video":0}')
         ;;
     *) exit 2 ;;
 esac
-if [[ "$2" == qwen ]]; then gpu=H100x2; fi
 shift 2
+if [[ "${1:-}" == --teacher && "$dp" == 2 && "$gpu" == H100x4 ]]; then shift; fi
 if [[ "${1:-}" == --pair && "$dp" == 2 ]]; then shift; fi
 if [[ ${1:-} == --compact ]]; then
     placement=(--target-cluster cw-rno2a --cpu 8 --memory 256g)
