@@ -273,6 +273,7 @@ async def drive(
             for model_role, teacher in (("author", role), ("solver", counterpart), ("adversary", counterpart)):
                 policy[f"{model_role}.model"] = HOSTED_TEACHERS[teacher]
                 policy[f"{model_role}.relay_job"] = ""
+                policy[f"{model_role}.metrics_url"] = ""
                 policy[f"{model_role}.model_slots"] = 0
                 policy[f"{model_role}.reasoning_effort_placement"] = "top_level"
             policy["sampling.top_p"] = 1.0
