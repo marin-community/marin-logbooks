@@ -47,6 +47,12 @@ def scores(model: str, endpoint: str, orders: Path, changes: Path) -> dict[scree
     edits_panel = edits.panel(16)
     work = answers([t.task for t in trials], orders, binding, endpoint)
     files = answers([e.task for e in edits_panel], changes, binding, endpoint)
+    return aggregate(trials, edits_panel, work, files)
+
+
+def aggregate(
+    trials: list[screen.Trial], edits_panel: list[edits.Edit], work: dict, files: dict
+) -> dict[screen.Prompt, Score]:
     result = {}
     for prompt in screen.Prompt:
         order_pairs = defaultdict(dict)
@@ -80,7 +86,10 @@ def scores(model: str, endpoint: str, orders: Path, changes: Path) -> dict[scree
 @click.argument("orders", type=click.Path(path_type=Path, exists=True))
 @click.argument("changes", type=click.Path(path_type=Path, exists=True))
 def main(model: str, endpoint: str, orders: Path, changes: Path):
-    table = scores(model, endpoint, orders, changes)
+    report_scores(scores(model, endpoint, orders, changes))
+
+
+def report_scores(table: dict[screen.Prompt, Score]) -> None:
     report = {p: dict(**asdict(s), average=float(s.average)) for p, s in table.items()}
     click.echo(json.dumps({"scores": report, "best_eligible": select(table)}, indent=2))
 

@@ -31,10 +31,16 @@ case "${2:?snowball, qwen, contrast or direct}" in
         ;;
     *) exit 2 ;;
 esac
-if [[ $# -gt 2 && ( $# != 3 || $3 != --dry-run ) ]]; then exit 2; fi
+shift 2
+placement=(--target-cluster cw-us-west-01a --cpu 32 --memory 320g)
+if [[ ${1:-} == --compact ]]; then
+    placement=(--target-cluster cw-rno2a --cpu 8 --memory 256g)
+    shift
+fi
+if [[ $# -gt 1 || ( $# == 1 && $1 != --dry-run ) ]]; then exit 2; fi
 uv run --no-sync marin-serve iris "$model" --served-model-name "$served" \
-    --target-cluster cw-us-west-01a --name "ih233-$name" --cluster marin --priority batch --gpu H100x4 --cpu 32 --memory 320g --disk 320g \
+    "${placement[@]}" --name "ih233-$name" --cluster marin --priority batch --gpu H100x4 --disk 320g \
     "${engine[@]}" "${weights[@]}" --max-model-len 16384 --max-num-batched-tokens 7168 \
     --tracking-category inference --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Measure paired decisions and execution on multi-turn instructions' \
-    --timeout-hours 1 --max-retries-preemption 1 --no-cache --no-wait "${@:3}"
+    --timeout-hours 1 --max-retries-preemption 1 --no-cache --no-wait "$@"
