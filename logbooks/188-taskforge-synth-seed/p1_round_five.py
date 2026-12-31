@@ -123,6 +123,23 @@ def judge_withdrawals(index: dict, screen: dict) -> dict:
     return rejected
 
 
+def select_simpleqa_templates(facts: dict, clusters: dict[str, str]) -> frozenset[str]:
+    """Keep one version per sealed template and cover both scoped fact relations."""
+    eligible = sorted(
+        (identifier for identifier, fact in facts.items() if not fact["withdrawal"]),
+        key=lambda identifier: (facts[identifier]["reference_support"] != "SUPPORTED", identifier),
+    )
+    for first, second in combinations(eligible, 2):
+        if clusters[first] != clusters[second] and facts[first]["relation"] != facts[second]["relation"]:
+            selected = {clusters[first]: first, clusters[second]: second}
+            break
+    else:
+        raise ValueError("Qualified SimpleQA templates do not cover both fact relations")
+    for identifier in eligible:
+        selected.setdefault(clusters[identifier], identifier)
+    return frozenset(selected.values())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("p1", type=StoragePath)
@@ -137,7 +154,7 @@ def main() -> None:
     rows = json.loads(raw)
     key = read(audit / "review-unblinding-key-v7.json")
     judge = judge_withdrawals(key, read(args.judge_screen)) if args.judge_screen is not None else {}
-    facts, structures = {}, {}
+    facts, structures, clusters = {}, {}, {}
     for row in rows:
         family, identifier = row["family"], row["blinded_id"]
         if family not in {"simpleqa-verified", "pdbthink"}:
@@ -146,6 +163,7 @@ def main() -> None:
         seed = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
         source = read(StoragePath(seed))
         if family == "simpleqa-verified":
+            clusters[identifier] = row["capability_coverage"]["cluster"]
             prompt = "\n".join(event["content"] for event in row["solver_prompt"] if event.get("role") == "user")
             aliases = short_answer_aliases(row["grader_summary"]["judge_spec"]["reference_answers"])
             reason = simpleqa_carry_reason(
@@ -174,16 +192,18 @@ def main() -> None:
     if set(REVIEWED_FACT_DROPS) - facts.keys():
         raise ValueError("A reviewed SimpleQA item is missing")
     kept = select_structures(structures)
-    findings = [f"{item}={fact['withdrawal']}" for item, fact in facts.items() if fact["withdrawal"]]
-    findings.extend(f"{item}=reduced structural cohort share" for item in structures if item not in kept)
+    findings = [f"{item}=reduced structural cohort share" for item in structures if item not in kept]
     for identifier, failed in judge.items():
         reason = f"fresh judge control {failed['probe']} scored {failed['reward']}"
         if identifier in facts:
-            if not facts[identifier]["withdrawal"]:
-                facts[identifier]["withdrawal"] = reason
-                findings.append(f"{identifier}={reason}")
+            facts[identifier]["withdrawal"] = facts[identifier]["withdrawal"] or reason
         else:
             findings.append(f"{identifier}={reason}")
+    kept_facts = select_simpleqa_templates(facts, clusters)
+    for identifier, fact in facts.items():
+        if identifier not in kept_facts:
+            fact["withdrawal"] = fact["withdrawal"] or "repeated SimpleQA template in the final cohort"
+            findings.append(f"{identifier}={fact['withdrawal']}")
     for identifier, item in structures.items():
         item["retained"] = identifier in kept
     withheld, absent = dispositions(key, findings)

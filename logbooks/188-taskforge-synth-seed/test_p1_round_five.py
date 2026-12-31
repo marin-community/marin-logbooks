@@ -5,7 +5,13 @@ from hashlib import sha256
 
 import gemmi
 import pytest
-from p1_round_five import judge_withdrawals, recompute_structure_reference, select_structures, simpleqa_carry_reason
+from p1_round_five import (
+    judge_withdrawals,
+    recompute_structure_reference,
+    select_simpleqa_templates,
+    select_structures,
+    simpleqa_carry_reason,
+)
 
 
 def test_simpleqa_date_needs_independent_support_and_matching_precision() -> None:
@@ -35,6 +41,17 @@ def test_judge_withdrawal_requires_the_exact_screened_version() -> None:
     assert judge_withdrawals(prior, {"withheld": [{**entry, **failed}]}) == {"0123456789abcdef": failed}
     with pytest.raises(ValueError, match="unique prior packet version"):
         judge_withdrawals(prior, {"withheld": [{**entry, **failed, "final_digest": "stale"}]})
+
+
+def test_simpleqa_template_selection_prefers_supported_facts_and_keeps_both_relations() -> None:
+    facts = {
+        "a": {"relation": "discoverer", "reference_support": "SUPPORTED", "withdrawal": None},
+        "b": {"relation": "date", "reference_support": "blind counterpart", "withdrawal": None},
+        "c": {"relation": "date", "reference_support": "SUPPORTED", "withdrawal": None},
+        "d": {"relation": "date", "reference_support": "SUPPORTED", "withdrawal": "missing scope"},
+    }
+    assert select_simpleqa_templates(facts, {"a": "discoverer", "b": "date", "c": "date", "d": "other"}) == {"a", "c"}
+    assert select_simpleqa_templates(facts, {"a": "shared", "b": "shared", "c": "date", "d": "other"}) == {"a", "c"}
 
 
 def test_structure_reference_is_recomputed_from_deposited_coordinates() -> None:
