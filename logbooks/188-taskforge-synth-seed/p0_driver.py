@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
+from itertools import zip_longest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -234,6 +235,11 @@ async def drive(
         raise ValueError(f"No cohort named {cohort_name!r}")
     if ranks and len(selected) != 1:
         raise ValueError("Rank-scoped replay requires one cohort")
+    if stage == "p1" and phase == "agentic":
+        by_family = defaultdict(list)
+        for selection in selected:
+            by_family[selection[1][0]].append(selection)
+        selected = [selection for row in zip_longest(*by_family.values()) for selection in row if selection is not None]
 
     async def cohort(index, key, proposals):
         family, role, image = key
