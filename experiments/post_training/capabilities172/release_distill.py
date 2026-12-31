@@ -64,6 +64,7 @@ class Arm(StrEnum):
     ANSWER_LINE = "answerline"
     PLAIN_ANSWER = "plainanswer"
     BARE_BOX = "barebox"
+    DIRECT_SPACE = "directspace"
     BOX_MID = "boxmid"
     BOX_PEAK = "boxpeak"
     INLINE_BOX = "inlinebox"
@@ -81,6 +82,7 @@ BOX_ARMS = (
     Arm.ANSWER_LINE,
     Arm.PLAIN_ANSWER,
     Arm.BARE_BOX,
+    Arm.DIRECT_SPACE,
 )
 MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY, Arm.QUARTER_BOX)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
@@ -176,10 +178,12 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
     """Set the transition from a screened derivation to the final answer in each mode."""
     question, reply = row["messages"]
     if not row["chat_template_kwargs"]["enable_thinking"]:
-        if arm not in (Arm.ANSWER_LINE, Arm.PLAIN_ANSWER, Arm.BARE_BOX):
+        if arm not in (Arm.ANSWER_LINE, Arm.PLAIN_ANSWER, Arm.BARE_BOX, Arm.DIRECT_SPACE):
             return row
         work, suffix = reply["content"].rsplit("\n" + BOXED, 1)
         answer = BOXED + suffix
+        if arm == Arm.DIRECT_SPACE:
+            return dict(row, messages=[question, dict(reply, content=work + " " + answer)])
         if arm == Arm.BARE_BOX:
             return dict(row, messages=[question, dict(reply, content=answer)])
         if arm == Arm.PLAIN_ANSWER:
@@ -195,7 +199,7 @@ def with_final_cue(row: dict, arm: Arm) -> dict:
         if not answer:
             raise ValueError("Missing screened answer")
         cue = "\n" + rf"\({answer}\)."
-    elif arm in (Arm.BOX_PERIOD, Arm.ANSWER_LINE, Arm.PLAIN_ANSWER, Arm.BARE_BOX):
+    elif arm in (Arm.BOX_PERIOD, Arm.ANSWER_LINE, Arm.PLAIN_ANSWER, Arm.BARE_BOX, Arm.DIRECT_SPACE):
         cue = "\n" + reply["content"] + "."
     elif arm == Arm.INNER_BOX:
         cue = "\n" + reply["content"]

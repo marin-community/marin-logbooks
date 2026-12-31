@@ -1679,3 +1679,35 @@ Use the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-c
 The coordinator and all four training workers succeeded on their first attempt. One execution recorded 17 distinct finite losses from step 0 through 16, starting at 0.788177 and ending at 0.259366. The native checkpoint write completed. The inference export matched the punctuation control on config and index hashes and all 79 shard sizes (268,315,593,568 bytes). The step-16 manifest has SHA-256 `f54fb04e07a794f0ba15d2897e8044ceccc29288305d365f9ea8e1ebd55b18ac`.
 
 Use Reno job `ih172-release28-practice-barebox-e433717881` with interactive priority for both coordinator and inference worker. The preview verified the pinned evaluator, tokenizer, generation settings and all 256 distinct requests. The saved release and punctuation replies matched their receipts. Apply the [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) and comparisons above to the first replies. Keep the 23-task evaluation closed until the accuracy, length and accounting requirements all pass.
+
+### 2026-12-31 Removing direct steps cost 72 GSM8K answers against punctuation
+
+Both jobs ran at interactive priority. The coordinator verified both usage windows and succeeded. The inference worker stopped after serving the panel. All 256 first replies matched the saved requests and claims. No reply was empty, hit the cutoff or left reasoning open.
+
+| Group | Correct, release → punctuation → final box alone | Generated tokens, same order | Malformed replies, same order |
+| --- | ---: | ---: | ---: |
+| Algebra | 128 → 125 → 126 | 95,366 → 34,576 → 38,699 | 0 → 8 → 1 |
+| GSM8K | 116 → 118 → 46 | 26,736 → 12,448 → 3,397 | 0 → 9 → 1 |
+| Total | 244 → 243 → 172 | 122,102 → 47,024 → 42,096 | 0 → 17 → 2 |
+
+Against release, two answers improved and 74 regressed. Generation shortened 2.90× and exceeded the practice ceiling by 1,396 tokens. All algebra replies contained reasoning, one with an extra opening. One direct reply had a stray closing and one contained reasoning despite direct mode. All 256 graded replies contained a box. The two malformed replies prevent a reliable reasoning count. Reject this checkpoint for the full evaluation.
+
+Against punctuation, removing direct steps saved 9,051 GSM8K tokens with 72 losses and no gains. The same nine long algebra questions grew from 13,945 to 14,122 tokens with unchanged grades. The other 119 grew from 20,631 to 24,577 with three gains and two losses. Retain direct work in the next comparison.
+
+### 2026-12-31 A space before the direct answer box
+
+The punctuation control produced eight extra algebra openings, each after a newline and an earlier box. Its nine stray GSM8K closings all immediately preceded a box. Both training modes put a box on a new line after the derivation, but only thinking mode should continue after that box. Test whether using a space at that boundary in direct mode lets the model distinguish the endings while retaining arithmetic work.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=e834c2f0c45828bb86de249bedbc6e037fd31b21a64767eba16041866e99d50e
+uv run --no-sync python -m "$module" prepare "$singlemode" "$directspace" --arm directspace
+echo "$sha  $directspace/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm directspace
+```
+
+Compared all 544 rows in order with the punctuation control. All 272 thinking targets matched. Only the newline immediately before each direct final box changed to a space. The longest example has 943 tokens and supervision covers 53,295 tokens. The dry run, 57 tests, lint and type checks passed.
+
+Verify uploaded bytes under `directspace/$sha/`. Start from release with peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Run `train "$sha" --arm directspace --run` under `ih172-release28-directspace-e834c2f0c458` in Reno with interactive priority throughout. Require successful coordinator and four trainer tasks, 17 finite losses in one execution and a verified step-16 export.
+
+Follow the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Compare paired grades, marker errors and generated tokens against release and punctuation. Track the same nine long algebra questions separately. Count extra openings after newlines and stray closings before boxes. Require complete accounting, all 128 algebra replies with reasoning, no malformed replies, at least 244 correct, at most 40,700 generated tokens and at most 30,704 reasoning tokens before evaluating the full suite.

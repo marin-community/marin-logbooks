@@ -240,6 +240,7 @@ def test_thinking_transition_preserves_the_final_box_and_direct_solution(arm: Ar
     [
         (Arm.ANSWER_LINE, "1/2 * 1/3\n= 1/6\nAnswer: " + r"\boxed{\frac{1}{6}}"),
         (Arm.PLAIN_ANSWER, "1/2 * 1/3\n= 1/6\nAnswer: " + r"\frac{1}{6}"),
+        (Arm.DIRECT_SPACE, "1/2 * 1/3\n= 1/6 " + r"\boxed{\frac{1}{6}}"),
         (Arm.BARE_BOX, r"\boxed{\frac{1}{6}}"),
     ],
 )
