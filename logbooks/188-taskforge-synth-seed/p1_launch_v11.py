@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from p1_decon import read, write
+from p1_difficulty_readmission import run as readmit_difficulty
 from p1_driver import AGENTIC, CHAT, COUNT
 from p1_final_packet import FINAL_RUNTIME
 from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL, packet_judge_pin
@@ -63,9 +64,10 @@ async def launch(
             recovery = output / "together-recovery.json"
         if infra_runtime is not None:
             receipt["runtime_in_use"] = infra_runtime
-            receipt["agentic_authoring"] = "One valid second case that defeats the first-case shortcut"
+            receipt["difficulty_use"] = "measurement"
+            receipt["band_hardening"] = False
             receipt["shellbox_submit"] = "Inactive parent jobs and attempts are classified as cancellation"
-            recovery = output / "together-agentic-recovery.json"
+            recovery = output / "together-measurement-recovery.json"
         write(recovery, {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]})
         print("P1_RECOVERY_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
     else:
@@ -73,6 +75,8 @@ async def launch(
             raise ValueError("Use a fresh output prefix for a fresh P1 run")
         write(original, receipt)
         print("P1_FRESH_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
+    if infra_runtime is not None:
+        await readmit_difficulty(root / "p1", apply=True, legacy=False)
     launcher = Path(__file__).with_name("p1_driver.py")
     jobs = {}
     for phase in PHASES:

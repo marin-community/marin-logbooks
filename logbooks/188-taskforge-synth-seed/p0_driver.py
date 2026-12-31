@@ -18,7 +18,6 @@ from iris.client.client import iris_ctx
 from iris.cluster.client.job_info import get_job_info
 from iris.resources.state import JobState
 from p0_compare_judges import HOSTED, HOSTED_SECRET, HOSTED_TEACHERS, HOSTED_URL
-from p1_difficulty import author_difficulty_brief
 from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from p1_readiness import ProviderReadiness
 from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_instructions
@@ -35,14 +34,6 @@ from taskforge.wiring import endpoint_source
 MODULES = ("numpy", "pandas", "scipy", "sklearn", "matplotlib")
 HERE = Path(__file__).parent
 POOL_METRICS = re.compile(rb"MACHINE_POOL created=(\d+) reused=(\d+) reset_failures=(\d+) peak=(\d+)")
-AGENTIC_VARIANT_BRIEF = (
-    "Keep the same realistic workspace workflow and make it handle two explicitly described input cases. "
-    "Choose a second valid case in which the tempting shortcut that solves the first case produces a different, "
-    "incorrect result. Both cases must exercise the same required deliverable. Supply their inputs, state the "
-    "behavior that distinguishes them, and use the existing VerifyIt workspace verifier to check both outcomes. "
-    "Run a positive control that handles both cases and a negative control that handles the first case only. "
-    "Preserve the measured difficulty band and the normal fallback to a validated baseline."
-)
 
 
 def load(root, path):
@@ -216,8 +207,6 @@ async def drive(
     quality_checks=False,
     preserve_driver_index=False,
     ranks=(),
-    difficulty_feedback=None,
-    target_existing=False,
     max_modify_rounds: int | None = None,
     hosted_teachers: bool = False,
     shared_teacher_routes: tuple[str, str] | None = None,
@@ -273,8 +262,7 @@ async def drive(
             }
         )
         if stage == "p1":
-            target_difficulty = target_existing or all(path.endswith(".proposal.json") for path in proposals)
-            policy["band.use"] = "target" if target_difficulty else "measurement"
+            policy["band.use"] = "measurement"
             if max_modify_rounds is not None:
                 policy["budget.max_modify_rounds"] = max_modify_rounds
             judge_model, judge_url, judge_secret = (
@@ -341,11 +329,6 @@ async def drive(
             policy["quality.verifyit_modes"] = VERIFYIT_MODES[family]
             templates = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
             instructions = verifier_instructions(family)
-            if target_difficulty:
-                observed = difficulty_feedback.get(family) if difficulty_feedback else None
-                instructions += " " + author_difficulty_brief(family, observed)
-                if phase == "agentic":
-                    instructions += " " + AGENTIC_VARIANT_BRIEF
             for prompt in ("author.user", "author.repair", "author.revision"):
                 policy[prompt] = policy.get(prompt, templates.prompt(prompt).template) + "\n" + instructions
         name = f"{family}-{role}-{index:02d}"

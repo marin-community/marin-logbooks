@@ -72,14 +72,16 @@ def inventory(key: StoragePath, output: StoragePath) -> None:
                 else:
                     kinds.extend(sorted({node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}))
             resources[resource.path] = kinds
-        legacy[row["family"]].append({
-            "id": identifier,
-            "wrapper": task.grader.kind,
-            "grader_placement": task.grader.placement.kind if task.grader.placement is not None else "host",
-            "worker_image": task.environment_requirements.docker_image,
-            "verifier_files": resources,
-            "reference_available": bool(canonical_reply(task)),
-        })
+        legacy[row["family"]].append(
+            {
+                "id": identifier,
+                "wrapper": task.grader.kind,
+                "grader_placement": task.grader.placement.kind if task.grader.placement is not None else "host",
+                "worker_image": task.environment_requirements.docker_image,
+                "verifier_files": resources,
+                "reference_available": bool(canonical_reply(task)),
+            }
+        )
     write(output / "v3-grader-inventory.json", {"modes": modes, "legacy": legacy})
     print("P1_V3_VERIFYIT_INVENTORY", json.dumps(modes, sort_keys=True), flush=True)
     for family in sorted(set(legacy) - {*MATH, "physics-verified"}):
@@ -355,7 +357,9 @@ def main() -> None:
         inventory(args.key, args.output)
         return
     allowed = AGENTIC if args.phase == "agentic" else REPLAY_FAMILIES - AGENTIC
-    if (args.commitment_only or args.script_only or args.closed_form_only or args.difficulty_target_only) and args.phase == "chat":
+    if (
+        args.commitment_only or args.script_only or args.closed_form_only or args.difficulty_target_only
+    ) and args.phase == "chat":
         allowed = frozenset(VERIFYIT_MODES) - AGENTIC
         if not args.families:
             parser.error("Select the families in the accepted replay index")
@@ -397,7 +401,6 @@ def main() -> None:
                 chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True,
-                target_existing=args.difficulty_target_only,
             )
         )
 
