@@ -213,6 +213,33 @@ uv run python -m experiments.post_training.office.desk_worlds \
   outputs/office/desk-brief-glm.jsonl outputs/office/desk-fresh-v1.parquet
 ```
 
+### Compare Big Mochi with Snowball
+
+Use the original Big Mochi RL step 200 BF16 policy directory for
+`$STEP_200_POLICY`. The runner checks the model configuration, chat template
+and weight index before allocating GPUs. Run the first command on an Iris
+CPU coordinator with access to the private archive and capacity for four
+batch GB200 workers with four GPUs each.
+
+```bash
+uv run python -m experiments.post_training.office.desk_mochi \
+  --weights "$STEP_200_POLICY" --archive "$PRIVATE_FRESH_DESK" --output "$PRIVATE_MOCHI_REPORT"
+```
+
+Download both raw reports to the trusted host. The CPU replay checks the
+settings, ordered task IDs and task digests, then replays every call and checks
+the observations and grades for both models. Use an unused replay directory.
+The request menu shows where only one model passed. Expand the comparison
+to inspect the calls side by side.
+
+```bash
+uv run python -m experiments.post_training.office.desk_replay \
+  outputs/office/desk-fresh-v1.parquet "$MOCHI_REPORT" outputs/office/mochi \
+  --snowball "$SNOWBALL_REPORT"
+uv run python -m experiments.post_training.festival.browser \
+  --desk outputs/office/desk-fresh-v1.parquet --desk-results outputs/office/mochi-results.json
+```
+
 ## Office workflows
 
 Open the private Office release in the local [workflow browser](festival/browser.py).

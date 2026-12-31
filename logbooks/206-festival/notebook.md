@@ -442,3 +442,31 @@ Run the private evaluation from a batch CPU coordinator in US East with `uv run 
 | BF16 weight index | `833a7e924cb8b43880b0a3d0fd77865a7b4ce2cd88a380dcd00239039e38603a` |
 | Model configuration | `1a05f3dbaddd2c1aa28064dc0d4140d53d80cf5c25a7c8418b0e013c91b1a43e` |
 | Chat template | `6f55d2ce5974bbcc5d1636c564cddddc945465edecc56e3a391486268af4d930` |
+
+### Big Mochi and Snowball on the same 60 desks
+
+2026-12-31 UTC. **Big Mochi RL step 200 passed 21/60 (35%) and Snowball v0.25 passed 6/60 (10%).** The gain was 25 percentage points, with 20 Mochi-only successes and five Snowball-only successes. They shared one success and 34 failures. The [frozen setup](https://github.com/marin-community/marin-logbooks/blob/cf688788af69834ee0925dcc132cbed9dc41e829/logbooks/206-festival/notebook.md#big-mochi-paired-comparison-design) used one attempt per model per desk. The 16 batch GB200s ran a single inference service. All 120 attempts reproduced on CPU, with equal task digests, input lengths on the first turn, tool definitions and evaluation settings.
+
+| Required services | Snowball | Big Mochi | Mochi only | Snowball only |
+| --- | ---: | ---: | ---: | ---: |
+| Zendesk and Stripe | 1/28 | 12/28 | 12 | 1 |
+| Zendesk and Google Calendar | 5/24 | 6/24 | 5 | 4 |
+| All three | 0/8 | 3/8 | 3 | 0 |
+
+**Billing accounts for 14 of the 15 net gains.** Mochi completed 7/22 credit note and 8/14 standalone refund workflows, up from 0/22 and 1/14. The service breakdown shows that scheduling remains difficult. Across tasks requiring each service, correct calendar records fell from 17/32 to 14/32. Correct billing records rose from 6/36 to 18/36, and correct ticket records rose from 14/60 to 30/60.
+
+Mochi had fewer rejected calls (39/361 versus 95/484) and used a ticket number as a customer ID less often (seven desks versus 16). It dispatched no calls on 11 desks compared with three for Snowball. Eight of those 11 stopped normally and three reached the generation limit. The saved reports omit free text, so these stops cannot distinguish a text-only answer from an unparsed call. In total, Mochi hit the generation limit 12 times and the turn limit zero times, compared with 14 and six. It used 341,038 completion tokens versus 364,366.
+
+**Review.** Two fresh GPT-6 Codex reviewers examined all [60 frozen Mochi outcomes](https://github.com/marin-community/marin-logbooks/issues/206#issuecomment-8240133849) in orders seeded with 206 and 207 without seeing model identity or scores. Their preferred readings agreed on every case (κ = 1) and matched every automatic verdict. They flagged the same five as ambiguous. Omitting those desks from both arms gives 20/55 for Mochi and 5/55 for Snowball. Estimated disagreement was 0/60 including leans and 0/55 on definite cases. Approximate 95% intervals were 0–13.5% and 0–14.5% using the preceding stratified method. Shared model and workspace with instructed isolation limit independence. Retain the original grades for this comparison.
+
+- **D-time.** Three outcomes depend on whether a free hour means any contiguous 60 minutes or a slot aligned to the clock hour. Keep the contiguous interpretation unless alignment is requested.
+- **D-price.** Two outcomes depend on list price versus amounts actually invoiced for an item. Keep the invoice amounts after discounts and tax. Specify these conventions explicitly for future panels.
+
+**Uncertainty.** Resampling the 30 operations with replacement while keeping both requests and both models together gave a 95% percentile range of +10 to +40 percentage points for the paired change (100,000 draws, seed 206). The range measures sensitivity to the sampled operations. It does not cover decoding variability, choice of tasks or generalization to unfamiliar APIs. We only compared the two checkpoints and cannot attribute the gain specifically to RL.
+
+[Reproduce the paired replay and browse both attempts](../../experiments/post_training/README.md#compare-big-mochi-with-snowball). Browser checks covered all 60 paired panels, their call counts and the 12 original cases. All 363 selected regression tests passed, with four deselected.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Big Mochi report | `4c2d1d57006ff7d41da9e17decce543f45a1a009862def7d8cb5d9c7e8e4498e` |
+| Paired replay and review archive | `4ecdf32a1a85791ef9a878559474e7a88fd8e692ec28c57b6753c446c32c2a3a` |

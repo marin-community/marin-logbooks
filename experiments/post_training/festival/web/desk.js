@@ -293,15 +293,21 @@ function modelRun(result) {
   if (!result) return;
   panel.open = false;
   const runs = conditions(result);
-  panel.innerHTML = result.control
-    ? `<summary>Snowball v0.25 · ${runs.map(([label, run]) => label + " — " + verdict(run)).join(" · ")}</summary>
+  panel.innerHTML =
+    result.control || result.snowball
+      ? `<summary>${result.snowball ? "" : "Snowball v0.25 · "}${runs.map(([label, run]) => label + " — " + verdict(run)).join(" · ")}</summary>
        <div class="comparison">
          ${runs.map(([label, run]) => `<details open>${attempt(label, run)}</details>`).join("")}
        </div>`
-    : attempt("Snowball v0.25", result);
+      : attempt(safe(result.model || "Snowball v0.25"), result);
 }
 
 function conditions(result) {
+  if (result.snowball)
+    return [
+      ["Snowball v0.25", result.snowball],
+      ["Big Mochi RL step 200", result],
+    ];
   return result.full
     ? [
         ["Schema only", result.control],
@@ -312,6 +318,12 @@ function conditions(result) {
         ["Schema only", result.control],
         ["With API guidance", result],
       ];
+}
+
+function outcome(result) {
+  if (!result.snowball) return verdict(result);
+  if (result.passed === result.snowball.passed) return result.passed ? "Both passed" : "Both failed";
+  return result.passed ? "Mochi only" : "Snowball only";
 }
 
 async function start() {
@@ -346,7 +358,10 @@ async function start() {
     totals.className = "dim";
     totals.id = "fresh-scores";
     const passed = fresh.filter((t) => t.result.passed).length;
-    totals.textContent = `Snowball v0.25 · New businesses · Brief docs · ${passed}/${fresh.length} passed`;
+    const baseline = fresh.filter((t) => t.result.snowball?.passed).length;
+    const model = fresh[0].result.model || "Snowball v0.25";
+    const paired = fresh[0].result.snowball ? `Snowball v0.25 ${baseline}/${fresh.length} · ` : "";
+    totals.textContent = `New businesses · Brief docs · ${paired}${model} ${passed}/${fresh.length} passed`;
     $("model-run").before(totals);
   }
   for (const [label, rows] of [
@@ -359,7 +374,7 @@ async function start() {
     rows.forEach((t, n) =>
       group.append(
         new Option(
-          [n + 1, t.business, t.business && t.result && verdict(t.result), t.apps.replaceAll(",", " / ")]
+          [n + 1, t.business, t.business && t.result && outcome(t.result), t.apps.replaceAll(",", " / ")]
             .filter(Boolean)
             .join(" · "),
           t.id,

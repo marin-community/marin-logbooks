@@ -6,6 +6,7 @@
 import argparse
 import asyncio
 import json
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 from random import Random
@@ -79,7 +80,14 @@ def public_trace(row: dict) -> dict:
     return dict(calls=calls, passed=row["reward"] == 1, turns=len(row["turns"]), stop=row["stop"])
 
 
-async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, digest: str, original_path: Path | None = None):
+async def verify(
+    tasks: dict[str, TaskSpec],
+    report: dict,
+    folder: Path,
+    digest: str,
+    original_path: Path | None = None,
+    snowball: Path | None = None,
+):
     """Freeze the entire population in two independent review orders."""
     original = None
     source_digest = digest
@@ -102,6 +110,18 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, digest:
     )
     if any(report[k] != v for k, v in expected.items()) or list(tasks) != [r["id"] for r in report["rows"]]:
         raise ValueError("Unexpected run inputs")
+    baseline = {}
+    if snowball:
+        if not mochi:
+            raise ValueError("Supply the Snowball comparison only with the Big Mochi report")
+        control = json.loads(snowball.read_text())
+        for key, value in dict(expected, model=MODEL, revision=REVISION).items():
+            if control[key] != value:
+                raise ValueError(f"Different Snowball setting {key}")
+        if list(tasks) != [r["id"] for r in control["rows"]]:
+            raise ValueError("Unmatched Snowball requests")
+        baseline = {r["id"]: r for r in control["rows"]}
+    pairs: Counter[tuple[bool, bool]] = Counter()
     cases = {}
     results = {}
     for task, row in zip(tasks.values(), report["rows"], strict=True):
@@ -121,6 +141,14 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, digest:
             if dict(scored, digest=frozen["digest"], reward=frozen["reward"]) != frozen:
                 raise ValueError(("Changed trajectory", task.id))
         results[task.id] = dict(public_trace(scored), original_passed=row["reward"] == 1)
+        if mochi:
+            results[task.id]["model"] = MOCHI
+        if baseline:
+            other = baseline[task.id]
+            if other["digest"] != row["digest"] or await replay(task, other) != other:
+                raise ValueError(("Snowball comparison failed to reproduce", task.id))
+            results[task.id]["snowball"] = dict(public_trace(other), original_passed=other["reward"] == 1)
+            pairs[other["reward"] == 1, row["reward"] == 1] += 1
         case = await records(task, scored)
         raw = json.dumps(case, sort_keys=True, ensure_ascii=False)
         cases[sha256(raw.encode()).hexdigest()[:16]] = raw
@@ -137,6 +165,17 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, digest:
         Random(seed).shuffle(keys)
         (folder / f"order-{seed}.txt").write_text("\n".join(keys) + "\n")
     print("Verified", len(cases), "attempts. Case list SHA-256", sha256(json.dumps(list(cases)).encode()).hexdigest())
+    if pairs:
+        print(
+            "Both",
+            pairs[True, True],
+            "Snowball only",
+            pairs[True, False],
+            "Mochi only",
+            pairs[False, True],
+            "Neither",
+            pairs[False, False],
+        )
 
 
 if __name__ == "__main__":
@@ -145,10 +184,16 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--original", type=Path, help="Reproduce a frozen run before rescoring on the current release")
+    parser.add_argument("--snowball", type=Path, help="Pair Big Mochi with a frozen Snowball report on identical tasks")
     args = parser.parse_args()
     digest = desk_digest(args.archive)
     asyncio.run(
         verify(
-            desk_catalog(args.archive, digest), json.loads(args.report.read_text()), args.folder, digest, args.original
+            desk_catalog(args.archive, digest),
+            json.loads(args.report.read_text()),
+            args.folder,
+            digest,
+            args.original,
+            args.snowball,
         )
     )
