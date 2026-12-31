@@ -148,3 +148,18 @@ The pass coordinator succeeded after the worker admission retry. Startup logs co
 Pass had eight nested openings in seven algebra replies plus 15 direct orphans. No empty, unclosed or truncated replies occurred. Its official reasoning total is unknown, with diagnostic range 27,524–37,430. Guard produced all 128 valid thinking spans and 128 direct replies, no boundary or completion failures and 38,868 reasoning tokens. That exceeds even the pass upper bound by 1,438. Three answers improved and three regressed.
 
 On the 22 affected questions both arms got the same 20 correct. Guard generated 912 fewer tokens there and 6,453 more on the other 234. Exactly 128 pairs had identical IDs. For 11 of the 22 failures (four algebra and seven direct), IDs matched until the illegal token and first diverged there. Those 11 saved 330 tokens. These are descriptive subsets selected by the control. Equal seeds do not isolate the effect at every position. The observed total change was +5,541. Keep the guard as a diagnostic. It fails the panel accuracy and cost gates.
+
+## 2026-12-31 — Default-scheduling V2 guard exceeds both token budgets
+
+Asyncguard succeeded with no failed or preempted coordinator attempts. Logs confirmed the V2 worker, no synchronous override and all 16 request groups. The [paired audit](https://github.com/marin-community/marin-logbooks/commit/d3f96d96149bc5b769e9767c9ace9adcb316bdd7) verified all 515 objects and both counter windows. Pass only the asyncguard directory after the tokenizer to compare with the archived standard boxperiod replies.
+
+| Group | Standard correct | Guard correct | Standard generated | Guard generated |
+|---|---:|---:|---:|---:|
+| Fixed long nine | 9 | 9 | 13,945 | 16,830 |
+| Other 119 algebra | 116 | 118 | 20,631 | 25,640 |
+| Direct GSM8K | 118 | 118 | 12,448 | 13,907 |
+| All | 243 | 245 | 47,024 | 56,377 |
+
+Four answers improved and two regressed. All 17 originally malformed replies retained their grades (16 correct) and together saved 319 tokens. Twelve first diverged exactly at the illegal ID and saved 100 tokens. Only 118 of 256 replies were identical. The 239 other replies added 9,672 tokens. Masking changes execution and batching, and the control is historical. The net gain of two answers is too small to establish an accuracy benefit.
+
+All 128 algebra replies had one leading nonempty reasoning pair and all 128 direct replies were marker-free. No malformed, unclosed, truncated or empty replies occurred. The 41,289 reasoning tokens exceed the target by 10,585 and even exceed the original conservative upper bound by 6,780. Generation exceeds the target by 15,677. This is a serving result. Do not nominate the checkpoint.
