@@ -2768,3 +2768,57 @@ variant kept together.
 uv run --no-sync python -m experiments.post_training.instructions233.placement \
   "$MODEL" "$ENDPOINT" "$OUTPUT_FILE" --mode collect
 ```
+
+### 2026-12-31 18:15 UTC — Test the same scope guidance during learning and deployment
+
+After 25 updates, Prompted had 39/96 exact files at conflicting destinations
+and 40/96 at matching ones. None of those exact writes ended normally.
+Finished had 29 and 36 exact files, with 17 and 22 normal finishes.
+Neither completed a pair in either setting. In Finished a single training
+rollout exceeded the shell output limit. At update 21 only 511 of 512
+samples had a verifier score. The gradients remained finite. This run
+fails the complete reward accounting check. Report its development
+measurements separately from runs that pass the check.
+
+The Revision placement diagnostic finished first. Joint success on the
+gauge problems was 11/128 without guidance and 62/128 with it. On
+directories the counts were 15/128 and 114/128. Averaged across the
+other conditions, the change from the fixed scope reminder was +58.59
+points [51.95, 65.23]. Moving the proposal last gave +6.25 points
+[0.78, 11.72]. Splitting the user turn gave +0.78 points [−5.86, 7.03].
+These are repeated variants of 64 problems. The release comparison is pending.
+
+Use [the same fixed reminder](https://github.com/marin-community/marin-logbooks/commit/8067cec150daf0e1927dae75d2e7d5dde566f91c)
+on all 448 evaluation prompts in two new runs. Keep all original turns.
+Use the Finished training inputs and reward in Cued. In Guided append
+the reminder at training time too. Check for improvement in normally
+finished pairs separately with matching and conflicting destinations.
+Compare exact files, both sides of the quotations, the three text tasks
+and generated tokens at steps 0, 25, 50 and 75. Compare both arms to
+their own release measurements. The comparison with Finished is
+descriptive, since separate training runs can diverge.
+
+All 4,096 Guided training inputs and 448 probes are distinct after
+tokenization, including across splits. Each contains the same final
+guidance exactly once. Training lengths were 243–773 tokens and probes
+288–411 before tool definitions. Both arms have identical probes. A
+shell replay read the original delivery and earned credit for the
+correct revision. All 60 focused tests passed.
+
+Run at interactive priority with 40 H100s per arm. Only Guided at
+step 75 will export weights, regardless of intermediate scores. A full
+restart checkpoint and export together require about 940 GB at peak.
+Allow room by retiring the restart state of the completed two-update
+Rehearsal pilot after verifying its separate export. Retain all exported
+weights, code and evaluation records.
+
+```bash
+mod=experiments.post_training.instructions233
+issue=https://github.com/marin-community/marin-logbooks/issues/233
+for pair in cued/29 guided/30; do
+  uv run --no-sync python -m "$mod.reinforce" --mix "${pair%/*}" --version "2026.12.31.${pair#*/}" \
+    --tracking-gh-issue "$issue" --description 'Measure whether scope guidance during learning improves held-out revisions and file delivery' --run
+done
+uv run --no-sync python -m "$mod.probe_report" "$GUIDED_EXPORTS" "$GUIDED_ATTEMPT" \
+  --updates 75 --curve-period 25 --with-actions --paths --exported-curve
+```
