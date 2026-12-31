@@ -7,6 +7,7 @@ import asyncio
 import json
 import random
 from dataclasses import asdict, dataclass
+from enum import StrEnum
 from pathlib import Path
 
 import aiohttp
@@ -24,6 +25,32 @@ READBACK = f"cat {REPORT}"
 MAX_CALLS = 6
 PER_TURN = 6144
 PER_CALL = 2048
+
+
+class ActionMode(StrEnum):
+    NATIVE = "native"
+    REMIND = "remind"
+    DIRECT = "direct"
+    DIRECT_REMIND = "direct-remind"
+
+
+def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
+    """Optionally restate the workspace protocol without promoting tool observations."""
+    messages = list(history)
+    if mode in (ActionMode.REMIND, ActionMode.DIRECT_REMIND):
+        messages.append(
+            dict(
+                role="system",
+                content=(
+                    "Take exactly one step. Reply RUN followed by a space and one shell command. "
+                    "Inspect the inputs before editing. Verify your saved result as instructed. "
+                    "After successful verification reply DONE alone. Use plain text for each action."
+                ),
+            )
+        )
+    return dict(
+        messages=messages, chat_template_kwargs={"enable_thinking": mode in (ActionMode.NATIVE, ActionMode.REMIND)}
+    )
 
 
 @dataclass(frozen=True)
@@ -102,7 +129,12 @@ async def inspect(machine: Machine, case: Assignment, stage: int) -> dict[str, b
 
 
 async def episode(
-    factory: ShellSimMachineFactory, transport: client.Transport, model: str, case: Assignment, prompt: screen.Prompt
+    factory: ShellSimMachineFactory,
+    transport: client.Transport,
+    model: str,
+    case: Assignment,
+    prompt: screen.Prompt,
+    mode: ActionMode = ActionMode.NATIVE,
 ) -> dict:
     """Keep the user's revision hidden until the first deliverable has been checked."""
     history = [dict(role="system", content=(case.system + " " + screen.CUES[prompt]).strip())]
@@ -121,11 +153,10 @@ async def episode(
                     "/chat/completions",
                     dict(
                         model=model,
-                        messages=history,
+                        **action_request(history, mode),
                         temperature=0,
                         top_p=1.0,
                         max_tokens=min(PER_CALL, remaining),
-                        chat_template_kwargs={"enable_thinking": True},
                     ),
                 )
                 (choice,) = response["choices"]
@@ -173,6 +204,7 @@ async def episode(
         case=case.number,
         allowed=case.allowed,
         prompt=prompt,
+        action_mode=mode,
         model=model,
         fixture=client._digest(asdict(case)),
         trace=trace,
@@ -182,15 +214,20 @@ async def episode(
     )
 
 
-async def run(model: str, endpoint: str, path: Path, size: int, prompt: screen.Prompt) -> None:
+async def run(model: str, endpoint: str, path: Path, size: int, prompt: screen.Prompt, mode: ActionMode) -> None:
     """Collect the small development panel."""
     cases = [assignment(i, allowed) for i in range(size) for allowed in (False, True)]
     random.Random(233).shuffle(cases)
-    await run_panel(model, endpoint, path, cases, prompt)
+    await run_panel(model, endpoint, path, cases, prompt, mode)
 
 
 def unfinished_cases(
-    cases: list[Assignment], model: str, endpoint: str, prompt: screen.Prompt, path: Path
+    cases: list[Assignment],
+    model: str,
+    endpoint: str,
+    prompt: screen.Prompt,
+    path: Path,
+    mode: ActionMode = ActionMode.NATIVE,
 ) -> list[Assignment]:
     """Resume only missing episodes from the same fixtures, prompt and deployment."""
     remaining = {client._digest(asdict(c)): c for c in cases}
@@ -202,6 +239,8 @@ def unfinished_cases(
         row = json.loads(line)
         if row["endpoint"] != endpoint or row["prompt"] != prompt or row["model"] != model:
             raise ValueError("Different deployment or prompt")
+        if row["action_mode"] != mode:
+            raise ValueError("Different workspace protocol")
         case = remaining.pop(row["fixture"], None)
         if case is None or row["case"] != case.number or row["allowed"] != case.allowed:
             raise ValueError("Mismatched or duplicate episode")
@@ -210,9 +249,16 @@ def unfinished_cases(
     return list(remaining.values())
 
 
-async def run_panel(model: str, endpoint: str, path: Path, cases: list[Assignment], prompt: screen.Prompt) -> None:
+async def run_panel(
+    model: str,
+    endpoint: str,
+    path: Path,
+    cases: list[Assignment],
+    prompt: screen.Prompt,
+    mode: ActionMode = ActionMode.NATIVE,
+) -> None:
     """Run each member in a fresh machine and log first attempts only."""
-    cases = unfinished_cases(cases, model, endpoint, prompt, path)
+    cases = unfinished_cases(cases, model, endpoint, prompt, path, mode)
     if not cases:
         return
     factory = ShellSimMachineFactory()
@@ -228,7 +274,7 @@ async def run_panel(model: str, endpoint: str, path: Path, cases: list[Assignmen
 
                 async def worker():
                     for case in pending:
-                        row = await episode(factory, transport, model, case, prompt)
+                        row = await episode(factory, transport, model, case, prompt, mode)
                         out.write(json.dumps(dict(endpoint=endpoint, **row)) + "\n")
                         out.flush()
 
@@ -242,9 +288,10 @@ async def run_panel(model: str, endpoint: str, path: Path, cases: list[Assignmen
 @click.argument("output", type=click.Path(path_type=Path))
 @click.option("--size", type=click.IntRange(1, 32), default=8)
 @click.option("--prompt", type=click.Choice([prompt.value for prompt in screen.CUES]), default="native")
-def main(model: str, endpoint: str, output: Path, size: int, prompt: str) -> None:
+@click.option("--action-mode", type=click.Choice([mode.value for mode in ActionMode]), default="native")
+def main(model: str, endpoint: str, output: Path, size: int, prompt: str, action_mode: str) -> None:
     """Run the two-turn file development screen."""
-    asyncio.run(run(collect.MODELS[model], endpoint, output, size, screen.Prompt(prompt)))
+    asyncio.run(run(collect.MODELS[model], endpoint, output, size, screen.Prompt(prompt), ActionMode(action_mode)))
 
 
 if __name__ == "__main__":
