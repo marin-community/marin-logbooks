@@ -9,7 +9,14 @@ from math import isfinite
 from string import ascii_uppercase
 
 from taskcompendium.grading import SubmissionFailure, TextSubmission, answer_submission
-from taskcompendium.models import ConversationTrace, GradingAttempt, TaskSpec, TextMessage, VerifyitGrader, verifyit_spec
+from taskcompendium.models import (
+    ConversationTrace,
+    GradingAttempt,
+    TaskSpec,
+    TextMessage,
+    VerifyitGrader,
+    verifyit_spec,
+)
 from taskcompendium.runtime.resources import resource_bytes
 from taskcompendium.submission import conversation_messages
 from verifyit.grade import InvalidTask
@@ -38,6 +45,18 @@ def closed_form_spec(task: TaskSpec):
     ):
         return spec
     return None
+
+
+def needs_reference_replay(spec, family: str, pass_rate: float) -> bool:
+    """Require another derivation when the counterpart disputes named Physics fields."""
+    if spec is None:
+        return False
+    named_physics = (
+        family == "physics-verified"
+        and isinstance(spec, JudgeSpec)
+        and any(field.expected for field in spec.answer_fields)
+    )
+    return pass_rate == 0 or (named_physics and pass_rate < 1)
 
 
 def submitted_reply(task: TaskSpec, reply: str) -> str:

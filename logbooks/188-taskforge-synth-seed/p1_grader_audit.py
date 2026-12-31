@@ -29,6 +29,7 @@ from p1_reference_verification import (
     COMPARISON_CONTRACT,
     closed_form_spec,
     comparable_answer,
+    needs_reference_replay,
     reference_format_hint,
     reference_verdict,
     reported_answer,
@@ -128,14 +129,12 @@ async def measure_workspace(entry, piece, config, resources, path):
             result = await graded(
                 context, GradeCandidate(spec, Candidate(""), fresh_verifier=True, workspace_control=control)
             )
-            records.append(
-                {
-                    "probe": control.value,
-                    "status": result.status.value,
-                    "reward": result.reward,
-                    "verifier_fresh": result.diagnostics.get("verifier_fresh") is True,
-                }
-            )
+            records.append({
+                "probe": control.value,
+                "status": result.status.value,
+                "reward": result.reward,
+                "verifier_fresh": result.diagnostics.get("verifier_fresh") is True,
+            })
     await context.drain()
     write(
         path,
@@ -152,15 +151,13 @@ async def measure_judge(entry, piece, probes, connection, path):
             result = await packet_judge_grade(piece.submission.task, probe.reply, connection)
         if result.status is not Outcome.GRADED or result.reward is None or not isfinite(result.reward):
             raise ValueError(f"Judge did not score {entry['family']} {probe.name}: {result.status}")
-        records.append(
-            {
-                "probe": probe.name,
-                "expected": probe.expectation.value,
-                "status": result.status.value,
-                "reward": result.reward,
-                "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
-            }
-        )
+        records.append({
+            "probe": probe.name,
+            "expected": probe.expectation.value,
+            "status": result.status.value,
+            "reward": result.reward,
+            "reply_sha256": sha256(probe.reply.encode()).hexdigest(),
+        })
     write(
         path,
         {
@@ -187,14 +184,12 @@ async def blind_solve(role, policy, task, count, *, hosted=False, format_hint=""
     if format_hint:
         messages.append({"role": "user", "content": format_hint})
     async with GlmClient(endpoint, provider, limit_output=False, effort=effort) as client:
-        replies = await asyncio.gather(
-            *(
-                client.complete(
-                    messages, LLMPolicy(max_tokens=8192, max_continuations=0, temperature=0.3, top_p=1.0), {"tools": []}
-                )
-                for _ in range(count)
+        replies = await asyncio.gather(*(
+            client.complete(
+                messages, LLMPolicy(max_tokens=8192, max_continuations=0, temperature=0.3, top_p=1.0), {"tools": []}
             )
-        )
+            for _ in range(count)
+        ))
     return model, [reply.content for reply in replies]
 
 
@@ -310,8 +305,7 @@ def seal(entries, receipts: StoragePath, destination: StoragePath, *, workspace:
     kind = "workspace" if workspace else "judge"
     files = {
         destination: retained,
-        destination.parent
-        / f"{kind}-control-screen.json": {
+        destination.parent / f"{kind}-control-screen.json": {
             "submitted": len(entries),
             "retained": dict(Counter(entry["family"] for entry in retained)),
             "withheld": withheld,
@@ -337,7 +331,10 @@ async def audit(args, entries):
             if (
                 probes is None
                 or piece.difficulty is None
-                or (not args.force_reference_audit and piece.difficulty.counterpart_pass_rate != 0)
+                or (
+                    not args.force_reference_audit
+                    and not needs_reference_replay(probes, entry["family"], piece.difficulty.counterpart_pass_rate)
+                )
             ):
                 continue
         elif args.workspace:
@@ -353,7 +350,8 @@ async def audit(args, entries):
         packet_judge_connection()
         if not args.workspace
         and (
-            not args.reference or any(isinstance(check, JudgeSpec) for rows in selected.values() for _, _, check in rows)
+            not args.reference
+            or any(isinstance(check, JudgeSpec) for rows in selected.values() for _, _, check in rows)
         )
         else None
     )
@@ -383,15 +381,13 @@ async def audit(args, entries):
                     - {GRADER_BASE_IMAGE, None}
                 ),
             )
-        policy = defaults.overlaid(
-            {
-                **overlay,
-                "judge.model": "",
-                "judge.relay_job": "",
-                "adversary.roster": [],
-                "sandbox.task_images": images,
-            }
-        )
+        policy = defaults.overlaid({
+            **overlay,
+            "judge.model": "",
+            "judge.relay_job": "",
+            "adversary.roster": [],
+            "sandbox.task_images": images,
+        })
         route, model, _ = ROUTES[role]
         endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
         async with runtime(policy, "S", endpoint, "") as (config, resources):
@@ -430,7 +426,9 @@ def main():
     parser.add_argument("--output", type=StoragePath, required=True)
     parser.add_argument("--overlays", type=Path, default=OVERLAYS)
     parser.add_argument("--workspace", action="store_true", help="Run fresh workspace oracle and no-op controls")
-    parser.add_argument("--reference", action="store_true", help="Verify zero-pass closed-form references independently")
+    parser.add_argument(
+        "--reference", action="store_true", help="Verify zero-pass closed-form references independently"
+    )
     parser.add_argument(
         "--hosted-teachers", action="store_true", help="Use the approved hosted DeepSeek and Mistral pair"
     )

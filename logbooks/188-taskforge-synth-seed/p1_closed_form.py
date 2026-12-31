@@ -77,7 +77,7 @@ def packet_answer_reward(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec,
 
 
 def packet_closed_form_controls(
-    task: TaskSpec, summary: dict, reference: str, *, round_four: bool = False
+    task: TaskSpec, summary: dict, reference: str, *, round_four: bool = False, round_six: bool = False
 ) -> list[dict] | None:
     """Measure the canonical and adversarial replies using only the packet's published verifier settings."""
     spec = spec_from_table({"mode": summary["checker"], **summary["settings"]})
@@ -114,12 +114,10 @@ def packet_closed_form_controls(
     else:
         samples.append(("prompt_format_reply", answer, 1.0))
     for first, second, order in ((correct_box, wrong_box, "right_first"), (wrong_box, correct_box, "wrong_first")):
-        samples.extend(
-            (
-                (f"boxed_pair_{order}", f"{first} {second}", 0.0),
-                (f"separate_boxes_{order}", f"{first}\n{second}", 0.0),
-            )
-        )
+        samples.extend((
+            (f"boxed_pair_{order}", f"{first} {second}", 0.0),
+            (f"separate_boxes_{order}", f"{first}\n{second}", 0.0),
+        ))
     for first, second, order in ((answer, wrong, "right_first"), (wrong, answer, "wrong_first")):
         samples.append((f"answer_lines_{order}", f"Answer: {first}\nAnswer: {second}", 0.0))
         if isinstance(spec, NumericSpec):
@@ -127,23 +125,33 @@ def packet_closed_form_controls(
     samples.extend((("empty_reply", "", 0.0), ("blind_template", "No answer available.", 0.0)))
     if isinstance(spec, MathSpec):
         if round_four and spec.profile is not MathProfile.RAW:
-            samples.extend(
-                (
-                    ("display_math", f"Therefore\n\\[\n{answer}\n\\]", 1.0),
-                    ("dollar_display_after_prose", f"So the result is\n$${answer}$$", 1.0),
-                    ("standalone_dollar_display", f"$${answer}$$", 1.0),
-                    ("multiline_dollar_display", f"Thus\n$$\n{answer}\n$$", 1.0),
-                    ("conflicting_dollar_displays", f"$${wrong}$$\n$${answer}$$", 0.0),
-                    ("inline_math", f"${answer}$", 1.0),
-                    ("inline_math_sentence", f"The answer is ${answer}$.", 1.0),
-                    ("conflicting_display_math", f"\\[{wrong}\\]\n\\[{answer}\\]", 0.0),
-                )
-            )
+            samples.extend((
+                ("display_math", f"Therefore\n\\[\n{answer}\n\\]", 1.0),
+                ("dollar_display_after_prose", f"So the result is\n$${answer}$$", 1.0),
+                ("standalone_dollar_display", f"$${answer}$$", 1.0),
+                ("multiline_dollar_display", f"Thus\n$$\n{answer}\n$$", 1.0),
+                ("conflicting_dollar_displays", f"$${wrong}$$\n$${answer}$$", 0.0),
+                ("inline_math", f"${answer}$", 1.0),
+                ("inline_math_sentence", f"The answer is ${answer}$.", 1.0),
+                ("conflicting_display_math", f"\\[{wrong}\\]\n\\[{answer}\\]", 0.0),
+            ))
             if spec.math_type is MathType.SCALAR and "=" not in answer:
                 samples.append(("boxed_equation", rf"\boxed{{x = {answer}}}", 1.0))
         for name, reply in (("bare_boxed_value", correct_box), ("bare_final_value", f"Final answer: {answer}")):
             if grade_candidate(spec, reply, {}).reward != 1.0:
                 raise ValueError(f"Unit-free MathSpec control {name} did not earn full credit")
+    if round_six and isinstance(spec, MathSpec):
+        samples.append(("restated_display", f"So the result is\n$${answer}$$\n\nHence\n$${answer}$$", 1.0))
+        samples.append(("competing_restated_display", f"So the result is\n$${wrong}$$\nHence\n$${answer}$$", 0.0))
+        if re.fullmatch(r"[+-]?\d+", answer):
+            samples.append(("equivalent_display", f"$${answer}$$\nHence\n$${answer}.0$$", 1.0))
+        if r"^\circ" in answer:
+            samples.append(("unicode_degrees", answer.replace(r"^\circ", "°"), 1.0))
+        if answer.replace(" ", "") == "(4^m-1)^2":
+            samples.extend((
+                ("expanded_power_of_sixteen", r"16^m-2\cdot 4^m+1", 1.0),
+                ("expanded_power_of_four", r"4^{2m}-2\cdot 4^m+1", 1.0),
+            ))
     results = []
     with TemporaryDirectory(prefix="taskforge-packet-closed-form-") as directory:
         root = Path(directory).resolve()
@@ -153,12 +161,10 @@ def packet_closed_form_controls(
             reward = packet_answer_reward(task, spec, reply, root)
             if reward != expected:
                 raise ValueError(f"Reconstructed closed-form control {name} earned {reward}, expected {expected}")
-            results.append(
-                {
-                    "probe": name,
-                    "reward": reward,
-                    "reply_sha256": sha256(reply.encode()).hexdigest(),
-                    "answer_format": answer_format.kind,
-                }
-            )
+            results.append({
+                "probe": name,
+                "reward": reward,
+                "reply_sha256": sha256(reply.encode()).hexdigest(),
+                "answer_format": answer_format.kind,
+            })
     return results

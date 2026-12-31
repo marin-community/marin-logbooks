@@ -41,6 +41,8 @@ from p1_quality import (
 from p1_reference_verification import checked_reference_receipt, closed_form_spec
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
+from p1_longbench_contract import longbench_control
+from p1_round_six import effective_task, frozen_rows, round_six_probes, verifier_digest
 from p1_round_five import recompute_structure_reference, simpleqa_carry_reason
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
 from pdbthink_briefs import MIN_WHOLE_CHAIN_POSITIONS, STRUCTURE_REVISION, structure_models
@@ -132,6 +134,7 @@ def bound_controls(
     closed_form_probes: list[dict] | None = None,
     workspace_probes: list[dict] | None = None,
     judge_connection: dict[str, str] | None = None,
+    effective_verifier: str | None = None,
 ) -> dict:
     payload = [final_digest, controls]
     result = {"submission_sha256": final_digest, "digest_verified": True, "controls": controls}
@@ -147,6 +150,9 @@ def bound_controls(
     if judge_connection is not None:
         payload.append(judge_connection)
         result["judge_connection"] = judge_connection
+    if effective_verifier is not None:
+        payload.append(effective_verifier)
+        result["effective_verifier_sha256"] = effective_verifier
     return {"sha256": sha256(encoded(payload)).hexdigest(), **result}
 
 
@@ -201,6 +207,7 @@ def verify_presentation(
             receipt.get("closed_form_probes"),
             receipt.get("workspace_probes"),
             connection,
+            receipt.get("effective_verifier_sha256"),
         )
         if receipt != expected or control_digests.setdefault(receipt["sha256"], digest) != digest:
             raise ValueError("A control receipt is not bound to its task version")
@@ -233,7 +240,12 @@ def normalize_simpleqa_references(row: dict, spec: JudgeSpec) -> tuple[str, ...]
     if not aliases:
         raise ValueError("SimpleQA requires decoded factual aliases")
     row["grader_summary"]["judge_spec"]["reference_answers"] = [scrub(alias) for alias in aliases]
-    if row["reference_answer"] == list(spec.references):
+    reference = row["reference_answer"]
+    if (
+        isinstance(reference, list)
+        and all(isinstance(value, str) for value in reference)
+        and short_answer_aliases(tuple(reference)) == aliases
+    ):
         row["reference_answer"] = [scrub(alias) for alias in aliases]
     return aliases
 
@@ -498,8 +510,7 @@ def checked_checklist_alignment(
         or quality is None
         or quality.profile is not profile
         or not any(
-            check.check is QualityCheck.SEMANTIC_CUES and check.status is QualityStatus.PASS
-            for check in quality.checks
+            check.check is QualityCheck.SEMANTIC_CUES and check.status is QualityStatus.PASS for check in quality.checks
         )
     ):
         raise ValueError("Checklist is missing its passing prompt-alignment review")
@@ -512,9 +523,7 @@ def checked_round_four_evidence(piece: Workpiece, family: str) -> dict:
     assert submission is not None
     task = submission.task
     profile = quality_profile(family)
-    curated = (
-        profile in FAMILY_FIT_PROFILES or profile in CHECKLIST_PROFILES or profile is QualityProfile.LIVECODEBENCH
-    )
+    curated = profile in FAMILY_FIT_PROFILES or profile in CHECKLIST_PROFILES or profile is QualityProfile.LIVECODEBENCH
     if not curated or profile is QualityProfile.RESEARCH_CHECKLIST:
         return {}
     evidence = piece.evidence_for(submission)
@@ -545,7 +554,7 @@ def checked_round_four_evidence(piece: Workpiece, family: str) -> dict:
     return record
 
 
-def checked_template_coverage(rows: list[dict]) -> dict:
+def checked_template_coverage(rows: list[dict], *, allow_reviewed_workspace_slice: bool = False) -> dict:
     """Measure capability and template shares on the actual packet survivors."""
     result = {}
     for family, limit in ROUND_TWO_TEMPLATE_SHARES.items():
@@ -555,12 +564,14 @@ def checked_template_coverage(rows: list[dict]) -> dict:
         categories = Counter(member["category"] for member in members)
         clusters = Counter(member["cluster"] for member in members)
         largest = max(clusters.values()) / len(members)
-        if len(categories) < 2 or max(clusters.values()) > max(1, int(limit * len(members))):
+        narrow_workspace = allow_reviewed_workspace_slice and family in WORKSPACE_FAMILIES and len(members) == 1
+        if (len(categories) < 2 and not narrow_workspace) or max(clusters.values()) > max(1, int(limit * len(members))):
             raise ValueError(f"{family} capability or template coverage is insufficient: {categories}, {largest:.3f}")
         result[family] = {
             "categories": categories,
             "largest_template_share": largest,
             "maximum_template_share": limit,
+            **({"reviewed_singleton": True} if narrow_workspace else {}),
         }
     return result
 
@@ -640,6 +651,10 @@ def review_withdrawals(args) -> tuple[set[str], set[str]]:
         withheld_proposals.update(prior_proposals)
     if args.version >= 8:
         prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_five_dispositions, 7)
+        withheld_digests.update(prior_digests)
+        withheld_proposals.update(prior_proposals)
+    if args.version >= 9:
+        prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_six_dispositions, 8)
         withheld_digests.update(prior_digests)
         withheld_proposals.update(prior_proposals)
     return withheld_digests, withheld_proposals
@@ -722,6 +737,12 @@ def render(args, difficulty_replay: StoragePath | None = None):
     qualified_workpieces = set()
     full_evidence = args.version >= 4
     file_limit = None if full_evidence else FILE_LIMIT
+    if args.version >= 9:
+        v8, v8_index = frozen_rows(args.p1)
+        v8_rows = {row["blinded_id"]: row for row in v8}
+        round_six = read(args.round_six_dispositions)
+    else:
+        v8_rows, v8_index, round_six = {}, {}, {}
     selected, expected_families = review_selections(args, difficulty_replay)
     for prefix, entries, cohort, count in selected:
         if len(entries) != count:
@@ -748,9 +769,11 @@ def render(args, difficulty_replay: StoragePath | None = None):
             qualified_workpieces.add(path)
             piece = WORKPIECE.validate_json(StoragePath(path).read_bytes())
             controls, reference = checked_controls(piece, entry)
+            original = piece.submission.task
+            task = effective_task(original, family) if args.version >= 9 else original
             if args.version >= 4 and (
                 findings := grader_contract_findings(
-                    piece.submission.task,
+                    task,
                     quality_profile(family),
                     enforce_scripts=True,
                     verifyit_modes=VERIFYIT_MODES[family],
@@ -767,10 +790,15 @@ def render(args, difficulty_replay: StoragePath | None = None):
             if args.version >= 5 and family in WORKSPACE_FAMILIES:
                 row["worker_image"] = piece.submission.task.environment_requirements.docker_image or "unrecorded"
             if args.version >= 4:
-                grader = piece.submission.task.grader
+                grader = task.grader
                 if not isinstance(grader, VerifyitGrader) or grader.mode not in MODE_DESCRIPTORS:
                     raise ValueError("The packet requires a registered VerifyIt grader")
                 reproducible_verifier(row["grader_summary"], grader)
+                if task != original:
+                    spec = verifyit_spec(grader)
+                    row["grader_summary"]["judge_spec"].update(
+                        instructions=spec.system_prompt, reference_answers=list(spec.references)
+                    )
                 if grader.mode == Mode.SCRIPT:
                     row["grader_summary"]["script_justification"] = json.loads(
                         piece.submission.task.labels[SCRIPT_JUSTIFICATION]
@@ -798,9 +826,30 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     cut |= file_cut
             judge_probes = None
             judge_connection = None
-            task: TaskSpec = piece.submission.task
             if args.version >= 7:
                 row.update(checked_round_four_evidence(piece, family))
+            if args.version >= 9:
+                if fit := round_six["family_fit"].get(blinded_id):
+                    if fit["status"] != "pass" or fit["submission_sha256"] != entry["final_digest"]:
+                        raise ValueError("Hardened revision lacks passing family-fit evidence")
+                    row["family_fit"] = fit
+                if family == "longbench-v2":
+                    control = longbench_control(task)
+                    if control["reward"] != 0 or control != round_six["no_document"][blinded_id]:
+                        raise ValueError("LongBench key can be guessed without the document")
+                    row["no_document_control"] = control
+                physics = round_six["physics_rederivation"].get(blinded_id)
+                if (
+                    family == "physics-verified"
+                    and piece.difficulty is not None
+                    and piece.difficulty.counterpart_pass_rate < 1
+                    and physics is None
+                ):
+                    raise ValueError("Disputed Physics references require an independent derivation")
+                if physics:
+                    if physics["reference"] != "supported" or physics["submission_sha256"] != entry["final_digest"]:
+                        raise ValueError("Disagreement on a Physics reference lacks independent support")
+                    row["physics_reference_verification"] = physics
             if args.version >= 6 and family == "mrcr":
                 evidence = piece.evidence_for(piece.submission)
                 if evidence is None or evidence.quality is None:
@@ -831,7 +880,12 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     digest = entry["final_digest"]
                     reference_receipt = read(args.reference_receipts / entry["author_role"] / f"{digest}.json")
                     if isinstance(verifyit_spec(task.grader), JudgeSpec) and (
-                        reference_receipt.get("judge_connection") != packet_judge_pin()
+                        reference_receipt.get("judge_connection")
+                        != (
+                            v8_rows[blinded_id]["control_receipt"]["judge_connection"]
+                            if args.version >= 9
+                            else packet_judge_pin()
+                        )
                     ):
                         raise ValueError("A zero-pass judge reference lacks the packet's verifier pin")
                     verification = checked_reference_receipt(
@@ -898,10 +952,23 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 if args.judge_receipts is None:
                     raise ValueError("The packet requires measured JudgeSpec receipts")
                 digest = entry["final_digest"]
-                expected_probes = judge_review_probes(task, reference.reply, quality_profile(family))
                 role = entry["author_role"]
+                measured = read(args.judge_receipts / role / f"{digest}.json")
+                if args.version >= 9:
+                    if measured["effective_verifier_sha256"] != verifier_digest(task):
+                        raise ValueError("Round 6 judge controls do not bind the emitted runtime grader")
+                    other = ""
+                    if peer := measured["peer_blinded_id"]:
+                        peer_entry = v8_index[peer]
+                        peer_piece = WORKPIECE.validate_json(StoragePath(peer_entry["workpiece"]).read_bytes())
+                        _, peer_reference = checked_controls(peer_piece, peer_entry)
+                        other = canonical_reply(peer_piece.submission.task) or peer_reference.reply
+                    independent = v8_rows[blinded_id].get("reference_verification", {}).get("independent_answer", "")
+                    expected_probes = round_six_probes(task, family, reference.reply, other, independent)
+                else:
+                    expected_probes = judge_review_probes(task, reference.reply, quality_profile(family))
                 judge_probes = checked_judge_probes(
-                    read(args.judge_receipts / role / f"{digest}.json"),
+                    measured,
                     digest,
                     role,
                     expected_probes,
@@ -911,7 +978,11 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     judge_connection = packet_judge_pin()
             closed_form_probes = (
                 packet_closed_form_controls(
-                    task, row["grader_summary"], canonical_reply(task) or reference.reply, round_four=args.version >= 7
+                    task,
+                    row["grader_summary"],
+                    canonical_reply(task) or reference.reply,
+                    round_four=args.version >= 7,
+                    round_six=args.version >= 9,
                 )
                 if args.version >= 5 and task.grader.mode in {Mode.MATH, Mode.NUMERIC, Mode.MCQ}
                 else None
@@ -925,7 +996,13 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     read(args.workspace_receipts / role / f"{digest}.json"), digest, role
                 )
             row["control_receipt"] = bound_controls(
-                entry["final_digest"], controls, judge_probes, closed_form_probes, workspace_probes, judge_connection
+                entry["final_digest"],
+                controls,
+                judge_probes,
+                closed_form_probes,
+                workspace_probes,
+                judge_connection,
+                verifier_digest(task) if args.version >= 9 and judge_probes is not None else None,
             )
             difficulty = piece.difficulty
             if not full_evidence and difficulty is None:
@@ -938,6 +1015,9 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     "rounds": piece.hardening_rounds,
                     "reverted": isinstance(final_decision, Accept) and final_decision.revert,
                 }
+            if args.version >= 9 and (hardening := row.get("hardening")) and not hardening["reverted"]:
+                if row.get("family_fit", {}).get("status") != "pass":
+                    raise ValueError(f"Passing family-fit receipt required for hardened item {blinded_id}")
             row["solver_files"] = {}
             resources = piece.submission.task.resources
             for resource in (*resources.all, *resources.worker):
@@ -1021,7 +1101,15 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 if args.version >= 7
                 else {}
             ),
-            **({"capability_coverage": checked_template_coverage(rows)} if args.version >= 5 else {}),
+            **(
+                {
+                    "capability_coverage": checked_template_coverage(
+                        rows, allow_reviewed_workspace_slice=args.version >= 9
+                    )
+                }
+                if args.version >= 5
+                else {}
+            ),
             **({"workspace_spread_by_family": workspace_spread(rows)} if args.version >= 5 else {}),
             **({"difficulty_hardening_by_family": yield_by_family} if args.version >= 5 else {}),
             **({"document_source_domains": dict(packet_documents.domains)} if args.version >= 6 else {}),
@@ -1076,6 +1164,7 @@ def main():
     parser.add_argument("--round-three-dispositions", type=StoragePath)
     parser.add_argument("--round-four-dispositions", type=StoragePath)
     parser.add_argument("--round-five-dispositions", type=StoragePath)
+    parser.add_argument("--round-six-dispositions", type=StoragePath)
     parser.add_argument("--difficulty-replay", type=StoragePath, help="Apply the independently screened TARGET replay")
     parser.add_argument(
         "--family-cohort",
@@ -1094,6 +1183,8 @@ def main():
         parser.error("V7 and later require exact V6 reviewer dispositions")
     if args.version >= 8 and args.round_five_dispositions is None:
         parser.error("V8 and later require exact V7 reviewer dispositions")
+    if args.version >= 9 and args.round_six_dispositions is None:
+        parser.error("V9 requires exact V8 reviewer dispositions")
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)
     args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}

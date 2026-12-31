@@ -6,6 +6,7 @@
 from collections.abc import Sequence
 from random import Random
 
+from p1_longbench_contract import longbench_control
 from p1_closed_form import CLOSED_FORMS, FINAL_LETTER, FINAL_VALUE, states_closed_form
 from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, judge_spec, verifyit_spec
 from taskforge.model.quality import QualityFinding, QualityProfile
@@ -98,6 +99,12 @@ def verifier_instructions(family: str) -> str:
             "solver endorses. Explicitly rejected claims and unresolved incompatible alternatives "
             "do not count as answers. "
             f"Allow at least {MIN_REASONING_JUDGE_COMPLETION_TOKENS} completion tokens for the reasoning judge."
+        )
+    if family == "longbench-v2":
+        instructions += (
+            " Cross distractor variants when options contain several factual clauses. Each changed value "
+            "must recur in at least two options. Avoid a key that can be identified by majority-voting "
+            "the options without reading the document. Include four explicitly labeled options."
         )
     if family in {"imo-answerbench", "frontierscience-olympiad"}:
         instructions += (
@@ -240,6 +247,8 @@ def prompt_findings(task: TaskSpec, family: str) -> tuple[QualityFinding, ...]:
     findings = tuple(finding for check in checks for finding in check.findings)
     if isinstance(task.grader, VerifyitGrader):
         spec = verifyit_spec(task.grader)
+        if family == "longbench-v2" and isinstance(spec, McqSpec) and longbench_control(task)["reward"] != 0:
+            findings += (QualityFinding("longbench_document_free_control_failed", "context"),)
         if isinstance(spec, CLOSED_FORMS) and not states_closed_form(task, spec):
             findings += (QualityFinding("closed_form_missing_answer_format", "context"),)
     return findings
