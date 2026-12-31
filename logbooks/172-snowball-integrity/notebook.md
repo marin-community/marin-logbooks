@@ -119,3 +119,17 @@ uv run python -m "$audit" "$RECORDS/practice" "$TOKENIZER/tokenizer.json" \
 ```
 
 The three follow-up coordinators were running while their workers awaited Kueue admission in Reno. The pass worker's initial pod was deleted before serving. Iris automatically created attempt 1. No practice claims existed for any of the three jobs at the queue check. A running coordinator alone does not establish GPU allocation.
+
+## 2026-12-31 — Include balanced mode failures
+
+[Audit 5436557](https://github.com/marin-community/marin-logbooks/commit/5436557c2778acc56b89b2278834eac2f1877f34) adds overlapping reply flags alongside transition counts. The 1,536 archived replies and 512 initial serving replies contained no sequences with two or more complete pairs. A complete pair here is an opening immediately followed by a closing in the marker subsequence. Empty pairs still fail the strict thinking check.
+
+Maskmarkers skipped 104 algebra openings. Of those replies 65 had orphan closings and 39 had no markers. Two of the 24 replies that opened never closed. Barebox also produced one balanced reasoning span of 168 tokens in direct mode. Neither the 39 missing pairs nor that direct span triggered the official malformed counter. Require per-mode checks in addition to zero malformed, unclosed, empty and truncated replies. This preserves the official accounting and filters out failed modes even when every marker balances.
+
+The following 24 tests passed on CPU, including exhaustive meter parity for token sequences of length one through six over the three token classes and both finish reasons.
+
+```bash
+tests=experiments/post_training/capabilities172
+uv run --no-sync --with pytest-xdist --with pytest-asyncio python -m pytest -n 0 -q \
+  "$tests"/test_{marker_policy,integrity,release_practice,release_meter}.py
+```
