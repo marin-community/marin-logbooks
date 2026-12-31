@@ -3448,3 +3448,38 @@ for pair in files/35 commands/36; do
     --description "Compare workspace revisions with and without the prior shell command in training" --run
 done
 ```
+
+### 2026-12-31 21:06 UTC — Check permissions separately before taking action
+
+The release completed all 288 episodes in the grouping comparison.
+The sorting hint with full history got 140/144 first files right
+and finished 35 episodes, but never finished both sides of a pair.
+Backlog got 139 first files right and finished 44 episodes. It passed
+10/72 pairs, up 13.89 points [6.94, 22.22] on the simultaneous control.
+It passed three gauge pairs and seven visit pairs. Against the earlier
+Group result it gained three and lost 11 pairs, down 11.11 points
+[−19.44, −2.78]. The hint used 15,472 generated tokens, Backlog 15,481
+and Group 15,794. All claimed successes replayed. Guided is queued.
+
+[Use an explicit review call](https://github.com/marin-community/marin-logbooks/commit/1a7ca66c438217db86df36425e547872ce880854)
+on the revision only. Split at sentence boundaries, closing quotes
+and the word “and”. These simple rules can split lists or longer
+quotations. Give the same model the policy, the prior history and the
+numbered fragments in their original order. Constrain it to one
+decision per fragment. Keep all accepted fragments in the user role,
+with the original text verbatim if everything is accepted. Apply this
+filter to both full history and Backlog. Grade against the original
+requests. The reviewer sees no answer key. A false rejection can drop
+a mandatory instruction and fail the entire pair.
+
+Count the review against the existing six calls and 6,144 generated
+tokens per stage. Report fully verified pairs, wins and losses against
+the matching controls and the best prior release result, decision
+errors and generation cost. Replay the review and all actions on each
+successful episode. The two models can use different server lifetimes.
+All 78 focused tests passed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$MODEL" "$ENDPOINT" "$PREFIX" --mode collect --study review
+```
