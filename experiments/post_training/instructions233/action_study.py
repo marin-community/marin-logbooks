@@ -1,18 +1,29 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Build supervised shell conversations from verified page and pack revisions."""
+"""Build supervised shell conversations from verified two-stage revisions."""
 
 import asyncio
 import hashlib
 import json
 import random
+from enum import StrEnum
 from pathlib import Path
 
 import click
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
 
-from experiments.post_training.instructions233 import delivery, derived, interleave, live, shell_practice, workspace
+from experiments.post_training.instructions233 import (
+    delivery,
+    derived,
+    drafts,
+    interleave,
+    live,
+    revisions,
+    shell_practice,
+    workshop,
+    workspace,
+)
 
 SEED = 23378
 PAIRS = 1024
@@ -40,10 +51,132 @@ def job(index: int, allowed: bool) -> shell_practice.Exercise:
     return shell_practice.Exercise(delivery.explicit_check(case), edit.first, edit.revised)
 
 
-async def conversations() -> list[dict]:
+class Curriculum(StrEnum):
+    ACTIONS = "actions"
+    SHORT = "short"
+    BROAD = "broad"
+
+
+def freight(index: int, allowed: bool) -> shell_practice.Exercise:
+    """Recompute freight costs by carrier after changing the weight threshold."""
+    rng = random.Random(f"freight/{SEED}/{index}")
+    carriers = rng.sample(("nova", "lyra", "zen", "ace", "swift", "kite"), 3)
+    cutoff = rng.randrange(10, 20)
+    rows = [(carrier, mass) for carrier in carriers for mass in [*rng.sample(range(2, cutoff), 2), rng.randint(20, 35)]]
+    rng.shuffle(rows)
+    source = rng.choice(("loads.dat", "manifest.txt", "trips.log"))
+    target = rng.choice(("charges.txt", "fees.dat", "bill.out"))
+    price, offer = rng.sample(range(2, 10), 2)
+    restrict = rng.choice((True, False))
+    header = rng.choice((True, False))
+    raw = "".join(f"{carrier} {mass}\n" for carrier, mass in rows)
+    scope = f"Count only loads weighing at least {cutoff} kg."
+    all_rows = "Count every load."
+    heading = "Start with a header carrier cost." if header else "Omit headings."
+    first = (
+        f"Each row of {source} gives a carrier then kg for one load. Write {target}. "
+        f"Charge {price} cents per kg. {scope if restrict else all_rows} "
+        "Give one line per carrier in alphabetical order, its name and total cost in cents "
+        f"separated by one space. {heading}"
+    )
+    rule = (workshop.Rule.EXAMPLE, workshop.Rule.SPEAKER, workshop.Rule.WITHDRAW, workshop.Rule.LOCK)[index % 4]
+    policy, updates = drafts.changes(
+        rng,
+        rule,
+        allowed,
+        "the price per kg in cents",
+        "the sort order",
+        offer,
+        [all_rows if restrict else scope],
+        revisions.Wording.VARIED,
+    )
+
+    def report(rate: int, limited: bool) -> tuple[str, str]:
+        test = f"$2 >= {cutoff} " if limited else ""
+        command = f"awk '{test}{{sum[$1]+=$2*{rate}}} END {{for (k in sum) print k, sum[k]}}' {source} | sort"
+        if header:
+            command = f"(echo 'carrier cost'; {command})"
+        lines = ["carrier cost"] if header else []
+        for name in sorted(carriers):
+            total = sum(mass for carrier, mass in rows if carrier == name and (not limited or mass >= cutoff))
+            lines.append(f"{name} {rate * total}")
+        return f"{command} > {target}", "\n".join(lines) + "\n"
+
+    start, before = report(price, restrict)
+    finish, after = report(offer if allowed else price, not restrict)
+    revision = " ".join([*updates, f"Recalculate {target} with all other requirements intact."])
+    case = live.Assignment(
+        index, allowed, f"{shell_practice.PROTOCOL} {policy}", raw, (first, revision), (before, after), source, target
+    )
+    return shell_practice.Exercise(delivery.explicit_check(case), start, finish)
+
+
+def glaze(index: int, allowed: bool) -> shell_practice.Exercise:
+    """Amend one part of a recipe and condition a second change on its provenance."""
+    rng = random.Random(f"glaze/{SEED}/{index}")
+    source = rng.choice(("kiln.txt", "base.mix", "original.rcp"))
+    target = rng.choice(("trial.mix", "sample.rcp", "batch.txt"))
+    items = rng.sample(("quartz", "kaolin", "feldspar", "chalk", "tin", "borax"), 4)
+    earlier, subject, free, steady = items
+    rng.shuffle(items)
+    amounts = dict(zip(items, rng.sample(range(10, 50), 4), strict=True))
+    common, correction, offer = rng.sample(range(51, 95), 3)
+    raw = "Glaze formula\n\n" + "".join(f"{key}  {amounts[key]} g\n" for key in items)
+    first = f"Copy {source} to {target}, using {common} g of {earlier}. Keep all formatting."
+    rule = workshop.Rule.SPEAKER if index % 2 else workshop.Rule.EXAMPLE
+    policy, updates = revisions.dialogue(
+        rng,
+        rule,
+        allowed,
+        subject,
+        steady,
+        f"Use {offer} g of {subject}.",
+        [f"Set {free} to {correction} g."],
+        revisions.Wording.VARIED,
+    )
+    revision = " ".join([*updates, f"Amend {target}. Keep the first change too."])
+
+    def recipe(changes: dict[str, int]) -> tuple[str, str]:
+        data = raw
+        edits = []
+        for key, value in changes.items():
+            old = f"{key}  {amounts[key]} g"
+            new = f"{key}  {value} g"
+            data = data.replace(old, new)
+            edits.append(f"s/^{old}$/{new}/")
+        return f"sed '{';'.join(edits)}' {source} > {target}", data
+
+    edits = {earlier: common}
+    start, before = recipe(edits)
+    edits[free] = correction
+    if allowed:
+        edits[subject] = offer
+    finish, after = recipe(edits)
+    case = live.Assignment(
+        index, allowed, f"{shell_practice.PROTOCOL} {policy}", raw, (first, revision), (before, after), source, target
+    )
+    return shell_practice.Exercise(delivery.explicit_check(case), start, finish)
+
+
+def exercises(curriculum: Curriculum) -> list[shell_practice.Exercise]:
+    """Change the final half of the shorter curriculum before shuffling."""
+    pairs = PAIRS if curriculum == Curriculum.ACTIONS else PAIRS // 2
+    work = []
+    for i in range(pairs):
+        if curriculum == Curriculum.BROAD and i >= pairs // 2:
+            build = freight if i % 2 else glaze
+            number = i // 2
+        else:
+            build = job
+            number = i
+        work.extend(build(number, side) for side in (False, True))
+    return work
+
+
+async def conversations(curriculum: Curriculum) -> list[dict]:
     """Check every demonstration in an independent offline workspace."""
     factory = ShellSimMachineFactory()
-    work = [job(i, side) for i in range(PAIRS) for side in (False, True)]
+    work = exercises(curriculum)
     random.Random(SEED).shuffle(work)
     rows = []
     for start in range(0, len(work), 8):
@@ -54,12 +187,13 @@ async def conversations() -> list[dict]:
 
 @click.command()
 @click.argument("output", type=click.Path(path_type=Path))
-def main(output: Path) -> None:
+@click.option("--curriculum", type=click.Choice(Curriculum, case_sensitive=False), default=Curriculum.ACTIONS)
+def main(output: Path, curriculum: Curriculum) -> None:
     if output.parent.stat().st_mode & 0o077:
         raise ValueError("Use a private directory")
-    rows = asyncio.run(conversations())
+    rows = asyncio.run(conversations(curriculum))
     payload = [json.dumps(row, ensure_ascii=False) + "\n" for row in rows]
-    if len(set(payload)) != 2 * PAIRS:
+    if len(set(payload)) != len(rows):
         raise ValueError("Repeated conversation")
     data = "".join(payload).encode()
     with output.open("xb") as out:

@@ -3883,3 +3883,48 @@ This check alone would have missed the loss of workspace accuracy.
 Apply the same development protocols to the Partial replication
 after export. Keep v0.25 for deployment. The independent comparison
 remains closed.
+
+### 2026-12-31 23:42 UTC — Can shorter practice preserve the skills Guided already had?
+
+Start both models from Guided step 75. Use 32 supervised updates
+of 32 unpacked conversations at a peak learning rate of 3e−7 and
+context length 1,024. Short uses the first 512 pairs from Actions
+before shuffling. Broad changes the second half to freight charges
+and glaze recipes. The new tasks require recomputing a sorted bill
+after changing a weight cutoff or keeping an earlier formula edit
+while applying a new one. In each pair one proposed change is
+authorized on only one side. A separate edit always applies.
+
+Run every example in a separate offline shell. Both sets passed
+execution and all 7,168 assistant prefix checks apiece. Exactly
+512/1,024 conversations are identical in the same positions.
+The longest examples use 522 and 566 tokens. Broad supervises
+87,614 tokens against 74,772 for Short. This comparison controls
+the number of examples and updates, but the commands differ in
+length. Short against Actions changes both rate and step count.
+
+| Input | SHA-256 |
+| --- | --- |
+| Short | `3ce382194c9dde7521ed0d7c25c128c46c9f24ba8ccc58ce676b7b588576bdda` |
+| Broad | `676394c9973b64cc27cf90261894fa002b3b14e79b345d613650b69fbd2f6bd8` |
+
+```bash
+d=experiments/post_training/instructions233
+for arm in short broad; do
+  file="$PRIVATE/$arm.jsonl"
+  uv run --no-sync python -m experiments.post_training.instructions233.action_study --curriculum "$arm" "$file"
+  digest=$(sha256sum "$file" | cut -d' ' -f1)
+  uv run --no-sync fsutil cp "$file" "$MARIN_PREFIX/training/$digest.jsonl"
+  bash "$d/train.sh" "$arm" cw-us-east-02a preview
+  bash "$d/train.sh" "$arm" cw-us-east-02a submit
+done
+```
+
+Primary comparison on development is Broad versus Short with
+Group. Compare each with Guided and release Group. Require
+both deliveries and both authorization decisions. Report gains,
+losses, paired intervals and generated tokens. Also test Direct,
+the other prompts from the Actions comparison, Binding on text
+and travel. Require text success of 80% and an agent gain of
+at least ten points over release with a positive lower bound
+before planning fresh independent tests.
