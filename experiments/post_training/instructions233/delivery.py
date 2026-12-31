@@ -68,12 +68,13 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
 @click.option(
     "--study",
-    type=click.Choice(["writes", "revision", "scope", "examples", "history", "regroup", "review", "rewrite"]),
+    type=click.Choice(["writes", "revision", "scope", "examples", "history", "regroup", "review", "rewrite", "actions"]),
     default="writes",
 )
 def main(model: str, endpoint: str, path: Path, mode: str, study: str) -> None:
     actions = {
         "writes": MODES,
+        "actions": (live.ActionMode.GROUP, live.ActionMode.DIRECT),
         "revision": REVISION_MODES,
         "scope": live.REOPEN,
         "examples": live.EXPLAIN,
