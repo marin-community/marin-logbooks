@@ -3334,3 +3334,45 @@ workspace pairs so far is three pairs, below the release Group result
 of 18. Leave a fresh independent text evaluation unopened until there
 is evidence of transfer. The two interactive training curves in
 progress do not export weights.
+
+### 2026-12-31 20:49 UTC — Varying attribution helps with archived suggestions
+
+Both runs completed all 75 updates, with all 448 evaluations at each
+step. On the primary development measure, Varied gained 13 pairs and
+lost five against Formula at step 75. This is a gain of 16.67 points
+[2.08, 31.25] on the 48 conflicts. With matching names it gained
+nine and lost four, up 10.42 points [−4.17, 25.00]. Resample pairs
+within workflow. Each run used one training seed. Even the starting
+scores vary. The intervals only capture variation across questions.
+
+| Run | Step | Conflicting /48 | Matching /48 | Orders /48 | Edits /32 | Text delivery /48 | Generated |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Formula | 0 | 2 | 0 | 23 | 11 | 1 | 299,998 |
+| Varied | 0 | 0 | 0 | 23 | 7 | 0 | 305,232 |
+| Formula | 25 | 4 | 0 | 32 | 17 | 7 | 334,631 |
+| Varied | 25 | 2 | 0 | 36 | 19 | 5 | 354,138 |
+| Formula | 50 | 4 | 5 | 38 | 22 | 11 | 394,168 |
+| Varied | 50 | 7 | 5 | 43 | 23 | 7 | 347,002 |
+| Formula | 75 | 9 | 4 | 40 | 24 | 6 | 353,526 |
+| Varied | 75 | 17 | 9 | 44 | 24 | 9 | 364,483 |
+
+Each file pair requires two exact files and two normal stops.
+Independently checked all 1,536 captured files. Every positive reward
+matched the target bytes allowing one final newline, 305 for Formula
+and 321 for Varied. Neither run missed an exact file.
+
+With conflicting names both models applied all 24 direct calibration
+changes. Formula also applied the change in every archived proposal.
+Varied correctly ignored nine, applied 13 and made two other errors.
+On the remaining 24 pairs, Formula solved nine sender decisions and
+Varied eight. With matching names, Formula handled one archived
+proposal correctly and Varied three. This remains well short of
+reliable source discrimination. These tasks start from a correct
+first file. Keep the two-stage agent evaluation separate.
+
+Fixed and Rotating will test whether the gain extends to a changed
+set of workflows and varies with the location of the disputed edit.
+Next, compare two training sets that give the model both the raw
+input and a derived file. Vary only whether the previous assistant
+shows the command it used. Prior commands may help preserve the
+unrelated work or make a stale selection more likely to persist.
