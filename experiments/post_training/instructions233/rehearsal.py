@@ -20,7 +20,7 @@ from taskcompendium.models import (
 )
 from zephyr.writers import write_parquet_file
 
-from experiments.post_training.instructions233 import client, curve, drafts, handoff, revisions, workshop
+from experiments.post_training.instructions233 import client, curve, dispatch, drafts, handoff, revisions, workshop
 from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
 
 TRAIN_SEED = 23336
@@ -94,23 +94,26 @@ class Mix(StrEnum):
     EXTENDED = "extended"
     HANDOFF = "handoff"
     CONCISE = "concise"
+    DISPATCH = "dispatch"
 
     @property
     def learning_curve(self) -> bool:
-        return self in (Mix.EXTENDED, Mix.HANDOFF, Mix.CONCISE)
+        return self in (Mix.EXTENDED, Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH)
 
 
 def training(mix: Mix) -> list[workshop.Example]:
     """Replace half the matched pairs and leave the probes unchanged."""
     if mix == Mix.REHEARSAL:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
-    pairs = TRAIN_PAIRS // 4 if mix in (Mix.DRAFTS, Mix.HANDOFF, Mix.CONCISE) else TRAIN_PAIRS // 2
+    pairs = TRAIN_PAIRS // 4 if mix in (Mix.DRAFTS, Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH) else TRAIN_PAIRS // 2
     rows = practice(TRAIN_SEED, pairs)
     rows.extend(revisions.example(TRAIN_SEED, i, side) for i in range(2 * pairs) for side in (False, True))
     if mix == Mix.DRAFTS:
         rows.extend(drafts.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
     if mix in (Mix.HANDOFF, Mix.CONCISE):
         rows.extend(handoff.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
+    if mix == Mix.DISPATCH:
+        rows.extend(dispatch.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
     random.Random(TRAIN_SEED).shuffle(rows)
     return rows
 

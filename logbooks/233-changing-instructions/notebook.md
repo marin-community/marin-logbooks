@@ -2139,3 +2139,38 @@ three times and finished 19 individual episodes successfully. It never
 solved both sides of the same pair. The action prompt currently suggests
 verification after any read of the output, even before the revision has
 been written. Test a correction to that prompt on development data.
+
+### 2026-12-31 14:36 UTC — Vary provenance with a matched correction
+
+Dispatch keeps the 2,048 shared examples from Handoff and replaces the
+invoice and harvest tasks with 1,024 new pairs of camp meal plans. Each
+pair combines a mandatory change to two quantities, a frozen field, a
+previous correction to retain and an edit whose authority varies. One
+version changes the authorized source in the system message and leaves
+all later turns identical. Other versions contrast direct instructions,
+attributed quotations, adoption by the user and changes of sender. Some
+quotations are binding, so rejecting all of them cannot earn full credit.
+
+All 4,096 prompts are distinct and none equals a learning probe. Parsed
+all camp files independently. The original, first edit and both targets
+have correct totals. Every pair differs in one input message. Both
+targets preserve the protected field and prior edit. They differ in one
+quantity plus its total. All 49 focused tests pass.
+
+Use the same 75 updates and thinking setting as Handoff for Dispatch.
+Compare the three-family mean at each step. Specifically check whether
+any gains on the archived suggestions come at the expense of direct
+edits. Concise changes only the thinking setting from Handoff and runs
+after its smoke test passes. Both plans use 40 H100s each in US East
+at interactive priority with no weight saves. The latest storage check
+across both experiment prefixes was 9,537,496,372,479 bytes.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+mod=experiments.post_training.instructions233.reinforce
+for run in concise:15 dispatch:16; do
+    uv run --no-sync python -m "$mod" --mix "${run%:*}" --version "2026.12.31.${run#*:}" \
+        --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+        --description "Measure development transfer over time without saving policy checkpoints" --run
+done
+```
