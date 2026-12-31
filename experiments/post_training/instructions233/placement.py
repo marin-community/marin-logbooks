@@ -179,7 +179,7 @@ def report(cases: list[Case], rows: dict) -> None:
 
 
 @click.command()
-@click.argument("model", type=click.Choice(["snowball", "revision"]))
+@click.argument("model", type=click.Choice(["snowball", "revision", "guided"]))
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)

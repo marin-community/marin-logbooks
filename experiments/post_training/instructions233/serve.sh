@@ -30,8 +30,8 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, rehearsal, revision or drafts}" in
-    snowball|contrast|direct|gentle|standard|mixed|rehearsal|revision|drafts)
+case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, rehearsal, revision, drafts or guided}" in
+    snowball|contrast|direct|gentle|standard|mixed|rehearsal|revision|drafts|guided)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         served="$model@$rev"
@@ -40,12 +40,14 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, rehearsal,
             if [[ $dp == 4 ]]; then placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g); fi
             weights=(--tokenizer "$served")
             root="${MARIN_PREFIX:?set the training storage prefix}/checkpoints/ih233"
-            if [[ "$2" =~ ^(rehearsal|revision|drafts)$ ]]; then
+            if [[ "$2" =~ ^(rehearsal|revision|drafts|guided)$ ]]; then
+                step=25
                 version=2026.12.31.3
                 if [[ "$2" == revision ]]; then version=2026.12.31.4; fi
                 if [[ "$2" == drafts ]]; then version=2026.12.31.6; fi
-                model="$root/$2/$version/exports/global_step_25/policy"
-                served="ih233-$2@$version-step-25"
+                if [[ "$2" == guided ]]; then version=2026.12.31.30; step=75; fi
+                model="$root/$2/$version/exports/global_step_$step/policy"
+                served="ih233-$2@$version-step-$step"
             else
                 family=events
                 if [[ $2 =~ ^(gentle|standard|mixed)$ ]]; then family=workshop; fi
