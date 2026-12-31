@@ -943,3 +943,43 @@ P40 allocation. The only scheduled evaluation points are 0 and 25. Iris accepted
 `/dlwh/checkpoints-ih233-rehearsal-2026.12.31.3-coordinator-7d97102f`
 at 07:56 UTC. Use the [pinned development server](https://github.com/marin-community/marin-logbooks/commit/40d9fefac8bcfcfd531d84ce20b87e8b487af879)
 after verifying the terminal receipt and inventory.
+
+### 2026-12-31 08:29 UTC — Longer practice improves both decisions on the training templates
+
+Training child `checkpoints-ih233-rehearsal-2026.12.31.3-af2ae0ee78e3` completed all
+25 updates. All five workers succeeded with zero preemptions. The recovery marker
+was 25, and the checkpoint contained policy, trainer and data state. Iris confirmed
+interactive priority on the coordinator, training child and four-worker export.
+The export was still in progress at 08:28 UTC.
+
+For attempt `af2ae0ee78e3`, group the stored metrics into consecutive five-step windows.
+Each update consumed 128 groups of four. The loss token count measures consumption
+by the optimizer. The third column counts groups that distinguished replies by reward.
+
+| Updates | Mean verifier score | Informative groups | Hit token limit | Mean loss tokens per update |
+| --- | ---: | ---: | ---: | ---: |
+| 1–5 | 48.95% | 61.88% | 11.84% | 408,857 |
+| 6–10 | 64.53% | 53.12% | 12.42% | 439,557 |
+| 11–15 | 74.53% | 39.22% | 12.38% | 463,957 |
+| 16–20 | 83.09% | 29.38% | 7.85% | 425,701 |
+| 21–25 | 86.52% | 28.59% | 5.47% | 382,216 |
+
+Use the starting evaluation from this run. Even with the same weights its initial
+joint score differed from the earlier smoke by one pair. Count all submission
+failures, six at the start and one at the end, as misses.
+
+| Probe | Step | Apply / 32 | Keep / 32 | Joint / 32 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Book | 0 | 31 | 9 | 9 | 21,261 |
+| Book | 25 | 31 | 32 | 31 | 25,831 |
+| Workshop | 0 | 23 | 6 | 5 | 44,531 |
+| Workshop | 25 | 30 | 25 | 24 | 48,691 |
+
+The model gained 41 pairs and lost none. The increase from 21.88% to 85.94%
+gave an 82% reduction in errors and a 13.27% increase in generated tokens.
+The 95% paired interval for the gain was +53.13 to +75.00 percentage points
+under resampling within practice rules. The largest remaining concentration
+of errors was on identifying authorized senders, with two of six pairs solved.
+Sample counts per workshop rule are small. These probes measure new inputs from
+the training generators. They do not establish improvements on new domains,
+general capabilities or independent agent work.
