@@ -51,14 +51,14 @@ def snapshot(root, phase, previous, *, runs=None, target=None):
     }
 
 
-def monitor_wave(root: StoragePath, runs: StoragePath, name: JobName, target: int):
+def monitor_wave(root: StoragePath, runs: StoragePath, name: JobName, target: int, *, phase: str = "chat"):
     previous = {}
     output = runs / "pre-release/monitor"
     midpoint = output / "midpoint.json"
     client = iris_ctx().client
     while True:
         state = client.job_state(name)
-        counts = snapshot(root, "chat", previous, runs=runs, target=target)
+        counts = snapshot(root, phase, previous, runs=runs, target=target)
         counts["job_state"] = state.value
         print("P1_WAVE_PROGRESS", json.dumps(counts, sort_keys=True), flush=True)
         if counts["terminal_seen"] >= (target + 1) // 2 and not midpoint.exists():
@@ -77,12 +77,13 @@ def main():
     parser.add_argument("--wave-runs", type=StoragePath)
     parser.add_argument("--job-id", type=JobName.from_wire)
     parser.add_argument("--expected", type=int)
+    parser.add_argument("--phase", choices=tuple(TARGETS), default="chat")
     args = parser.parse_args()
     root = StoragePath(args.root)
     if any(value is not None for value in (args.wave_runs, args.job_id, args.expected)):
         if args.wave_runs is None or args.job_id is None or args.expected is None or args.expected < 1:
             parser.error("A repair wave needs its run directory, Iris job ID and expected slot count")
-        monitor_wave(root, args.wave_runs, args.job_id, args.expected)
+        monitor_wave(root, args.wave_runs, args.job_id, args.expected, phase=args.phase)
         return
     previous = {phase: {} for phase in TARGETS}
     published = {
