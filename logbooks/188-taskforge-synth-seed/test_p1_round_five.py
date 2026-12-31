@@ -5,7 +5,7 @@ from hashlib import sha256
 
 import gemmi
 import pytest
-from p1_round_five import recompute_structure_reference, select_structures, simpleqa_carry_reason
+from p1_round_five import judge_withdrawals, recompute_structure_reference, select_structures, simpleqa_carry_reason
 
 
 def test_simpleqa_date_needs_independent_support_and_matching_precision() -> None:
@@ -26,6 +26,15 @@ def test_reduced_structure_set_preserves_three_capabilities_and_distinct_answers
     }
     evidence["a"] = {**evidence["0"], "answer": 4}
     assert select_structures(evidence) == frozenset("01234")
+
+
+def test_judge_withdrawal_requires_the_exact_screened_version() -> None:
+    failed = {"family": "multichallenge", "probe": "broken_retained_constraint", "reward": 1.0}
+    entry = {"proposal": "fixture", "final_digest": "original", "family": failed["family"]}
+    prior = {"0123456789abcdef": entry}
+    assert judge_withdrawals(prior, {"withheld": [{**entry, **failed}]}) == {"0123456789abcdef": failed}
+    with pytest.raises(ValueError, match="unique prior packet version"):
+        judge_withdrawals(prior, {"withheld": [{**entry, **failed, "final_digest": "stale"}]})
 
 
 def test_structure_reference_is_recomputed_from_deposited_coordinates() -> None:

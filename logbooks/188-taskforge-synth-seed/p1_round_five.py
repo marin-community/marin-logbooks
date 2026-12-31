@@ -105,10 +105,29 @@ def select_structures(evidence: dict[str, dict]) -> frozenset[str]:
     raise ValueError("No small PDBThink cohort covers all structural capabilities")
 
 
+def judge_withdrawals(index: dict, screen: dict) -> dict:
+    """Match current control failures to the exact versions in the prior packet."""
+    identifiers = {
+        (entry["proposal"], entry["final_digest"]): identifier for identifier, entry in index.items()
+    }
+    rejected = {}
+    for failure in screen["withheld"]:
+        identifier = identifiers.get((failure["proposal"], failure["final_digest"]))
+        if identifier is None or failure["family"] != index[identifier]["family"] or identifier in rejected:
+            raise ValueError("Judge control failure does not identify a unique prior packet version")
+        rejected[identifier] = {
+            "family": failure["family"],
+            "probe": failure["probe"],
+            "reward": failure["reward"],
+        }
+    return rejected
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("p1", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
+    parser.add_argument("--judge-screen", type=StoragePath)
     args = parser.parse_args()
     audit = args.p1 / "human-audit"
     raw = (audit / "review-bundle-v7.json").read_bytes()
@@ -117,6 +136,7 @@ def main() -> None:
         raise ValueError("The reviewed packet differs from its seal")
     rows = json.loads(raw)
     key = read(audit / "review-unblinding-key-v7.json")
+    judge = judge_withdrawals(key, read(args.judge_screen)) if args.judge_screen is not None else {}
     facts, structures = {}, {}
     for row in rows:
         family, identifier = row["family"], row["blinded_id"]
@@ -156,6 +176,14 @@ def main() -> None:
     kept = select_structures(structures)
     findings = [f"{item}={fact['withdrawal']}" for item, fact in facts.items() if fact["withdrawal"]]
     findings.extend(f"{item}=reduced structural cohort share" for item in structures if item not in kept)
+    for identifier, failed in judge.items():
+        reason = f"fresh judge control {failed['probe']} scored {failed['reward']}"
+        if identifier in facts:
+            if not facts[identifier]["withdrawal"]:
+                facts[identifier]["withdrawal"] = reason
+                findings.append(f"{identifier}={reason}")
+        else:
+            findings.append(f"{identifier}={reason}")
     for identifier, item in structures.items():
         item["retained"] = identifier in kept
     withheld, absent = dispositions(key, findings)
@@ -166,12 +194,14 @@ def main() -> None:
         "simpleqa": facts,
         "structures": structures,
     }
+    if judge:
+        result["judge_withdrawals"] = judge
     if args.output.exists() and read(args.output) != result:
         raise ValueError("Round 5 dispositions are immutable")
     write(args.output, result)
     print(
         "P1_ROUND_FIVE_SELECTION",
-        json.dumps({"simpleqa": facts, "structures": structures}, sort_keys=True),
+        json.dumps({"simpleqa": facts, "structures": structures, "judge_withdrawals": judge}, sort_keys=True),
         flush=True,
     )
 
