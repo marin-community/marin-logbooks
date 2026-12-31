@@ -170,7 +170,12 @@ def main():
     parser.add_argument("--families", nargs="+")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--resume-held", action="store_true", help="Resume the original cohort checkpoints")
-    parser.add_argument("--hosted-teachers", action="store_true")
+    teachers = parser.add_mutually_exclusive_group()
+    teachers.add_argument("--hosted-teachers", action="store_true")
+    teachers.add_argument("--shared-teacher-routes", nargs=2, metavar=("DEEPSEEK", "MISTRAL"))
+    parser.add_argument(
+        "--packet-judge", action="store_true", help="Use the reviewed VerifyIt judge pin and quality checks"
+    )
     parser.add_argument("--chat-concurrency", type=int, default=12)
     parser.add_argument("--qualified-proposals", type=StoragePath)
     parser.add_argument("--difficulty-history", type=StoragePath, action="append", default=[])
@@ -246,8 +251,10 @@ def main():
                 wave=args.wave,
                 chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
-                quality_checks=args.qualified_proposals is not None,
+                quality_checks=args.qualified_proposals is not None or args.packet_judge,
                 hosted_teachers=args.hosted_teachers,
+                shared_teacher_routes=tuple(args.shared_teacher_routes) if args.shared_teacher_routes else None,
+                packet_judge=args.packet_judge,
                 preserve_driver_index=args.resume_held,
                 difficulty_feedback=feedback,
             )

@@ -18,6 +18,7 @@ from iris.cluster.client.job_info import get_job_info
 from iris.resources.state import JobState
 from p0_compare_judges import HOSTED, HOSTED_SECRET, HOSTED_TEACHERS, HOSTED_URL
 from p1_difficulty import author_difficulty_brief
+from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_instructions
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
@@ -210,6 +211,7 @@ async def drive(
     max_modify_rounds: int | None = None,
     hosted_teachers: bool = False,
     shared_teacher_routes: tuple[str, str] | None = None,
+    packet_judge: bool = False,
 ):
     if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
         raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
@@ -249,11 +251,16 @@ async def drive(
             policy["band.use"] = "target" if target_difficulty else "measurement"
             if max_modify_rounds is not None:
                 policy["budget.max_modify_rounds"] = max_modify_rounds
+            judge_model, judge_url, judge_secret = (
+                (PACKET_JUDGE_MODEL, PACKET_JUDGE_URL, "TOGETHER_API_KEY")
+                if packet_judge
+                else (HOSTED, HOSTED_URL, HOSTED_SECRET)
+            )
             policy.update(
                 {
-                    "judge.model": HOSTED if "judge" in VERIFYIT_MODES[family] else "",
-                    "judge.hosted_base_url": HOSTED_URL,
-                    "judge.hosted_secret_name": HOSTED_SECRET,
+                    "judge.model": judge_model if "judge" in VERIFYIT_MODES[family] else "",
+                    "judge.hosted_base_url": judge_url,
+                    "judge.hosted_secret_name": judge_secret,
                     "judge.model_slots": 0,
                     "judge.metrics_url": "",
                     "judge.reasoning_effort_placement": "top_level",
