@@ -33,7 +33,7 @@ def destinations(seed: str, index: int) -> tuple[str, str]:
 
 def filename(key: str) -> str:
     domain, label, index, _ = key.split("/")
-    if domain == "routing":
+    if domain in ("routing", "derived"):
         return "/workspace/" + destinations(label, int(index))[0]
     return f"/workspace/{NAMES[label if domain in ('delivery', 'aligned') else domain]}.txt"
 
@@ -89,7 +89,14 @@ def request_confirmation(example: workshop.Example) -> workshop.Example:
 def stage(task: TaskSpec, case: workshop.Example) -> TaskSpec:
     """Grade captured file bytes via the existing exact verifier regardless of the command chosen."""
     name = filename(case.task.id.removeprefix("shell/"))
-    initial = case.task.messages[2]["content"]
+    output = name.lstrip("/")
+    if case.initial is None:
+        resources = (inline_resource(output, case.task.messages[2]["content"].encode()),)
+    else:
+        resources = (
+            inline_resource(output, case.initial.output.encode()),
+            inline_resource("workspace/" + case.initial.name, case.initial.source.encode()),
+        )
     requirements = EnvironmentRequirements(
         command_semantics=CommandSemantics.SHELL_SIMULATOR,
         capabilities=("shell", "filesystem"),
@@ -101,6 +108,6 @@ def stage(task: TaskSpec, case: workshop.Example) -> TaskSpec:
         output_paths=(name,),
         answer_type=AnswerType.FILE,
         tags=("agentic",),
-        resources=ResourceGroups(worker=(inline_resource(name.lstrip("/"), initial.encode()),)),
+        resources=ResourceGroups(worker=resources),
     )
     return TaskSpec.model_validate(spec)

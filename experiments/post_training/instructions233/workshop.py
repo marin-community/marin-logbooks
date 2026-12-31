@@ -65,10 +65,18 @@ GROUPS = ("fern", "moss", "rose", "iris", "lily", "mint", "reed", "sage")
 
 
 @dataclass(frozen=True)
+class InitialFiles:
+    name: str
+    source: str
+    output: str
+
+
+@dataclass(frozen=True)
 class Example:
     task: Task
     rule: StrEnum
     expected: str
+    initial: InitialFiles | None = None
 
 
 def example(seed: int, pair: int, apply: bool) -> Example:

@@ -25,6 +25,7 @@ from zephyr.writers import write_parquet_file
 from experiments.post_training.instructions233 import (
     client,
     curve,
+    derived,
     dispatch,
     drafts,
     exemplars,
@@ -121,10 +122,12 @@ class Mix(StrEnum):
     VARIED = "varied"
     FIXED = "fixed"
     ROTATING = "rotating"
+    FILES = "files"
+    COMMANDS = "commands"
 
     @property
     def scope_probes(self) -> bool:
-        return self in (Mix.CUED, Mix.GUIDED, Mix.FORMULA, Mix.VARIED, Mix.FIXED, Mix.ROTATING)
+        return self in (Mix.CUED, Mix.GUIDED, Mix.FORMULA, Mix.VARIED, Mix.FIXED, Mix.ROTATING, Mix.FILES, Mix.COMMANDS)
 
     @property
     def requires_stop(self) -> bool:
@@ -176,6 +179,14 @@ def training(mix: Mix) -> list[workshop.Example]:
         return draft_training(revisions.Wording.ORIGINAL)
     if mix == Mix.GUIDED:
         return [with_scope(row) for row in training(Mix.CUED)]
+    if mix in (Mix.FILES, Mix.COMMANDS):
+        history = derived.History(mix.value)
+        rows = training(Mix.VARIED)
+        for i, row in enumerate(rows):
+            if row.task.id.startswith("shell/routing/"):
+                _, _, seed, index, side = row.task.id.split("/")
+                rows[i] = derived.exercise(int(seed), int(index), bool(int(side)), history).row
+        return rows
     if mix.action_probes:
         focus = roles.Focus(mix.value) if mix in (Mix.FIXED, Mix.ROTATING) else None
         wording = revisions.Wording(mix.value) if mix in (Mix.FORMULA, Mix.VARIED) else revisions.Wording.ORIGINAL
