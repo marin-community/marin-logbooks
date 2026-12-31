@@ -2849,3 +2849,36 @@ The two storage prefixes totalled 8.76 TB after cleanup.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
   snowball "$ENDPOINT" "$OUTPUT_PREFIX" --mode collect --study scope
 ```
+
+### 2026-12-31 18:29 UTC — The reminder helps both text models and misses the shell
+
+Both models returned all 1,024 first answers. The table counts 128
+paired variants per domain and condition. All four variants of the
+same base problem stay together during resampling.
+
+| Model | Final reminder | Gauges | Directories | Ignored quotation /256 | Applied direct /256 | Unfinished /512 | Generated tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | None | 2 | 0 | 7 | 144 | 16 | 267,490 |
+| v0.25 | Scope | 29 | 57 | 97 | 215 | 30 | 388,499 |
+| Revision | None | 11 | 15 | 33 | 218 | 5 | 325,732 |
+| Revision | Scope | 62 | 114 | 185 | 243 | 6 | 399,095 |
+
+The reminder gained 32.81 points [27.73, 37.89] on the release.
+Separating user turns gained 3.91 points [−0.78, 8.59] and moving the
+proposal last gained 0.78 points [−3.91, 5.47]. In a further paired
+comparison with the same reminder on both models, Revision gained
+35.16 points [27.73, 42.58] while generating 2.73% more tokens.
+Within each model the reminder increased generation by 45.24% on
+v0.25 and 22.52% on Revision. Neither result is a new independent test.
+
+Both release shell prompts got zero of 72 pairs with both deliveries
+verified. All 45 individual successes across the two prompts involved
+authorized revisions to visit totals. Every revision began with a
+redirected write. A failure to start the revision cannot explain these
+results. Both prompts used the Group example on initial writes.
+All 288 initial writes began with a parenthesized echo command, even
+for gauges without a header. No initial gauge file passed. Resume
+passed 4/48 initial concert files and 44/48 initial visit reports.
+Scope passed 5/48 and 46/48 respectively. Replayed all 45 successes in
+fresh guests. Resume generated 17,554 tokens and Scope 17,428. The
+server was released after collecting the text and shell panels.
