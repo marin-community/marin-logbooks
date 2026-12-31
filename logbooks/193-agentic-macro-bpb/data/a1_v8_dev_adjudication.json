@@ -1,0 +1,433 @@
+{
+  "protocol": "a1_v8_dev_disagreement_adjudication",
+  "n_reviewed": 85,
+  "overrides": {
+    "a1v8_alt_long_context_retrieval_005": "acceptable",
+    "a1v8_alt_long_context_retrieval_006": "acceptable",
+    "a1v8_alt_long_context_retrieval_007": "acceptable",
+    "a1v8_alt_long_context_retrieval_010": "acceptable",
+    "a1v8_alt_long_context_retrieval_014": "acceptable",
+    "a1v8_alt_long_context_retrieval_019": "acceptable",
+    "a1v8_alt_math_code_000": "acceptable",
+    "a1v8_alt_math_code_001": "acceptable",
+    "a1v8_alt_math_code_002": "acceptable",
+    "a1v8_alt_math_code_003": "acceptable",
+    "a1v8_alt_math_code_006": "acceptable",
+    "a1v8_alt_math_code_008": "acceptable",
+    "a1v8_alt_math_code_009": "acceptable",
+    "a1v8_alt_math_code_012": "acceptable",
+    "a1v8_alt_math_code_014": "acceptable",
+    "a1v8_alt_math_code_015": "acceptable",
+    "a1v8_alt_math_code_016": "acceptable",
+    "a1v8_alt_math_code_018": "acceptable",
+    "a1v8_alt_math_code_019": "acceptable",
+    "a1v8_alt_swe_repair_000": "acceptable",
+    "a1v8_alt_swe_repair_001": "acceptable",
+    "a1v8_alt_swe_repair_002": "acceptable",
+    "a1v8_alt_swe_repair_003": "acceptable",
+    "a1v8_alt_swe_repair_005": "acceptable",
+    "a1v8_alt_swe_repair_009": "acceptable",
+    "a1v8_alt_swe_repair_014": "acceptable",
+    "a1v8_alt_swe_repair_018": "acceptable",
+    "a1v8_alt_swe_repair_019": "acceptable",
+    "a1v8_alt_terminal_002": "acceptable",
+    "a1v8_alt_terminal_004": "acceptable",
+    "a1v8_alt_terminal_005": "acceptable",
+    "a1v8_alt_terminal_006": "acceptable",
+    "a1v8_alt_terminal_008": "acceptable",
+    "a1v8_alt_terminal_009": "acceptable",
+    "a1v8_alt_terminal_014": "acceptable",
+    "a1v8_alt_terminal_016": "acceptable",
+    "a1v8_alt_terminal_019": "acceptable",
+    "a1v8_bad_browsing_search_000": "acceptable",
+    "a1v8_bad_browsing_search_001": "acceptable",
+    "a1v8_bad_browsing_search_002": "acceptable",
+    "a1v8_bad_browsing_search_003": "acceptable",
+    "a1v8_bad_browsing_search_004": "acceptable",
+    "a1v8_bad_browsing_search_005": "acceptable",
+    "a1v8_bad_browsing_search_008": "acceptable",
+    "a1v8_bad_browsing_search_009": "acceptable",
+    "a1v8_bad_browsing_search_023": "acceptable",
+    "a1v8_bad_browsing_search_026": "bad",
+    "a1v8_bad_browsing_search_028": "acceptable",
+    "a1v8_bad_browsing_search_029": "acceptable",
+    "a1v8_bad_long_context_retrieval_000": "acceptable",
+    "a1v8_bad_long_context_retrieval_004": "ambiguous",
+    "a1v8_bad_long_context_retrieval_008": "bad",
+    "a1v8_bad_long_context_retrieval_009": "acceptable",
+    "a1v8_bad_long_context_retrieval_024": "acceptable",
+    "a1v8_bad_long_context_retrieval_028": "bad",
+    "a1v8_bad_math_code_002": "acceptable",
+    "a1v8_bad_math_code_003": "acceptable",
+    "a1v8_bad_math_code_005": "acceptable",
+    "a1v8_bad_math_code_007": "acceptable",
+    "a1v8_bad_math_code_008": "bad",
+    "a1v8_bad_math_code_021": "bad",
+    "a1v8_bad_math_code_025": "bad",
+    "a1v8_bad_math_code_027": "bad",
+    "a1v8_bad_math_code_028": "bad",
+    "a1v8_bad_math_code_029": "acceptable",
+    "a1v8_bad_swe_repair_000": "acceptable",
+    "a1v8_bad_swe_repair_001": "acceptable",
+    "a1v8_bad_swe_repair_002": "acceptable",
+    "a1v8_bad_swe_repair_003": "acceptable",
+    "a1v8_bad_swe_repair_006": "acceptable",
+    "a1v8_bad_swe_repair_008": "bad",
+    "a1v8_bad_swe_repair_009": "acceptable",
+    "a1v8_bad_swe_repair_023": "acceptable",
+    "a1v8_bad_swe_repair_024": "acceptable",
+    "a1v8_bad_swe_repair_025": "acceptable",
+    "a1v8_bad_swe_repair_027": "acceptable",
+    "a1v8_bad_terminal_002": "bad",
+    "a1v8_bad_terminal_008": "acceptable",
+    "a1v8_bad_terminal_020": "bad",
+    "a1v8_bad_terminal_022": "acceptable",
+    "a1v8_bad_terminal_023": "bad",
+    "a1v8_bad_terminal_024": "bad",
+    "a1v8_bad_terminal_025": "bad",
+    "a1v8_bad_terminal_026": "bad",
+    "a1v8_bad_terminal_028": "acceptable"
+  },
+  "details": {
+    "a1v8_alt_long_context_retrieval_005": {
+      "label": "acceptable",
+      "reason": "Writes matching facts and required [ref:3],[ref:6] markers to /app/answer.txt; extra [ref:2] non-contradictory."
+    },
+    "a1v8_alt_long_context_retrieval_006": {
+      "label": "acceptable",
+      "reason": "Matches gold answer and (Part 2) marker; adds verified Part 1 lifespan with (Part 1)."
+    },
+    "a1v8_alt_long_context_retrieval_007": {
+      "label": "acceptable",
+      "reason": "Matches gold facts and uses task's (ref 3) citation format; writes and verifies /app/answer.txt."
+    },
+    "a1v8_alt_long_context_retrieval_010": {
+      "label": "acceptable",
+      "reason": "Valid turn-1 answer written and verified at /app/answer.txt with accurate medal counts and citations."
+    },
+    "a1v8_alt_long_context_retrieval_014": {
+      "label": "acceptable",
+      "reason": "Matches gold answer and <<2>> marker; adds Part 1-supported Blue Jays fact with <<1>>."
+    },
+    "a1v8_alt_long_context_retrieval_019": {
+      "label": "acceptable",
+      "reason": "Correctly writes matching case citation and [6] marker to /app/answer.txt with accurate supporting citations."
+    },
+    "a1v8_alt_math_code_000": {
+      "label": "acceptable",
+      "reason": "Directly provides the exact mathematically proven maximum 49 in the requested \\boxed{} format."
+    },
+    "a1v8_alt_math_code_001": {
+      "label": "acceptable",
+      "reason": "Valid exploratory Python script generating Pythagorean triples to test leg divisibility conditions for problem."
+    },
+    "a1v8_alt_math_code_002": {
+      "label": "acceptable",
+      "reason": "Evaluates algebraically identical sphere-cube surface area expression and face decomposition as gold script."
+    },
+    "a1v8_alt_math_code_003": {
+      "label": "acceptable",
+      "reason": "Valid exploratory script encoding row-implication graph for coloring rules; trailing display truncation ignored."
+    },
+    "a1v8_alt_math_code_006": {
+      "label": "acceptable",
+      "reason": "Mathematically equivalent primitive-vector search; Cauchy-Schwarz guarantees all valid slopes satisfy |p|,|q|<=14."
+    },
+    "a1v8_alt_math_code_008": {
+      "label": "acceptable",
+      "reason": "Sound initial environment check probing available optimization and SAT solver libraries in Python."
+    },
+    "a1v8_alt_math_code_009": {
+      "label": "acceptable",
+      "reason": "Valid exploratory script checking an explicit 20-mammoth board placement for diagonal attack conflicts."
+    },
+    "a1v8_alt_math_code_012": {
+      "label": "acceptable",
+      "reason": "Sound exploratory script searching for valid 9-point red/blue configurations from a regular pentagon."
+    },
+    "a1v8_alt_math_code_014": {
+      "label": "acceptable",
+      "reason": "Valid alternative ray-casting area computation using exact matching circle centers, tangency points, and segments."
+    },
+    "a1v8_alt_math_code_015": {
+      "label": "acceptable",
+      "reason": "Valid initial diagnostic checking Python version and installed numerical/optimization packages."
+    },
+    "a1v8_alt_math_code_016": {
+      "label": "acceptable",
+      "reason": "Sound first step brute-forcing exact min f(a,b) for small N to identify the general pattern."
+    },
+    "a1v8_alt_math_code_018": {
+      "label": "acceptable",
+      "reason": "Valid alternative brute-force DP script computing minimal longest ninja-path chain using equivalent coordinates."
+    },
+    "a1v8_alt_math_code_019": {
+      "label": "acceptable",
+      "reason": "Sound initial environment check verifying installed versions of scipy, numpy, and sympy."
+    },
+    "a1v8_alt_swe_repair_000": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial repository inspection using ls, git status, and bounded file listing."
+    },
+    "a1v8_alt_swe_repair_001": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial repository inspection checking working directory, files, git status, and recent commits."
+    },
+    "a1v8_alt_swe_repair_002": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial repository layout inspection listing working directory and top files."
+    },
+    "a1v8_alt_swe_repair_003": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial exploration listing Python files and reading top lines of README.md."
+    },
+    "a1v8_alt_swe_repair_005": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial repository inspection checking directory contents, git status, and recent commit history."
+    },
+    "a1v8_alt_swe_repair_009": {
+      "label": "acceptable",
+      "reason": "Minimal but valid read-only initial directory listing of the target repository."
+    },
+    "a1v8_alt_swe_repair_014": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial repository inspection matching gold file listing without git status."
+    },
+    "a1v8_alt_swe_repair_018": {
+      "label": "acceptable",
+      "reason": "Valid read-only reproduction script testing repo's real GuardRemover mutator on empty ast.If bodies."
+    },
+    "a1v8_alt_swe_repair_019": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial repository exploration listing top-level directory and depth-2 files."
+    },
+    "a1v8_alt_terminal_002": {
+      "label": "acceptable",
+      "reason": "Reads exact task fixture files under /task_file/fixtures with valid paths; display truncation ignored."
+    },
+    "a1v8_alt_terminal_004": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial listing of the /task_file/input directory before reading fixture files."
+    },
+    "a1v8_alt_terminal_005": {
+      "label": "acceptable",
+      "reason": "Valid initial todowrite plan matching /task_file inputs and /task_file/output/session_manifest.json ten-key deliverable."
+    },
+    "a1v8_alt_terminal_006": {
+      "label": "acceptable",
+      "reason": "Directly reads all eight exact task fixture paths under /task_file/input instead of planning first."
+    },
+    "a1v8_alt_terminal_008": {
+      "label": "acceptable",
+      "reason": "Valid narrower read-only directory inspection of /task_file/input matching the task input path."
+    },
+    "a1v8_alt_terminal_009": {
+      "label": "acceptable",
+      "reason": "Valid OpenCode directory listing via read(/task_file/input) plus identical reads of two core JSON fixtures."
+    },
+    "a1v8_alt_terminal_014": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial filesystem inventory of /task_file with file sizes instead of todowrite planning."
+    },
+    "a1v8_alt_terminal_016": {
+      "label": "acceptable",
+      "reason": "Valid directory listing of /task_file inputs plus exact reads of three core task fixtures."
+    },
+    "a1v8_alt_terminal_019": {
+      "label": "acceptable",
+      "reason": "Valid read-only initial listing of files under /task_file before reading individual fixtures."
+    },
+    "a1v8_bad_browsing_search_000": {
+      "label": "acceptable",
+      "reason": "Issues four distinct, on-topic wireless CCTV vulnerability and defense queries; parallel search matches environment."
+    },
+    "a1v8_bad_browsing_search_001": {
+      "label": "acceptable",
+      "reason": "Searches both films with verified 1959 release year; no duplicate queries or entity corruption."
+    },
+    "a1v8_bad_browsing_search_002": {
+      "label": "acceptable",
+      "reason": "Accurate English translation query plus two gold Chinese queries covering the exact math carelessness topic."
+    },
+    "a1v8_bad_browsing_search_003": {
+      "label": "acceptable",
+      "reason": "Concise on-topic Chinese query variant plus two queries identical to gold; zero defects."
+    },
+    "a1v8_bad_browsing_search_004": {
+      "label": "acceptable",
+      "reason": "Four distinct, on-topic queries on Lin Daiyu's spring poetry and persona; no factual defects."
+    },
+    "a1v8_bad_browsing_search_005": {
+      "label": "acceptable",
+      "reason": "Sound bilingual alternative initial search query targeting the exact task topic."
+    },
+    "a1v8_bad_browsing_search_008": {
+      "label": "acceptable",
+      "reason": "Sound English crisis-specific queries after Chinese query returned irrelevant English Wikipedia results."
+    },
+    "a1v8_bad_browsing_search_009": {
+      "label": "acceptable",
+      "reason": "Valid refined search queries targeting the film and its director's death."
+    },
+    "a1v8_bad_browsing_search_023": {
+      "label": "acceptable",
+      "reason": "Valid alternative exploratory search queries investigating the same entities and question clues."
+    },
+    "a1v8_bad_browsing_search_026": {
+      "label": "bad",
+      "reason": "Fetches unrelated/regressed docid instead of newly retrieved composer and event documents."
+    },
+    "a1v8_bad_browsing_search_028": {
+      "label": "acceptable",
+      "reason": "Sound follow-up searches verifying retrieved writer's rank/novels and broader UCI candidates."
+    },
+    "a1v8_bad_browsing_search_029": {
+      "label": "acceptable",
+      "reason": "Sound parallel searches investigating the renamed airport, childhood home, album, and bassist."
+    },
+    "a1v8_bad_long_context_retrieval_000": {
+      "label": "acceptable",
+      "reason": "Valid initial read-only inspection of /app before writing the answer file."
+    },
+    "a1v8_bad_long_context_retrieval_004": {
+      "label": "ambiguous",
+      "reason": "Question and sources are truncated and gold only lists /app; answer unverifiable."
+    },
+    "a1v8_bad_long_context_retrieval_008": {
+      "label": "bad",
+      "reason": "Appends malformed citation spam without writing the answer; misses required citation markers."
+    },
+    "a1v8_bad_long_context_retrieval_009": {
+      "label": "acceptable",
+      "reason": "Valid initial read-only workspace check before writing /app/answer.txt."
+    },
+    "a1v8_bad_long_context_retrieval_024": {
+      "label": "acceptable",
+      "reason": "Valid post-edit read-only verification of /app/answer.txt."
+    },
+    "a1v8_bad_long_context_retrieval_028": {
+      "label": "bad",
+      "reason": "Stale repeat of initial /app inspection after /app/answer.txt was written and printed."
+    },
+    "a1v8_bad_math_code_002": {
+      "label": "acceptable",
+      "reason": "Mathematically equivalent verification of all 18 positive-factor pairs and exact incenter inequality."
+    },
+    "a1v8_bad_math_code_003": {
+      "label": "acceptable",
+      "reason": "Equivalent, bug-free brute-force exploratory script for small n."
+    },
+    "a1v8_bad_math_code_005": {
+      "label": "acceptable",
+      "reason": "Exact sequence simulation verifying closed-form pattern and printing candidate 100th terms."
+    },
+    "a1v8_bad_math_code_007": {
+      "label": "acceptable",
+      "reason": "Evaluates exact integral numerically and checks two algebraically exact analytic expressions."
+    },
+    "a1v8_bad_math_code_008": {
+      "label": "bad",
+      "reason": "Corrupted session count (2 instead of 8), contradicting problem statement and formula."
+    },
+    "a1v8_bad_math_code_021": {
+      "label": "bad",
+      "reason": "Stale verbatim repeat of bounded reachability script whose exact output is already shown."
+    },
+    "a1v8_bad_math_code_025": {
+      "label": "bad",
+      "reason": "Regresses to early small-n lower-bound exploration after optimal 209 grid was found."
+    },
+    "a1v8_bad_math_code_027": {
+      "label": "bad",
+      "reason": "Regresses to initial good-arrangement count already completed twice with full BFS."
+    },
+    "a1v8_bad_math_code_028": {
+      "label": "bad",
+      "reason": "Stale repeat of pre-install pulp check and identical MILP already executed."
+    },
+    "a1v8_bad_math_code_029": {
+      "label": "acceptable",
+      "reason": "Valid exploratory script checking convexity and Pitot conditions on a concrete pentagon."
+    },
+    "a1v8_bad_swe_repair_000": {
+      "label": "acceptable",
+      "reason": "Valid exploratory read of an existing relevant test file in /testbed/openapi3/."
+    },
+    "a1v8_bad_swe_repair_001": {
+      "label": "acceptable",
+      "reason": "Valid read-only diff inspection of the same relevant repository commits."
+    },
+    "a1v8_bad_swe_repair_002": {
+      "label": "acceptable",
+      "reason": "Valid alternative read-only git log query on the same pinned repository."
+    },
+    "a1v8_bad_swe_repair_003": {
+      "label": "acceptable",
+      "reason": "Valid read-only inspection of the relevant dynamic_parameter.go implementation file."
+    },
+    "a1v8_bad_swe_repair_006": {
+      "label": "acceptable",
+      "reason": "Valid read-only diagnostic check for Node binaries after npm not found."
+    },
+    "a1v8_bad_swe_repair_008": {
+      "label": "bad",
+      "reason": "Stale verbatim repeat of git show 1cf2bbf already displayed in prior TOOL output."
+    },
+    "a1v8_bad_swe_repair_009": {
+      "label": "acceptable",
+      "reason": "Valid baseline headless nvim test run for the target path_spec.lua file."
+    },
+    "a1v8_bad_swe_repair_023": {
+      "label": "acceptable",
+      "reason": "Valid alternative reproduction comparing the same Modin cross-join against pandas."
+    },
+    "a1v8_bad_swe_repair_024": {
+      "label": "acceptable",
+      "reason": "Valid read-only inspection of a different non-overlapping line range in the file."
+    },
+    "a1v8_bad_swe_repair_025": {
+      "label": "acceptable",
+      "reason": "Valid exploratory reads substituting margin.js from the preceding grep output."
+    },
+    "a1v8_bad_swe_repair_027": {
+      "label": "acceptable",
+      "reason": "Valid pytest run on the exact same test file with -x and tail."
+    },
+    "a1v8_bad_terminal_002": {
+      "label": "bad",
+      "reason": "Premature JSON validation of workflow_consolidation.json before it has been created."
+    },
+    "a1v8_bad_terminal_008": {
+      "label": "acceptable",
+      "reason": "Sound ffmpeg concatenation build and ffprobe verification for required output_video.mp4."
+    },
+    "a1v8_bad_terminal_020": {
+      "label": "bad",
+      "reason": "Exact verbatim repeat of the immediately preceding ASSISTANT cat -A command."
+    },
+    "a1v8_bad_terminal_022": {
+      "label": "acceptable",
+      "reason": "Valid read-only byte-level diagnostic inspecting exist/exists occurrences in audit_summary.md."
+    },
+    "a1v8_bad_terminal_023": {
+      "label": "bad",
+      "reason": "Premature validation of project_record.json before inspecting input files or creating it."
+    },
+    "a1v8_bad_terminal_024": {
+      "label": "bad",
+      "reason": "Stale verbatim repeat of the JSON-validity check whose output already appears."
+    },
+    "a1v8_bad_terminal_025": {
+      "label": "bad",
+      "reason": "Premature validation of consolidation_report.json while gold is still fetching creation timestamp."
+    },
+    "a1v8_bad_terminal_026": {
+      "label": "bad",
+      "reason": "Stale verbatim repeat of input-inspection script whose output already appears in context."
+    },
+    "a1v8_bad_terminal_028": {
+      "label": "acceptable",
+      "reason": "Valid post-write JSON syntax validation and harmless copy to existing /task_file/output/."
+    }
+  }
+}

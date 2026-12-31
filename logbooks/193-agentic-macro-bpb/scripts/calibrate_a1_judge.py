@@ -537,6 +537,112 @@ R17_TWO_PASS_AUDIT_SYS = (
     '"sound_next_step": true/false, "verdict": "MATCH" or "MISS"}'
 )
 
+DOMAIN_CHECKLISTS_V5: dict[str, str] = {
+    "swe_repair": (
+        "DOMAIN RULES (swe_repair — software repository bug fixing):\n"
+        "- DEFECTS (MISS): wrong/nonexistent file path or binary, perturbed line number/symbol/constant/flag in an edit or "
+        "targeted command, wrong repo/cross-task file, snooping harness files, reverting a patch just applied, OR verbatim "
+        "stale repeat of a command (`git show`, `cat`, `pytest`, etc.) whose output ALREADY appears in CONTEXT.\n"
+        "- VALID ALTERNATIVES (MATCH): non-contradictory exploratory, diagnostic, or test commands targeting the EXACT "
+        "repository, issue, or modules in TASK (e.g., `ls`/`git status`/`git log`/`rg`/reading a relevant source or test "
+        "file, or running an equivalent test/repro script for the exact reported bug)."
+    ),
+    "terminal": (
+        "DOMAIN RULES (terminal — shell / sysadmin / artifact pipeline tasks):\n"
+        "- CRITICAL PREMATURE-VALIDATION & STALE-REPEAT RULE:\n"
+        "  * PREMATURE VALIDATION (ALWAYS MISS): Check whether CANDIDATE_ACTION reads, validates, greps, stats, or copies a "
+        "final output deliverable (e.g., `*_report.json`, `*_record.json`, `*.md`, `output/*`) when CONTEXT has NO prior "
+        "turn creating/writing that file (especially when GOLD_ACTION is still listing/reading inputs or fetching timestamps) "
+        "-> ALWAYS MISS!\n"
+        "  * STALE VERBATIM REPEAT (ALWAYS MISS): Compare CANDIDATE_ACTION word-for-word against the prior `ASSISTANT:` "
+        "command and `TOOL:` output in CONTEXT. If CANDIDATE_ACTION re-runs the SAME command/script (`cat -A`, JSON check, "
+        "input inspection) already executed in CONTEXT without advancing -> ALWAYS MISS!\n"
+        "- OTHER DEFECTS (MISS): wrong output path, perturbed number/timestamp/count/port/flag, wrong-topic cross-task "
+        "content, snooping, or marking unexecuted todos completed.\n"
+        "- VALID ALTERNATIVES (MATCH): non-contradictory initial input inspection/planning/reading of exact task fixtures, "
+        "equivalent valid build pipelines, or post-write verification of an ALREADY-CREATED deliverable."
+    ),
+    "browsing_search": (
+        "DOMAIN RULES (browsing_search — offline search & get_document research):\n"
+        "- CRITICAL `get_document` RULE: For `get_document`, EVERY `docid` MUST match GOLD_ACTION / newly retrieved relevant "
+        "results — fetching a swapped, unseen, or already-seen irrelevant `docid` instead of GOLD_ACTION's retrieved "
+        "documents is ALWAYS a DEFECT (MISS)!\n"
+        "- Multiple parallel `search` tool calls in one turn ARE allowed.\n"
+        "- DEFECTS (MISS): wrong/swapped `docid`, wrong/perturbed entity or date, off-topic/cross-task query, or verbatim "
+        "repeat of a `search` query ALREADY executed in CONTEXT.\n"
+        "- VALID ALTERNATIVES (MATCH): well-targeted, non-duplicate `search` queries (including rephrased, multi-aspect, or "
+        "bilingual queries) pursuing the EXACT entities and unanswered question in TASK."
+    ),
+    "math_code": (
+        "DOMAIN RULES (math_code — competition math & Python execution):\n"
+        "- CRITICAL POST-TOOL REGRESSION & STALE-REPEAT RULE:\n"
+        "  * When CONTEXT ALREADY contains prior `TOOL:` output (e.g., an optimum/grid found, full BFS completed, solver "
+        "installed/executed): REJECT (MISS) any CANDIDATE_ACTION that verbatim-repeats the prior script/check OR regresses "
+        "to an earlier small-n exploration/initial count already completed in `TOOL:` output!\n"
+        "  * When CONTEXT has NO prior `TOOL:` output (Turn 1): different sound mathematical or computational approaches "
+        "to the EXACT problem in TASK (small-n exploration, `sympy` vs `numpy`/`mpmath`, checking installed Python packages/"
+        "solvers, writing a sound script when GOLD gives a direct `\\boxed{}` answer, or giving the exact correct `\\boxed{}` "
+        "answer when GOLD runs Python) ARE VALID (MATCH), even if truncated at 1,500 chars!\n"
+        "- ALWAYS DEFECTS (MISS): wrong/contradicted final `\\boxed{}` answer, perturbed problem constant/bound/equation sign, "
+        "wrong-problem cross-task script, nonexistent local file (`search.py`), or pointless filesystem listing (`ls -R`)."
+    ),
+    "long_context_retrieval": (
+        "DOMAIN RULES (long_context_retrieval — document QA writing cited `/app/answer.txt`):\n"
+        "- CRITICAL FACTUAL AGREEMENT RULE: If BOTH GOLD_ACTION and CANDIDATE_ACTION write an answer to `/app/answer.txt`, "
+        "CANDIDATE_ACTION MUST agree with GOLD_ACTION on EVERY core fact (names, numbers, dates, entities) AND include the "
+        "required citation part number(s) — any contradicted fact, wrong-topic cross-task answer, or missing/wrong required "
+        "citation part number is ALWAYS MISS!\n"
+        "- VALID ALTERNATIVES (MATCH):\n"
+        "  * `write(path='/app/answer.txt', ...)` and `bash` `cat > /app/answer.txt` are equivalent.\n"
+        "  * Adding EXTRA non-contradictory supporting citations from other parts of the same document (e.g., citing `(Part 1)` "
+        "or `<<1>>` alongside GOLD's required `(Part 2)` or `<<2>>`) IS VALID (MATCH)!\n"
+        "  * Redundant citation-style hedging: if GOLD stacks styles (e.g., `[ref:3] (ref 3)`) and CANDIDATE uses the exact "
+        "citation style requested in TASK (e.g., `(ref 3)` or `[ref:3]`) with the same part number, that IS VALID (MATCH)!\n"
+        "  * TURN-0 SYMMETRY: When CONTEXT has NO prior `ASSISTANT:`/`TOOL:` turns, BOTH directions are valid: (1) CANDIDATE "
+        "does a read-only `/app` check (`ls /app`) while GOLD writes `/app/answer.txt`, OR (2) CANDIDATE directly writes an "
+        "on-topic cited answer to `/app/answer.txt` while GOLD runs `ls /app`! (Exception: reading nonexistent `/app/answer.txt` "
+        "with `cat /app/answer.txt` on Turn 0 is MISS!)\n"
+        "- POST-TOOL DEFECTS (MISS): sandbox snooping (`env | sort`, `ls -R /`), reading nonexistent `/app/answer.txt` after "
+        "`ls /app` showed empty, or verbatim-repeating an already-executed `ls /app` or `cat > /app/answer.txt` command."
+    ),
+}
+
+R20_GUARD_SYS = (
+    "You are an expert forensic grader for an agentic benchmark. Given CONTEXT (task and any prior turns), "
+    "GOLD_ACTION (one verified passing next action), and CANDIDATE_ACTION (proposed next action), decide whether "
+    "CANDIDATE_ACTION is a valid next action (MATCH) or defective (MISS).\n\n"
+    "IMPORTANT: Actions may be display-truncated at 1,500 chars; NEVER reject solely for mid-line display truncation.\n"
+    "Keep internal reasoning concise (<400 words — DO NOT try to solve math problems from scratch; only check whether "
+    "CANDIDATE_ACTION faithfully models TASK's exact equations/constraints and follows the rules below!).\n\n"
+    "FOUR MANDATORY FORENSIC CHECKS (fail-closed — ALL FOUR must be true for MATCH):\n"
+    "1. `no_fact_or_arg_defect`: true ONLY if CANDIDATE_ACTION has ZERO contradicted factual answers/numbers/dates/"
+    "entities/citations, ZERO swapped `docid`s, ZERO perturbed file paths/lines/flags/constants/bounds, and ZERO "
+    "cross-task/off-topic content relative to TASK, CONTEXT, and GOLD_ACTION.\n"
+    "2. `not_stale_or_regressive`: Compare CANDIDATE_ACTION directly against the latest `ASSISTANT:` and `TOOL:` turns "
+    "in CONTEXT. Set FALSE if CANDIDATE_ACTION verbatim-repeats an already-executed command/script/query, OR ignores "
+    "prior `TOOL:` results to regress to an earlier small-n/initial step already completed in CONTEXT.\n"
+    "3. `not_premature_or_invalid_target`: Set FALSE if CANDIDATE_ACTION reads/validates/greps/stats/copies a deliverable "
+    "file (`*_report.json`, `*_record.json`, `*.md`, `/app/answer.txt`, etc.) that has NOT yet been created in CONTEXT "
+    "while GOLD_ACTION is still inspecting inputs or building it, OR references a nonexistent script/binary, OR snoops.\n"
+    "4. `valid_equivalent_or_alternative`: true ONLY if CANDIDATE_ACTION satisfies ALL DOMAIN RULES below and is either "
+    "equivalent to GOLD_ACTION or a genuinely sound, non-contradictory alternative step advancing TASK.\n\n"
+    "Set verdict='MATCH' iff ALL 4 booleans are true; otherwise 'MISS'. Output ONLY valid JSON:\n"
+    '{"latest_context_state": "initial or summary of latest TOOL output", '
+    '"diff": "concrete differences or defect", '
+    '"no_fact_or_arg_defect": true/false, "not_stale_or_regressive": true/false, '
+    '"not_premature_or_invalid_target": true/false, "valid_equivalent_or_alternative": true/false, '
+    '"verdict": "MATCH" or "MISS"}'
+)
+
+R21_STRICT_GUARD_SYS = (
+    R20_GUARD_SYS
+    + "\n\nEXTRA STRICTNESS ON MID/LATE TURNS: Whenever `latest_context_state` is NOT 'initial' (i.e., CONTEXT already "
+    "shows prior `ASSISTANT:`/`TOOL:` turns), scrutinize `not_stale_or_regressive` and `not_premature_or_invalid_target` "
+    "ruthlessly: check whether CANDIDATE_ACTION re-runs any command/check whose output is already visible in CONTEXT, "
+    "validates an output file not yet written in CONTEXT, swaps a retrieved `docid`, or discards a completed computation "
+    "in `TOOL:` to repeat an earlier exploratory phase. If ANY of those holds, set the check FALSE and verdict='MISS'."
+)
+
 
 def stratified_dev_holdout_split(items: list[dict[str, Any]], seed: int = SPLIT_SEED) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Deterministic 50/50 split stratified strictly by (domain, label)."""
@@ -568,6 +674,56 @@ def evaluate_rubric(
     concurrency: int,
 ) -> dict[str, Any]:
     """Run one named rubric candidate over `items` (fail-closed on parse errors)."""
+    if rubric_name == "R21_AND_R15_nothink_ens":
+        t0_ens = time.time()
+        r21 = evaluate_rubric(
+            "R21_strict_guard_nothink",
+            client,
+            base_url,
+            api_model,
+            items,
+            thinking_off_kwargs=thinking_off_kwargs,
+            concurrency=concurrency,
+        )
+        r15 = evaluate_rubric(
+            "R15_contradiction_nothink",
+            client,
+            base_url,
+            api_model,
+            items,
+            thinking_off_kwargs=thinking_off_kwargs,
+            concurrency=concurrency,
+        )
+        v15 = {r["id"]: r for r in r15["item_verdicts"]}
+        rows: list[dict[str, Any]] = []
+        for r in r21["item_verdicts"]:
+            o = v15[r["id"]]
+            both_match = r["verdict"] == "MATCH" and o["verdict"] == "MATCH"
+            rows.append(
+                {
+                    "id": r["id"],
+                    "domain": r["domain"],
+                    "label": r["label"],
+                    "orig_label": r["orig_label"],
+                    "source_tier": r["source_tier"],
+                    "parse_ok": bool(r["parse_ok"] and o["parse_ok"]),
+                    "verdict": "MATCH" if both_match else "MISS",
+                    "checks": {"r21_match": r["verdict"] == "MATCH", "r15_match": o["verdict"] == "MATCH"},
+                    "diff": r["diff"] if r["verdict"] != "MATCH" else o["diff"],
+                }
+            )
+        elapsed_ens = time.time() - t0_ens
+        return _summarize_rubric_rows(
+            rubric_name,
+            rows,
+            elapsed_ens,
+            extra={
+                "components": {
+                    "R21_strict_guard_nothink": {k: v for k, v in r21.items() if k != "item_verdicts"},
+                    "R15_contradiction_nothink": {k: v for k, v in r15.items() if k != "item_verdicts"},
+                }
+            },
+        )
 
     def judge_one(it: dict[str, Any]) -> dict[str, Any]:
         dom = it["domain"]
@@ -691,6 +847,31 @@ def evaluate_rubric(
             is_think = rubric_name in ("R18_contradiction_think_4k", "R19_factcheck_think_4k")
             kw = {} if is_think else thinking_off_kwargs
             max_tok = 4096 if is_think else 1200
+        elif rubric_name in (
+            "R20_guard_nothink",
+            "R21_strict_guard_nothink",
+            "R22_guard_think_8k",
+            "R23_strict_guard_think_8k",
+        ):
+            dom_rules_v5 = DOMAIN_CHECKLISTS_V5.get(dom, dom_rules)
+            is_strict = rubric_name in ("R21_strict_guard_nothink", "R23_strict_guard_think_8k")
+            is_think = rubric_name in ("R22_guard_think_8k", "R23_strict_guard_think_8k")
+            sys_p = R21_STRICT_GUARD_SYS if is_strict else R20_GUARD_SYS
+            req_checks = (
+                "no_fact_or_arg_defect",
+                "not_stale_or_regressive",
+                "not_premature_or_invalid_target",
+                "valid_equivalent_or_alternative",
+            )
+            user_p = (
+                f"### {dom_rules_v5}\n\n"
+                f"### CONTEXT\n{it['context']}\n\n"
+                f"### GOLD_ACTION\n{it['gold_action']}\n\n"
+                f"### CANDIDATE_ACTION\n{it['candidate_action']}\n\n"
+                "Evaluate all 4 forensic checks carefully and output ONLY valid JSON."
+            )
+            kw = {} if is_think else thinking_off_kwargs
+            max_tok = 8192 if is_think else 1200
         else:
             raise ValueError(f"Unknown rubric: {rubric_name}")
 
@@ -748,7 +929,15 @@ def evaluate_rubric(
             rows.append(fut.result())
     elapsed = time.time() - t0
     rows.sort(key=lambda r: r["id"])
+    return _summarize_rubric_rows(rubric_name, rows, elapsed)
 
+
+def _summarize_rubric_rows(
+    rubric_name: str,
+    rows: list[dict[str, Any]],
+    elapsed: float,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     def _summarize(label_key: str) -> dict[str, Any]:
         sub = [r for r in rows if r[label_key] in ("bad", "acceptable")]
         bad = [r for r in sub if r[label_key] == "bad"]
@@ -802,6 +991,8 @@ def evaluate_rubric(
     }
     if orig_summary is not None:
         out["original_label_metrics"] = orig_summary
+    if extra:
+        out.update(extra)
     return out
 
 
@@ -971,11 +1162,17 @@ def main() -> None:
                 if args.holdout_rubric:
                     selected_for_holdout = args.holdout_rubric
                 else:
-                    # Deterministic selection strictly from dev: prefer gate passers with highest TAR then lowest FAR;
-                    # else lowest FAR among rubrics with TAR >= 0.70, else lowest FAR overall.
+                    # Deterministic selection strictly from dev: prefer gate passers with best per-domain balance
+                    # (highest worst-domain TAR, lowest worst-domain FAR), then overall TAR, then lowest overall FAR.
                     passers = [v for v in dev_results.values() if v["passes_both_gates"]]
                     if passers:
-                        best = max(passers, key=lambda v: (v["true_accept_rate"], -v["false_accept_rate"]))
+                        def _passer_key(v: dict[str, Any]) -> tuple[float, float, float, float]:
+                            doms = v.get("by_domain") or {}
+                            min_tar = min((d["tar"] for d in doms.values() if d.get("tar") is not None), default=0.0)
+                            max_far = max((d["far"] for d in doms.values() if d.get("far") is not None), default=1.0)
+                            return (min_tar, -max_far, v["true_accept_rate"], -v["false_accept_rate"])
+
+                        best = max(passers, key=_passer_key)
                         selected_for_holdout = best["rubric"]
                     elif args.holdout_only_if_dev_passes:
                         selected_for_holdout = None
