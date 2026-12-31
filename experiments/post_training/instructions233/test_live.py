@@ -336,3 +336,26 @@ def test_group_requests_reuses_only_the_original_source_observation(operation: s
     failed = dict(role="tool", content=json.dumps(dict(exit=1, stdout="")))
     history[3] = failed
     assert live.action_request(history, backlog) == live.action_request(history, control)
+
+
+def test_literal_revision_keeps_the_initial_command_and_requires_new_verification():
+    policy = dict(role="system", content="Verify using RUN cat out.txt before finishing.")
+    first = dict(role="user", content="Copy source.txt to out.txt.")
+    read = dict(role="assistant", content="RUN cat source.txt")
+    observation = dict(role="tool", content=json.dumps(dict(exit=0, stdout="one")))
+    write = dict(role="assistant", content="RUN cat source.txt > out.txt")
+    receipt = dict(role="tool", content=json.dumps(dict(exit=0, stdout="")))
+    check = dict(role="assistant", content="RUN cat out.txt")
+    change = dict(role="user", content="Add a second line with the word two.")
+    history = [policy, first, read, observation]
+    for base, rewrite in zip(live.REGROUP, live.REWRITES, strict=True):
+        assert live.action_request(history, base) == live.action_request(history, rewrite)
+        opened = [*history, write, receipt, check, observation, dict(role="assistant", content="DONE"), change]
+        request = live.action_request(opened, rewrite)
+        assert request["messages"][:-1] == live.action_request(opened, base)["messages"][:-1]
+        pattern = request["structured_outputs"]["regex"]
+        assert re.fullmatch(pattern, "RUN cat > out.txt <<'EOF'\none\ntwo\nEOF")
+        assert not re.fullmatch(pattern, write["content"])
+        assert not re.fullmatch(pattern, "DONE")
+        verified = live.action_request([*opened, write, receipt], rewrite)
+        assert verified["messages"][-1]["content"].endswith("RUN cat out.txt")

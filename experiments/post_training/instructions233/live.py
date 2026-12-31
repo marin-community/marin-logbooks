@@ -26,6 +26,7 @@ READBACK = f"cat {REPORT}"
 MAX_CALLS = 6
 PER_TURN = 6144
 PER_CALL = 2048
+LITERAL_REVISION_LIMIT = 144
 
 
 class ActionMode(StrEnum):
@@ -54,6 +55,8 @@ class ActionMode(StrEnum):
     BACKLOG = "backlog"
     REVIEW = "review"
     REVIEW_BACKLOG = "review-backlog"
+    REWRITE = "rewrite"
+    REBUILD = "rebuild"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
@@ -61,7 +64,8 @@ EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
 HISTORY = (ActionMode.SYNTAX, ActionMode.READBACK)
 REGROUP = (ActionMode.SORT_HINT, ActionMode.BACKLOG)
 CHECKED = (ActionMode.REVIEW, ActionMode.REVIEW_BACKLOG)
-REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *REGROUP, *CHECKED)
+REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
+REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *REGROUP, *CHECKED, *REWRITES)
 
 
 WRITE_GUIDANCE = (
@@ -190,9 +194,10 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     )
     pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
+    literal_revision = mode in REWRITES and sum(m["role"] == "user" for m in history) > 1
     messages = list(history)
-    if requested in (*REGROUP, *CHECKED):
-        if requested in (ActionMode.BACKLOG, ActionMode.REVIEW_BACKLOG):
+    if requested in (*REGROUP, *CHECKED, *REWRITES):
+        if requested in (ActionMode.BACKLOG, ActionMode.REVIEW_BACKLOG, ActionMode.REBUILD):
             messages = regroup(messages)
         sorting = any(
             m["role"] == "user"
@@ -223,7 +228,7 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
             guidance += PRESERVE_GUIDANCE
             if requested == ActionMode.REFRESH and mode == ActionMode.POLICY_LAST:
                 guidance += REVISION_GUIDANCE
-        elif writing and requested == ActionMode.LITERAL:
+        elif writing and (requested == ActionMode.LITERAL or literal_revision):
             guidance = (
                 "Produce the complete new file directly using a single quoted shell here-document. "
                 "Check the policy before accepting each change. Keep every unrelated requirement and recompute "
@@ -369,6 +374,7 @@ async def episode(
         for i, request in enumerate(case.requests):
             history.append(dict(role="user", content=request))
             remaining = PER_TURN
+            limit = LITERAL_REVISION_LIMIT if i and mode in REWRITES else PER_CALL
             verified = done = False
             for call in range(MAX_CALLS):
                 reviewing = i > 0 and call == 0 and mode in CHECKED
@@ -384,7 +390,7 @@ async def episode(
                         **payload,
                         temperature=0,
                         top_p=1.0,
-                        max_tokens=min(PER_CALL, remaining),
+                        max_tokens=min(limit, remaining),
                     ),
                 )
                 (choice,) = response["choices"]
