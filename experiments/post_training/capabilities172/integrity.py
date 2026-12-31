@@ -5,6 +5,7 @@
 
 import hashlib
 import json
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import combinations
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import click
 from tokenizers import Tokenizer
+from verifyit.modes.extract import BOXED, brace_end
 
 from . import practice_report, release_practice
 from .marker_policy import DIRECT, THINK
@@ -70,6 +72,23 @@ def response(root: Path, index: int) -> dict:
     return json.loads((root / f"{index}.json").read_bytes())["response"]
 
 
+def first_box_stop(tokens: list[int], tok: Tokenizer) -> int | None:
+    """Return the shortest original ID prefix containing the first balanced box."""
+    text = tok.decode(tokens, skip_special_tokens=False)
+    start = text.find(BOXED)
+    while start >= 0:
+        end = brace_end(text, start + len(BOXED))
+        if end >= 0:
+            prefix = text[: end + 1]
+            return bisect_left(
+                range(len(tokens) + 1),
+                True,
+                key=lambda n: tok.decode(tokens[:n], skip_special_tokens=False).startswith(prefix),
+            )
+        start = text.find(BOXED, start + len(BOXED))
+    return None
+
+
 def audit(root: Path, reference: Path, panel: list[dict], tok: Tokenizer) -> list[practice_report.Result]:
     """Verify the official records and emit only grouped diagnostics."""
     verify_receipt(root)
@@ -114,6 +133,12 @@ def audit(root: Path, reference: Path, panel: list[dict], tok: Tokenizer) -> lis
         if not thinking:
             text = tok.decode(tokens, skip_special_tokens=False)
             stats["multiple_boxes"] += int(text.count(r"\boxed{") > 1)
+        stop = first_box_stop(tokens, tok)
+        if stop is not None:
+            stats["boxed"] += 1
+            stats["generated_after_box"] += len(tokens) - stop
+            if thinking and check.mode_ok and stop < check.positions[1]:
+                stats["interior_after_box"] += check.positions[1] - stop
         for j in check.errors:
             before = tok.decode(tokens[:j], skip_special_tokens=False)
             after = tok.decode(tokens[j + 1 :], skip_special_tokens=False)

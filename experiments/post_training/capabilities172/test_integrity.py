@@ -3,7 +3,10 @@
 
 from itertools import product
 
-from .integrity import inspect_ids
+from tokenizers import Tokenizer
+from tokenizers.models import WordLevel
+
+from .integrity import first_box_stop, inspect_ids
 from .release_meter import END_THINK as C
 from .release_meter import START_THINK as O
 from .release_meter import count_output
@@ -33,3 +36,10 @@ def test_gap_counts_match_meter_on_all_short_sequences():
         for seq in product((O, C, 1), repeat=length):
             for finish in ("stop", "length"):
                 assert inspect_ids(list(seq), finish, True).usage == count_output(list(seq), finish)
+
+
+def test_first_box_finishes_inside_a_token():
+    vocabulary = {r"\boxed{": 0, r"\frac{": 1, "1}{2": 2, "}}.": 3, "tail": 4}
+    tok = Tokenizer(WordLevel(vocabulary))
+    assert first_box_stop([0, 1, 2, 3, 4, 0, 3], tok) == 4
+    assert first_box_stop([0, 1, 2], tok) is None
