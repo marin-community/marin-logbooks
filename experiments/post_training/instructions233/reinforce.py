@@ -30,6 +30,7 @@ from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
 
 REPLY_LIMIT = 2048
 CURVE_PERIODS = 3
+ACTION_TURNS = 4
 
 
 @click.command()
@@ -82,7 +83,14 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
     if study.action_probes:
         size = len(curve.with_actions())
         config = config.merge(
-            RecipePatch(environment=sections.Environment(task_sessions={"factory_order": ["shellsim"]}))
+            RecipePatch(
+                environment=sections.Environment(
+                    task_sessions={
+                        "factory_order": ["shellsim"],
+                        "task_spec": {"session": {"max_turns": ACTION_TURNS}},
+                    }
+                )
+            )
         )
     _, in_flight = workload.batch_parameters(config)
     config = config.merge(
@@ -90,7 +98,7 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
             context_budget=ContextBudget(
                 request_window_tokens=8192,
                 max_new_tokens_per_turn=REPLY_LIMIT,
-                max_turns=4 if study.action_probes else 1,
+                max_turns=ACTION_TURNS if study.action_probes else 1,
             ),
             trainer=sections.Trainer(
                 project_name="marin-snowball-rl",

@@ -2395,3 +2395,21 @@ uv run --no-sync python -m "$mod" "$root/dispatch/2026.12.31.16/exports" a115b5c
 After the workers finished, Iris accepted the interactive workspace smoke
 `/dlwh/checkpoints-ih233-terminal-smoke-2026.12.31.17-coordinator-b648956e`
 from [the workspace check](https://github.com/marin-community/marin-logbooks/commit/2ebb0724305a4561a96dc2ea0de9291c8e086c4b).
+
+### 2026-12-31 15:31 UTC — Correct the task session limit before the comparison
+
+The first smoke preview showed four generator turns. I missed the separate
+[TaskSpec session default](https://github.com/marin-community/marin-logbooks/blob/90bb009badace6b880b38d8c52a88cebf261c101/vendor/skyrl/skyrl-train/skyrl_train/config/task_session_config/default.yaml#L57-L58)
+of one. The recorded step-zero evaluation has 96 workspaces. In 90 the
+model requested a tool and the harness stopped after the first response
+to that request. The other six ended without a tool call. Five saved
+files matched their targets. The one-turn run cannot measure whether
+the model finishes after a tool observation.
+
+Set `environment.task_sessions.task_spec.session.max_turns` and the
+context budget from the same constant. Verified both four-turn limits
+in the corrected preview and reran all 52 tests. Repeat the smoke command
+at `2026.12.31.20` from the release. Require evidence of continuations
+after tool results as well as independent checks of positively graded
+files before the longer study. Keep the first attempt as a one-turn
+diagnostic only. Versions 18 and 19 were previews and never submitted.
