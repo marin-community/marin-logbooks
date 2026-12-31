@@ -2351,3 +2351,47 @@ the option rejected the completed text-only Concise smoke receipt as
 incomplete. Both full previews specify 75 updates, validation every 25,
 four turns, the ShellSim backend alone and no weight saves. The latest
 two-prefix storage check was 9,542,612,055,121 bytes.
+
+### 2026-12-31 15:21 UTC — Direct responses lengthen and explicit delegation helps few quoted edits
+
+Each training job completed all five workers and its coordinator. Both
+native receipts report success with no exported model. Every update had
+finite policy loss, finite gradient norm and full reward coverage. Each
+panel contains 256 answers. Report the mean of the three family rates.
+
+| Run | Update | Orders / 48 | Exact edits / 32 | Second files / 48 | Mean | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Concise | 0 | 0 | 6 | 0 | 6.25% | 34,704 |
+| Concise | 25 | 34 | 13 | 6 | 41.32% | 129,244 |
+| Concise | 50 | 39 | 13 | 12 | 48.96% | 152,407 |
+| Concise | 75 | 36 | 20 | 7 | 50.69% | 146,880 |
+| Dispatch | 0 | 17 | 8 | 0 | 20.14% | 126,808 |
+| Dispatch | 25 | 34 | 16 | 2 | 41.67% | 123,163 |
+| Dispatch | 50 | 37 | 17 | 9 | 49.65% | 154,439 |
+| Dispatch | 75 | 34 | 16 | 14 | 50.00% | 157,941 |
+
+Concise gained 44.44 points [37.15, 51.39] over its unusually weak
+step zero and used 4.23 times the generated tokens. At the final step
+it passed 20 of 32 exact edits against Handoff’s 11 but lost eight
+work orders. Even with the direct
+response setting the output token count was within 6% of Handoff by
+the end of training. It solved four of eight quotation pairs on TOML,
+none of the eight retractions and none of 24 gauge pairs.
+
+Dispatch gained 29.86 points [21.18, 38.19] at 1.246 times the
+generated tokens. Thirteen of its fourteen successful follow-up pairs
+were concert edits. Of 24 archived suggestions it got one right. It
+passed 23 of the 24 direct calibration edits. Explicit delegation in
+training left this distinction largely unresolved. Keep both as
+development results. Neither beats Extended's final 54.86% mean.
+
+```bash
+root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+mod=experiments.post_training.instructions233.probe_report
+uv run --no-sync python -m "$mod" "$root/concise/2026.12.31.15/exports" ad4641775921 --updates 75 --curve-period 25
+uv run --no-sync python -m "$mod" "$root/dispatch/2026.12.31.16/exports" a115b5c9faeb --updates 75 --curve-period 25
+```
+
+After the workers finished, Iris accepted the interactive workspace smoke
+`/dlwh/checkpoints-ih233-terminal-smoke-2026.12.31.17-coordinator-b648956e`
+from [the workspace check](https://github.com/marin-community/marin-logbooks/commit/2ebb0724305a4561a96dc2ea0de9291c8e086c4b).
