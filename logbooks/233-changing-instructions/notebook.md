@@ -609,3 +609,57 @@ done
 
 The release, both event checkpoints and the reference servers were stopped after verifying
 the saved response counts. The teacher job is collecting demonstrations.
+
+### 2026-12-31 05:48 UTC — Compare learning rates on 192 verified pairs
+
+The first Qwen collection kept just 18 of 256 lock pairs. A single request timed out
+after the client had saved 2,191 responses. The deployment stayed healthy. Validate and
+resume those records to complete all 3,072 requests. In a [second collection](https://github.com/marin-community/marin-logbooks/commit/a6eee2f325559284fa08f26963afaf3e0fa73196)
+use new problems and ask the teacher to check the group, fixed number and prerequisites.
+Include 256 more lock pairs and 64 pairs per other rule. Show the reminder only to the
+teacher. No selected answers enter that reminder. Keep the original conversation in
+student training.
+
+| Collection | Responses | Exact | Unfinished | Lock | Speaker | Withdraw | Example | Limit | Exception |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 3,072 | 1,502 | 1,254 | 18 | 71 | 59 | 103 | 81 | 50 |
+| Additional | 1,152 | 358 | 741 | 81 | 2 | 2 | 3 | 0 | 1 |
+
+The last six columns count pairs with two exact final answers and complete generations.
+The high rejection rate limits representativeness. The checks verify final answers.
+They cannot establish that every intermediate statement is correct. The second collection
+changed both the prompt and the data distribution. Its yield does not estimate a causal
+prompt effect. In total 471 of 2,112 pairs passed.
+
+Sample 32 pairs per rule without replacement and shuffle. The [token audit](https://github.com/marin-community/marin-logbooks/commit/ea5bf7abb775a3a0ab28fa72a7922d3ac5d6176b)
+verified 384 unique release inputs, 698,032 tokens, a maximum length of 2,444 and 578,700
+supervised tokens. Mask earlier assistant acknowledgements and train on the final reply
+alone. The local and private storage copies had SHA-256
+`9e03b1284fdf93b778d0b9b85feb47a6f77e040d407b64c363d2a6872d15fec8`.
+The archive contains code and aggregate findings. Regenerating teacher responses can
+change the hash. Training requires the matching private input.
+
+```bash
+umask 077
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.focus" ih233-demo-a scratch/233/focus-a.jsonl --mode collect
+uv run --no-sync python -m "$mod.focus" ih233-demo-a scratch/233/focus-a.jsonl --mode report \
+    --combine scratch/233/demo-a.jsonl scratch/233/workshop-32.jsonl 32
+uv run --no-sync python -m "$mod.verify_training" scratch/233/workshop-32.jsonl
+bash experiments/post_training/instructions233/train.sh gentle cw-us-east-02a submit
+bash experiments/post_training/instructions233/train.sh standard cw-us-east-02a submit
+```
+
+The [two runs](https://github.com/marin-community/marin-logbooks/commit/27f182791df5a6f6e7945c54c90420021f476b8d)
+start from v0.25 with batch size 16, context 3,072, token-weighted gradient accumulation,
+24 updates and bfloat16 exports. Gentle peaks at 0.0000003 and Standard at 0.000001.
+Only this comparison holds the data and training setup fixed. The event runs differed
+in several other respects. All 26 focused tests passed and the type checker reported
+zero errors. Iris accepted both interactive coordinators in US East at 05:48 UTC.
+Each requests four nodes with eight H100s per node.
+
+- `/dlwh/ih233-workshop-gentle-20261231-1`
+- `/dlwh/ih233-workshop-standard-20261231-1`
+
+Check arithmetic retention alongside the two prompt comparisons before making any
+claim about progress. No model has been evaluated on reserved cases.
