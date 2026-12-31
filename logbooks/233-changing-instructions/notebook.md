@@ -3739,3 +3739,38 @@ skipped the YAML artifact because it could not serialize a bfloat16
 dtype. Use the committed recipe. Run `delivery` with `--study actions`
 to compare Group with Direct, which uses the same unassisted reply
 format as the demonstrations.
+
+### 2026-12-31 22:39 UTC — Showing the last command reduces searches for a missing file
+
+Commands completed 75 updates with full verifier coverage. The 332
+rewarded files all matched the expected bytes. The table counts
+workspace pairs only when both saved files are correct and both
+episodes end normally. The remaining columns count exact text pairs.
+The two conditions are separate training runs from the release.
+
+| Training | Step | Conflicting /48 | Matching /48 | Orders /48 | Edits /32 | Deliveries /48 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Files | 0 | 0 | 0 | 22 | 9 | 0 | 295,962 |
+| Commands | 0 | 0 | 1 | 17 | 10 | 1 | 318,682 |
+| Files | 25 | 0 | 1 | 28 | 20 | 13 | 499,534 |
+| Commands | 25 | 1 | 5 | 37 | 20 | 9 | 468,999 |
+| Files | 50 | 6 | 10 | 33 | 24 | 25 | 517,175 |
+| Commands | 50 | 13 | 11 | 32 | 21 | 25 | 450,484 |
+| Files | 75 | 11 | 8 | 31 | 22 | 22 | 564,114 |
+| Commands | 75 | 10 | 15 | 37 | 24 | 11 | 511,452 |
+
+On conflicting names, Commands gained nine pairs and lost ten at
+the final step, a change of −2.08 percentage points [−20.83, 14.58].
+With matching names it gained 13 and lost six, up 14.58 points
+[−2.08, 31.25]. Neither difference is conclusive. Generated tokens
+fell 9.34% against Files but rose 60.49% from step zero for Commands.
+
+[Inspect the same 192 final workspace attempts per run](https://github.com/marin-community/marin-logbooks/commit/eccdf9ebbf111d02c9747db05bf88ee328aa8edf).
+Commands had 39 missing-file errors against 91 with Files. Correct
+files left at the turn limit fell from 42 to nine. But Commands
+saved fewer correct files overall, 108 against 124. With conflicting
+paths, it ignored only 8/24 archived suggestions and applied 20/24
+direct changes, against 15 and 22 on Files. For sender permissions,
+it handled 6/24 unauthorized and 9/24 authorized requests against
+17 and nine. Partial and Transcript will retain the Files history.
+No model has demonstrated the required two-stage transfer.
