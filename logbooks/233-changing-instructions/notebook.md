@@ -3774,3 +3774,70 @@ direct changes, against 15 and 22 on Files. For sender permissions,
 it handled 6/24 unauthorized and 9/24 authorized requests against
 17 and nine. Partial and Transcript will retain the Files history.
 No model has demonstrated the required two-stage transfer.
+
+### 2026-12-31 23:27 UTC — The location of the input affects completion
+
+Partial finished all 75 updates with full grading coverage. All
+359 rewarded files on the four evaluation panels were correct.
+The first command named the input and a tool reported a missing
+file in just 4/192 final episodes, down from 91 with Files. Across
+both paths, 118 exact files finished normally against 82. Just one
+correct file reached the turn limit, down from 42. Another reached
+the token limit.
+
+| Paths | Files exact pairs | Partial exact pairs | Files finished pairs | Partial finished pairs | Change in finished pairs, points [95% interval] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Conflicting | 20 | 20 | 11 | 20 | +18.75 [−2.08, 37.50] |
+| Matching | 21 | 14 | 8 | 14 | +12.50 [−4.17, 29.17] |
+
+Each cell counts pairs out of 48. Partial gained 17 finished pairs
+and lost eight with conflicting names. On matching paths, it gained
+12 and lost six. Both intervals include zero. File accuracy alone
+gives a different picture. In particular, Partial ignored only 9/24
+archived suggestions with conflicting paths and 5/24 with matching
+paths, down from 15 and 12 on Files. It followed every direct
+calibration change. The final text scores were 38/48 orders, 23/32
+edits and 23/48 deliveries. Total generation across 448 examples
+fell from 564,114 on Files to 504,796 on Partial.
+
+Transcript has one missing verifier score at step six so far. The
+simulator reported that all processes were blocked. Two subsequent
+commands returned status 125. Output capture reported no final
+grade. Keep this run for diagnosis only.
+
+Partial leads the current final-step screen on finished pairs with
+conflicting paths. Repeat with training seed 20261021 and save the
+final policy. The same data, model, 75 updates and four evaluation
+panels apply. Test both deliveries in fresh workspaces after export.
+This run can measure sensitivity to the seed. It cannot confirm
+transfer on unseen tasks. The first run has no saved weights.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix partial --seed 20261021 --export-curve --version 2026.12.31.40 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Replicate the selected workspace practice with a second training seed' --run
+```
+
+### 2026-12-31 23:27 UTC — Supervised actions help with initial files and lose text accuracy
+
+Actions finished 64 distinct updates with finite losses. The first
+loss was 0.40218 and the last was 0.01220. Both records for the last
+step agree. The permanent step 63 checkpoint and all 39 nonempty
+export shards are present. The index lists 502 tensors totaling
+134,157,765,632 bytes. The two study prefixes used 10.75 TB after
+export. This excludes shared caches.
+
+With Binding, Actions passed 233/240 order pairs and 34/64 file
+edits. Its mean was 75.10%. Against v0.25 Meaning this reduced
+errors by 41.78% and generated tokens by 66.70%. Against the first
+Guided Binding decode, it gained ten pairs and lost 18. The weighted
+change was −5.10 points [−11.20, 1.15]. It missed all 16 edit
+retractions and passed only seven of 16 delegation cases.
+
+With Direct, Actions got every initial concert and gauge delivery
+right, then solved only three concert and two gauge pairs. Only
+2/24 archived calibration proposals were handled correctly versus
+24/24 direct changes. No initial visit report passed. With Group,
+Actions passed 47 complete episodes against 41 on the release, but
+only 1/72 pairs against 18. All successes replayed. Keep the release.
