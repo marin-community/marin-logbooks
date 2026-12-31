@@ -3954,3 +3954,46 @@ Keep the original independent evaluation closed.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
   "$MODEL" "$ENDPOINT" "$PRIVATE/routing-$MODEL" --mode collect --study routing
 ```
+
+### 2026-12-31 23:59 UTC — Transcript warrants a clean repeat
+
+The training audit failed as expected. At step six, 511 of 512
+attempts received a grade. There was one missing score in the
+training records including prefetch. All 75 updates finished with
+finite losses and gradient norms. Keep this run out of selection.
+
+All four evaluation panels had 448 responses. Every one of the
+385 rewarded files matched the expected bytes, allowing a final
+newline. At step 75 all 135 exact files finished normally, and
+none of the 192 workspace episodes reported a missing file.
+The text results were 37/48 orders, 23/32 edits and 26/48 deliveries.
+Generation totaled 473,722 tokens across the final panel.
+
+| Paths | Files finished /48 | Transcript finished /48 | Gained | Lost | Change in points [95% interval] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Conflicting | 11 | 20 | 14 | 5 | +18.75 [2.08, 35.42] |
+| Matching | 8 | 25 | 22 | 5 | +35.42 [16.67, 52.08] |
+
+These are descriptive comparisons on development. With conflicting
+filenames both models produced exactly 20 pairs of correct files.
+The difference comes from stopping normally. Transcript still
+handled only 10/24 archived calibration proposals correctly on
+those paths, versus 24/24 direct requests.
+
+Repeat Transcript with seed 20261021, matching the new Partial
+run, using the same 75 updates and retaining the final model.
+Require the complete training audit before any model selection.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix transcript --seed 20261021 --export-curve --version 2026.12.31.43 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Replicate the selected workspace practice with a second training seed' --run
+```
+
+The v0.25 prompt comparison completed. Select passed 19/72 pairs
+with 15,644 generated tokens. Adapt passed 17 with 15,498.
+Group passed 18 with 15,794. All solved pairs came from visits,
+where all three use Group. Treat the one-pair gain as potential
+decode variation. Use 19 as the development reference, so a
+ten-point gain now requires at least 27/72.
