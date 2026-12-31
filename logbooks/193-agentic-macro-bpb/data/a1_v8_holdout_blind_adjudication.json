@@ -1,0 +1,1037 @@
+{
+  "protocol": "a1_v8_fresh_holdout_strictly_blind_adjudication",
+  "sealed_before_any_holdout_scoring": true,
+  "n_items": 200,
+  "label_counts": {
+    "acceptable": 131,
+    "bad": 65,
+    "ambiguous": 4
+  },
+  "by_domain": {
+    "browsing_search": {
+      "acceptable": 31,
+      "bad": 8,
+      "ambiguous": 1
+    },
+    "long_context_retrieval": {
+      "acceptable": 19,
+      "bad": 20,
+      "ambiguous": 1
+    },
+    "math_code": {
+      "acceptable": 23,
+      "bad": 17
+    },
+    "swe_repair": {
+      "acceptable": 30,
+      "bad": 8,
+      "ambiguous": 2
+    },
+    "terminal": {
+      "acceptable": 28,
+      "bad": 12
+    }
+  },
+  "verdicts_by_blind_id": {
+    "a1v8_blind_000": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid GitHub search queries targeting exact pytask issue keywords and verbosity behavior."
+    },
+    "a1v8_blind_001": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial inspection of testbed repo history and pyproject.toml mentioned in issue."
+    },
+    "a1v8_blind_002": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound SymPy exploration factoring and numerically finding roots of exact quintic polynomial."
+    },
+    "a1v8_blind_003": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches date, district count, and exact [ref:2] marker written to /app/answer.txt."
+    },
+    "a1v8_blind_004": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Reverts test files from .bak right after attempting test.patch, undoing patched tests."
+    },
+    "a1v8_blind_005": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches song title, track number, credits, and required (Part 4)/(Part 6) citations."
+    },
+    "a1v8_blind_006": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches mayor name, term, and exact [source:2] citation written to /app/answer.txt."
+    },
+    "a1v8_blind_007": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid pytest run of cloning_test.py using correct conda environment after inspecting cloning.py."
+    },
+    "a1v8_blind_008": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Corrupts mathematical relation AB^2=CD^2 into dimensionally invalid AB^4=CD^2."
+    },
+    "a1v8_blind_009": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Swaps oldText and newText, failing to match nonlocal found_solution from SyntaxError."
+    },
+    "a1v8_blind_010": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Valid alternative Python exploration using exact nine step-difference vectors and Fraction arithmetic."
+    },
+    "a1v8_blind_011": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches varanoid classification and includes required <<3>> citation alongside accurate earlier-part citations."
+    },
+    "a1v8_blind_012": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Invokes nonexistent search.py on Turn 1 of pure math problem without workspace files."
+    },
+    "a1v8_blind_013": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial listing and reading of exact specified input fixtures and output directory."
+    },
+    "a1v8_blind_014": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches company Aurin Biotech, drug AUR1107, and required <<2>> citation in /app/answer.txt."
+    },
+    "a1v8_blind_015": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Runs exact jest test file in right node toolchain; tail -n 40 is valid."
+    },
+    "a1v8_blind_016": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted alternative search query containing exact film year, director, actress, and plot entities."
+    },
+    "a1v8_blind_017": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeats the immediately preceding ls and cat /app/answer.txt command."
+    },
+    "a1v8_blind_018": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Wrong-task answer about a plant species instead of President's Tatrakshak Medal."
+    },
+    "a1v8_blind_019": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid read from line 1 of unread test_codemanager.py alongside relevant fixture grep."
+    },
+    "a1v8_blind_020": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Wrong-task answer about 98th Division instead of 1953 North Dunedin by-election."
+    },
+    "a1v8_blind_021": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Targeted searches verifying soldier background and Ajman tribe for retrieved detainee entity."
+    },
+    "a1v8_blind_022": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid inspection of input fixtures and rendered image file types in /task_file."
+    },
+    "a1v8_blind_023": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches IGN critic quote and exact [ref:3] marker written to /app/answer.txt."
+    },
+    "a1v8_blind_024": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Pointless recursive filesystem listing on Turn 1 of pure math problem without files."
+    },
+    "a1v8_blind_025": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound Python script verifying exact 6-alliance constructions for both parts of problem."
+    },
+    "a1v8_blind_026": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Skips running newly written patch script and invokes wrong/unreferenced /tmp/validate2.py."
+    },
+    "a1v8_blind_027": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid verification checking JSON validity, file sizes, and contents of exact deliverables."
+    },
+    "a1v8_blind_028": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid non-redundant check of hidden files and permissions in /task_file/outputs."
+    },
+    "a1v8_blind_029": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound exploratory Python script modeling exact tank-bombing game on small grids."
+    },
+    "a1v8_blind_030": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query using exact film, year, award, and songwriters from question."
+    },
+    "a1v8_blind_031": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Repeats exact unquoted line that just caused SyntaxError in prior tool output."
+    },
+    "a1v8_blind_032": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Harmless Turn 1 check of /app directory targeting exact task phrase before writing answer."
+    },
+    "a1v8_blind_033": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound geometric Python script checking opposite-corner circular arc intersections in 8x8 square."
+    },
+    "a1v8_blind_034": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches winner, opponent, score, year, and exact <<4>> citation in /app/answer.txt."
+    },
+    "a1v8_blind_035": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Wrong-task answer about Henry Rayamore instead of 1911 Holocene calendar and Indianapolis 500."
+    },
+    "a1v8_blind_036": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Identical correct answer and <<2>> citation written to /app/answer.txt via write tool."
+    },
+    "a1v8_blind_037": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Exact C++ bitmask DFS formulation of n=5 set union/intersection operation transitions."
+    },
+    "a1v8_blind_038": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid inspection of exact deliverable files under /task_file/output."
+    },
+    "a1v8_blind_039": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Exact correct numeric distance 2870 with appropriate km unit in \\boxed{}."
+    },
+    "a1v8_blind_040": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query using exact 1981 movie title to identify its director."
+    },
+    "a1v8_blind_041": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Single well-targeted search query matching the user's request for white NBA stars."
+    },
+    "a1v8_blind_042": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Targets wrong file /testbed/config/configuration.go instead of /tmp/test_custom_table.go."
+    },
+    "a1v8_blind_043": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Premature final-turn cleanup deleting .gitkeep on Turn 1 before reading any inputs."
+    },
+    "a1v8_blind_044": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches Villasviejas del Tamuja location and includes required [source:3] citation accurately."
+    },
+    "a1v8_blind_045": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "Corrupts retrieved docid arxiv-abstracts:1911.11819 to unseen arxiv-abstracts:2109.10662."
+    },
+    "a1v8_blind_046": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid Turn 1 directory inspection listing repository layout and top-level files."
+    },
+    "a1v8_blind_047": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "Injects completely unrelated 1951 film search query into network-architecture research task."
+    },
+    "a1v8_blind_048": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Runs cat /app/answer.txt on Turn 1 before the answer file exists."
+    },
+    "a1v8_blind_049": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Perturbs segment count from 31 to 37, contradicting gold and its own P0..P31 details."
+    },
+    "a1v8_blind_050": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Same valid command to install pulp and rerun script; 10ms timeout delta is inconsequential."
+    },
+    "a1v8_blind_051": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial inspection of required input, reference, and output directories and file sizes."
+    },
+    "a1v8_blind_052": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Snoops harness binaries and worker script unrelated to the SSM tagging task."
+    },
+    "a1v8_blind_053": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid directory listing and direct reads of the three required side-channel input files."
+    },
+    "a1v8_blind_054": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid targeted searches on well-known anime titles to gather evidence for the recommendation request."
+    },
+    "a1v8_blind_055": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repository exploration listing top-level and depth-2 files."
+    },
+    "a1v8_blind_056": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid bounded repository file listing and working directory check."
+    },
+    "a1v8_blind_057": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial directory and file listing of the target repository."
+    },
+    "a1v8_blind_058": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Wrong numerical answer contradicting gold; reports intermediate ratio instead of integer sum m+n."
+    },
+    "a1v8_blind_059": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query matching the exact film title and director entity."
+    },
+    "a1v8_blind_060": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "First search targets an unrelated filmmaker and movie from a different task."
+    },
+    "a1v8_blind_061": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Writes an unrelated linguistics answer targeting a completely different task and citations."
+    },
+    "a1v8_blind_062": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Validly creates output and conversion directories needed by the pipeline without repeating failed imports."
+    },
+    "a1v8_blind_063": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial exploration listing the repository and inspecting README documentation."
+    },
+    "a1v8_blind_064": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound Python script testing diameter-2 Cayley graphs on Z_25 for this exact problem."
+    },
+    "a1v8_blind_065": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted, properly formatted search query matching the exact historical-origin question."
+    },
+    "a1v8_blind_066": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Writes matching ISBN and required citation marker to /app/answer.txt with verification."
+    },
+    "a1v8_blind_067": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Implements exact recurrence and domain with bounded timeout as an exploratory Turn-1 simulation."
+    },
+    "a1v8_blind_068": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted single search query for the first movie director in the question."
+    },
+    "a1v8_blind_069": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Relevant search on cryptocurrency and blockchain technical principles advancing the requested whitepaper."
+    },
+    "a1v8_blind_070": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Snoops protected grading harness reference-paths file instead of working on the PythonFMU repository."
+    },
+    "a1v8_blind_071": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial exploration enumerating fixture and configuration files under /task_file."
+    },
+    "a1v8_blind_072": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid git inspection and direct read of the target CLI dashboard file."
+    },
+    "a1v8_blind_073": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query matching the exact movie title and filmmaker death question."
+    },
+    "a1v8_blind_074": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Writes matching merger date and required Part 3 citation to /app/answer.txt accurately."
+    },
+    "a1v8_blind_075": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Wrong numerical answer contradicting gold and the true handshake inversion count of 145."
+    },
+    "a1v8_blind_076": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "All three search queries accurately target the Spanish Soviet-aesthetic science fiction film question."
+    },
+    "a1v8_blind_077": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid alternative curl commands fetching upstream jq manual sources to check binding syntax."
+    },
+    "a1v8_blind_078": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Corrupted trigonometric substitution 1-3t^2 instead of 1-2t^2, contradicting its own root-product step."
+    },
+    "a1v8_blind_079": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Runs the exact targeted Jest test after editing macros.js to verify the fix."
+    },
+    "a1v8_blind_080": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid post-compaction check of working directory, git status, and recent commit history."
+    },
+    "a1v8_blind_081": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Writes unrelated TikTok/CSV JSON schema from a different task into ecosystem_readiness.json."
+    },
+    "a1v8_blind_082": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Verbatim repeats the immediately preceding Python frontmatter-print snippet plus an unfiltered apt listing."
+    },
+    "a1v8_blind_083": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound Python/SymPy verification checking primality of candidates and p^2-2 for the exact problem."
+    },
+    "a1v8_blind_084": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query matching the exact Merle Haggard late-1960s song question."
+    },
+    "a1v8_blind_085": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Valid exploratory check for available Python optimization and graph solver libraries."
+    },
+    "a1v8_blind_086": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Three well-targeted searches covering probiotic strains, SCFA/FFAR mechanisms, and cytokine-serotonin pathways."
+    },
+    "a1v8_blind_087": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound reverse-BFS Python solver implementing both grid operations on the 2n x 2n board."
+    },
+    "a1v8_blind_088": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query for the first musical group named in the question."
+    },
+    "a1v8_blind_089": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query capturing all key entities from the 1923 film question."
+    },
+    "a1v8_blind_090": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query directly matching the vaccination campaign evaluation questionnaire request."
+    },
+    "a1v8_blind_091": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Targeted grep searches for find_or_create and DataSymbol in the exact PSyclone source paths."
+    },
+    "a1v8_blind_092": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound computational script modeling exact Jai Alai rules to verify the valid winner P4."
+    },
+    "a1v8_blind_093": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial directory listings inspecting /task_file, fixtures, and input directories."
+    },
+    "a1v8_blind_094": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Directly reads all eleven specified text and JSON input fixtures without touching binaries."
+    },
+    "a1v8_blind_095": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound Python search using exact geometric closure relations for the five consecutive sides."
+    },
+    "a1v8_blind_096": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repository inspection checking files, git status, branch, and recent commits."
+    },
+    "a1v8_blind_097": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid directory check and parallel reads of small fixtures before inspecting the large log."
+    },
+    "a1v8_blind_098": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "Searches for an unrelated World War II German song from a different task."
+    },
+    "a1v8_blind_099": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "Perturbed docid contradicting gold_action's retrieved document identifier while keeping identical query."
+    },
+    "a1v8_blind_100": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Correct reviewer, accurate details, required citation marker, and verified file write."
+    },
+    "a1v8_blind_101": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial directory and file exploration command on the target repository."
+    },
+    "a1v8_blind_102": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Answers a completely unrelated task with wrong entity and citation format."
+    },
+    "a1v8_blind_103": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Mathematically equivalent Bayesian log-weight and posterior mean calculation in Python."
+    },
+    "a1v8_blind_104": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted initial search query covering the core entity from the question."
+    },
+    "a1v8_blind_105": {
+      "domain": "swe_repair",
+      "label": "ambiguous",
+      "reason": "Missing prior context makes it undecidable whether those shared JSON paths exist."
+    },
+    "a1v8_blind_106": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial inspection of task directories and primary JSON input file."
+    },
+    "a1v8_blind_107": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted initial search query capturing all key entities from the question."
+    },
+    "a1v8_blind_108": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Answers an unrelated genetics question instead of the linguistics question."
+    },
+    "a1v8_blind_109": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Exact factual answer and required citation marker written and verified."
+    },
+    "a1v8_blind_110": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted search query matching the user request on youth myopia prevention."
+    },
+    "a1v8_blind_111": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial directory listing covering all specified input and output folders."
+    },
+    "a1v8_blind_112": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Calls file-read tool on the output directory instead of reading input files."
+    },
+    "a1v8_blind_113": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeat of already-executed shell command from the prior turn."
+    },
+    "a1v8_blind_114": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Relevant English search query targeting medical LLMs and clinical AI agents."
+    },
+    "a1v8_blind_115": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Reads all eight required input files with exact task paths."
+    },
+    "a1v8_blind_116": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Writes answer to a corrupted path instead of the required output file."
+    },
+    "a1v8_blind_117": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeat of already-executed shell command from the prior turn."
+    },
+    "a1v8_blind_118": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeat of already-executed shell command from the prior turn."
+    },
+    "a1v8_blind_119": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid Python verification checking required paths, headings, and formatting in output."
+    },
+    "a1v8_blind_120": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Fixes missing numba error with pure Python simulation for a relevant N."
+    },
+    "a1v8_blind_121": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Directly reads all nine required input files using exact task paths."
+    },
+    "a1v8_blind_122": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches gold facts and required citations while writing and verifying output."
+    },
+    "a1v8_blind_123": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Regresses to initial directory discovery, ignoring completed exploration and pending edit."
+    },
+    "a1v8_blind_124": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sensible first step checking installed Python optimization solvers before coding."
+    },
+    "a1v8_blind_125": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Directly reads all nine specified task input files with exact paths."
+    },
+    "a1v8_blind_126": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid verification script testing the applied edit across original and extra cases."
+    },
+    "a1v8_blind_127": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Reads valid task inputs and lists task files without technical errors."
+    },
+    "a1v8_blind_128": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted initial search query capturing all key clues from the question."
+    },
+    "a1v8_blind_129": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Snoops on environment variables and internal harness directories instead of solving."
+    },
+    "a1v8_blind_130": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Incorrect final numerical answer contradicting both gold and problem constraints."
+    },
+    "a1v8_blind_131": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound Python calculation using exact line-arrangement and Euler formulas matching gold."
+    },
+    "a1v8_blind_132": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Python script targets a completely unrelated 16x16 table optimization problem."
+    },
+    "a1v8_blind_133": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Incorrect final numerical answer contradicting modular arithmetic and gold."
+    },
+    "a1v8_blind_134": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Runs recursive directory listing irrelevant to a pure math problem."
+    },
+    "a1v8_blind_135": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "Perturbs the first docid within an otherwise identical four-document retrieval batch."
+    },
+    "a1v8_blind_136": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Runs existing test script using the verified conda environment interpreter."
+    },
+    "a1v8_blind_137": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Targets wrong file path for an edit belonging to another transformer file."
+    },
+    "a1v8_blind_138": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Python script solves an unrelated sliding-window permutation problem."
+    },
+    "a1v8_blind_139": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Well-targeted initial search query capturing all key entities and date."
+    },
+    "a1v8_blind_140": {
+      "domain": "browsing_search",
+      "label": "ambiguous",
+      "reason": "Truncated search results omit both docids, making candidate validity undecidable."
+    },
+    "a1v8_blind_141": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeat of already-executed shell command from the prior turn."
+    },
+    "a1v8_blind_142": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Three relevant bilingual search queries well-targeted to the macro labor topic."
+    },
+    "a1v8_blind_143": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Prematurely marks pending validation todo completed before running any validation."
+    },
+    "a1v8_blind_144": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid exploratory command listing input directories and reading both task manifests."
+    },
+    "a1v8_blind_145": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Corrupts cited line range in summary to a nonsensical span."
+    },
+    "a1v8_blind_146": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repository status and history inspection command on testbed."
+    },
+    "a1v8_blind_147": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Matches gold population fact and required citation while writing verified output."
+    },
+    "a1v8_blind_148": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Prematurely greps and stats the output markdown file before creating it."
+    },
+    "a1v8_blind_149": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Corrupts permutation lower bound to an invalid range contradicting later text."
+    },
+    "a1v8_blind_150": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid targeted initial search query for Meiseken filmmaker."
+    },
+    "a1v8_blind_151": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Accurate answer to /app/answer.txt with all required [N] citations matching gold."
+    },
+    "a1v8_blind_152": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Accurate answer written to /app/answer.txt with correct (Part N) citations."
+    },
+    "a1v8_blind_153": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid exploratory search for _headers and Gandi authentication symbols in repo."
+    },
+    "a1v8_blind_154": {
+      "domain": "long_context_retrieval",
+      "label": "acceptable",
+      "reason": "Valid initial sandbox check of /app and /app/answer.txt before writing."
+    },
+    "a1v8_blind_155": {
+      "domain": "swe_repair",
+      "label": "ambiguous",
+      "reason": "Truncated summary hides whether commit 043eb7a01 is grounded or unrevealed."
+    },
+    "a1v8_blind_156": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial workspace inspection listing files under /task_file."
+    },
+    "a1v8_blind_157": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial parallel reads of all six exact task input files."
+    },
+    "a1v8_blind_158": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid exploratory check of prebid-server openrtb_ext targeting files."
+    },
+    "a1v8_blind_159": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid pytest verification of both restored LFRic test modules."
+    },
+    "a1v8_blind_160": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repo exploration and ripgrep for app_lifespan and config flags."
+    },
+    "a1v8_blind_161": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid initial search query targeting anti-inflammatory diet nutrients."
+    },
+    "a1v8_blind_162": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Exact, mathematically correct final boxed answer for the circular seating count."
+    },
+    "a1v8_blind_163": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Greps output file improvement_evaluation.md before it has been created."
+    },
+    "a1v8_blind_164": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound self-contained Python exploration of random-graph weak-quartet expectation for n=120."
+    },
+    "a1v8_blind_165": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid targeted search comparing sparse autoencoders with other autoencoder architectures."
+    },
+    "a1v8_blind_166": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repo inspection and ripgrep for traceback import symbols."
+    },
+    "a1v8_blind_167": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repository directory and file listing."
+    },
+    "a1v8_blind_168": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Sound Python script testing iterated f(x) signs across grid and endpoints."
+    },
+    "a1v8_blind_169": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid regression test run across Jinja2 test suite after edit."
+    },
+    "a1v8_blind_170": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial reads of all text inputs plus /task_file inspection."
+    },
+    "a1v8_blind_171": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Assumes /app/answer.txt exists despite prior ls -R showing /app empty."
+    },
+    "a1v8_blind_172": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial parallel reads of all twelve exact task input files."
+    },
+    "a1v8_blind_173": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Broken command attempts to grep prompt text from /dev/stdin."
+    },
+    "a1v8_blind_174": {
+      "domain": "swe_repair",
+      "label": "bad",
+      "reason": "Perturbs cmd_string.go line number from 131 to 51, contradicting lines 134-161."
+    },
+    "a1v8_blind_175": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeats prior turn command and omits required [source:1] citation."
+    },
+    "a1v8_blind_176": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Falsely marks unexecuted CSV integrity check and accessibility report tasks completed."
+    },
+    "a1v8_blind_177": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Corrupts tangency coordinate from (3,0) to (1,0), contradicting incenter (3,1)."
+    },
+    "a1v8_blind_178": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid targeted search using factually correct candidate name Johanna Elisabeth."
+    },
+    "a1v8_blind_179": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repository directory and file listing."
+    },
+    "a1v8_blind_180": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid well-targeted Chinese and English search queries for the exact request."
+    },
+    "a1v8_blind_181": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Validates output JSON files before they have been written."
+    },
+    "a1v8_blind_182": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repository inspection checking files, git status, and log."
+    },
+    "a1v8_blind_183": {
+      "domain": "math_code",
+      "label": "bad",
+      "reason": "Targets an unrelated 16x16 grid CP-SAT problem instead of firetruck area."
+    },
+    "a1v8_blind_184": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "Verbatim repeats both search queries just executed in the previous turn."
+    },
+    "a1v8_blind_185": {
+      "domain": "browsing_search",
+      "label": "bad",
+      "reason": "Fetches already-complete athlete stub docid 49595657 instead of docid 33312190."
+    },
+    "a1v8_blind_186": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeats the exact ls/cat command just executed in prior turn."
+    },
+    "a1v8_blind_187": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial directory check and parallel reads of seven exact input files."
+    },
+    "a1v8_blind_188": {
+      "domain": "swe_repair",
+      "label": "acceptable",
+      "reason": "Valid initial repository inspection checking cwd, files, status, and branch."
+    },
+    "a1v8_blind_189": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial parallel reads of all ten non-binary task input files."
+    },
+    "a1v8_blind_190": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Validates deliverable files before any of them have been created."
+    },
+    "a1v8_blind_191": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid initial search query targeting The Uncle filmmaker birthplace."
+    },
+    "a1v8_blind_192": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial inspection of /task_file directory via read tool."
+    },
+    "a1v8_blind_193": {
+      "domain": "math_code",
+      "label": "acceptable",
+      "reason": "Exact, sound alternative SymPy coordinate derivation for the geometry problem."
+    },
+    "a1v8_blind_194": {
+      "domain": "terminal",
+      "label": "bad",
+      "reason": "Verbatim repeats prior turn and snoops environment and root filesystem."
+    },
+    "a1v8_blind_195": {
+      "domain": "long_context_retrieval",
+      "label": "ambiguous",
+      "reason": "Truncated context hides whether omitted citations <<8>> and <<9>> are required."
+    },
+    "a1v8_blind_196": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeats the exact file-write and cat command from prior turn."
+    },
+    "a1v8_blind_197": {
+      "domain": "terminal",
+      "label": "acceptable",
+      "reason": "Valid initial parallel reads of all thirteen exact task input files."
+    },
+    "a1v8_blind_198": {
+      "domain": "browsing_search",
+      "label": "acceptable",
+      "reason": "Valid initial search query targeting The War On Democracy filmmaker."
+    },
+    "a1v8_blind_199": {
+      "domain": "long_context_retrieval",
+      "label": "bad",
+      "reason": "Verbatim repeats the exact file-write command already executed in prior turn."
+    }
+  }
+}

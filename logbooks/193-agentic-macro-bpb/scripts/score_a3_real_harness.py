@@ -58,7 +58,7 @@ from score_hinted_gpqa_r2 import (
     run_hint_conditioned_likelihood,
     run_hint_prior_rollouts,
 )
-from score_phase2_choices import load_marin_checkpoint_model
+from score_phase4_banks import resolve_phase4_checkpoint
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -313,7 +313,7 @@ def main() -> None:
     k_levels = tuple(int(x.strip()) for x in args.k_levels.split(",") if x.strip())
 
     if args.model_kind == "marin":
-        model, _, _, weights, revision = load_marin_checkpoint_model(args.model_id)
+        model, _, _, weights, revision = resolve_phase4_checkpoint(args.model_id)
         if "<user>" in model.location:
             assert args.s3_user_prefix
             resolved = model.location.replace("<user>", args.s3_user_prefix)

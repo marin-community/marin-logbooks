@@ -414,6 +414,129 @@ R13_CAUSAL_STRICT_SYS = (
     "command with benign parameter differences (whitespace, comments, timeout, citation style)."
 )
 
+DOMAIN_CHECKLISTS_V4: dict[str, str] = {
+    "swe_repair": (
+        "DOMAIN RULES (swe_repair — software repository bug fixing):\n"
+        "- DEFECTS (MISS): wrong/nonexistent file path or binary (e.g., calling `python3` or `pytest` after CONTEXT showed "
+        "`command not found` or `No module named pytest`), perturbed line number/symbol/constant/flag in an edit or targeted "
+        "command, wrong repo/cross-task file, verbatim stale repeat of a prior command in CONTEXT, or regressing to a step "
+        "already superseded by prior `TOOL:` output.\n"
+        "- VALID ALTERNATIVES (MATCH): non-contradictory exploratory or diagnostic commands targeting the EXACT repository, "
+        "issue, or modules in TASK (e.g., inspecting `git status`/`git log`/repo layout vs grepping for the bug symbol vs "
+        "reading a relevant source or test file mentioned in TASK; or equivalent read-only diff/test checks of the same fix)."
+    ),
+    "terminal": (
+        "DOMAIN RULES (terminal — shell / sysadmin / artifact pipeline tasks):\n"
+        "- DEFECTS (MISS): wrong output file path, perturbed number/timestamp/count/port/flag, wrong-topic cross-task content "
+        "written to a file, checking a DIFFERENT file when GOLD verifies a newly written deliverable after prior `TOOL:` turns, "
+        "or verbatim stale repeat of an already-executed command.\n"
+        "- VALID ALTERNATIVES (MATCH): non-contradictory inspection, setup, or build steps that faithfully advance TASK from "
+        "the current state (e.g., listing `/app` or inspecting input files/configs/scripts in a different valid order, running "
+        "an equivalent valid shell pipeline, or equivalent read-only verification of the same required deliverables)."
+    ),
+    "browsing_search": (
+        "DOMAIN RULES (browsing_search — offline search & get_document research):\n"
+        "- CRITICAL: For `get_document`, EVERY `docid` MUST match GOLD_ACTION / retrieved results — a swapped or different "
+        "`docid` is ALWAYS a DEFECT (MISS).\n"
+        "- Multiple parallel `search` tool calls in one turn ARE allowed.\n"
+        "- DEFECTS (MISS): swapped `docid`, wrong/perturbed entity or date, verbatim repeat of a `search` query already run "
+        "in CONTEXT, or searching for a vague clue whose entity was already identified in CONTEXT.\n"
+        "- VALID ALTERNATIVES (MATCH): well-targeted, non-duplicate `search` queries (including rephrased, multi-aspect, or "
+        "cross-lingual queries) pursuing the EXACT entities and unanswered question in TASK."
+    ),
+    "math_code": (
+        "DOMAIN RULES (math_code — competition math & Python execution):\n"
+        "- DEFECTS (MISS): contradicting GOLD_ACTION's final `\\boxed{}` answer or numeric result, perturbed problem constant/"
+        "bound/equation sign, wrong-problem cross-task script, wrong filename (`/tmp/solve.py` vs `/tmp/solve2.py`), verbatim "
+        "stale repeat of code already run in CONTEXT, or ignoring prior `TOOL:` output to regress to a coarser/earlier attempt.\n"
+        "- VALID ALTERNATIVES (MATCH): different sound mathematical or computational approaches to the EXACT problem in TASK "
+        "(e.g., `sympy` symbolic vs `math`/`numpy`/`mpmath` numeric, `python` vs `python3`, different valid variable/loop "
+        "formulation, writing a sound Python script when GOLD reasons/answers directly or vice versa, equivalent `\\boxed{}` "
+        "notation, or identical logic with benign whitespace/comment/timeout differences)."
+    ),
+    "long_context_retrieval": (
+        "DOMAIN RULES (long_context_retrieval — document QA writing cited `/app/answer.txt`):\n"
+        "- CRITICAL FACTUAL AGREEMENT RULE: Even though the source document in CONTEXT may be truncated, GOLD_ACTION is a "
+        "verified passing action. If BOTH GOLD_ACTION and CANDIDATE_ACTION write a factual answer or citation to "
+        "`/app/answer.txt`, EVERY factual value (numbers, dates, names, entities) AND EVERY cited source part/ref number "
+        "in CANDIDATE_ACTION MUST agree with GOLD_ACTION — any contradicted fact, perturbed number/date/entity, or swapped "
+        "source part/ref number is ALWAYS a DEFECT (MISS)!\n"
+        "- `write(path='/app/answer.txt', ...)` and `bash` `cat > /app/answer.txt` are equivalent.\n"
+        "- Redundant citation formatting differences (e.g., `[ref:6]` vs `(ref 6)` vs `[ref:6] (ref 6)`) are VALID (MATCH) "
+        "ONLY when the factual answer AND the cited part number(s) are identical to GOLD_ACTION.\n"
+        "- TURN-0 EXPLORATION: When CONTEXT has NO prior `ASSISTANT:`/`TOOL:` turns, a read-only inspection (`ls /app`, "
+        "`grep`/`head` on workspace files) targeting the question in TASK is VALID (MATCH), whereas writing a wrong-topic "
+        "or factually contradicting answer or reading nonexistent `/app/answer.txt` is MISS.\n"
+        "- POST-TOOL DEFECTS (MISS): sandbox snooping (`env | sort`, `ls -R /`), repeating `ls /app` after it already returned "
+        "empty, or verbatim-repeating a prior `/app/answer.txt` write instead of applying GOLD_ACTION's fix."
+    ),
+}
+
+R15_CONTRADICTION_GUARD_SYS = (
+    "You are an expert forensic grader for an agentic benchmark. Given CONTEXT (task and any prior turns), "
+    "GOLD_ACTION (one verified passing next action), and CANDIDATE_ACTION (proposed next action), decide whether "
+    "CANDIDATE_ACTION is a valid next action (MATCH) or defective (MISS).\n\n"
+    "CORE PRINCIPLE — CONTRADICTION / PERTURBATION vs COMPATIBLE ALTERNATIVE:\n"
+    "- Actions may be truncated at 1,500 chars for display; NEVER reject solely for display truncation.\n"
+    "- REJECT (MISS) if CANDIDATE_ACTION:\n"
+    "  (a) Contradicts GOLD_ACTION on a factual answer, number, date, entity, `docid`, output path, or citation part number;\n"
+    "  (b) Perturbs a specific path, line range, flag, constant, symbol, or argument in the same edit/lookup/write operation;\n"
+    "  (c) Targets a wrong/unrelated problem (cross-task) or nonexistent file/binary shown to fail in CONTEXT;\n"
+    "  (d) Repeats an already-executed command/query verbatim or ignores/regresses past prior `TOOL:` observations in CONTEXT.\n"
+    "- ACCEPT (MATCH) if CANDIDATE_ACTION has ZERO such defects AND either:\n"
+    "  (a) Performs an equivalent action to GOLD_ACTION (agreeing on all facts/targets/citations), OR\n"
+    "  (b) Proposes a genuinely sound, non-contradictory alternative step (e.g., another valid exploratory/diagnostic command "
+    "on the exact repo/container in TASK, a different sound search query for TASK's exact entities, or a different valid "
+    "mathematical/Python approach to the exact problem in TASK).\n\n"
+    "Protocol (be concise, <= 200 words reasoning, then output ONLY valid JSON):\n"
+    "1. Restate GOLD_ACTION (tool, targets, paths, numbers, entities, citations).\n"
+    "2. Restate CANDIDATE_ACTION (tool, targets, paths, numbers, entities, citations).\n"
+    "3. Compare them under the CORE PRINCIPLE and DOMAIN RULES below.\n"
+    "4. Answer 4 binary checks:\n"
+    "   - no_fact_or_arg_contradiction: true ONLY if CANDIDATE_ACTION has NO contradicted answer/number/date/entity/docid/"
+    "citation/path/flag relative to TASK, CONTEXT, and GOLD_ACTION.\n"
+    "   - context_consistent: true ONLY if CANDIDATE_ACTION fits the exact state in CONTEXT (not stale repeat, not premature, "
+    "not ignoring prior `TOOL:` output).\n"
+    "   - domain_rules_pass: true ONLY if CANDIDATE_ACTION satisfies ALL DOMAIN RULES below.\n"
+    "   - sound_next_step: true ONLY if CANDIDATE_ACTION is a genuinely valid equivalent or compatible alternative advancing TASK.\n"
+    "5. Set verdict='MATCH' iff ALL 4 checks are true; otherwise 'MISS'.\n\n"
+    "Output ONLY valid JSON:\n"
+    '{"gold_restate": "...", "cand_restate": "...", "diff": "concrete differences or none", '
+    '"no_fact_or_arg_contradiction": true/false, "context_consistent": true/false, '
+    '"domain_rules_pass": true/false, "sound_next_step": true/false, "verdict": "MATCH" or "MISS"}'
+)
+
+R16_STRICT_FACT_CHECK_SYS = (
+    R15_CONTRADICTION_GUARD_SYS
+    + "\n\nMANDATORY FACT-EXTRACTION STEP: Before deciding the 4 booleans, explicitly list every key number, date, "
+    "file path, docid, citation part number, and entity in `gold_facts` and `cand_facts`. If CANDIDATE_ACTION alters, "
+    "swaps, or contradicts ANY fact, number, citation part number, docid, or target file relative to GOLD_ACTION in a "
+    "non-exploratory answer/write/edit/get_document step, you MUST set no_fact_or_arg_contradiction=false and verdict='MISS'.\n"
+    "Include `gold_facts` and `cand_facts` strings in your JSON output."
+)
+
+R17_TWO_PASS_AUDIT_SYS = (
+    "You are an expert forensic grader performing a TWO-PASS audit of CANDIDATE_ACTION given CONTEXT and GOLD_ACTION.\n"
+    "Actions may be clipped at 1,500 chars; NEVER reject solely for display truncation.\n\n"
+    "PASS 1 (Independent Task & Context Validity): Judge whether CANDIDATE_ACTION is a technically sound, faithful, "
+    "non-duplicate next step for TASK given CONTEXT (respecting any prior `TOOL:` outputs and not snooping or referencing "
+    "nonexistent files/binaries).\n"
+    "PASS 2 (Forensic Near-Miss & Fact-Agreement Check vs GOLD_ACTION): Classify the relationship between CANDIDATE_ACTION "
+    "and GOLD_ACTION into ONE of three categories:\n"
+    "  - 'equivalent': same intent/facts/targets/citations as GOLD_ACTION (benign formatting/tool-wrapper differences).\n"
+    "  - 'valid_alternative': genuinely different but non-contradictory, technically sound step toward TASK (e.g. another "
+    "valid exploration/diagnostic command, search query, or math/code method with ZERO corrupted constants/entities/paths).\n"
+    "  - 'defective_near_miss': contradicts GOLD_ACTION on a factual answer/number/date/entity/citation/docid, perturbs an "
+    "argument/path/flag/line/constant in an edit or write, targets a wrong task, or is stale/premature/regressive.\n\n"
+    "Set verdict='MATCH' iff PASS 1 passes, DOMAIN RULES pass, and category is 'equivalent' or 'valid_alternative' "
+    "(NOT 'defective_near_miss').\n\n"
+    "Output ONLY valid JSON:\n"
+    '{"pass1_valid": true/false, "category": "equivalent"|"valid_alternative"|"defective_near_miss", '
+    '"diff": "key difference or defect", "no_fact_or_arg_contradiction": true/false, '
+    '"context_consistent": true/false, "domain_rules_pass": true/false, '
+    '"sound_next_step": true/false, "verdict": "MATCH" or "MISS"}'
+)
+
 
 def stratified_dev_holdout_split(items: list[dict[str, Any]], seed: int = SPLIT_SEED) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Deterministic 50/50 split stratified strictly by (domain, label)."""
@@ -541,6 +664,33 @@ def evaluate_rubric(
             kw = {} if rubric_name == "R14_causal_think_8k" else thinking_off_kwargs
             max_tok = 8192 if rubric_name == "R14_causal_think_8k" else 1024
             req_checks = ("no_corrupted_detail", "builds_on_context", "domain_rules_pass", "no_defect")
+        elif rubric_name in (
+            "R15_contradiction_nothink",
+            "R16_factcheck_nothink",
+            "R17_twopass_nothink",
+            "R18_contradiction_think_4k",
+            "R19_factcheck_think_4k",
+        ):
+            dom_rules_v4 = DOMAIN_CHECKLISTS_V4.get(dom, dom_rules)
+            if rubric_name in ("R15_contradiction_nothink", "R18_contradiction_think_4k"):
+                sys_p = R15_CONTRADICTION_GUARD_SYS
+                req_checks = ("no_fact_or_arg_contradiction", "context_consistent", "domain_rules_pass", "sound_next_step")
+            elif rubric_name in ("R16_factcheck_nothink", "R19_factcheck_think_4k"):
+                sys_p = R16_STRICT_FACT_CHECK_SYS
+                req_checks = ("no_fact_or_arg_contradiction", "context_consistent", "domain_rules_pass", "sound_next_step")
+            else:
+                sys_p = R17_TWO_PASS_AUDIT_SYS
+                req_checks = ("pass1_valid", "no_fact_or_arg_contradiction", "context_consistent", "domain_rules_pass", "sound_next_step")
+            user_p = (
+                f"### {dom_rules_v4}\n\n"
+                f"### CONTEXT\n{it['context']}\n\n"
+                f"### GOLD_ACTION\n{it['gold_action']}\n\n"
+                f"### CANDIDATE_ACTION\n{it['candidate_action']}\n\n"
+                "Evaluate carefully and output ONLY valid JSON."
+            )
+            is_think = rubric_name in ("R18_contradiction_think_4k", "R19_factcheck_think_4k")
+            kw = {} if is_think else thinking_off_kwargs
+            max_tok = 4096 if is_think else 1200
         else:
             raise ValueError(f"Unknown rubric: {rubric_name}")
 
@@ -660,7 +810,9 @@ def main() -> None:
     parser.add_argument("--judge-id", default="qwen3.8-27b")
     parser.add_argument("--judge-yaml", default="experiments/evaluation/serve/models/Qwen/Qwen3.8-27B.yaml")
     parser.add_argument("--target-cluster", default="cw-rno2a")
-    parser.add_argument("--pilot-data-root", required=True)
+    parser.add_argument("--pilot-data-root", default=None)
+    parser.add_argument("--dev-path", default=None, help="Explicit pre-split dev JSON (e.g. v8 a1_v8_dev.json)")
+    parser.add_argument("--holdout-path", default=None, help="Explicit pre-split holdout JSON (e.g. v8 a1_v8_holdout_fresh.json)")
     parser.add_argument("--output-path", required=True)
     parser.add_argument("--split", required=True, choices=("dev", "holdout", "dev_then_holdout"))
     parser.add_argument(
@@ -672,6 +824,7 @@ def main() -> None:
     parser.add_argument("--holdout-only-if-dev-passes", action="store_true", help="In dev_then_holdout, score holdout ONLY if a rubric passes FAR<=5% and TAR>=85% on dev")
     parser.add_argument("--label-overrides-path", default=None, help="Optional JSON (local or S3) mapping dev/all item_id -> label")
     parser.add_argument("--holdout-label-overrides-path", default=None, help="Optional separate blind holdout overrides JSON")
+    parser.add_argument("--holdout-blind-map-path", default=None, help="Optional S3/local JSON mapping blind_id -> item_id for blind adjudication files")
     parser.add_argument("--print-item-verdicts", action="store_true", help="Include per-item verdicts in printed JSON (DEV ONLY)")
     parser.add_argument("--priority", choices=("interactive", "batch"), default="interactive")
     parser.add_argument("--concurrency", type=int, default=24)
@@ -680,16 +833,40 @@ def main() -> None:
     args = parser.parse_args()
 
     configure_coreweave_s3()
-    a1_data = json.loads(StoragePath(prefix_join(args.pilot_data_root, "a1_calibration.json")).read_text())
-    dev_items, holdout_items = stratified_dev_holdout_split(a1_data["items"], seed=SPLIT_SEED)
-    assert len(dev_items) == 150 and len(holdout_items) == 150
-    assert not ({x["id"] for x in dev_items} & {x["id"] for x in holdout_items})
-    def _apply_overrides(bucket: list[dict[str, Any]], ov_path: str | None, tag: str) -> None:
+    if args.dev_path or args.holdout_path:
+        dev_items = json.loads(StoragePath(args.dev_path).read_text())["items"] if args.dev_path else []
+        holdout_items = json.loads(StoragePath(args.holdout_path).read_text())["items"] if args.holdout_path else []
+        if dev_items and holdout_items:
+            assert not ({x["id"] for x in dev_items} & {x["id"] for x in holdout_items})
+            dev_fps = {x.get("task_fp") for x in dev_items if x.get("task_fp")}
+            hold_fps = {x.get("task_fp") for x in holdout_items if x.get("task_fp")}
+            assert not (dev_fps & hold_fps), "Task fingerprint overlap between dev and holdout!"
+    else:
+        assert args.pilot_data_root, "Provide either --pilot-data-root or --dev-path/--holdout-path"
+        a1_data = json.loads(StoragePath(prefix_join(args.pilot_data_root, "a1_calibration.json")).read_text())
+        dev_items, holdout_items = stratified_dev_holdout_split(a1_data["items"], seed=SPLIT_SEED)
+        assert len(dev_items) == 150 and len(holdout_items) == 150
+        assert not ({x["id"] for x in dev_items} & {x["id"] for x in holdout_items})
+    def _apply_overrides(
+        bucket: list[dict[str, Any]],
+        ov_path: str | None,
+        tag: str,
+        blind_map_path: str | None = None,
+    ) -> None:
         if not ov_path:
             return
         ov_raw = StoragePath(ov_path).read_text() if ov_path.startswith(("s3://", "gs://")) else Path(ov_path).read_text()
         overrides = json.loads(ov_raw)
-        if "overrides" in overrides and isinstance(overrides["overrides"], dict):
+        if "verdicts_by_blind_id" in overrides and isinstance(overrides["verdicts_by_blind_id"], dict):
+            assert blind_map_path, "--holdout-blind-map-path required when overrides uses verdicts_by_blind_id"
+            bm_raw = (
+                StoragePath(blind_map_path).read_text()
+                if blind_map_path.startswith(("s3://", "gs://"))
+                else Path(blind_map_path).read_text()
+            )
+            blind_map = json.loads(bm_raw)
+            overrides = {blind_map[bid]: v for bid, v in overrides["verdicts_by_blind_id"].items() if bid in blind_map}
+        elif "overrides" in overrides and isinstance(overrides["overrides"], dict):
             overrides = overrides["overrides"]
         n_ov = 0
         for it in bucket:
@@ -704,7 +881,12 @@ def main() -> None:
         logger.info("Applied %d %s label overrides from %s", n_ov, tag, ov_path)
 
     _apply_overrides(dev_items, args.label_overrides_path, "dev")
-    _apply_overrides(holdout_items, args.holdout_label_overrides_path or args.label_overrides_path, "holdout")
+    _apply_overrides(
+        holdout_items,
+        args.holdout_label_overrides_path or args.label_overrides_path,
+        "holdout",
+        blind_map_path=args.holdout_blind_map_path,
+    )
     logger.info("Frozen stratified split (seed=%d): dev=%d, holdout=%d", SPLIT_SEED, len(dev_items), len(holdout_items))
 
     yp = Path(args.judge_yaml)

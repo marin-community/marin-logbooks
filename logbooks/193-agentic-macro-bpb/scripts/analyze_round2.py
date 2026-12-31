@@ -167,6 +167,7 @@ def _read_optional_json(uri: str) -> dict[str, Any] | None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Analyze Round 2 Parts 1, 2, 3")
     parser.add_argument("--a3-uris", default="", help="Comma-separated S3 URIs for Part 3 A3 score JSONs")
+    parser.add_argument("--a3-dir", default="", help="Optional comma-separated S3 directories to glob *.json for Part 3 A3")
     parser.add_argument("--gpqa-uris", default="", help="Comma-separated S3 URIs for Part 2 Hinted GPQA-D JSONs")
     parser.add_argument("--gpqa-dir", default="", help="Optional S3 directory to glob *.json for Part 2")
     parser.add_argument("--a1-dev-uri", default="", help="S3 URI for cleaned-dev A1 rubric iteration JSON")
@@ -184,11 +185,43 @@ def main() -> None:
     dec_ext_by_id = {row["id"]: row for row in topcluster.get("dec_ext_table", [])}
 
     dec_marin = json.loads((DATA_DIR / "december_scores.json").read_text())
-    snowball_targets: dict[str, dict[str, Any]] = {}
+    marin_targets: dict[str, dict[str, Any]] = {}
     for row in dec_marin.get("checkpoints", dec_marin.get("models", [])):
         cid = row.get("id")
-        if cid and cid.startswith("snowball-"):
-            snowball_targets[cid] = row.get("scores", row)
+        if cid:
+            marin_targets[cid] = dict(row.get("scores", row))
+
+    p4_paired_path = DATA_DIR / "phase4_december_eval_paired.json"
+    if p4_paired_path.exists():
+        p4_doc = json.loads(p4_paired_path.read_text())
+        for cid, entry in (p4_doc.get("checkpoints") or {}).items():
+            tgt = marin_targets.setdefault(cid, {})
+            if entry.get("agent_6_mean") is not None and tgt.get("agent_6_mean") is None:
+                tgt["agent_6_mean"] = entry["agent_6_mean"]
+            bms = entry.get("benchmarks") or {}
+            if bms.get("tb2", {}).get("score") is not None and tgt.get("tb2") is None:
+                tgt["tb2"] = bms["tb2"]["score"]
+            if bms.get("ot-tblite", {}).get("score") is not None and tgt.get("ot-tblite") is None:
+                tgt["ot-tblite"] = bms["ot-tblite"]["score"]
+            if bms.get("gpqa-diamond", {}).get("score") is not None and tgt.get("gpqa-diamond") is None:
+                tgt["gpqa-diamond"] = bms["gpqa-diamond"]["score"]
+
+    p2_step2_path = DATA_DIR / "phase2_step2_report.json"
+    oct_by_id: dict[str, dict[str, Any]] = {}
+    c10_all_by_id: dict[str, float] = {}
+    if p2_step2_path.exists():
+        p2_doc = json.loads(p2_step2_path.read_text())
+        for m in p2_doc.get("models", []):
+            mid_p2 = m.get("id")
+            if not mid_p2:
+                continue
+            met = m.get("metrics") or {}
+            if met.get("C10_macro_choice_bpb") is not None:
+                c10_all_by_id[mid_p2] = float(met["C10_macro_choice_bpb"])
+            elif met.get("C10") is not None:
+                c10_all_by_id[mid_p2] = float(met["C10"])
+            if m.get("october_scores"):
+                oct_by_id[mid_p2] = m["october_scores"]
 
     # Part 1: A1 label adjudication + rubric iteration + sealed holdout
     part1: dict[str, Any] = {}
@@ -251,7 +284,7 @@ def main() -> None:
         rr = hpr.get("hinted_rr_truncation") or {}
         tr = hl.get("truncation") or {}
         mk = hl.get("masking") or {}
-        tgt = snowball_targets.get(mid) or outside_by_id.get(mid) or {}
+        tgt = marin_targets.get(mid) or outside_by_id.get(mid) or {}
         gpqa_rows.append(
             {
                 "model_id": mid,
@@ -285,16 +318,33 @@ def main() -> None:
         )
 
     part2_corrs: dict[str, Any] = {}
-    sb_rows = [
+    sb_rows_24k = [
         r
         for r in gpqa_rows
         if r["model_id"].startswith("snowball-")
         and r["agent_6_mean"] is not None
         and r.get("max_tokens") == 24576
     ]
+    sb_rows_96k = [
+        r
+        for r in gpqa_rows
+        if r["model_id"].startswith("snowball-")
+        and r["agent_6_mean"] is not None
+        and (r.get("max_tokens") or 0) >= 65536
+    ]
+    mochi_rows_64k = [
+        r
+        for r in gpqa_rows
+        if (r["model_id"].startswith("mochi-") or r["model_id"].startswith("big-mochi-"))
+        and r["agent_6_mean"] is not None
+        and (r.get("max_tokens") or 0) >= 32768
+    ]
     for sub_name, sub in (
-        ("snowball_24k_all5", sb_rows),
-        ("snowball_24k_trained_ex_0921", [r for r in sb_rows if r["model_id"] != "snowball-0921-sft"]),
+        ("snowball_24k_all5", sb_rows_24k),
+        ("snowball_24k_trained_ex_0921", [r for r in sb_rows_24k if r["model_id"] != "snowball-0921-sft"]),
+        ("snowball_96k_all5", sb_rows_96k),
+        ("snowball_96k_trained_ex_0921", [r for r in sb_rows_96k if r["model_id"] != "snowball-0921-sft"]),
+        ("mochi_64k", mochi_rows_64k),
     ):
         if len(sub) >= 3:
             part2_corrs[sub_name] = {}
@@ -326,19 +376,36 @@ def main() -> None:
                         )
 
     # Part 3: Real-Harness A3
+    a3_uris = [u.strip() for u in args.a3_uris.split(",") if u.strip()]
+    if args.a3_dir:
+        for base in [d.strip() for d in args.a3_dir.split(",") if d.strip()]:
+            pattern = base if "*" in base else base.rstrip("/") + "/*.json"
+            try:
+                for item in sorted(StoragePath(pattern).glob(), key=lambda x: str(x)):
+                    s = str(item)
+                    if s.endswith(".json") and s not in a3_uris:
+                        a3_uris.append(s)
+            except Exception as exc:
+                logger.warning("Could not glob %s: %s", pattern, exc)
+
     a3_rows: list[dict[str, Any]] = []
-    for uri in [u.strip() for u in args.a3_uris.split(",") if u.strip()]:
+    seen_a3_ids: set[str] = set()
+    for uri in a3_uris:
         d = _read_optional_json(uri)
-        if not d:
+        if not d or not d.get("a3_real_harness"):
             continue
         mid = d["model_id"]
+        if mid in seen_a3_ids:
+            continue
+        seen_a3_ids.add(mid)
         a3 = d.get("a3_real_harness") or {}
         by_k = a3.get("by_k") or {}
         k0 = by_k.get("0") or {}
         k50 = by_k.get("50") or {}
         k75 = by_k.get("75") or {}
-        dec = outside_by_id.get(mid) or {}
+        dec = outside_by_id.get(mid) or marin_targets.get(mid) or {}
         ext = dec_ext_by_id.get(mid) or {}
+        oct_s = oct_by_id.get(mid) or {}
 
         s0 = k0.get("solve_rate_all")
         s50 = k50.get("solve_rate_all")
@@ -393,17 +460,28 @@ def main() -> None:
         ot = dec.get("ot-tblite")
         tb2_ot = round(0.5 * (tb2 + ot), 4) if (tb2 is not None and ot is not None) else None
 
+        panel = (
+            "mochi_family"
+            if (mid.startswith("mochi-") or mid.startswith("big-mochi-"))
+            else ("oct_external" if mid.startswith("oct-") else ("snowball_family" if mid.startswith("snowball-") else "dec_external"))
+        )
+        ag6_val = dec.get("agent_6_mean") if dec.get("agent_6_mean") is not None else ext.get("agent_6_mean")
+        c10_val = ext.get("C10") if ext.get("C10") is not None else c10_all_by_id.get(mid)
+        gpqa_val = dec.get("gpqa-diamond") if dec.get("gpqa-diamond") is not None else (ext.get("gpqa") if ext.get("gpqa") is not None else oct_s.get("gpqa-diamond"))
+
         a3_rows.append(
             {
                 "model_id": mid,
+                "panel": panel,
                 "uri": uri,
-                "agent_6_mean": dec.get("agent_6_mean") or ext.get("agent_6_mean"),
+                "agent_6_mean": ag6_val,
+                "oct_agent_8_mean": oct_s.get("oct_agent_8_mean"),
                 "tb2": tb2,
                 "ot_tblite": ot,
                 "tb2_ot_mean": tb2_ot,
                 "all_23_mean": dec.get("all_23_mean") or ext.get("all_23_mean"),
-                "c10_macro_choice_bpb": ext.get("C10"),
-                "gpqa_dec": dec.get("gpqa-diamond") or ext.get("gpqa"),
+                "c10_macro_choice_bpb": c10_val,
+                "gpqa_dec": gpqa_val,
                 "supergpqa_dec": dec.get("supergpqa-2500") or ext.get("supergpqa"),
                 "k0_solve": s0,
                 "k50_solve": s50,
@@ -431,16 +509,15 @@ def main() -> None:
             }
         )
 
-    a3_rows.sort(key=lambda r: -(r["agent_6_mean"] or -1.0))
+    a3_rows.sort(key=lambda r: -(r["agent_6_mean"] if r["agent_6_mean"] is not None else (r["oct_agent_8_mean"] or -1.0)))
 
-    part3_corrs: dict[str, Any] = {}
-    dec_a3 = [r for r in a3_rows if r["agent_6_mean"] is not None]
-    if len(dec_a3) >= 3:
-        for tgt_key in ("agent_6_mean", "tb2", "ot_tblite", "tb2_ot_mean", "all_23_mean"):
-            valid_t = [r for r in dec_a3 if r.get(tgt_key) is not None]
+    def _compute_a3_panel_corrs(panel_rows: list[dict[str, Any]], targets: tuple[str, ...]) -> dict[str, Any]:
+        out_c: dict[str, Any] = {}
+        for tgt_key in targets:
+            valid_t = [r for r in panel_rows if r.get(tgt_key) is not None]
             if len(valid_t) < 3:
                 continue
-            part3_corrs[tgt_key] = {}
+            out_c[tgt_key] = {}
             for pred_key, higher in (
                 ("k0_valid_solve", True),
                 ("k50_valid_solve", True),
@@ -458,14 +535,44 @@ def main() -> None:
             ):
                 valid_p = [r for r in valid_t if r.get(pred_key) is not None]
                 if len(valid_p) >= 3:
-                    part3_corrs[tgt_key][pred_key] = correlation_summary(
+                    out_c[tgt_key][pred_key] = correlation_summary(
                         [r[pred_key] for r in valid_p],
                         [r[tgt_key] for r in valid_p],
                         higher_x_better=higher,
                     )
+        return out_c
+
+    dec_ext_a3 = [r for r in a3_rows if r["panel"] == "dec_external" and r["agent_6_mean"] is not None]
+    dec_front_a3 = [r for r in dec_ext_a3 if float(r["agent_6_mean"]) >= 47.0]
+    oct_ext_a3 = [r for r in a3_rows if r["panel"] == "oct_external" and r["oct_agent_8_mean"] is not None]
+    mochi_a3 = [r for r in a3_rows if r["panel"] == "mochi_family" and r["agent_6_mean"] is not None]
+
+    part3_corrs: dict[str, Any] = _compute_a3_panel_corrs(
+        dec_ext_a3, ("agent_6_mean", "tb2", "ot_tblite", "tb2_ot_mean", "all_23_mean")
+    )
+    part3_panels: dict[str, Any] = {
+        "dec_external_all": {
+            "n": len(dec_ext_a3),
+            "correlations": part3_corrs,
+        },
+        "dec_frontier_ge47": {
+            "n": len(dec_front_a3),
+            "correlations": _compute_a3_panel_corrs(
+                dec_front_a3, ("agent_6_mean", "tb2", "ot_tblite", "tb2_ot_mean", "all_23_mean")
+            ),
+        },
+        "oct_external": {
+            "n": len(oct_ext_a3),
+            "correlations": _compute_a3_panel_corrs(oct_ext_a3, ("oct_agent_8_mean",)),
+        },
+        "mochi_family": {
+            "n": len(mochi_a3),
+            "correlations": _compute_a3_panel_corrs(mochi_a3, ("agent_6_mean", "tb2", "ot_tblite", "tb2_ot_mean")),
+        },
+    }
 
     report = {
-        "protocol": "round2_v7",
+        "protocol": "round3_v8",
         "part1_a1_judge": part1,
         "part2_hinted_gpqa": {
             "models": gpqa_rows,
@@ -474,6 +581,7 @@ def main() -> None:
         "part3_a3_real_harness": {
             "models": a3_rows,
             "correlations": part3_corrs,
+            "panels": part3_panels,
         },
     }
 

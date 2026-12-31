@@ -176,7 +176,12 @@ def _stable_compile_cli_args(extra_cli_args: tuple[str, ...]) -> tuple[str, ...]
     while index < len(extra_cli_args):
         argument = extra_cli_args[index]
         name, separator, _ = argument.partition("=")
-        if normalize_vllm_option(name) in ("--master-addr", "--data-parallel-address"):
+        if normalize_vllm_option(name) in (
+            "--master-addr",
+            "--master-port",
+            "--data-parallel-address",
+            "--data-parallel-rpc-port",
+        ):
             index += 1 if separator else 2
             continue
         if argument == _CHAT_TEMPLATE_ARG and index + 1 < len(extra_cli_args):

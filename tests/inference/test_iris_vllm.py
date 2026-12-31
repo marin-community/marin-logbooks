@@ -262,3 +262,32 @@ def test_follower_skips_cache_restore_when_leader_stops_first(monkeypatch):
     monkeypatch.setattr(iris_vllm, "_coordinator_client", lambda _: coordinator)
     assert iris_vllm.restore_iris_vllm_compilation_cache(follower, lambda: None) is None
     assert coordinator.compilation_cache_restores() == {}
+
+
+def test_dynamic_rendezvous_ports_propagate_to_dp_launch_args():
+    master_port, dp_rpc_port = iris_vllm._allocate_free_ports(2)
+    assert master_port > 0 and dp_rpc_port > 0 and master_port != dp_rpc_port
+    coordinator = iris_vllm.VllmCoordinatorActor("10.0.0.1", master_port=master_port, dp_rpc_port=dp_rpc_port)
+    assert coordinator.vllm_ports() == (master_port, dp_rpc_port)
+
+    from marin.inference.config import ServingGeometry
+    from marin.inference.vllm_cache import _stable_compile_cli_args
+
+    geom = ServingGeometry(tensor_parallel_size=1, data_parallel_size=16, pipeline_parallel_size=1, gpus_per_task=4)
+    job_info = SimpleNamespace(task_index=0, num_tasks=4, advertise_host="127.0.0.1")
+    launch = iris_vllm._build_task_launch(
+        job_info,
+        geometry=geom,
+        master_addr="10.0.0.1",
+        coordinator_name="gang",
+        master_port=master_port,
+        dp_rpc_port=dp_rpc_port,
+    )
+    assert "--master-port" in launch.extra_cli_args
+    assert launch.extra_cli_args[launch.extra_cli_args.index("--master-port") + 1] == str(master_port)
+    assert "--data-parallel-rpc-port" in launch.extra_cli_args
+    assert launch.extra_cli_args[launch.extra_cli_args.index("--data-parallel-rpc-port") + 1] == str(dp_rpc_port)
+    # Rendezvous ports must not affect compilation cache keys
+    stable = _stable_compile_cli_args(launch.extra_cli_args)
+    assert "--master-port" not in stable
+    assert "--data-parallel-rpc-port" not in stable
