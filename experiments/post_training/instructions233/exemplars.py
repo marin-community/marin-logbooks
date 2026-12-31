@@ -48,11 +48,28 @@ BINDING = (
 )
 
 
+VALIDATION = (
+    " Before replying, check each requested value against its source and expected type. "
+    "For counts give the number, not the name of the things counted. "
+    "Before leaving a field empty, check for an indirectly stated value or a synonym. "
+    "Keep earlier changes to unrelated fields unless the user explicitly withdraws them. "
+    "Do these checks silently. Return only what was requested."
+)
+
+
 class Position(StrEnum):
     FIRST = "first"
     LAST = "last"
     SCOPE = "scope"
     BINDING = "binding"
+    VALIDATION = "validation"
+
+
+FINAL_CUES = {
+    Position.SCOPE: SCOPE,
+    Position.BINDING: SCOPE + BINDING,
+    Position.VALIDATION: SCOPE + BINDING + VALIDATION,
+}
 
 
 def illustrate(task: client.Task, position: Position) -> client.Task:
@@ -61,8 +78,8 @@ def illustrate(task: client.Task, position: Position) -> client.Task:
     if policy["role"] != "system" or any(m["role"] == "system" for m in history):
         raise ValueError("Expected one initial policy")
     message = dict(role="system", content=EXAMPLES + "\n\n" + policy["content"])
-    if position in (Position.SCOPE, Position.BINDING):
-        cue = SCOPE if position == Position.SCOPE else SCOPE + BINDING
+    if position in FINAL_CUES:
+        cue = FINAL_CUES[position]
         messages = (message, *history, dict(role="system", content=cue))
     elif position == Position.FIRST:
         messages = (message, *history)
@@ -95,7 +112,7 @@ def panels(model: str, endpoint: str, path: Path, mode: str, study: str) -> dict
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
-@click.option("--study", type=click.Choice(["placement", "scope", "binding"]), default="placement")
+@click.option("--study", type=click.Choice(["placement", *[v.value for v in FINAL_CUES]]), default="placement")
 @click.option("--baseline-meaning", type=(str, click.Path(path_type=Path, exists=True)))
 @click.option("--same-prompt", type=(str, click.Path(path_type=Path, exists=True)))
 def main(

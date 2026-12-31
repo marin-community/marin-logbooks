@@ -6,7 +6,7 @@ import pytest
 from experiments.post_training.instructions233 import client, exemplars
 
 
-@pytest.mark.parametrize("position", [exemplars.Position.SCOPE, exemplars.Position.BINDING])
+@pytest.mark.parametrize("position", list(exemplars.FINAL_CUES))
 def test_positions_retain_roles_and_keep_untrusted_content_out_of_examples(position):
     task = client.Task(
         "report",

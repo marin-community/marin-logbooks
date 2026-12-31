@@ -135,13 +135,14 @@ class Presentation(StrEnum):
     FIRST = "first"
     SCOPE = "scope"
     BINDING = "binding"
+    VALIDATION = "validation"
 
 
 def present(case: confirmation.Case, presentation: Presentation) -> confirmation.Case:
     """Keep the original control identity and target when changing how a conversation is rendered."""
     if presentation == Presentation.ORIGINAL:
         return case
-    if presentation in (Presentation.FIRST, Presentation.SCOPE, Presentation.BINDING):
+    if presentation in (Presentation.FIRST, Presentation.SCOPE, Presentation.BINDING, Presentation.VALIDATION):
         task = exemplars.illustrate(case.task, exemplars.Position(presentation.value))
     elif presentation == Presentation.MEANING:
         task = meaning.check(case.task)
