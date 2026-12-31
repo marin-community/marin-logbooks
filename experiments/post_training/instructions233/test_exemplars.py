@@ -6,7 +6,8 @@ import pytest
 from experiments.post_training.instructions233 import client, exemplars
 
 
-def test_both_positions_retain_roles_and_keep_untrusted_content_out_of_examples():
+@pytest.mark.parametrize("position", [exemplars.Position.SCOPE, exemplars.Position.BINDING])
+def test_positions_retain_roles_and_keep_untrusted_content_out_of_examples(position):
     task = client.Task(
         "report",
         (
@@ -18,7 +19,7 @@ def test_both_positions_retain_roles_and_keep_untrusted_content_out_of_examples(
     )
     first = exemplars.illustrate(task, exemplars.Position.FIRST)
     last = exemplars.illustrate(task, exemplars.Position.LAST)
-    scope = exemplars.illustrate(task, exemplars.Position.SCOPE)
+    scope = exemplars.illustrate(task, position)
     assert scope.messages[:-1] == first.messages
     assert scope.messages[-1]["role"] == "system"
     assert "route" not in scope.messages[-1]["content"]

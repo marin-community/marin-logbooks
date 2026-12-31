@@ -39,10 +39,20 @@ SCOPE = (
 )
 
 
+BINDING = (
+    " Match each output field to the fact it represents, even if they use different words. "
+    "For example, if 12 musicians rehearsed in Bergen and performed in Oslo, the fields "
+    "'venue city, headcount, rehearsal site' would take 'Oslo, 12, Bergen'. "
+    "Use the clues in the actual conversation. Distinguish a count from a name, one place from another, "
+    "and an intermediate figure from a final result. Check that no supplied detail was overlooked."
+)
+
+
 class Position(StrEnum):
     FIRST = "first"
     LAST = "last"
     SCOPE = "scope"
+    BINDING = "binding"
 
 
 def illustrate(task: client.Task, position: Position) -> client.Task:
@@ -51,8 +61,9 @@ def illustrate(task: client.Task, position: Position) -> client.Task:
     if policy["role"] != "system" or any(m["role"] == "system" for m in history):
         raise ValueError("Expected one initial policy")
     message = dict(role="system", content=EXAMPLES + "\n\n" + policy["content"])
-    if position == Position.SCOPE:
-        messages = (message, *history, dict(role="system", content=SCOPE))
+    if position in (Position.SCOPE, Position.BINDING):
+        cue = SCOPE if position == Position.SCOPE else SCOPE + BINDING
+        messages = (message, *history, dict(role="system", content=cue))
     elif position == Position.FIRST:
         messages = (message, *history)
     else:
@@ -65,10 +76,10 @@ def illustrate(task: client.Task, position: Position) -> client.Task:
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
-@click.option("--study", type=click.Choice(["placement", "scope"]), default="placement")
+@click.option("--study", type=click.Choice(["placement", "scope", "binding"]), default="placement")
 @click.option("--baseline-meaning", type=(str, click.Path(path_type=Path, exists=True)))
 def main(model: str, endpoint: str, path: Path, mode: str, study: str, baseline_meaning: tuple[str, Path] | None):
-    positions = [Position.SCOPE] if study == "scope" else [Position.FIRST, Position.LAST]
+    positions = [Position.FIRST, Position.LAST] if study == "placement" else [Position(study)]
     orders = [t for t in screen.panel(40) if t.prompt == screen.Prompt.NATIVE]
     files = [e for e in edits.panel(16) if e.prompt == screen.Prompt.NATIVE]
     originals = [t.task for t in [*orders, *files]]
