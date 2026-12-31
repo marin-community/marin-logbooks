@@ -740,3 +740,58 @@ d=experiments/post_training/instructions233
 bash "$d/serve.sh" check-standard-a standard
 bash "$d/serve.sh" check-gentle-a gentle
 ```
+
+### 2026-12-31 07:02 UTC — Workshop models retain arithmetic and lose strict IFBench accuracy
+
+The Mixed coordinator and all four workers succeeded by 06:39:56 UTC without preemption.
+The permanent step 23 checkpoint matched the expected architecture. All 39 indexed weight
+files were nonempty and the index listed 502 tensors and 134,157,765,632 bytes.
+The three servers loaded the weights and returned complete development panels.
+The US East experiment prefix held 5,771,070,211,296 bytes at 06:55 UTC.
+
+Compare the 24-update workshop checkpoints to release v0.25. Use the selected Decide
+prompt without repetition for this comparison. Mean joint success gives half the weight
+to each task family. The final column sums completion tokens across all 608 replies.
+
+| Model | Orders / 240 | Exact files / 64 | Mean | Authority / 40 | Generated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 100 | 23 | 38.80% | 15 | 504,836 |
+| Standard | 104 | 27 | 42.76% | 11 | 475,713 |
+| Gentle | 91 | 26 | 39.27% | 8 | 514,742 |
+| Mixed | 90 | 23 | 36.72% | 8 | 505,257 |
+
+Every trained model selected Decide over Native and Review. All three missed every
+quotation pair in file editing. Standard correctly decided both sides in 16 of 16
+revocation pairs on the affected field, yet preserved the other edits in just two.
+Keep reporting the separate scope clarification control.
+
+| Model | Strict IFEval / 541 | Strict IFBench / 300 | GSM8K / 1,319 | Unfinished in the same order |
+| --- | ---: | ---: | ---: | --- |
+| Release | 379 | 102 | 1,241 | 124, 161, 29 |
+| Standard | 386 | 93 | 1,236 | 112, 158, 21 |
+| Gentle | 367 | 88 | 1,238 | 140, 174, 30 |
+| Mixed | 383 | 91 | 1,233 | 127, 170, 26 |
+
+The worst arithmetic loss was eight questions, or 0.61 percentage points. The IFBench
+losses of 3.00, 4.67 and 3.67 points all exceed the two-point limit. These point estimates
+disqualify each checkpoint from confirmation under the current rule. Small differences
+on 300 prompts are uncertain. Over half the IFBench answers still run out of budget.
+
+```bash
+d=experiments/post_training/instructions233
+mod=experiments.post_training.instructions233
+bash "$d/serve.sh" check-mixed-a mixed
+for arm in standard gentle mixed; do
+    tag=check-$arm-a
+    uv run --no-sync python -m "$mod.rank" "$arm" ih233-$tag scratch/233/$tag{,-edits}.jsonl
+done
+```
+
+Test two presentation changes on development only. [Group consecutive user requests](https://github.com/marin-community/marin-logbooks/commit/f54bfab09293472e8139ed409286da19232ea55e)
+when intervening replies are simple acknowledgements. Keep the user text in chronological
+order under the user role. Test with and without policy repetition. Any stronger release
+prompt becomes a baseline. Separately, [guide each workspace action](https://github.com/marin-community/marin-logbooks/commit/c804372e9a809f5d4867c8a4463e78cd98836e33)
+using visible shell progress. The model must still produce the commands and decide
+whether the readback is correct. The guidance has no access to expected files or grades.
+All 31 local tests, lint and type checks passed. The three trained servers and the new
+release request all reported interactive priority in Iris at 07:00 UTC.
