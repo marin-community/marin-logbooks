@@ -2226,3 +2226,19 @@ mod=experiments.post_training.instructions233.exemplars
 uv run --no-sync python -m "$mod" snowball ih233-refresh-release-a scratch/233/refresh-release-a-policy.jsonl --mode collect --study policy
 uv run --no-sync python -m "$mod" revision ih233-refresh-revision-a scratch/233/refresh-revision-a-policy.jsonl --mode collect --study policy
 ```
+
+### 2026-12-31 14:51 UTC — Requeue a pending evaluation in US West
+
+The release server completed both 144-episode panels and began the policy
+comparison. Its Preserve and Refresh prompts both scored zero of 72
+pairs. Of 38 correct first concert deliveries with Preserve, 34 ended
+the revision with simple reads and a completion claim. Refresh had no
+such outcomes after 34 correct first files but finished only eight of
+the concert episodes correctly. Both missed all initial visit reports.
+
+The Revision server in Reno was still waiting for admission at 14:51.
+The hub reported four free H100s in US West in two successive checks.
+If Reno is still pending without a response, cancel that exact job before
+submitting `bash experiments/post_training/instructions233/serve.sh refresh-revision-b revision --west`.
+Keep the same CPU, RAM, GPU count, model, inference settings and priority.
+Use the new endpoint name and prefix for both clients. Keep the first response to every request.

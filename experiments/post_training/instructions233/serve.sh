@@ -84,6 +84,10 @@ if [[ ${1:-} == --compact ]]; then
     if [[ "$gpu" == H100x2 ]]; then placement=(--target-cluster cw-rno2a --cpu 4 --memory 128g); fi
     shift
 fi
+if [[ ${1:-} == --west ]]; then
+    placement=(--target-cluster cw-us-west-01a --cpu 8 --memory 256g)
+    shift
+fi
 if [[ $# -gt 1 || ( $# == 1 && $1 != --dry-run ) ]]; then exit 2; fi
 uv run --no-sync marin-serve iris "$model" --served-model-name "$served" \
     "${placement[@]}" --name "ih233-$name" --cluster marin --priority interactive --gpu "$gpu" --disk 320g \
