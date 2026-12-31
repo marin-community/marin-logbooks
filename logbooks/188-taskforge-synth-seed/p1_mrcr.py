@@ -94,7 +94,8 @@ def dialogue_similarity(needles: list[dict], distractors: list[dict]) -> dict | 
 
 def visible_dialogue_similarity(task: TaskSpec) -> dict | None:
     """Recompute recall cue checks from the submitted conversation."""
-    if recall_reference(task) is None:
+    reference = recall_reference(task)
+    if reference is None:
         return None
     events = task.context.events
     final_request = events[-1]
@@ -110,7 +111,14 @@ def visible_dialogue_similarity(task: TaskSpec) -> dict | None:
         assert match is not None
         group = needles if (match["format"], match["topic"]) == key else distractors
         group.append({"brief": brief, "reply": response.content})
-    return dialogue_similarity(needles, distractors)
+    evidence = dialogue_similarity(needles, distractors)
+    if evidence is None or not matching_length(reference.reply, evidence):
+        return None
+    return evidence
+
+
+def matching_length(reply: str, evidence: dict) -> bool:
+    return evidence["haystack_words_p10"] <= len(reply.split()) <= evidence["haystack_words_p90"]
 
 
 def original_dialogue_turns(turns: list[dict], format_name: str, topic: str) -> tuple[list[dict], list[dict]]:
@@ -213,7 +221,15 @@ async def new_dialogue(rank, tokenizer, clients, previous: dict | None = None):
 
 
 async def build_dialogues(
-    rows, output, tokenizer, *, start=0, limit=None, reuse: StoragePath | None = None, hosted_teachers=False
+    rows,
+    output,
+    tokenizer,
+    *,
+    start=0,
+    limit=None,
+    reuse: StoragePath | None = None,
+    hosted_teachers=False,
+    refill=False,
 ):
     job = get_job_info()
     if job is None:
@@ -238,10 +254,18 @@ async def build_dialogues(
             path = output / f"{identity}.json"
             if not path.exists():
                 prior = reuse / path.name if reuse is not None else None
-                record = await new_dialogue(
-                    rank, tokenizer, clients, read(prior) if prior is not None and prior.exists() else None
-                )
-                record["teacher_transport"] = "openrouter" if hosted_teachers else "iris"
+                previous = read(prior) if prior is not None and prior.exists() else None
+                if (
+                    refill
+                    and previous is not None
+                    and transcript(rows[rank], rank, tokenizer, Random(1881432 + rank), previous)
+                ):
+                    record = previous
+                else:
+                    record = await new_dialogue(rank, tokenizer, clients, None if refill else previous)
+                    if refill and transcript(rows[rank], rank, tokenizer, Random(1881432 + rank), record) is None:
+                        record = await new_dialogue(rank, tokenizer, clients)
+                    record["teacher_transport"] = "openrouter" if hosted_teachers else "iris"
                 path.write_text(json.dumps(record, ensure_ascii=False))
             print("P1_MRCR_ORIGINAL_DIALOGUE", rank, identity, flush=True)
 
@@ -270,17 +294,12 @@ def transcript(row, rank, tokenizer, rng, dialogue):
     needles = matching[:needle_count]
     if len(needles) != needle_count or not distractors:
         return None
-    target = rng.randrange(needle_count)
     nonce = sha256(f"mrcr-recall-v2:{row['seed_id']}".encode()).hexdigest()[:12]
-    request = (
-        f"Prepend {nonce} directly to response {target + 1} among the {format_name} requests about {topic}. "
-        "Reproduce that response verbatim and output nothing else."
-    )
 
     def tokens(text):
         return len(tokenizer.encode(text, add_special_tokens=False))
 
-    fixed = tokens(request) + sum(tokens(turn["content"]) for turn in prior_turns(needles))
+    fixed = sum(tokens(turn["content"]) for turn in prior_turns(needles))
     selected = []
     total = fixed
     for turn in distractors:
@@ -293,6 +312,11 @@ def transcript(row, rank, tokenizer, rng, dialogue):
     similarity = dialogue_similarity(needles, selected)
     if similarity is None:
         return None
+    target = rng.choice([index for index, turn in enumerate(needles) if matching_length(turn["reply"], similarity)])
+    request = (
+        f"Prepend {nonce} directly to response {target + 1} among the {format_name} requests about {topic}. "
+        "Reproduce that response verbatim and output nothing else."
+    )
     slots = dict(zip(sorted(rng.sample(range(len(selected) + needle_count), needle_count)), needles, strict=True))
     filler = iter(selected)
     turns = [slots[index] if index in slots else next(filler) for index in range(len(selected) + needle_count)]
@@ -318,10 +342,9 @@ def transcript(row, rank, tokenizer, rng, dialogue):
 
 
 def records(rows, tokenizer, dialogues):
-    rng = Random(1881432)
     for rank, row in enumerate(rows):
         if dialogue := dialogues.get(row["seed_id"]):
-            record = transcript(row, rank, tokenizer, rng, dialogue)
+            record = transcript(row, rank, tokenizer, Random(1881432 + rank), dialogue)
             if record is not None:
                 yield record
 
@@ -406,6 +429,7 @@ def main():
     parser.add_argument("--dialogues", type=StoragePath)
     parser.add_argument("--reuse-dialogues", type=StoragePath)
     parser.add_argument("--hosted-teachers", action="store_true")
+    parser.add_argument("--refill", action="store_true", help="Re-author drafts that fail the visible dialogue checks")
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--stage", choices=("all", "generate", "render", "seal", "validate"), default="all")
     parser.add_argument("--root", type=StoragePath)
@@ -437,6 +461,7 @@ def main():
                 limit=args.limit,
                 reuse=args.reuse_dialogues,
                 hosted_teachers=args.hosted_teachers,
+                refill=args.refill,
             )
         )
         return

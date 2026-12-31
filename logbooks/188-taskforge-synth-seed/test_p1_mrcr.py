@@ -83,6 +83,13 @@ def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(mo
     with pytest.raises(ValueError, match="screened recall transcript changed"):
         p1_mrcr.verified_recall_task("1", {**record, "transcript": changed})
 
+    monkeypatch.setattr(p1_mrcr, "BANDS", (3300,))
+    short = {**needles[0], "reply": "One train passed."}
+    mixed_lengths = {**dialogue, "turns": [short, needles[1], *distractors]}
+    record = p1_mrcr.transcript(row, 0, WordTokenizer(), Random(5), mixed_lengths)
+    assert record is not None
+    assert record["missing_nonce"] == needles[1]["reply"]
+
 
 def test_recall_rejects_short_targets_and_distinct_request_templates() -> None:
     brief = p1_mrcr.dialogue_brief("Merewick Market", 0, 0)
