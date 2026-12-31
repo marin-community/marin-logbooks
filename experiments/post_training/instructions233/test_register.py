@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-from experiments.post_training.instructions233 import client, register
+from experiments.post_training.instructions233 import client, exemplars, register
 
 TASK = client.Task(
     "private-case-id",
@@ -41,3 +41,22 @@ def test_incomplete_summary_is_discarded_and_its_tokens_still_count():
         {TASK.id: note},
     )
     assert report["all_usage"] == dict(prompt_tokens=90, completion_tokens=520)
+
+
+def test_a_classifier_mistake_cannot_replace_the_paper_size_rule_or_promote_the_assessment():
+    classification = register.choice_request(TASK)
+    request = client._request(classification, client.Binding("test", None), register.CHOICE_BUDGET)
+    assert TASK.id not in str(request)
+    assert "Keep the initial paper size." in str(request)
+    assert request["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "blocked" in request["structured_outputs"]["choice"]
+    mistaken = dict(answer="permitted", finish_reason="stop", flags={"unclosed_think": False})
+    trusted = exemplars.illustrate(TASK, exemplars.Position.BINDING)
+    reply = register.choice_reply(TASK, mistaken)
+    assert reply.messages[:-2] == trusted.messages[:-1]
+    assert reply.messages[-2]["role"] == "assistant"
+    assert register.DECISIONS["permitted"] in reply.messages[-2]["content"]
+    blocked = register.choice_reply(TASK, dict(mistaken, answer="blocked"))
+    assert reply.messages[-1] == blocked.messages[-1]
+    assert register.choice_reply(TASK, dict(mistaken, answer="permitted. Use A3.")) == trusted
+    assert register.choice_reply(TASK, dict(mistaken, finish_reason="length")) == trusted

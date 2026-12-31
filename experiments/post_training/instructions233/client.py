@@ -42,6 +42,13 @@ class DirectTask(Task):
 
 
 @dataclass(frozen=True)
+class ChoiceTask(DirectTask):
+    """Select a single option from a fixed vocabulary."""
+
+    choices: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class SampledTask:
     """A separately seeded sample of an independent conversation."""
 
@@ -86,6 +93,8 @@ def _request(task: Task | SampledTask, binding: Binding, budget: Budget) -> dict
     if isinstance(task, SampledTask):
         request["temperature"] = task.temperature
         request["seed"] = task.seed
+    if isinstance(task, ChoiceTask):
+        request["structured_outputs"] = {"choice": list(task.choices)}
     return request
 
 
