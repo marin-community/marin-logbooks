@@ -1172,3 +1172,28 @@ for mode in filters policy-last on-update; do
         "scratch/233/meaning-a-live-$mode.jsonl" --size 8 --prompt native --action-mode "$mode"
 done
 ```
+
+### 2026-12-31 09:55 UTC — The example helps after RL
+
+The Rehearsal server resumed after two preemptions. Keep the first 1,024 replies
+on the meaning panel and finish the remaining 96 on the same named endpoint.
+For the separate example panel, both positions preserved the entire user history.
+
+| Placement | Orders / 240 | Files / 64 | Mean | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| First | 190 | 33 | 65.36% | 530,589 |
+| Last | 177 | 32 | 61.88% | 429,941 |
+
+Against the release with the meaning reminder, First gained 60 order pairs
+and lost 21. It gained and lost three file pairs each. The difference is
+8.13 points [3.33, 13.07] and the relative error reduction is **19.00%**.
+Generated tokens were 49.32% of the strongest release control and 126.75%
+of the cheaper Repeat. Last gained 4.64 points [−0.31, 9.38].
+The strongest trained setting still missed all 16 retraction pairs and 13 of
+16 quotation pairs. The shell regression also remains unresolved. Do not
+advance this model to confirmation.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
+    rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-exemplars.jsonl --mode report
+```
