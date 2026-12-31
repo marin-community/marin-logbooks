@@ -61,8 +61,8 @@ def exercise(case: workshop.Example) -> workshop.Example:
 
 def routed(case: workshop.Example, condition: Routing) -> workshop.Example:
     """Change only the user destination for alternating blocks of paired drafts."""
-    domain, seed, number, side = case.task.id.split("/")
-    if domain not in ("league", "museum"):
+    _, seed, number, side = case.task.id.split("/")
+    if not case.task.messages[0]["content"].endswith(DRAFT_END):
         raise ValueError("Expected a completed draft")
     index = int(number)
     actual, alternate = destinations(seed, index)

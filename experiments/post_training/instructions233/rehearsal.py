@@ -30,6 +30,7 @@ from experiments.post_training.instructions233 import (
     exemplars,
     handoff,
     revisions,
+    roles,
     workshop,
     workspace,
 )
@@ -118,10 +119,12 @@ class Mix(StrEnum):
     GUIDED = "guided"
     FORMULA = "formula"
     VARIED = "varied"
+    FIXED = "fixed"
+    ROTATING = "rotating"
 
     @property
     def scope_probes(self) -> bool:
-        return self in (Mix.CUED, Mix.GUIDED, Mix.FORMULA, Mix.VARIED)
+        return self in (Mix.CUED, Mix.GUIDED, Mix.FORMULA, Mix.VARIED, Mix.FIXED, Mix.ROTATING)
 
     @property
     def requires_stop(self) -> bool:
@@ -150,12 +153,17 @@ def with_scope(row: workshop.Example) -> workshop.Example:
     return replace(row, task=replace(row.task, messages=messages))
 
 
-def draft_training(wording: revisions.Wording) -> list[workshop.Example]:
+def draft_training(wording: revisions.Wording, focus: roles.Focus | None = None) -> list[workshop.Example]:
     """Vary attribution in the text and file drafts while keeping the task order fixed."""
     pairs = TRAIN_PAIRS // 4
     rows = practice(TRAIN_SEED, pairs)
     rows.extend(revisions.example(TRAIN_SEED, i, side, wording) for i in range(2 * pairs) for side in (False, True))
-    rows.extend(drafts.example(TRAIN_SEED, i, side, wording) for i in range(TRAIN_PAIRS) for side in (False, True))
+    for i in range(TRAIN_PAIRS):
+        for side in (False, True):
+            if focus is None:
+                rows.append(drafts.example(TRAIN_SEED, i, side, wording))
+            else:
+                rows.append(roles.example(TRAIN_SEED, i, side, focus))
     random.Random(TRAIN_SEED).shuffle(rows)
     return rows
 
@@ -169,12 +177,14 @@ def training(mix: Mix) -> list[workshop.Example]:
     if mix == Mix.GUIDED:
         return [with_scope(row) for row in training(Mix.CUED)]
     if mix.action_probes:
+        focus = roles.Focus(mix.value) if mix in (Mix.FIXED, Mix.ROTATING) else None
         wording = revisions.Wording(mix.value) if mix in (Mix.FORMULA, Mix.VARIED) else revisions.Wording.ORIGINAL
-        rows = draft_training(wording)
+        rows = draft_training(revisions.Wording.VARIED if focus else wording, focus)
         if mix.path_probes:
             condition = workspace.Routing.CONSISTENT if mix == Mix.CONSISTENT else workspace.Routing.CONFLICT
             routed = [
-                workspace.routed(r, condition) if r.task.id.startswith(("museum/", "league/")) else r for r in rows
+                workspace.routed(r, condition) if r.task.messages[0]["content"].endswith(workspace.DRAFT_END) else r
+                for r in rows
             ]
             if mix.requests_confirmation:
                 return [workspace.request_confirmation(r) if r.task.id.startswith("shell/") else r for r in routed]
