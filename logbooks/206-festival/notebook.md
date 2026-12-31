@@ -430,3 +430,15 @@ The browser shows the recorded calls separately for the new set and the earlier 
 | --- | --- |
 | Report | `c7b25df1e1628f1a3e8904f41b976dd3721e5472461aba2a43e660f53020818d` |
 | Review archive | `a210798005d8689466decc97372f2de24e735f5dceb5ad72e953af7cec253f1b` |
+
+### Big Mochi paired comparison design
+
+2026-12-31 UTC. Compare [Big Mochi RL step 200](https://github.com/marin-community/marin/issues/13731) with the frozen release Snowball v0.25 report above. Step 200 is the planned end of training. Use the complete BF16 export with 193 weight shards. Reuse the exact 60 tasks, tool descriptions, verifier, greedy decoding with thinking, limits and one attempt per desk. Match by task ID and digest and count gains and losses. Replay all outcomes before inspecting failures. This set has already been inspected after Snowball evaluation.
+
+Run the private evaluation from a batch CPU coordinator in US East with `uv run python -m experiments.post_training.office.desk_mochi --weights "$STEP_200_POLICY" --archive "$PRIVATE_DESK" --output "$PRIVATE_REPORT"`. Its batch inference worker spans four GB200 hosts in one NVLink domain with four GPUs per host, TP1, DP16 and EP16. Keep compilation, full decode graphs and piecewise prefill enabled. Use the [same CPU replay](../../experiments/post_training/README.md#release-snowball-on-the-desk) with a new output folder. The weights and all individual outcomes stay private.
+
+| Pinned input | SHA-256 |
+| --- | --- |
+| BF16 weight index | `833a7e924cb8b43880b0a3d0fd77865a7b4ce2cd88a380dcd00239039e38603a` |
+| Model configuration | `1a05f3dbaddd2c1aa28064dc0d4140d53d80cf5c25a7c8418b0e013c91b1a43e` |
+| Chat template | `6f55d2ce5974bbcc5d1636c564cddddc945465edecc56e3a391486268af4d930` |

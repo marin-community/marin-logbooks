@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 
 from marin.inference.config import ServedModelConfig, VllmEngineConfig, VllmLauncherType, VllmSource
 from marin.inference.serve import local_inference
+from marin.inference.types import OpenAIEndpoint
 from openai import AsyncOpenAI
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
@@ -33,6 +34,8 @@ from experiments.post_training.festival.corpus import engine, rollout
 
 MODEL = "open-athena/Marin-Snowball-67B-A2B-v0.25"
 REVISION = "2f41ab13f4180c9c96819c95b4fb222aa2d84e31"
+MOCHI = "Big Mochi RL step 200"
+MOCHI_INDEX = "833a7e924cb8b43880b0a3d0fd77865a7b4ce2cd88a380dcd00239039e38603a"
 CONTEXT = 131072
 COMPLETION = 8192
 SAMPLING = {
@@ -136,19 +139,26 @@ def main():
     with local_inference(config, SERVER, num_chips=CHIPS) as session:
         endpoint = session.model.endpoint
         for digest, tasks, dest in runs:
-            rows = asyncio.run(evaluate(tasks, endpoint.base_url, endpoint.model))
-            report = dict(
-                model=MODEL,
-                revision=REVISION,
-                archive=digest,
-                sampling=SAMPLING,
-                context=CONTEXT,
-                completion=COMPLETION,
-                limits=episode(tasks[0]).limits.model_dump(),
-                rows=rows,
-            )
-            dest.write_text(json.dumps(report, sort_keys=True))
-            logging.info("Saved %d graded attempts for %s", len(rows), digest)
+            run_panel(tasks, endpoint, digest, dest, MODEL, REVISION)
+
+
+def run_panel(
+    tasks: list[TaskSpec], endpoint: OpenAIEndpoint, digest: str, dest: StoragePath, model: str, revision: str
+):
+    """Run one frozen panel and save the replay inputs under its checkpoint identity."""
+    rows = asyncio.run(evaluate(tasks, endpoint.base_url, endpoint.model))
+    report = dict(
+        model=model,
+        revision=revision,
+        archive=digest,
+        sampling=SAMPLING,
+        context=CONTEXT,
+        completion=COMPLETION,
+        limits=episode(tasks[0]).limits.model_dump(),
+        rows=rows,
+    )
+    dest.write_text(json.dumps(report, sort_keys=True))
+    logging.info("Saved %d graded attempts for %s", len(rows), digest)
 
 
 if __name__ == "__main__":

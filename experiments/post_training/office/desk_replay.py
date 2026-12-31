@@ -14,9 +14,9 @@ from rolloutengine.harness.office.desk import ROUTES, DeskSession, DeskSetup
 from rolloutengine.models import ModelRequest, ModelTurn, TokenUsage
 from taskcompendium.models import TaskSpec, TextMessage
 
-from experiments.post_training.festival.browser import desk_catalog, desk_digest
+from experiments.post_training.festival.browser import FRESH_DIGEST, desk_catalog, desk_digest
 
-from .desk_eval import COMPLETION, CONTEXT, MODEL, REVISION, SAMPLING, attempt, episode
+from .desk_eval import COMPLETION, CONTEXT, MOCHI, MOCHI_INDEX, MODEL, REVISION, SAMPLING, attempt, episode
 
 ORIGINAL_DIGEST = "6fc8d8688f8f6af4598ab105dd6a63ab4341bdac0eea508cdc1835d3fdf6dd75"
 
@@ -88,9 +88,12 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, digest:
         if source_digest != ORIGINAL_DIGEST:
             source_digest = desk_digest(original_path)
         original = desk_catalog(original_path, source_digest)
+    mochi = report["model"] == MOCHI
+    if mochi and (digest != FRESH_DIGEST or original_path):
+        raise ValueError("Big Mochi requires the original fresh desk panel")
     expected = dict(
-        model=MODEL,
-        revision=REVISION,
+        model=MOCHI if mochi else MODEL,
+        revision=MOCHI_INDEX if mochi else REVISION,
         archive=source_digest,
         sampling=SAMPLING,
         context=CONTEXT,
@@ -126,7 +129,9 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, folder: Path, digest:
     folder.mkdir(exist_ok=False)
     for key, raw in cases.items():
         (folder / f"{key}.json").write_text(raw)
-    (folder.parent / (folder.name + "-results.json")).write_text(json.dumps(dict(archive=digest, results=results)))
+    (folder.parent / (folder.name + "-results.json")).write_text(
+        json.dumps(dict(archive=digest, model=report["model"], revision=report["revision"], results=results))
+    )
     for seed in (206, 207):
         keys = list(cases)
         Random(seed).shuffle(keys)
