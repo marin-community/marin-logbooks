@@ -145,7 +145,13 @@ def test_policy_moves_after_completion_only_when_the_agent_reported_it():
         history, live.ActionMode.POLICY_LAST
     )
 
+    with_header = live.action_request(history, live.ActionMode.HEADER)
+    assert "NR>1" in with_header["messages"][-1]["content"]
+    assert live.action_request(history[:-2], live.ActionMode.HEADER) == live.action_request(
+        history[:-2], live.ActionMode.LINE
+    )
     constrained = live.action_request(history, live.ActionMode.LINE)
+    assert with_header["structured_outputs"] == constrained["structured_outputs"]
     pattern = constrained.pop("structured_outputs")["regex"]
     assert constrained == live.action_request(history, live.ActionMode.ON_UPDATE)
     assert re.fullmatch(pattern, "RUN awk '{print $1}' input.csv > report.csv")

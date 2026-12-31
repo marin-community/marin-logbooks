@@ -39,6 +39,7 @@ class ActionMode(StrEnum):
     POLICY_LAST = "policy-last"
     ON_UPDATE = "on-update"
     LINE = "line"
+    HEADER = "header"
     PLAN_WRITE = "plan-write"
 
 
@@ -89,12 +90,11 @@ def next_action(history: list[dict[str, str]]) -> str:
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
-    if mode == ActionMode.LINE:
-        request = action_request(history, ActionMode.ON_UPDATE)
-        return dict(request, structured_outputs={"regex": r"(DONE|RUN [^\r\n]+)"})
+    constrained = mode in (ActionMode.LINE, ActionMode.HEADER)
+    header = mode == ActionMode.HEADER
     messages = list(history)
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
-    if mode == ActionMode.ON_UPDATE:
+    if constrained or mode == ActionMode.ON_UPDATE:
         completed = any(m["role"] == "assistant" and m["content"].strip() == "DONE" for m in history)
         mode = ActionMode.POLICY_LAST if completed else ActionMode.FILTERS
     if mode in (ActionMode.GUIDED, ActionMode.LAYOUT, ActionMode.PLAN_WRITE, ActionMode.FILTERS, ActionMode.POLICY_LAST):
@@ -105,6 +105,12 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
             guidance += ORDER_GUIDANCE
             if mode in (ActionMode.FILTERS, ActionMode.POLICY_LAST):
                 guidance += FILTER_GUIDANCE
+            if header:
+                guidance += (
+                    " If the input has a header, exclude it from every calculation. "
+                    "For example, use NR>1 in awk to skip a single input header. "
+                    "Count all eligible rows when the input has no header."
+                )
             thinking = mode == ActionMode.PLAN_WRITE
         parts = (guidance, policy) if writing and mode == ActionMode.POLICY_LAST else (policy, guidance)
         messages.append(dict(role="system", content="\n".join(parts)))
@@ -119,7 +125,10 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
                 ),
             )
         )
-    return dict(messages=messages, chat_template_kwargs={"enable_thinking": thinking})
+    request: dict = dict(messages=messages, chat_template_kwargs={"enable_thinking": thinking})
+    if constrained:
+        request["structured_outputs"] = {"regex": r"(DONE|RUN [^\r\n]+)"}
+    return request
 
 
 @dataclass(frozen=True)
