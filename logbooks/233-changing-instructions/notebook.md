@@ -2207,3 +2207,22 @@ mod=experiments.post_training.instructions233.delivery
 uv run --no-sync python -m "$mod" snowball ih233-refresh-release-a scratch/233/refresh-release-a --mode collect --study revision
 uv run --no-sync python -m "$mod" revision ih233-refresh-revision-a scratch/233/refresh-revision-a --mode collect --study revision
 ```
+
+### 2026-12-31 14:46 UTC — Repeat the trusted policy after the field example
+
+The strongest release presentation repeats the governing rule. The
+Revision presentation only gives it once. After each shell comparison
+reuse its server to measure the marginal effect of appending the exact
+initial policy after the field reminder. Keep every message in place.
+Never promote assistant, user or tool content. Interleave the original
+and restated versions of the same 608 development requests. Compare the
+equal-weight order and file mean within each model, check all six order
+skills and include the cost of the extra input. Keep the previous
+strongest release baseline unless the new one beats it. The test suite
+now passes 51 checks.
+
+```bash
+mod=experiments.post_training.instructions233.exemplars
+uv run --no-sync python -m "$mod" snowball ih233-refresh-release-a scratch/233/refresh-release-a-policy.jsonl --mode collect --study policy
+uv run --no-sync python -m "$mod" revision ih233-refresh-revision-a scratch/233/refresh-revision-a-policy.jsonl --mode collect --study policy
+```

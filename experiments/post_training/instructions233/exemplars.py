@@ -63,6 +63,7 @@ class Position(StrEnum):
     SCOPE = "scope"
     BINDING = "binding"
     VALIDATION = "validation"
+    RESTATE = "restate"
 
 
 FINAL_CUES = {
@@ -78,7 +79,10 @@ def illustrate(task: client.Task, position: Position) -> client.Task:
     if policy["role"] != "system" or any(m["role"] == "system" for m in history):
         raise ValueError("Expected one initial policy")
     message = dict(role="system", content=EXAMPLES + "\n\n" + policy["content"])
-    if position in FINAL_CUES:
+    if position == Position.RESTATE:
+        cue = FINAL_CUES[Position.BINDING] + "\n\n" + policy["content"]
+        messages = (message, *history, dict(role="system", content=cue))
+    elif position in FINAL_CUES:
         cue = FINAL_CUES[position]
         messages = (message, *history, dict(role="system", content=cue))
     elif position == Position.FIRST:
@@ -90,7 +94,13 @@ def illustrate(task: client.Task, position: Position) -> client.Task:
 
 def panels(model: str, endpoint: str, path: Path, mode: str, study: str) -> dict[Position, reminder.Panel]:
     """Score each placement against the original tasks after verifying the complete request set."""
-    positions = [Position.FIRST, Position.LAST] if study == "placement" else [Position(study)]
+    match study:
+        case "placement":
+            positions = [Position.FIRST, Position.LAST]
+        case "policy":
+            positions = [Position.BINDING, Position.RESTATE]
+        case _:
+            positions = [Position(study)]
     orders = [t for t in screen.panel(40) if t.prompt == screen.Prompt.NATIVE]
     files = [e for e in edits.panel(16) if e.prompt == screen.Prompt.NATIVE]
     originals = [t.task for t in [*orders, *files]]
@@ -112,7 +122,7 @@ def panels(model: str, endpoint: str, path: Path, mode: str, study: str) -> dict
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
-@click.option("--study", type=click.Choice(["placement", *[v.value for v in FINAL_CUES]]), default="placement")
+@click.option("--study", type=click.Choice(["placement", "policy", *[v.value for v in FINAL_CUES]]), default="placement")
 @click.option("--baseline-meaning", type=(str, click.Path(path_type=Path, exists=True)))
 @click.option("--same-prompt", type=(str, click.Path(path_type=Path, exists=True)))
 def main(
@@ -128,7 +138,10 @@ def main(
     reference = None
     if baseline_meaning:
         reference = meaning.panels("snowball", *baseline_meaning, "report")[meaning.Variant.CHECK]
-    for pos, panel in panels(model, endpoint, path, mode, study).items():
+    results = panels(model, endpoint, path, mode, study)
+    if study == "policy":
+        click.echo(json.dumps(paired.comparison(results[Position.BINDING], results[Position.RESTATE])))
+    for pos, panel in results.items():
         reminder.report(pos, panel)
         if reference:
             click.echo(json.dumps(dict(position=pos, baseline="meaning", **paired.comparison(reference, panel))))
