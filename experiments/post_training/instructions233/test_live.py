@@ -108,6 +108,10 @@ def test_guidance_uses_visible_command_progress_and_resets_after_revision():
     instruction = filters["messages"][-1]["content"]
     assert "delete" not in instruction and "AND" in instruction and "header" in instruction
     assert not filters["chat_template_kwargs"]["enable_thinking"]
+    last = live.action_request(history, live.ActionMode.POLICY_LAST)
+    initial = history[0]["content"]
+    assert last["messages"][:-1] == history
+    assert last["messages"][-1]["content"] == instruction.removeprefix(initial + "\n") + "\n" + initial
     step("RUN sort source.txt > out.txt", 1)
     assert "failed command" in guidance()
     step("RUN cat source.txt > out.txt", 0)

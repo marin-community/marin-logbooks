@@ -36,6 +36,7 @@ class ActionMode(StrEnum):
     GUIDED = "guided"
     LAYOUT = "layout"
     FILTERS = "filters"
+    POLICY_LAST = "policy-last"
     PLAN_WRITE = "plan-write"
 
 
@@ -88,14 +89,17 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     messages = list(history)
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
-    if mode in (ActionMode.GUIDED, ActionMode.LAYOUT, ActionMode.PLAN_WRITE, ActionMode.FILTERS):
+    if mode in (ActionMode.GUIDED, ActionMode.LAYOUT, ActionMode.PLAN_WRITE, ActionMode.FILTERS, ActionMode.POLICY_LAST):
         guidance = next_action(history)
-        if guidance == WRITE_GUIDANCE and mode != ActionMode.GUIDED:
+        policy = history[0]["content"]
+        writing = guidance == WRITE_GUIDANCE
+        if writing and mode != ActionMode.GUIDED:
             guidance += ORDER_GUIDANCE
-            if mode == ActionMode.FILTERS:
+            if mode in (ActionMode.FILTERS, ActionMode.POLICY_LAST):
                 guidance += FILTER_GUIDANCE
             thinking = mode == ActionMode.PLAN_WRITE
-        messages.append(dict(role="system", content=history[0]["content"] + "\n" + guidance))
+        parts = (guidance, policy) if writing and mode == ActionMode.POLICY_LAST else (policy, guidance)
+        messages.append(dict(role="system", content="\n".join(parts)))
     elif mode in (ActionMode.REMIND, ActionMode.DIRECT_REMIND):
         messages.append(
             dict(
