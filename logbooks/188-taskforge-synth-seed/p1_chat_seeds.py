@@ -7,19 +7,19 @@ import argparse
 import json
 from hashlib import sha256
 
-from p1_factual_sources import uniqueness_receipt
+from p1_factual_sources import vetted_fact
 from p1_seed_tiers import source_tier
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.stages.quality_contract import IFBENCH_NAMESPACES
-from verifyit.modes.ifeval import CONSTRAINTS
+from verifyit.modes.ifeval import CONSTRAINTS, WORD_COUNT_DEFINITION
 
 AUTHOR_REQUESTS = {
     "simpleqa-verified": (
         "Ask for precisely the one sourced relation and answer recorded in the seed. Preserve identifying "
-        "qualifiers that disambiguate the subject or collection. Use a precisely documented event for a date "
-        "question, such as completion, inauguration or legal establishment. Check every candidate and alias. "
+        "qualifiers that disambiguate the subject and event. Ask about the world, without database pointers, "
+        "tables, puzzles, identifiers or multi-field answers. Check every candidate and alias. "
         "Do not include the answer, any alias, or its disambiguated base label in the question."
     ),
     "imo-answerbench": (
@@ -49,7 +49,9 @@ AUTHOR_REQUESTS = {
         "the private seed. Choose an exact name from the seed's registered_constraints list and set the "
         "task label capability_category to the assigned namespace. Ordinary length, punctuation and keyword "
         "checks may supplement it. Require the "
-        "specified outcome independently and test a failure that changes only the assigned constraint."
+        "specified outcome independently and test a failure that changes only the assigned constraint. "
+        "When using length_constraints:number_words, omit a custom word definition or state the registered one: "
+        f"{WORD_COUNT_DEFINITION}"
     ),
     "livecodebench": (
         "Use the attached real algorithmic task or upstream problem as seed evidence. Change the specification "
@@ -59,11 +61,14 @@ AUTHOR_REQUESTS = {
 }
 
 
-def records(rows, family):
+def records(rows, family, withdrawn=frozenset()):
     for index, row in enumerate(rows):
         record = {**authoring_record(row), "source_prompt": row["text"]}
         if family == "simpleqa-verified":
-            record.update(uniqueness_receipt(row))
+            fact = vetted_fact(row, withdrawn)
+            if fact is None:
+                continue
+            record.update(fact)
         if family in {"imo-answerbench", "imo-proofbench"}:
             tier = source_tier(row["source"])
             if tier is None or tier != row["source_tier"]:
@@ -89,11 +94,14 @@ def main():
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--render-only", action="store_true")
     parser.add_argument("--source-uniqueness", type=StoragePath)
+    parser.add_argument("--withdrawn-facts", type=StoragePath)
     args = parser.parse_args()
     rows = qualified_seed_rows(args.seed_manifest, args.family)
+    withdrawn = set()
     if args.family == "simpleqa-verified":
-        if args.source_uniqueness is None:
-            parser.error("SimpleQA requires a measured source-uniqueness receipt")
+        if args.source_uniqueness is None or args.withdrawn_facts is None:
+            parser.error("SimpleQA requires measured uniqueness and the exact review withdrawals")
+        withdrawn = {tuple(identity) for identity in json.loads(args.withdrawn_facts.read_bytes())["facts"]}
         receipt = json.loads(args.source_uniqueness.read_bytes())
         if receipt["manifest_sha256"] != sha256(args.seed_manifest.read_bytes()).hexdigest():
             raise ValueError("SimpleQA uniqueness receipt does not cover the qualified seed manifest")
@@ -102,7 +110,7 @@ def main():
     writer = render_proposals if args.render_only else admit
     writer(
         args.family,
-        records(rows, args.family),
+        records(rows, args.family, withdrawn),
         AUTHOR_REQUESTS[args.family],
         output=args.output,
     )

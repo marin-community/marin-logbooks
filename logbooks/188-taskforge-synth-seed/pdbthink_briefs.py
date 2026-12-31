@@ -5,9 +5,9 @@
 
 import argparse
 import math
-import re
 from hashlib import sha256
 from itertools import combinations, zip_longest
+from pathlib import Path
 
 import gemmi
 from huggingface_hub import hf_hub_download
@@ -27,7 +27,7 @@ STRUCTURE_REPO = "LiteFold/PDB"
 STRUCTURE_REVISION = "5f7bef174ba09e47658961bf37a70115c7d487df"
 STRUCTURE_FILENAME = "structure.cif"
 STRUCTURE_TOOL = "gemmi==0.7.5"
-STRUCTURE_PADDING = 16
+MIN_WHOLE_CHAIN_POSITIONS = 40
 PROTEIN_RESIDUES = frozenset(
     {
         "ALA",
@@ -62,7 +62,7 @@ STRUCTURE_QUERIES = {
         "Use ASP and GLU as acids and ARG and LYS as bases. Ignore same-chain pairs."
     ),
     "conformation-change": (
-        "Count the non-local C-alpha residue pairs that change contact status between the two models. "
+        "Count the non-local aromatic C-alpha residue pairs that change contact status between the two models. "
         "Use only residues mapped in both models and discard same-chain pairs less than 4 sequence positions apart."
     ),
 }
@@ -98,15 +98,12 @@ def structural_contacts(residues, cutoff: float, *, interchain: bool = False, ar
 
 
 def structure_excerpt(row: dict, source: gemmi.Structure) -> gemmi.Structure:
-    """Keep the indicated deposited models and a larger version of each audited chain window."""
+    """Keep the indicated deposited models and every standard amino-acid residue in each selected chain."""
     annotations = row["structural_annotations"]
     model_ids = {int(annotations[key]) for key in ("primary_model", "comparison_model") if key in annotations}
     if not model_ids:
         model_ids = {source[0].num}
-    windows = {}
-    for window in row["window"]:
-        start, end = (int(re.search(r"-?\d+", str(window[key]))[0]) for key in ("start_residue", "end_residue"))
-        windows[window["chain"]] = (start - STRUCTURE_PADDING, end + STRUCTURE_PADDING)
+    chains = {window["chain"] for window in row["window"]}
     excerpt = gemmi.Structure()
     excerpt.name = row["structure_id"]
     excerpt.cell = source.cell
@@ -116,16 +113,11 @@ def structure_excerpt(row: dict, source: gemmi.Structure) -> gemmi.Structure:
             continue
         kept = gemmi.Model(model.num)
         for chain in model:
-            if chain.name not in windows:
+            if chain.name not in chains:
                 continue
-            start, end = windows[chain.name]
             new_chain = gemmi.Chain(chain.name)
             for residue in chain:
-                if (
-                    residue.name in PROTEIN_RESIDUES
-                    and start <= residue.seqid.num <= end
-                    and not residue.seqid.icode.strip()
-                ):
+                if residue.name in PROTEIN_RESIDUES and not residue.seqid.icode.strip():
                     new_chain.add_residue(residue.clone())
             if len(new_chain):
                 kept.add_chain(new_chain)
@@ -163,23 +155,31 @@ def model_contacts(models: list[dict], kind: str, cutoff: float, identities: lis
                 [model[key] for key in identities],
                 cutoff,
                 interchain=kind == "chain-interface",
-                aromatic=kind == "contact-graph",
+                aromatic=kind in {"contact-graph", "conformation-change"},
             )
         )
         for model in models
     ]
 
 
-def staged_structure_record(row: dict, source: gemmi.Structure) -> dict | None:
+def staged_structure_record(
+    row: dict, source: gemmi.Structure, source_file_sha256: str, deposition_revision: str
+) -> dict | None:
     """Compute the answer from the actual mmCIF excerpt made visible to the solver."""
     excerpt = structure_excerpt(row, source)
     kind = row["category"]
     if len(excerpt) != (2 if kind == "conformation-change" else 1):
         return None
-    text = excerpt.make_mmcif_document().as_string()
+    document = excerpt.make_mmcif_document()
+    block = document.sole_block()
+    block.set_pair("_taskforge_source.accession", gemmi.cif.quote(row["structure_id"]))
+    block.set_pair("_taskforge_source.snapshot_revision", STRUCTURE_REVISION)
+    block.set_pair("_taskforge_source.file_sha256", source_file_sha256)
+    block.set_pair("_taskforge_source.deposition_revision", gemmi.cif.quote(deposition_revision))
+    text = document.as_string()
     models = structure_models(text)
     identities = sorted(set.intersection(*(set(model) for model in models)))
-    if len(identities) < 20:
+    if len(identities) < MIN_WHOLE_CHAIN_POSITIONS:
         return None
     for cutoff in (8.0, 7.0, 9.0, 6.0, 10.0, 11.0):
         try:
@@ -199,6 +199,10 @@ def staged_structure_record(row: dict, source: gemmi.Structure) -> dict | None:
                 "reference_value": str(answer),
                 "structure_sha256": sha256(text.encode()).hexdigest(),
                 "structure_tool": STRUCTURE_TOOL,
+                "structure_snapshot_revision": STRUCTURE_REVISION,
+                "structure_source_file_sha256": source_file_sha256,
+                "structure_deposition_revision": deposition_revision,
+                "structure_positions": len(identities),
                 "query": STRUCTURE_QUERIES[kind],
                 "cutoff_angstroms": cutoff,
                 "solver_image": GRADER_BASE_IMAGE,
@@ -213,7 +217,11 @@ def structure_records(rows):
         path = hf_hub_download(
             STRUCTURE_REPO, row["mmcif_path"], repo_type="dataset", revision=STRUCTURE_REVISION, token=False
         )
-        if record := staged_structure_record(row, gemmi.read_structure(path)):
+        source = gemmi.cif.read(path)
+        pinned = source.sole_block()
+        revision = max(pinned.find_values("_pdbx_audit_revision_history.revision_date"), default="unspecified")
+        digest = sha256(Path(path).read_bytes()).hexdigest()
+        if record := staged_structure_record(row, gemmi.make_structure_from_block(pinned), digest, revision):
             yield record
 
 

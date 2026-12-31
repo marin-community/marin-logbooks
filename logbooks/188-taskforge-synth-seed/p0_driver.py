@@ -16,12 +16,12 @@ from tempfile import TemporaryDirectory
 from iris.client.client import iris_ctx
 from iris.cluster.client.job_info import get_job_info
 from iris.resources.state import JobState
-from p0_compare_judges import HOSTED, HOSTED_SECRET, HOSTED_URL
+from p0_compare_judges import HOSTED, HOSTED_SECRET, HOSTED_TEACHERS, HOSTED_URL
 from p1_difficulty import author_difficulty_brief
 from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_instructions
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
-from rigging.secrets import get_secret
+from rigging.secrets import get_secret, require_secret
 from rolloutengine.agents.pi.worker import WORKER_PI_VERSION, _pi_package
 from taskforge.llm.client import ModelUnavailable
 from taskforge.llm.glm_client import GlmClient
@@ -208,7 +208,10 @@ async def drive(
     difficulty_feedback=None,
     target_existing=False,
     max_modify_rounds: int | None = None,
+    hosted_teachers: bool = False,
 ):
+    if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
+        raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
     if stage == "p0" and phase == "agentic" and not prepare and not resume_held:
         await transport(root)
     gate = asyncio.Semaphore(6 if stage == "p1" else 3)
@@ -261,6 +264,18 @@ async def drive(
                 "The solver returns a chat reply. A verifier that executes code uses its own grader machine "
                 "with the allowed Python image. Use a placed stdio verifier for programming answers."
             )
+        driver_env = None
+        if hosted_teachers:
+            driver_env = dict(os.environ)
+            driver_env.pop("GLM_RELAY_JOB", None)
+            driver_env.update(GLM_BASE_URL=HOSTED_URL, GLM_API_KEY=require_secret(HOSTED_SECRET))
+            counterpart = "mistral" if role == "deepseek" else "deepseek"
+            for model_role, teacher in (("author", role), ("solver", counterpart), ("adversary", counterpart)):
+                policy[f"{model_role}.model"] = HOSTED_TEACHERS[teacher]
+                policy[f"{model_role}.relay_job"] = ""
+                policy[f"{model_role}.model_slots"] = 0
+                policy[f"{model_role}.reasoning_effort_placement"] = "top_level"
+            policy["sampling.top_p"] = 1.0
         if quality_checks:
             policy["quality.require_canonical_reply"] = True
             policy["quality.profile"] = quality_profile(family).value
@@ -350,6 +365,7 @@ async def drive(
                 concurrency,
                 *(("--resume-held",) if resume_held else ()),
                 *(("--ranks", ",".join(map(str, ranks))) if ranks else ()),
+                env=driver_env,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
                 limit=1024 * 1024,

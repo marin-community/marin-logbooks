@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from hashlib import blake2b, sha256
+from itertools import zip_longest
 from urllib.parse import urlsplit
 
 from overlap import ngrams
@@ -18,6 +19,37 @@ SHARED_CONTAINMENT = 0.10
 GOVINFO_REPOSITORY = "common-pile/usgpo_filtered"
 GOVINFO_REVISION = "b150cc2"
 GOVINFO_LICENSE_RECEIPT = f"https://huggingface.co/datasets/{GOVINFO_REPOSITORY}/tree/{GOVINFO_REVISION}"
+
+FACTS_DOMAINS = frozenset({"finance", "healthcare", "technical documentation", "legal", "retail"})
+FACTS_SOURCE_HOSTS = {
+    "files.consumerfinance.gov": ("finance", "consumerfinance.gov"),
+    "www.niddk.nih.gov": ("healthcare", "niddk.nih.gov"),
+    "docs.python.org": ("technical documentation", "python.org"),
+    "www.supremecourt.gov": ("legal", "supremecourt.gov"),
+    "www.cpsc.gov": ("retail", "cpsc.gov"),
+}
+
+
+def facts_publisher(source: str, domain: str) -> str:
+    """Use a reviewed source-to-domain map, independent of intake labels."""
+    match = FACTS_SOURCE_HOSTS.get(urlsplit(source).hostname or "")
+    if match is None or match[0] != domain:
+        raise ValueError(f"FACTS publisher does not support the declared document domain: {domain}")
+    return match[1]
+
+
+def balanced_facts_documents(rows: list[dict]) -> list[dict]:
+    """Interleave independently sourced coverage across all required topic domains."""
+    groups = defaultdict(list)
+    for row in rows:
+        domain = row["document_domain"]
+        facts_publisher(row["source_url"], domain)
+        groups[domain].append(row)
+    if set(groups) != FACTS_DOMAINS:
+        raise ValueError(f"FACTS qualified documents cover only {sorted(groups)}")
+    return [
+        row for batch in zip_longest(*(groups[domain] for domain in sorted(groups))) for row in batch if row is not None
+    ]
 
 
 def licensed_govinfo_document(row: dict) -> bool:
@@ -60,9 +92,7 @@ def shares_document(first: DocumentFingerprint, second: DocumentFingerprint) -> 
     return shared >= max(MIN_SHARED_SHINGLES, SHARED_CONTAINMENT * min(len(first.shingles), len(second.shingles)))
 
 
-def document_assignments(
-    pools: dict[str, list[dict]], reserved: Sequence[dict] = ()
-) -> dict[str, list[dict]]:
+def document_assignments(pools: dict[str, list[dict]], reserved: Sequence[dict] = ()) -> dict[str, list[dict]]:
     """Interleave licensed pools while preserving documents already assigned."""
     assigned = defaultdict(list)
     documents = [document_fingerprint(row["text"]) for row in reserved]

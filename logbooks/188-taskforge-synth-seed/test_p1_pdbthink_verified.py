@@ -3,7 +3,7 @@
 
 from hashlib import sha256
 
-from p1_pdbthink_verified import queries, verified_task
+from p1_pdbthink_verified import largest_component, queries, verified_task
 from p1_review_refresh import checked_structure_evidence
 from taskcompendium.models import verifyit_spec
 from taskforge.policy import GRADER_BASE_IMAGE
@@ -42,3 +42,13 @@ def test_structural_writer_embeds_the_pinned_file_and_strict_numeric_answer() ->
     spec = verifyit_spec(task.grader)
     assert [grade_candidate(spec, control.candidate.reply, {}).reward for control in controls] == [1.0, 0.0]
     assert grade_candidate(spec, "4\n3", {}).reward == 0.0
+
+
+def test_contact_query_spread_includes_nonlocal_connected_components() -> None:
+    a, b, c, d, e = (("A", index) for index in (1, 6, 15, 25, 42))
+    f, g = ("B", 1), ("B", 6)
+    edges = {(a, b), (b, c), (c, d), (d, e), (f, g)}
+    assert largest_component(edges) == 5
+    report = {query.name: query.answer for query in queries([{}], "contact-graph", [edges])}
+    assert report["largest-component"] == 5
+    assert report["participants"] == 7

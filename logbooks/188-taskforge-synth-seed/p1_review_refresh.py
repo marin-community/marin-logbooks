@@ -10,11 +10,19 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import PurePosixPath
 
+import gemmi
 from p1_closed_form import packet_closed_form_controls
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, exact_review_dispositions, read, task_text, write
 from p1_difficulty import reconcile_replays
-from p1_document_registry import LONG_CONTEXT_FAMILIES, PacketDocuments, document_fingerprint, shares_document
-from p1_factual_sources import uniqueness_receipt
+from p1_document_registry import (
+    FACTS_DOMAINS,
+    LONG_CONTEXT_FAMILIES,
+    PacketDocuments,
+    document_fingerprint,
+    facts_publisher,
+    shares_document,
+)
+from p1_factual_sources import single_valued_relation, uniqueness_receipt
 from p1_grader_probes import (
     checked_controls,
     checked_judge_probes,
@@ -22,6 +30,7 @@ from p1_grader_probes import (
     judge_review_probes,
     packet_judge_pin,
 )
+from p1_mrcr import visible_dialogue_similarity
 from p1_quality import (
     LEGACY_WITHIN_FAMILY,
     ROUND_TWO_TEMPLATE_SHARES,
@@ -33,6 +42,7 @@ from p1_reference_verification import checked_reference_receipt, closed_form_spe
 from p1_review_bundle import IDENTITY, MAX_BUNDLE_BYTES, MAX_ENTRY_BYTES, SECRET, clip, encoded, review_entry, scrub
 from p1_review_bundle_v2 import FILE_LIMIT, QUOTED_SECRET, resource_contents, resource_maps
 from p1_verify_review_bundle import FORBIDDEN_KEYS, nested_keys
+from pdbthink_briefs import MIN_WHOLE_CHAIN_POSITIONS, STRUCTURE_REVISION, structure_models
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading_result import Outcome
 from taskcompendium.models import GraderMachine, TaskSpec, VerifyitGrader, judge_spec, verifyit_spec
@@ -43,10 +53,21 @@ from taskforge.model.review import Accept, Difficulty
 from taskforge.model.workpiece import WORKPIECE, Workpiece
 from taskforge.stages.quality import canonical_reply, visible_text
 from taskforge.stages.quality_contract import grader_contract_findings
-from taskforge.stages.quality_replay import JUDGE_RETRACTION, RECALL_PROBES
+from taskforge.stages.quality_cues import CHECKLIST_PROFILES, FAMILY_FIT_PROFILES
+from taskforge.stages.quality_replay import HYPHEN_WORD_COUNT, JUDGE_RETRACTION, RECALL_PROBES, exact_word_count
+from taskforge.stages.stdio_samples import SAMPLE_REPLAY, samples_in_prompt, samples_match_cases
 from verifyit.grade import numeric_tolerance
 from verifyit.numeric import numeric_literal
-from verifyit.spec import MODE_DESCRIPTORS, JudgeSpec, Mode, NumericSpec, WorkspaceStateSpec, spec_from_table
+from verifyit.spec import (
+    MODE_DESCRIPTORS,
+    IfevalSpec,
+    JudgeSpec,
+    Mode,
+    NumericSpec,
+    StdioSpec,
+    WorkspaceStateSpec,
+    spec_from_table,
+)
 
 RUBRIC_FIELDS = (
     "well_posed",
@@ -204,10 +225,11 @@ def reproducible_verifier(summary: dict, grader: VerifyitGrader) -> None:
         raise ValueError("A packet judge requires its VerifyIt judge rubric")
 
 
-def checked_structure_evidence(task: TaskSpec, source: dict) -> dict:
+def checked_structure_evidence(task: TaskSpec, source: dict, *, require_whole_chains: bool = False) -> dict:
     """Bind the solver's staged structure and integer verifier to the pinned query result."""
     mounted = [
-        resource for resource in (*task.resources.all, *task.resources.worker)
+        resource
+        for resource in (*task.resources.all, *task.resources.worker)
         if PurePosixPath(resource.path).suffix.lower() in {".cif", ".mmcif", ".pdb"}
     ]
     if len(mounted) != 1 or sha256(resource_bytes(mounted[0])).hexdigest() != source["structure_sha256"]:
@@ -223,7 +245,31 @@ def checked_structure_evidence(task: TaskSpec, source: dict) -> dict:
         or spec.sech_scale is not None
     ):
         raise ValueError("PDBThink verifier does not match the staged query's exact integer answer")
+    edition = {}
+    if require_whole_chains:
+        text = resource_bytes(mounted[0]).decode()
+        document = gemmi.cif.read_string(text)
+        metadata = document.sole_block()
+        pin = source.get("structure_snapshot_revision")
+        original = source.get("structure_source_file_sha256", "")
+        if (
+            pin != STRUCTURE_REVISION
+            or len(original) != 64
+            or metadata.find_value("_taskforge_source.snapshot_revision") != pin
+            or metadata.find_value("_taskforge_source.file_sha256") != original
+        ):
+            raise ValueError("PDBThink must bind the staged whole chains to the original structure revision")
+        positions = min(map(len, structure_models(text)))
+        if positions < MIN_WHOLE_CHAIN_POSITIONS:
+            raise ValueError("PDBThink has too few deposited chain positions")
+        edition = {
+            "snapshot_revision": pin,
+            "source_file_sha256": original,
+            "positions": positions,
+            "deposition_revision": gemmi.cif.as_string(metadata.find_value("_taskforge_source.deposition_revision")),
+        }
     return {
+        **edition,
         "solver_file": mounted[0].path,
         "structure_sha256": source["structure_sha256"],
         "query_type": source["capability_category"],
@@ -379,7 +425,9 @@ def difficulty_replay_selections(selected, run: StoragePath):
         yield prefix, list(replacements.values()), "difficulty_replay", len(replacements)
 
 
-def checked_checklist_alignment(piece: Workpiece, final_digest: str) -> dict:
+def checked_checklist_alignment(
+    piece: Workpiece, final_digest: str, profile: QualityProfile = QualityProfile.RESEARCH_CHECKLIST
+) -> dict:
     """Require an exact-version authoring review of every criterion in the visible task."""
     submission = piece.submission
     if submission is None or submission.digest != final_digest:
@@ -391,13 +439,50 @@ def checked_checklist_alignment(piece: Workpiece, final_digest: str) -> dict:
         spec is None
         or not spec.criteria
         or quality is None
-        or quality.profile is not QualityProfile.RESEARCH_CHECKLIST
+        or quality.profile is not profile
         or not any(
             check.check is QualityCheck.SEMANTIC_CUES and check.status is QualityStatus.PASS for check in quality.checks
         )
     ):
-        raise ValueError("Research checklist is missing its passing prompt-alignment review")
+        raise ValueError("Checklist is missing its passing prompt-alignment review")
     return {"submission_sha256": final_digest, "reviewed_criteria": len(spec.criteria), "status": "pass"}
+
+
+def checked_round_four_evidence(piece: Workpiece, family: str) -> dict:
+    """Bind post-review family controls to the exact shipped submission."""
+    submission = piece.submission
+    assert submission is not None
+    task = submission.task
+    profile = quality_profile(family)
+    curated = profile in FAMILY_FIT_PROFILES or profile in CHECKLIST_PROFILES or profile is QualityProfile.LIVECODEBENCH
+    if not curated or profile is QualityProfile.RESEARCH_CHECKLIST:
+        return {}
+    evidence = piece.evidence_for(submission)
+    if evidence is None or evidence.quality is None or evidence.quality.profile is not profile:
+        raise ValueError(f"{family} needs exact-version review evidence")
+    quality = evidence.quality
+    passed = {check.check for check in quality.checks if check.status is QualityStatus.PASS}
+    record = {}
+    if profile in FAMILY_FIT_PROFILES:
+        if not {QualityCheck.GRADER_CONTRACT, QualityCheck.SEMANTIC_CUES} <= passed:
+            raise ValueError(f"{family} needs a passing family-fit and verifier review")
+        record["family_fit"] = {"submission_sha256": submission.digest, "status": "pass"}
+    if profile in CHECKLIST_PROFILES:
+        record["checklist_alignment"] = checked_checklist_alignment(piece, submission.digest, profile)
+    spec = verifyit_spec(task.grader)
+    probes = {probe.probe: probe for probe in quality.replay if probe.status is QualityStatus.PASS}
+    if isinstance(spec, IfevalSpec) and exact_word_count(spec):
+        if HYPHEN_WORD_COUNT not in probes or probes[HYPHEN_WORD_COUNT].reward != 0:
+            raise ValueError("IFBench needs a measured hyphen word-count control")
+        record["hyphen_word_count"] = {"submission_sha256": submission.digest, "reward": 0}
+    if profile is QualityProfile.LIVECODEBENCH:
+        samples = samples_in_prompt(task)
+        if not isinstance(spec, StdioSpec) or not samples or not samples_match_cases(task, spec, samples):
+            raise ValueError("LiveCodeBench needs samples matching private verifier cases")
+        if SAMPLE_REPLAY not in probes or probes[SAMPLE_REPLAY].reward != 1:
+            raise ValueError("LiveCodeBench needs a passing fresh sample oracle replay")
+        record["sample_io_replay"] = {"submission_sha256": submission.digest, "samples": len(samples), "reward": 1}
+    return record
 
 
 def checked_template_coverage(rows: list[dict]) -> dict:
@@ -433,9 +518,7 @@ def workspace_spread(rows: list[dict]) -> dict:
             "images": images,
             "task_types": task_types,
             "task_types_by_image": {
-                image: Counter(
-                    row["capability_coverage"]["category"] for row in members if row["worker_image"] == image
-                )
+                image: Counter(row["capability_coverage"]["category"] for row in members if row["worker_image"] == image)
                 for image in images
             },
         }
@@ -452,7 +535,7 @@ def difficulty_observation(difficulty: Difficulty | None) -> dict:
     }
 
 
-def difficulty_yield(rows: list[dict], qualified: set[str], key: dict) -> dict:
+def difficulty_yield(rows: list[dict], qualified: set[str], key: dict, *, include_revision_outcomes=False) -> dict:
     """Account for every candidate after the independent content and holdout screens."""
     if set(key) != {row["blinded_id"] for row in rows} or {entry["workpiece"] for entry in key.values()} != qualified:
         raise ValueError("The packet must include every independently qualified task regardless of band")
@@ -469,12 +552,22 @@ def difficulty_yield(rows: list[dict], qualified: set[str], key: dict) -> dict:
             report["hardened"] += 1
             report["rounds"] += hardening["rounds"]
             report["reverted"] += hardening["reverted"]
+        if include_revision_outcomes:
+            outcomes = report.setdefault("revision_outcomes", Counter())
+            if hardening:
+                if hardening["reverted"]:
+                    outcomes["reverted"] += 1
+                elif after == hardening["before"]["band"]:
+                    outcomes["kept_unchanged_band"] += 1
+                else:
+                    outcomes["kept_changed_band"] += 1
     return results
 
 
 def render(args, difficulty_replay: StoragePath | None = None):
     rows = []
     packet_documents = PacketDocuments()
+    facts_publishers = Counter()
     key = {}
     dispositions = Counter()
     holdout_exclusions = Counter()
@@ -484,6 +577,10 @@ def render(args, difficulty_replay: StoragePath | None = None):
     )
     if args.version >= 6:
         prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_three_dispositions, 5)
+        withheld_digests.update(prior_digests)
+        withheld_proposals.update(prior_proposals)
+    if args.version >= 7:
+        prior_digests, prior_proposals = exact_review_dispositions(args.p1, args.round_four_dispositions, 6)
         withheld_digests.update(prior_digests)
         withheld_proposals.update(prior_proposals)
     used_workpieces = set()
@@ -571,6 +668,8 @@ def render(args, difficulty_replay: StoragePath | None = None):
             judge_probes = None
             judge_connection = None
             task: TaskSpec = piece.submission.task
+            if args.version >= 7:
+                row.update(checked_round_four_evidence(piece, family))
             if args.version >= 6 and family == "mrcr":
                 evidence = piece.evidence_for(piece.submission)
                 if evidence is None or evidence.quality is None:
@@ -580,10 +679,19 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 measured = []
                 for name, reward in zip(RECALL_PROBES, rewards, strict=True):
                     observation = replay.get(name)
-                    if observation is None or observation.status is not QualityStatus.PASS or observation.reward != reward:
+                    if (
+                        observation is None
+                        or observation.status is not QualityStatus.PASS
+                        or observation.reward != reward
+                    ):
                         raise ValueError(f"MRCR control did not score {reward}: {blinded_id}/{name}")
                     measured.append({"probe": name, "reward": reward})
                 row["recall_controls"] = measured
+                if args.version >= 7:
+                    similarity = visible_dialogue_similarity(task)
+                    if similarity is None:
+                        raise ValueError(f"Recall target can be identified by template or length: {blinded_id}")
+                    row["dialogue_similarity"] = similarity
             if args.version >= 6 and closed_form_spec(task) is not None:
                 difficulty = piece.difficulty
                 if difficulty is not None and difficulty.counterpart_pass_rate == 0:
@@ -596,22 +704,34 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     ):
                         raise ValueError("A zero-pass judge reference lacks the packet's verifier pin")
                     verification = checked_reference_receipt(
-                        reference_receipt, digest, difficulty.measured_trials
+                        reference_receipt, digest, difficulty.measured_trials, require_fieldwise=args.version >= 7
                     )
-                    verification["counterpart_answers"] = [scrub(answer) for answer in verification["counterpart_answers"]]
+                    verification["counterpart_answers"] = [
+                        scrub(answer) for answer in verification["counterpart_answers"]
+                    ]
                     verification["independent_answer"] = scrub(verification["independent_answer"])
                     row["reference_verification"] = verification
             if args.version >= 6 and family == "simpleqa-verified":
                 seed_resource = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
-                row["source_uniqueness"] = uniqueness_receipt(read(StoragePath(seed_resource)))
+                source_record = read(StoragePath(seed_resource))
+                row["source_uniqueness"] = uniqueness_receipt(source_record)
+                if args.version >= 7:
+                    relation = single_valued_relation(source_record)
+                    if relation is None or relation != source_record.get("world_relation"):
+                        raise ValueError("SimpleQA needs a scoped, single-valued world fact")
+                    row["source_uniqueness"]["world_relation"] = relation
             if args.version >= 6 and family == "pdbthink":
                 seed_resource = entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
-                row["structure_replay"] = checked_structure_evidence(task, read(StoragePath(seed_resource)))
+                row["structure_replay"] = checked_structure_evidence(
+                    task, read(StoragePath(seed_resource)), require_whole_chains=args.version >= 7
+                )
             if args.version >= 6 and family in LONG_CONTEXT_FAMILIES:
                 solver_context = "\n".join(value for _, value in visible_text(task))
                 source, domain = "", ""
                 if family != "mrcr":
-                    seed_path = StoragePath(entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+                    seed_path = StoragePath(
+                        entry["proposal"].removesuffix(".proposal.json") + ".resources/seed/evidence.json"
+                    )
                     source_record = read(seed_path)
                     fingerprint = document_fingerprint(source_record["document"])
                     if source_record["document_sha256"] != fingerprint.digest or not shares_document(
@@ -623,6 +743,10 @@ def render(args, difficulty_replay: StoragePath | None = None):
                     if notice := source_record.get("document_license_text"):
                         row["source_license_notice"] = notice
                 row["document_provenance"] = packet_documents.add(family, blinded_id, source, solver_context, domain)
+                if args.version >= 7 and family == "facts-grounding-v2":
+                    publisher = facts_publisher(source, domain)
+                    facts_publishers[publisher] += 1
+                    row["document_provenance"]["publisher"] = publisher
             if args.version >= 4 and isinstance(task.grader, VerifyitGrader) and task.grader.mode == Mode.JUDGE:
                 if args.judge_receipts is None:
                     raise ValueError("The packet requires measured JudgeSpec receipts")
@@ -639,7 +763,9 @@ def render(args, difficulty_replay: StoragePath | None = None):
                 if args.version >= 6:
                     judge_connection = packet_judge_pin()
             closed_form_probes = (
-                packet_closed_form_controls(task, row["grader_summary"], canonical_reply(task) or reference.reply)
+                packet_closed_form_controls(
+                    task, row["grader_summary"], canonical_reply(task) or reference.reply, round_four=args.version >= 7
+                )
                 if args.version >= 5 and task.grader.mode in {Mode.MATH, Mode.NUMERIC, Mode.MCQ}
                 else None
             )
@@ -695,6 +821,15 @@ def render(args, difficulty_replay: StoragePath | None = None):
     verify_presentation(rows, require_judge_probes=args.version >= 4, require_judge_pin=args.version >= 6)
     payload = encoded(rows)
     counts = Counter(row["family"] for row in rows)
+    if args.version >= 7 and counts["facts-grounding-v2"]:
+        domains = packet_documents.domains["facts-grounding-v2"]
+        if set(domains) != FACTS_DOMAINS or max(facts_publishers.values()) / counts["facts-grounding-v2"] > 0.40:
+            raise ValueError("FACTS documents lack the reviewed domain and publisher spread")
+    structure_answers = Counter(
+        row["grader_summary"]["settings"]["expected"] for row in rows if row["family"] == "pdbthink"
+    )
+    if args.version >= 7 and structure_answers and max(structure_answers.values()) / counts["pdbthink"] > 0.25:
+        raise ValueError("PDBThink answer frequencies are too concentrated")
     if any(counts[family] < count for family, count in EXPECTED.items() if family not in args.replacement_families) or (
         not args.additional and counts != EXPECTED
     ):
@@ -713,7 +848,7 @@ def render(args, difficulty_replay: StoragePath | None = None):
         raise ValueError("Packet failed the blinding or credential screen")
     if any(not row["solver_prompt"] or not row["answer_format"] or not row["grader_summary"] for row in rows):
         raise ValueError("An entry is missing its solver prompt, answer format or grader")
-    yield_by_family = difficulty_yield(rows, qualified_workpieces, key)
+    yield_by_family = difficulty_yield(rows, qualified_workpieces, key, include_revision_outcomes=args.version >= 7)
     return (
         payload,
         key,
@@ -728,15 +863,26 @@ def render(args, difficulty_replay: StoragePath | None = None):
             "l2": Counter(row["holdout_receipt"]["l2_verdict"] for row in rows),
             **({"holdout_exclusions_by_family": holdout_exclusions} if full_evidence else {}),
             **({"review_exclusions_by_family": review_exclusions} if args.version >= 5 else {}),
+            **(
+                {
+                    "pdbthink_answer_frequencies": structure_answers,
+                    "facts_publishers": facts_publishers,
+                }
+                if args.version >= 7
+                else {}
+            ),
             **({"capability_coverage": checked_template_coverage(rows)} if args.version >= 5 else {}),
             **({"workspace_spread_by_family": workspace_spread(rows)} if args.version >= 5 else {}),
             **({"difficulty_hardening_by_family": yield_by_family} if args.version >= 5 else {}),
             **({"document_source_domains": dict(packet_documents.domains)} if args.version >= 6 else {}),
             **(
-                {"pdbthink_structure_query_types": dict(Counter(
-                    row["structure_replay"]["query_type"] for row in rows if "structure_replay" in row
-                ))}
-                if args.version >= 6 else {}
+                {
+                    "pdbthink_structure_query_types": dict(
+                        Counter(row["structure_replay"]["query_type"] for row in rows if "structure_replay" in row)
+                    )
+                }
+                if args.version >= 6
+                else {}
             ),
             **(
                 {
@@ -774,6 +920,7 @@ def main():
     parser.add_argument("--workspace-receipts", type=StoragePath)
     parser.add_argument("--review-dispositions", type=StoragePath)
     parser.add_argument("--round-three-dispositions", type=StoragePath)
+    parser.add_argument("--round-four-dispositions", type=StoragePath)
     parser.add_argument("--difficulty-replay", type=StoragePath, help="Apply the independently screened TARGET replay")
     parser.add_argument(
         "--family-cohort",
@@ -788,6 +935,8 @@ def main():
         parser.error("V5 and later require exact V4 reviewer dispositions")
     if args.version >= 6 and args.round_three_dispositions is None:
         parser.error("V6 and later require exact V5 reviewer dispositions")
+    if args.version >= 7 and args.round_four_dispositions is None:
+        parser.error("V7 and later require exact V6 reviewer dispositions")
     args.pins = read(args.pins)
     args.replacement_families = frozenset(args.replace_family)
     args.family_cohorts = {family: StoragePath(prefix) for family, prefix in args.family_cohort}

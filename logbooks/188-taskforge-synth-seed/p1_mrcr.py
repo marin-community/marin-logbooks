@@ -6,18 +6,21 @@
 import argparse
 import asyncio
 import json
+import re
+from difflib import SequenceMatcher
 from hashlib import sha256
+from itertools import combinations
 from pathlib import Path
 from random import Random
+from statistics import median
 
 from iris.cluster.client.job_info import get_job_info
-from p1_decon import ROUTES, read, write
+from p1_decon import ROUTES, read, teacher_endpoint, write
 from p1_driver import validate_prebuilt_inputs
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import REFERENCES, admit, render_proposals, seal_screened_proposals
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
-from rigging.secrets import get_secret
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import Outcome
 from taskcompendium.models import (
@@ -34,12 +37,11 @@ from taskcompendium.runtime.resources import inline_resource
 from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
 from taskforge.llm.client import ModelUnavailable
 from taskforge.llm.glm_client import GlmClient
-from taskforge.llm.policy import LLMPolicy, LLMProviderConfig
+from taskforge.llm.policy import LLMPolicy, LLMProviderConfig, ReasoningEffort
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.policy import load_policy
 from taskforge.stages.quality import AUTHOR_SCAFFOLD, CANONICAL_REPLY, EVAL_CUES, EVAL_LABELS, KNOWLEDGE_CUES, LEAK_CUES
-from taskforge.stages.recall import recall_reference
-from taskforge.wiring import endpoint_source
+from taskforge.stages.recall import FINAL, REQUEST, recall_reference
 from transformers import AutoTokenizer
 from verifyit.spec import ExactSpec
 
@@ -61,16 +63,54 @@ TOPICS = (
     "pottery studios",
     "island libraries",
 )
-PERSPECTIVES = (
-    "a first visit",
-    "a routine inspection",
-    "an unexpected delay",
-    "a winter morning",
-    "a handover between staff",
-    "a small improvement",
-    "an annual gathering",
-    "a change in weather",
-)
+WORD_TARGETS = (760, 850, 940, 1030)
+SETTING_NAMES = ("Merewick", "Lowharbor", "Glasshill", "Alderbank", "Westmere", "Fernhurst", "Old Quay", "Rowan Bridge")
+SETTING_PLACES = ("market", "green", "crossing", "station", "wharf", "square", "landing", "gate")
+
+
+def dialogue_brief(setting: str, rank: int, slot: int) -> str:
+    target = WORD_TARGETS[(rank + slot) % len(WORD_TARGETS)]
+    return f"Set it in fictional {setting}, with an old clock and a blue door. Aim for about {target} words."
+
+
+def dialogue_similarity(needles: list[dict], distractors: list[dict]) -> dict | None:
+    """Reject recall sets whose targets can be identified by wording or reply length."""
+    if len(needles) < 2 or not distractors:
+        return None
+    distractor_templates = {re.sub(r"\d+", "N", turn["brief"]) for turn in distractors}
+    if any(re.sub(r"\d+", "N", turn["brief"]) not in distractor_templates for turn in needles):
+        return None
+    lengths = sorted(len(turn["reply"].split()) for turn in distractors)
+    low = lengths[(len(lengths) - 1) // 10]
+    high = lengths[len(lengths) - 1 - (len(lengths) - 1) // 10]
+    if not any(low <= len(turn["reply"].split()) <= high for turn in needles):
+        return None
+    similarities = [
+        SequenceMatcher(None, a["reply"].casefold().split(), b["reply"].casefold().split()).ratio()
+        for a, b in combinations(needles, 2)
+    ]
+    return {"haystack_words_p10": low, "haystack_words_p90": high, "sibling_similarity_median": median(similarities)}
+
+
+def visible_dialogue_similarity(task: TaskSpec) -> dict | None:
+    """Recompute recall cue checks from the submitted conversation."""
+    if recall_reference(task) is None:
+        return None
+    events = task.context.events
+    final_request = events[-1]
+    assert isinstance(final_request, TextMessage)
+    final = FINAL.fullmatch(final_request.content)
+    assert final is not None
+    key = (final["format"], final["topic"])
+    needles, distractors = [], []
+    for request, response in zip(events[:-1:2], events[1::2], strict=True):
+        assert isinstance(request, TextMessage) and isinstance(response, TextMessage)
+        opening, _, brief = request.content.partition("\n")
+        match = REQUEST.fullmatch(opening)
+        assert match is not None
+        group = needles if (match["format"], match["topic"]) == key else distractors
+        group.append({"brief": brief, "reply": response.content})
+    return dialogue_similarity(needles, distractors)
 
 
 def original_dialogue_turns(turns: list[dict], format_name: str, topic: str) -> tuple[list[dict], list[dict]]:
@@ -98,9 +138,15 @@ async def new_dialogue(rank, tokenizer, clients, previous: dict | None = None):
     topic = TOPICS[(rank // len(FORMATS)) % len(TOPICS)]
     count = NEEDLES[(rank // len(BANDS)) % len(NEEDLES)]
     target = BANDS[rank % len(BANDS)]
-    gen_policy = LLMPolicy(max_tokens=3000, max_continuations=0, temperature=0.8)
+    gen_policy = LLMPolicy(
+        max_tokens=3000, max_continuations=0, temperature=0.8, top_p=1.0, reasoning_effort=ReasoningEffort.LOW
+    )
+    place = SETTING_PLACES[(rank // len(SETTING_NAMES)) % len(SETTING_PLACES)]
+    setting = f"{SETTING_NAMES[rank % len(SETTING_NAMES)]} {place}"
 
-    async def turn(form, subject, brief, role):
+    async def turn(form, subject, slot, prototype=""):
+        brief = dialogue_brief(setting, rank, slot)
+        role = slot % 2
         messages = [
             {
                 "role": "system",
@@ -111,27 +157,34 @@ async def new_dialogue(rank, tokenizer, clients, previous: dict | None = None):
             },
             {"role": "user", "content": f"Write one {form} about {subject}. {brief}"},
         ]
+        if prototype:
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "Make a close variant of the draft below. Keep its sequence and most of its wording, "
+                        "but change one concrete detail. Return the revised prose only.\n\n" + prototype
+                    ),
+                }
+            )
         try:
             result = await clients[role].complete(messages, gen_policy, {"tools": []})
         except ModelUnavailable:
             result = await clients[1 - role].complete(messages, gen_policy, {"tools": []})
         if not result.content.strip():
             raise ValueError("The dialogue author returned an empty reply")
+        print("P1_MRCR_WRITTEN_TURN", rank, slot, len(result.content.split()), flush=True)
         return {"format": form, "topic": subject, "brief": brief, "reply": result.content.strip()}
 
-    original = previous["turns"] if previous is not None else []
+    original = previous["turns"] if previous is not None and previous.get("matching_requests") == 1 else []
     needles, distractors = original_dialogue_turns(original, format_name, topic)
     index = len(original)
     while len(needles) < count:
+        missing = count - len(needles) if needles else 1
         replacements = await asyncio.gather(
             *(
-                turn(
-                    format_name,
-                    topic,
-                    f"Write about {PERSPECTIVES[slot % len(PERSPECTIVES)]} in roughly 150 words.",
-                    slot % 2,
-                )
-                for slot in range(index, index + count - len(needles))
+                turn(format_name, topic, slot, needles[0]["reply"] if needles else "")
+                for slot in range(index, index + missing)
             )
         )
         index += len(replacements)
@@ -139,6 +192,7 @@ async def new_dialogue(rank, tokenizer, clients, previous: dict | None = None):
     chosen = needles[:count]
     total = sum(len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in (*chosen, *distractors))
     while total < target + 600:
+        prototypes = {(item["format"], item["topic"]): item["reply"] for item in distractors}
         requests = []
         for _ in range(4):
             form = FORMATS[(rank + index + 1) % len(FORMATS)] if index % 2 else format_name
@@ -147,12 +201,7 @@ async def new_dialogue(rank, tokenizer, clients, previous: dict | None = None):
             subject = (
                 topic if index % 2 else TOPICS[(TOPICS.index(topic) + 1 + index // 2 % (len(TOPICS) - 1)) % len(TOPICS)]
             )
-            perspective = PERSPECTIVES[(rank + index) % len(PERSPECTIVES)]
-            brief = (
-                f"Use the perspective of {perspective}. Write an original piece of about 1000 words. "
-                f"Give its setting an invented local name and use a viewpoint distinctive to this request."
-            )
-            requests.append(turn(form, subject, brief, index % 2))
+            requests.append(turn(form, subject, index, prototypes.get((form, subject), "")))
             index += 1
         batch = await asyncio.gather(*requests)
         previous_count = len(distractors)
@@ -160,10 +209,12 @@ async def new_dialogue(rank, tokenizer, clients, previous: dict | None = None):
         total += sum(
             len(tokenizer.encode(item["reply"], add_special_tokens=False)) for item in distractors[previous_count:]
         )
-    return {"format": format_name, "topic": topic, "turns": [*chosen, *distractors]}
+    return {"format": format_name, "topic": topic, "turns": [*chosen, *distractors], "matching_requests": 1}
 
 
-async def build_dialogues(rows, output, tokenizer, *, start=0, limit=None, reuse: StoragePath | None = None):
+async def build_dialogues(
+    rows, output, tokenizer, *, start=0, limit=None, reuse: StoragePath | None = None, hosted_teachers=False
+):
     job = get_job_info()
     if job is None:
         raise RuntimeError("MRCR dialogue generation runs on the regional teacher routes")
@@ -174,11 +225,11 @@ async def build_dialogues(rows, output, tokenizer, *, start=0, limit=None, reuse
         if key.startswith("provider.") and key not in {"provider.unavailable_wait", "provider.pool"}
     }
     clients = []
-    for route, model, effort in ROUTES.values():
+    for role in ROUTES:
+        endpoint, model, effort = teacher_endpoint(role, hosted=hosted_teachers)
         provider = TypeAdapter(LLMProviderConfig).validate_python(
             {**settings, "model": model, "max_attempts": 1, "hold_timeout": 0}
         )
-        endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
         clients.append(GlmClient(endpoint, provider, limit_output=False, effort=effort))
     stop = len(rows) if limit is None else min(len(rows), start + limit)
     async with clients[0], clients[1]:
@@ -190,6 +241,7 @@ async def build_dialogues(rows, output, tokenizer, *, start=0, limit=None, reuse
                 record = await new_dialogue(
                     rank, tokenizer, clients, read(prior) if prior is not None and prior.exists() else None
                 )
+                record["teacher_transport"] = "openrouter" if hosted_teachers else "iris"
                 path.write_text(json.dumps(record, ensure_ascii=False))
             print("P1_MRCR_ORIGINAL_DIALOGUE", rank, identity, flush=True)
 
@@ -238,6 +290,9 @@ def transcript(row, rank, tokenizer, rng, dialogue):
             break
     if not selected:
         return None
+    similarity = dialogue_similarity(needles, selected)
+    if similarity is None:
+        return None
     slots = dict(zip(sorted(rng.sample(range(len(selected) + needle_count), needle_count)), needles, strict=True))
     filler = iter(selected)
     turns = [slots[index] if index in slots else next(filler) for index in range(len(selected) + needle_count)]
@@ -253,6 +308,7 @@ def transcript(row, rank, tokenizer, rng, dialogue):
         "answer": nonce + needles[target]["reply"],
         "nonce": nonce,
         "needles": needle_count,
+        "dialogue_similarity": similarity,
         "wrong_needle": nonce + needles[(target + 1) % needle_count]["reply"],
         "missing_nonce": needles[target]["reply"],
         "blind_template": nonce + "I recall the earlier response.",
@@ -298,6 +354,9 @@ def verified_recall_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[C
         != (answer, source["wrong_needle"], source["missing_nonce"])
     ):
         raise ValueError("The screened recall transcript does not support its recorded controls")
+    similarity = visible_dialogue_similarity(task)
+    if similarity is None or similarity != source.get("dialogue_similarity"):
+        raise ValueError("Recall template or reply-length evidence does not match the visible dialogue")
     controls = (
         Control(Candidate(answer), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE),
         Control(Candidate(source["wrong_needle"]), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
@@ -342,6 +401,7 @@ def main():
     parser.add_argument("--seed-manifest", type=StoragePath)
     parser.add_argument("--dialogues", type=StoragePath)
     parser.add_argument("--reuse-dialogues", type=StoragePath)
+    parser.add_argument("--hosted-teachers", action="store_true")
     parser.add_argument("--output", type=StoragePath, default=REPAIR_OUTPUT)
     parser.add_argument("--stage", choices=("all", "generate", "render", "seal", "validate"), default="all")
     parser.add_argument("--root", type=StoragePath)
@@ -366,7 +426,13 @@ def main():
     if args.stage == "generate":
         asyncio.run(
             build_dialogues(
-                rows, args.dialogues, tokenizer, start=args.start, limit=args.limit, reuse=args.reuse_dialogues
+                rows,
+                args.dialogues,
+                tokenizer,
+                start=args.start,
+                limit=args.limit,
+                reuse=args.reuse_dialogues,
+                hosted_teachers=args.hosted_teachers,
             )
         )
         return

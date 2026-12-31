@@ -42,11 +42,11 @@ def test_subject_uniqueness_uses_matching_rows_across_parquet_shards(tmp_path: P
     )
     claims = selected_claims([StoragePath(str(path)) for path in paths], {"Q1", "Q5"})
     titles = {
-        "Q1": "Dawson process",
+        "Q1": "908 Dawson",
         "Q2": "Amelia Pass",
         "Q3": "Harold Lott",
         "Q4": "Carmen Gray",
-        "Q5": "Severn process",
+        "Q5": "805 Severn",
     }
     frequencies = Counter(factual_answer_tokens(title) for title in titles.values())
     assert set(claims) == {"Q1", "Q5"}

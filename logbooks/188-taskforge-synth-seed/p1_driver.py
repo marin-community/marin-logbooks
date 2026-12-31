@@ -44,6 +44,7 @@ def validate_prebuilt_inputs(
     *,
     chat_concurrency: int = 12,
     resume_held: bool = False,
+    hosted_teachers: bool = False,
 ) -> tuple[list[tuple[dict, TaskSpec]], Counter[str]]:
     """Run normal P1 validation and retain the original proposal for each built task."""
     by_input = {entry["input"]: entry for entry in inputs}
@@ -75,6 +76,7 @@ def validate_prebuilt_inputs(
                 quality_checks=True,
                 preserve_driver_index=resume_held,
                 max_modify_rounds=0,
+                hosted_teachers=hosted_teachers,
             )
         )
     entries, outcomes = [], Counter()
@@ -166,6 +168,7 @@ def main():
     parser.add_argument("--families", nargs="+")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--resume-held", action="store_true", help="Resume the original cohort checkpoints")
+    parser.add_argument("--hosted-teachers", action="store_true")
     parser.add_argument("--chat-concurrency", type=int, default=12)
     parser.add_argument("--qualified-proposals", type=StoragePath)
     parser.add_argument("--difficulty-history", type=StoragePath, action="append", default=[])
@@ -242,6 +245,7 @@ def main():
                 chat_concurrency=args.chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=args.qualified_proposals is not None,
+                hosted_teachers=args.hosted_teachers,
                 preserve_driver_index=args.resume_held,
                 difficulty_feedback=feedback,
             )

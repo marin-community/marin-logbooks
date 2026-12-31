@@ -5,13 +5,23 @@ from hashlib import sha256
 
 import pytest
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, write
-from p1_document_registry import GOVINFO_LICENSE_RECEIPT, PacketDocuments, document_assignments, licensed_govinfo_document
+from p1_document_registry import (
+    FACTS_SOURCE_HOSTS,
+    GOVINFO_LICENSE_RECEIPT,
+    PacketDocuments,
+    balanced_facts_documents,
+    document_assignments,
+    facts_publisher,
+    licensed_govinfo_document,
+)
 from p1_modern_documents import combine, longbench_reserve_rows
 from rigging.filesystem.storage_path import StoragePath
 
 
 def test_shared_document_fails_even_when_the_question_and_title_differ() -> None:
-    document = " ".join(f"paragraph {number} records the shelter inventory in a coastal district." for number in range(100))
+    document = " ".join(
+        f"paragraph {number} records the shelter inventory in a coastal district." for number in range(100)
+    )
     packet = PacketDocuments()
     packet.add("facts-grounding-v2", "one", "https://example.com/report", f"{document}\nList the changes.")
     with pytest.raises(ValueError, match="Shared document"):
@@ -150,3 +160,17 @@ def test_public_domain_source_license_requires_pinned_government_provenance() ->
     assert licensed_govinfo_document(row)
     assert not licensed_govinfo_document({**row, "source_url": "https://example.com/content/pkg/report"})
     assert not licensed_govinfo_document({**row, "source_revision": "common-pile/usgpo_filtered@main"})
+
+
+def test_facts_documents_interleave_real_publisher_domains() -> None:
+    rows = [
+        {"source_url": f"https://{host}/source-{index}", "document_domain": domain}
+        for host, (domain, _) in FACTS_SOURCE_HOSTS.items()
+        for index in range(2)
+    ]
+    ordered = balanced_facts_documents(rows)
+    assert len({row["document_domain"] for row in ordered[:5]}) == 5
+    with pytest.raises(ValueError, match="does not support"):
+        facts_publisher("https://www.supremecourt.gov/opinions/fixture", "healthcare")
+    with pytest.raises(ValueError, match="cover only"):
+        balanced_facts_documents(rows[:2])

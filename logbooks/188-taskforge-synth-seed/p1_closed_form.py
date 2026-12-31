@@ -3,6 +3,7 @@
 
 """Replay packet controls through the recorded answer format and VerifyIt file contract."""
 
+import re
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,14 +19,39 @@ from taskcompendium.models import (
     TextMessage,
     TextSubmission,
 )
-from taskcompendium.pipeline.answer_contract import demanded_formats
-from taskcompendium.submission import visible_format
+from taskcompendium.pipeline.answer_contract import _states_affirmatively, answer_contract_check, demanded_formats
+from taskcompendium.pipeline.models import CheckStatus
+from taskcompendium.submission import final_user_text, visible_format
 from taskforge.stages.quality_replay import formatted
 from verifyit.candidate import grade_candidate
 from verifyit.grade import Status, grade, local_output_path
-from verifyit.spec import MathSpec, McqSpec, NumericSpec, spec_from_table
+from verifyit.spec import MathProfile, MathSpec, MathType, McqSpec, NumericSpec, spec_from_table
 
 CLOSED_FORMS = (MathSpec, NumericSpec, McqSpec)
+FINAL_VALUE = "Give only the final value on the last line."
+FINAL_LETTER = "Give only the letter of the chosen option on the last line."
+_STATED_FINAL_LINE = re.compile(
+    r"\b(?:last|final) line\b[^.\n]{0,70}\b(?:value|answer|expression|number|integer|letter)\b"
+    r"|\b(?:value|answer|expression|number|integer|letter)\b[^.\n]{0,70}\b(?:last|final) line\b",
+    re.IGNORECASE,
+)
+_OPTION_LETTER = re.compile(
+    r"\b(?:give|state|reply with|respond with|return|write|provide|output)\b[^.\n]{0,60}\b(?:option )?letter\b",
+    re.IGNORECASE,
+)
+
+
+def states_closed_form(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec) -> bool:
+    """Require the visible request and the answer submission contract to agree."""
+    if answer_contract_check(task).status is not CheckStatus.PASS:
+        return False
+    demands = set(demanded_formats(task))
+    if demands & {"boxed", "json", "list", "tag", "letter_marker"}:
+        return True
+    final_user = final_user_text(task.context.events)
+    return _states_affirmatively(_STATED_FINAL_LINE, final_user) or (
+        isinstance(spec, McqSpec) and _states_affirmatively(_OPTION_LETTER, final_user)
+    )
 
 
 def packet_answer_reward(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec, reply: str, root: Path) -> float:
@@ -50,7 +76,9 @@ def packet_answer_reward(task: TaskSpec, spec: MathSpec | NumericSpec | McqSpec,
     return result.reward
 
 
-def packet_closed_form_controls(task: TaskSpec, summary: dict, reference: str) -> list[dict] | None:
+def packet_closed_form_controls(
+    task: TaskSpec, summary: dict, reference: str, *, round_four: bool = False
+) -> list[dict] | None:
     """Measure the canonical and adversarial replies using only the packet's published verifier settings."""
     spec = spec_from_table({"mode": summary["checker"], **summary["settings"]})
     if not isinstance(spec, CLOSED_FORMS):
@@ -61,6 +89,8 @@ def packet_closed_form_controls(task: TaskSpec, summary: dict, reference: str) -
         strict = spec.require_single_answer
     if not strict:
         raise ValueError("A closed-form review contract must reject conflicting final answers")
+    if round_four and not states_closed_form(task, spec):
+        raise ValueError("A closed-form prompt must state a compatible final answer format")
     answer = spec.expected.strip()
     if isinstance(spec, McqSpec):
         wrong = next(letter for letter in ("A", "B") if letter != answer.upper())
@@ -84,16 +114,29 @@ def packet_closed_form_controls(task: TaskSpec, summary: dict, reference: str) -
     else:
         samples.append(("prompt_format_reply", answer, 1.0))
     for first, second, order in ((correct_box, wrong_box, "right_first"), (wrong_box, correct_box, "wrong_first")):
-        samples.extend((
-            (f"boxed_pair_{order}", f"{first} {second}", 0.0),
-            (f"separate_boxes_{order}", f"{first}\n{second}", 0.0),
-        ))
+        samples.extend(
+            (
+                (f"boxed_pair_{order}", f"{first} {second}", 0.0),
+                (f"separate_boxes_{order}", f"{first}\n{second}", 0.0),
+            )
+        )
     for first, second, order in ((answer, wrong, "right_first"), (wrong, answer, "wrong_first")):
         samples.append((f"answer_lines_{order}", f"Answer: {first}\nAnswer: {second}", 0.0))
         if isinstance(spec, NumericSpec):
             samples.append((f"bare_numeric_lines_{order}", f"{first}\n{second}", 0.0))
     samples.extend((("empty_reply", "", 0.0), ("blind_template", "No answer available.", 0.0)))
     if isinstance(spec, MathSpec):
+        if round_four and spec.profile is not MathProfile.RAW:
+            samples.extend(
+                (
+                    ("display_math", f"Therefore\n\\[\n{answer}\n\\]", 1.0),
+                    ("inline_math", f"${answer}$", 1.0),
+                    ("inline_math_sentence", f"The answer is ${answer}$.", 1.0),
+                    ("conflicting_display_math", f"\\[{wrong}\\]\n\\[{answer}\\]", 0.0),
+                )
+            )
+            if spec.math_type is MathType.SCALAR and "=" not in answer:
+                samples.append(("boxed_equation", rf"\boxed{{x = {answer}}}", 1.0))
         for name, reply in (("bare_boxed_value", correct_box), ("bare_final_value", f"Final answer: {answer}")):
             if grade_candidate(spec, reply, {}).reward != 1.0:
                 raise ValueError(f"Unit-free MathSpec control {name} did not earn full credit")
@@ -106,10 +149,12 @@ def packet_closed_form_controls(task: TaskSpec, summary: dict, reference: str) -
             reward = packet_answer_reward(task, spec, reply, root)
             if reward != expected:
                 raise ValueError(f"Reconstructed closed-form control {name} earned {reward}, expected {expected}")
-            results.append({
-                "probe": name,
-                "reward": reward,
-                "reply_sha256": sha256(reply.encode()).hexdigest(),
-                "answer_format": answer_format.kind,
-            })
+            results.append(
+                {
+                    "probe": name,
+                    "reward": reward,
+                    "reply_sha256": sha256(reply.encode()).hexdigest(),
+                    "answer_format": answer_format.kind,
+                }
+            )
     return results

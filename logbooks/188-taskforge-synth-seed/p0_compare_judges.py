@@ -24,6 +24,7 @@ from verifyit.modes.grade_judge import JudgeConnection
 
 SERVED = "teacher-mistral-5-flash-preview"
 HOSTED = "mistralai/mistral-5-flash"
+HOSTED_TEACHERS = {"deepseek": "deepseek/deepseek-v4.1-flash-1214", "mistral": HOSTED}
 HOSTED_URL = "https://openrouter.ai/api/v1"
 HOSTED_SECRET = "OPENROUTER_API_KEY"
 ROUTE = "/serve/teacher-mistral-west-188"

@@ -12,6 +12,7 @@ from random import Random
 from urllib.parse import urlsplit
 
 from huggingface_hub import HfFileSystem
+from p1_factual_sources import single_valued_relation
 from p1_seed_capacity import Population, near_duplicates
 from p1_seeds import qualified_seed_rows
 from p1_simpleqa_wikidata import TOPIC_PROPERTIES
@@ -120,6 +121,8 @@ def source_facts(subject: str, rows, titles: dict[str, str], title_counts: Count
         if row["rank"] != "deprecated":
             by_property[row["property"]].append(row)
     for prop, related in sorted(by_property.items()):
+        if single_valued_relation({"property": prop, "title": title}) is None:
+            continue
         values = {fact_value(row, titles) for row in related}
         if len(values) != 1 or None in values:
             continue

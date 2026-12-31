@@ -11,7 +11,7 @@ from math import isfinite
 from pathlib import Path
 
 from iris.cluster.client.job_info import get_job_info
-from p1_decon import ROUTES, read, write
+from p1_decon import ROUTES, read, teacher_endpoint, write
 from p1_grader_probes import (
     PACKET_JUDGE_EFFORT,
     PACKET_JUDGE_MODEL,
@@ -26,11 +26,13 @@ from p1_grader_probes import (
 )
 from p1_quality import quality_profile
 from p1_reference_verification import (
+    COMPARISON_CONTRACT,
     closed_form_spec,
     comparable_answer,
     reference_verdict,
     reported_answer,
     solve_messages,
+    submitted_reply,
 )
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
@@ -170,9 +172,8 @@ async def measure_judge(entry, piece, probes, connection, path):
     print("P1_VERIFIER_CONTROL_MEASURED", entry["family"], len(records), flush=True)
 
 
-async def blind_solve(role, policy, task, count):
-    route, model, effort = ROUTES[role]
-    endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
+async def blind_solve(role, policy, task, count, *, hosted=False):
+    endpoint, model, effort = teacher_endpoint(role, hosted=hosted)
     settings = {
         key.removeprefix("provider."): value
         for key, value in policy.entries.items()
@@ -186,7 +187,7 @@ async def blind_solve(role, policy, task, count):
         replies = await asyncio.gather(
             *(
                 client.complete(
-                    messages, LLMPolicy(max_tokens=8192, max_continuations=0, temperature=0.3), {"tools": []}
+                    messages, LLMPolicy(max_tokens=8192, max_continuations=0, temperature=0.3, top_p=1.0), {"tools": []}
                 )
                 for _ in range(count)
             )
@@ -194,7 +195,7 @@ async def blind_solve(role, policy, task, count):
     return model, [reply.content for reply in replies]
 
 
-async def measure_reference(entry, piece, check, config, resources, path, connection):
+async def measure_reference(entry, piece, check, config, resources, path, connection, *, hosted=False):
     task = piece.submission.task
     evidence = piece.evidence_for(piece.submission)
     if evidence is None or evidence.difficulty is None:
@@ -203,15 +204,23 @@ async def measure_reference(entry, piece, check, config, resources, path, connec
     counterpart = "mistral" if author == "deepseek" else "deepseek"
     trials = [trial for trial in evidence.solver if trial.grade is not None and trial.grade.status is Outcome.GRADED]
     answers = [trial.final_reply for trial in trials]
-    if len(answers) == evidence.difficulty.measured_trials and all(answers):
+    counterpart_values = tuple(
+        comparable_answer(check, submitted_reply(task, answer)) if answer else None for answer in answers
+    )
+    if len(counterpart_values) == evidence.difficulty.measured_trials and all(counterpart_values):
         counterpart_model = ROUTES[counterpart][1]
         counterpart_origin = "validation"
     else:
         counterpart_model, answers = await blind_solve(
-            counterpart, config.policy, task, evidence.difficulty.measured_trials
+            counterpart, config.policy, task, evidence.difficulty.measured_trials, hosted=hosted
         )
         counterpart_origin = "fresh_replay"
-    independent_model, (reply,) = await blind_solve(author, config.policy, task, 1)
+        counterpart_values = tuple(comparable_answer(check, submitted_reply(task, answer)) for answer in answers)
+    independent_model, (reply,) = await blind_solve(author, config.policy, task, 1, hosted=hosted)
+    independent_value = comparable_answer(check, submitted_reply(task, reply))
+    if independent_value is None:
+        independent_model, (reply,) = await blind_solve(author, config.policy, task, 1, hosted=hosted)
+        independent_value = comparable_answer(check, submitted_reply(task, reply))
     if isinstance(check, JudgeSpec):
         grade = await packet_judge_grade(task, reply, connection)
     else:
@@ -224,18 +233,17 @@ async def measure_reference(entry, piece, check, config, resources, path, connec
         await context.drain()
     if grade.status is not Outcome.GRADED or grade.reward is None:
         raise ValueError(f"Independent reference verification did not grade: {grade.status}")
-    verdict = reference_verdict(
-        tuple(comparable_answer(check, answer) for answer in answers), comparable_answer(check, reply), grade.reward
-    )
+    verdict = reference_verdict(check, counterpart_values, independent_value, grade.reward)
     write(
         path,
         {
             "submission_sha256": entry["final_digest"],
             "counterpart_model": counterpart_model,
             "counterpart_origin": counterpart_origin,
-            "counterpart_answers": [reported_answer(check, answer) for answer in answers],
+            "comparison_contract": COMPARISON_CONTRACT,
+            "counterpart_answers": [reported_answer(check, answer) for answer in counterpart_values],
             "independent_model": independent_model,
-            "independent_answer": reported_answer(check, reply),
+            "independent_answer": reported_answer(check, independent_value),
             "independent_reward": grade.reward,
             "verdict": verdict,
             **({"judge_connection": packet_judge_pin()} if isinstance(check, JudgeSpec) else {}),
@@ -385,7 +393,18 @@ async def audit(args, entries):
                         needs_measurement = not path.exists()
                     if needs_measurement:
                         if args.reference:
-                            jobs.append(measure_reference(entry, piece, probes, config, resources, path, connection))
+                            jobs.append(
+                                measure_reference(
+                                    entry,
+                                    piece,
+                                    probes,
+                                    config,
+                                    resources,
+                                    path,
+                                    connection,
+                                    hosted=args.hosted_teachers,
+                                )
+                            )
                         else:
                             jobs.append(measure_workspace(entry, piece, config, resources, path))
                     counts[entry["family"]] += 1
@@ -400,6 +419,9 @@ def main():
     parser.add_argument("--overlays", type=Path, default=OVERLAYS)
     parser.add_argument("--workspace", action="store_true", help="Run fresh workspace oracle and no-op controls")
     parser.add_argument("--reference", action="store_true", help="Verify zero-pass closed-form references independently")
+    parser.add_argument(
+        "--hosted-teachers", action="store_true", help="Use the approved hosted DeepSeek and Mistral pair"
+    )
     parser.add_argument("--limit", type=int, help="Judge tasks per author role for a canary")
     parser.add_argument("--seal-index", type=StoragePath, help="Screen existing measurements into an exact index")
     args = parser.parse_args()

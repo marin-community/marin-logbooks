@@ -826,6 +826,30 @@ def test_closed_form_packet_rejects_disabled_or_missing_strict_flags(spec, flag,
         packet_closed_form_controls(task, summary, spec.expected)
 
 
+def test_round_four_packet_demands_a_final_format_and_grades_common_math_replies() -> None:
+    spec = MathSpec("1.50", reject_conflicting_boxes=True)
+    task = closed_form_packet_task(spec)
+    summary = {}
+    reproducible_verifier(summary, task.grader)
+    with pytest.raises(ValueError, match="must state a compatible final answer format"):
+        packet_closed_form_controls(task, summary, "1.50", round_four=True)
+    task = task.model_copy(
+        update={
+            "context": ConversationInput(
+                events=(
+                    TextMessage(role="user", content="Compute the ratio. Give only the final value on the last line."),
+                )
+            )
+        }
+    )
+    observed = packet_closed_form_controls(task, summary, "1.50", round_four=True)
+    assert observed is not None
+    rewards = {row["probe"]: row["reward"] for row in observed}
+    assert rewards["display_math"] == rewards["inline_math"] == rewards["inline_math_sentence"] == 1
+    assert rewards["boxed_equation"] == 1
+    assert rewards["conflicting_display_math"] == 0
+
+
 def test_numeric_packet_measures_both_bare_line_orders() -> None:
     spec = NumericSpec("144.504", 0.0005, 0.0, require_single_answer=True)
     task = closed_form_packet_task(spec)

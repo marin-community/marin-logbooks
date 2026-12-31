@@ -4,7 +4,7 @@
 """Build and validate PDBThink tasks with one pinned source for the question and answer."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from hashlib import sha256
 from typing import NamedTuple
 
@@ -36,6 +36,7 @@ from verifyit.spec import NumericSpec
 
 FAMILY = "pdbthink"
 STRUCTURE_RESOURCE = f"workspace/{STRUCTURE_FILENAME}"
+ANSWER_CAP_FRACTION = 0.16
 CONTACT_RULES = {
     "contact-graph": (
         "Include only PHE, TYR and TRP residues. Ignore contacts between residues within the same chain "
@@ -47,7 +48,7 @@ CONTACT_RULES = {
     "conformation-change": (
         "Match residues by deposited chain and residue number across the two models. Use only positions present "
         "in both models and exclude same-chain pairs whose residue numbers differ by less than four. "
-        "Compare the models in their order in the file."
+        "Consider only PHE, TYR and TRP. Compare the models in their order in the file."
     ),
 }
 
@@ -60,6 +61,26 @@ class StructuralQuery(NamedTuple):
 
 def degrees(edges: set) -> Counter:
     return Counter(vertex for edge in edges for vertex in edge)
+
+
+def largest_component(edges: set) -> int:
+    neighbors = defaultdict(set)
+    for left, right in edges:
+        neighbors[left].add(right)
+        neighbors[right].add(left)
+    unseen = set(neighbors)
+    largest = 0
+    while unseen:
+        stack = [unseen.pop()]
+        count = 0
+        while stack:
+            vertex = stack.pop()
+            count += 1
+            additions = neighbors[vertex] & unseen
+            unseen.difference_update(additions)
+            stack.extend(additions)
+        largest = max(largest, count)
+    return largest
 
 
 def queries(models: list[dict], category: str, contacts: list[set]) -> tuple[StructuralQuery, ...]:
@@ -77,9 +98,9 @@ def queries(models: list[dict], category: str, contacts: list[set]) -> tuple[Str
                 sum(value >= 2 for value in degree.values()),
             ),
             StructuralQuery(
-                "maximum-degree",
-                "What is the greatest number of aromatic neighbors of a single residue?",
-                max(degree.values(), default=0),
+                "largest-component",
+                "How many residues are in the largest connected group of aromatic residues linked by contacts?",
+                largest_component(first),
             ),
         )
     if category == "chain-interface":
@@ -99,9 +120,9 @@ def queries(models: list[dict], category: str, contacts: list[set]) -> tuple[Str
                 sum(sites[vertex][2] in BASIC for vertex in degree),
             ),
             StructuralQuery(
-                "interface-degree",
-                "What is the largest number of cross-chain contacts of any single residue?",
-                max(degree.values(), default=0),
+                "largest-interface-group",
+                "How many residues are in the largest connected group linked by these cross-chain contacts?",
+                largest_component(first),
             ),
         )
     second = contacts[1]
@@ -125,7 +146,7 @@ def queries(models: list[dict], category: str, contacts: list[set]) -> tuple[Str
     )
 
 
-def verified_record(source: dict, cif: str, ordinal: int) -> dict:
+def verified_record(source: dict, cif: str, answer_counts: Counter, cap: int) -> dict | None:
     if sha256(cif.encode()).hexdigest() != source["structure_sha256"]:
         raise ValueError("The qualified structure changed before task rendering")
     models = structure_models(cif)
@@ -133,7 +154,11 @@ def verified_record(source: dict, cif: str, ordinal: int) -> dict:
     identities = sorted(set.intersection(*(set(model) for model in models)))
     contact_sets = model_contacts(models, category, source["cutoff_angstroms"], identities)
     variants = queries(models, category, contact_sets)
-    variant = variants[ordinal % len(variants)]
+    eligible = [variant for variant in variants if answer_counts[variant.answer] < cap]
+    if not eligible:
+        return None
+    variant = min(eligible, key=lambda choice: (answer_counts[choice.answer], choice.answer < 2, choice.name))
+    answer_counts[variant.answer] += 1
     return {
         **source,
         "query": variant.question,
@@ -154,11 +179,12 @@ def verified_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Control,
         f"Use the deposited structure at /{STRUCTURE_RESOURCE}. For each residue use its C\N{GREEK SMALL LETTER ALPHA} "
         "atom with highest "
         "occupancy, breaking ties by the smallest alternate-location character. "
+        "Use the standard residues in the full selected chains, excluding insertion-coded residues. "
         "Treat two eligible residues as in contact when their C\N{GREEK SMALL LETTER ALPHA} "
         f"distance is at most {cutoff:g} Å. "
         f"{CONTACT_RULES[category]}"
     )
-    prompt = f"{contact_definition}\n\n{source['query']} Reply with a single integer."
+    prompt = f"{contact_definition}\n\n{source['query']} Give only the integer on the last line."
     counts = ", ".join(str(count) for count in source["oracle_contact_counts"])
     derivation = (
         f"Parse the staged mmCIF with {source['structure_tool']}. {contact_definition} "
@@ -198,13 +224,15 @@ def verified_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Control,
 
 def stage(qualified: StoragePath, output: StoragePath, screens: list, count: int) -> None:
     selection = read(qualified / "sample.json")
-    records, ordinals = [], Counter()
+    records, answer_counts = [], Counter()
+    cap = max(2, int(count * ANSWER_CAP_FRACTION))
     for row in (*selection["sample"], *selection["reserve"]):
         resource = StoragePath(row["proposal"].removesuffix(".proposal.json") + ".resources") / "seed"
         source = read(resource / "evidence.json")
-        category = source["capability_category"]
-        records.append(verified_record(source, (resource / STRUCTURE_FILENAME).read_text(), ordinals[category]))
-        ordinals[category] += 1
+        record = verified_record(source, (resource / STRUCTURE_FILENAME).read_text(), answer_counts, cap)
+        if record is not None:
+            records.append(record)
+    print("P1_PDBTHINK_SOURCE_ANSWER_SPREAD", dict(answer_counts), flush=True)
     writer = output / "writer"
     render_proposals(FAMILY, records, "Use the pinned solver question and exact structural oracle.", output=writer)
     source = writer / FAMILY
@@ -226,7 +254,8 @@ def stage(qualified: StoragePath, output: StoragePath, screens: list, count: int
             }
         )
     write(output / "input-plan.json", inputs)
-    print("P1_PDBTHINK_VERIFIED_PLAN", len(inputs), dict(ordinals), flush=True)
+    categories = Counter(record["capability_category"] for record in records)
+    print("P1_PDBTHINK_VERIFIED_PLAN", len(inputs), dict(categories), flush=True)
 
 
 def validate(root: StoragePath, output: StoragePath, wave: str, resume_held: bool) -> None:

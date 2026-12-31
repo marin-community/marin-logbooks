@@ -30,19 +30,25 @@ def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(mo
         "seed_qualification": {"sha256": "demo"},
         "text": "topic cue",
     }
+    briefs = [p1_mrcr.dialogue_brief("Merewick Market", 0, slot) for slot in range(5)]
     needles = [
-        {"format": "short story", "topic": "railway stations", "brief": brief, "reply": reply}
-        for brief, reply in (
-            ("Set it at night.", "A quiet train passed the station."),
-            ("Set it at noon.", "The ticket clerk opened the shutters."),
+        {"format": "short story", "topic": "railway stations", "brief": briefs[slot], "reply": reply}
+        for slot, reply in enumerate(
+            (
+                ("station " * 840 + "A red train passed.").strip(),
+                ("station " * 840 + "A blue train passed.").strip(),
+            )
         )
     ]
     distractors = [
-        {"format": form, "topic": topic, "brief": "Describe a morning.", "reply": (word + " ") * 1400}
-        for form, topic, word in (
-            ("travel diary", "railway stations", "station"),
-            ("short story", "ferries", "river"),
-            ("letter", "railway stations", "train"),
+        {"format": form, "topic": topic, "brief": briefs[slot], "reply": (word + " ") * length}
+        for slot, (form, topic, word, length) in enumerate(
+            (
+                ("travel diary", "railway stations", "station", 840),
+                ("short story", "ferries", "river", 845),
+                ("letter", "railway stations", "train", 850),
+            ),
+            start=2,
         )
     ]
     cue = {**distractors[0], "reply": "This is a benchmark. " + distractors[0]["reply"]}
@@ -52,6 +58,7 @@ def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(mo
     assert record is not None
     assert record == p1_mrcr.transcript(row, 0, WordTokenizer(), Random(5), dialogue)
     assert len(record["transcript"]) == 11
+    assert record["dialogue_similarity"]["sibling_similarity_median"] > 0.99
     assert record["answer"] != record["wrong_needle"]
     assert record["answer"] == record["nonce"] + record["missing_nonce"]
     assert record["transcript"][-1]["content"].endswith("output nothing else.")
@@ -75,3 +82,14 @@ def test_writer_interleaves_similar_requests_and_preserves_the_selected_reply(mo
     changed = [{**record["transcript"][0], "content": "A changed request."}, *record["transcript"][1:]]
     with pytest.raises(ValueError, match="screened recall transcript changed"):
         p1_mrcr.verified_recall_task("1", {**record, "transcript": changed})
+
+
+def test_recall_rejects_short_targets_and_distinct_request_templates() -> None:
+    brief = p1_mrcr.dialogue_brief("Merewick Market", 0, 0)
+    needles = [{"brief": brief, "reply": "train " * 150}, {"brief": brief, "reply": "station " * 160}]
+    distractors = [{"brief": brief, "reply": "ferry " * 840}, {"brief": brief, "reply": "ship " * 850}]
+    assert p1_mrcr.dialogue_similarity(needles, distractors) is None
+    for needle in needles:
+        needle["reply"] = "station " * 845
+        needle["brief"] = "Write about a different perspective."
+    assert p1_mrcr.dialogue_similarity(needles, distractors) is None

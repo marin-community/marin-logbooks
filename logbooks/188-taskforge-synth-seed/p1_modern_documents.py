@@ -10,19 +10,29 @@ import json
 import re
 from collections import Counter, defaultdict
 from hashlib import sha256
+from io import BytesIO
 from itertools import cycle, zip_longest
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
+from bs4 import BeautifulSoup
+from decon_variants import retrieval
 from huggingface_hub import HfApi, HfFileSystem
 from iris.cluster.client.job_info import get_job_info
-from decon_variants import retrieval
 from p1_decon import compare, read
-from p1_document_registry import GOVINFO_LICENSE_RECEIPT, GOVINFO_REPOSITORY, GOVINFO_REVISION, document_assignments
+from p1_document_registry import (
+    GOVINFO_LICENSE_RECEIPT,
+    GOVINFO_REPOSITORY,
+    GOVINFO_REVISION,
+    balanced_facts_documents,
+    document_assignments,
+    facts_publisher,
+)
 from p1_documents import REQUEST_TYPES
 from p1_long_seed_l2 import prepare as prepare_pairs
 from p1_seed_l1 import source_screen_hashes
 from p1_seeds import qualified_seed_rows
+from pypdf import PdfReader
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
@@ -31,33 +41,87 @@ PYTHON_DOC_REVISION = "v3.13.5"
 PYTHON_DOC_BASE = f"https://raw.githubusercontent.com/python/cpython/{PYTHON_DOC_REVISION}"
 PYTHON_DOC_BUNDLES = (
     ("Containers and iteration", ("collections", "itertools", "functools")),
-    ("Text data and formatting", ("csv", "string", "textwrap", "difflib", "unicodedata")),
+    ("Text data and formatting", ("string", "textwrap", "difflib", "pprint")),
     ("Data classes and typing", ("dataclasses", "typing", "types")),
     ("Numerical library reference", ("decimal", "fractions", "statistics", "math")),
     ("File paths and archiving", ("pathlib", "shutil", "zipfile", "tempfile")),
+)
+RETAIL_INDEX = "https://www.cpsc.gov/Business--Manufacturing/Business-Education"
+LEGAL_INDEX = "https://www.supremecourt.gov/opinions/slipopinion/24"
+HEALTH_ROOT = "https://www.niddk.nih.gov/health-information"
+FINANCE_ROOT = "https://files.consumerfinance.gov/f/documents/"
+BREADTH_LICENSES = {
+    "finance": "https://www.consumerfinance.gov/privacy/website-privacy-policy/",
+    "healthcare": "https://www.niddk.nih.gov/copyright",
+    "legal": "https://www.law.cornell.edu/supremecourt/text/18-1150",
+    "retail": (
+        "https://www.cpsc.gov/Safety-Education/Neighborhood-Safety-Network/Neighborhood-Safety-Network-Frequently-Asked-Questions"
+    ),
+}
+FINANCE_REPORTS = (
+    "cfpb_financial-literacy-fy-2023_annual-report_2024-08.pdf",
+    "cfpb_consumer-credit-card-market-report_2023.pdf",
+    "cfpb_overdraft-nsf-report_2023-12.pdf",
+    "cfpb_fdcpa-annual-report_2023-11.pdf",
+    "cfpb_college-banking-and-credit-card-agreements-report_2024-12.pdf",
+    "cfpb_credit-card-penalty-fees_final-rule_2024-01.pdf",
+    "cfpb_spring-2026-semi-annual-report.pdf_202610.pdf",
+)
+HEALTH_GUIDES = (
+    "diabetes/overview/healthy-living-with-diabetes",
+    "weight-management/adult-overweight-obesity",
+    "kidney-disease/chronic-kidney-disease-ckd/eating-nutrition",
+    "digestive-diseases/constipation",
+    "digestive-diseases/gallstones",
+    "digestive-diseases/celiac-disease",
+    "digestive-diseases/irritable-bowel-syndrome",
+    "weight-management/keeping-a-healthy-weight",
+    "digestive-diseases/acid-reflux-ger-gerd-adults",
+    "digestive-diseases/diverticular-disease",
+    "digestive-diseases/hemorrhoids",
+    "digestive-diseases/irritable-bowel-syndrome/diagnosis",
+    "digestive-diseases/gallstones/definition-facts",
+    "kidney-disease/kidney-stones",
+    "urologic-diseases/bladder-control-problems",
+    "endocrine-diseases/hypothyroidism",
+    "endocrine-diseases/hyperthyroidism",
+)
+RETAIL_GUIDES = (
+    "/id/Business--Manufacturing/Business-Education/Business-Guidance/Retailers-Product-Safety-and-Your-Responsibilities",
+    "/s3fs-public/ResellersGuide_0.pdf",
+    "/s3fs-public/600.pdf",
+    "/Business--Manufacturing/Business-Education/FAQ?p=3071&tid%5B3119%5D=3119",
+    "/Business--Manufacturing/Business-Education/FAQ?p=3053&tid%5B3055%5D=3055",
+    "/Business--Manufacturing/Business-Education/FAQ?p=3043&tid%5B3044%5D=3044",
 )
 MAX_PER_STRATUM = 24
 LONG_DOCUMENT_TOKENS = 32_768
 PRIMARY_COUNT = 50
 DOMAINS = {
-    "finance": re.compile(r"\b(?:economic report|budget (?:summary|overview)|financial statements|consumer finance)\b", re.I),
+    "finance": re.compile(
+        r"\b(?:economic report|budget (?:summary|overview)|financial statements|consumer finance)\b", re.I
+    ),
     "healthcare": re.compile(
         r"\b(?:health insurance enrollment|health expenditures|healthcare workforce|community health needs|"
-        r"medicare advantage|medicaid enrollment|community health centers|nursing workforce)\b", re.I
+        r"medicare advantage|medicaid enrollment|community health centers|nursing workforce)\b",
+        re.I,
     ),
     "manuals": re.compile(
         r"\b(?:records management|tax (?:filing )?guide|accessibility handbook|transit planning guide|"
-        r"application instructions|plain language handbook)\b", re.I
+        r"application instructions|plain language handbook)\b",
+        re.I,
     ),
     "technology": re.compile(
         r"\b(?:digital accessibility|weather observation|data catalog|earth observation|renewable electricity|"
-        r"digital services|data standards|software procurement|accessible information technology)\b", re.I
+        r"digital services|data standards|software procurement|accessible information technology)\b",
+        re.I,
     ),
     "public-services": re.compile(r"\b(?:housing needs|public library|public transportation|consumer product)\b", re.I),
 }
 EXCLUDED = re.compile(
     r"\b(?:weapon|munitions|missile|exploit|malware|pathogen|biodefense|bioterror|viral vector)\w*\b", re.I
 )
+CONTACT_EMAIL = re.compile(r"\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 MODERN_YEAR = re.compile(r"^(?:20[12][0-9])(?:\D|$)")
 
 
@@ -78,9 +142,7 @@ def inventory(output: StoragePath) -> None:
     fs = HfFileSystem(token=False)
     files = HfApi(token=False).list_repo_files(GOVINFO_REPOSITORY, repo_type="dataset", revision=GOVINFO_REVISION)
     shards = [
-        f"datasets/{GOVINFO_REPOSITORY}@{GOVINFO_REVISION}/{name}"
-        for name in sorted(files)
-        if name.endswith(".json.gz")
+        f"datasets/{GOVINFO_REPOSITORY}@{GOVINFO_REVISION}/{name}" for name in sorted(files) if name.endswith(".json.gz")
     ]
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
     eligible = Counter()
@@ -107,34 +169,46 @@ def inventory(output: StoragePath) -> None:
                 rank = sha256(source_url.encode()).hexdigest()
                 rows = sample[(domain, length)]
                 if len(rows) < MAX_PER_STRATUM or rank < rows[-1]["seed_id"]:
-                    rows.append({
-                        "seed_id": rank,
-                        "title": row["title"],
-                        "source_url": source_url,
-                        "source_revision": f"{GOVINFO_REPOSITORY}@{GOVINFO_REVISION}",
-                        "license": "public-domain",
-                        "license_receipt": GOVINFO_LICENSE_RECEIPT,
-                        "document_domain": domain,
-                        "token_count": token_count,
-                        "text": text,
-                        "text_sha256": sha256(text.encode()).hexdigest(),
-                    })
+                    rows.append(
+                        {
+                            "seed_id": rank,
+                            "title": row["title"],
+                            "source_url": source_url,
+                            "source_revision": f"{GOVINFO_REPOSITORY}@{GOVINFO_REVISION}",
+                            "license": "public-domain",
+                            "license_receipt": GOVINFO_LICENSE_RECEIPT,
+                            "document_domain": domain,
+                            "token_count": token_count,
+                            "text": text,
+                            "text_sha256": sha256(text.encode()).hexdigest(),
+                        }
+                    )
                     rows.sort(key=lambda item: item["seed_id"])
                     del rows[MAX_PER_STRATUM:]
-        print("P1_MODERN_DOCUMENT_SHARD", job.task_index, {f"{domain}/{length}": count for (domain, length), count in eligible.items()}, flush=True)
+        print(
+            "P1_MODERN_DOCUMENT_SHARD",
+            job.task_index,
+            {f"{domain}/{length}": count for (domain, length), count in eligible.items()},
+            flush=True,
+        )
     if not shards:
         raise ValueError("The pinned government document snapshot has no data shards")
     output_file = output / "parts" / f"{job.task_index}.json"
     output_file.write_text(json.dumps({"rows": [row for part in sample.values() for row in part]}, ensure_ascii=False))
 
 
-def allocate(output: StoragePath) -> None:
+def allocate(output: StoragePath, *, facts_breadth: bool = False) -> None:
     candidates = [
-        row for part in sorted((output / "parts/*.json").glob(), key=str) for row in json.loads(part.read_bytes())["rows"]
+        row
+        for part in sorted((output / "parts/*.json").glob(), key=str)
+        for row in json.loads(part.read_bytes())["rows"]
     ]
     long = sorted((row for row in candidates if row["token_count"] >= 32_768), key=lambda row: row["seed_id"])
     facts = sorted(candidates, key=lambda row: (row["token_count"] >= 32_768, row["seed_id"]))
-    assigned = document_assignments({"facts-grounding-v2": facts, "longbench-v2": long})
+    pools = {"facts-grounding-v2": balanced_facts_documents(facts) if facts_breadth else facts}
+    if not facts_breadth:
+        pools["longbench-v2"] = long
+    assigned = document_assignments(pools)
     screen = []
     for family, rows in assigned.items():
         (output / f"{family}.json").write_text(json.dumps(rows, ensure_ascii=False))
@@ -181,21 +255,109 @@ def inventory_technical_manuals(output: StoragePath) -> None:
                 continue
             reference = f"https://docs.python.org/release/3.13.5/library/{modules[0]}.html"
             checksum = sha256(text.encode()).hexdigest()
-            rows.append({
-                "seed_id": checksum,
-                "title": title,
-                "source_url": reference,
-                "source_revision": f"python/cpython@{PYTHON_DOC_REVISION}",
-                "license": "psf-2.0",
-                "license_receipt": license_url,
-                "license_text": license_response.text,
-                "document_domain": "technical documentation",
-                "token_count": token_count,
-                "text": text,
-                "text_sha256": checksum,
-            })
+            rows.append(
+                {
+                    "seed_id": checksum,
+                    "title": title,
+                    "source_url": reference,
+                    "source_revision": f"python/cpython@{PYTHON_DOC_REVISION}",
+                    "license": "psf-2.0",
+                    "license_receipt": license_url,
+                    "license_text": license_response.text,
+                    "document_domain": "technical documentation",
+                    "token_count": token_count,
+                    "text": text,
+                    "text_sha256": checksum,
+                }
+            )
     (output / "parts/technical.json").write_text(json.dumps({"rows": rows}, ensure_ascii=False))
     print("P1_MODERN_TECHNICAL_DOCUMENTS", len(rows), flush=True)
+
+
+def indexed_links(client: httpx.Client, index: str, relevant) -> list[tuple[str, str]]:
+    response = client.get(index)
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    return list(
+        dict.fromkeys(
+            (urljoin(index, anchor["href"]), anchor.get_text(" ", strip=True) or anchor.get("title", ""))
+            for anchor in soup.find_all("a", href=True)
+            if relevant(anchor["href"])
+        )
+    )
+
+
+def official_document_text(response: httpx.Response) -> str:
+    if str(response.url).lower().endswith(".pdf") or "application/pdf" in response.headers.get("content-type", ""):
+        return "\n\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(response.content)).pages)
+    soup = BeautifulSoup(response.text, "html.parser")
+    main = soup.find("main") or soup.find("article")
+    if main is None:
+        return ""
+    for section in main.select("nav, footer, script, style, figure, .breadcrumb"):
+        section.decompose()
+    return main.get_text("\n", strip=True)
+
+
+def inventory_official_documents(output: StoragePath) -> None:
+    """Freeze federal text and provenance before it enters the usual L1/L2 screen."""
+    if get_job_info() is None:
+        raise RuntimeError("Document intake must run in-region")
+    tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
+    rows = []
+    with httpx.Client(follow_redirects=True) as client:
+        court = indexed_links(
+            client, LEGAL_INDEX, lambda href: "24pdf/" in href.lower() and href.lower().endswith(".pdf")
+        )
+        retail = indexed_links(client, RETAIL_INDEX, lambda href: "/Business-Guidance/" in href and href.count("/") >= 4)
+        catalogs = {
+            "legal": court,
+            "retail": [(urljoin(RETAIL_INDEX, path), "") for path in RETAIL_GUIDES] + retail,
+            "finance": [(urljoin(FINANCE_ROOT, path), "") for path in FINANCE_REPORTS],
+            "healthcare": [(f"{HEALTH_ROOT}/{path}", "") for path in HEALTH_GUIDES],
+        }
+        for domain, candidates in catalogs.items():
+            domain_count = 0
+            skipped = Counter()
+            for url, title in candidates:
+                facts_publisher(url, domain)
+                if EXCLUDED.search(title):
+                    skipped["title"] += 1
+                    continue
+                response = client.get(url)
+                if response.status_code in {403, 404, 410}:
+                    skipped[f"http_{response.status_code}"] += 1
+                    continue
+                response.raise_for_status()
+                facts_publisher(str(response.url), domain)
+                text = CONTACT_EMAIL.sub("[contact removed]", official_document_text(response))
+                if not text or EXCLUDED.search(text):
+                    skipped["excluded_or_empty"] += 1
+                    continue
+                count = len(tokenizer.encode(text, add_special_tokens=False))
+                if count < 1000 or count > 65_536:
+                    skipped["length"] += 1
+                    continue
+                checksum = sha256(text.encode()).hexdigest()
+                rows.append(
+                    {
+                        "seed_id": checksum,
+                        "title": title or urlsplit(url).path.rsplit("/", 1)[-1],
+                        "source_url": url,
+                        "source_revision": "sha256:" + sha256(response.content).hexdigest(),
+                        "license": "public-domain",
+                        "license_receipt": BREADTH_LICENSES[domain],
+                        "document_domain": domain,
+                        "token_count": count,
+                        "text": text,
+                        "text_sha256": checksum,
+                    }
+                )
+                domain_count += 1
+                if domain_count == 18:
+                    break
+            print("P1_FACTS_OFFICIAL_DOCUMENTS", domain, domain_count, len(candidates), dict(skipped), flush=True)
+    (output / "parts/official.json").write_text(json.dumps({"rows": rows}, ensure_ascii=False))
 
 
 def longbench_reserve_rows(
@@ -219,21 +381,23 @@ def longbench_reserve_rows(
             digest = sha256(row["text"].encode()).hexdigest()
             if provenance is None or digest not in screened or row["token_count"] < LONG_DOCUMENT_TOKENS:
                 continue
-            by_source[row["source"]].append({
-                "seed_id": row["seed_id"],
-                "title": row["text"].lstrip().splitlines()[0][:120],
-                "source": row["source"],
-                "source_url": f"{parquet}#row={row['source_row']}",
-                "source_revision": provenance["source_revision"],
-                "license": provenance["license"],
-                "license_receipt": provenance["license_receipt"],
-                "document_domain": row["source"],
-                "token_count": row["token_count"],
-                "text": row["text"],
-                "text_sha256": digest,
-                "category": "single-document QA",
-                "task_type": "single-document QA",
-            })
+            by_source[row["source"]].append(
+                {
+                    "seed_id": row["seed_id"],
+                    "title": row["text"].lstrip().splitlines()[0][:120],
+                    "source": row["source"],
+                    "source_url": f"{parquet}#row={row['source_row']}",
+                    "source_revision": provenance["source_revision"],
+                    "license": provenance["license"],
+                    "license_receipt": provenance["license_receipt"],
+                    "document_domain": row["source"],
+                    "token_count": row["token_count"],
+                    "text": row["text"],
+                    "text_sha256": digest,
+                    "category": "single-document QA",
+                    "task_type": "single-document QA",
+                }
+            )
     groups = [
         sorted(rows, key=lambda row: (row["token_count"], row["seed_id"])) for _, rows in sorted(by_source.items())
     ]
@@ -249,6 +413,8 @@ def combine(
     modern_canary: bool = False,
     reserved_facts_manifest: StoragePath | None = None,
     reserve_screens: list[tuple[StoragePath, StoragePath]] | None = None,
+    facts_breadth: bool = False,
+    reserved_longbench_manifest: StoragePath | None = None,
     references: StoragePath | None = None,
 ) -> None:
     """Join independently screened modern rows to the pinned legacy population."""
@@ -258,35 +424,49 @@ def combine(
     for seal in seals:
         modern_seal = json.loads(seal.read_bytes())
         screened.update(
-            row["excerpt_sha256"] for row in modern_seal["rows"]
+            row["excerpt_sha256"]
+            for row in modern_seal["rows"]
             if not row["l1_flag"] and row["l2_verdict"] == "INDEPENDENT"
         )
     pools = {}
     original = {}
     reserved = (
-        qualified_seed_rows(reserved_facts_manifest, "facts-grounding-v2")
-        if reserved_facts_manifest is not None
-        else ()
+        qualified_seed_rows(reserved_facts_manifest, "facts-grounding-v2") if reserved_facts_manifest is not None else ()
     )
     if reserved_facts_manifest is not None and not reserved:
         raise ValueError("The reserved FACTS manifest is empty")
-    families = ("longbench-v2",) if reserved_facts_manifest is not None else REQUEST_TYPES
+    if facts_breadth:
+        if reserved_longbench_manifest is None:
+            raise ValueError("FACTS breadth requires the frozen LongBench source manifest")
+        reserved = qualified_seed_rows(reserved_longbench_manifest, "longbench-v2")
+        families = ("facts-grounding-v2",)
+    else:
+        families = ("longbench-v2",) if reserved_facts_manifest is not None else REQUEST_TYPES
     for family in families:
         path = legacy / family / "seeds.json"
         original[family] = json.loads(path.read_bytes())
         older = qualified_seed_rows(path, family)
-        types = cycle(sorted(REQUEST_TYPES[family] - {"code repository", "structured data", "dialogue history", "in-context learning"}))
+        types = cycle(
+            sorted(
+                REQUEST_TYPES[family] - {"code repository", "structured data", "dialogue history", "in-context learning"}
+            )
+        )
         candidates = [
-            row for source in sources if (source / f"{family}.json").exists()
+            row
+            for source in sources
+            if (source / f"{family}.json").exists()
             for row in json.loads((source / f"{family}.json").read_bytes())
         ]
         modern = [
             {**row, "category": kind, "task_type": kind}
-            for row, kind in zip(candidates, types)
+            for row, kind in zip(candidates, types, strict=False)
             if row["text_sha256"] in screened
         ]
         extra = longbench_reserve_rows(older, reserve_screens, references) if reserve_screens and references else []
-        pools[family] = modern if modern_canary else [*modern, *older, *extra]
+        if facts_breadth:
+            pools[family] = balanced_facts_documents(modern)
+        else:
+            pools[family] = modern if modern_canary else [*modern, *older, *extra]
     assigned = document_assignments(pools, reserved)
     for family in pools:
         rows = assigned.get(family, [])
@@ -313,22 +493,28 @@ def combine(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("inventory", "technical", "allocate", "prepare-l2", "judge-l2", "combine"))
+    parser.add_argument(
+        "stage", choices=("inventory", "official", "technical", "allocate", "prepare-l2", "judge-l2", "combine")
+    )
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("--references", type=StoragePath)
     parser.add_argument("--legacy", type=StoragePath)
     parser.add_argument("--supplement", type=StoragePath, action="append", default=[])
     parser.add_argument("--manifest-output", type=StoragePath)
     parser.add_argument("--reserved-facts-manifest", type=StoragePath)
+    parser.add_argument("--reserved-longbench-manifest", type=StoragePath)
     parser.add_argument("--reserve-screen", nargs=2, type=StoragePath, action="append", metavar=("L1", "L2"))
+    parser.add_argument("--facts-breadth", action="store_true")
     parser.add_argument("--modern-canary", action="store_true", help="Use the screened modern rows for a canary")
     args = parser.parse_args()
     if args.stage == "inventory":
         inventory(args.output)
+    elif args.stage == "official":
+        inventory_official_documents(args.output)
     elif args.stage == "technical":
         inventory_technical_manuals(args.output)
     elif args.stage == "allocate":
-        allocate(args.output)
+        allocate(args.output, facts_breadth=args.facts_breadth)
     elif args.stage == "prepare-l2":
         if args.references is None:
             parser.error("L2 preparation requires the reference catalog")
@@ -340,7 +526,9 @@ def main() -> None:
     else:
         if args.legacy is None:
             parser.error("Combining documents requires the pinned legacy manifests")
-        if args.reserve_screen and (args.reserved_facts_manifest is None or args.references is None or args.modern_canary):
+        if args.reserve_screen and (
+            args.reserved_facts_manifest is None or args.references is None or args.modern_canary
+        ):
             parser.error("A reserve screen requires frozen FACTS, a reference catalog and a production refill")
         combine(
             args.output,
@@ -350,6 +538,8 @@ def main() -> None:
             modern_canary=args.modern_canary,
             reserved_facts_manifest=args.reserved_facts_manifest,
             reserve_screens=args.reserve_screen,
+            facts_breadth=args.facts_breadth,
+            reserved_longbench_manifest=args.reserved_longbench_manifest,
             references=args.references,
         )
 

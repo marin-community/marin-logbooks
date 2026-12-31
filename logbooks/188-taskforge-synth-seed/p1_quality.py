@@ -6,7 +6,8 @@
 from collections.abc import Sequence
 from random import Random
 
-from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, judge_spec
+from p1_closed_form import CLOSED_FORMS, FINAL_LETTER, FINAL_VALUE, states_closed_form
+from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, judge_spec, verifyit_spec
 from taskforge.model.quality import QualityFinding, QualityProfile
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visible_text
@@ -149,7 +150,9 @@ def verifier_instructions(family: str) -> str:
             " Request a complete Python program in the final chat reply. Use VerifyIt stdio with "
             "submission_path /app/solution.py and command python3 solution.py on the approved fresh Python "
             "grader_machine. Provide a separate cases/input_N.txt and cases/output_N.txt resource for each "
-            "private test case. Keep the canonical solution and derivation in the private oracle resources."
+            "private test case. Add at least one fenced Sample Input and Sample Output pair to the visible prompt. "
+            "Run the canonical solution on each sample to generate its output and include the identical pair in "
+            "the verifier cases. Keep the canonical solution and derivation in the private oracle resources."
         )
     if "ifeval" in allowed:
         instructions += (
@@ -165,6 +168,12 @@ def verifier_instructions(family: str) -> str:
         instructions += " For numeric and mcq, set require_single_answer to true in the verifier parameters."
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
+    if set(allowed) & {"math", "numeric", "mcq"}:
+        answer_line = FINAL_LETTER if "mcq" in allowed else FINAL_VALUE
+        instructions += (
+            f" State the solver's final answer format explicitly. For a plain reply, write '{answer_line}' "
+            "in the final user message. If asking for a box or JSON, use the matching answer_format."
+        )
     return instructions
 
 
@@ -217,6 +226,7 @@ def quality_profile(family: str) -> QualityProfile:
         "facts-grounding-v2": QualityProfile.FACTS_GROUNDING,
         "mrcr": QualityProfile.MRCR,
         "ifbench": QualityProfile.IFBENCH,
+        "livecodebench": QualityProfile.LIVECODEBENCH,
         "tb2": QualityProfile.WORKSPACE_STATE,
         "ot-tblite": QualityProfile.WORKSPACE_STATE,
     }.get(family, QualityProfile.DEFAULT)
@@ -227,7 +237,12 @@ def prompt_findings(task: TaskSpec, family: str) -> tuple[QualityFinding, ...]:
     checks = visible_checks(
         task, visible_text(task), document_only=family in DOCUMENT_ONLY, profile=quality_profile(family)
     )
-    return tuple(finding for check in checks for finding in check.findings)
+    findings = tuple(finding for check in checks for finding in check.findings)
+    if isinstance(task.grader, VerifyitGrader):
+        spec = verifyit_spec(task.grader)
+        if isinstance(spec, CLOSED_FORMS) and not states_closed_form(task, spec):
+            findings += (QualityFinding("closed_form_missing_answer_format", "context"),)
+    return findings
 
 
 ROUND_TWO_TEMPLATE_SHARES = {

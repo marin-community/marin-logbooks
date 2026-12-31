@@ -16,9 +16,10 @@ from pathlib import Path
 
 from decon_variants import reference_rows, retrieval, scan
 from iris.cluster.client.job_info import get_job_info
+from p0_compare_judges import HOSTED_SECRET, HOSTED_TEACHERS, HOSTED_URL
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
-from rigging.secrets import get_secret
+from rigging.secrets import get_secret, require_secret
 from taskcompendium.runtime.resources import resource_bytes
 from taskforge.llm.glm_client import GlmClient
 from taskforge.llm.policy import EffortPlacement, LLMPolicy, LLMProviderConfig
@@ -33,6 +34,19 @@ ROUTES = {
     "deepseek": ("/serve/teacher-deepseek-west-188", "teacher-deepseek-v4.1-flash-1214", EffortPlacement.CHAT_TEMPLATE),
     "mistral": ("/serve/teacher-mistral-west-188", "teacher-mistral-5-flash-preview", EffortPlacement.TOP_LEVEL),
 }
+
+
+def teacher_endpoint(role: str, *, hosted: bool = False):
+    """Select a teacher route while preserving the DeepSeek and Mistral pairing."""
+    if hosted:
+        model = HOSTED_TEACHERS[role]
+        endpoint = endpoint_source(HOSTED_URL, None, require_secret(HOSTED_SECRET), model, "high")
+        return endpoint, model, EffortPlacement.TOP_LEVEL
+    route, model, effort = ROUTES[role]
+    endpoint = endpoint_source(None, route, get_secret("GLM_API_KEY") or "unused", model, "high")
+    return endpoint, model, effort
+
+
 SUSPECT = frozenset({"COPY", "EDITED", "VARIANT", "UNSURE"})
 POSITIVE = frozenset({"COPY", "EDITED", "VARIANT"})
 WINDOW = 3000
@@ -423,8 +437,10 @@ def project_screened(
         selected = json.loads(raw_index)
         retained_rows = {row["workpiece"]: row for row in accepted if row["workpiece"] in retained}
         identities = {row["workpiece"] for row in selected}
-        if not selected or len(identities) != len(selected) or any(
-            retained_rows.get(row["workpiece"]) != row for row in selected
+        if (
+            not selected
+            or len(identities) != len(selected)
+            or any(retained_rows.get(row["workpiece"]) != row for row in selected)
         ):
             raise ValueError("The selected digests must match completed holdout partitions")
         retained = identities
