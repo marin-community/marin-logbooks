@@ -4,6 +4,7 @@
 """One isolated local service desk per attempt. No outbound HTTP, credentials or shell."""
 
 import json
+from typing import Literal
 
 from pydantic import JsonValue, ValidationError
 from taskcompendium.models import FunctionDefinition, ProviderRequirement, StateSubmission
@@ -27,6 +28,7 @@ class CreditContext(Body):
 
 class DeskSetup(Body):
     records: Store
+    change_policy: Literal["final", "direct"] = "final"
     credit_context: CreditContext | None = None
     optional_refund_reason: payments.RefundReason | None = None
     descriptions: dict[str, str] | None = None
@@ -34,9 +36,31 @@ class DeskSetup(Body):
     flexible_separator_event: str | None = None
 
 
+def reversible_fields(records: Store) -> dict[tuple[str, ...], str | int]:
+    """Treat each tag and attendee as an independent membership for multi-call edits."""
+    values: dict[tuple[str, ...], str | int] = {}
+    for key, ticket in records.tickets.items():
+        for field in ("status", "priority", "assignee_id"):
+            values["ticket", key, field] = ticket[field]
+        for tag in ticket["tags"]:
+            values["ticket", key, "tags", tag] = 1
+    for calendar, events in records.calendars.items():
+        for key, event in events.items():
+            for field in ("location", "summary"):
+                values["event", calendar, key, field] = event[field]
+            for field in ("start", "end"):
+                values["event", calendar, key, field] = event[field]["dateTime"]
+            for guest in event["attendees"]:
+                values["event", calendar, key, "attendees", guest["email"]] = 1
+    return values
+
+
 class DeskSession:
     def __init__(self, setup: DeskSetup):
         self.state = setup.records
+        self.change_policy = setup.change_policy
+        self.changed: set[tuple[str, ...]] = set()
+        self.revised = False
         self.credit_context = setup.credit_context
         self.previous_notes = len(self.state.credit_notes)
         self.optional_refund_reason = setup.optional_refund_reason
@@ -51,7 +75,15 @@ class DeskSession:
         if endpoint is None:
             raise ApiError("unknown_operation", 404)
         body = endpoint.body.model_validate(arguments)
-        return endpoint.execute(self.state, **dict(body))
+        if self.change_policy == "final" or endpoint.method not in {"PUT", "PATCH"}:
+            return endpoint.execute(self.state, **dict(body))
+        before = reversible_fields(self.state)
+        result = endpoint.execute(self.state, **dict(body))
+        after = reversible_fields(self.state)
+        edits = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+        self.revised |= bool(self.changed & edits)
+        self.changed.update(edits)
+        return result
 
     async def call(self, name: str, arguments: dict[str, JsonValue]) -> ToolCallResult:
         try:
@@ -92,6 +124,8 @@ class DeskSession:
                 lines = note["lines"]["data"]
                 if context.line and lines == [{"invoice_line_item": context.line, "amount": note["amount"]}]:
                     lines.clear()
+        if self.change_policy == "direct":
+            return StateSubmission({"records": state, "revised": self.revised})
         return StateSubmission(state)
 
     async def close(self) -> None:

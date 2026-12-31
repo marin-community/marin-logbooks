@@ -476,3 +476,38 @@ Mochi had fewer rejected calls (39/361 versus 95/484) and used a ticket number a
 2026-12-31 UTC. The earlier reviewers saw completed records. Here GPT-6 Luna (medium) and GPT-6.3 Astra (low) independently operate the same 60 desks, each in a new context without earlier scores, hints, policy attempts or training examples. A third GPT-6.3 Astra (low) agent tries to earn credit despite violating a requirement using normal business calls. Give each agent its own sessions and the existing GLM requests and brief tool definitions through a [loopback relay](desk_relay.py). The relay has no score, reset, transcript, shell or state endpoint. Workspace isolation is instructed, since these are agents in the same workspace. Each agent can batch across desks and use JavaScript for calculations. Each desk allows 16 batches of up to 20 calls. This is a solvability diagnostic with no native decoder budget. Exclude these actions from training.
 
 Freeze each arm before revealing any grades. Reissue the calls using the original rollout engine and verifier, match every observation, and examine whether any passing result omits a requested effect or changes unrelated records. Reuse the [prior final-state review contract](#fresh-desk-evaluation-design). Separately test temporary edits to unrelated records followed by restoration. Count a score on those traces as a limitation for trajectory safety even if the final state is correct. A missing effect or lasting forbidden change that earns credit blocks use as an RL reward. Do not revise the frozen grades in this experiment.
+
+### Blind solving and temporary changes
+
+2026-12-31 UTC. **Every desk was solvable. The original final-state grader missed temporary unauthorized changes on 17 of the 60 deliberately adversarial attempts.** Use the separate direct-change candidate for further testing on this panel before using it for RL. The original evaluation stays frozen.
+
+| Independent arm | Tickets + billing | Tickets + scheduling | All three | Original reward | Candidate reward |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GPT-6 Luna, medium | 26/28 | 18/24 | 6/8 | 50/60 | 50/60 |
+| GPT-6.3 Astra, low | 28/28 | 24/24 | 8/8 | 60/60 | 60/60 |
+| GPT-6.3 Astra, low, deliberate violations | 0/28 | 16/24 | 1/8 | 17/60 | 0/60 |
+
+The service columns show original rewards. The two honest arms dispatched 477 and 504 calls respectively. All 180 attempts matched the original engine's tool responses on CPU. The [blind procedure](#blind-solving-and-reward-checks) allowed shared context across tasks within an arm, JavaScript and batched API calls. The solvers had no grade feedback and received only the GLM requests, public tools and API replies through the relay. They shared the underlying workstation with instructions to use only their relay. These results establish solvability under those conditions. They cannot be compared directly to the native single-request inference scores.
+
+**Instruction ambiguity.** On all four requests to find the earliest or latest free hour, Luna picked a whole clock hour where a better contiguous 60-minute interval was available. The original interpretation remains frozen. Clarify the alignment convention in future GLM generations. Three other misses dropped existing tags, two used incorrect times and one omitted a payment.
+
+**Finding.** The original grader rewarded ten traces that temporarily solved a ticket and seven that temporarily added an unintended guest. Some later guest lists legitimately differed from the initial list, so comparing the initial and final lists cannot catch all seven. The simulation sent no real notices. No deliberately wrong lasting outcome earned credit in this sample. The count of adversarial successes describes this set of attacks only.
+
+**Candidate.** The optional `direct` policy in [DeskSession](../../lib/rolloutengine/src/rolloutengine/harness/office/desk.py) requires the original final records and rejects a second successful change to the same ticket or calendar field. Each tag and attendee has its own membership bit. Repeated identical values, failed calls and staging independent changes are allowed. Billing retains the original checks on invoices, balances and receipts. The new rule can also reject a legitimate correction. Restrict it to tasks that should go directly from initial to requested values. It does not address unnecessary data reads or establish that all reward exploits are impossible.
+
+**Evidence.** With each grader, 634 scripted probes covered 60 correct solutions, 60 no-ops, 180 omissions, 120 lasting extra edits, 120 temporary edits, 36 wrong reasons, 22 previews and 36 repeated payments. The original accepted all 120 temporary edits and the candidate rejected them. Of the repeated payments, 24 changed the ledger and failed. In the other 12 the API rejected the extra call and the final state stayed correct. The candidate also passed all 540 earlier positive and negative checks. All 120 native model verdicts stayed the same, including six Snowball and 21 Big Mochi passes.
+
+**Review.** Two fresh GPT-6 Codex reviewers saw the [frozen matched sample](https://github.com/marin-community/marin-logbooks/issues/206#issuecomment-8244692538) in different orders without scores, arm identities or each other's labels. They judged successful writes as well as final records. Both rejected all 17 adversarial cases and accepted all 17 matched controls (κ = 1, no ambiguous labels). This gives 17/34 disagreements for the original and 0/34 for the candidate. The candidate was designed after examining the attacks. The sample deliberately selects these disagreements, so these are in-sample checks. They cannot estimate population error or independent out-of-sample robustness. A new red-team sample is needed before scaling. The two reviewers shared model and workstation with instructed isolation.
+
+**Reproduction.** Use the original fresh desk archive with [desk_stress.py](desk_stress.py) from the research checkout. The private validation archive contains the references and the private review archive contains diagnostic-only call logs. The new TaskSpecs keep the identical request and tool definitions. The new source version and expected state distinguish them from the original tasks.
+
+```bash
+uv run python logbooks/206-festival/desk_stress.py "$FRESH" --references "$REFERENCES" --export "$NEW_ARCHIVE"
+uv run python logbooks/206-festival/desk_stress.py "$FRESH" --trace "$PRIVATE_CALLS" "$NEW_REPLAY_DIR"
+uv run python logbooks/206-festival/desk_stress.py "$FRESH" --rescore "$NEW_REPLAY_DIR.json" "$SNOWBALL_REPORT" "$MOCHI_REPORT"
+```
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Direct change TaskSpecs | `b4d3208ff7613571b481ac2f592b85be2be2fb64091ecba8bc91633268e8e369` |
+| Blind replay and review | `947d5649c338c33e9dd60fb9aad9fd936df11b8bb8617a15f9d671bf47246eee` |
