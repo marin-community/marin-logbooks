@@ -3228,3 +3228,49 @@ pair. The only successful pairs were visit totals. The release got
 no pairs with either prompt. Both paired intervals included zero
 and the gains fell short of ten points. With either prompt Guided
 passed every initial gauge file and failed every revised gauge file.
+
+### 2026-12-31 20:17 UTC — Check for reuse of a stale command
+
+Neither Syntax nor Reasons solved a pair on either model. The earlier
+release Group prompt still leads with 18/72. The examples helped with
+some initial writes. They also induced errors on the visit reports.
+The table counts individual episodes. Successful episodes replayed in
+fresh guests.
+
+| Model | Examples | Initial concerts /48 | Initial gauges /48 | Initial visits /48 | Both stages /144 | Generated |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | Syntax | 46 | 48 | 29 | 25 | 15,037 |
+| v0.25 | Reasons | 46 | 48 | 33 | 28 | 16,035 |
+| Guided | Syntax | 46 | 48 | 0 | 1 | 18,635 |
+| Guided | Reasons | 46 | 48 | 1 | 2 | 17,838 |
+
+All 192 initial gauge files passed and all 192 revisions failed.
+The last read of the revised file matched the new calibration on
+the old subset of rows in 43/48 release Syntax episodes and in all
+48 episodes of each other condition. Every user had expanded the
+selection. Only half requested a new calibration.
+
+[Hide previous commands with a redirection](https://github.com/marin-community/marin-logbooks/commit/539afbe1527c3ec037c007df4db4aa173f373789)
+from the model when a user reopens the job. Replace earlier assistant
+commands containing `>` with a fixed marker, retaining every system
+and user instruction, tool result, verification read, completion and
+current action. This heuristic also masks comparison operators in
+commands. The original trace remains available for replay. Compare
+Readback against Syntax on v0.25 and Guided. Measure fully verified
+pairs, both stages and how often the last gauge read retains the old
+selection. All 71 focused tests passed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$MODEL" "$ENDPOINT" "$PREFIX" --mode collect --study history
+```
+
+Guided also completed the 300 unmodified four-turn requests from
+#172. Both branches passed for 107/150 travel pairs, against 93 for
+v0.25 and 95 for Revision. Guided passed 22 additions, 22 replacements,
+23 conditions, 21 withdrawals and 19 exceptions out of 30 each. It
+preserved unrelated details on both sides of 113 pairs. Against
+v0.25 it gained 35 and lost 21, up 9.33 points [0.67, 18.00] with
+545,834 generated tokens against 626,684. Against Revision it gained
+37 and lost 25, up 8 points [−1.33, 16.67]. Resample whole trips within
+operation as before. These are text tasks.
