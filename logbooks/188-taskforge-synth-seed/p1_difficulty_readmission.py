@@ -14,6 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from p1_decon import read, write
+from p1_driver import AGENTIC, CHAT
 from p1_grader_probes import checked_controls
 from p1_monitor import snapshot
 from p1_readjudicate import adjudication_band
@@ -73,6 +74,8 @@ def readmit(piece: Workpiece, family: str) -> Workpiece | None:
         checked_controls(piece, {"final_digest": submission.digest})
     except ValueError:
         return None
+    if {control.index for control in evidence.controls} != set(range(len(submission.controls))):
+        return None
     if not all(control.grade is not None and control.grade.status is Outcome.GRADED for control in evidence.controls):
         return None
     if not any(
@@ -83,7 +86,8 @@ def readmit(piece: Workpiece, family: str) -> Workpiece | None:
     ):
         return None
     if any(
-        trial.grade is not None and trial.grade.status in {Outcome.INVALID_TASK, Outcome.INFRA_ERROR}
+        trial.grade is not None
+        and trial.grade.status in {Outcome.INVALID_TASK, Outcome.INFRA_ERROR, Outcome.UNAVAILABLE}
         for trial in evidence.solver
     ):
         return None
@@ -114,51 +118,60 @@ async def publish_acceptance(folder: StoragePath, piece: Workpiece) -> None:
         publish(work, str(folder))
 
 
+async def audit_statuses(paths: list[StoragePath], *, apply: bool) -> tuple[list[dict], Counter]:
+    """Check only terminal records, with exact receipt and decision matching."""
+    counters = Counter()
+    accepted = []
+    for status_path in paths:
+        status = read(status_path)
+        terminal = status.get("terminal")
+        if terminal == "accepted":
+            counters["already_accepted"] += 1
+        if terminal not in ELIGIBLE_STATUSES:
+            continue
+        folder = status_path.parent
+        raw = (folder / "workpiece.json").read_bytes()
+        # Most declined items do not mention a band. Avoid decoding their transcripts.
+        if not re.search(rb"too[_ ](?:easy|hard)", raw, re.I):
+            counters["examined_non_band"] += 1
+            continue
+        piece = WORKPIECE.validate_json(raw)
+        if piece.terminal == Terminal.ACCEPTED and piece.decisions[-1].reasons[-1:] == (READMISSION_REASON,):
+            if apply:
+                await publish_acceptance(folder, piece)
+            counters["recovered_receipt"] += 1
+            continue
+        if piece.terminal != status["terminal"]:
+            raise ValueError("A checkpoint changed during the readmission audit")
+        if not piece.decisions or not band_only(piece.decisions[-1]):
+            counters["examined_non_band"] += 1
+            continue
+        verified = readmit(piece, folder.parent.name)
+        if verified is None:
+            counters["band_reason_without_verified_evidence"] += 1
+            continue
+        if apply:
+            await publish_acceptance(folder, verified)
+        assert verified.submission is not None and verified.difficulty is not None
+        accepted.append(
+            {
+                "checkpoint": str(folder),
+                "digest": verified.submission.digest,
+                "prior_terminal": status["terminal"],
+                "band": verified.difficulty.band.name,
+                "counterpart_pass_rate": verified.difficulty.counterpart_pass_rate,
+            }
+        )
+    return accepted, counters
+
+
 async def run(root: StoragePath, *, apply: bool, legacy: bool) -> None:
     """Compare both P1 phases using their stored receipts before any author restarts."""
     report = {}
     for phase in ("agentic", "chat"):
         runs = root / (f"{phase}-v1" if legacy else f"fresh-v11/{phase}")
         before = snapshot(root, phase, {}, runs=runs)
-        counters = Counter()
-        accepted = []
-        for status_path in sorted((runs / "*/*/*/status.json").glob(), key=str):
-            status = read(status_path)
-            if status.get("terminal") not in ELIGIBLE_STATUSES:
-                continue
-            folder = status_path.parent
-            raw = (folder / "workpiece.json").read_bytes()
-            # Most declined items do not mention a band. Avoid decoding their transcripts.
-            if not re.search(rb"too[_ ](?:easy|hard)", raw, re.I):
-                counters["examined_non_band"] += 1
-                continue
-            piece = WORKPIECE.validate_json(raw)
-            if piece.terminal == Terminal.ACCEPTED and piece.decisions[-1].reasons[-1:] == (READMISSION_REASON,):
-                if apply:
-                    await publish_acceptance(folder, piece)
-                counters["recovered_receipt"] += 1
-                continue
-            if piece.terminal != status["terminal"]:
-                raise ValueError("A checkpoint changed during the readmission audit")
-            if not piece.decisions or not band_only(piece.decisions[-1]):
-                counters["examined_non_band"] += 1
-                continue
-            verified = readmit(piece, folder.parent.name)
-            if verified is None:
-                counters["band_reason_without_verified_evidence"] += 1
-                continue
-            if apply:
-                await publish_acceptance(folder, verified)
-            assert verified.submission is not None and verified.difficulty is not None
-            accepted.append(
-                {
-                    "checkpoint": str(folder),
-                    "digest": verified.submission.digest,
-                    "prior_terminal": status["terminal"],
-                    "band": verified.difficulty.band.name,
-                    "counterpart_pass_rate": verified.difficulty.counterpart_pass_rate,
-                }
-            )
+        accepted, counters = await audit_statuses(sorted((runs / "*/*/*/status.json").glob(), key=str), apply=apply)
         after = snapshot(root, phase, {}, runs=runs)
         report[phase] = {"before": before, "after": after, "readmitted": accepted, "audit": dict(counters)}
     if apply:
@@ -173,13 +186,44 @@ async def run(root: StoragePath, *, apply: bool, legacy: bool) -> None:
         )
 
 
+async def archive(root: StoragePath, *, apply: bool) -> None:
+    """Check prior repair cohorts outside the two canonical and fresh launch trees."""
+    phases = {"agentic": [], "chat": []}
+    for path in (root / "**/status.json").glob():
+        relative = str(path).removeprefix(f"{root}/")
+        if relative.split("/", 1)[0] in {"agentic-v1", "chat-v1", "fresh-v11"}:
+            continue
+        family = path.parent.parent.name
+        if family in AGENTIC:
+            phases["agentic"].append(path)
+        elif family in CHAT:
+            phases["chat"].append(path)
+    report = {}
+    for phase, paths in phases.items():
+        accepted, counters = await audit_statuses(sorted(paths, key=str), apply=apply)
+        report[phase] = {"audit": dict(counters), "checkpoints": len(paths), "readmitted": accepted}
+        print(
+            "P1_BAND_ARCHIVE",
+            phase,
+            json.dumps({**report[phase], "readmitted": len(accepted)}, sort_keys=True),
+            flush=True,
+        )
+    if apply:
+        write(root / "fresh-v11/protocol/band-readmission-archive.json", report)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("p1", type=StoragePath)
     parser.add_argument("--apply", action="store_true")
-    parser.add_argument("--legacy", action="store_true")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--legacy", action="store_true")
+    scope.add_argument("--archive", action="store_true")
     args = parser.parse_args()
-    asyncio.run(run(args.p1, apply=args.apply, legacy=args.legacy))
+    if args.archive:
+        asyncio.run(archive(args.p1, apply=args.apply))
+    else:
+        asyncio.run(run(args.p1, apply=args.apply, legacy=args.legacy))
 
 
 if __name__ == "__main__":
