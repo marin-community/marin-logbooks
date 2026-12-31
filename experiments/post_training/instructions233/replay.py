@@ -45,20 +45,24 @@ async def replay(factory: ShellSimMachineFactory, case: live.Assignment, row: di
             "usage": {"completion_tokens": action["tokens"]},
         }
 
-    result = await live.episode(factory, send, row["model"], case, screen.Prompt(row["prompt"]))
+    result = await live.episode(
+        factory, send, row["model"], case, screen.Prompt(row["prompt"]), live.ActionMode(row["action_mode"])
+    )
     if not result["passed"] or result["trace"] != trace or result["stages"] != row["stages"]:
         raise ValueError("Cannot reproduce a claimed success")
     return Attempt(True, tokens, len(trace))
 
 
 async def audit(
-    cases: list[live.Assignment], prompt: screen.Prompt, model: str, endpoint: str, path: Path
+    cases: list[live.Assignment], prompt: screen.Prompt, mode: live.ActionMode, model: str, endpoint: str, path: Path
 ) -> dict[tuple[str, int, bool], Attempt]:
     by_digest = {client._digest(asdict(c)): c for c in cases}
     out = {}
     factory = ShellSimMachineFactory()
     for line in path.read_text().splitlines():
         row = json.loads(line)
+        if row["action_mode"] != mode:
+            raise ValueError("Mismatched workspace protocol")
         if row["prompt"] != prompt or row["model"] != collect.MODELS[model] or row["endpoint"] != endpoint:
             raise ValueError("Mismatched run identity")
         case = by_digest.pop(row["fixture"])
@@ -111,20 +115,22 @@ def comparison(baseline: dict[tuple[str, int, bool], Attempt], candidate: dict[t
 @click.command()
 @click.argument("key", type=click.Path(path_type=Path, exists=True))
 @click.option("--prompt", type=click.Choice([prompt.value for prompt in screen.CUES]), required=True)
+@click.option("--action-mode", type=click.Choice([v.value for v in live.ActionMode]), default="native")
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True)
 @click.option(
     "--candidate",
     type=(click.Choice(collect.CHECKPOINTS), str, click.Path(path_type=Path, exists=True)),
     required=True,
 )
-def main(key: Path, prompt: str, baseline: tuple[str, Path], candidate: tuple[str, str, Path]):
+def main(key: Path, prompt: str, action_mode: str, baseline: tuple[str, Path], candidate: tuple[str, str, Path]):
     cases = transfer.panel(key.read_text().strip())
     if client._digest([asdict(c) for c in cases]) != COMMITMENT:
         raise ValueError("Transfer fixtures changed")
     selected = screen.Prompt(prompt)
-    before = asyncio.run(audit(cases, selected, "snowball", *baseline))
-    after = asyncio.run(audit(cases, selected, *candidate))
-    click.echo(json.dumps(comparison(before, after), indent=2))
+    mode = live.ActionMode(action_mode)
+    before = asyncio.run(audit(cases, selected, mode, "snowball", *baseline))
+    after = asyncio.run(audit(cases, selected, mode, *candidate))
+    click.echo(json.dumps(dict(action_mode=mode, **comparison(before, after)), indent=2))
 
 
 if __name__ == "__main__":

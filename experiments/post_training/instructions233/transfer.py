@@ -138,7 +138,10 @@ def panel(key: str) -> list[live.Assignment]:
 @click.option("--commitment")
 @click.option("--run", type=(click.Choice(list(collect.MODELS)), str, click.Path(path_type=Path)))
 @click.option("--prompt", type=click.Choice([prompt.value for prompt in screen.CUES]))
-def main(key: Path, commitment: str | None, run: tuple[str, str, Path] | None, prompt: str | None) -> None:
+@click.option("--action-mode", type=click.Choice([v.value for v in live.ActionMode]), default="native")
+def main(
+    key: Path, action_mode: str, commitment: str | None, run: tuple[str, str, Path] | None, prompt: str | None
+) -> None:
     """Print the digest or verify it before running the frozen model."""
     cases = panel(key.read_text().strip())
     digest = client._digest([asdict(c) for c in cases])
@@ -147,7 +150,11 @@ def main(key: Path, commitment: str | None, run: tuple[str, str, Path] | None, p
         if commitment != digest or not prompt:
             raise click.UsageError("Specify the published commitment and selected prompt")
         model, endpoint, path = run
-        asyncio.run(live.run_panel(collect.MODELS[model], endpoint, path, cases, screen.Prompt(prompt)))
+        asyncio.run(
+            live.run_panel(
+                collect.MODELS[model], endpoint, path, cases, screen.Prompt(prompt), live.ActionMode(action_mode)
+            )
+        )
 
 
 if __name__ == "__main__":

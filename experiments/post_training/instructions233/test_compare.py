@@ -43,7 +43,7 @@ def test_repetition_keeps_the_direct_control_separate_from_both_histories():
         )
         for selected, plain in [(True, False), (False, False), (True, True)]
     ]
-    repeated = [compare.repeat_policy(case) for case in cases]
+    repeated = [compare.present(case, compare.Presentation.REPEAT) for case in cases]
     rows = {
         case.task.id: dict(
             flags={"unclosed_think": False},
@@ -57,3 +57,13 @@ def test_repetition_keeps_the_direct_control_separate_from_both_histories():
     assert problem.joint and problem.plain.solved
     for original, wrapped in zip(cases, repeated, strict=True):
         assert wrapped.task.messages == (*original.task.messages, original.task.messages[0])
+
+    grouped = [compare.present(case, compare.Presentation.GROUP_REPEAT) for case in cases]
+    assert compare.problems(grouped, rows) == compare.problems(repeated, rows)
+    assert grouped[-1].task.messages == repeated[-1].task.messages
+    for original, wrapped in zip(cases[:2], grouped[:2], strict=True):
+        policy, backlog, restated = wrapped.task.messages
+        assert policy == restated == original.task.messages[0]
+        turns = [m["content"] for m in original.task.messages if m["role"] == "user"]
+        assert backlog["role"] == "user"
+        assert all(turn in backlog["content"] for turn in turns)

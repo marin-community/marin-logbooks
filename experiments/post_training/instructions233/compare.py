@@ -5,13 +5,14 @@
 
 import json
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from pathlib import Path
 from statistics import mean
 
 import click
 import numpy as np
 
-from experiments.post_training.instructions233 import client, collect, confirmation, freeze, reminder, screen
+from experiments.post_training.instructions233 import client, collect, compact, confirmation, freeze, reminder, screen
 
 # Published before evaluating the models, logbook 5558d025533ebe38ea8a6fba0223f725edcca62c.
 COMMITMENTS = {
@@ -115,17 +116,29 @@ def comparison(baseline: dict[tuple, Problem], candidate: dict[tuple, Problem]) 
     )
 
 
-def repeat_policy(case: confirmation.Case) -> confirmation.Case:
-    """Retain the original case and control identities when applying the inference wrapper."""
-    repeated = reminder.remind(case.task, reminder.Strategy.REPEAT)
-    return replace(case, task=replace(case.task, messages=repeated.messages))
+class Presentation(StrEnum):
+    ORIGINAL = "original"
+    REPEAT = "repeat"
+    GROUP = "compact"
+    GROUP_REPEAT = "compact-repeat"
 
 
-def verified_cases(key: Path, prompt: screen.Prompt, repeat: bool = False) -> list[confirmation.Case]:
+def present(case: confirmation.Case, presentation: Presentation) -> confirmation.Case:
+    """Keep the original control identity and target when changing how a conversation is rendered."""
+    if presentation == Presentation.ORIGINAL:
+        return case
+    if presentation == Presentation.REPEAT:
+        task = reminder.remind(case.task, reminder.Strategy.REPEAT)
+    else:
+        task = compact.compact(case.task, compact.Layout(presentation.value))
+    return replace(case, task=replace(case.task, messages=task.messages))
+
+
+def verified_cases(key: Path, prompt: screen.Prompt, presentation: Presentation) -> list[confirmation.Case]:
     cases = freeze.cases(key.read_text().strip(), prompt, 50)
     if freeze.verify(cases)["digest"] != COMMITMENTS[prompt]:
         raise ValueError("Panel differs from published commitment")
-    return [repeat_policy(case) for case in cases] if repeat else cases
+    return [present(case, presentation) for case in cases]
 
 
 def offline(cases: list[confirmation.Case], model: str, endpoint: str, path: Path) -> dict[tuple, Problem]:
@@ -137,7 +150,8 @@ def offline(cases: list[confirmation.Case], model: str, endpoint: str, path: Pat
 @click.command()
 @click.argument("key", type=click.Path(path_type=Path, exists=True))
 @click.option("--prompt", type=click.Choice([prompt.value for prompt in COMMITMENTS]), required=True)
-@click.option("--repeat", is_flag=True, help="Repeat the original trusted policy for both models.")
+@click.option("--presentation", type=click.Choice([v.value for v in Presentation]), required=True)
+@click.option("--baseline-presentation", type=click.Choice([v.value for v in Presentation]))
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True, metavar="ENDPOINT FILE")
 @click.option(
     "--candidate",
@@ -145,10 +159,21 @@ def offline(cases: list[confirmation.Case], model: str, endpoint: str, path: Pat
     required=True,
     metavar="MODEL ENDPOINT FILE",
 )
-def main(key: Path, prompt: str, repeat: bool, baseline: tuple[str, Path], candidate: tuple[str, str, Path]):
-    """Compare one checkpoint to the original release using the same frozen prompt."""
-    cases = verified_cases(key, screen.Prompt(prompt), repeat)
-    click.echo(json.dumps(comparison(offline(cases, "snowball", *baseline), offline(cases, *candidate)), indent=2))
+def main(
+    key: Path,
+    prompt: str,
+    presentation: str,
+    baseline_presentation: str | None,
+    baseline: tuple[str, Path],
+    candidate: tuple[str, str, Path],
+):
+    """Use the same presentation unless a separate release control was specified."""
+    reference = baseline_presentation or presentation
+    before = verified_cases(key, screen.Prompt(prompt), Presentation(reference))
+    after = verified_cases(key, screen.Prompt(prompt), Presentation(presentation))
+    result = comparison(offline(before, "snowball", *baseline), offline(after, *candidate))
+    result.update(baseline_presentation=reference, candidate_presentation=presentation)
+    click.echo(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

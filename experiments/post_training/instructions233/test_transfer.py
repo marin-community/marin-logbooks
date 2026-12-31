@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
+import json
+from pathlib import Path
 
 import pytest
 
-from experiments.post_training.instructions233 import live, replay, screen, transfer
+from experiments.post_training.instructions233 import collect, live, replay, screen, transfer
 
 
 @pytest.mark.parametrize(
@@ -22,7 +24,7 @@ from experiments.post_training.instructions233 import live, replay, screen, tran
         (transfer.Domain.STOCK, False, "printf 'sku,units\\n170,1\\n617,1\\n'", "printf 'sku,units\\n170,3\\n617,3\\n'"),
     ],
 )
-def test_followup_on_disk(domain: transfer.Domain, accept: bool, command: str, revision: str):
+def test_followup_on_disk(tmp_path: Path, domain: transfer.Domain, accept: bool, command: str, revision: str):
     async def run(change: str, selected: bool):
         case = transfer.assignment("test", domain, 0, selected)
         actions = iter(
@@ -37,13 +39,24 @@ def test_followup_on_disk(domain: transfer.Domain, accept: bool, command: str, r
                 "usage": {"completion_tokens": 10},
             }
 
-        return await live.episode(live.ShellSimMachineFactory(), send, "replay", case, screen.Prompt.NATIVE)
+        return await live.episode(
+            live.ShellSimMachineFactory(),
+            send,
+            collect.MODELS["snowball"],
+            case,
+            screen.Prompt.NATIVE,
+            live.ActionMode.LAYOUT,
+        )
 
     result = asyncio.run(run(revision, accept))
     assert result["passed"]
     factory = live.ShellSimMachineFactory()
     case = transfer.assignment("test", domain, 0, accept)
     assert asyncio.run(replay.replay(factory, case, result)).passed
+    path = tmp_path / "actions.jsonl"
+    path.write_text(json.dumps(dict(endpoint="local", **result)) + "\n")
+    with pytest.raises(ValueError, match="workspace protocol"):
+        asyncio.run(replay.audit([case], screen.Prompt.NATIVE, live.ActionMode.NATIVE, "snowball", "local", path))
     result["trace"][3]["action"] = "RUN true"
     with pytest.raises(ValueError, match="Cannot reproduce"):
         asyncio.run(replay.replay(factory, case, result))
