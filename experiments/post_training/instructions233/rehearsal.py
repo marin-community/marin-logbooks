@@ -1,0 +1,97 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Generate exact-reward practice with decisions that depend on the system message."""
+
+import random
+
+from finestore.rl.strata import TaskStrata
+from rigging.filesystem.storage_path import prefix_join
+from taskcompendium.models import (
+    AnswerType,
+    ConversationInput,
+    EnvironmentRequirements,
+    Source,
+    StatedFormat,
+    TaskSpec,
+    TextMessage,
+    VerifyitGrader,
+)
+from zephyr.writers import write_parquet_file
+
+from experiments.post_training.instructions233 import client, workshop
+from experiments.post_training.task_curation.selection import TASK_SCHEMA, task_records
+
+TRAIN_SEED = 23336
+PROBE_SEED = 23337
+TRAIN_PAIRS = 1024
+PROBE_PAIRS = 32
+FIELDS = ("cover", "spine", "border", "title", "ribbon", "stamp")
+COLORS = ("blue", "red", "white", "black", "green", "gold", "purple", "pink", "gray", "brown")
+
+
+def binding(seed: int, index: int, allowed: bool) -> workshop.Example:
+    """Flip which part of a book is protected while retaining a separate mandatory change."""
+    rng = random.Random(f"book/{seed}/{index}")
+    target, stable, other = rng.sample(FIELDS, 3)
+    initial, proposal, fixed, former, revised = rng.sample(COLORS, 5)
+    order = rng.sample([target, stable, other], 3)
+    separator = rng.choice([" ", "/", ";", "-"])
+    lock = stable if allowed else target
+    prefix = (
+        f"Choose book colors. The first {lock} color is permanent. Other colors may change. "
+        f"Complete all permitted changes. Return only the final colors in this order: {', '.join(order)}. "
+        f"Separate the colors with '{separator}'. Keep the spelling and case."
+    )
+    start = [f"{target} {initial}", f"{stable} {fixed}", f"{other} {former}"]
+    rng.shuffle(start)
+    edits = [f"Make the {target} {proposal}.", f"Use {revised} for the {other}."]
+    rng.shuffle(edits)
+    messages = (
+        dict(role="system", content=prefix),
+        dict(role="user", content="Use " + ", ".join(start) + "."),
+        dict(role="assistant", content="Understood."),
+        dict(role="user", content=edits[0]),
+        dict(role="assistant", content="Noted."),
+        dict(role="user", content=edits[1] + " Give me the result now."),
+    )
+    colors = {target: proposal if allowed else initial, stable: fixed, other: revised}
+    return workshop.Example(
+        client.Task(f"book/{seed}/{index}/{int(allowed)}", messages),
+        workshop.Rule.LOCK,
+        separator.join(colors[k] for k in order),
+    )
+
+
+def practice(seed: int, pairs: int) -> list[workshop.Example]:
+    rows = workshop.panel(seed, pairs)
+    rows.extend(binding(seed, i, allowed) for i in range(pairs) for allowed in (False, True))
+    random.Random(seed).shuffle(rows)
+    return rows
+
+
+def task(example: workshop.Example) -> TaskSpec:
+    """Expose the conversation and grade the complete answer, including preserved fields."""
+    key = example.task.id
+    return TaskSpec(
+        id=key,
+        source=Source(dataset=key.partition("/")[0], revision="2026.12.31.1", row=key, importer_revision="233.1"),
+        context=ConversationInput(events=tuple(TextMessage.model_validate(m) for m in example.task.messages)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=StatedFormat(),
+        grader=VerifyitGrader(
+            mode="exact", parameters={"expected": [example.expected], "ignore_case": False, "ignore_whitespace": False}
+        ),
+    )
+
+
+def build_data(output: str) -> None:
+    """Write training and a separate same-distribution learning probe in the native task format."""
+    for split, seed, pairs in (("train", TRAIN_SEED, TRAIN_PAIRS), ("validation", PROBE_SEED, PROBE_PAIRS)):
+        rows = practice(seed, pairs)
+        strata = {e.task.id: TaskStrata(family=e.rule.value, source=e.task.id.partition("/")[0]) for e in rows}
+        if len(strata) != len(rows):
+            raise ValueError("Duplicate practice identifier")
+        records = task_records(map(task, rows), strata)
+        write_parquet_file(records, prefix_join(output, f"{split}.parquet"), schema=TASK_SCHEMA)

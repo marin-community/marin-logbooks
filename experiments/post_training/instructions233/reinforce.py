@@ -1,0 +1,105 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Use the #163 artifact workflow to train v0.25 on authorized revisions."""
+
+from dataclasses import replace
+
+import click
+import yaml
+from marin.execution.build_context import resolve_version
+from marin.execution.lazy import OUT, ArtifactStep, apply
+from marin.rl.cli import rl_build_options
+from marin.rl.skyrl import ArtifactDataSource, ArtifactHfModel, SkyRLSpec, SkyRLTopology
+from skyrlrecipe import ContextBudget, RecipePatch, SkyRLRecipe, sections
+
+from experiments.models import ModelConfig, download_model
+from experiments.post_training.instructions233 import collect, rehearsal
+from experiments.post_training.rl_compose import _training_config, run_step
+from experiments.post_training.rl_presets import NO_DRAFT, Training
+from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
+
+REPLY_LIMIT = 2048
+
+
+@click.command()
+@click.option("--smoke", is_flag=True)
+@rl_build_options
+def main(smoke: bool) -> ArtifactStep:
+    """Train on book and workshop edits, then export only the final policy."""
+    name = "checkpoints/ih233/rehearsal" + ("-smoke" if smoke else "")
+    version = resolve_version(name, None)
+    model_id, revision = collect.MODELS["snowball"].split("@")
+    model = ArtifactHfModel(
+        step=download_model(ModelConfig(model_id, revision)),
+        tokenizer_uri=model_id,
+        tokenizer_revision=revision,
+        relative_path="",
+    )
+    preset = SNOWBALL.by_name["data-medium"]
+    layout = replace(preset.recipe.layout, priority="interactive", cluster="cw-us-east-02a")
+    workload = layout.workload
+    assert isinstance(workload, Training)
+    plan = workload.plan
+    steps = 2 if smoke else preset.updates
+    preset = replace(
+        preset.with_updates(steps),
+        recipe=replace(preset.recipe, layout=layout),
+        model=model,
+        default_draft=None,
+        checkpoints="latest",
+        checkpoint_every=steps,
+        retention=replace(preset.retention, resume_checkpoint_count=1),
+        export="latest",
+    )
+    data = apply("datasets/ih233/rehearsal", rehearsal.build_data, version=version, output=OUT)
+    reference = EVALUATIONS["eval_lite"]
+    sampling = reference.profile.sampling_params.replace(max_generate_length=REPLY_LIMIT)
+    primary = replace(
+        reference,
+        name="practice",
+        file="validation",
+        every=steps,
+        at_start=True,
+        profile=reference.profile.replace(sampling_params=sampling),
+    )
+    size = rehearsal.PROBE_PAIRS * 4
+    config = _training_config(preset, (), model, NO_DRAFT)
+    _, in_flight = workload.batch_parameters(config)
+    config = config.merge(
+        RecipePatch(
+            context_budget=ContextBudget(request_window_tokens=8192, max_new_tokens_per_turn=REPLY_LIMIT, max_turns=1),
+            trainer=sections.Trainer(
+                project_name="marin-snowball-rl",
+                logger=("console", "records"),
+                rollout_buffer=sections.RolloutBuffer(max_in_flight=in_flight),
+                eval_num_prompts=None,
+                dump_eval_results=True,
+                callbacks=workload.callbacks(preset, primary, {}, size, None),
+                algorithm=sections.Algorithm(rloo_n_filter_zero_reward_groups=False),
+            ),
+            generator=sections.Generator(
+                chat_template_kwargs={"enable_thinking": True},
+                eval_n_samples_per_prompt=primary.answers,
+                eval_sampling_params=sampling,
+            ),
+        )
+    ).merge(workload.evaluation_patch(size))
+    spec = SkyRLSpec(
+        name=name,
+        version=version,
+        model=model,
+        config_yaml=yaml.safe_dump(SkyRLRecipe.from_document(config.to_skyrl()).to_skyrl(), sort_keys=False),
+        train_data=workload.training_data(data),
+        validation_data=(ArtifactDataSource(data, relative_path="validation.parquet"),),
+        topology=SkyRLTopology(
+            num_nodes=plan.num_nodes, gpus_per_node=plan.gpus_per_node, gpu_variant=layout.gpu_variant, role_plan=plan
+        ),
+        retention=preset.retention,
+        seed=preset.seed,
+    )
+    return run_step(preset, spec, forward_env=("MARIN_PREFIX",))
+
+
+if __name__ == "__main__":
+    main()
