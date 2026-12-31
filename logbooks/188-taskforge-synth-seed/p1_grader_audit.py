@@ -29,6 +29,7 @@ from p1_reference_verification import (
     COMPARISON_CONTRACT,
     closed_form_spec,
     comparable_answer,
+    reference_format_hint,
     reference_verdict,
     reported_answer,
     solve_messages,
@@ -172,7 +173,7 @@ async def measure_judge(entry, piece, probes, connection, path):
     print("P1_VERIFIER_CONTROL_MEASURED", entry["family"], len(records), flush=True)
 
 
-async def blind_solve(role, policy, task, count, *, hosted=False):
+async def blind_solve(role, policy, task, count, *, hosted=False, format_hint=""):
     endpoint, model, effort = teacher_endpoint(role, hosted=hosted)
     settings = {
         key.removeprefix("provider."): value
@@ -183,6 +184,8 @@ async def blind_solve(role, policy, task, count, *, hosted=False):
         {**settings, "model": model, "max_attempts": 1, "hold_timeout": 0}
     )
     messages = solve_messages(task)
+    if format_hint:
+        messages.append({"role": "user", "content": format_hint})
     async with GlmClient(endpoint, provider, limit_output=False, effort=effort) as client:
         replies = await asyncio.gather(
             *(
@@ -207,19 +210,23 @@ async def measure_reference(entry, piece, check, config, resources, path, connec
     counterpart_values = tuple(
         comparable_answer(check, submitted_reply(task, answer)) if answer else None for answer in answers
     )
+    hint = reference_format_hint(check)
+    used_format_hint = False
     if len(counterpart_values) == evidence.difficulty.measured_trials and all(counterpart_values):
         counterpart_model = ROUTES[counterpart][1]
         counterpart_origin = "validation"
     else:
         counterpart_model, answers = await blind_solve(
-            counterpart, config.policy, task, evidence.difficulty.measured_trials, hosted=hosted
+            counterpart, config.policy, task, evidence.difficulty.measured_trials, hosted=hosted, format_hint=hint
         )
         counterpart_origin = "fresh_replay"
+        used_format_hint = True
         counterpart_values = tuple(comparable_answer(check, submitted_reply(task, answer)) for answer in answers)
     independent_model, (reply,) = await blind_solve(author, config.policy, task, 1, hosted=hosted)
     independent_value = comparable_answer(check, submitted_reply(task, reply))
     if independent_value is None:
-        independent_model, (reply,) = await blind_solve(author, config.policy, task, 1, hosted=hosted)
+        used_format_hint = True
+        independent_model, (reply,) = await blind_solve(author, config.policy, task, 1, hosted=hosted, format_hint=hint)
         independent_value = comparable_answer(check, submitted_reply(task, reply))
     if isinstance(check, JudgeSpec):
         grade = await packet_judge_grade(task, reply, connection)
@@ -241,6 +248,7 @@ async def measure_reference(entry, piece, check, config, resources, path, connec
             "counterpart_model": counterpart_model,
             "counterpart_origin": counterpart_origin,
             "comparison_contract": COMPARISON_CONTRACT,
+            "restated_answer_format": used_format_hint,
             "counterpart_answers": [reported_answer(check, answer) for answer in counterpart_values],
             "independent_model": independent_model,
             "independent_answer": reported_answer(check, independent_value),
@@ -326,7 +334,11 @@ async def audit(args, entries):
         if args.reference:
             piece = current_workpiece(entry)
             probes = closed_form_spec(piece.submission.task)
-            if probes is None or piece.difficulty is None or piece.difficulty.counterpart_pass_rate != 0:
+            if (
+                probes is None
+                or piece.difficulty is None
+                or (not args.force_reference_audit and piece.difficulty.counterpart_pass_rate != 0)
+            ):
                 continue
         elif args.workspace:
             piece, probes = workspace_entry(entry), ()
@@ -422,6 +434,7 @@ def main():
     parser.add_argument(
         "--hosted-teachers", action="store_true", help="Use the approved hosted DeepSeek and Mistral pair"
     )
+    parser.add_argument("--force-reference-audit", action="store_true", help="Audit every supplied closed-form task")
     parser.add_argument("--limit", type=int, help="Judge tasks per author role for a canary")
     parser.add_argument("--seal-index", type=StoragePath, help="Screen existing measurements into an exact index")
     args = parser.parse_args()

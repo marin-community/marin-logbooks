@@ -2,7 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pytest
-from p1_reference_verification import checked_reference_receipt, comparable_answer, reference_verdict
+from p1_reference_verification import (
+    checked_reference_receipt,
+    comparable_answer,
+    reference_format_hint,
+    reference_verdict,
+)
 from verifyit.spec import JudgeField, JudgeSpec, MathSpec, NumericSpec
 
 
@@ -66,6 +71,18 @@ def test_packet_rejects_a_disputed_reference_receipt() -> None:
     with pytest.raises(ValueError, match="disputed"):
         checked_reference_receipt(receipt, "abc", 3)
     receipt["independent_reward"] = 1.0
+    with pytest.raises(ValueError, match="disputed"):
+        checked_reference_receipt(receipt, "abc", 3, require_fieldwise=True)
     assert checked_reference_receipt(receipt, "abc", 3) == {
         key: value for key, value in receipt.items() if key not in {"counterpart_model", "independent_model"}
     }
+
+
+def test_reference_retry_names_json_fields_without_revealing_their_values() -> None:
+    spec = JudgeSpec(
+        rubric="checklist",
+        answer_fields=(JudgeField("pressure", expected="37.025"), JudgeField("why", criterion="Explains the effect.")),
+    )
+    hint = reference_format_hint(spec)
+    assert "pressure, why" in hint
+    assert "37.025" not in hint

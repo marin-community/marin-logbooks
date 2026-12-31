@@ -45,6 +45,12 @@ PYTHON_DOC_BUNDLES = (
     ("Data classes and typing", ("dataclasses", "typing", "types")),
     ("Numerical library reference", ("decimal", "fractions", "statistics", "math")),
     ("File paths and archiving", ("pathlib", "shutil", "zipfile", "tempfile")),
+    ("Command-line interfaces and diagnostics", ("argparse", "logging", "warnings")),
+    ("Calendar, dates and time zones", ("datetime", "calendar", "zoneinfo")),
+    ("Structured file formats", ("csv", "json", "tomllib", "configparser")),
+    ("Language inspection and tokenization", ("inspect", "tokenize", "dis")),
+    ("Database files and binary layouts", ("sqlite3", "struct", "mmap")),
+    ("Testing and measuring runtime behavior", ("unittest", "timeit", "tracemalloc")),
 )
 RETAIL_INDEX = "https://www.cpsc.gov/Business--Manufacturing/Business-Education"
 LEGAL_INDEX = "https://www.supremecourt.gov/opinions/slipopinion/24"
@@ -66,6 +72,9 @@ FINANCE_REPORTS = (
     "cfpb_college-banking-and-credit-card-agreements-report_2024-12.pdf",
     "cfpb_credit-card-penalty-fees_final-rule_2024-01.pdf",
     "cfpb_spring-2026-semi-annual-report.pdf_202610.pdf",
+    "cfpb_making-ends-meet_2024-11.pdf",
+    "cfpb_consumer-complaints-throughout-credit-life-cycle_report_2021-09.pdf",
+    "cfpb_fcra-611e-report_2025-12.pdf",
 )
 HEALTH_GUIDES = (
     "diabetes/overview/healthy-living-with-diabetes",
@@ -90,6 +99,10 @@ RETAIL_GUIDES = (
     "/id/Business--Manufacturing/Business-Education/Business-Guidance/Retailers-Product-Safety-and-Your-Responsibilities",
     "/s3fs-public/ResellersGuide_0.pdf",
     "/s3fs-public/600.pdf",
+    "/s3fs-public/254_ResellersGuide_2-5-25.pdf",
+    "/Business--Manufacturing/Business-Education/Business-Guidance/Carriages-and-Strollers",
+    "/Business--Manufacturing/Business-Education/Toy-Safety",
+    "/Business--Manufacturing/Business-Education/ResaleThrift-Stores-Information-Center/Stop-Online-Sale-of-Recalled-Products",
     "/Business--Manufacturing/Business-Education/FAQ?p=3071&tid%5B3119%5D=3119",
     "/Business--Manufacturing/Business-Education/FAQ?p=3053&tid%5B3055%5D=3055",
     "/Business--Manufacturing/Business-Education/FAQ?p=3043&tid%5B3044%5D=3044",
@@ -97,6 +110,8 @@ RETAIL_GUIDES = (
 MAX_PER_STRATUM = 24
 LONG_DOCUMENT_TOKENS = 32_768
 PRIMARY_COUNT = 50
+FACTS_CONTEXT_CHAR_LIMIT = 60_000
+FACTS_MIN_DOCUMENT_TOKENS = 1000
 DOMAINS = {
     "finance": re.compile(
         r"\b(?:economic report|budget (?:summary|overview)|financial statements|consumer finance)\b", re.I
@@ -203,9 +218,28 @@ def allocate(output: StoragePath, *, facts_breadth: bool = False) -> None:
         for part in sorted((output / "parts/*.json").glob(), key=str)
         for row in json.loads(part.read_bytes())["rows"]
     ]
+    if facts_breadth:
+        tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
+        for row in candidates:
+            cleaned = CONTACT_EMAIL.sub("[contact removed]", row["text"])
+            if len(cleaned) > FACTS_CONTEXT_CHAR_LIMIT:
+                excerpt = cleaned[:FACTS_CONTEXT_CHAR_LIMIT]
+                cleaned = excerpt.rsplit("\n", 1)[0] or excerpt
+            if cleaned != row["text"]:
+                checksum = sha256(cleaned.encode()).hexdigest()
+                row.update(
+                    text=cleaned,
+                    text_sha256=checksum,
+                    seed_id=checksum,
+                    token_count=len(tokenizer.encode(cleaned, add_special_tokens=False)),
+                )
     long = sorted((row for row in candidates if row["token_count"] >= 32_768), key=lambda row: row["seed_id"])
     facts = sorted(candidates, key=lambda row: (row["token_count"] >= 32_768, row["seed_id"]))
-    pools = {"facts-grounding-v2": balanced_facts_documents(facts) if facts_breadth else facts}
+    facts_family = "facts-grounding-v2"
+    if facts_breadth:
+        facts = document_assignments({facts_family: balanced_facts_documents(facts)})[facts_family]
+        facts = balanced_facts_documents(facts)
+    pools = {facts_family: facts}
     if not facts_breadth:
         pools["longbench-v2"] = long
     assigned = document_assignments(pools)
@@ -218,7 +252,7 @@ def allocate(output: StoragePath, *, facts_breadth: bool = False) -> None:
                 "id": row["seed_id"],
                 "family": "long-document",
                 "source": row["document_domain"],
-                "target_tokens": 32_768 if family == "longbench-v2" else 8192,
+                "target_tokens": 32_768 if family == "longbench-v2" else min(8192, row["token_count"]),
                 "token_count": row["token_count"],
                 "text": row["text"],
                 "repair": False,
@@ -251,7 +285,7 @@ def inventory_technical_manuals(output: StoragePath) -> None:
                 sections.append(f"{url}\n\n{response.text}")
             text = f"{notice}\nLicense: {license_url}\n\n" + "\n\n".join(sections)
             token_count = len(tokenizer.encode(text, add_special_tokens=False))
-            if token_count < 8192:
+            if token_count < FACTS_MIN_DOCUMENT_TOKENS:
                 continue
             reference = f"https://docs.python.org/release/3.13.5/library/{modules[0]}.html"
             checksum = sha256(text.encode()).hexdigest()
@@ -335,7 +369,7 @@ def inventory_official_documents(output: StoragePath) -> None:
                     skipped["excluded_or_empty"] += 1
                     continue
                 count = len(tokenizer.encode(text, add_special_tokens=False))
-                if count < 1000 or count > 65_536:
+                if count < FACTS_MIN_DOCUMENT_TOKENS or count > 65_536:
                     skipped["length"] += 1
                     continue
                 checksum = sha256(text.encode()).hexdigest()
@@ -505,6 +539,7 @@ def main() -> None:
     parser.add_argument("--reserved-longbench-manifest", type=StoragePath)
     parser.add_argument("--reserve-screen", nargs=2, type=StoragePath, action="append", metavar=("L1", "L2"))
     parser.add_argument("--facts-breadth", action="store_true")
+    parser.add_argument("--hosted-teachers", action="store_true", help="Use the hosted DeepSeek and Mistral pair for L2")
     parser.add_argument("--modern-canary", action="store_true", help="Use the screened modern rows for a canary")
     args = parser.parse_args()
     if args.stage == "inventory":
@@ -522,7 +557,7 @@ def main() -> None:
         prepare_pairs(args.output / "lexical", args.references, args.output / "comparison")
     elif args.stage == "judge-l2":
         comparison = args.output / "comparison"
-        asyncio.run(compare(comparison, comparison / "pair-receipts"))
+        asyncio.run(compare(comparison, comparison / "pair-receipts", hosted=args.hosted_teachers))
     else:
         if args.legacy is None:
             parser.error("Combining documents requires the pinned legacy manifests")

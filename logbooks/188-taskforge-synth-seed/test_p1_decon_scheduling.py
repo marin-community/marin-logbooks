@@ -3,7 +3,7 @@
 
 import asyncio
 
-from p1_decon import CONCURRENCY, score_l2_pairs
+from p1_decon import CONCURRENCY, comparison_models, score_l2_pairs
 
 
 def test_a_slow_pair_does_not_block_later_comparisons() -> None:
@@ -24,3 +24,10 @@ def test_a_slow_pair_does_not_block_later_comparisons() -> None:
         assert completion_order.index(CONCURRENCY) < completion_order.index(0)
 
     asyncio.run(exercise())
+
+
+def test_hosted_screen_keeps_the_pair_and_uses_distinct_receipt_models() -> None:
+    hosted = comparison_models(hosted=True)
+    served = comparison_models(hosted=False)
+    assert hosted == {"deepseek": "deepseek/deepseek-v4.1-flash-1214", "mistral": "mistralai/mistral-5-flash"}
+    assert all(hosted[role] != served[role] for role in hosted)

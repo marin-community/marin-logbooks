@@ -159,7 +159,23 @@ def checked_reference_receipt(receipt: dict, digest: str, trials: int, *, requir
     }
     if require_fieldwise:
         public["comparison_contract"] = COMPARISON_CONTRACT
+    if "restated_answer_format" in receipt:
+        public["restated_answer_format"] = receipt["restated_answer_format"]
     return public
+
+
+def reference_format_hint(spec: JudgeSpec | MathSpec | McqSpec | NumericSpec) -> str:
+    """Restate the grader's expected answer form for a retry with unreadable evidence."""
+    if isinstance(spec, McqSpec):
+        return "Give the letter of your single chosen option alone on the final line."
+    if isinstance(spec, JudgeSpec) and spec.answer_fields:
+        names = ", ".join(field.name for field in spec.answer_fields)
+        return f"Answer with one JSON object containing exactly these field names: {names}."
+    if isinstance(spec, NumericSpec):
+        return "Give one numeric value on the final line."
+    if isinstance(spec, MathSpec):
+        return r"Give one exact answer in \boxed{} or alone on the final line."
+    return "Give one concise factual answer on the final line."
 
 
 def solve_messages(task: TaskSpec) -> list[dict]:
