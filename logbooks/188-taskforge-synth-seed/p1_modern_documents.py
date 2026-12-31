@@ -51,6 +51,12 @@ PYTHON_DOC_BUNDLES = (
     ("Language inspection and tokenization", ("inspect", "tokenize", "dis")),
     ("Database files and binary layouts", ("sqlite3", "struct", "mmap")),
     ("Testing and measuring runtime behavior", ("unittest", "timeit", "tracemalloc")),
+    ("Ordered collections and lookup", ("bisect", "heapq", "operator")),
+    ("Arrays, enumerations and copying", ("array", "enum", "copy")),
+    ("Text streams and newline handling", ("io", "codecs", "unicodedata")),
+    ("Directories, paths and matching", ("os.path", "glob", "fnmatch")),
+    ("Language syntax and evaluation", ("ast", "symtable", "keyword")),
+    ("Test fixtures and interactive examples", ("unittest.mock", "doctest", "trace")),
 )
 RETAIL_INDEX = "https://www.cpsc.gov/Business--Manufacturing/Business-Education"
 LEGAL_INDEX = "https://www.supremecourt.gov/opinions/slipopinion/24"
@@ -550,6 +556,7 @@ def main() -> None:
     parser.add_argument("--facts-breadth", action="store_true")
     parser.add_argument("--domain", choices=OFFICIAL_DOMAINS, help="Fetch one publisher independently")
     parser.add_argument("--hosted-teachers", action="store_true", help="Use the hosted DeepSeek and Mistral pair for L2")
+    parser.add_argument("--reuse-pair-receipts", type=StoragePath)
     parser.add_argument("--modern-canary", action="store_true", help="Use the screened modern rows for a canary")
     args = parser.parse_args()
     if args.stage == "inventory":
@@ -567,7 +574,9 @@ def main() -> None:
         prepare_pairs(args.output / "lexical", args.references, args.output / "comparison")
     elif args.stage == "judge-l2":
         comparison = args.output / "comparison"
-        asyncio.run(compare(comparison, comparison / "pair-receipts", hosted=args.hosted_teachers))
+        asyncio.run(
+            compare(comparison, comparison / "pair-receipts", args.reuse_pair_receipts, hosted=args.hosted_teachers)
+        )
     else:
         if args.legacy is None:
             parser.error("Combining documents requires the pinned legacy manifests")
