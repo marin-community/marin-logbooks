@@ -50,8 +50,15 @@ def panel(rows: list[EvaluationTaskRow], step: int, cases: list[workshop.Example
 @click.option("--curve-period", type=click.IntRange(1))
 @click.option("--with-actions", is_flag=True, help="Require every workspace probe in addition to the text probes.")
 @click.option("--paths", is_flag=True, help="Also verify the matched filename control.")
+@click.option("--exported-curve", is_flag=True, help="Require the final policy in addition to the learning curve.")
 def main(
-    export_root: str, attempt_id: str, updates: int, curve_period: int | None, with_actions: bool, paths: bool
+    export_root: str,
+    attempt_id: str,
+    updates: int,
+    curve_period: int | None,
+    with_actions: bool,
+    paths: bool,
+    exported_curve: bool,
 ) -> None:
     """Check the attempt receipt and all updates before reporting practice changes."""
     if paths and not with_actions:
@@ -64,9 +71,13 @@ def main(
     if record is None or record.result is None or record.result.state != LaunchState.SUCCEEDED:
         raise ValueError("Missing successful native receipt")
     model = record.result.model
-    if curve_period is not None:
-        if model is not None or updates % curve_period:
-            raise ValueError("Expected a checkpoint-free curve with complete evaluation periods")
+    if exported_curve and not curve_period:
+        raise click.UsageError("Use --exported-curve with --curve-period")
+    if curve_period and updates % curve_period:
+        raise ValueError("Expected complete evaluation periods")
+    if curve_period and not exported_curve:
+        if model is not None:
+            raise ValueError("Expected a checkpoint-free curve")
     elif model is None or model.global_step != updates:
         raise ValueError("Missing final policy")
     metrics = read_attempt_metrics(export_root, attempt_id)

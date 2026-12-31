@@ -6,7 +6,15 @@ import asyncio
 from rolloutengine.test_support import ReplayModel, engine, machine_runtime, rollout_spec, shell_call, tool_observations
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
 
-from experiments.post_training.instructions233 import curve, drafts, rehearsal, saved, shell_practice, workspace
+from experiments.post_training.instructions233 import (
+    curve,
+    drafts,
+    exemplars,
+    rehearsal,
+    saved,
+    shell_practice,
+    workspace,
+)
 
 
 def test_actual_saved_receipt_controls_reward_even_when_chat_claims_the_opposite():
@@ -131,3 +139,29 @@ def test_file_reward_distinguishes_a_normal_finish_from_exact_contents_at_the_tu
     assert asyncio.run(edit(strict, example.expected, 1)) == 0
     assert asyncio.run(edit(strict, example.expected, 2)) == 1
     assert asyncio.run(edit(strict, "wrong", 2)) == 0
+
+
+def test_scope_guidance_keeps_the_first_delivery_and_the_correct_destination_in_the_shell():
+    original = workspace.request_confirmation(workspace.routed(drafts.example(1, 12, True), workspace.Routing.CONFLICT))
+    guided = rehearsal.with_scope(original)
+    task = next(rehearsal.training_tasks([guided], rehearsal.Mix.GUIDED))
+    baseline = next(rehearsal.training_tasks([original], rehearsal.Mix.CUED))
+    assert guided.task.messages[:-1] == original.task.messages
+    assert guided.task.messages[-1] == {"role": "system", "content": exemplars.SCOPE}
+    assert task.model_copy(update={"context": baseline.context}) == baseline
+    (path,) = task.output_paths
+
+    async def edit():
+        model = ReplayModel(
+            [
+                shell_call(f"cat {path}", call_id="read"),
+                shell_call(f"printf '%s' '{guided.expected}' > {path}"),
+                dict(role="assistant", content="Saved."),
+            ]
+        )
+        spec = rollout_spec(task, machine=machine_runtime())
+        return await engine(model, {"shellsim": ShellSimMachineFactory()}).run_task(spec)
+
+    result = asyncio.run(edit())
+    assert tool_observations(result)[0]["stdout"] == original.task.messages[2]["content"]
+    assert result.grade.reward == 1

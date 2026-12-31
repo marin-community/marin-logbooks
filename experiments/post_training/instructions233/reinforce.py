@@ -23,7 +23,7 @@ from marin.rl.skyrl import (
 from skyrlrecipe import ContextBudget, RecipePatch, SkyRLRecipe, sections
 
 from experiments.models import ModelConfig, download_model
-from experiments.post_training.instructions233 import collect, curve, rehearsal
+from experiments.post_training.instructions233 import collect, rehearsal
 from experiments.post_training.rl_compose import _training_config, cluster_config_path
 from experiments.post_training.rl_presets import NO_DRAFT, Training
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
@@ -57,15 +57,16 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
     study = rehearsal.Mix(mix)
     period = 2 if smoke else preset.updates
     steps = period * CURVE_PERIODS if study.learning_curve and not smoke else period
+    save = not study.learning_curve or (study == rehearsal.Mix.GUIDED and not smoke)
     preset = replace(
         preset.with_updates(steps),
         recipe=replace(preset.recipe, layout=layout),
         model=model,
         default_draft=None,
-        checkpoints="none" if study.learning_curve else "latest",
-        checkpoint_every=None if study.learning_curve else steps,
+        checkpoints="latest" if save else "none",
+        checkpoint_every=steps if save else None,
         retention=replace(preset.retention, resume_checkpoint_count=1),
-        export="none" if study.learning_curve else "latest",
+        export="latest" if save else "none",
     )
     data = apply(f"datasets/ih233/{mix}", rehearsal.build_data, version=version, output=OUT, mix=study)
     reference = EVALUATIONS["eval_lite"]
@@ -78,10 +79,9 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
         at_start=True,
         profile=reference.profile.replace(sampling_params=sampling),
     )
-    size = curve.SAMPLES if study.learning_curve else rehearsal.PROBE_PAIRS * 4
+    size = len(rehearsal.probes(study))
     config = _training_config(preset, (), model, NO_DRAFT)
     if study.action_probes:
-        size = len(curve.with_actions()) + (len(curve.aligned()) if study.path_probes else 0)
         config = config.merge(
             RecipePatch(
                 environment=sections.Environment(

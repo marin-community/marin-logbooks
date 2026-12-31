@@ -5,6 +5,7 @@
 
 import random
 from collections.abc import Iterator
+from dataclasses import replace
 from enum import StrEnum
 
 from finestore.rl.strata import TaskStrata
@@ -26,6 +27,7 @@ from experiments.post_training.instructions233 import (
     curve,
     dispatch,
     drafts,
+    exemplars,
     handoff,
     revisions,
     workshop,
@@ -112,10 +114,20 @@ class Mix(StrEnum):
     CONFLICT = "conflict"
     PROMPTED = "prompted"
     FINISHED = "finished"
+    CUED = "cued"
+    GUIDED = "guided"
+
+    @property
+    def scope_probes(self) -> bool:
+        return self in (Mix.CUED, Mix.GUIDED)
+
+    @property
+    def requires_stop(self) -> bool:
+        return self == Mix.FINISHED or self.scope_probes
 
     @property
     def requests_confirmation(self) -> bool:
-        return self in (Mix.PROMPTED, Mix.FINISHED)
+        return self == Mix.PROMPTED or self.requires_stop
 
     @property
     def path_probes(self) -> bool:
@@ -130,10 +142,18 @@ class Mix(StrEnum):
         return self.action_probes or self in (Mix.EXTENDED, Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH)
 
 
+def with_scope(row: workshop.Example) -> workshop.Example:
+    """Append only the fixed scope guidance after the original conversation."""
+    messages = (*row.task.messages, dict(role="system", content=exemplars.SCOPE))
+    return replace(row, task=replace(row.task, messages=messages))
+
+
 def training(mix: Mix) -> list[workshop.Example]:
     """Replace half the matched pairs and leave the probes unchanged."""
     if mix == Mix.REHEARSAL:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
+    if mix == Mix.GUIDED:
+        return [with_scope(row) for row in training(Mix.CUED)]
     if mix.requests_confirmation:
         return [
             workspace.request_confirmation(r) if r.task.id.startswith("shell/") else r for r in training(Mix.CONFLICT)
@@ -163,22 +183,26 @@ def training_tasks(rows: list[workshop.Example], mix: Mix) -> Iterator[TaskSpec]
     """Change the stop requirement only on the file training split of the reward experiment."""
     for row in rows:
         spec = task(row)
-        if mix == Mix.FINISHED and spec.answer_type == AnswerType.FILE:
+        if mix.requires_stop and spec.answer_type == AnswerType.FILE:
             spec = TaskSpec.model_validate(dict(spec.model_dump(), file_stop_reason="stop"))
         yield spec
 
 
-def build_data(output: str, mix: Mix) -> None:
-    """Write training and a common learning probe in the native task format."""
+def probes(mix: Mix) -> list[workshop.Example]:
+    """Use the same guidance in both arms of the scope comparison."""
     if mix.action_probes:
         validation = curve.with_actions()
         if mix.path_probes:
             validation.extend(curve.aligned())
-    elif mix.learning_curve:
-        validation = curve.probes()
-    else:
-        validation = practice(PROBE_SEED, PROBE_PAIRS)
-    for split, rows in (("train", training(mix)), ("validation", validation)):
+        return [with_scope(row) for row in validation] if mix.scope_probes else validation
+    if mix.learning_curve:
+        return curve.probes()
+    return practice(PROBE_SEED, PROBE_PAIRS)
+
+
+def build_data(output: str, mix: Mix) -> None:
+    """Write training and a common learning probe in the native task format."""
+    for split, rows in (("train", training(mix)), ("validation", probes(mix))):
         strata = {
             e.task.id: TaskStrata(
                 family=e.rule.value, source=e.task.id.partition("/")[0], agentic=e.task.id.startswith("shell/")
