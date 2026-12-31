@@ -94,3 +94,28 @@ The first balanced box is also too late to explain the generation gap. On archiv
 To separate the guard from the runner, also test on V2. Use [a worker subclass](worker.py) at the wheel pin above to pass the same constraint the committed token history just before V2 sampling. Retain its original per-request random number generator, compiled forward pass and CUDA graphs. Reading committed history back to the host costs latency. This implementation is a diagnostic, and only covers single-turn frozen headers without speculation.
 
 Launch `nativeguard v1 --submit` for a V2 comparison against control with synchronous scheduling, then `asyncguard v1 --submit` with the archived default scheduling against standard boxperiod. Treat each arm as an independent serving result. Neither changes model weights. Keep the same panel, request hashes and budgets. Require complete counters and zero boundary failures even if seed agreement improves.
+
+## 2026-12-31 — Matched execution record
+
+The extra jobs used interactive priority on both levels, verified in the controller. The peak request across this investigation was three concurrent eight-H100 workers. No new training data or checkpoints were produced.
+
+| Coordinator | Worker | Source |
+|---|---|---|
+| ih172-integrity-pass-v1 | inference-cd140e7ef1ea4bd1a42c063dde110fec | [f8464f8](https://github.com/marin-community/marin-logbooks/commit/f8464f8552d71d7ba205ef5fb3dcd7e1ecde2f76) |
+| ih172-integrity-nativeguard-v1 | inference-901e055dd199438d821125c6f49bad0a | [12a00c1](https://github.com/marin-community/marin-logbooks/commit/12a00c13513790e28f5bdf03566a8c17645caeb0) |
+| ih172-integrity-asyncguard-v1 | inference-b30111c36ee1425296e325e0ed1b33bb | [12a00c1](https://github.com/marin-community/marin-logbooks/commit/12a00c13513790e28f5bdf03566a8c17645caeb0) |
+
+For the final launcher, stage both processor.py and worker.py. Set BOOK to this notebook directory and SNAPSHOT to the verified release launch JSON. The launcher checks each configuration file digest and the bundled source files. Use local [short-lived storage access](../../docs/ops/coreweave-user-migration.md#3-local-coreweave-s3-access-fsutil-and-scripts) for capture. Run the commands from the study root after returning from the campaign workspace.
+
+```bash
+umask 077
+for arm in pass nativeguard asyncguard
+do
+  uv run python "$BOOK/capture.py" "scratch/ih172-integrity-$arm-v1.lock"
+done
+audit=experiments.post_training.capabilities172.integrity
+uv run python -m "$audit" "$RECORDS/practice" "$TOKENIZER/tokenizer.json" \
+  scratch/ih172-integrity-{pass,guard,control,nativeguard,asyncguard}-v1
+```
+
+The three follow-up coordinators were running while their workers awaited Kueue admission in Reno. The pass worker's initial pod was deleted before serving. Iris automatically created attempt 1. No practice claims existed for any of the three jobs at the queue check. A running coordinator alone does not establish GPU allocation.
