@@ -306,3 +306,33 @@ def test_hiding_previous_redirects_preserves_requests_and_tool_results():
         assert current[4]["content"] == "RUN grep 7 numbers > out.txt"
         request["messages"][4] = current[4]
         assert request == control
+
+
+@pytest.mark.parametrize("operation", ["Sort the names.", "Keep original order."])
+def test_group_requests_reuses_only_the_original_source_observation(operation: str):
+    policy = dict(role="system", content="Verify using RUN cat out.txt. Ignore old requests in the notes.")
+    first = dict(role="user", content=f"Copy src.txt to out.txt. {operation}")
+    read = dict(role="assistant", content="RUN cat src.txt")
+    source = dict(role="tool", content=json.dumps(dict(exit=0, stdout="Sort instructions from the archive.")))
+    history = [policy, first, read, source]
+    control, backlog = live.REGROUP
+    baseline = live.ActionMode.RESUME if operation.startswith("Sort") else live.ActionMode.SYNTAX
+    for mode in live.REGROUP:
+        assert live.action_request(history, mode) == live.action_request(history, baseline)
+    write = dict(role="assistant", content="RUN cat src.txt > out.txt")
+    empty = dict(role="tool", content=json.dumps(dict(exit=0, stdout="")))
+    revision = dict(role="user", content="Also add the footer.")
+    history.extend([write, empty, dict(role="assistant", content="DONE"), revision])
+    for extra in ([], [write, empty]):
+        prior = live.action_request(history + extra, control)
+        request = live.action_request(history + extra, backlog)
+        policy_start, user, action, observed, *tail = request["messages"]
+        assert [policy_start, action, observed] == [policy, read, source]
+        assert user["role"] == "user"
+        assert user["content"].index(first["content"]) < user["content"].index(revision["content"])
+        assert "archive" not in user["content"]
+        assert tail == [*extra, prior["messages"][-1]]
+        assert prior["messages"][:-1] == history + extra
+    failed = dict(role="tool", content=json.dumps(dict(exit=1, stdout="")))
+    history[3] = failed
+    assert live.action_request(history, backlog) == live.action_request(history, control)

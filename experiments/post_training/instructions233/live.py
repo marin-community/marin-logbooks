@@ -50,12 +50,15 @@ class ActionMode(StrEnum):
     SYNTAX = "syntax"
     REASONS = "reasons"
     READBACK = "readback"
+    SORT_HINT = "sort-hint"
+    BACKLOG = "backlog"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
 EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
 HISTORY = (ActionMode.SYNTAX, ActionMode.READBACK)
-REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK)
+REGROUP = (ActionMode.SORT_HINT, ActionMode.BACKLOG)
+REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *REGROUP)
 
 
 WRITE_GUIDANCE = (
@@ -154,6 +157,24 @@ def next_action(history: list[dict[str, str]], mode: ActionMode) -> str:
     return WRITE_GUIDANCE
 
 
+def regroup(history: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Rebuild a single revision from both user turns and the initial successful source read."""
+    positions = [i for i, message in enumerate(history) if message["role"] == "user"]
+    if len(positions) != 2 or positions[0] != 1 or positions[-1] < 5:
+        return history
+    policy, first, command, observation = history[:4]
+    if (
+        command["role"] != "assistant"
+        or re.fullmatch(r"RUN cat [a-zA-Z0-9_.-]+", command["content"].strip()) is None
+        or observation["role"] != "tool"
+        or json.loads(observation["content"])["exit"] != 0
+    ):
+        return history
+    turn = positions[-1]
+    request = f"Original request\n{first['content']}\n\nCurrent revision\n{history[turn]['content']}"
+    return [policy, dict(role="user", content=request), command, observation, *history[turn + 1 :]]
+
+
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     preserve = mode in (ActionMode.PRESERVE, ActionMode.REFRESH)
@@ -167,6 +188,15 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
     messages = list(history)
+    if requested in REGROUP:
+        if requested == ActionMode.BACKLOG:
+            messages = regroup(messages)
+        sorting = any(
+            m["role"] == "user"
+            and re.search(r"\b(sort|sorted|sorting|alphabetical|alphabetically)\b", m["content"], re.I)
+            for m in history
+        )
+        requested = ActionMode.RESUME if sorting else ActionMode.SYNTAX
     if requested == ActionMode.READBACK:
         # Keep the observations and all current-stage commands verbatim.
         turn = max(i for i, message in enumerate(history) if message["role"] == "user")
