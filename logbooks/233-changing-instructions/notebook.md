@@ -880,3 +880,25 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --description 'Test whether exact rewards improve application of authorized edits' \
     --secret-ref secret/tasks/teams/research/wandb --run
 ```
+
+### 2026-12-31 07:25 UTC — All five workers passed the communication check
+
+The first coordinator failed during credential initialization before it submitted
+any GPU workers. The selected logger writes local records and console output.
+[Declare those requirements directly](https://github.com/marin-community/marin-logbooks/commit/caa77e9f3e3b1cc037f4140d73b909d08f61ca44)
+through the SkyRL artifact API. Repeat the plan and submission with version
+`2026.12.31.2`, omitting the credential reference. Keep the training and evaluation
+settings unchanged. The 32 focused tests, type checks and lint passed.
+
+Iris accepted `/dlwh/checkpoints-ih233-rehearsal-smoke-2026.12.31.2-coordinator-b16fce0c`
+at 07:19 UTC. Its training child `checkpoints-ih233-rehearsal-smoke-2026.12.31.2-a9b8a98c17cb`
+started in US East. Both controller records returned `PRIORITY_BAND_INTERACTIVE`.
+Each of the five workers had eight H100s and passed the NCCL transport probe.
+Optimizer steps and a usable export remain to be verified.
+
+The [confirmation commands](https://github.com/marin-community/marin-logbooks/commit/3144e2c18d1fa8863734e80a93e46c2e476274da)
+now take an explicit `--presentation`. Compare identical `compact-repeat` conditions
+and check cost against `--baseline-presentation repeat` and `original`. Verify the
+original case commitment before transforming any conversation. The agent collector
+and replay accept `--action-mode layout` and reject mismatched protocols. Tests used
+public calibration cases only. All confirmation runs remain pending.
