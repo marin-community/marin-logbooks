@@ -2920,3 +2920,30 @@ direct calibration requests and got none of the 24 historical
 proposals right in text. Across the final 448 answers Finished generated
 267,519 tokens against 399,893 for Prompted. Both new scope runs
 start from v0.25 and retain the normal-stop training requirement.
+
+### 2026-12-31 18:48 UTC — Separate recognition of an exception from carrying out the request
+
+[Ask the same model to choose a category](https://github.com/marin-community/marin-logbooks/commit/a5aa8a121ba44014275bd20ef4afcb77bc0feb27)
+before producing the requested output. Free-form summaries usually
+exhausted their 512-token allowance. Here a direct constrained call
+gets eight tokens to choose permitted, blocked, withdrawn, quoted
+or unclear from the visible conversation alone. Insert a fixed sentence
+corresponding to that choice as a fallible assistant assessment. Keep
+the original messages and trusted rules in the field-example treatment.
+Malformed or incomplete assessments fall back to that original treatment.
+
+Use the release and Revision with the same 240 work order, 64 exact
+edit and 48 text follow-up pairs. Compare against the field example alone
+and a constant assistant note saying to check each change. The latter
+uses the same layout and final cue as the model-selected note. Report
+the two-family mean with the 48 follow-ups separate. Count both calls
+including any failed classifications. The maximum combined completion
+is 4,096 tokens, with 4,088 for both final replies that receive a note.
+Measure total tokens as well as generation. Inspect predicted categories
+on both branches without using the reference decision to choose a prompt.
+Use the same four-H100 serving configuration. All 62 focused tests pass.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.register \
+  "$MODEL" "$ENDPOINT" "$OUTPUT_PREFIX" --mode collect --study choice
+```
