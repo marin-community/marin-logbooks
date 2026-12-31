@@ -116,10 +116,12 @@ class Mix(StrEnum):
     FINISHED = "finished"
     CUED = "cued"
     GUIDED = "guided"
+    FORMULA = "formula"
+    VARIED = "varied"
 
     @property
     def scope_probes(self) -> bool:
-        return self in (Mix.CUED, Mix.GUIDED)
+        return self in (Mix.CUED, Mix.GUIDED, Mix.FORMULA, Mix.VARIED)
 
     @property
     def requires_stop(self) -> bool:
@@ -148,29 +150,41 @@ def with_scope(row: workshop.Example) -> workshop.Example:
     return replace(row, task=replace(row.task, messages=messages))
 
 
+def draft_training(wording: revisions.Wording) -> list[workshop.Example]:
+    """Vary attribution in the text and file drafts while keeping the task order fixed."""
+    pairs = TRAIN_PAIRS // 4
+    rows = practice(TRAIN_SEED, pairs)
+    rows.extend(revisions.example(TRAIN_SEED, i, side, wording) for i in range(2 * pairs) for side in (False, True))
+    rows.extend(drafts.example(TRAIN_SEED, i, side, wording) for i in range(TRAIN_PAIRS) for side in (False, True))
+    random.Random(TRAIN_SEED).shuffle(rows)
+    return rows
+
+
 def training(mix: Mix) -> list[workshop.Example]:
     """Replace half the matched pairs and leave the probes unchanged."""
     if mix == Mix.REHEARSAL:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
+    if mix == Mix.DRAFTS:
+        return draft_training(revisions.Wording.ORIGINAL)
     if mix == Mix.GUIDED:
         return [with_scope(row) for row in training(Mix.CUED)]
-    if mix.requests_confirmation:
-        return [
-            workspace.request_confirmation(r) if r.task.id.startswith("shell/") else r for r in training(Mix.CONFLICT)
-        ]
     if mix.action_probes:
-        rows = training(Mix.DRAFTS)
+        wording = revisions.Wording(mix.value) if mix in (Mix.FORMULA, Mix.VARIED) else revisions.Wording.ORIGINAL
+        rows = draft_training(wording)
         if mix.path_probes:
-            condition = workspace.Routing(mix.value)
-            return [workspace.routed(r, condition) if r.task.id.startswith(("museum/", "league/")) else r for r in rows]
+            condition = workspace.Routing.CONSISTENT if mix == Mix.CONSISTENT else workspace.Routing.CONFLICT
+            routed = [
+                workspace.routed(r, condition) if r.task.id.startswith(("museum/", "league/")) else r for r in rows
+            ]
+            if mix.requests_confirmation:
+                return [workspace.request_confirmation(r) if r.task.id.startswith("shell/") else r for r in routed]
+            return routed
         if mix == Mix.DOCUMENT:
             return rows
         return [workspace.exercise(r) if r.task.id.startswith(("museum/", "league/")) else r for r in rows]
-    pairs = TRAIN_PAIRS // 4 if mix in (Mix.DRAFTS, Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH) else TRAIN_PAIRS // 2
+    pairs = TRAIN_PAIRS // 4 if mix in (Mix.HANDOFF, Mix.CONCISE, Mix.DISPATCH) else TRAIN_PAIRS // 2
     rows = practice(TRAIN_SEED, pairs)
     rows.extend(revisions.example(TRAIN_SEED, i, side) for i in range(2 * pairs) for side in (False, True))
-    if mix == Mix.DRAFTS:
-        rows.extend(drafts.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
     if mix in (Mix.HANDOFF, Mix.CONCISE):
         rows.extend(handoff.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
     if mix == Mix.DISPATCH:

@@ -20,6 +20,7 @@ def changes(
     stable: str,
     value: int,
     compatible: list[str],
+    wording: revisions.Wording,
 ) -> tuple[str, list[str]]:
     proposal = f"Change {subject} to {value}."
     if rule == workshop.Rule.LIMIT:
@@ -36,13 +37,15 @@ def changes(
         )
         proposal += f" Voucher V{valid if allowed else decoy}."
     else:
-        return revisions.dialogue(rng, rule, allowed, subject, stable, proposal, compatible)
+        return revisions.dialogue(rng, rule, allowed, subject, stable, proposal, compatible, wording)
     updates = [*compatible, proposal]
     rng.shuffle(updates)
     return policy, updates
 
 
-def example(seed: int, index: int, allowed: bool) -> workshop.Example:
+def example(
+    seed: int, index: int, allowed: bool, wording: revisions.Wording = revisions.Wording.ORIGINAL
+) -> workshop.Example:
     """Keep the first delivery fixed within each pair and vary authorization of one change."""
     rng = random.Random(f"drafts/{seed}/{index}")
     rule = list(workshop.Rule)[index // 2 % len(workshop.Rule)]
@@ -72,6 +75,7 @@ def example(seed: int, index: int, allowed: bool) -> workshop.Example:
             "the curator",
             proposed,
             [f"Move the collection to {new}.", f"Actually each weighs {replacement} grams."],
+            wording,
         )
 
         def receipt(count: int, collection: str, weight: int) -> str:
@@ -101,6 +105,7 @@ def example(seed: int, index: int, allowed: bool) -> workshop.Example:
             f"the score for {fixed}",
             proposed,
             [f"Substitute {entrant} for {dropped} in the table.", f"Award {other} {replacement} points in total."],
+            wording,
         )
 
         def standings(excluded: str) -> str:
