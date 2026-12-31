@@ -124,3 +124,22 @@ def test_guidance_uses_visible_command_progress_and_resets_after_revision():
     assert "DONE" in guidance()
     history.append(dict(role="user", content="Reverse the lines."))
     assert guidance() == first
+
+
+def test_policy_moves_after_completion_only_when_the_agent_reported_it():
+    history = [
+        dict(role="system", content="Verify with RUN cat report.csv after writing."),
+        dict(role="user", content="Create the report."),
+    ]
+    read = [
+        dict(role="assistant", content="RUN cat input.csv"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout="DONE", stderr=""))),
+    ]
+    history.extend(read)
+    assert live.action_request(history, live.ActionMode.ON_UPDATE) == live.action_request(
+        history, live.ActionMode.FILTERS
+    )
+    history.extend([dict(role="assistant", content="DONE\n"), dict(role="user", content="Update it."), *read])
+    assert live.action_request(history, live.ActionMode.ON_UPDATE) == live.action_request(
+        history, live.ActionMode.POLICY_LAST
+    )

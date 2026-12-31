@@ -37,6 +37,7 @@ class ActionMode(StrEnum):
     LAYOUT = "layout"
     FILTERS = "filters"
     POLICY_LAST = "policy-last"
+    ON_UPDATE = "on-update"
     PLAN_WRITE = "plan-write"
 
 
@@ -89,6 +90,9 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     messages = list(history)
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
+    if mode == ActionMode.ON_UPDATE:
+        completed = any(m["role"] == "assistant" and m["content"].strip() == "DONE" for m in history)
+        mode = ActionMode.POLICY_LAST if completed else ActionMode.FILTERS
     if mode in (ActionMode.GUIDED, ActionMode.LAYOUT, ActionMode.PLAN_WRITE, ActionMode.FILTERS, ActionMode.POLICY_LAST):
         guidance = next_action(history)
         policy = history[0]["content"]
