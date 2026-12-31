@@ -7,15 +7,24 @@ from dataclasses import replace
 
 import click
 import yaml
+from iris.rpc import job_pb2
 from marin.execution.build_context import resolve_version
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from marin.rl.cli import rl_build_options
-from marin.rl.skyrl import ArtifactDataSource, ArtifactHfModel, SkyRLSpec, SkyRLTopology
+from marin.rl.skyrl import (
+    IRIS_HUB_CLUSTER_CONFIG,
+    ArtifactDataSource,
+    ArtifactHfModel,
+    IrisSkyRLExecution,
+    SkyRLSpec,
+    SkyRLTopology,
+    skyrl_step,
+)
 from skyrlrecipe import ContextBudget, RecipePatch, SkyRLRecipe, sections
 
 from experiments.models import ModelConfig, download_model
 from experiments.post_training.instructions233 import collect, rehearsal
-from experiments.post_training.rl_compose import _training_config, run_step
+from experiments.post_training.rl_compose import _training_config, cluster_config_path
 from experiments.post_training.rl_presets import NO_DRAFT, Training
 from experiments.post_training.snowball_rl import EVALUATIONS, SNOWBALL
 
@@ -98,7 +107,25 @@ def main(smoke: bool) -> ArtifactStep:
         retention=preset.retention,
         seed=preset.seed,
     )
-    return run_step(preset, spec, forward_env=("MARIN_PREFIX",))
+    # The generic preset runner requires W&B. These records-only runs use public weights.
+    execution = IrisSkyRLExecution(
+        cluster=layout.cluster,
+        cluster_config=cluster_config_path(layout.cluster),
+        cpu=layout.host_cpu,
+        memory=layout.host_memory,
+        disk=layout.host_disk,
+        priority=layout.priority,
+        max_retries=0,
+        target_cluster=layout.cluster,
+        parent_cluster_config=IRIS_HUB_CLUSTER_CONFIG,
+        coordinator_timeout_hours=layout.coordinator_timeout_hours,
+        job_timeout_seconds=layout.job_timeout_seconds,
+        wandb_entity=preset.wandb_entity,
+        required_env_vars=("MARIN_PREFIX",),
+        container_profile=job_pb2.CONTAINER_PROFILE_PRIVILEGED,
+        role_topology=layout.role_topology,
+    )
+    return skyrl_step(spec, execution, export_hf=preset.export == "latest")
 
 
 if __name__ == "__main__":
