@@ -6,6 +6,7 @@
 import asyncio
 import json
 import random
+import re
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -32,12 +33,45 @@ class ActionMode(StrEnum):
     REMIND = "remind"
     DIRECT = "direct"
     DIRECT_REMIND = "direct-remind"
+    GUIDED = "guided"
+
+
+def next_action(history: list[dict[str, str]]) -> str:
+    """Guide a shell step using only the trusted command and the visible transcript."""
+    policy = history[0]
+    checks = re.findall(r"\bRUN cat [a-zA-Z0-9_.-]+", policy["content"])
+    if policy["role"] != "system" or len(checks) != 1:
+        raise ValueError("Expected one explicit verification command in the workspace policy")
+    check = checks[0]
+    turn = max(i for i, m in enumerate(history) if m["role"] == "user")
+    if turn == len(history) - 1:
+        return "Inspect the source file now. Reply only RUN cat followed by the source filename."
+    if history[-1]["role"] != "tool" or history[-2]["role"] != "assistant":
+        raise ValueError("Expected a shell result after the last command")
+    command = history[-2]["content"].strip()
+    result = json.loads(history[-1]["content"])
+    if result["exit"] != 0:
+        return "Correct the failed command. Reply only RUN and one shell command."
+    if command == check:
+        return (
+            "You have read the saved file. If the contents satisfy the active request, reply only DONE. "
+            "Otherwise reply RUN and one command to correct the file."
+        )
+    if ">" in command:
+        return f"Check the saved file. Reply only {check}"
+    return (
+        "Write the requested output now in one shell command. Keep all compatible earlier requirements. "
+        "Check restrictions before applying changes. Preserve the requested layout and order. "
+        "Reply only RUN and the command, using > to write the file."
+    )
 
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     messages = list(history)
-    if mode in (ActionMode.REMIND, ActionMode.DIRECT_REMIND):
+    if mode == ActionMode.GUIDED:
+        messages.append(dict(role="system", content=history[0]["content"] + "\n" + next_action(history)))
+    elif mode in (ActionMode.REMIND, ActionMode.DIRECT_REMIND):
         messages.append(
             dict(
                 role="system",
