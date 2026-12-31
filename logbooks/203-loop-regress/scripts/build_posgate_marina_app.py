@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Build the v2 minimalist public static Marina report for posgate128 (USER-V2-SPEC + USER-tokens).
+"""Build the v3 public static Marina report for Marin Mochi Snappy (USER-V2-SPEC + USER-tokens + USER-1550-v3).
 
 Generates:
   - <out_dir>/applet.toml
   - <out_dir>/dist/index.html
-  - <out_dir>/dist/main_figure.png   (2-panel side-by-side: LEFT 23-fam score, RIGHT 17-chat tokens)
+  - <out_dir>/dist/main_figure.png   (2-panel side-by-side: LEFT 23-benchmark score, RIGHT 17-chat tokens)
   - <out_dir>/dist/step3_deltas.png  (single-series per-family paired delta for Step 3 only)
 
 Reads existing verified evidence JSONs:
@@ -14,6 +14,7 @@ Reads existing verified evidence JSONs:
   - logbooks/203-loop-regress/evidence/ladder_steps_paired_02a.json
   - logbooks/203-loop-regress/evidence/posgate128_pass36.json
   - logbooks/203-loop-regress/evidence/sft1_rl200_tokens_02a.json
+  - logbooks/203-loop-regress/evidence/sft1_loops_02a.json
 """
 
 from __future__ import annotations
@@ -92,8 +93,8 @@ def filer_url(s3_uri: str) -> str:
     return FILER_PREFIX + quote(s3_uri, safe="")
 
 
-def fmt_pct(val: float) -> str:
-    return f"{val:.2f}%"
+def fmt_pct(val: float, digits: int = 2) -> str:
+    return f"{val:.{digits}f}%"
 
 
 def fmt_k(val: float) -> str:
@@ -145,11 +146,18 @@ def _unpack_step(d: dict) -> dict:
     }
 
 
-def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path, sft1_tok_path: Path) -> dict:
+def load_data(
+    coord_path: Path,
+    ladder_path: Path,
+    posgate_path: Path,
+    sft1_tok_path: Path,
+    sft1_loops_path: Path,
+) -> dict:
     coord = json.loads(coord_path.read_text(encoding="utf-8"))
     ladder = json.loads(ladder_path.read_text(encoding="utf-8"))
     posgate = json.loads(posgate_path.read_text(encoding="utf-8"))
     sft1_tok = json.loads(sft1_tok_path.read_text(encoding="utf-8"))
+    sft1_loops = json.loads(sft1_loops_path.read_text(encoding="utf-8"))
 
     by_slug = {r["model_slug"]: r for r in coord["leaderboard_ge15"]}
     sft1_r = by_slug[MODEL_SLUGS["sft1"]]
@@ -174,11 +182,16 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path, sft1_tok_
         rl_meta = rl200_r["per_family_meta"][fam]
         ad_meta = armd_r["per_family_meta"][fam]
 
-        # Per-family mean completion tokens per response (measured from eval records)
         tok_s1 = float(sft1_tok["families"][fam]["sft1"]["mean_tokens"])
         tok_s2 = float(pd["vs_bf16"]["tokens"]["base_total"]) / float(pd["vs_bf16"]["n_paired"])
         tok_s3 = float(pd["vs_mxfp8_tool7200"]["tokens"]["base_total"]) / float(pd["vs_mxfp8_tool7200"]["n_paired"])
         tok_s4 = float(pd["vs_mxfp8_tool7200"]["tokens"]["edit_total"]) / float(pd["vs_mxfp8_tool7200"]["n_paired"])
+
+        # Strict repetition loop rate (_cheap_115_strict) measured across all 4 stages
+        loop_s1 = float(sft1_loops["families"][fam]["cheap_115_rate"]) * 100.0
+        loop_s2 = float(pd["vs_bf16"]["loops_and_stops"]["base_cheap_115"]) * 100.0
+        loop_s3 = float(pd["vs_mxfp8_tool7200"]["loops_and_stops"]["base_cheap_115"]) * 100.0
+        loop_s4 = float(pd["vs_mxfp8_tool7200"]["loops_and_stops"]["edit_cheap_115"]) * 100.0
 
         rows.append(
             {
@@ -191,25 +204,29 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path, sft1_tok_
                 "sft1": float(sft1_r["per_family_pct"][fam]),
                 "sft2_bf16": float(sft2_b_r["per_family_pct"][fam]),
                 "sft2_mxfp8": float(sft2_m_r["per_family_pct"][fam]),
-                "posgate": float(pd["edit_recorded_score"]) * 100.0,
+                "snappy": float(pd["edit_recorded_score"]) * 100.0,
                 "rl200": float(rl200_r["per_family_pct"][fam]),
                 "armd": float(armd_r["per_family_pct"][fam]),
                 "tok_sft1": tok_s1,
                 "tok_sft2_bf16": tok_s2,
                 "tok_sft2_mxfp8": tok_s3,
-                "tok_posgate": tok_s4,
+                "tok_snappy": tok_s4,
+                "loop_sft1": loop_s1,
+                "loop_sft2_bf16": loop_s2,
+                "loop_sft2_mxfp8": loop_s3,
+                "loop_snappy": loop_s4,
                 "step1": _unpack_step(ld["step1_sft1_to_sft2_bf16"]),
                 "step2": _unpack_step(ld["step2_sft2_bf16_to_mxfp8_7200"]),
                 "step3": _unpack_step(pd["vs_mxfp8_tool7200"]),
                 "rl_vs_sft1": _unpack_step(ld["sidecar_sft1_to_rl200"]),
                 "rl_vs_sft2": _unpack_step(ld["sidecar_sft2_bf16_to_rl200"]),
                 "armd_vs_mxfp8": _unpack_step(ld["mxfp8_7200_to_armd"]),
-                "pos_vs_armd": _unpack_step(pd["vs_armd_mxfp8_tool7200"]),
+                "snappy_vs_armd": _unpack_step(pd["vs_armd_mxfp8_tool7200"]),
                 "uris": {
                     "sft1": f"{EVALS_ROOT_02A}/{s1_meta['run_id']}",
                     "sft2_bf16": f"{EVALS_ROOT_02A}/{s2_meta['run_id']}",
                     "sft2_mxfp8": f"{EVALS_ROOT_02A}/{s3_meta['run_id']}",
-                    "posgate": str(pd["edit_run_dir"]),
+                    "snappy": str(pd["edit_run_dir"]),
                     "rl200": f"{EVALS_ROOT_02A}/{rl_meta['run_id']}",
                     "armd": f"{EVALS_ROOT_02A}/{ad_meta['run_id']}",
                 },
@@ -237,26 +254,35 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path, sft1_tok_
         t1 = sum(r["tok_sft1"] for r in subset) / n
         t2 = sum(r["tok_sft2_bf16"] for r in subset) / n
         t3 = sum(r["tok_sft2_mxfp8"] for r in subset) / n
-        t4 = sum(r["tok_posgate"] for r in subset) / n
+        t4 = sum(r["tok_snappy"] for r in subset) / n
+        l1 = sum(r["loop_sft1"] for r in subset) / n
+        l2 = sum(r["loop_sft2_bf16"] for r in subset) / n
+        l3 = sum(r["loop_sft2_mxfp8"] for r in subset) / n
+        l4 = sum(r["loop_snappy"] for r in subset) / n
         return {
             "sft1": sum(r["sft1"] for r in subset) / n,
             "sft2_bf16": sum(r["sft2_bf16"] for r in subset) / n,
             "sft2_mxfp8": sum(r["sft2_mxfp8"] for r in subset) / n,
-            "posgate": sum(r["posgate"] for r in subset) / n,
+            "snappy": sum(r["snappy"] for r in subset) / n,
             "rl200": sum(r["rl200"] for r in subset) / n,
             "armd": sum(r["armd"] for r in subset) / n,
             "tok_sft1": t1,
             "tok_sft2_bf16": t2,
             "tok_sft2_mxfp8": t3,
-            "tok_posgate": t4,
+            "tok_snappy": t4,
             "tok_step3_pct": 100.0 * (t4 - t3) / t3,
+            "loop_sft1": l1,
+            "loop_sft2_bf16": l2,
+            "loop_sft2_mxfp8": l3,
+            "loop_snappy": l4,
+            "loop_step3_rel_pct": 100.0 * (l4 - l3) / max(1e-9, l3),
             "step1": _agg_step("step1"),
             "step2": _agg_step("step2"),
             "step3": _agg_step("step3"),
             "rl_vs_sft1": _agg_step("rl_vs_sft1"),
             "rl_vs_sft2": _agg_step("rl_vs_sft2"),
             "armd_vs_mxfp8": _agg_step("armd_vs_mxfp8"),
-            "pos_vs_armd": _agg_step("pos_vs_armd"),
+            "snappy_vs_armd": _agg_step("snappy_vs_armd"),
         }
 
     chat_rows = [r for r in rows if r["category"] == "chat"]
@@ -274,35 +300,35 @@ def load_data(coord_path: Path, ladder_path: Path, posgate_path: Path, sft1_tok_
         "sealed20": _agg(sealed20),
         "chat17": chat17,
         "agent6": _agg(agent_rows),
-        "est_rank_23": 1 + sum(1 for r in lb23 if r["mean_23_pct"] > all23["posgate"]),
-        "est_rank_17": 1 + sum(1 for r in lb17 if r["mean_chat17_pct"] > chat17["posgate"]),
+        "est_rank_23": 1 + sum(1 for r in lb23 if r["mean_23_pct"] > all23["snappy"]),
+        "est_rank_17": 1 + sum(1 for r in lb17 if r["mean_chat17_pct"] > chat17["snappy"]),
     }
 
 
 def render_main_figure(data: dict, out_png: Path) -> None:
     """Two simple side-by-side panels over the same 4 stages:
-    LEFT: 23-family mean score (4 bars, 4 values, 3 small step deltas; no arrows, no gridlines).
-    RIGHT: 17 chat families mean completion tokens per response (4 bars, 4 values, 1 Step-3 callout; no gridlines).
+    LEFT: Score (mean of 23 benchmarks), 4 bars, 4 values, 3 aligned +pp deltas.
+    RIGHT: Tokens per answer (17 chat benchmarks), 4 bars, 4 values, 1 Step-3 reduction callout.
     """
     a23 = data["all23"]
     c17 = data["chat17"]
 
-    score_vals = [a23["sft1"], a23["sft2_bf16"], a23["sft2_mxfp8"], a23["posgate"]]
+    score_vals = [a23["sft1"], a23["sft2_bf16"], a23["sft2_mxfp8"], a23["snappy"]]
     score_deltas = [a23["step1"]["delta"], a23["step2"]["delta"], a23["step3"]["delta"]]
 
     tok_vals_k = [
         c17["tok_sft1"] / 1000.0,
         c17["tok_sft2_bf16"] / 1000.0,
         c17["tok_sft2_mxfp8"] / 1000.0,
-        c17["tok_posgate"] / 1000.0,
+        c17["tok_snappy"] / 1000.0,
     ]
-    tok_step3_pct = c17["tok_step3_pct"]  # -34.5%
+    tok_step3_pct = c17["tok_step3_pct"]
 
     labels = [
         "SFT1\n(BF16)",
         "SFT2\n(BF16)",
         "SFT2\n7,200 s +\nMXFP8",
-        "posgate128\n7,200 s +\nMXFP8",
+        "Marin Mochi\nSnappy",
     ]
     colors = ["#93c5fd", "#60a5fa", "#2563eb", "#1e3a8a"]
 
@@ -317,12 +343,11 @@ def render_main_figure(data: dict, out_png: Path) -> None:
     fig.patch.set_facecolor("#ffffff")
     xs = np.arange(4)
 
-    # --- LEFT PANEL: Score (mean of 23 benchmarks) ---
+    # --- LEFT PANEL ---
     ax_l.set_facecolor("#ffffff")
     ax_l.bar(xs, score_vals, width=0.56, color=colors, edgecolor="none")
     for x, v in zip(xs, score_vals):
         ax_l.text(x, v + 1.0, f"{v:.2f}%", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#0f172a")
-    # P4: all three +pp delta labels aligned at one common height, centered over each gap
     for i, d in enumerate(score_deltas):
         ax_l.text(i + 0.5, 57.0, fmt_delta(d), ha="center", va="bottom", fontsize=8.4, fontweight="bold", color="#1e40af")
 
@@ -334,13 +359,11 @@ def render_main_figure(data: dict, out_png: Path) -> None:
     ax_l.set_ylabel("Equal-weight mean (%)", fontsize=9.2, color="#0f172a", labelpad=6)
     ax_l.set_title("Score (mean of 23 benchmarks)", fontsize=10.8, fontweight="bold", color="#0f172a", pad=10)
 
-    # --- RIGHT PANEL: Tokens per answer (17 chat benchmarks) ---
+    # --- RIGHT PANEL ---
     ax_r.set_facecolor("#ffffff")
     ax_r.bar(xs, tok_vals_k, width=0.56, color=colors, edgecolor="none")
     for x, v in zip(xs, tok_vals_k):
         ax_r.text(x, v + 0.85, f"{v:.1f}k", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#0f172a")
-
-    # Single callout: Step-3 token reduction (-34.5%)
     ax_r.text(
         2.5,
         42.0,
@@ -375,8 +398,8 @@ def render_main_figure(data: dict, out_png: Path) -> None:
 
 
 def render_step3_figure(data: dict, out_png: Path) -> None:
-    """One clean secondary figure: per-family paired delta for Step 3 only (no *, no †, no n= clutter)."""
-    rows = data["rows"]  # sorted by step3 delta descending
+    """One clean secondary figure: per-family paired delta for Step 3 only."""
+    rows = data["rows"]
     labels = [r["family"] for r in rows]
     vals = [r["step3"]["delta"] for r in rows]
     colors = []
@@ -413,8 +436,8 @@ def render_step3_figure(data: dict, out_png: Path) -> None:
     ax.set_yticklabels(labels, fontsize=8.9, color="#1e293b")
     ax.invert_yaxis()
     ax.set_xlim(-5.5, 25.5)
-    ax.set_xlabel("Gain from posgate128 (percentage points)", fontsize=9.4, color="#0f172a", labelpad=8)
-    ax.set_title("Per-family gain from posgate128", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
+    ax.set_xlabel("Gain from Marin Mochi Snappy (percentage points)", fontsize=9.4, color="#0f172a", labelpad=8)
+    ax.set_title("Per-family gain from Marin Mochi Snappy", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
 
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -432,14 +455,13 @@ def render_step3_figure(data: dict, out_png: Path) -> None:
 def render_html(data: dict, commit_sha: str) -> str:
     rows = data["rows"]
     a23 = data["all23"]
-    s20 = data["sealed20"]
     c17 = data["chat17"]
     g6 = data["agent6"]
     arc_r = next(r for r in rows if r["family"] == "arc-agi-2")
     tb2_r = next(r for r in rows if r["family"] == "tb2")
     ot_r = next(r for r in rows if r["family"] == "ot-tblite")
 
-    # Plain per-family rows (4 scores + posgate128 gain only; ‡ for provisional, † for arc-agi-2)
+    # Plain per-family rows
     fam_trs = []
     for r in rows:
         name = html.escape(r["family"])
@@ -455,18 +477,17 @@ def render_html(data: dict, commit_sha: str) -> str:
               <td class="num">{fmt_pct(r['sft1'])}</td>
               <td class="num">{fmt_pct(r['sft2_bf16'])}</td>
               <td class="num">{fmt_pct(r['sft2_mxfp8'])}</td>
-              <td class="num"><strong>{fmt_pct(r['posgate'])}</strong></td>
+              <td class="num"><strong>{fmt_pct(r['snappy'])}</strong></td>
               <td class="num"><strong>{fmt_delta(st3['delta'])}{star3}</strong> <span class="muted">({st3['wins']}W/{st3['losses']}L, {fmt_p_html(st3['p'])})</span></td>
             </tr>"""
         )
 
-    # All 23 per-family S3 receipts inside ONE outer <details> (C8)
     receipt_items = []
     m_labels = [
         ("sft1", "SFT1"),
         ("sft2_bf16", "SFT2 BF16"),
         ("sft2_mxfp8", "SFT2 7200+MXFP8"),
-        ("posgate", "posgate128"),
+        ("snappy", "Marin Mochi Snappy"),
         ("rl200", "RL200"),
         ("armd", "Earlier static fix"),
     ]
@@ -489,7 +510,7 @@ def render_html(data: dict, commit_sha: str) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mochi 535B posgate128 — December Policy Results</title>
+  <title>Marin Mochi Snappy — December Policy Results</title>
   <style>
     * {{ box-sizing: border-box; }}
     body {{
@@ -501,7 +522,7 @@ def render_html(data: dict, commit_sha: str) -> str:
       font-size: 15px;
     }}
     main {{
-      max-width: 900px;
+      max-width: 920px;
       margin: 0 auto;
       padding: 24px 20px 52px;
     }}
@@ -514,7 +535,7 @@ def render_html(data: dict, commit_sha: str) -> str:
     .lead {{
       margin: 0 0 14px;
       color: #334155;
-      max-width: 76ch;
+      max-width: 78ch;
     }}
     .fig {{
       margin: 10px 0 14px;
@@ -605,9 +626,10 @@ def render_html(data: dict, commit_sha: str) -> str:
 </head>
 <body>
   <main>
-    <h1>Mochi 535B <code>posgate128</code></h1>
+    <h1>Marin Mochi Snappy<sup>1</sup></h1>
     <p class="lead">
-      <strong><code>posgate128</code></strong> is a fix for repetition loops in Mochi SFT2 that needs no retraining. It lifts the 23-benchmark mean from <strong>{fmt_pct(a23['sft2_mxfp8'])}</strong> to <strong>{fmt_pct(a23['posgate'])}</strong> and cuts chat answer length by a third.
+      <strong>Marin Mochi Snappy</strong> combines a new SFT checkpoint, an improved evaluation protocol, and weight editing guided by sparse autoencoders (SAEs) and mechanistic interpretability into a stronger starting point for RL.
+      Together these steps lift the 23-benchmark mean from <strong>{fmt_pct(a23['sft1'])}</strong> to <strong>{fmt_pct(a23['snappy'])}</strong> while cutting chat looping by nearly two-thirds and answer length by a third.
     </p>
 
     <div class="fig">
@@ -626,6 +648,7 @@ def render_html(data: dict, commit_sha: str) -> str:
             <th class="num">23-family mean</th>
             <th class="num">&Delta; vs. previous (p)</th>
             <th class="num">Tokens per answer (chat)</th>
+            <th class="num">Looping rate (chat)</th>
           </tr>
         </thead>
         <tbody>
@@ -635,13 +658,15 @@ def render_html(data: dict, commit_sha: str) -> str:
             <td class="num">{fmt_pct(a23['sft1'])}</td>
             <td class="num">&mdash;</td>
             <td class="num">{fmt_k(c17['tok_sft1'])}</td>
+            <td class="num">{fmt_pct(c17['loop_sft1'], 1)}</td>
           </tr>
           <tr>
             <td>2. SFT2 (step 404731)</td>
-            <td>Training checkpoint only (same BF16 protocol)</td>
+            <td>New SFT checkpoint only (same BF16 protocol)</td>
             <td class="num">{fmt_pct(a23['sft2_bf16'])}</td>
             <td class="num">{fmt_delta(a23['step1']['delta'])} ({fmt_p_html(a23['step1']['p_pooled'])})</td>
             <td class="num">{fmt_k(c17['tok_sft2_bf16'])}</td>
+            <td class="num">{fmt_pct(c17['loop_sft2_bf16'], 1)}</td>
           </tr>
           <tr>
             <td>3. SFT2 @ 7,200 s + MXFP8</td>
@@ -649,19 +674,23 @@ def render_html(data: dict, commit_sha: str) -> str:
             <td class="num">{fmt_pct(a23['sft2_mxfp8'])}</td>
             <td class="num">{fmt_delta(a23['step2']['delta'])} ({fmt_p_html(a23['step2']['p_pooled'])})</td>
             <td class="num">{fmt_k(c17['tok_sft2_mxfp8'])}</td>
+            <td class="num">{fmt_pct(c17['loop_sft2_mxfp8'], 1)}</td>
           </tr>
           <tr>
-            <td><strong>4. posgate128 @ 7,200 s + MXFP8</strong></td>
-            <td><strong>Inference-time loop fix (weight edit + runtime hook, no retraining)</strong></td>
-            <td class="num"><strong>{fmt_pct(a23['posgate'])}</strong></td>
+            <td><strong>4. Marin Mochi Snappy<sup>1</sup></strong></td>
+            <td><strong>Weight edit + runtime loop hook (no retraining)</strong></td>
+            <td class="num"><strong>{fmt_pct(a23['snappy'])}</strong></td>
             <td class="num"><strong>{fmt_delta(a23['step3']['delta'])} ({fmt_p_html(a23['step3']['p_pooled'])})</strong></td>
-            <td class="num"><strong>{fmt_k(c17['tok_posgate'])} (&minus;{abs(c17['tok_step3_pct']):.1f}%)</strong></td>
+            <td class="num"><strong>{fmt_k(c17['tok_snappy'])} (&minus;{abs(c17['tok_step3_pct']):.1f}%)</strong></td>
+            <td class="num"><strong>{fmt_pct(c17['loop_snappy'], 1)} (&minus;{abs(c17['loop_step3_rel_pct']):.0f}%)</strong></td>
           </tr>
         </tbody>
       </table>
     </div>
     <p class="note">
-      &Delta; = mean paired difference on shared items; <em>p</em> from a paired sign test. Token counts are per-family means averaged equally across the 17 chat benchmarks.
+      &Delta; = mean paired difference on shared items; <em>p</em> from a paired sign test.
+      Tokens and looping rate are per-benchmark means averaged equally across the 17 chat benchmarks (strict repetition detector: tail compressibility &lt; 0.12, unique 8-word ratio &lt; 0.45, or &ge;120-word repeated block; across all 23 benchmarks, looping falls from {fmt_pct(a23['loop_sft2_mxfp8'], 1)} to {fmt_pct(a23['loop_snappy'], 1)}).<br>
+      <sup>1</sup>Full technical name: Mochi SFT2 + <code>posgate128</code> position-gated runtime weight edit, MXFP8.
     </p>
 
     <ul class="takeaways">
@@ -669,7 +698,7 @@ def render_html(data: dict, commit_sha: str) -> str:
         <strong>Score:</strong> Same eval setup, <strong>{fmt_delta(a23['step3']['delta'])}</strong> ({fmt_p_html(a23['step3']['p_pooled'])}): {a23['step3']['sig_w']} of 23 benchmarks improve significantly and none get significantly worse.
       </li>
       <li>
-        <strong>Tokens:</strong> <code>posgate128</code> writes about a third fewer tokens per answer on the 17 chat benchmarks ({fmt_k(c17['tok_sft2_mxfp8'])} &rarr; {fmt_k(c17['tok_posgate'])}, <strong>&minus;{abs(c17['tok_step3_pct']):.1f}%</strong>).
+        <strong>Loops &amp; tokens:</strong> Marin Mochi Snappy cuts chat looping by nearly two-thirds ({fmt_pct(c17['loop_sft2_mxfp8'], 1)} &rarr; {fmt_pct(c17['loop_snappy'], 1)}) and writes about a third fewer tokens per answer ({fmt_k(c17['tok_sft2_mxfp8'])} &rarr; {fmt_k(c17['tok_snappy'])}, <strong>&minus;{abs(c17['tok_step3_pct']):.1f}%</strong>).
       </li>
       <li>
         <strong>Rank:</strong> Would rank <strong>{data['est_rank_23']}th of 22</strong> on the December leaderboard (<strong>{data['est_rank_17']}th</strong> on the 17 chat benchmarks). 3 agent benchmarks are provisional (&ge;90% scored; see per-family footnote).
@@ -680,7 +709,7 @@ def render_html(data: dict, commit_sha: str) -> str:
       <summary>Per-family results (23 benchmarks)</summary>
       <div>
         <div class="fig">
-          <img src="./step3_deltas.png" alt="Horizontal bar chart of per-family gain from posgate128 over unpatched SFT2 at 7200s + MXFP8">
+          <img src="./step3_deltas.png" alt="Horizontal bar chart of per-family gain from Marin Mochi Snappy over unpatched SFT2 at 7200s + MXFP8">
         </div>
         <p class="note" style="text-align:center;">
           Dark blue bars mark benchmarks whose 95% bootstrap confidence interval excludes zero.
@@ -693,8 +722,8 @@ def render_html(data: dict, commit_sha: str) -> str:
                 <th class="num">SFT1</th>
                 <th class="num">SFT2</th>
                 <th class="num">SFT2 7200+MXFP8</th>
-                <th class="num">posgate128</th>
-                <th class="num">posgate128 gain (W/L, p)</th>
+                <th class="num">Marin Mochi Snappy</th>
+                <th class="num">Snappy gain (W/L, p)</th>
               </tr>
             </thead>
             <tbody>
@@ -703,9 +732,9 @@ def render_html(data: dict, commit_sha: str) -> str:
           </table>
         </div>
         <p class="note">
-          Sorted by <code>posgate128</code> paired gain; asterisks (*) mark 95% bootstrap CIs excluding zero.
+          Sorted by Marin Mochi Snappy paired gain; asterisks (*) mark 95% bootstrap CIs excluding zero.
           <sup>&ddagger;</sup>Provisional at 12:50 EST: <code>tb2</code> (242/267 scored, 264 attempted), <code>ot-tblite</code> (284/300), <code>swebench-science</code> (116/118); Stage 3 was also incomplete on <code>tb2</code> (242/267) and <code>ot-tblite</code> (287/300).
-          <sup>&dagger;</sup><code>arc-agi-2</code> scores use <code>pass@2</code> (SFT1 {fmt_pct(arc_r['sft1'])}, SFT2 {fmt_pct(arc_r['sft2_bf16'])}, Stage 3 {fmt_pct(arc_r['sft2_mxfp8'])}, <code>posgate128</code> {fmt_pct(arc_r['posgate'])}); paired gain uses trial accuracy on 334 shared trials.
+          <sup>&dagger;</sup><code>arc-agi-2</code> scores use <code>pass@2</code> (SFT1 {fmt_pct(arc_r['sft1'])}, SFT2 {fmt_pct(arc_r['sft2_bf16'])}, Stage 3 {fmt_pct(arc_r['sft2_mxfp8'])}, Marin Mochi Snappy {fmt_pct(arc_r['snappy'])}); paired gain uses trial accuracy on 334 shared trials.
         </p>
       </div>
     </details>
@@ -737,7 +766,7 @@ def render_html(data: dict, commit_sha: str) -> str:
                 <td class="num">{fmt_pct(a23['armd'])}</td>
                 <td class="num">{fmt_pct(c17['armd'])}</td>
                 <td class="num">{fmt_pct(g6['armd'])}</td>
-                <td>An earlier static weight edit ({fmt_delta(a23['armd_vs_mxfp8']['delta'])} over Stage 3) that <code>posgate128</code> beats by {fmt_delta(a23['pos_vs_armd']['delta'])} paired ({a23['pos_vs_armd']['wins']:,}W/{a23['pos_vs_armd']['losses']:,}L, {fmt_p_html(a23['pos_vs_armd']['p_pooled'])}).</td>
+                <td>An earlier static weight edit ({fmt_delta(a23['armd_vs_mxfp8']['delta'])} over Stage 3) that Marin Mochi Snappy beats by {fmt_delta(a23['snappy_vs_armd']['delta'])} paired ({a23['snappy_vs_armd']['wins']:,}W/{a23['snappy_vs_armd']['losses']:,}L, {fmt_p_html(a23['snappy_vs_armd']['p_pooled'])}).</td>
               </tr>
             </tbody>
           </table>
@@ -746,11 +775,11 @@ def render_html(data: dict, commit_sha: str) -> str:
     </details>
 
     <details class="section">
-      <summary>What <code>posgate128</code> changes</summary>
+      <summary>What Marin Mochi Snappy changes</summary>
       <div>
         <p>
           Unmodified SFT2 often falls into repetition loops that run to the end of its context window.
-          <code>posgate128</code> fixes this without retraining: a small weight edit to 3 attention heads, plus a runtime hook that steps in only when a loop starts.
+          Marin Mochi Snappy fixes this without retraining: a small weight edit to 3 attention heads, plus a runtime hook guided by sparse autoencoders and loop probes that steps in only when a loop starts.
           Both parts stay off for the first 128 tokens, so short answers are unchanged.
         </p>
       </div>
@@ -761,8 +790,8 @@ def render_html(data: dict, commit_sha: str) -> str:
       <div>
         <ul>
           <li><strong>Step 2 protocol bundle:</strong> Stage 3 changes four serving settings together (7,200 s tool clock, 8-bit expert weights, speculative decoding, and session routing); the 17 chat benchmarks barely moved ({fmt_delta(c17['step2']['delta'])}), so the {fmt_delta(g6['step2']['delta'])} agent gain comes mainly from the tool clock and session routing.</li>
-          <li><strong>Agent scores depend on the time limit:</strong> Switching from the original time limit to the 7,200 s tool clock lifted unpatched SFT2 by {fmt_delta(tb2_r['step2']['delta'])} on <code>tb2</code> ({fmt_delta(ot_r['step2']['delta'])} on <code>ot-tblite</code>), so cross-clock agent gains over SFT1 or RL200 cannot be attributed to model weights or <code>posgate128</code>.</li>
-          <li><strong>Step 3 sandbox timeout (agents only):</strong> <code>posgate128</code> used a 300 s sandbox output-collection timeout while Stage 3 used 60 s (leaving Stage 3 incomplete on <code>tb2</code> 242/267 and <code>ot-tblite</code> 287/300), whereas the 17 chat benchmarks match exactly.</li>
+          <li><strong>Agent scores depend on the time limit:</strong> Switching from the original time limit to the 7,200 s tool clock lifted unpatched SFT2 by {fmt_delta(tb2_r['step2']['delta'])} on <code>tb2</code> ({fmt_delta(ot_r['step2']['delta'])} on <code>ot-tblite</code>), so cross-clock agent gains over SFT1 or RL200 cannot be attributed to model weights or Marin Mochi Snappy.</li>
+          <li><strong>Step 3 sandbox timeout (agents only):</strong> Marin Mochi Snappy used a 300 s sandbox output-collection timeout while Stage 3 used 60 s (leaving Stage 3 incomplete on <code>tb2</code> 242/267 and <code>ot-tblite</code> 287/300), whereas the 17 chat benchmarks match exactly.</li>
         </ul>
       </div>
     </details>
@@ -775,8 +804,9 @@ def render_html(data: dict, commit_sha: str) -> str:
           <li><strong>Logbook &amp; code:</strong> <a href="https://github.com/marin-community/marin-logbooks/issues/203" target="_blank" rel="noopener">marin-community/marin-logbooks#203</a> &middot; branch <code>codex/203-loop-regress</code> @ commit <code>{html.escape(commit_sha)}</code>.</li>
           <li><strong>Paired evidence JSONs:</strong>
             <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/ladder_steps_paired_02a.json'))}" target="_blank" rel="noopener">Stages 1&ndash;3 &amp; sidecars (Filer)</a> &middot;
-            <a href="{html.escape(filer_url('s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass36.json'))}" target="_blank" rel="noopener">Stage 4 posgate128 (Filer)</a> &middot;
-            <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/sft1_rl200_tokens_02a.json'))}" target="_blank" rel="noopener">SFT1 tokens (Filer)</a>.
+            <a href="{html.escape(filer_url('s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass36.json'))}" target="_blank" rel="noopener">Stage 4 Marin Mochi Snappy (Filer)</a> &middot;
+            <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/sft1_rl200_tokens_02a.json'))}" target="_blank" rel="noopener">SFT1 tokens (Filer)</a> &middot;
+            <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/sft1_loops_02a.json'))}" target="_blank" rel="noopener">SFT1 loops (Filer)</a>.
           </li>
         </ul>
         <details class="nested">
@@ -801,13 +831,14 @@ def assert_clean_public_html(html_text: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build v2 minimalist public Marina report for posgate128.")
+    parser = argparse.ArgumentParser(description="Build v3 minimalist public Marina report for Marin Mochi Snappy.")
     parser.add_argument("--coord-json", default="logbooks/203-loop-regress/evidence/coord_1110_dec2026_ranking.json")
     parser.add_argument("--ladder-json", default="logbooks/203-loop-regress/evidence/ladder_steps_paired_02a.json")
     parser.add_argument("--posgate-json", default="logbooks/203-loop-regress/evidence/posgate128_pass36.json")
     parser.add_argument("--sft1-tokens-json", default="logbooks/203-loop-regress/evidence/sft1_rl200_tokens_02a.json")
+    parser.add_argument("--sft1-loops-json", default="logbooks/203-loop-regress/evidence/sft1_loops_02a.json")
     parser.add_argument("--out-dir", default="/Users/benfeuer/Documents/experiments/active/loop-regress/marina-posgate128-report")
-    parser.add_argument("--commit-sha", default="b67a32ab4b5")
+    parser.add_argument("--commit-sha", default="647e08ba590")
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir)
@@ -822,6 +853,7 @@ def main() -> int:
         Path(args.ladder_json),
         Path(args.posgate_json),
         Path(args.sft1_tokens_json),
+        Path(args.sft1_loops_json),
     )
     render_main_figure(data, dist_dir / "main_figure.png")
     render_step3_figure(data, dist_dir / "step3_deltas.png")
@@ -831,16 +863,20 @@ def main() -> int:
     (dist_dir / "index.html").write_text(html_text, encoding="utf-8")
 
     applet_toml = (
-        'title = "Mochi 535B posgate128 — December Policy Results"\n'
-        'description = "Concise 4-stage ladder (score + chat tokens) for SFT1 -> SFT2 -> SFT2 @ 7,200 s + MXFP8 -> posgate128."\n'
+        'title = "Marin Mochi Snappy — December Policy Results"\n'
+        'description = "Four-stage ladder (score, chat tokens, and looping rate) for SFT1 -> SFT2 -> SFT2 @ 7,200 s + MXFP8 -> Marin Mochi Snappy."\n'
     )
     (out_dir / "applet.toml").write_text(applet_toml, encoding="utf-8")
 
-    print(f"Built v2 minimalist Marina app (with token panel) in {out_dir}")
+    print(f"Built v3 Marin Mochi Snappy Marina app in {out_dir}")
     print(f"  HTML size: {len(html_text):,} bytes")
     print(
-        f"  Chat-17 tokens/resp: {data['chat17']['tok_sft1']:,.0f} -> {data['chat17']['tok_sft2_bf16']:,.0f} "
-        f"-> {data['chat17']['tok_sft2_mxfp8']:,.0f} -> {data['chat17']['tok_posgate']:,.0f} ({data['chat17']['tok_step3_pct']:+.1f}%)"
+        f"  Chat-17 looping rate: {data['chat17']['loop_sft1']:.2f}% -> {data['chat17']['loop_sft2_bf16']:.2f}% "
+        f"-> {data['chat17']['loop_sft2_mxfp8']:.2f}% -> {data['chat17']['loop_snappy']:.2f}% ({data['chat17']['loop_step3_rel_pct']:+.1f}%)"
+    )
+    print(
+        f"  All-23 looping rate:  {data['all23']['loop_sft1']:.2f}% -> {data['all23']['loop_sft2_bf16']:.2f}% "
+        f"-> {data['all23']['loop_sft2_mxfp8']:.2f}% -> {data['all23']['loop_snappy']:.2f}% ({data['all23']['loop_step3_rel_pct']:+.1f}%)"
     )
     print("  PII/script hygiene check: PASSED (0 matches)")
     return 0

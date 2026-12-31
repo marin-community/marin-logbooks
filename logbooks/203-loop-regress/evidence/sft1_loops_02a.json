@@ -1,0 +1,167 @@
+{
+  "elapsed_sec": 206.49,
+  "detector": "_cheap_115_strict",
+  "families": {
+    "gpqa-diamond": {
+      "category": "chat",
+      "n_scored": 594,
+      "n_evaluated": 594,
+      "n_cheap_115": 109,
+      "cheap_115_rate": 0.1835
+    },
+    "arc-agi-2": {
+      "category": "chat",
+      "n_scored": 334,
+      "n_evaluated": 334,
+      "n_cheap_115": 188,
+      "cheap_115_rate": 0.56287
+    },
+    "simpleqa-verified": {
+      "category": "chat",
+      "n_scored": 1000,
+      "n_evaluated": 1000,
+      "n_cheap_115": 1,
+      "cheap_115_rate": 0.001
+    },
+    "facts-grounding-v2": {
+      "category": "chat",
+      "n_scored": 856,
+      "n_evaluated": 856,
+      "n_cheap_115": 11,
+      "cheap_115_rate": 0.01285
+    },
+    "imo-answerbench": {
+      "category": "chat",
+      "n_scored": 1596,
+      "n_evaluated": 1596,
+      "n_cheap_115": 357,
+      "cheap_115_rate": 0.22368
+    },
+    "imo-proofbench": {
+      "category": "chat",
+      "n_scored": 240,
+      "n_evaluated": 240,
+      "n_cheap_115": 74,
+      "cheap_115_rate": 0.30833
+    },
+    "genomeqa": {
+      "category": "chat",
+      "n_scored": 5200,
+      "n_evaluated": 5200,
+      "n_cheap_115": 3098,
+      "cheap_115_rate": 0.59577
+    },
+    "physics-verified": {
+      "category": "chat",
+      "n_scored": 602,
+      "n_evaluated": 602,
+      "n_cheap_115": 33,
+      "cheap_115_rate": 0.05482
+    },
+    "pdbthink": {
+      "category": "chat",
+      "n_scored": 264,
+      "n_evaluated": 264,
+      "n_cheap_115": 39,
+      "cheap_115_rate": 0.14773
+    },
+    "frontierscience-olympiad": {
+      "category": "chat",
+      "n_scored": 100,
+      "n_evaluated": 100,
+      "n_cheap_115": 24,
+      "cheap_115_rate": 0.24
+    },
+    "frontierscience-research": {
+      "category": "chat",
+      "n_scored": 60,
+      "n_evaluated": 60,
+      "n_cheap_115": 13,
+      "cheap_115_rate": 0.21667
+    },
+    "ifbench": {
+      "category": "chat",
+      "n_scored": 300,
+      "n_evaluated": 300,
+      "n_cheap_115": 49,
+      "cheap_115_rate": 0.16333
+    },
+    "livecodebench": {
+      "category": "chat",
+      "n_scored": 1055,
+      "n_evaluated": 1055,
+      "n_cheap_115": 386,
+      "cheap_115_rate": 0.36588
+    },
+    "mrcr": {
+      "category": "chat",
+      "n_scored": 1196,
+      "n_evaluated": 1196,
+      "n_cheap_115": 0,
+      "cheap_115_rate": 0.0
+    },
+    "longbench-v2": {
+      "category": "chat",
+      "n_scored": 503,
+      "n_evaluated": 503,
+      "n_cheap_115": 85,
+      "cheap_115_rate": 0.16899
+    },
+    "multichallenge": {
+      "category": "chat",
+      "n_scored": 266,
+      "n_evaluated": 266,
+      "n_cheap_115": 2,
+      "cheap_115_rate": 0.00752
+    },
+    "supergpqa-2500": {
+      "category": "chat",
+      "n_scored": 2500,
+      "n_evaluated": 2500,
+      "n_cheap_115": 730,
+      "cheap_115_rate": 0.292
+    },
+    "tb2": {
+      "category": "agent",
+      "n_scored": 267,
+      "n_evaluated": 267,
+      "n_cheap_115": 0,
+      "cheap_115_rate": 0.0
+    },
+    "ds-1000": {
+      "category": "agent",
+      "n_scored": 200,
+      "n_evaluated": 200,
+      "n_cheap_115": 0,
+      "cheap_115_rate": 0.0
+    },
+    "ot-tblite": {
+      "category": "agent",
+      "n_scored": 300,
+      "n_evaluated": 300,
+      "n_cheap_115": 0,
+      "cheap_115_rate": 0.0
+    },
+    "swebench-multilingual": {
+      "category": "agent",
+      "n_scored": 100,
+      "n_evaluated": 100,
+      "n_cheap_115": 0,
+      "cheap_115_rate": 0.0
+    },
+    "swebench-pro-hard": {
+      "category": "agent",
+      "n_scored": 51,
+      "n_evaluated": 51,
+      "n_cheap_115": 0,
+      "cheap_115_rate": 0.0
+    },
+    "swebench-science": {
+      "category": "agent",
+      "n_scored": 118,
+      "n_evaluated": 118,
+      "n_cheap_115": 6,
+      "cheap_115_rate": 0.05085
+    }
+  }
+}
