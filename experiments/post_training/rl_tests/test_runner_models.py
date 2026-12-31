@@ -104,6 +104,23 @@ def plan(table, name, *options, **kwargs):
     return cli(table, name, "--plan", *options, **kwargs)
 
 
+def test_desk_training_reserves_a_spare_without_leasing_future_batches(selection):
+    path = Path(selection.path()) / rl_compose.SUMMARY_FILENAME
+    summary = json.loads(path.read_text())
+    summary["training_rows"] = 40
+    write_json(path, summary)
+    preset = SNOWBALL.by_name["train-desk"]
+    spec = rl_compose.run_spec(preset, name="desk", tasks=selection)
+    assert skyrl_execution(rl_compose.run_step(preset, spec, wandb_entity="marin-community")) is not None
+
+    config = preset.recipe.config.merge(
+        RecipePatch.from_document({"trainer": {"rollout_buffer": {"max_staleness_steps": 2}}})
+    )
+    asynchronous = replace(preset, recipe=replace(preset.recipe, config=config))
+    with pytest.raises(click.BadParameter, match="40 training rows cannot supply 97 distinct prompts"):
+        rl_compose.run_spec(asynchronous, name="desk", tasks=selection)
+
+
 def test_workflow_pilot_needs_no_external_tracker_or_machine_secrets(selection):
     preset = SNOWBALL.by_name["train-medium-workflows"]
     spec = rl_compose.run_spec(preset, name="workflow-pilot", tasks=selection, draft="none")

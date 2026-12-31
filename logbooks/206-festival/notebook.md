@@ -616,3 +616,9 @@ Replace `--plan` with `--run --wait` after checking the pinned artifacts.
 python -m logbooks.206-festival.desk_after score "$ATOMIC" "$POLICY" "$REPORT"
 PYTHONPATH=. uv run python logbooks/206-festival/desk_after.py compare outputs/office "$LOCAL_REPORT"
 ```
+
+### Desk launch preflight
+
+2026-12-31 UTC. The interactive allocation for attempt `afd7a74c5f72` used about 4.2 H100-hours and exited during loader initialization. It recorded zero updates and produced no trained policy. The inherited asynchronous recipe reserved three batches of 32 prompts plus one spare, exceeding the 40 distinct training tasks. The original scores remain the only measurements available.
+
+[Set staleness to zero](../../experiments/post_training/snowball_rl.py) to reserve one batch plus one spare. Keep all four completions per prompt, all eight updates and the original family split. The [runner](../../experiments/post_training/rl_compose.py) now rejects selections with too few rows at construction time. The loader still checks distinct identifiers. The [regression test](../../experiments/post_training/rl_tests/test_runner_models.py) constructs the corrected job and rejects the previous window on 40 rows. The updated plan uses `--version 2026.12.31.2` and the same locked selection. All 67 runner tests and changed-file lint passed. A separate targeted Pyrefly check reported three existing diagnostics on unchanged lines in the runner and its tests.

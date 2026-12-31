@@ -565,6 +565,8 @@ _TRAIN_DESK = replace(
         ),
         config=_TRAIN_MEDIUM_WORKFLOWS.recipe.config.merge(
             RecipePatch(
+                # Only one batch of 32 distinct prompts plus the loader's spare fits in the 40 training rows.
+                trainer=sections.Trainer(rollout_buffer=sections.RolloutBuffer(max_staleness_steps=0)),
                 generator=sections.Generator(
                     chat_template_kwargs={"enable_thinking": True},
                     sampling_params=sections.SamplingParams(temperature=0.7, stop_token_ids=(128001, 128008, 128009)),

@@ -631,6 +631,17 @@ def run_spec(
     default, selection = task_selections(preset, tasks)
     summary = selection_summary(selection)
     _refuse_judged(summary, "train")
+    if isinstance(workload, presets.Training):
+        # SkyRL leases distinct prompts across all open batches and reserves one spare for quarantine.
+        # The selection row count bounds the distinct prompt count from above.
+        buffer = config.trainer.rollout_buffer
+        batches = buffer.dispatch_batches or (buffer.max_staleness_steps + 1)
+        required = batches * workload.plan.train_batch_size + 1
+        if summary["training_rows"] < required:
+            raise click.BadParameter(
+                f"{summary['training_rows']} training rows cannot supply {required} distinct prompts "
+                f"for {batches} open batches plus one spare"
+            )
     training_selection = _training_selection(selection, summary, authored)
     holdout = preset.training_holdout
     if holdout is not None:
