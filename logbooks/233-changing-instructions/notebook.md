@@ -3062,3 +3062,20 @@ uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
   "$MODEL" "$ENDPOINT" "$OUTPUT_FILE" --mode collect --study reminder \
   --baseline-meaning "$RELEASE_ENDPOINT" "$RELEASE_MEANING_FILE"
 ```
+
+### 2026-12-31 19:30 UTC — Keep Meaning as the release baseline
+
+Both four-H100 servers completed their 608 first answers and have
+been released. Both saw 217,352 input tokens. With only the final
+scope reminder the release passed 131/240 work orders and 17/64
+edits, averaging 40.57%. This trails its earlier Meaning score by
+16.67 points [11.04, 22.24]. Revision with that same reminder passed
+168 orders and 47 edits, averaging 71.72%. It handled 15/16 quotation
+pairs in the edits, all 16 locks and all 16 delegation cases. Both
+models failed every one of the 16 retractions.
+
+Under the shared reminder Revision cut errors 52.41% with 498,117
+generated tokens against 616,577 for v0.25. Against the stronger
+release Meaning baseline it cut errors only 33.86%, gaining 14.48
+points [10.52, 18.18]. The matched presentation alone would overstate
+progress against the target.
