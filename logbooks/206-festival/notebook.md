@@ -607,3 +607,12 @@ uv run python -m experiments.post_training.snowball_rl --preset train-desk --tas
 ```
 
 Replace `--plan` with `--run --wait` after checking the pinned artifacts.
+
+### Paired desk evaluation procedure
+
+2026-12-31 UTC. [Reuse the native evaluation runner](desk_after.py) on a single four-H100 interactive host after verifying the final checkpoint receipt, weight index and tokenizer. Apply the atomic grader to the saved original and final attempts. Require every observation to reproduce. Compare against the exact ordered 60 cases and both original split digests. The four-H100 job runs after the training and export allocations finish.
+
+```bash
+python -m logbooks.206-festival.desk_after score "$ATOMIC" "$POLICY" "$REPORT"
+PYTHONPATH=. uv run python logbooks/206-festival/desk_after.py compare outputs/office "$LOCAL_REPORT"
+```
