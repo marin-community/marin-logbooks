@@ -2736,3 +2736,35 @@ for pair in prompted/26 finished/27; do
 done
 uv run --no-sync python -m "$mod.saved" "$PROMPTED_ROOT" "$PROMPTED_ATTEMPT" --compare "$FINISHED_ROOT" "$FINISHED_ATTEMPT" --paths
 ```
+
+### 2026-12-31 17:51 UTC — Diagnose the effect of a quotation sharing a user message
+
+Conflict learned the distinction in its training language. Among
+workspace attempts leased at policy steps 50 through 74, 78% of 500
+unadopted quotations and 86% of 516 adopted ones earned credit.
+The percentages that also ended normally were 61% and 68%. These are
+training samples including prefetch. Their contrast with the calibration
+results motivates a separate [development diagnostic](https://github.com/marin-community/marin-logbooks/commit/5ebe22921e5e94818896cda1f1d3a2e00645be4f).
+
+Use 32 fresh gauge problems and 32 conference directories. Each begins
+with a correct prior delivery. Pair a new direct instruction with the
+same instruction quoted from historical notes. Require the valid
+unrelated change in both. Cross the order of the two requests with
+presentation in one or two user turns and with the presence or absence
+of the previous scope reminder. The two-turn version inserts a neutral
+acknowledgement. This is a diagnostic manipulation. It is ineligible
+for deployment because it relies on knowing the clause boundary.
+
+Collect 1,024 first responses each from v0.25 and the step-25 Revision
+export. Keep the 2,048 generation limit, thinking enabled and the same
+four-way serving geometry. Require an exact completed answer allowing
+one final newline. The release tokenizer produced 1,024 distinct inputs
+of 131 to 329 tokens. All 59 local tests passed. Estimate differences
+for a split, late placement and a scope reminder averaged over the other
+factors. Resample the 32 base cases within each domain with every
+variant kept together.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.placement \
+  "$MODEL" "$ENDPOINT" "$OUTPUT_FILE" --mode collect
+```
