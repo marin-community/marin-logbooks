@@ -3376,3 +3376,31 @@ Next, compare two training sets that give the model both the raw
 input and a derived file. Vary only whether the previous assistant
 shows the command it used. Prior commands may help preserve the
 unrelated work or make a stale selection more likely to persist.
+
+### 2026-12-31 20:56 UTC — Rebuild a reopened request from the original source
+
+[Compare grouped requests to full history](https://github.com/marin-community/marin-logbooks/commit/db984704f60f30a459447e345110378d12d9fe7c)
+on v0.25 and Guided. Hiding earlier redirects alone left every revised
+gauge file incorrect. Try grouping both user messages, as in the
+strongest text baseline. Backlog retains the policy, the original
+successful input read and the whole current sequence of actions. It
+omits the previous writes, checks and completion. When the initial
+read is unavailable, retain the full history. The grouping assumes
+that an initial read is still a useful source. A reference to the
+previous output may become harder to interpret.
+
+Both arms choose the existing Resume example if a user mentions
+sorting or alphabetical order, otherwise Syntax. This development
+heuristic follows poor initial writes on sorting when several examples
+were given. Only Backlog changes history. Tool text stays in its
+original role. Compare first attempts, fully verified pairs out of
+72, changes on each workflow, and generated tokens. Replay successful
+episodes. Compare the best score with the earlier 18/72 release result
+as well as the simultaneous control. The checks passed on all 75
+focused tests after fixing a mutation of the input on the fallback
+path. No requests had been sent with that bug.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$MODEL" "$ENDPOINT" "$PREFIX" --mode collect --study regroup
+```
