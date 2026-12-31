@@ -526,7 +526,7 @@ def checked_template_coverage(rows: list[dict]) -> dict:
         categories = Counter(member["category"] for member in members)
         clusters = Counter(member["cluster"] for member in members)
         largest = max(clusters.values()) / len(members)
-        if len(categories) < 2 or largest > limit:
+        if len(categories) < 2 or max(clusters.values()) > max(1, int(limit * len(members))):
             raise ValueError(f"{family} capability or template coverage is insufficient: {categories}, {largest:.3f}")
         result[family] = {
             "categories": categories,
@@ -614,9 +614,30 @@ def review_selections(args, difficulty_replay: StoragePath | None):
     expected_families = set()
     if args.version >= 7:
         selected, expected_families = prior_packet_selections(args.p1, args.version - 1, args.replacement_families)
+        prior = {entry["workpiece"]: entry for _, entries, _, _ in selected for entry in entries}
+        repairs = read(args.format_repair_plan) if args.format_repair_plan is not None else []
+        for entry in repairs:
+            original = prior.get(entry["workpiece"])
+            if original is None or any(
+                entry[field] != original[field] for field in ("family", "final_digest", "proposal")
+            ):
+                raise ValueError("A selective format repair does not identify a retained submission")
+        refreshed = {entry["proposal"] for entry in repairs}
+        if len(refreshed) != len(repairs):
+            raise ValueError("The selective format repair plan repeats a proposal")
+        if refreshed:
+            retained = []
+            for prefix, entries, cohort, _ in selected:
+                remaining = [entry for entry in entries if entry["proposal"] not in refreshed]
+                if remaining:
+                    retained.append((prefix, remaining, cohort, len(remaining)))
+            selected = retained
         replacements = list(additional_cohorts(args.additional, args.family_cohorts, round_two=True))
-        actual_replacements = {entry["family"] for _, entries, _, _ in replacements for entry in entries}
-        if actual_replacements != args.replacement_families:
+        new_entries = [entry for _, entries, _, _ in replacements for entry in entries]
+        actual_replacements = {entry["family"] for entry in new_entries if entry["proposal"] not in refreshed}
+        if actual_replacements != args.replacement_families or any(
+            entry["proposal"] in refreshed and entry["family"] in args.replacement_families for entry in new_entries
+        ):
             raise ValueError("Each new screening cohort must replace a named family")
         selected.extend(replacements)
     else:
@@ -995,6 +1016,9 @@ def main():
     parser.add_argument("--reference-receipts", type=StoragePath)
     parser.add_argument("--audit-index", type=StoragePath)
     parser.add_argument("--workspace-receipts", type=StoragePath)
+    parser.add_argument(
+        "--format-repair-plan", type=StoragePath, help="Exact prior items superseded by format-only repair"
+    )
     parser.add_argument("--review-dispositions", type=StoragePath)
     parser.add_argument("--round-three-dispositions", type=StoragePath)
     parser.add_argument("--round-four-dispositions", type=StoragePath)

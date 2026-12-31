@@ -77,7 +77,9 @@ def repair_format(task: TaskSpec, family: str) -> TaskSpec:
     return add_solver_instruction(task, FINAL_LETTER if isinstance(spec, McqSpec) else FINAL_VALUE)
 
 
-def stage(root: StoragePath, output: StoragePath, families: frozenset[str], limit: int | None) -> list[dict]:
+def stage(
+    root: StoragePath, output: StoragePath, families: frozenset[str], limit: int | None, *, only_changed: bool = False
+) -> list[dict]:
     p1 = root / "p1"
     audit = p1 / "human-audit"
     packet = audit / f"review-bundle-v{VERIFIED_SOURCE}.json"
@@ -99,6 +101,8 @@ def stage(root: StoragePath, output: StoragePath, families: frozenset[str], limi
         except MissingStdioSampleError:
             withheld.append({"family": family, "final_digest": submission.digest, "reason": "no_verbatim_stdio_sample"})
             continue
+        if only_changed and task == submission.task:
+            continue
         path = output / "inputs" / family / (submission.digest + TASK_SUFFIX)
         path.write_text(task.model_dump_json())
         (path.parent / (submission.digest + CONTROLS_SUFFIX)).write_bytes(CONTROLS.dump_json(submission.controls))
@@ -119,9 +123,10 @@ def main() -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--hosted-teachers", action="store_true")
     parser.add_argument("--resume-held", action="store_true", help="Resume validation from the same frozen inputs")
+    parser.add_argument("--only-changed", action="store_true", help="Revalidate only the tasks needing a format edit")
     args = parser.parse_args()
     families = frozenset(args.family)
-    inputs = stage(args.root, args.output, families, args.limit)
+    inputs = stage(args.root, args.output, families, args.limit, only_changed=args.only_changed)
     for family in sorted(families):
         selected = [entry for entry in inputs if entry["family"] == family]
         if not selected:

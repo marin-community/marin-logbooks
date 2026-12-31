@@ -31,6 +31,7 @@ from p1_review_refresh import (
     packet_item_id,
     prior_packet_selections,
     reproducible_verifier,
+    review_selections,
     verify_presentation,
     workspace_replay_layout,
     workspace_spread,
@@ -97,13 +98,14 @@ def test_updated_packet_retains_only_sealed_prior_versions_for_other_families(tm
     audit = p1 / "human-audit"
     cohort = p1 / "screened"
     key = {}
-    for family in ("tb2", "pdbthink"):
+    for family in ("tb2", "pdbthink", "genomeqa"):
         path = str(cohort / f"{family}.json")
         identity = packet_item_id(path, "validated")
         key[identity] = {
             "family": family,
             "workpiece": path,
             "final_digest": "validated",
+            "proposal": f"{family}.proposal.json",
             "holdout_root": str(cohort / "decon"),
         }
     payload = encoded([{"blinded_id": identity, "family": row["family"]} for identity, row in key.items()])
@@ -114,18 +116,47 @@ def test_updated_packet_retains_only_sealed_prior_versions_for_other_families(tm
             "families": {
                 "tb2": 1,
                 "pdbthink": 1,
+                "genomeqa": 1,
             },
         },
     )
     write(audit / "review-unblinding-key-v6.json", key)
     (audit / "review-bundle-v6.json").write_bytes(payload)
     selected, families = prior_packet_selections(p1, 6, frozenset({"pdbthink"}))
-    assert families == {"tb2", "pdbthink"}
-    assert selected == [(cohort, [next(iter(key.values()))], "retained_v6", 1)]
+    assert families == {"tb2", "pdbthink", "genomeqa"}
+    tb2, _, genomeqa = key.values()
+    assert selected == [(cohort, [tb2, genomeqa], "retained_v6", 2)]
+    repair = p1 / "repaired"
+    changed = {**genomeqa, "workpiece": "amended.json", "final_digest": "amended"}
+    write(repair / "accepted-index.json", [changed])
+    write(repair / "input-plan.json", [genomeqa])
+    args = SimpleNamespace(
+        p1=p1,
+        version=7,
+        replacement_families=frozenset(),
+        additional=[repair],
+        family_cohorts={},
+        format_repair_plan=repair / "input-plan.json",
+    )
+    selected, _ = review_selections(args, None)
+    assert selected[-1] == (repair, [changed], "additional", 1)
+    assert all(row != genomeqa for _, rows, _, _ in selected for row in rows)
+    assert tb2 in selected[0][1]
     next(iter(key.values()))["final_digest"] = "unreviewed"
     write(audit / "review-unblinding-key-v6.json", key)
     with pytest.raises(ValueError, match="wrong submission"):
         prior_packet_selections(p1, 6, frozenset({"pdbthink"}))
+
+
+def test_small_reviewed_workspace_sample_can_keep_distinct_templates() -> None:
+    rows = [
+        {"family": "tb2", "capability_coverage": {"category": category, "cluster": cluster}}
+        for category, cluster in (("systems", "a"), ("data", "b"), ("data", "c"))
+    ]
+    assert checked_template_coverage(rows)["tb2"]["largest_template_share"] == pytest.approx(1 / 3)
+    rows[-1]["capability_coverage"]["cluster"] = "b"
+    with pytest.raises(ValueError, match="template coverage"):
+        checked_template_coverage(rows)
 
 
 def test_difficulty_replay_keeps_the_baseline_when_its_revision_fails_holdout(tmp_path) -> None:
