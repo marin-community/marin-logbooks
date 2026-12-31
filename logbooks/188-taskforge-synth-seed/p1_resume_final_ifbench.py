@@ -69,11 +69,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
+    teacher = parser.add_mutually_exclusive_group()
+    teacher.add_argument("--shared-teacher-routes", nargs=2, metavar=("DEEPSEEK", "MISTRAL"))
+    teacher.add_argument("--hosted-teachers", action="store_true")
+    parser.add_argument("--resume-held", action="store_true")
     args = parser.parse_args()
     inputs = stage(args.root, args.output)
     print("P1_RESUME_STARTED", FAMILY, len(inputs), FINAL_RUNTIME, FINAL_PACKET_SHA, flush=True)
+    routes = tuple(args.shared_teacher_routes) if args.shared_teacher_routes else None
     accepted, outcomes = validate_prebuilt_inputs(
-        args.root, args.output, "v11-resume", FAMILY, inputs, chat_concurrency=3
+        args.root,
+        args.output,
+        "v11-resume",
+        FAMILY,
+        inputs,
+        chat_concurrency=3,
+        resume_held=args.resume_held,
+        hosted_teachers=args.hosted_teachers,
+        shared_teacher_routes=routes,
     )
     report = {
         "runtime": FINAL_RUNTIME,
@@ -82,6 +95,8 @@ def main() -> None:
         "inputs": len(inputs),
         "outcomes": dict(outcomes),
         "accepted": [entry for entry, _ in accepted],
+        "shared_teacher_routes": routes,
+        "hosted_teachers": args.hosted_teachers,
     }
     write(args.output / "resume-receipt.json", report)
     print("P1_RESUME_OUTCOMES", FAMILY, dict(outcomes), flush=True)
