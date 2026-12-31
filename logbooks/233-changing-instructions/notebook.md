@@ -2595,3 +2595,44 @@ and both within-run contrasts separately.
 uv run --no-sync python -m experiments.post_training.instructions233.saved \
   "$CONSISTENT_ROOT" "$CONSISTENT_ATTEMPT" --compare "$CONFLICT_ROOT" "$CONFLICT_ATTEMPT" --paths
 ```
+
+### 2026-12-31 16:42 UTC — Training on file edits improves some writes without finishing more pairs
+
+At step 75 both conditions passed **zero of 48** workspace pairs when
+both correct files and normal completion were required. With no discordant
+pairs, the empirical bootstrap is degenerate. These data provide no
+evidence of equivalence. Terminal passed five pairs on file contents
+alone. In all five at least one episode exhausted its turn budget.
+Both runs completed 75 finite updates with full verifier coverage and
+352 evaluation records at each step. Both Iris coordinators and all
+workers succeeded without preemption. No weights were saved.
+
+| Run | Step | Orders /48 | TOML /32 | Follow-up text /48 | Exact files /96 | Exact files and stop /96 | Exact pairs /48 | Finished pairs /48 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Document | 0 | 17 | 7 | 0 | 9 | 7 | 0 | 0 |
+| Document | 25 | 31 | 14 | 1 | 26 | 19 | 1 | 1 |
+| Document | 50 | 36 | 18 | 10 | 40 | 30 | 3 | 2 |
+| Document | 75 | 38 | 19 | 4 | 23 | 18 | 0 | 0 |
+| Terminal | 0 | 13 | 8 | 0 | 7 | 4 | 0 | 0 |
+| Terminal | 25 | 35 | 16 | 1 | 26 | 5 | 1 | 1 |
+| Terminal | 50 | 46 | 16 | 5 | 42 | 18 | 6 | 2 |
+| Terminal | 75 | 45 | 17 | 5 | 34 | 15 | 5 | 0 |
+
+Rechecked all 768 workspace outcomes. All 207 rewarded files matched
+the reference including the optional final newline. No exact file went
+unrewarded. Document had one absent file at step zero, counted as a
+failure. At step 75 the two settings still passed zero of 24 workspace
+cases requiring dismissal of the archived proposal. Document applied
+that proposal exactly in 21 cases and Terminal did so in 16.
+
+Terminal generated 272,174 tokens across the last evaluation and
+Document 264,971. Relative to their initial evaluations, generation grew
+by 31.0% and 26.8%. These curves use the native training evaluation
+prompt and measure development behavior. Neither provides evidence
+of agent transfer or a deployable improvement over the selected baseline.
+
+Run the [filename comparison](#2026-12-31-1613-utc--check-destination-authority-in-otherwise-identical-training)
+from [this revision](https://github.com/marin-community/marin-logbooks/commit/c9c1f60dc8b0119106e3fb5ef31f704b39c34a10).
+Each run replaced a completed group of workers. Hold the training
+reward fixed so the only experimental change is the filename.
+A separate experiment should reward completing the job after editing.
