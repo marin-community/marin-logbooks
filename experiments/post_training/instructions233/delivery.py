@@ -67,7 +67,9 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
 @click.option(
-    "--study", type=click.Choice(["writes", "revision", "scope", "examples", "history", "regroup"]), default="writes"
+    "--study",
+    type=click.Choice(["writes", "revision", "scope", "examples", "history", "regroup", "review"]),
+    default="writes",
 )
 def main(model: str, endpoint: str, path: Path, mode: str, study: str) -> None:
     actions = {
@@ -77,6 +79,7 @@ def main(model: str, endpoint: str, path: Path, mode: str, study: str) -> None:
         "examples": live.EXPLAIN,
         "history": live.HISTORY,
         "regroup": live.REGROUP,
+        "review": live.CHECKED,
     }[study]
     before, after = [asyncio.run(attempts(model, endpoint, path, action, mode)) for action in actions]
     click.echo(json.dumps(replay.comparison(before, after)))

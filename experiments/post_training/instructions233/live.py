@@ -18,7 +18,7 @@ from rigging.auth import CfAccessTokenProvider
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
 from shellbox.machine import Command, Machine, MachineSpec, PackageSpec
 
-from experiments.post_training.instructions233 import client, collect, exemplars, screen
+from experiments.post_training.instructions233 import clause_review, client, collect, exemplars, screen
 
 REPORT = "summary.csv"
 SOURCE = "visits.csv"
@@ -52,13 +52,16 @@ class ActionMode(StrEnum):
     READBACK = "readback"
     SORT_HINT = "sort-hint"
     BACKLOG = "backlog"
+    REVIEW = "review"
+    REVIEW_BACKLOG = "review-backlog"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
 EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
 HISTORY = (ActionMode.SYNTAX, ActionMode.READBACK)
 REGROUP = (ActionMode.SORT_HINT, ActionMode.BACKLOG)
-REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *REGROUP)
+CHECKED = (ActionMode.REVIEW, ActionMode.REVIEW_BACKLOG)
+REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *REGROUP, *CHECKED)
 
 
 WRITE_GUIDANCE = (
@@ -188,8 +191,8 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
     messages = list(history)
-    if requested in REGROUP:
-        if requested == ActionMode.BACKLOG:
+    if requested in (*REGROUP, *CHECKED):
+        if requested in (ActionMode.BACKLOG, ActionMode.REVIEW_BACKLOG):
             messages = regroup(messages)
         sorting = any(
             m["role"] == "user"
@@ -367,12 +370,18 @@ async def episode(
             history.append(dict(role="user", content=request))
             remaining = PER_TURN
             verified = done = False
-            for _ in range(MAX_CALLS):
+            for call in range(MAX_CALLS):
+                reviewing = i > 0 and call == 0 and mode in CHECKED
+                payload = (
+                    clause_review.review_request(history, clause_review.fragments(request))
+                    if reviewing
+                    else action_request(history, mode)
+                )
                 response = await transport(
                     "/chat/completions",
                     dict(
                         model=model,
-                        **action_request(history, mode),
+                        **payload,
                         temperature=0,
                         top_p=1.0,
                         max_tokens=min(PER_CALL, remaining),
@@ -385,6 +394,12 @@ async def episode(
                 remaining -= spent
                 action = answer.strip()
                 trace.append(dict(stage=i, action=action, finish=choice["finish_reason"], tokens=spent))
+                if reviewing:
+                    trace[-1]["kind"] = "review"
+                    if choice["finish_reason"] != "stop" or unclosed or remaining <= 0:
+                        break
+                    history[-1] = dict(role="user", content=clause_review.accepted(request, action))
+                    continue
                 history.append(dict(role="assistant", content=answer))
                 if choice["finish_reason"] != "stop" or unclosed:
                     break
