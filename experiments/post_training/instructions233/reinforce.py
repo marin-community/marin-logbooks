@@ -35,8 +35,9 @@ CURVE_PERIODS = 3
 @click.command()
 @click.option("--smoke", is_flag=True)
 @click.option("--mix", type=click.Choice([m.value for m in rehearsal.Mix]), default="rehearsal")
+@click.option("--cluster", type=click.Choice(["cw-us-east-02a", "cw-rno2a"]), default="cw-us-east-02a")
 @rl_build_options
-def main(smoke: bool, mix: str) -> ArtifactStep:
+def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
     """Measure a learning curve in memory or train and export the final policy."""
     name = f"checkpoints/ih233/{mix}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
@@ -48,7 +49,7 @@ def main(smoke: bool, mix: str) -> ArtifactStep:
         relative_path="",
     )
     preset = SNOWBALL.by_name["data-medium"]
-    layout = replace(preset.recipe.layout, priority="interactive", cluster="cw-us-east-02a")
+    layout = replace(preset.recipe.layout, priority="interactive", cluster=cluster)
     workload = layout.workload
     assert isinstance(workload, Training)
     plan = workload.plan
