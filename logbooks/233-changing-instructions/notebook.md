@@ -3841,3 +3841,45 @@ right, then solved only three concert and two gauge pairs. Only
 24/24 direct changes. No initial visit report passed. With Group,
 Actions passed 47 complete episodes against 41 on the release, but
 only 1/72 pairs against 18. All successes replayed. Keep the release.
+
+### 2026-12-31 23:36 UTC — Does supervised practice improve both deliveries?
+
+Use 72 development pairs from three workflows. Each episode requires
+two correct files, an intact source, a separate verification read
+and a normal stop at both stages. A pair requires both episodes.
+All successful episodes replayed in fresh offline workspaces.
+
+| Prompt | Guided pairs | Guided tokens | Actions pairs | Actions tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Group | 22 | 17,082 | 1 | 16,910 |
+| Direct | 0 | 135,945 | 5 | 19,747 |
+| Sort hint | 4 | 17,123 | 1 | 14,217 |
+| Backlog | 7 | 16,911 | 4 | 13,067 |
+| Review | 0 | 16,585 | 0 | 14,827 |
+| Review with Backlog | 0 | 16,165 | 0 | 13,719 |
+| Rewrite | 0 | 23,635 | 1 | 12,746 |
+| Rebuild | 0 | 26,617 | 0 | 12,993 |
+
+With Group, Guided gained four visit pairs and lost none against
+v0.25 Group, up 5.56 points [1.39, 11.11]. All 22 wins came from
+visit totals. Both models fell short on the other workflows.
+Actions gained one concert pair and lost all 22 visit pairs against
+Guided, down 29.17 points [−33.33, −23.61]. With Direct, Actions
+gained five pairs and lost none against Guided. Even its best
+result across ten prompts, nine pairs with Scope, trails the
+release by 12.50 points [−20.83, −2.78].
+
+A correct first file can obscure a poor update. Guided with Backlog
+passed 143/144 first deliveries but only 29 complete episodes.
+With Review, Guided got every fragment decision right for all 24
+restricted visit requests and none of their permitted counterparts.
+Requiring a literal rewrite instead led to 88 length cutoffs with
+full history and 124 with Backlog.
+
+On the separate #172 travel check, Actions passed 108/150 pairs
+with 453,048 generated tokens. Guided passed 107 and v0.25 passed 93.
+This check alone would have missed the loss of workspace accuracy.
+
+Apply the same development protocols to the Partial replication
+after export. Keep v0.25 for deployment. The independent comparison
+remains closed.

@@ -27,6 +27,7 @@ MODELS = {
     "revision": "ih233-revision@2026.12.31.4-step-25",
     "drafts": "ih233-drafts@2026.12.31.6-step-25",
     "guided": "ih233-guided@2026.12.31.30-step-75",
+    "partial": "ih233-partial@2026.12.31.40-step-75",
     "qwen": "Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0",
 }
 CHECKPOINTS = [model for model in MODELS if model not in {"snowball", "qwen"}]
