@@ -3404,3 +3404,47 @@ path. No requests had been sent with that bug.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
     "$MODEL" "$ENDPOINT" "$PREFIX" --mode collect --study regroup
 ```
+
+### 2026-12-31 21:02 UTC — Practice from both a raw input and a previous delivery
+
+[Files and Commands](https://github.com/marin-community/marin-logbooks/commit/134bdb5e6dcfd3d473a686dde74e5d48ec01b432)
+retain the 2,048 text examples in Varied and replace the 2,048
+workspace examples with two new workflows. In one, revise page
+settings while preserving an earlier change and the surrounding file
+layout. In the other, recalculate boards from pack counts while
+broadening or narrowing a selection of wood lots. Both use the same
+six kinds of permission checks. Both put a source file and a correct
+first delivery in a fresh offline workspace and show both in the
+conversation. Only Commands also shows how the assistant made the
+first delivery using sed or awk.
+
+Check exact output bytes and normal completion during training. Only
+the destination is graded in training. The two-stage agent evaluation
+also checks the original file, the first delivery and both readbacks.
+The layout task resembles the development configuration edits, and
+the selection task resembles the development calculations. Neither
+development result can establish transfer to new workflows.
+
+All 4,544 tokenized inputs are distinct within each arm. The longest
+has 659 tokens before tool definitions. All 448 evaluation inputs
+match Varied. Verified that all changed training tasks retain the
+same initial files, instructions and targets across arms. Replayed
+the Commands tasks from the serialized training data with the rollout
+engine. Every initial command reproduced the staged first delivery,
+all 2,048 correct revisions passed and all 2,048 opposite revisions
+failed. Both launch previews resolved without saving weights.
+
+Use 75 updates at interactive priority on 40 H100s per arm. Score
+finished pairs with conflicting filenames at step 75 first, followed
+by matching names, both decision directions, the three text panels
+and token counts. The two arms share an initial policy, training seed
+and data order. These are single runs.
+
+```bash
+mod=experiments.post_training.instructions233
+for pair in files/35 commands/36; do
+  uv run --no-sync python -m "$mod.reinforce" --mix "${pair%/*}" --version "2026.12.31.${pair#*/}" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description "Compare workspace revisions with and without the prior shell command in training" --run
+done
+```
