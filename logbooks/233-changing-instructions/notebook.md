@@ -663,3 +663,40 @@ Each requests four nodes with eight H100s per node.
 
 Check arithmetic retention alongside the two prompt comparisons before making any
 claim about progress. No model has been evaluated on reserved cases.
+
+### 2026-12-31 05:59 UTC — Add workspace actions to the lower-rate treatment
+
+[Generate separate shell tasks](https://github.com/marin-community/marin-logbooks/commit/e62f40dc9bf31995ef49bda3922b21b49e7e4980)
+about stage directions and gauge readings. Each demonstration reads an unfamiliar file,
+performs one change, checks the file and declares completion. A second request changes
+the scope. The same proposed edit is applied or ignored depending on the sender or
+whether it appears in an archived memo. Check the input and output bytes, readback and
+exit codes in a fresh ShellSim guest. All 384 scripted episodes passed both stages.
+Swapping the follow-up actions across decisions failed the tests in both settings.
+
+[Interleave](https://github.com/marin-community/marin-logbooks/commit/e357938b7675c97f511c54a8b10a488e959f53ec)
+one such demonstration per verified workshop example. The Levanter chat processor
+matched the release prompt for every supervised reply. Use direct answers for
+shell actions and thinking mode for the text tasks. The 2,688 action spans account
+for 27,474 of 606,174 supervised tokens. This is 4.53% of the total despite equal
+numbers of conversations. The longest combined example has 2,444 tokens.
+The local and uploaded files agreed on SHA-256
+`fd12d3b5cf7f916b3909d87f8e4deed3c22ae7ac9e29e50c4e5deb7c19146349`.
+
+The [mixed experiment](https://github.com/marin-community/marin-logbooks/commit/2975a5b97ee5a1d5add2ce7d24f4857befbe4fbb)
+keeps the 384 text conversations, learning rate and 24 updates of Gentle. Increase
+the batch to 32 conversations to include all 384 shell demonstrations. Measure both
+direct actions and the original protocol on development. Compare direct actions to
+the same condition on the release. The first two training children were running at
+interactive priority on four nodes each. Iris accepted the interactive coordinator
+`/dlwh/ih233-workshop-mixed-20261231-1` at 05:59 UTC, bringing requests to 96 H100s.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.shell_practice" scratch/233/shell-96.jsonl --count 96
+uv run --no-sync python -m "$mod.interleave" scratch/233/{workshop-32,shell-96,mixed-96}.jsonl
+bash experiments/post_training/instructions233/train.sh mixed cw-us-east-02a submit
+```
+
+The 28 focused tests passed. Neither verified demonstrations nor fitted training
+losses count as evidence of model generalization.
