@@ -189,8 +189,32 @@ async def run(model: str, endpoint: str, path: Path, size: int, prompt: screen.P
     await run_panel(model, endpoint, path, cases, prompt)
 
 
+def unfinished_cases(
+    cases: list[Assignment], model: str, endpoint: str, prompt: screen.Prompt, path: Path
+) -> list[Assignment]:
+    """Resume only missing episodes from the same fixtures, prompt and deployment."""
+    remaining = {client._digest(asdict(c)): c for c in cases}
+    if len(remaining) != len(cases):
+        raise ValueError("Repeated workspace fixture")
+    if not path.exists():
+        return cases
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        if row["endpoint"] != endpoint or row["prompt"] != prompt or row["model"] != model:
+            raise ValueError("Different deployment or prompt")
+        case = remaining.pop(row["fixture"], None)
+        if case is None or row["case"] != case.number or row["allowed"] != case.allowed:
+            raise ValueError("Mismatched or duplicate episode")
+        if not row["stages"] or not row["trace"] or type(row["passed"]) is not bool:
+            raise ValueError("Missing episode evidence")
+    return list(remaining.values())
+
+
 async def run_panel(model: str, endpoint: str, path: Path, cases: list[Assignment], prompt: screen.Prompt) -> None:
     """Run each member in a fresh machine and log first attempts only."""
+    cases = unfinished_cases(cases, model, endpoint, prompt, path)
+    if not cases:
+        return
     factory = ShellSimMachineFactory()
     hub = yaml.safe_load(Path("lib/iris/config/marin.yaml").read_text())["dashboard_url"].rstrip("/")
     token = CfAccessTokenProvider(hub)
@@ -198,7 +222,7 @@ async def run_panel(model: str, endpoint: str, path: Path, cases: list[Assignmen
         transport = client.iris_transport(session, hub, endpoint, token.get_token)
         if model not in {m["id"] for m in (await transport("/models", None))["data"]}:
             raise ValueError("Wrong served model")
-        with path.open("x") as out:
+        with path.open("a") as out:
             async with asyncio.TaskGroup() as group:
                 pending = iter(cases)
 
