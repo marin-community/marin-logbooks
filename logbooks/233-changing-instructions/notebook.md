@@ -902,3 +902,44 @@ and check cost against `--baseline-presentation repeat` and `original`. Verify t
 original case commitment before transforming any conversation. The agent collector
 and replay accept `--action-mode layout` and reject mismatched protocols. Tests used
 public calibration cases only. All confirmation runs remain pending.
+
+### 2026-12-31 07:57 UTC — The two-update smoke improves the simple probes only
+
+The training child, export child and coordinator succeeded on attempt zero with
+interactive priority and zero preemptions. All five training workers finished.
+The four export workers finished too. The executor reported SUCCESS at 07:54 UTC.
+The recovery location contained trainer state and a latest-step marker of 2.
+The native receipt identified step 2 and the exported 26-layer Grug model had
+39 nonempty weight files, 502 indexed tensors and 134,157,840,032 indexed bytes.
+
+The [receipt check](https://github.com/marin-community/marin-logbooks/commit/24728bb279e6e214f8f823da649a9782e8131fdd)
+requires a finite policy loss and gradient norm, full verifier coverage on each
+update and both decisions on every learning probe. Read metrics with
+`finestore.rl.run_records.read_attempt_metrics` for attempt `a9b8a98c17cb`.
+Use the same export root as below. Each step had 73 informative groups out of
+128 groups of four. Mean verifier scores were 0.46875 and 0.47266. Raw gradient
+norms were 0.41146 and 0.41775. The two steps had 56 and 60 length stops.
+
+| Learning probe | Initial individual / 64 | Final individual / 64 | Initial pairs / 32 | Final pairs / 32 | Gained | Lost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Book colors | 42 | 47 | 10 | 15 | 7 | 2 |
+| Workshop | 31 | 33 | 5 | 5 | 1 | 1 |
+
+Joint success rose from 23.44% to 31.25%, with a paired 95% interval for the change
+from −1.56 to +17.19 points. Generated tokens rose from 60,140 to 77,824.
+Workshop submission failures doubled from three to six. This verifies the workflow.
+Longer training must demonstrate gains beyond book colors at acceptable cost.
+
+```bash
+root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.probe_report \
+    "$root/rehearsal-smoke/2026.12.31.2/exports" a9b8a98c17cb --updates 2
+```
+
+Start [one 25-update run](https://github.com/marin-community/marin-logbooks/commit/24728bb279e6e214f8f823da649a9782e8131fdd)
+from the original v0.25 weights. Remove `--smoke` from the second launch and set
+`--version 2026.12.31.3`. Keep the same data seeds, 2,048-token limit and interactive
+P40 allocation. The only scheduled evaluation points are 0 and 25. Iris accepted
+`/dlwh/checkpoints-ih233-rehearsal-2026.12.31.3-coordinator-7d97102f`
+at 07:56 UTC. Use the [pinned development server](https://github.com/marin-community/marin-logbooks/commit/40d9fefac8bcfcfd531d84ce20b87e8b487af879)
+after verifying the terminal receipt and inventory.
