@@ -11,6 +11,7 @@ BF16 marin-2026-12-10 baseline index (plus MXFP8 tool7200 reference, especially 
 from __future__ import annotations
 
 import argparse
+import gc
 import gzip
 import json
 import os
@@ -362,6 +363,8 @@ def main() -> int:
         if fam in armd_base:
             fam_entry["vs_armd_mxfp8_tool7200"] = _pair_vs_baseline(fam, armd_base[fam], e_run)
         audited[fam] = fam_entry
+        del e_run
+        gc.collect()
 
     report = {
         "elapsed_sec": round(time.monotonic() - t0, 2),

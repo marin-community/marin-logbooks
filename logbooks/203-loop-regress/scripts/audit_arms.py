@@ -83,7 +83,14 @@ def _mcnemar_exact_p(b: int, c: int) -> float:
     if n == 0:
         return 1.0
     k = min(b, c)
-    total = sum(math.comb(n, i) for i in range(k + 1)) * (0.5**n)
+    log_n_fact = math.lgamma(n + 1)
+    log_half_n = -n * math.log(2.0)
+    log_terms = [
+        log_n_fact - math.lgamma(i + 1) - math.lgamma(n - i + 1) + log_half_n
+        for i in range(k + 1)
+    ]
+    m = max(log_terms)
+    total = math.exp(m) * sum(math.exp(t - m) for t in log_terms)
     return min(1.0, 2.0 * total)
 
 
