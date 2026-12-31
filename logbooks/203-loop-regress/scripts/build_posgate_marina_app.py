@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Build the v4 public static Marina report for Marin Mochi Snappy (USER-V2-SPEC + USER-tokens + USER-1550-v3 + USER-1635-v4).
+"""Build the v5 public static Marina report for Marin Mochi Snappy (final 23/23 sealed refresh).
 
 Generates:
   - <out_dir>/applet.toml
@@ -12,7 +12,7 @@ Generates:
 Reads existing verified evidence JSONs:
   - logbooks/203-loop-regress/evidence/coord_1110_dec2026_ranking.json
   - logbooks/203-loop-regress/evidence/ladder_steps_paired_02a.json
-  - logbooks/203-loop-regress/evidence/posgate128_pass36.json
+  - logbooks/203-loop-regress/evidence/posgate128_final_sealed.json
   - logbooks/203-loop-regress/evidence/sft1_rl200_tokens_02a.json
   - logbooks/203-loop-regress/evidence/strict198_s1_sft1.json
   - logbooks/203-loop-regress/evidence/strict198_s2_sft2_bf16.json
@@ -76,12 +76,6 @@ AGENT_6 = [
 ]
 
 ALL_23 = CHAT_17 + AGENT_6
-
-PROVISIONAL_FAMILIES: dict[str, dict[str, int]] = {
-    "tb2": {"scored": 242, "attempted": 264, "benchmark": 267},
-    "ot-tblite": {"scored": 284, "attempted": 300, "benchmark": 300},
-    "swebench-science": {"scored": 116, "attempted": 118, "benchmark": 118},
-}
 
 PII_FORBIDDEN_PATTERNS = [
     re.compile(r"\bbenfeuer\b", re.IGNORECASE),
@@ -173,9 +167,8 @@ def load_data(
     for fam in ALL_23:
         ld = ladder["families"][fam]
         pd = posgate["families"][fam]
-        prov = PROVISIONAL_FAMILIES.get(fam)
         pos_scored, pos_att = (int(x) for x in str(pd["edit_coverage"]).split("/"))
-        pos_bench = prov["benchmark"] if prov else int(sft1_r["per_family_meta"][fam]["n_benchmark"])
+        pos_bench = int(sft1_r["per_family_meta"][fam]["n_benchmark"])
         if fam == "mrcr":
             pos_bench = 1196
 
@@ -201,7 +194,6 @@ def load_data(
             {
                 "family": fam,
                 "category": "agent" if fam in AGENT_6 else "chat",
-                "provisional": prov is not None,
                 "pos_scored": pos_scored,
                 "pos_attempted": pos_att,
                 "pos_benchmark": pos_bench,
@@ -292,7 +284,6 @@ def load_data(
 
     chat_rows = [r for r in rows if r["category"] == "chat"]
     agent_rows = [r for r in rows if r["category"] == "agent"]
-    sealed20 = [r for r in rows if not r["provisional"]]
 
     lb23 = sorted(coord["leaderboard_ge15"], key=lambda x: x["mean_23_pct"], reverse=True)
     lb17 = sorted(coord["leaderboard_ge15"], key=lambda x: x["mean_chat17_pct"], reverse=True)
@@ -302,7 +293,6 @@ def load_data(
     return {
         "rows": rows,
         "all23": all23,
-        "sealed20": _agg(sealed20),
         "chat17": chat17,
         "agent6": _agg(agent_rows),
         "est_rank_23": 1 + sum(1 for r in lb23 if r["mean_23_pct"] > all23["snappy"]),
@@ -472,8 +462,6 @@ def render_html(data: dict, commit_sha: str) -> str:
         name = html.escape(r["family"])
         if r["family"] == "arc-agi-2":
             name += "<sup>&dagger;</sup>"
-        if r["provisional"]:
-            name += "<sup>&ddagger;</sup>"
         st3 = r["step3"]
         star3 = "*" if st3["sig"] else ""
         fam_trs.append(
@@ -638,7 +626,7 @@ def render_html(data: dict, commit_sha: str) -> str:
     </p>
 
     <div class="fig">
-      <img src="./main_figure.png" alt="Two-panel bar chart: left shows 23-benchmark mean score rising from 37.35% to 50.67%; right shows 17 chat benchmarks tokens per answer dropping 34.5% from 37.6k to 24.6k">
+      <img src="./main_figure.png" alt="Two-panel bar chart: left shows 23-benchmark mean score rising from {fmt_pct(a23['sft1'])} to {fmt_pct(a23['snappy'])}; right shows 17 chat benchmarks tokens per answer dropping {abs(c17['tok_step3_pct']):.1f}% from {fmt_k(c17['tok_sft2_mxfp8'])} to {fmt_k(c17['tok_snappy'])}">
     </div>
     <p class="note" style="text-align:right; margin-top:-6px;">
       Right panel excludes agent benchmarks: their token counts cover whole multi-turn sessions and depend on the time limit.
@@ -708,7 +696,7 @@ def render_html(data: dict, commit_sha: str) -> str:
         <strong>Loops &amp; tokens:</strong> Marin Mochi Snappy cuts strict chat looping by nearly three-quarters ({fmt_pct(c17['loop_sft2_mxfp8'], 1)} &rarr; {fmt_pct(c17['loop_snappy'], 1)}, <strong>&minus;{abs(c17['loop_step3_rel_pct']):.0f}%</strong>) and writes about a third fewer tokens per answer ({fmt_k(c17['tok_sft2_mxfp8'])} &rarr; {fmt_k(c17['tok_snappy'])}, <strong>&minus;{abs(c17['tok_step3_pct']):.1f}%</strong>).
       </li>
       <li>
-        <strong>Rank:</strong> Would rank <strong>{data['est_rank_23']}th of 22</strong> on the December leaderboard (<strong>{data['est_rank_17']}th</strong> on the 17 chat benchmarks). 3 agent benchmarks are provisional (&ge;90% scored; see per-family footnote).
+        <strong>Rank:</strong> Would rank <strong>{data['est_rank_23']}th of 22</strong> on the December leaderboard (<strong>{data['est_rank_17']}th</strong> on the 17 chat benchmarks).
       </li>
     </ul>
 
@@ -740,7 +728,6 @@ def render_html(data: dict, commit_sha: str) -> str:
         </div>
         <p class="note">
           Sorted by Marin Mochi Snappy paired gain; asterisks (*) mark 95% bootstrap CIs excluding zero.
-          <sup>&ddagger;</sup>Provisional at 12:50 EST: <code>tb2</code> (242/267 scored, 264 attempted), <code>ot-tblite</code> (284/300), <code>swebench-science</code> (116/118); Stage 3 was also incomplete on <code>tb2</code> (242/267) and <code>ot-tblite</code> (287/300).
           <sup>&dagger;</sup><code>arc-agi-2</code> scores use <code>pass@2</code> (SFT1 {fmt_pct(arc_r['sft1'])}, SFT2 {fmt_pct(arc_r['sft2_bf16'])}, Stage 3 {fmt_pct(arc_r['sft2_mxfp8'])}, Marin Mochi Snappy {fmt_pct(arc_r['snappy'])}); paired gain uses trial accuracy on 334 shared trials.
         </p>
       </div>
@@ -798,7 +785,7 @@ def render_html(data: dict, commit_sha: str) -> str:
         <ul>
           <li><strong>Step 2 protocol bundle:</strong> Stage 3 changes four serving settings together (7,200 s tool clock, 8-bit expert weights, speculative decoding, and session routing); the 17 chat benchmarks barely moved ({fmt_delta(c17['step2']['delta'])}), so the {fmt_delta(g6['step2']['delta'])} agent gain comes mainly from the tool clock and session routing.</li>
           <li><strong>Agent scores depend on the time limit:</strong> Switching from the original time limit to the 7,200 s tool clock lifted unpatched SFT2 by {fmt_delta(tb2_r['step2']['delta'])} on <code>tb2</code> ({fmt_delta(ot_r['step2']['delta'])} on <code>ot-tblite</code>), so cross-clock agent gains over SFT1 or RL200 cannot be attributed to model weights or Marin Mochi Snappy.</li>
-          <li><strong>Step 3 sandbox timeout (agents only):</strong> Marin Mochi Snappy used a 300 s sandbox output-collection timeout while Stage 3 used 60 s (leaving Stage 3 incomplete on <code>tb2</code> 242/267 and <code>ot-tblite</code> 287/300), whereas the 17 chat benchmarks match exactly.</li>
+          <li><strong>Step 3 sandbox timeout (agents only):</strong> Marin Mochi Snappy used a 300 s sandbox output-collection timeout while Stage 3 used 60 s (leaving Stage 3 at <code>tb2</code> 242/267 and <code>ot-tblite</code> 287/300; Marin Mochi Snappy sealed at 254/267 on <code>tb2</code>, 284/300 on <code>ot-tblite</code>, and 118/118 on <code>swebench-science</code>), whereas the 17 chat benchmarks match exactly.</li>
         </ul>
       </div>
     </details>
@@ -811,7 +798,7 @@ def render_html(data: dict, commit_sha: str) -> str:
           <li><strong>Logbook &amp; code:</strong> <a href="https://github.com/marin-community/marin-logbooks/issues/203" target="_blank" rel="noopener">marin-community/marin-logbooks#203</a> &middot; branch <code>codex/203-loop-regress</code> @ commit <code>{html.escape(commit_sha)}</code>.</li>
           <li><strong>Paired evidence &amp; canonical loop JSONs:</strong>
             <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/ladder_steps_paired_02a.json'))}" target="_blank" rel="noopener">Stages 1&ndash;3 &amp; sidecars</a> &middot;
-            <a href="{html.escape(filer_url('s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass36.json'))}" target="_blank" rel="noopener">Stage 4 Marin Mochi Snappy</a> &middot;
+            <a href="https://github.com/marin-community/marin-logbooks/blob/{html.escape(commit_sha)}/logbooks/203-loop-regress/evidence/posgate128_final_sealed.json" target="_blank" rel="noopener">Stage 4 Marin Mochi Snappy (sealed JSON)</a> &middot;
             <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/sft1_rl200_tokens_02a.json'))}" target="_blank" rel="noopener">SFT1 tokens</a> &middot;
             <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/strict198_s1_sft1.json'))}" target="_blank" rel="noopener">S1 strict198</a> &middot;
             <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/strict198_s2_sft2_bf16.json'))}" target="_blank" rel="noopener">S2 strict198</a> &middot;
@@ -841,10 +828,10 @@ def assert_clean_public_html(html_text: str) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build v4 minimalist public Marina report for Marin Mochi Snappy.")
+    parser = argparse.ArgumentParser(description="Build v5 minimalist public Marina report for Marin Mochi Snappy (final 23/23 sealed).")
     parser.add_argument("--coord-json", default="logbooks/203-loop-regress/evidence/coord_1110_dec2026_ranking.json")
     parser.add_argument("--ladder-json", default="logbooks/203-loop-regress/evidence/ladder_steps_paired_02a.json")
-    parser.add_argument("--posgate-json", default="logbooks/203-loop-regress/evidence/posgate128_pass36.json")
+    parser.add_argument("--posgate-json", default="logbooks/203-loop-regress/evidence/posgate128_final_sealed.json")
     parser.add_argument("--sft1-tokens-json", default="logbooks/203-loop-regress/evidence/sft1_rl200_tokens_02a.json")
     parser.add_argument("--strict198-s1-json", default="logbooks/203-loop-regress/evidence/strict198_s1_sft1.json")
     parser.add_argument("--strict198-s2-json", default="logbooks/203-loop-regress/evidence/strict198_s2_sft2_bf16.json")
@@ -886,7 +873,7 @@ def main() -> int:
     )
     (out_dir / "applet.toml").write_text(applet_toml, encoding="utf-8")
 
-    print(f"Built v4 Marin Mochi Snappy Marina app in {out_dir}")
+    print(f"Built v5 Marin Mochi Snappy Marina app in {out_dir}")
     print(f"  HTML size: {len(html_text):,} bytes")
     print(
         f"  Chat-17 strict198 runaway_strict: {data['chat17']['loop_sft1']:.2f}% -> {data['chat17']['loop_sft2_bf16']:.2f}% "
