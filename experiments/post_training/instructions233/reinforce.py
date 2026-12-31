@@ -37,8 +37,12 @@ ACTION_TURNS = 4
 @click.option("--smoke", is_flag=True)
 @click.option("--mix", type=click.Choice([m.value for m in rehearsal.Mix]), default="rehearsal")
 @click.option("--cluster", type=click.Choice(["cw-us-east-02a", "cw-rno2a"]), default="cw-us-east-02a")
+@click.option(
+    "--seed", type=click.IntRange(1), help="Set the SkyRL training seed while retaining the practice examples."
+)
+@click.option("--export-curve", is_flag=True, help="Save the last policy from a full learning curve.")
 @rl_build_options
-def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
+def main(smoke: bool, mix: str, cluster: str, seed: int | None, export_curve: bool) -> ArtifactStep:
     """Measure a learning curve in memory or train and export the final policy."""
     name = f"checkpoints/ih233/{mix}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
@@ -57,9 +61,12 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
     study = rehearsal.Mix(mix)
     period = 2 if smoke else preset.updates
     steps = period * CURVE_PERIODS if study.learning_curve and not smoke else period
-    save = not study.learning_curve or (study == rehearsal.Mix.GUIDED and not smoke)
+    if export_curve and (not study.learning_curve or smoke):
+        raise click.UsageError("Export a curve only for a full learning-curve run")
+    save = export_curve or not study.learning_curve or (study == rehearsal.Mix.GUIDED and not smoke)
     preset = replace(
         preset.with_updates(steps),
+        seed=preset.seed if seed is None else seed,
         recipe=replace(preset.recipe, layout=layout),
         model=model,
         default_draft=None,
