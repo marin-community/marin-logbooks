@@ -19,6 +19,7 @@ fi
 uv run --no-sync python -m "$recipe" --preset "$1"
 if [[ "$3" == preview ]]; then exit 0; fi
 name="ih233-$family-$1-20261231-1"
+if [[ "$1" == actions ]]; then name="ih233-$family-$1-20261231-37"; fi
 uv run --no-sync iris --cluster=marin job run --no-wait --job-name "$name" \
     --target-cluster "$2" --priority interactive --cpu 4 --memory 16G --disk 25G \
     --enable-extra-resources --extra cpu --max-retries 0 --timeout 43200 \

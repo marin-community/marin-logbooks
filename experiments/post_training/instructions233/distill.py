@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from marin.execution.lazy import OUT, apply
 from rigging.filesystem.storage_path import StoragePath
 
-from experiments.post_training.instructions233 import collect, interleave, train, verify_training
+from experiments.post_training.instructions233 import interleave, train, verify_training
 from experiments.sft.launcher import ArtifactDatasetSpec, HFModel, SFTPreset, SFTSpec, main
 
 DIGEST = "9e03b1284fdf93b778d0b9b85feb47a6f77e040d407b64c363d2a6872d15fec8"
@@ -78,8 +78,8 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
         if not isinstance(recipe.model, HFModel):
             raise TypeError("Expected a Hugging Face initializer")
         guided = f"{prefix}/checkpoints/ih233/guided/2026.12.31.30/exports/global_step_75/policy"
-        model = replace(recipe.model, model_ref=guided, tokenizer_path=collect.MODELS["snowball"])
-        recipe = replace(recipe, model=model)
+        model = replace(recipe.model, model_ref=guided, tokenizer_path=None)
+        recipe = replace(recipe, model=model, version="2026.12.31.37")
     return replace(result, recipe=recipe)
 
 

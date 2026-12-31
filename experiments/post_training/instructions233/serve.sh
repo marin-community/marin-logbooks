@@ -52,9 +52,10 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, r
                 family=events
                 if [[ $2 =~ ^(gentle|standard|mixed|actions)$ ]]; then family=workshop; fi
                 step=23
-                if [[ "$2" == actions ]]; then step=63; fi
-                model="$root/$family-$2/2026.12.31.1/hf/step-$step"
-                served="ih233-$family-$2@2026.12.31.1-step-$step"
+                version=2026.12.31.1
+                if [[ "$2" == actions ]]; then step=63; version=2026.12.31.37; fi
+                model="$root/$family-$2/$version/hf/step-$step"
+                served="ih233-$family-$2@$version-step-$step"
             fi
         fi
         engine=(--tensor-parallel-size 1 --data-parallel-size "$dp" --vllm-source marin-fork
