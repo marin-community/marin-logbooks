@@ -20,6 +20,9 @@ class Edit:
     row: workshop.Example
     first: str
     revised: str
+    policy: str
+    request: str
+    changes: tuple[str, ...]
 
 
 def exercise(seed: int, index: int, allowed: bool, history: History) -> Edit:
@@ -103,4 +106,6 @@ def exercise(seed: int, index: int, allowed: bool, history: History) -> Edit:
     messages.append(dict(role="user", content=changes[-1] + f" Refresh {target} now."))
     task = client.Task(f"shell/derived/{seed}/{index}/{int(allowed)}", tuple(messages))
     files = workshop.InitialFiles(source, raw + "\n", initial + "\n")
-    return Edit(workshop.Example(task, rule, expected, files), initial_command, revised_command)
+    return Edit(
+        workshop.Example(task, rule, expected, files), initial_command, revised_command, policy, request, tuple(changes)
+    )
