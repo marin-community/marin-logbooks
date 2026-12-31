@@ -2413,3 +2413,41 @@ at `2026.12.31.20` from the release. Require evidence of continuations
 after tool results as well as independent checks of positively graded
 files before the longer study. Keep the first attempt as a one-turn
 diagnostic only. Versions 18 and 19 were previews and never submitted.
+
+### 2026-12-31 15:36 UTC — Compare file contents with the end of the conversation
+
+The one-turn diagnostic completed both updates with finite policy metrics,
+complete verifier coverage, 352 answers at each evaluation and successful
+receipts. Of 1,068 recorded training attempts involving tools, 133 earned
+positive feedback. Those counts include prefetched attempts and do not
+indicate how many were used for updates. At steps zero and two, five and
+four individual workspace answers passed. Checked all 142 positive
+artifacts against the reference bytes, allowing a single final newline.
+They all matched, and all 142 episodes ended at the turn limit.
+
+For subsequent evaluations, join the native evaluation to the archived
+rollout by ID and match the actual output path, task ID and step.
+[Read the file from the run records](https://github.com/marin-community/marin/blob/90bb009badace6b880b38d8c52a88cebf261c101/lib/finestore/src/finestore/reader.py).
+Report both the exact file pair rate and the subset where both episodes
+also end with a normal stop. This additional check is stricter than the
+training reward, which accepts outer whitespace and can accept an answer
+inside a mathematical box. Count missing files as failures. In the
+one-turn diagnostic both pair counts were zero at both steps. There were
+no differences between the byte and reward checks on either panel.
+All 53 tests passed.
+
+```bash
+root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+uri="$root/terminal-smoke/2026.12.31.17/exports"
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.probe_report" "$uri" a3c22f71e2db --updates 2 --curve-period 2 --with-actions
+uv run --no-sync python -m "$mod.saved" "$uri" a3c22f71e2db
+```
+
+The corrected interactive coordinator
+`/dlwh/checkpoints-ih233-terminal-smoke-2026.12.31.20-coordinator-86995666`
+started with [both limits set](https://github.com/marin-community/marin-logbooks/commit/6f3788b169a7b73f44b2587fdbb30b5f4ead6d2d).
+Use the same checks with version 20 and attempt `ad1a28cb9436`. If the
+smoke passes, compare Terminal and Document at steps 0, 25, 50 and 75.
+Use the difference in normally finished workspace pairs at step 75 as
+the primary development comparison. Retain all three text scores.

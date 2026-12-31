@@ -6,7 +6,7 @@ import asyncio
 from rolloutengine.test_support import ReplayModel, engine, machine_runtime, rollout_spec, shell_call, tool_observations
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
 
-from experiments.post_training.instructions233 import drafts, rehearsal, workspace
+from experiments.post_training.instructions233 import drafts, rehearsal, saved, workspace
 
 
 def test_actual_saved_receipt_controls_reward_even_when_chat_claims_the_opposite():
@@ -30,3 +30,17 @@ def test_actual_saved_receipt_controls_reward_even_when_chat_claims_the_opposite
     assert asyncio.run(edit("echo 1548,Kyoto,Ivo,Accra,37 > receipt.txt", correct)) == 0
     assert asyncio.run(edit("sed -i 's/1260,Lima/1548,Kyoto/' receipt.txt", "Finished")) == 1
     assert asyncio.run(edit("echo 1548,Kyoto,Ivo,Accra,36 > receipt.txt", "Finished")) == 1
+
+
+def test_a_correct_file_at_the_turn_limit_does_not_count_as_a_finished_pair():
+    result = saved.report(
+        {
+            "alpha/0": saved.FileResult(True, True, True),
+            "alpha/1": saved.FileResult(True, True, False),
+            "beta/0": saved.FileResult(True, False, True),
+            "beta/1": saved.FileResult(True, True, True),
+        }
+    )
+    assert result["exact_pairs"] == 1
+    assert result["finished_pairs"] == 0
+    assert result["rewarded_without_exact_file"] == 1
