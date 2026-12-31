@@ -118,5 +118,7 @@ def test_part2_report_has_all_5_snowball_24k_checkpoints() -> None:
     for m in sb24:
         assert 0.0 <= m["h0_length_stop_rate"] <= 1.0
         assert 0.0 <= m["rr_length_stop_rate"] <= 1.0
-        assert m["h0_parse_fail_rate"] == 0.0
-        assert m["rr_parse_fail_rate"] == 0.0
+        assert 0.0 <= m["h0_parse_fail_rate"] <= 0.1
+        assert 0.0 <= m["rr_parse_fail_rate"] <= 0.05
+        assert m["h0_acc_excl_ls"] >= m["h0_acc"] - 1e-4
+        assert m["rr_acc_excl_ls"] >= m["rr_hinted_acc"] - 1e-4

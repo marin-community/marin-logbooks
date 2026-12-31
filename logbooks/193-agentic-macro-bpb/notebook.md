@@ -908,7 +908,7 @@ Built `19` live-verified gold-prefix tasks (`4` `ot-tblite` + `15` `terminal-ben
 
 #### 4. Part 2 — Hinted GPQA-D (`5/5` Snowball Full-23 at `24k`, Fail-Closed `Hint-Prior` + Leak-Free Likelihood, `data/round2_part2_report.json`)
 
-All **5/5 Snowball full-23** checkpoints completed the `24k`-token (`24,576`) fail-closed `Hint-Prior` rollout protocol (`198` `H=0` + `198` round-robin truncation-hinted `H ∈ {0.1..0.9}`, answer-redacted, `0` parse fails) plus leak-free hint-conditioned MCQ answer likelihood (`1,782` cells, zero generation) in **`7.74 H100-hr` net** (`11.28 H100-hr` gross incl. `3.54 H100-hr` Kueue preemptions on `cw-rno2a`; note the earlier `12k` canary on `snowball-v0.1` scored `h0 = 62.63% [ls = 10.6%]`, `rr = 78.28% [ls = 6.1%]`, `lik_prob_auc = 0.4208` in `0.94 H100-hr`):
+All **5/5 Snowball full-23** checkpoints completed the `24k`-token (`24,576`) fail-closed `Hint-Prior` rollout protocol (`198` `H=0` + `198` round-robin truncation-hinted `H ∈ {0.1..0.9}`, answer-redacted, parse-fail rates `0.0%–5.6%` at `H=0` and `0.0%–1.0%` at `rr_hnt`) plus leak-free hint-conditioned MCQ answer likelihood (`1,782` cells, zero generation) in **`7.74 H100-hr` net** (`11.28 H100-hr` gross incl. `3.54 H100-hr` Kueue preemptions on `cw-rno2a`; note the earlier `12k` canary on `snowball-v0.1` scored `h0 = 62.63% [ls = 10.6%]`, `rr = 78.28% [ls = 6.1%]`, `lik_prob_auc = 0.4208` in `0.94 H100-hr`):
 
 | Snowball Checkpoint (`24k`) | Agent-6 | Official GPQA-D | `H=0` fail-closed (`excl_ls`, `ls%`, tok) | `rr_hnt` fail-closed (`excl_ls`, `ls%`, tok) | `lik_probAUC` (`tr / mk`) | `lik_logpAUC` | `H100-hr` (net / gross) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
