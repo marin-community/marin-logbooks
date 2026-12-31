@@ -6,6 +6,9 @@ from hashlib import sha256
 import pytest
 from p1_decon import CONTROL_COUNT, L1_RECEIPT, read, write
 from p1_document_registry import (
+    DENO_DOC_BASE,
+    DENO_DOC_REVISION,
+    FACTS_OFFICIAL_RIGHTS,
     FACTS_SOURCE_HOSTS,
     GOVINFO_LICENSE_RECEIPT,
     PacketDocuments,
@@ -15,6 +18,7 @@ from p1_document_registry import (
     licensed_govinfo_document,
 )
 from p1_modern_documents import combine, longbench_reserve_rows
+from p1_seeds import qualified_seed_rows
 from rigging.filesystem.storage_path import StoragePath
 
 
@@ -160,6 +164,63 @@ def test_public_domain_source_license_requires_pinned_government_provenance() ->
     assert licensed_govinfo_document(row)
     assert not licensed_govinfo_document({**row, "source_url": "https://example.com/content/pkg/report"})
     assert not licensed_govinfo_document({**row, "source_revision": "common-pile/usgpo_filtered@main"})
+
+
+@pytest.mark.parametrize(
+    ("changed", "admitted"),
+    (
+        ({}, True),
+        ({"source_revision": "current"}, False),
+        ({"license_receipt": "https://example.org/rights"}, False),
+        ({"source_url": "https://www.consumerfinance.gov/external/guide.pdf"}, False),
+        ({"text": "Reprinted with permission from an outside publisher."}, False),
+        ({"license": "psf-2.0"}, False),
+        ({"license": "mit", "source_url": "https://docs.deno.com/runtime/reference/cli/doc/"}, False),
+        (
+            {
+                "license": "mit",
+                "source_url": "https://docs.deno.com/runtime/reference/cli/doc/",
+                "source_revision": f"denoland/docs@{DENO_DOC_REVISION}",
+                "license_receipt": f"{DENO_DOC_BASE}/LICENSE",
+                "document_domain": "technical documentation",
+            },
+            True,
+        ),
+    ),
+)
+def test_facts_writer_uses_source_rights_from_the_frozen_manifest(tmp_path, changed, admitted) -> None:
+    family = "facts-grounding-v2"
+    row = {
+        "seed_id": "report",
+        "source_url": "https://files.consumerfinance.gov/f/documents/report.pdf",
+        "source_revision": "sha256:" + "a" * 64,
+        "license": "public-domain",
+        "license_receipt": FACTS_OFFICIAL_RIGHTS["finance"][1],
+        "document_domain": "finance",
+        "category": "comparison",
+        "text": "An official report with a single publisher.",
+        **changed,
+    }
+    row["text_sha256"] = sha256(row["text"].encode()).hexdigest()
+    manifest = StoragePath(str(tmp_path / "seeds.json"))
+    write(
+        manifest,
+        {
+            "qualification": {
+                "family": family,
+                "distinct_eligible_seeds": 55_000,
+                "near_duplicate": {"measured": 1000, "flags": 0},
+                "category_quotas": {"comparison": 1},
+                "eval_decontamination_receipt": "sealed-screen.json",
+            },
+            "rows": [row],
+        },
+    )
+    if admitted:
+        assert [item["seed_id"] for item in qualified_seed_rows(manifest, family)] == ["report"]
+    else:
+        with pytest.raises(ValueError, match="Seed license is not admissible"):
+            qualified_seed_rows(manifest, family)
 
 
 def test_facts_documents_interleave_real_publisher_domains() -> None:

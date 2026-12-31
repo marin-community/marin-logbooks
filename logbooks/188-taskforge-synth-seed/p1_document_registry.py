@@ -3,6 +3,7 @@
 
 """Assign licensed documents once and screen long-context packet overlap."""
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -19,15 +20,28 @@ SHARED_CONTAINMENT = 0.10
 GOVINFO_REPOSITORY = "common-pile/usgpo_filtered"
 GOVINFO_REVISION = "b150cc2"
 GOVINFO_LICENSE_RECEIPT = f"https://huggingface.co/datasets/{GOVINFO_REPOSITORY}/tree/{GOVINFO_REVISION}"
+DENO_DOC_REVISION = "d80c71ec75a60ca180fc68c06b266274c4680d08"
+DENO_DOC_BASE = f"https://raw.githubusercontent.com/denoland/docs/{DENO_DOC_REVISION}"
 
 FACTS_DOMAINS = frozenset({"finance", "healthcare", "technical documentation", "legal", "retail"})
 FACTS_SOURCE_HOSTS = {
     "files.consumerfinance.gov": ("finance", "consumerfinance.gov"),
     "www.niddk.nih.gov": ("healthcare", "niddk.nih.gov"),
-    "docs.python.org": ("technical documentation", "python.org"),
+    "docs.deno.com": ("technical documentation", "deno.com"),
     "www.supremecourt.gov": ("legal", "supremecourt.gov"),
     "www.cpsc.gov": ("retail", "cpsc.gov"),
 }
+FACTS_OFFICIAL_RIGHTS = {
+    "finance": (("f/documents/",), "https://www.consumerfinance.gov/privacy/website-privacy-policy/"),
+    "healthcare": (("health-information/",), "https://www.niddk.nih.gov/copyright"),
+    "legal": (("opinions/24pdf/",), "https://www.law.cornell.edu/supremecourt/text/18-1150"),
+    "retail": (
+        ("Business--Manufacturing/Business-Education/", "s3fs-public/"),
+        "https://www.cpsc.gov/Safety-Education/Neighborhood-Safety-Network/Neighborhood-Safety-Network-Frequently-Asked-Questions",
+    ),
+}
+CONTENT_REVISION = re.compile(r"sha256:[0-9a-f]{64}")
+THIRD_PARTY_NOTICE = re.compile(r"\ball rights reserved\b|\b(?:reproduced|reprinted) with permission\b|©", re.I)
 
 
 def facts_publisher(source: str, domain: str) -> str:
@@ -62,6 +76,39 @@ def licensed_govinfo_document(row: dict) -> bool:
         and source.scheme == "https"
         and source.hostname == "www.govinfo.gov"
         and source.path.startswith("/content/pkg/")
+    )
+
+
+def licensed_official_facts_document(row: dict) -> bool:
+    """Bind a federal FACTS excerpt to its publisher, frozen bytes and rights notice."""
+    domain = row.get("document_domain")
+    rights = FACTS_OFFICIAL_RIGHTS.get(domain)
+    source = urlsplit(row.get("source_url", ""))
+    publisher = FACTS_SOURCE_HOSTS.get(source.netloc)
+    if rights is None or publisher is None or publisher[0] != domain:
+        return False
+    paths, receipt = rights
+    return (
+        row.get("license") == "public-domain"
+        and row.get("license_receipt") == receipt
+        and CONTENT_REVISION.fullmatch(row.get("source_revision", "")) is not None
+        and source.scheme == "https"
+        and source.path.removeprefix("/id/").lstrip("/").startswith(paths)
+        and THIRD_PARTY_NOTICE.search(row["text"]) is None
+    )
+
+
+def licensed_deno_document(row: dict) -> bool:
+    """Check the license binding for technical pages from the pinned Deno repository."""
+    source = urlsplit(row.get("source_url", ""))
+    return (
+        source.scheme == "https"
+        and source.netloc == "docs.deno.com"
+        and source.path.startswith("/runtime/")
+        and row.get("document_domain") == "technical documentation"
+        and row.get("license") == "mit"
+        and row.get("source_revision") == f"denoland/docs@{DENO_DOC_REVISION}"
+        and row.get("license_receipt") == f"{DENO_DOC_BASE}/LICENSE"
     )
 
 

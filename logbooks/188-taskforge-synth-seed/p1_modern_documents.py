@@ -21,6 +21,9 @@ from huggingface_hub import HfApi, HfFileSystem
 from iris.cluster.client.job_info import get_job_info
 from p1_decon import compare, read
 from p1_document_registry import (
+    DENO_DOC_BASE,
+    DENO_DOC_REVISION,
+    FACTS_OFFICIAL_RIGHTS,
     GOVINFO_LICENSE_RECEIPT,
     GOVINFO_REPOSITORY,
     GOVINFO_REVISION,
@@ -31,45 +34,43 @@ from p1_document_registry import (
 from p1_documents import REQUEST_TYPES
 from p1_long_seed_l2 import prepare as prepare_pairs
 from p1_seed_l1 import source_screen_hashes
-from p1_seeds import qualified_seed_rows
+from p1_seeds import qualified_seed_rows, seed_license_allowed
 from pypdf import PdfReader
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
 
 TOKENIZER = "marin-community/marin-tokenizer"
-PYTHON_DOC_REVISION = "v3.13.5"
-PYTHON_DOC_BASE = f"https://raw.githubusercontent.com/python/cpython/{PYTHON_DOC_REVISION}"
-PYTHON_DOC_BUNDLES = (
-    ("Containers and iteration", ("collections", "itertools", "functools")),
-    ("Text data and formatting", ("string", "textwrap", "difflib", "pprint")),
-    ("Data classes and typing", ("dataclasses", "typing", "types")),
-    ("Numerical library reference", ("decimal", "fractions", "statistics", "math")),
-    ("File paths and archiving", ("pathlib", "shutil", "zipfile", "tempfile")),
-    ("Command-line interfaces and diagnostics", ("argparse", "logging", "warnings")),
-    ("Calendar, dates and time zones", ("datetime", "calendar", "zoneinfo")),
-    ("Structured file formats", ("csv", "json", "tomllib", "configparser")),
-    ("Language inspection and tokenization", ("inspect", "tokenize", "dis")),
-    ("Database files and binary layouts", ("sqlite3", "struct", "mmap")),
-    ("Testing and measuring runtime behavior", ("unittest", "timeit", "tracemalloc")),
-    ("Ordered collections and lookup", ("bisect", "heapq", "operator")),
-    ("Arrays, enumerations and copying", ("array", "enum", "copy")),
-    ("Text streams and newline handling", ("io", "codecs", "unicodedata")),
-    ("Directories, paths and matching", ("os.path", "glob", "fnmatch")),
-    ("Language syntax and evaluation", ("ast", "symtable", "keyword")),
-    ("Test fixtures and interactive examples", ("unittest.mock", "doctest", "trace")),
+DENO_DOC_PAGES = (
+    "fundamentals/cpu_profiling",
+    "fundamentals/debugging",
+    "fundamentals/modules",
+    "fundamentals/node",
+    "fundamentals/open_telemetry",
+    "fundamentals/typescript",
+    "fundamentals/workspaces",
+    "getting_started/installation",
+    "reference/bundling",
+    "reference/cli/bench",
+    "reference/cli/compile",
+    "reference/cli/doc",
+    "reference/cli/fmt",
+    "reference/cli/pack",
+    "reference/cli/repl",
+    "reference/cli/task",
+    "reference/deno_json",
+    "reference/jsx",
+    "reference/lint_plugins",
+    "reference/lsp_integration",
+    "reference/migration_guide",
+    "reference/node_apis",
+    "reference/ts_config_migration",
+    "reference/vscode",
+    "reference/wasm",
 )
 RETAIL_INDEX = "https://www.cpsc.gov/Business--Manufacturing/Business-Education"
 LEGAL_INDEX = "https://www.supremecourt.gov/opinions/slipopinion/24"
 HEALTH_ROOT = "https://www.niddk.nih.gov/health-information"
 FINANCE_ROOT = "https://files.consumerfinance.gov/f/documents/"
-BREADTH_LICENSES = {
-    "finance": "https://www.consumerfinance.gov/privacy/website-privacy-policy/",
-    "healthcare": "https://www.niddk.nih.gov/copyright",
-    "legal": "https://www.law.cornell.edu/supremecourt/text/18-1150",
-    "retail": (
-        "https://www.cpsc.gov/Safety-Education/Neighborhood-Safety-Network/Neighborhood-Safety-Network-Frequently-Asked-Questions"
-    ),
-}
 FINANCE_REPORTS = (
     "cfpb_financial-literacy-fy-2023_annual-report_2024-08.pdf",
     "cfpb_consumer-credit-card-market-report_2023.pdf",
@@ -227,6 +228,7 @@ def allocate(output: StoragePath, *, facts_breadth: bool = False, supplements: t
         for row in json.loads(part.read_bytes())["rows"]
     ]
     if facts_breadth:
+        candidates = [row for row in candidates if seed_license_allowed("facts-grounding-v2", row)]
         tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
         for row in candidates:
             cleaned = CONTACT_EMAIL.sub("[contact removed]", row["text"])
@@ -274,36 +276,36 @@ def allocate(output: StoragePath, *, facts_breadth: bool = False, supplements: t
 
 
 def inventory_technical_manuals(output: StoragePath) -> None:
-    """Stage disjoint, licensed standard-library reference bundles."""
+    """Stage disjoint technical pages and the pinned MIT license."""
     if get_job_info() is None:
         raise RuntimeError("Document intake must run in-region")
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
     rows = []
     with httpx.Client(follow_redirects=True) as client:
-        license_url = f"{PYTHON_DOC_BASE}/LICENSE"
+        license_url = f"{DENO_DOC_BASE}/LICENSE"
         license_response = client.get(license_url)
         license_response.raise_for_status()
-        notice = "Python Software Foundation documentation. Copyright and PSF License Version 2 apply."
-        for title, modules in PYTHON_DOC_BUNDLES:
-            sections = []
-            for module in modules:
-                url = f"{PYTHON_DOC_BASE}/Doc/library/{module}.rst"
-                response = client.get(url)
-                response.raise_for_status()
-                sections.append(f"{url}\n\n{response.text}")
-            text = f"{notice}\nLicense: {license_url}\n\n" + "\n\n".join(sections)
+        if "MIT License" not in license_response.text:
+            raise ValueError("Technical documentation source lacks the pinned MIT notice")
+        notice = "Deno documentation, copyright the Deno authors, MIT license."
+        for path in DENO_DOC_PAGES:
+            url = f"{DENO_DOC_BASE}/runtime/{path}.md"
+            response = client.get(url)
+            response.raise_for_status()
+            text = CONTACT_EMAIL.sub("[contact removed]", f"{notice}\nSource: {url}\n\n{response.text}")
+            if len(text) > FACTS_CONTEXT_CHAR_LIMIT or EXCLUDED.search(text):
+                continue
             token_count = len(tokenizer.encode(text, add_special_tokens=False))
             if token_count < FACTS_MIN_DOCUMENT_TOKENS:
                 continue
-            reference = f"https://docs.python.org/release/3.13.5/library/{modules[0]}.html"
             checksum = sha256(text.encode()).hexdigest()
             rows.append(
                 {
                     "seed_id": checksum,
-                    "title": title,
-                    "source_url": reference,
-                    "source_revision": f"python/cpython@{PYTHON_DOC_REVISION}",
-                    "license": "psf-2.0",
+                    "title": path.rsplit("/", 1)[-1].replace("_", " "),
+                    "source_url": f"https://docs.deno.com/runtime/{path}/",
+                    "source_revision": f"denoland/docs@{DENO_DOC_REVISION}",
+                    "license": "mit",
                     "license_receipt": license_url,
                     "license_text": license_response.text,
                     "document_domain": "technical documentation",
@@ -379,7 +381,7 @@ def inventory_official_documents(output: StoragePath, domain: str | None = None)
                         "source_url": url,
                         "source_revision": "sha256:" + sha256(response.content).hexdigest(),
                         "license": "public-domain",
-                        "license_receipt": BREADTH_LICENSES[subject],
+                        "license_receipt": FACTS_OFFICIAL_RIGHTS[subject][1],
                         "document_domain": subject,
                         "token_count": count,
                         "text": text,
@@ -513,7 +515,7 @@ def combine(
         ]
         extra = longbench_reserve_rows(older, reserve_screens, references) if reserve_screens and references else []
         if facts_breadth:
-            pools[family] = balanced_facts_documents(modern)
+            pools[family] = balanced_facts_documents([row for row in modern if seed_license_allowed(family, row)])
         else:
             pools[family] = modern if modern_canary else [*modern, *older, *extra]
     assigned = document_assignments(pools, reserved)

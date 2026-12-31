@@ -6,9 +6,10 @@
 import json
 from collections import Counter
 from hashlib import sha256
+from urllib.parse import urlsplit
 
-from finestore.rl.licenses import LicenseVerdict, license_verdict
-from p1_document_registry import licensed_govinfo_document
+from finestore.rl.licenses import DATA_LICENSES, LicenseVerdict, license_verdict
+from p1_document_registry import licensed_deno_document, licensed_govinfo_document, licensed_official_facts_document
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.cohort_quality import MIN_SEED_CAPACITY, Axis, FamilyPolicy, SeedAssignment, SeedPoolEvidence
 from taskforge.model.proposal import parse
@@ -16,11 +17,23 @@ from taskforge.model.proposal import parse
 ROOT = StoragePath("s3://marin-us-east-02a/marin/users/benfeuer/taskforge-188")
 REPAIR_OUTPUT = ROOT / "p1/chat-repair-seeds-v1"
 DUPLICATE_SAMPLE = 1000
+FACTS_SEED_LICENSES = DATA_LICENSES | {"apache-2.0", "cc0-1.0", "mit"}
 
 
 def minimum_capacity(family: str) -> int | None:
     # COORD-0805 authorizes use of the audited ARC inventory after qualification.
     return None if family == "arc-agi-2" else MIN_SEED_CAPACITY
+
+
+def seed_license_allowed(family: str, row: dict) -> bool:
+    """Apply the FACTS seed terms and verify declared public-domain provenance."""
+    if licensed_govinfo_document(row):
+        return True
+    if family == "facts-grounding-v2":
+        if urlsplit(row["source_url"]).hostname == "docs.deno.com":
+            return licensed_deno_document(row)
+        return row["license"].strip().lower() in FACTS_SEED_LICENSES or licensed_official_facts_document(row)
+    return license_verdict((row["license"],)) is LicenseVerdict.ALLOWED
 
 
 def qualified_seed_rows(manifest: StoragePath, family: str) -> list[dict]:
@@ -44,7 +57,7 @@ def qualified_seed_rows(manifest: StoragePath, family: str) -> list[dict]:
         identity = row["seed_id"]
         if identity in identities or not row["source_url"] or not row["source_revision"] or not row["license_receipt"]:
             raise ValueError(f"Missing or duplicate document provenance for {family}")
-        if license_verdict((row["license"],)) is not LicenseVerdict.ALLOWED and not licensed_govinfo_document(row):
+        if not seed_license_allowed(family, row):
             raise ValueError(f"Seed license is not admissible for {family}: {identity}")
         if sha256(row["text"].encode()).hexdigest() != row["text_sha256"]:
             raise ValueError(f"Seed content changed for {family}: {identity}")
