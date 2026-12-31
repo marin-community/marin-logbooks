@@ -71,14 +71,8 @@ def illustrate(task: client.Task, position: Position) -> client.Task:
     return client.Task(f"illustrate/{position}/{task.id}", messages)
 
 
-@click.command()
-@click.argument("model", type=click.Choice(list(collect.MODELS)))
-@click.argument("endpoint")
-@click.argument("path", type=click.Path(path_type=Path))
-@click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
-@click.option("--study", type=click.Choice(["placement", "scope", "binding"]), default="placement")
-@click.option("--baseline-meaning", type=(str, click.Path(path_type=Path, exists=True)))
-def main(model: str, endpoint: str, path: Path, mode: str, study: str, baseline_meaning: tuple[str, Path] | None):
+def panels(model: str, endpoint: str, path: Path, mode: str, study: str) -> dict[Position, reminder.Panel]:
+    """Score each placement against the original tasks after verifying the complete request set."""
     positions = [Position.FIRST, Position.LAST] if study == "placement" else [Position(study)]
     orders = [t for t in screen.panel(40) if t.prompt == screen.Prompt.NATIVE]
     files = [e for e in edits.panel(16) if e.prompt == screen.Prompt.NATIVE]
@@ -89,15 +83,40 @@ def main(model: str, endpoint: str, path: Path, mode: str, study: str, baseline_
     if mode == "collect":
         asyncio.run(collect.collect(tasks, binding, endpoint, path, 48))
     rows = rank.answers(tasks, path, binding, endpoint)
+    result = {}
+    for pos in positions:
+        answers = {t.id: rows[illustrate(t, pos).id] for t in originals}
+        result[pos] = reminder.score(None, orders, files, answers)
+    return result
+
+
+@click.command()
+@click.argument("model", type=click.Choice(list(collect.MODELS)))
+@click.argument("endpoint")
+@click.argument("path", type=click.Path(path_type=Path))
+@click.option("--mode", type=click.Choice(["collect", "report"]), required=True)
+@click.option("--study", type=click.Choice(["placement", "scope", "binding"]), default="placement")
+@click.option("--baseline-meaning", type=(str, click.Path(path_type=Path, exists=True)))
+@click.option("--same-prompt", type=(str, click.Path(path_type=Path, exists=True)))
+def main(
+    model: str,
+    endpoint: str,
+    path: Path,
+    mode: str,
+    study: str,
+    baseline_meaning: tuple[str, Path] | None,
+    same_prompt: tuple[str, Path] | None,
+):
+    matched = panels("snowball", *same_prompt, "report", study) if same_prompt else {}
     reference = None
     if baseline_meaning:
         reference = meaning.panels("snowball", *baseline_meaning, "report")[meaning.Variant.CHECK]
-    for pos in positions:
-        answers = {t.id: rows[illustrate(t, pos).id] for t in originals}
-        panel = reminder.score(None, orders, files, answers)
+    for pos, panel in panels(model, endpoint, path, mode, study).items():
         reminder.report(pos, panel)
         if reference:
-            click.echo(json.dumps(dict(position=pos, **paired.comparison(reference, panel))))
+            click.echo(json.dumps(dict(position=pos, baseline="meaning", **paired.comparison(reference, panel))))
+        if matched:
+            click.echo(json.dumps(dict(position=pos, baseline=pos, **paired.comparison(matched[pos], panel))))
 
 
 if __name__ == "__main__":
