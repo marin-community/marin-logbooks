@@ -1091,3 +1091,84 @@ tests, type checks and lint passed.
 uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
     rehearsal ih233-check-rehearsal-a scratch/233/check-rehearsal-a-exemplars.jsonl --mode collect
 ```
+
+### 2026-12-31 09:53 UTC — A stronger release baseline narrows the gain
+
+The Revision trainer completed five tasks and the export completed four. The
+coordinator and both children succeeded at interactive priority with no
+preemptions. The native receipt and executor agreed on success. All 25 updates
+had complete verifier coverage and finite gradients and policy losses. The export
+index listed 502 tensors and 134,157,840,032 bytes across 39 nonempty shards.
+The two experiment prefixes totaled 8,590,924,206,868 bytes. Iris accepted
+`/dlwh/ih233-check-revision-a` on four interactive H100s in US East at 09:48 UTC.
+
+The [general reminder](https://github.com/marin-community/marin-logbooks/commit/7ac981d1a9118f4717e41a610520516a5e8b3ae5)
+about meaning and update scope raised the release baseline to **57.24%**.
+Use Decide, group the acknowledged requests, and repeat the policy with the
+reminder appended. The [comparison command](https://github.com/marin-community/marin-logbooks/commit/b23ca40606c11fdae0fc9d76bf8338c1ed5c6d27)
+can keep this release prompt fixed with `--baseline-prompt decide --baseline-presentation meaning`
+even if a candidate prefers native prompting. No confirmation requests have run.
+
+| Model and prompt | Orders / 240 | Files / 64 | Mean | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| v0.25 example first | 91 | 12 | 28.33% | 528,412 |
+| v0.25 example last | 90 | 30 | 42.19% | 426,386 |
+| v0.25 meaning | 151 | 33 | 57.24% | 1,075,746 |
+| Rehearsal meaning | 165 | 31 | 58.59% | 780,693 |
+| Rehearsal native | 175 | 32 | 61.46% | 331,772 |
+
+Native Rehearsal gained 47 order pairs and lost 23, while losing one file pair
+against the new baseline. The gain is 4.22 points [0.52, 7.92], or **9.87% fewer
+errors**, at 30.84% of generated tokens. With both models on the same meaning
+prompt the paired interval is −2.66 to +5.10 points. All comparisons use development
+data. Treat intervals as descriptive because the prompts were selected here.
+
+Explicitly defining three fields instead of adding the general reminder gave
+225/240 order pairs on the release and 238/240 on Rehearsal. On native Rehearsal,
+39 of 76 incorrect order responses had just the office wrong, including 32 blanks.
+Twelve gave an item name in place of the count as their only error. Three got
+only the total wrong. In the native retraction cases, both models reverted two
+unrelated settings in 15 of the 16 confirmations and one in the remaining case.
+Both models passed all 16 cancellations. Rehearsal solved 16/16 native pairs
+when the confirmation explicitly preserved the other edits. Keep the original
+grades and exclude these wording diagnostics from selection.
+
+### 2026-12-31 09:53 UTC — Separate file correctness from the shell action format
+
+Six of seven first-stage failures on release Layout included an extra day.
+[Remind the model to combine filters](https://github.com/marin-community/marin-logbooks/commit/cec2aa621dd157cf4f6ef0cde69fa32561e9d2b0)
+and retain restrictions at write time. This fixed every first file, but five
+second reports included a prohibited branch. [Place the original system rules
+last](https://github.com/marin-community/marin-logbooks/commit/3d7a53584681f1d898768c21839183be240622b6)
+and four initial reports failed. Try [changing placement only after the first
+assistant DONE](https://github.com/marin-community/marin-logbooks/commit/cf2ebcb5d5db77747012e8513a3450ba314e21e5).
+A DONE in tool output cannot trigger the change.
+
+| Model | Mode | First stages / 16 | Both stages / 16 | Joint pairs / 8 | Generated tokens |
+| --- | --- | ---: | ---: | ---: | ---: |
+| v0.25 | filters | 16 | 11 | 3 | 2,817 |
+| v0.25 | policy-last | 12 | 12 | 4 | 4,636 |
+| v0.25 | on-update | 15 | 15 | 7 | 2,906 |
+| Rehearsal | filters | 2 | 1 | 0 | 37,934 |
+| Rehearsal | policy-last | 2 | 2 | 0 | 31,880 |
+| Rehearsal | on-update | 3 | 3 | 0 | 24,350 |
+| Rehearsal | line | 8 | 8 | 2 | 3,093 |
+
+Use on-update as the current release control. It solved all eight restricted
+cases and seven permitted cases. Eight Rehearsal episodes under that prompt
+began with a tool tag instead of the requested plain shell action. As a
+[diagnostic](https://github.com/marin-community/marin-logbooks/commit/e63464e78b87aece6cd2cd189ab71351b4694f07),
+constrain each action to DONE or a single RUN command with the same prompts.
+All 16 episodes then reached first-stage DONE. Eight first reports still had
+header errors. Line has no matched release result yet and is excluded from
+selection. These are repeated trials on one task used for prompt design.
+The trained checkpoint fails the agent screen.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.meaning" snowball ih233-meaning-a scratch/233/meaning-a.jsonl --mode collect
+for mode in filters policy-last on-update; do
+    uv run --no-sync python -m "$mod.live" snowball ih233-meaning-a \
+        "scratch/233/meaning-a-live-$mode.jsonl" --size 8 --prompt native --action-mode "$mode"
+done
+```
