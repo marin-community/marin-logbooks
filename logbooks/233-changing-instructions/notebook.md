@@ -1546,3 +1546,52 @@ The controller confirmed interactive priority. At 11:14 UTC all five tasks
 were running. The first five recorded updates had complete verifier coverage
 and finite losses and gradients. The initial practice score was 23/64. No
 independent confirmation questions have been submitted.
+
+### 2026-12-31 11:34 UTC — Completed drafts trade off against workshop accuracy
+
+The training child ending in `af6115a133e7` finished all five tasks at
+interactive priority without preemption. The recovery marker read 25.
+The step directory contained the policy, data and trainer state and the
+export request. All 25 recorded updates had complete verifier coverage,
+finite gradients and finite losses. The four export tasks began at 11:30 UTC.
+The table shows unweighted means of the per-update metrics from the run
+records. Museum and league are the two new training domains.
+
+| Updates | Verifier score | Informative groups | Museum reward | League reward |
+| --- | ---: | ---: | ---: | ---: |
+| 1–5 | 45.04% | 53.75% | 50.22% | 26.46% |
+| 6–10 | 57.97% | 58.91% | 68.28% | 43.56% |
+| 11–15 | 69.80% | 48.13% | 75.56% | 63.92% |
+| 16–20 | 76.13% | 37.19% | 76.03% | 77.73% |
+| 21–25 | 82.85% | 31.72% | 81.78% | 87.72% |
+
+On the original 64 practice pairs the score rose from 23 to 49. Drafts
+matched Revision on book colors at 32/32. It gained three workshop pairs
+and lost ten for 17/32. The overall paired difference against Revision
+was −10.94 points [−20.31, −1.56] at 82.71% of generated tokens. Drafts
+had half as much workshop training data as Revision. Both distribution
+and exposure changed. Compare the same development applications before
+drawing conclusions about revising previously completed work.
+
+### 2026-12-31 11:48 UTC — Verify the third export and begin the development comparison
+
+The training child, export and coordinator all succeeded without preemption.
+Both the executor and the native receipt recorded success. The export index
+listed 502 tensors, 134,157,840,032 bytes and 39 nonempty weight shards.
+The two experiment prefixes totaled 9,531,145,772,111 bytes after export.
+Use existing weights for the next comparisons. The release server is waiting
+for capacity after a second preemption. It has 134 missing responses on the
+last development prompt. That prompt cannot change the selected baseline.
+
+The [drafts recipe](https://github.com/marin-community/marin-logbooks/commit/df7f42b25edb32f33d0d62379b225ca4e8366eca)
+selects the step-25 weights. Iris accepted `/dlwh/ih233-check-drafts-a` at
+11:47 UTC in US East on four H100s. Both this job and the release server
+reported interactive priority. Keep the same request limits, action protocols
+and general graders.
+
+```bash
+root=s3://marin-us-east-02a/tmp/ttl=7d/ih233/checkpoints/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.probe_report \
+    "$root/drafts/2026.12.31.6/exports" af6115a133e7 --updates 25
+bash experiments/post_training/instructions233/serve.sh check-drafts-a drafts
+```
