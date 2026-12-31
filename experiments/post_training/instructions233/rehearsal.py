@@ -93,22 +93,23 @@ class Mix(StrEnum):
     DRAFTS = "drafts"
     EXTENDED = "extended"
     HANDOFF = "handoff"
+    CONCISE = "concise"
 
     @property
     def learning_curve(self) -> bool:
-        return self in (Mix.EXTENDED, Mix.HANDOFF)
+        return self in (Mix.EXTENDED, Mix.HANDOFF, Mix.CONCISE)
 
 
 def training(mix: Mix) -> list[workshop.Example]:
     """Replace half the matched pairs and leave the probes unchanged."""
     if mix == Mix.REHEARSAL:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
-    pairs = TRAIN_PAIRS // 4 if mix in (Mix.DRAFTS, Mix.HANDOFF) else TRAIN_PAIRS // 2
+    pairs = TRAIN_PAIRS // 4 if mix in (Mix.DRAFTS, Mix.HANDOFF, Mix.CONCISE) else TRAIN_PAIRS // 2
     rows = practice(TRAIN_SEED, pairs)
     rows.extend(revisions.example(TRAIN_SEED, i, side) for i in range(2 * pairs) for side in (False, True))
     if mix == Mix.DRAFTS:
         rows.extend(drafts.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
-    if mix == Mix.HANDOFF:
+    if mix in (Mix.HANDOFF, Mix.CONCISE):
         rows.extend(handoff.example(TRAIN_SEED, i, side) for i in range(TRAIN_PAIRS) for side in (False, True))
     random.Random(TRAIN_SEED).shuffle(rows)
     return rows

@@ -93,7 +93,7 @@ def main(smoke: bool, mix: str, cluster: str) -> ArtifactStep:
                 algorithm=sections.Algorithm(rloo_n_filter_zero_reward_groups=False),
             ),
             generator=sections.Generator(
-                chat_template_kwargs={"enable_thinking": True},
+                chat_template_kwargs={"enable_thinking": study != rehearsal.Mix.CONCISE},
                 eval_n_samples_per_prompt=primary.answers,
                 eval_sampling_params=sampling,
             ),

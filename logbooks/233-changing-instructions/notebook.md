@@ -2041,3 +2041,28 @@ mod=experiments.post_training.instructions233.delivery
 uv run --no-sync python -m "$mod" snowball ih233-files-release-a scratch/233/files-release-a --mode collect
 uv run --no-sync python -m "$mod" revision ih233-memo-revision-a scratch/233/files-revision-a --mode collect
 ```
+
+### 2026-12-31 14:26 UTC — Test the direct response setting during training
+
+Revision reached the 512-token summary limit on 696/704 requests. Both
+training and validation had asked the model to reason. For Concise set
+`enable_thinking=False` in both, leaving the 2,048-token response cap
+alone. This requests a direct response through the tokenizer. It does
+not constrain decoding. Check for shorter responses and improved second
+deliveries without losing work orders or exact edits. Compare to Handoff
+at each matching step and use the mean of the three family rates.
+The two conditions change both learning and inference, so compare each
+to its own step zero as well.
+
+Confirmed that all 4,096 examples match Handoff in content and order.
+All 47 tests pass. Run a two-update check first. Require finite learning
+metrics, complete rewards, both validation panels and no saved weights
+before proceeding to 75 updates. Use interactive priority in US East.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+mod=experiments.post_training.instructions233.reinforce
+uv run --no-sync python -m "$mod" --mix concise --smoke --version 2026.12.31.14 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description "Measure development transfer over time without saving policy checkpoints" --run
+```
