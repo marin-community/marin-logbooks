@@ -1838,3 +1838,16 @@ Compare first replies to release and balanced punctuation under the [practice pr
 Iris recorded a coordinator preemption during setup. The first trainer group stopped before recording any training loss. The coordinator and all four replacement training workers succeeded. One execution recorded 17 distinct finite losses from step 0 through 16, starting at 0.783903 and ending at 0.265053. The native checkpoint write completed. The inference export matched the punctuation control on config and index hashes and all 79 shard sizes (268,315,593,568 bytes). The step-16 manifest has SHA-256 `f913fa8a80d5584e1a9eeec702b55edba80fed23b944dd2a74b2658d9f37f2e2`.
 
 Use Reno job `ih172-release28-practice-boxfocus-e433717881` with interactive priority for both coordinator and inference worker. The preview verified the pinned evaluator, tokenizer, generation settings and all 256 distinct requests. The saved release and punctuation replies matched their receipts. Apply the [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) and comparisons above to the first replies. As an additional [mode diagnostic](https://github.com/marin-community/marin-logbooks/blob/5c68a6dd786acc44a6625ce1e817794c5cfd5b60/logbooks/172-snowball-integrity/notebook.md), count algebra replies with exactly one leading nonempty reasoning span and direct replies with no markers. Report these alongside the unchanged official counts. Keep the 23-task evaluation closed until the accuracy, length and accounting requirements all pass.
+
+### 2026-12-31 Boxfocus placement timeout
+
+The inference worker reached CUDA graph capture, then Iris preempted it. While the worker waited for placement again, the coordinator reached its four-hour placement deadline. Both jobs ended. The private record contained only the startup receipt, with zero request claims, replies or metered windows. This attempt contributes no grades.
+
+Run one replacement, `ih172-release28-practice-boxfocusq-e433717881`, with a separate lock and output directory. Keep both jobs at interactive priority in Reno. The placement deadline runs from the original wait even after requeueing. Allow twelve hours for placement to cover a second queue wait after preemption. In the isolated evaluation workspace apply this single change to `lib/marin/src/marin/inference/iris.py`.
+
+```diff
+-_ENDPOINT_PLACEMENT_TIMEOUT_SECONDS = 4 * 3600.0
++_ENDPOINT_PLACEMENT_TIMEOUT_SECONDS = 12 * 3600.0
+```
+
+The preview compared all 3,405 bundled files. Only that file changed, from SHA-256 `372b6710eecaa8b88513e5cfc0845ddd05506d0031b02fa2ee6bc1a6bc3bef9e` to `dc7e8bf78a2d2042e181a6c44b232ac0b665b35589621c95df3cdedb3d972adf`. The checkpoint manifest and both control receipts still match. Keep the same server startup limit, request timeouts, 256 requests, first-reply rule, scoring and thresholds.
