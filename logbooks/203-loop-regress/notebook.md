@@ -734,6 +734,22 @@ All 20 Arm C losses and all 20 Arm D losses were baseline-correct AND baseline-n
   - **Safety gate (`n = 11,812`):** non-length empty final turns **`130 / 11,812 = 1.10%`**, **`0` `#110` merged-boundary artifacts**.
   - **Remaining `4/23` active families (`0` pending):** `ot-tblite` **`266/300` scored (`88.7%`, `285/300 = 95.0%` attempted — 4 scored trials from `90%`!)**, `genomeqa` **`2,401/4,693 = 51.2%`** (past halfway), `tb2` `101/267 = 37.8%` (`110` attempted), `swebench-science` `26/118 = 22.0%` (`34` attempted).
 
+### 2026-12-31 - Milestone 31: `posgate128` (`Arm H3-orth` MXFP8+DSpark+`tool7200`) Pass 19 (`20/23` Audited, `ot-tblite` **`66.22%` `+3.40 pp` & `−5.6%` Tokens Over Arm D** Cutting Arm D's Deficit in Half, `supergpqa-2500` Sealed `2,500/2,500` **`+2.24 pp` `p=0.00135`**, Cumulative **`+1.93 pp` Ahead of Arm D** Across `n = 12,087`, ZERO Stat. Sig. Regressions vs. Unpatched SFT2)
+
+- **Zero-GPU `BATCH` audit jobs (`cw-us-east-08a`, `succeeded`):**
+  - Updated `scripts/audit_h3_orth_23fam.py` to fall back to raw JSON `"status"` parsing on `record.json` when Pydantic `read_record()` rejects `agent_timeout_clock: "tool"`.
+  - `loopregress-posgate128-pass16` (`2m08s`, sealed `supergpqa-2500` at `2,500/2,500` `succeeded`): `evidence/posgate128_pass16.json`.
+  - `loopregress-posgate128-pass19` (`1m11s`, incremental on the 4 remaining families, merged with Pass 16): `s3://marin-us-east-08a/marin/experiments/mochi-loop-v2/regressions/posgate128_pass19.json` ([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fexperiments%2Fmochi-loop-v2%2Fregressions%2Fposgate128_pass19.json)), merged summary `evidence/posgate128_pass19.json`.
+- **Newly audited & sealed `posgate128` families (`20/23` total — `19` at `100%` + `ot-tblite` at `272/300 = 90.7%`, `n = 12,087` paired items):**
+  - **`ot-tblite` (`272/300 = 90.7%` scored — RECOVERS MORE THAN HALF OF ARM D'S `ot-tblite` DEFICIT!):** **`66.22%`** — **`+3.40 pp [−2.45, +9.36]`** (`37W/28L`, `net +9`, `p = 0.321`, tok **`−5.6%`**) vs. **Arm D MXFP8 `tool7200`** (`62.82%`); `−3.28 pp [−7.80, +1.31]` (`22W/31L`, `p = 0.272`, non-significant; len `10.0% → 8.15%`, tok `−25.4%`; `19` clean wrong, `8` early stop/short, `2` length, `2` tool timeout) vs. unpatched SFT2 MXFP8 `tool7200` (`69.13%`); **`+14.92 pp [+7.75, +22.48]` (`60W/19L`, `p < 1e-5`)** vs. SFT2 BF16 (`50.81%`); **`0` empty finals, `0` `#110`**.
+  - **`supergpqa-2500` (`2,500/2,500 = 100%` `succeeded`, finalized from Pass 15's `99.8%`):** **`60.64%`** — **`+2.24 pp [+0.92, +3.60]` (`176W/120L`, `p = 0.00135`, tok `−23.8%`)** vs. Arm D (`58.40%`); **`+6.08 pp [+4.68, +7.48]` (`238W/86L`, `p < 1e-16`, tok `−50.5%`)** vs. unpatched SFT2 MXFP8 (`54.56%`); **`+6.48 pp`** vs. SFT2 BF16 (`54.16%`).
+- **Cumulative `20/23` `posgate128` Paired Aggregate (`n = 12,087` paired items; `16/17` `chat-17` + `4/6` `agent-6` audited):**
+  - **vs. Arm D MXFP8 `tool7200`:** **`51.44% → 53.37%` (`+1.93 pp` ahead of Arm D! `15W/0T/5L`, `2` stat. sig. wins [`gpqa-diamond +2.86 pp`, `supergpqa-2500 +2.24 pp`] vs. `1` stat. sig. loss [`mrcr −3.33 pp`], `1,023W/919L`, `net +104`; `+4.42 pp` average gain over Arm D across the 4 audited agent benchmarks!)**.
+  - **vs. unpatched SFT2 MXFP8 `tool7200`:** **`47.15% → 53.35%` (`+6.20 pp`! `15W/1T/4L`, `12` stat. sig. wins, `1,395W/802L`, `net +593`, ZERO stat. sig. regressions!)**.
+  - **vs. canonical SFT2 BF16:** **`45.87% → 53.34%` (`+7.48 pp`! `18W/0T/2L`, `13` stat. sig. wins, `1,450W/767L`, `net +683`, ZERO stat. sig. regressions!)**.
+  - **Safety gate (`n = 12,087`):** non-length empty final turns **`130 / 12,087 = 1.08%`** (`0` on `ot-tblite`), **`0` `#110` merged-boundary artifacts**.
+  - **Final `3/23` active families (`0` pending):** `genomeqa` **`3,155/4,693 = 67.2%`**, `tb2` **`138/267 = 51.7%`** (`148` attempted), `swebench-science` **`51/118 = 43.2%`** (`67` attempted).
+
 
 
 

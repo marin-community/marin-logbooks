@@ -315,7 +315,11 @@ def main() -> int:
                 try:
                     st = str(getattr(read_record(rec_url), "status", "unknown"))
                 except Exception:
-                    st = "record_unreadable"
+                    try:
+                        with fs8.open(fs_factory.url_to_fs(rec_url)[1], "rb") as rf:
+                            st = str(json.loads(rf.read().decode("utf-8")).get("status", "record_unreadable"))
+                    except Exception:
+                        st = "record_unreadable"
             ns = nt = 0
             if has_res:
                 try:
