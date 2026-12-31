@@ -1,6 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import asyncio
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -8,10 +9,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 from p1_audit import too_easy_signal
+from p1_decon import read, write
 from p1_quality import verify_export_entries
 from p1_seeds import authoring_record, family_quality_inputs, qualified_seed_rows
 from p1_specialized import render_proposals, seal_proposals
-from p1_within_family import answer_key, comparable_pairs, normalize_problem, select
+from p1_within_family import answer_key, comparable_pairs, normalize_problem, qualify, select
 from rigging.filesystem.storage_path import StoragePath
 from rolloutengine.test_support import arithmetic_task
 from taskforge.model.workpiece import WORKPIECE, Repaired, Submission, Terminal, Workpiece
@@ -77,6 +79,28 @@ def test_structural_overlap_uses_staged_data_and_preserves_the_query_cap() -> No
     pairs = comparable_pairs(rows, np.ones((len(rows), 1)))
     assert pairs == []
     assert select(rows, pairs) == ([0, 1], {2: "duplicate", 3: "template_cap"})
+
+
+def test_structural_receipt_can_be_sealed_without_claiming_model_comparisons(tmp_path: Path) -> None:
+    output = StoragePath(str(tmp_path))
+    index = output / "accepted-index.json"
+    entries = [{"workpiece": "structure", "final_digest": "checked"}]
+    write(index, entries)
+    write(
+        output / "within-family-input.json",
+        {
+            "source": str(index),
+            "source_sha256": sha256(index.read_bytes()).hexdigest(),
+            "rows": [{"family": "pdbthink", "template": "contact", "pinned_structure": "frozen"}],
+            "pairs": [],
+            "entries": entries,
+            "embedding_revision": None,
+        },
+    )
+    asyncio.run(qualify(output, hosted=True))
+    receipt = read(output / "within-family-receipt.json")
+    assert receipt["retained"] == {"structure": "checked"}
+    assert receipt["comparison_models"] == {}
 
 
 def test_factual_overlap_uses_the_qualified_seed_category(tmp_path: Path) -> None:

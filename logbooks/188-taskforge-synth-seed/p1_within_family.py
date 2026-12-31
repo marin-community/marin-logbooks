@@ -13,7 +13,7 @@ from itertools import batched, combinations
 
 import numpy as np
 from marin.processing.embeddings.harrier import HARRIER_DIM, HARRIER_REPO, HARRIER_REVISION, HarrierConfig, load_harrier
-from p1_decon import read, teacher, write
+from p1_decon import comparison_models, read, teacher, write
 from p1_quality import PDBTHINK_STRUCTURE_IMPORTER, ROUND_TWO_TEMPLATE_SHARES, WITHIN_FAMILY_FAMILIES
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TextMessage, VerifyitGrader, verifyit_spec
@@ -125,13 +125,18 @@ def prepare(index: StoragePath, output: StoragePath) -> None:
     print("P1_WITHIN_FAMILY_PAIRS", len(entries), len(pairs), sum(pair["answer_overlap"] for pair in pairs), flush=True)
 
 
-async def label(client, left: str, right: str) -> str:
+async def label(client, left: str, right: str, *, hosted: bool = False) -> str:
     turns = [
         {"role": "system", "content": INSTRUCTIONS},
         {"role": "user", "content": json.dumps({"first": left, "second": right})},
     ]
+    policy = (
+        LLMPolicy(max_tokens=8192, max_continuations=1, temperature=0, top_p=1.0)
+        if hosted
+        else LLMPolicy(max_tokens=1024, max_continuations=1, temperature=0)
+    )
     for _ in range(2):
-        reply = await client.complete(turns, LLMPolicy(max_tokens=1024, max_continuations=1, temperature=0))
+        reply = await client.complete(turns, policy)
         try:
             value = json.loads(reply.content.strip().removeprefix("```json").removesuffix("```"))
         except json.JSONDecodeError:
@@ -190,31 +195,36 @@ def select(rows: list[dict], measured: list[dict]) -> tuple[list[int], dict[int,
     return select_clusters(rows, *cluster(rows, measured))
 
 
-async def qualify(output: StoragePath) -> None:
+async def qualify(output: StoragePath, *, hosted: bool = False) -> None:
     packet = read(output / "within-family-input.json")
     rows, pairs = packet["rows"], packet["pairs"]
     if sha256(StoragePath(packet["source"]).read_bytes()).hexdigest() != packet["source_sha256"]:
         raise ValueError("The within-family input index changed after embedding")
+    models = comparison_models(hosted=hosted)
 
     async def compare(pair: dict, screen, confirm) -> dict:
         left, right = (rows[pair[key]]["prompt"] for key in ("left", "right"))
-        pair_identity = sha256(json.dumps([INSTRUCTIONS, pair, left, right], sort_keys=True).encode()).hexdigest()
+        contract = [INSTRUCTIONS, pair, left, right]
+        if hosted:
+            contract.append(models)
+        pair_identity = sha256(json.dumps(contract, sort_keys=True).encode()).hexdigest()
         path = output / "judge" / f"{pair_identity}.json"
         if path.exists():
             receipt = read(path)
             if any(receipt[key] != value for key, value in pair.items()):
                 raise ValueError("A cached within-family verdict belongs to a different pair")
             return receipt
-        first = await label(screen, left, right)
-        verdict = await label(confirm, left, right) if first != "DISTINCT" else first
+        first = await label(screen, left, right, hosted=hosted)
+        verdict = await label(confirm, left, right, hosted=hosted) if first != "DISTINCT" else first
         result = {**pair, "screen": first, "verdict": verdict}
         write(path, result)
         return result
 
     measured = []
-    async with teacher("deepseek") as screen, teacher("mistral") as confirm:
-        for batch in batched(pairs, 4):
-            measured.extend(await asyncio.gather(*(compare(pair, screen, confirm) for pair in batch)))
+    if pairs:
+        async with teacher("deepseek", hosted=hosted) as screen, teacher("mistral", hosted=hosted) as confirm:
+            for batch in batched(pairs, 4):
+                measured.extend(await asyncio.gather(*(compare(pair, screen, confirm) for pair in batch)))
     duplicates, templates = cluster(rows, measured)
     admitted, rejected = select_clusters(rows, duplicates, templates)
     entries = packet["entries"]
@@ -224,6 +234,7 @@ async def qualify(output: StoragePath) -> None:
         "template_cap": TEMPLATE_CAP,
         "embeddings": packet["embedding_revision"],
         "measured": len(measured),
+        "comparison_models": models if measured else {},
         "retained": {entries[i]["workpiece"]: entries[i]["final_digest"] for i in admitted},
         "withheld": {entries[i]["workpiece"]: reason for i, reason in rejected.items()},
         "outcomes": Counter(rejected.values()),
@@ -254,11 +265,12 @@ def main() -> None:
     parser.add_argument("stage", choices=("prepare", "judge"))
     parser.add_argument("index", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
+    parser.add_argument("--hosted-teachers", action="store_true", help="Use the hosted DeepSeek and Mistral pair")
     args = parser.parse_args()
     if args.stage == "prepare":
         prepare(args.index, args.output)
     else:
-        asyncio.run(qualify(args.output))
+        asyncio.run(qualify(args.output, hosted=args.hosted_teachers))
 
 
 if __name__ == "__main__":
