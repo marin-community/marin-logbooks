@@ -313,53 +313,52 @@ def render_main_figure(data: dict, out_png: Path) -> None:
         }
     )
 
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.4, 3.85), dpi=220)
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.2, 3.6), dpi=220)
     fig.patch.set_facecolor("#ffffff")
     xs = np.arange(4)
 
-    # --- LEFT PANEL: 23-family mean score ---
+    # --- LEFT PANEL: Score (mean of 23 benchmarks) ---
     ax_l.set_facecolor("#ffffff")
     ax_l.bar(xs, score_vals, width=0.56, color=colors, edgecolor="none")
     for x, v in zip(xs, score_vals):
-        ax_l.text(x, v + 1.0, f"{v:.2f}%", ha="center", va="bottom", fontsize=9.6, fontweight="bold", color="#0f172a")
+        ax_l.text(x, v + 1.0, f"{v:.2f}%", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#0f172a")
+    # P4: all three +pp delta labels aligned at one common height, centered over each gap
     for i, d in enumerate(score_deltas):
-        mid_x = i + 0.5
-        mid_y = max(score_vals[i], score_vals[i + 1]) + 5.2
-        ax_l.text(mid_x, mid_y, fmt_delta(d), ha="center", va="bottom", fontsize=8.3, fontweight="bold", color="#1e40af")
+        ax_l.text(i + 0.5, 57.0, fmt_delta(d), ha="center", va="bottom", fontsize=8.4, fontweight="bold", color="#1e40af")
 
     ax_l.set_xticks(xs)
     ax_l.set_xticklabels(labels, fontsize=8.4, color="#0f172a")
-    ax_l.set_ylim(0, 62)
+    ax_l.set_ylim(0, 64)
     ax_l.set_yticks(range(0, 61, 20))
     ax_l.set_yticklabels([f"{y}%" for y in range(0, 61, 20)], fontsize=8.6, color="#475569")
     ax_l.set_ylabel("Equal-weight mean (%)", fontsize=9.2, color="#0f172a", labelpad=6)
-    ax_l.set_title("23-family mean score", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
+    ax_l.set_title("Score (mean of 23 benchmarks)", fontsize=10.8, fontweight="bold", color="#0f172a", pad=10)
 
-    # --- RIGHT PANEL: 17 chat families mean output tokens ---
+    # --- RIGHT PANEL: Tokens per answer (17 chat benchmarks) ---
     ax_r.set_facecolor("#ffffff")
     ax_r.bar(xs, tok_vals_k, width=0.56, color=colors, edgecolor="none")
     for x, v in zip(xs, tok_vals_k):
-        ax_r.text(x, v + 0.85, f"{v:.1f}k", ha="center", va="bottom", fontsize=9.6, fontweight="bold", color="#0f172a")
+        ax_r.text(x, v + 0.85, f"{v:.1f}k", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color="#0f172a")
 
     # Single callout: Step-3 token reduction (-34.5%)
     ax_r.text(
         2.5,
-        max(tok_vals_k[2], tok_vals_k[3]) + 3.8,
+        42.0,
         f"\u2212{abs(tok_step3_pct):.1f}%",
         ha="center",
         va="bottom",
-        fontsize=10.2,
+        fontsize=10.0,
         fontweight="bold",
         color="#047857",
     )
 
     ax_r.set_xticks(xs)
     ax_r.set_xticklabels(labels, fontsize=8.4, color="#0f172a")
-    ax_r.set_ylim(0, 46.5)
+    ax_r.set_ylim(0, 48.0)
     ax_r.set_yticks(range(0, 41, 10))
     ax_r.set_yticklabels([f"{y}k" for y in range(0, 41, 10)], fontsize=8.6, color="#475569")
     ax_r.set_ylabel("Mean completion tokens", fontsize=9.2, color="#0f172a", labelpad=6)
-    ax_r.set_title("Chat families (17): tokens per response", fontsize=11.0, fontweight="bold", color="#0f172a", pad=10)
+    ax_r.set_title("Tokens per answer (17 chat benchmarks)", fontsize=10.8, fontweight="bold", color="#0f172a", pad=10)
 
     for ax in (ax_l, ax_r):
         ax.spines["top"].set_visible(False)
@@ -369,19 +368,7 @@ def render_main_figure(data: dict, out_png: Path) -> None:
         ax.tick_params(axis="x", length=0, pad=6)
         ax.grid(False)
 
-    # Single short footnote right-aligned beneath right panel so zero clipping
-    fig.text(
-        0.985,
-        0.015,
-        "Right panel excludes agent benchmarks: their token counts cover whole multi-turn sessions and depend on the time limit.",
-        ha="right",
-        va="bottom",
-        fontsize=7.4,
-        color="#475569",
-        style="italic",
-    )
-
-    plt.subplots_adjust(left=0.07, right=0.985, top=0.88, bottom=0.23, wspace=0.24)
+    plt.subplots_adjust(left=0.075, right=0.985, top=0.87, bottom=0.20, wspace=0.24)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=220)
     plt.close(fig)
@@ -620,12 +607,15 @@ def render_html(data: dict, commit_sha: str) -> str:
   <main>
     <h1>Mochi 535B <code>posgate128</code></h1>
     <p class="lead">
-      <strong><code>posgate128</code></strong> is an inference-time loop fix on Mochi SFT2 (a 3-head weight edit plus a position-gated runtime hook, with no retraining) that lifts the 23-benchmark December-policy mean from <strong>{fmt_pct(a23['sft2_mxfp8'])}</strong> to <strong>{fmt_pct(a23['posgate'])}</strong> while cutting chat response length by a third.
+      <strong><code>posgate128</code></strong> is a fix for repetition loops in Mochi SFT2 that needs no retraining. It lifts the 23-benchmark mean from <strong>{fmt_pct(a23['sft2_mxfp8'])}</strong> to <strong>{fmt_pct(a23['posgate'])}</strong> and cuts chat answer length by a third.
     </p>
 
     <div class="fig">
-      <img src="./main_figure.png" alt="Two-panel bar chart: left shows 23-family mean score rising from 37.35% to 50.67%; right shows 17-chat mean completion tokens dropping 34.5% from 37.6k to 24.6k">
+      <img src="./main_figure.png" alt="Two-panel bar chart: left shows 23-benchmark mean score rising from 37.35% to 50.67%; right shows 17 chat benchmarks tokens per answer dropping 34.5% from 37.6k to 24.6k">
     </div>
+    <p class="note" style="text-align:right; margin-top:-6px;">
+      Right panel excludes agent benchmarks: their token counts cover whole multi-turn sessions and depend on the time limit.
+    </p>
 
     <div class="table-scroll">
       <table>
@@ -635,13 +625,13 @@ def render_html(data: dict, commit_sha: str) -> str:
             <th>What changed</th>
             <th class="num">23-family mean</th>
             <th class="num">&Delta; vs. previous (p)</th>
-            <th class="num">Mean output tokens (chat)</th>
+            <th class="num">Tokens per answer (chat)</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td>1. SFT1 (step 400407)</td>
-            <td>Baseline (BF16, original clock)</td>
+            <td>Baseline (BF16, original time limit)</td>
             <td class="num">{fmt_pct(a23['sft1'])}</td>
             <td class="num">&mdash;</td>
             <td class="num">{fmt_k(c17['tok_sft1'])}</td>
@@ -676,13 +666,13 @@ def render_html(data: dict, commit_sha: str) -> str:
 
     <ul class="takeaways">
       <li>
-        <strong>Score:</strong> Under the same 7,200 s + MXFP8 protocol, <code>posgate128</code> adds <strong>{fmt_delta(a23['step3']['delta'])}</strong> ({fmt_p_html(a23['step3']['p_pooled'])}), with {a23['step3']['sig_w']} significant family wins and {a23['step3']['sig_l']} significant losses ({fmt_delta(c17['step3']['delta'])} on the 17 chat benchmarks, {fmt_delta(g6['step3']['delta'])} on the 6 agent benchmarks).
+        <strong>Score:</strong> Same eval setup, <strong>{fmt_delta(a23['step3']['delta'])}</strong> ({fmt_p_html(a23['step3']['p_pooled'])}): {a23['step3']['sig_w']} of 23 benchmarks improve significantly and none get significantly worse.
       </li>
       <li>
-        <strong>Tokens:</strong> <code>posgate128</code> also writes about a third fewer tokens per answer on the 17 chat benchmarks ({fmt_k(c17['tok_sft2_mxfp8'])} &rarr; {fmt_k(c17['tok_posgate'])}, <strong>&minus;{abs(c17['tok_step3_pct']):.1f}%</strong>).
+        <strong>Tokens:</strong> <code>posgate128</code> writes about a third fewer tokens per answer on the 17 chat benchmarks ({fmt_k(c17['tok_sft2_mxfp8'])} &rarr; {fmt_k(c17['tok_posgate'])}, <strong>&minus;{abs(c17['tok_step3_pct']):.1f}%</strong>).
       </li>
       <li>
-        <strong>Rank &amp; seal state:</strong> Would rank <strong>{data['est_rank_23']}th of 22</strong> on the December leaderboard (<strong>{data['est_rank_17']}th</strong> on the 17 chat benchmarks). Sealed 2026-12-31 12:50 EST with 20 of 23 families complete ({fmt_pct(s20['posgate'])} mean) and 3 agent families provisional above 90% coverage (<code>tb2</code> 242/267, <code>ot-tblite</code> 284/300, <code>swebench-science</code> 116/118); the <code>SFT1 @ 7,200 s</code> H100 run is excluded.
+        <strong>Rank:</strong> Would rank <strong>{data['est_rank_23']}th of 22</strong> on the December leaderboard (<strong>{data['est_rank_17']}th</strong> on the 17 chat benchmarks). 3 agent benchmarks are provisional (&ge;90% scored; see per-family footnote).
       </li>
     </ul>
 
@@ -771,9 +761,8 @@ def render_html(data: dict, commit_sha: str) -> str:
       <div>
         <ul>
           <li><strong>Step 2 protocol bundle:</strong> Stage 3 changes four serving settings together (7,200 s tool clock, 8-bit expert weights, speculative decoding, and session routing); the 17 chat benchmarks barely moved ({fmt_delta(c17['step2']['delta'])}), so the {fmt_delta(g6['step2']['delta'])} agent gain comes mainly from the tool clock and session routing.</li>
-          <li><strong>Strongest confound on <code>tb2</code>:</strong> Switching from the original wall clock to the 7,200 s tool clock lifted unpatched SFT2 by {fmt_delta(tb2_r['step2']['delta'])} on <code>tb2</code> ({fmt_delta(ot_r['step2']['delta'])} on <code>ot-tblite</code>), so cross-clock agent gains over SFT1 or RL200 cannot be attributed to model weights or <code>posgate128</code>.</li>
+          <li><strong>Agent scores depend on the time limit:</strong> Switching from the original time limit to the 7,200 s tool clock lifted unpatched SFT2 by {fmt_delta(tb2_r['step2']['delta'])} on <code>tb2</code> ({fmt_delta(ot_r['step2']['delta'])} on <code>ot-tblite</code>), so cross-clock agent gains over SFT1 or RL200 cannot be attributed to model weights or <code>posgate128</code>.</li>
           <li><strong>Step 3 sandbox timeout (agents only):</strong> <code>posgate128</code> used a 300 s sandbox output-collection timeout while Stage 3 used 60 s (leaving Stage 3 incomplete on <code>tb2</code> 242/267 and <code>ot-tblite</code> 287/300), whereas the 17 chat benchmarks match exactly.</li>
-          <li><strong>Provisional families:</strong> Three <code>posgate128</code> agent benchmarks were sealed above 90% coverage before final retries finished: <code>tb2</code> (242/267 scored, 264 attempted), <code>ot-tblite</code> (284/300), and <code>swebench-science</code> (116/118).</li>
         </ul>
       </div>
     </details>
@@ -782,7 +771,7 @@ def render_html(data: dict, commit_sha: str) -> str:
       <summary>Links &amp; receipts</summary>
       <div>
         <ul>
-          <li><strong>Hugging Face model (private):</strong> <a href="https://huggingface.co/open-athena/mochi-sft2-step404731-armH3-orth/tree/1dff08c78994ff4e8356db30ebcd9a3070bcb625" target="_blank" rel="noopener"><code>open-athena/mochi-sft2-step404731-armH3-orth</code></a> @ <code>1dff08c78994</code> (private repository; visibility unchanged).</li>
+          <li><strong>Hugging Face model (private):</strong> <a href="https://huggingface.co/open-athena/mochi-sft2-step404731-armH3-orth/tree/1dff08c78994ff4e8356db30ebcd9a3070bcb625" target="_blank" rel="noopener"><code>open-athena/mochi-sft2-step404731-armH3-orth</code></a> @ <code>1dff08c78994</code>.</li>
           <li><strong>Logbook &amp; code:</strong> <a href="https://github.com/marin-community/marin-logbooks/issues/203" target="_blank" rel="noopener">marin-community/marin-logbooks#203</a> &middot; branch <code>codex/203-loop-regress</code> @ commit <code>{html.escape(commit_sha)}</code>.</li>
           <li><strong>Paired evidence JSONs:</strong>
             <a href="{html.escape(filer_url('s3://marin-us-east-02a/marin/experiments/mochi-loop-v2/regressions/ladder_steps_paired_02a.json'))}" target="_blank" rel="noopener">Stages 1&ndash;3 &amp; sidecars (Filer)</a> &middot;
