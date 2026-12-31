@@ -3203,3 +3203,28 @@ uv run --no-sync python -m "$mod.exemplars" guided "$ENDPOINT" "$REPEAT" --mode 
 uv run --no-sync python -m "$mod.travel" guided "$ENDPOINT" "$TRAVEL_RESULTS" --mode collect --panel "$TRAVEL"
 uv run --no-sync python -m "$mod.general" "$DIRECTORY" guided "$ENDPOINT" "$RESULTS" --mode collect
 ```
+
+### 2026-12-31 20:12 UTC — Separate the prompt effect from the training effect
+
+With the Meaning prompt held fixed, Guided passed 212/240 order pairs
+and 32/64 edits. That is 69.17%, up 11.93 points [8.59, 15.21] over
+v0.25 and a 27.89% reduction in failures. It gained 66 pairs and lost
+six. It passed every lock and delegation but no quotation or retraction
+in the edit tasks. The separate clarification control supplied definitions
+for the orders and unambiguous wording for the 16 retractions. Guided
+passed all 256 pairs under that control. Only the original wording counts.
+
+On placement, Guided with Scope passed 10/128 gauge pairs and 92/128
+directory pairs against 0 and 4 with no reminder. With the reminder it
+ignored 106/256 historical suggestions and applied 207/256 direct updates.
+It generated 346,165 tokens, up from 302,708. The paired gain over v0.25
+with the reminder was 6.25 points [0.78, 11.33]. Revision with the same
+reminder scored 176/256 against 102/256 for Guided. These are repeated
+variants of 64 problems.
+
+In the two-stage shell panel, Guided with Resume verified 28/144
+episodes and 3/72 pairs. With Scope it verified 25 episodes and one
+pair. The only successful pairs were visit totals. The release got
+no pairs with either prompt. Both paired intervals included zero
+and the gains fell short of ten points. With either prompt Guided
+passed every initial gauge file and failed every revised gauge file.
