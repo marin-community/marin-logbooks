@@ -1055,7 +1055,7 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --mix revision --version 2026.12.31.4 \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Test whether broader revision practice transfers across tasks' \
-    --secret-ref secret/tasks/teams/research/wandb --run
+    --run
 ```
 
 ### 2026-12-31 09:30 UTC — The two mixtures finish within one practice pair

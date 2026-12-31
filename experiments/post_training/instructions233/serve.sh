@@ -38,7 +38,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, rehearsal,
             if [[ "$2" =~ ^(rehearsal|revision|drafts)$ ]]; then
                 version=2026.12.31.3
                 if [[ "$2" == revision ]]; then version=2026.12.31.4; fi
-                if [[ "$2" == drafts ]]; then version=2026.12.31.5; fi
+                if [[ "$2" == drafts ]]; then version=2026.12.31.6; fi
                 model="$root/$2/$version/exports/global_step_25/policy"
                 served="ih233-$2@$version-step-25"
             else
