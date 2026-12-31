@@ -51,9 +51,17 @@ def snapshot(root, phase, previous, *, runs=None, target=None):
     }
 
 
-def monitor_wave(root: StoragePath, runs: StoragePath, name: JobName, target: int, *, phase: str = "chat"):
+def monitor_wave(
+    root: StoragePath,
+    runs: StoragePath,
+    name: JobName,
+    target: int,
+    *,
+    phase: str = "chat",
+    receipt_prefix: StoragePath | None = None,
+):
     previous = {}
-    output = runs / "pre-release/monitor"
+    output = receipt_prefix or runs / "pre-release/monitor"
     midpoint = output / "midpoint.json"
     client = iris_ctx().client
     while True:
@@ -78,12 +86,20 @@ def main():
     parser.add_argument("--job-id", type=JobName.from_wire)
     parser.add_argument("--expected", type=int)
     parser.add_argument("--phase", choices=tuple(TARGETS), default="chat")
+    parser.add_argument("--receipt-prefix", type=StoragePath)
     args = parser.parse_args()
     root = StoragePath(args.root)
     if any(value is not None for value in (args.wave_runs, args.job_id, args.expected)):
         if args.wave_runs is None or args.job_id is None or args.expected is None or args.expected < 1:
             parser.error("A repair wave needs its run directory, Iris job ID and expected slot count")
-        monitor_wave(root, args.wave_runs, args.job_id, args.expected, phase=args.phase)
+        monitor_wave(
+            root,
+            args.wave_runs,
+            args.job_id,
+            args.expected,
+            phase=args.phase,
+            receipt_prefix=args.receipt_prefix,
+        )
         return
     previous = {phase: {} for phase in TARGETS}
     published = {
