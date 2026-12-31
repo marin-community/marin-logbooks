@@ -369,14 +369,14 @@ def render_main_figure(data: dict, out_png: Path) -> None:
         ax.tick_params(axis="x", length=0, pad=6)
         ax.grid(False)
 
-    # Single short footnote beneath right panel explaining agent exclusion
+    # Single short footnote right-aligned beneath right panel so zero clipping
     fig.text(
-        0.74,
+        0.985,
         0.015,
-        "Agent benchmarks excluded: their token counts cover whole multi-turn sessions and depend on the time limit.",
-        ha="center",
+        "Right panel excludes agent benchmarks: their token counts cover whole multi-turn sessions and depend on the time limit.",
+        ha="right",
         va="bottom",
-        fontsize=7.3,
+        fontsize=7.4,
         color="#475569",
         style="italic",
     )
