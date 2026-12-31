@@ -20,6 +20,7 @@ from .marker_policy import DIRECT, THINK
 from .release_meter import END_THINK, START_THINK, Usage
 
 MARKERS = (START_THINK, END_THINK)
+LONG_ALGEBRA = 512
 ARMS = ("boxperiod", "release", "boxpeak", "maskmarkers", "maskclose", "barebox")
 
 
@@ -191,6 +192,7 @@ def compare(left: Path, right: Path, before: list[practice_report.Result], after
             n=1,
             identical=int(old == new),
             diverged_at_error=int(at_error),
+            at_error_change=(len(new) - len(old)) if at_error else 0,
             old_correct=int(a.correct),
             new_correct=int(b.correct),
             gained=int(b.correct and not a.correct),
@@ -216,6 +218,15 @@ def main(practice: Path, tokenizer: Path, additional: tuple[Path, ...]):
     arms = [reference, *additional] if additional else [practice / arm for arm in ARMS]
     results = [audit(root, reference, panel, tok) for root in arms]
     if additional:
+        # Freeze membership on the archived boxperiod responses before comparing other arms.
+        algebra = results[0][: release_practice.ITEMS]
+        for label, indices in (
+            ("long", [i for i, r in enumerate(algebra) if r.usage.generated > LONG_ALGEBRA]),
+            ("short", [i for i, r in enumerate(algebra) if r.usage.generated <= LONG_ALGEBRA]),
+        ):
+            for arm, rows in zip(arms, results, strict=True):
+                subset = [rows[i] for i in indices]
+                print(arm.name, label, len(indices), practice_report.summary(subset))
         for left, right in combinations(range(len(arms)), 2):
             compare(arms[left], arms[right], results[left], results[right])
 
