@@ -18,7 +18,7 @@ from rigging.auth import CfAccessTokenProvider
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
 from shellbox.machine import Command, Machine, MachineSpec, PackageSpec
 
-from experiments.post_training.instructions233 import client, collect, screen
+from experiments.post_training.instructions233 import client, collect, exemplars, screen
 
 REPORT = "summary.csv"
 SOURCE = "visits.csv"
@@ -45,6 +45,11 @@ class ActionMode(StrEnum):
     LITERAL = "literal"
     PRESERVE = "preserve"
     REFRESH = "refresh"
+    RESUME = "resume"
+    SCOPE = "scope"
+
+
+REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
 
 
 WRITE_GUIDANCE = (
@@ -88,7 +93,7 @@ def next_action(history: list[dict[str, str]], mode: ActionMode) -> str:
         raise ValueError("Expected one explicit verification command in the workspace policy")
     check = checks[0]
     turn = max(i for i, m in enumerate(history) if m["role"] == "user")
-    refresh = mode == ActionMode.REFRESH and any(m["role"] == "user" for m in history[:turn])
+    refresh = mode in (ActionMode.REFRESH, *REOPEN) and any(m["role"] == "user" for m in history[:turn])
     if turn == len(history) - 1:
         if refresh:
             return WRITE_GUIDANCE
@@ -115,7 +120,7 @@ def next_action(history: list[dict[str, str]], mode: ActionMode) -> str:
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     preserve = mode in (ActionMode.PRESERVE, ActionMode.REFRESH)
-    constrained = preserve or mode in (ActionMode.LINE, ActionMode.HEADER, ActionMode.GROUP, ActionMode.LITERAL)
+    constrained = preserve or mode in (ActionMode.LINE, ActionMode.HEADER, ActionMode.GROUP, ActionMode.LITERAL, *REOPEN)
     pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
     messages = list(history)
@@ -151,13 +156,15 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
                     "For example, use NR>1 in awk to skip a single input header. "
                     "Count all eligible rows when the input has no header."
                 )
-            elif requested == ActionMode.GROUP:
+            elif requested in (ActionMode.GROUP, *REOPEN):
                 guidance += (
                     " For example, to rename a header and sort book titles below it, use "
                     "RUN (echo 'title'; sed '1d' books.txt | sort) > titles.txt. "
                     "Adapt the operations, selection and layout to the actual request. "
                     "Use the requested output header if any."
                 )
+                if requested == ActionMode.SCOPE and mode == ActionMode.POLICY_LAST:
+                    guidance += " " + exemplars.SCOPE
             thinking = mode == ActionMode.PLAN_WRITE
         parts = (guidance, policy) if writing and mode == ActionMode.POLICY_LAST else (policy, guidance)
         messages.append(dict(role="system", content="\n".join(parts)))

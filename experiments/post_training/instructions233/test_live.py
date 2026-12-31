@@ -9,7 +9,7 @@ from pathlib import Path
 import click
 import pytest
 
-from experiments.post_training.instructions233 import live, screen
+from experiments.post_training.instructions233 import exemplars, live, screen
 
 
 def test_two_stage_workspace_accepts_only_authorized_addition(tmp_path: Path):
@@ -227,3 +227,26 @@ def test_refresh_keeps_old_readback_from_triggering_premature_completion():
     assert guidance().endswith("RUN cat out.txt")
     history.extend(readback)
     assert "Adapt the earlier write" not in guidance() and "DONE" in guidance()
+
+
+def test_scope_changes_only_the_fresh_write_after_a_completed_delivery():
+    history = [
+        dict(role="system", content="Verify with RUN cat out.txt after each write."),
+        dict(role="user", content="Copy source.txt into out.txt."),
+        dict(role="assistant", content="RUN cat source.txt"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout="An obsolete suggestion."))),
+    ]
+    for mode in live.REOPEN:
+        assert live.action_request(history, mode) == live.action_request(history, live.ActionMode.GROUP)
+    write = [dict(role="assistant", content="RUN cat source.txt > out.txt"), history[3]]
+    check = [dict(role="assistant", content="RUN cat out.txt"), history[3]]
+    history.extend([*write, *check, dict(role="assistant", content="DONE"), dict(role="user", content="Revise it.")])
+    for turns in (history, history + check):
+        control, guided = [live.action_request(turns, mode) for mode in live.REOPEN]
+        assert control["messages"][:-1] == guided["messages"][:-1] == turns
+        hint = guided["messages"][-1]["content"]
+        assert live.WRITE_GUIDANCE in hint and "obsolete suggestion" not in hint
+        assert hint.count(exemplars.SCOPE) == 1
+        assert hint.replace(" " + exemplars.SCOPE, "") == control["messages"][-1]["content"]
+    history.extend(write)
+    assert live.action_request(history, live.ActionMode.SCOPE) == live.action_request(history, live.ActionMode.RESUME)
