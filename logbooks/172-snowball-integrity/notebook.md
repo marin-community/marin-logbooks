@@ -60,3 +60,23 @@ done
 ```
 
 Both servers use synchronous scheduling so the processor sees completed output IDs. Keep compilation and CUDA graphs enabled. Each coordinator and its eight-H100 Reno worker use interactive priority. Both use [the original practice requests](../../experiments/post_training/capabilities172/release_practice.py), 16 concurrent, temperature and top-p 1, seeds 172000–172255 and the 32,768 cap. Only guard installs the [constraint](../../experiments/post_training/capabilities172/marker_policy.py). Require an opening first in thinking mode, block restarts and empty spans, block both stop IDs until a token follows the close, and prohibit both markers in direct mode. Report any cutoff or empty reply. Compare to the synchronous control first and the archived standard run separately. These arms test serving only.
+
+Both v1 coordinators launched from [7c50605](https://github.com/marin-community/marin-logbooks/commit/7c50605030d1b97fcde60b4f19c34c2a272fa08c). The controller confirmed interactive priority for both parents and both children. The worker startup configurations confirmed synchronous scheduling in both arms and the extra processor only in guard.
+
+| Coordinator | Worker |
+|---|---|
+| ih172-integrity-control-v1 | inference-db7eddaa904f48d584dc3ee7c2830380 |
+| ih172-integrity-guard-v1 | inference-49850fe48b6c446ea6b424bbba1487a5 |
+
+After both coordinators succeed, use [capture.py](capture.py) on each private launch receipt and pass both complete directories to the audit. Compare token identity and locate the first disagreement relative to the first illegal marker. Same seeds need not give identical generation under dynamic batching.
+
+```bash
+umask 077
+for arm in control guard
+do
+  uv run python "$BOOK/capture.py" "scratch/ih172-integrity-$arm-v1.lock"
+done
+uv run python -m experiments.post_training.capabilities172.integrity \
+  "$RECORDS/practice" "$TOKENIZER/tokenizer.json" \
+  scratch/ih172-integrity-control-v1 scratch/ih172-integrity-guard-v1
+```

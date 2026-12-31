@@ -7,12 +7,14 @@ import hashlib
 import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 
 import click
 from tokenizers import Tokenizer
 
 from . import practice_report, release_practice
+from .marker_policy import DIRECT, THINK
 from .release_meter import END_THINK, START_THINK, Usage
 
 MARKERS = (START_THINK, END_THINK)
@@ -78,12 +80,12 @@ def audit(root: Path, reference: Path, panel: list[dict], tok: Tokenizer) -> lis
         base = response(reference, i)
         prompt = data["prompt_token_ids"]
         thinking = item["family"] == "algebra"
-        expected = "Reasoning: /think" if thinking else "Reasoning: /nothink"
+        header = THINK if thinking else DIRECT
         if (
             prompt != base["prompt_token_ids"]
             or len(prompt) != result.prompt_tokens
             or set(MARKERS).intersection(prompt)
-            or expected not in tok.decode(prompt)
+            or prompt[: len(header)] != header
         ):
             raise ValueError("Unexpected rendered prompt")
         (choice,) = data["choices"]
@@ -104,6 +106,14 @@ def audit(root: Path, reference: Path, panel: list[dict], tok: Tokenizer) -> lis
             low=check.bounds[0],
             high=check.bounds[1],
         )
+        if thinking and tokens[0] == START_THINK:
+            end = tokens.index(END_THINK) if END_THINK in tokens else len(tokens)
+            interior = tok.decode(tokens[1:end], skip_special_tokens=False)
+            stats["inner_box"] += int(r"\boxed{" in interior)
+            stats["period_before_close"] += int(interior.endswith("}.") and end < len(tokens))
+        if not thinking:
+            text = tok.decode(tokens, skip_special_tokens=False)
+            stats["multiple_boxes"] += int(text.count(r"\boxed{") > 1)
         for j in check.errors:
             before = tok.decode(tokens[:j], skip_special_tokens=False)
             after = tok.decode(tokens[j + 1 :], skip_special_tokens=False)
@@ -128,6 +138,36 @@ def audit(root: Path, reference: Path, panel: list[dict], tok: Tokenizer) -> lis
     return rows
 
 
+def compare(left: Path, right: Path, before: list[practice_report.Result], after: list[practice_report.Result]):
+    """Separate local changes at illegal IDs from variation before the error."""
+    paired = practice_report.paired(before, after)
+    print(left.name, right.name, "gained", paired["gained"], "lost", paired["lost"])
+    groups = defaultdict(Counter)
+    for i, (a, b) in enumerate(zip(before, after, strict=True)):
+        first = response(left, i)["choices"][0]
+        second = response(right, i)["choices"][0]
+        old, new = first["token_ids"], second["token_ids"]
+        thinking = i < release_practice.ITEMS
+        errors = inspect_ids(old, first["finish_reason"], thinking).errors
+        key = ("algebra" if thinking else "gsm", "malformed" if errors else "other")
+        at_error = False
+        if errors:
+            j = errors[0]
+            at_error = len(new) > j and old[:j] == new[:j] and old[j] != new[j]
+        groups[key].update(
+            n=1,
+            identical=int(old == new),
+            diverged_at_error=int(at_error),
+            old_correct=int(a.correct),
+            new_correct=int(b.correct),
+            gained=int(b.correct and not a.correct),
+            lost=int(a.correct and not b.correct),
+            generated_change=len(new) - len(old),
+        )
+    for key, group in sorted(groups.items()):
+        print(*key, dict(group))
+
+
 @click.command()
 @click.argument("practice", type=click.Path(path_type=Path))
 @click.argument("tokenizer", type=click.Path(path_type=Path))
@@ -142,10 +182,9 @@ def main(practice: Path, tokenizer: Path, additional: tuple[Path, ...]):
     reference = practice / "boxperiod"
     arms = [reference, *additional] if additional else [practice / arm for arm in ARMS]
     results = [audit(root, reference, panel, tok) for root in arms]
-    for left in range(len(additional)):
-        right = left + 1
-        paired = practice_report.paired(results[left], results[right])
-        print(arms[left].name, arms[right].name, "gained", paired["gained"], "lost", paired["lost"])
+    if additional:
+        for left, right in combinations(range(len(arms)), 2):
+            compare(arms[left], arms[right], results[left], results[right])
 
 
 if __name__ == "__main__":
