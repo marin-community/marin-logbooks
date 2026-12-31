@@ -3041,3 +3041,24 @@ for pair in formula/31 varied/32; do
     --description 'Test whether variation in attribution language helps transfer to new instruction sources' --run
 done
 ```
+
+### 2026-12-31 19:20 UTC — Match the training presentation on all 304 development pairs
+
+The earlier Scope condition adds poster examples before the initial
+rules. The training comparison adds only the final reminder. Use
+[the exact training layout](https://github.com/marin-community/marin-logbooks/commit/0df7bef579e409a9a0b2630c8d3627bdc32d2c22)
+on the full order and TOML screen. Compare v0.25, Revision and the
+final Guided export under this same layout. Keep the original
+equal-family score, 4,096-token generation limit and greedy decoding
+with thinking. Compare each to the release Meaning result and
+separately to the release with this reminder. If the release improves
+on Meaning, carry the stronger baseline forward. Also test Guided
+under Meaning and Binding, and on the previously described placement
+and two-stage shell tasks. None of these panels is an independent
+confirmation. All 66 local tests passed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.exemplars \
+  "$MODEL" "$ENDPOINT" "$OUTPUT_FILE" --mode collect --study reminder \
+  --baseline-meaning "$RELEASE_ENDPOINT" "$RELEASE_MEANING_FILE"
+```
