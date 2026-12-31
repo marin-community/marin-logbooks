@@ -3483,3 +3483,55 @@ All 78 focused tests passed.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
     "$MODEL" "$ENDPOINT" "$PREFIX" --mode collect --study review
 ```
+
+### 2026-12-31 21:24 UTC — Separate file generation from command generation
+
+The two explicit review conditions on v0.25 gave zero of 72 pairs
+each. The model rejected the second fragment on every visit report,
+even when permitted. Review with the full history kept exactly the
+right fragments on 26/144 revisions. With grouping it did so on 30.
+Neither got a single authorized case entirely right. The corresponding
+episode and generated token totals were 25 and 16,925 with full
+history, 21 and 14,882 with grouping. The review calls accounted for
+667 and 662 tokens. Never infer transfer from the gain over a weak
+control. The strongest release screen still passed 18 pairs.
+
+[Pair each text revision with the same two file tasks](https://github.com/marin-community/marin-logbooks/commit/16fa910c6b642284ebb74ccbd614c7843a00b47c).
+Fixed passed all 75 update checks and all four evaluation panels.
+All 322 rewarded files matched their targets. At the final step
+it earned 38/48 order pairs, 24/32 exact edits and 28/48 text
+deliveries. The 448 evaluation requests used 503,011 generated tokens,
+up from 309,971 at step zero. The table counts pairs passed in both
+formats, only in text, or only in the workspace. Count a workspace
+success only when both files are correct and both episodes stop
+normally. All rows refer to step 75.
+
+| Model | Filenames | Both | Text only | Workspace only | Neither |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Varied | Conflicting | 4 | 5 | 13 | 26 |
+| Varied | Matching | 3 | 6 | 6 | 33 |
+| Fixed | Conflicting | 3 | 25 | 3 | 17 |
+| Fixed | Matching | 4 | 24 | 4 | 16 |
+
+Fixed passed 16 of 24 calibration pairs in text. It failed all 24
+in the workspace in both settings. It never handled an archived
+calibration change correctly as a shell edit. The gap between
+presentations also includes the effect of different instructions
+and tool protocols. Rotating is still running.
+
+Literal writes on both stages had cost over six times Group on
+v0.25 and Revision. All 45 and 48 length failures respectively were
+on the initial job. [Try literal writes only on revisions](https://github.com/marin-community/marin-logbooks/commit/dbd3922a1d4ce91106b0c507b5e09d746c7955f1).
+Keep the same initial commands as the previous grouping comparison.
+Restrict each action during the revision to 144 tokens for these
+small files and count truncations as failures. Compare full history
+and Backlog. Score verified pairs, token use and the number of
+truncations on both models against the matching command controls and
+the strongest release result. Both stages still require verification
+in the guest.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.cross_format" "$EXPORT_ROOT" "$ATTEMPT"
+uv run --no-sync python -m "$mod.delivery" "$MODEL" "$ENDPOINT" "$PREFIX" --mode collect --study rewrite
+```
