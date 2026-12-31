@@ -1896,3 +1896,23 @@ uv run --no-sync python -m "$module" train "$sha" --arm calcsteps
 Use Reno job `ih172-release28-calcsteps-b607da564431` with interactive priority on the coordinator and its workers. Keep the Boxperiod initialization, batch size 32, 17 updates, sequence length 2,048 and peak learning rate 2e-6. Verify the native save and export before practice. Compare the first 256 replies with release and Boxperiod using the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Report paired gains and losses, costs on GSM8K, the fixed nine long algebra questions and the other 119, and marker errors by mode. If algebra cost stays fixed at 34,576 tokens, GSM8K must fall from 12,448 to at most 6,124 tokens to meet the total budget. This is a test of transfer from training to generation.
 
 Keep the 23-task comparison closed unless at least 244 replies are correct, generation costs at most 40,700 tokens and reasoning costs at most 30,704. Require both usage windows, complete first replies, no empty, truncated, unclosed or malformed outputs, one leading nonempty reasoning span on each algebra reply and no reasoning markers on GSM8K.
+
+### 2026-12-31 On-policy training for clean termination
+
+The [Nanbeige study, sections 3.2.2 and 3.2.3](https://arxiv.org/html/2607.22083v1#S3.SS2.SSS2) separates general response quality from difficulty-dependent length pressure. Test that separation on Snowball. Begin with a rule-based stopping reward and no explicit length penalty. This tests a narrower intervention than the paper's learned reward model. If the pipeline works, assess whether the behavior transfers across reasoning modes before adding a length cost.
+
+Start from the verified Boxperiod step-16 export (receipt SHA-256 `c26f988a85a86e5cfcffc70c165fe97fc6164b82952dc2012857d45402e6d2f6`). The SkyRL artifact loader inventories the export itself, which contains 79 weight shards. The copied initializer metadata describes only 39 shards and cannot verify this export. Use the pinned Smartie tokenizer. The Calcsteps trial is independent.
+
+Shuffle the 512 algebra questions in the verified worked training data with seed 1721231. Reserve 144 for greedy monitoring before training and after each update. The remaining 368 supply training prompts. All reference answers passed the same anchored math grader as practice. The longest prompt used 840 tokens. No question template overlaps the frozen practice panel. These internal checks can include prior SFT examples and cannot establish generalization.
+
+Use the existing Snowball data-medium layout in Reno with 32 policy H100s and eight rollout H100s. Run one two-update smoke, 128 groups per update, four draws per group at temperature 1 and top-p 1, a 4,096-token training response limit, and a learning rate of 5e-7. The greedy internal monitor inherits the 1,024-token response limit from the earlier practice recipe. Keep the release practice protocol unchanged for any subsequent comparison.
+
+Subtract 0.25 once per rollout with malformed reasoning. A failed rollout with a detected loop or abnormal stop loses another 0.25 in total, even when both occur. Correct rollouts retain their task reward apart from any malformed span penalty. Neither successful length nor excess length carries a charge. These rules cannot detect every semantic repetition. Verify both updates, finite losses, reward components, monitoring coverage, checkpoint and terminal export before promoting the smoke to a practice comparison. Report marker errors and both token counts alongside correctness. Preserve the [practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades).
+
+Use the study storage prefix with the existing worked input and Boxperiod export. Both the coordinator route and resolved worker request use interactive priority. The worker timeout is two hours, or at most 80 allocated H100-hours. The expected cost is 20–40 H100-hours including startup and export. The version identifies this smoke only.
+
+```bash
+module=experiments.post_training.capabilities172.release_rl
+uv run --no-sync python -m "$module" --version 2026.12.31.1
+uv run --no-sync python -m "$module" --version 2026.12.31.1 --tracking-gh-issue 172 --run
+```
