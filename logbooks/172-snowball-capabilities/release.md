@@ -1798,3 +1798,37 @@ Compare first replies to release and the balanced punctuation control under the 
 The coordinator and all four training workers succeeded on their first attempt. One execution recorded 17 distinct finite losses from step 0 through 16, starting at 0.836442 and ending at 0.277730. The native checkpoint write completed. The inference export matched the punctuation control on config and index hashes and all 79 shard sizes (268,315,593,568 bytes). The step-16 manifest has SHA-256 `ddc88bde600598d75a7645c48392f5124a8eab1f3693e2e30f2095f8708364da`.
 
 Use Reno job `ih172-release28-practice-shortrepeat-e433717881` with interactive priority for both coordinator and inference worker. The preview verified the pinned evaluator, tokenizer, generation settings and all 256 distinct requests. The saved release and punctuation replies matched their receipts. Apply the [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) and comparisons above to the first replies. As an additional [mode diagnostic](https://github.com/marin-community/marin-logbooks/blob/5c68a6dd786acc44a6625ce1e817794c5cfd5b60/logbooks/172-snowball-integrity/notebook.md), count algebra replies with exactly one leading nonempty reasoning span and direct replies with no markers. Report these alongside the unchanged official counts. Keep the 23-task evaluation closed until the accuracy, length and accounting requirements all pass.
+
+### 2026-12-31 Repeating short solutions saved tokens on nine questions but cost five answers overall
+
+The checkpoint scored 238/256 on practice, six below release. It generated 45,885 tokens (2.66× shorter than release), exceeding the practice budget by 5,185. Eleven malformed replies prevent a reliable reasoning total. The coordinator succeeded, all 256 first replies matched the requests and both family totals matched the server counters. Keep the 23-task comparison closed.
+
+| Practice group | Correct, release → punctuation → repeated | Generated tokens, same order | Malformed replies, same order |
+| --- | ---: | ---: | ---: |
+| Algebra | 128 → 125 → 123 | 95,366 → 34,576 → 32,885 | 0 → 8 → 3 |
+| GSM8K | 116 → 118 → 115 | 26,736 → 12,448 → 13,000 | 0 → 9 → 8 |
+| Total | 244 → 243 → 238 | 122,102 → 47,024 → 45,885 | 0 → 17 → 11 |
+
+Against release, the checkpoint gained four answers and lost ten. The 234 joint successes used 113,594 → 41,988 generated tokens. Against the punctuation control, it gained four and lost nine. The 234 joint successes in that comparison used 43,291 → 41,576 tokens. All three models solved the same nine long algebra questions. These used 27,110 → 13,945 → 11,849 tokens, saving 2,096 against punctuation, while the other 119 used 20,631 → 21,036 and lost two correct answers on net. Direct GSM8K used 552 more tokens and lost three on net. The reduction came entirely from the long group. Fewer distinct training questions may have contributed to the accuracy loss.
+
+All algebra replies opened reasoning. Three contained an extra opening after a newline. Eight direct replies contained stray closings, seven immediately before a box. The strict mode checks passed for 125 algebra and 120 direct replies. There were no empty answers, unclosed spans or cutoffs.
+
+### 2026-12-31 Give answer transitions more weight on all 544 questions
+
+Return to the balanced punctuation control. The [marker audit](https://github.com/marin-community/marin-logbooks/blob/5c68a6dd786acc44a6625ce1e817794c5cfd5b60/logbooks/172-snowball-integrity/notebook.md#decision-for-172) suggests strengthening the transition into the direct box and out of the inner box. Test whether this reduces stray closings and extra openings without losing accuracy. These errors alone cannot explain the generation gap. Fewer supervised derivation tokens may also weaken the learned short style.
+
+Keep every input token, including the worked solution. Within each subject and question length quartile, order the examples by direct solution length as in the control. In each group of four, keep full assistant loss on the first pair and exclude only the work through the newline before the box on the second pair. Each pair has one thinking and one direct example. Retain all reasoning markers, boxes, punctuation and end-of-turn labels. This changes relative supervision by masking, with no change to the deployed template or sampler.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=d6e2211bfc6d82ae934d7d248f3afd34b0c35b4f4c71c8d8f1d9b6ae5b107880
+uv run --no-sync python -m "$module" prepare "$practice" "$boxfocus" --arm boxfocus
+echo "$sha  $boxfocus/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm boxfocus
+```
+
+All 544 messages and mode assignments matched the control in order. The preprocessor checked the altered loss masks against the original token sequences. The 272 masked examples split evenly across modes in each subject and question length quartile. Supervised tokens fell from 53,381 to 29,255 and the longest example retained 944 tokens. The training preview, 60 tests, lint and type checks passed.
+
+Verify uploaded bytes under `boxfocus/$sha/`. Use Reno job `ih172-release28-boxfocus-d6e2211bfc6d` at interactive priority for the coordinator and children. Run `train "$sha" --arm boxfocus --run` from release at peak 2e-6, batch size 32, unpacked length 2,048 for one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export.
+
+Compare first replies to release and balanced punctuation under the [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Report paired grades and joint costs, both marker checks, and generation on the fixed nine, remaining algebra and direct GSM8K. Require 256 complete replies in the intended modes, zero malformed markers, at least 244 correct, at most 40,700 generated and at most 30,704 reasoning tokens before the 23-task comparison.

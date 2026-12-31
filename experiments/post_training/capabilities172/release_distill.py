@@ -58,6 +58,7 @@ class Arm(StrEnum):
     QUARTER_BOX = "quarterbox"
     THREE_QUARTER = "threequarter"
     SHORT_REPEAT = "shortrepeat"
+    BOX_FOCUS = "boxfocus"
     MASK_MARKERS = "maskmarkers"
     MASK_CLOSE = "maskclose"
     INNER_BOX = "innerbox"
@@ -86,7 +87,7 @@ BOX_ARMS = (
     Arm.BARE_BOX,
     Arm.DIRECT_SPACE,
 )
-MODE_ARMS = (Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY, Arm.QUARTER_BOX, Arm.THREE_QUARTER)
+MODE_ARMS = (Arm.BOX_FOCUS, Arm.SINGLE_MODE, Arm.SUBJECT_MODE, Arm.DIRECT_ONLY, Arm.QUARTER_BOX, Arm.THREE_QUARTER)
 BOX_RATE_ARMS = (Arm.BOX_MID, Arm.BOX_PEAK)
 EXCLUDED_MARKERS = {
     Arm.MASK_MARKERS: ("<|start_think|>", "<|end_think|>"),
@@ -221,8 +222,8 @@ def with_direct_start(row: dict) -> dict:
     return dict(row, messages=[question, dict(reply, content=DIRECT_START + reply["content"])])
 
 
-def marker_mask_template(arm: Arm) -> str:
-    """Place the generation span around the work and any supervised opening marker."""
+def assistant_template_parts() -> tuple[str, str, str]:
+    """Split around the assistant generation block through the final message content."""
     start = "{% generation %}"
     end = "{{- text(content) | trim -}}"
     if MARIN_CHAT_TEMPLATE.count(start) != 1 or MARIN_CHAT_TEMPLATE.count(end) != 1:
@@ -231,6 +232,33 @@ def marker_mask_template(arm: Arm) -> str:
     reasoning, suffix = assistant.split(end)
     if "message.reasoning_content" not in reasoning:
         raise ValueError("Expected reasoning before the final answer")
+    return prefix, end, suffix
+
+
+def box_focus_template() -> str:
+    """Supervise the opening marker and everything from the first answer box onward."""
+    prefix, _, suffix = assistant_template_parts()
+    return (
+        prefix
+        + r"""{%- set reasoning = message.get('reasoning_content') -%}
+    {%- if reasoning -%}
+      {% generation %}{{- '<|start_think|>' -}}{% endgeneration %}
+    {%- endif -%}
+    {%- set work, box = (reasoning or text(content)|trim).rsplit('\n', 1) -%}
+    {{- work ~ '\n' -}}
+    {% generation %}{{- box -}}
+    {%- if reasoning -%}
+      {{- '<|end_think|>' -}}
+      {{- text(content) | trim -}}
+    {%- endif -%}"""
+        + suffix
+    )
+
+
+def marker_mask_template(arm: Arm) -> str:
+    """Place the generation span around the work and any supervised opening marker."""
+    prefix, end, suffix = assistant_template_parts()
+    start = "{% generation %}"
     opening = "{{- '<|start_think|>' -}}"
     if "<|start_think|>" in EXCLUDED_MARKERS[arm]:
         span_start = opening + "\n      " + start
@@ -522,6 +550,7 @@ def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[s
         assignment = {
             Arm.SINGLE_MODE: ModeAssignment.BALANCED,
             Arm.SHORT_REPEAT: ModeAssignment.BALANCED,
+            Arm.BOX_FOCUS: ModeAssignment.BALANCED,
             Arm.SUBJECT_MODE: {"algebra": ModeAssignment.THINKING, "gsm": ModeAssignment.DIRECT}[family],
             Arm.DIRECT_ONLY: ModeAssignment.DIRECT,
             Arm.QUARTER_BOX: ModeAssignment.QUARTER,
@@ -543,9 +572,15 @@ def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[s
             for size in sizes:
                 rows[offset : offset + size] = repeat_short_solutions(rows[offset : offset + size])
                 offset += size
-    rng.shuffle(rows)
-    if arm in (Arm.QUARTER_BOX, Arm.THREE_QUARTER, Arm.SHORT_REPEAT):
+    if arm in (Arm.QUARTER_BOX, Arm.THREE_QUARTER, Arm.SHORT_REPEAT, Arm.BOX_FOCUS):
         rows = [with_final_cue(row, Arm.BOX_PERIOD) for row in rows]
+    if arm == Arm.BOX_FOCUS:
+        # Each consecutive pair has one example in each mode. Alternate pairs before shuffling.
+        template = box_focus_template()
+        for index, row in enumerate(rows):
+            if index % 4 >= 2:
+                row["chat_template_kwargs"]["chat_template"] = template
+    rng.shuffle(rows)
     return rows, counts
 
 
@@ -634,6 +669,7 @@ def prepare(directory: Path, output: Path, tokenizer: str, arm: str):
         digest,
         recipe.value,
         excluded_markers=EXCLUDED_MARKERS.get(recipe, ()),
+        focus_boxes=recipe == Arm.BOX_FOCUS,
     )
     path = output / compact_sft.TRAIN_FILE
     if path.exists():

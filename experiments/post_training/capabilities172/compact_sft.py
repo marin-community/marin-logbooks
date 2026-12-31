@@ -150,6 +150,7 @@ def render_stats(
     arm: str,
     *,
     excluded_markers: tuple[str, ...] = (),
+    focus_boxes: bool = False,
 ) -> dict:
     """Verify the rendered reply and any marker exclusions against the original assistant mask."""
     component = build_chat_data_config(spec, [directory], tokenizer).components["compact"]
@@ -172,7 +173,8 @@ def render_stats(
         elif reply.get("reasoning_content"):
             raise ValueError(f"{arm} row {index} contains reasoning in nonthinking mode")
         mask = item["assistant_masks"]
-        if excluded_markers:
+        focus = focus_boxes and "chat_template" in row["chat_template_kwargs"]
+        if excluded_markers or focus:
             # Compare every token and loss position with the original chat template.
             (control,) = preprocess([dict(row, chat_template_kwargs={"enable_thinking": thinking})])
             if ids.tolist() != control["input_ids"].tolist():
@@ -181,6 +183,16 @@ def render_stats(
             if tok.decode(ids[supervised == 1].tolist()) != expected:
                 raise ValueError(f"{arm} row {index} has an unexpected control span")
             wanted = supervised.copy()
+            if focus:
+                # Only the derivation and its trailing newline should disappear from the loss.
+                work, box = (reply.get("reasoning_content") or reply["content"]).rsplit("\n", 1)
+                if not box.startswith(r"\boxed{") or not work.strip():
+                    raise ValueError(f"{arm} row {index} has no terminal box after the work")
+                start = int(supervised.argmax()) + int(thinking)
+                work_ids = tok.encode(work + "\n", add_special_tokens=False)
+                if ids[start : start + len(work_ids)].tolist() != work_ids:
+                    raise ValueError(f"{arm} row {index} has a token crossing the box boundary")
+                wanted[start : start + len(work_ids)] = 0
             for marker in excluded_markers:
                 (marker_id,) = tok.encode(marker, add_special_tokens=False)
                 positions = ids == marker_id

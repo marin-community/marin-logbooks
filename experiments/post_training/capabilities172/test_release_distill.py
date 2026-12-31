@@ -15,6 +15,7 @@ from .release_distill import (
     ModeAssignment,
     assign_modes,
     balanced,
+    box_focus_template,
     check_terse_coverage,
     direct_gsm_rows,
     framed_rows,
@@ -236,6 +237,35 @@ def test_thinking_transition_preserves_the_final_box_and_direct_solution(arm: Ar
     assert with_final_cue(direct, arm)["messages"][1]["content"] == work + "\n" + box
 
 
+def marker_tokenizer(tmp_path: Path):
+    vocab = {word: i for i, word in enumerate(["[UNK]", "derive", "result", "question", r"\boxed{6}", r"\boxed{6}."])}
+    tokenizer = Tokenizer(models.WordLevel(vocab, unk_token="[UNK]"))
+    tokenizer.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
+    tokenizer.add_special_tokens(["<|start_think|>", "<|end_think|>", "<|eot_id|>"])
+    tokenizer.save(str(tmp_path / "tokenizer.json"))
+    return load_tokenizer(str(tmp_path))
+
+
+def test_box_focus_preserves_both_modes_and_masks_only_work(tmp_path: Path):
+    tok = marker_tokenizer(tmp_path)
+    question = {"role": "user", "content": "question"}
+    answer = r"\boxed{6}"
+    work = "derive\nresult\n" + answer
+    turns = [
+        [question, {"role": "assistant", "reasoning_content": work + ".", "content": answer}],
+        [question, {"role": "assistant", "content": work}],
+    ]
+    control = tok.apply_chat_template_with_masks(turns, chat_template=MARIN_CHAT_TEMPLATE)
+    masked = tok.apply_chat_template_with_masks(turns, chat_template=box_focus_template())
+    assert masked["input_ids"] == control["input_ids"]
+    expected = [
+        ["<|start_think|>", answer + ".", "<|end_think|>", answer, "<|eot_id|>"],
+        [answer, "<|eot_id|>"],
+    ]
+    for ids, mask, wanted in zip(masked["input_ids"], masked["assistant_masks"], expected, strict=True):
+        assert [tok.decode([i]) for i, flag in zip(ids, mask, strict=True) if flag] == wanted
+
+
 @pytest.mark.parametrize(
     ("arm", "expected"),
     [
@@ -306,12 +336,7 @@ def test_mode_mix_keeps_control_selection_and_shuffle_in_each_quartile(
     ],
 )
 def test_marker_mask_preserves_input_and_both_supervised_spans(tmp_path: Path, arm: Arm, expected: list[str]):
-    vocab = {word: i for i, word in enumerate(["[UNK]", "derive", "result", "question"])}
-    tokenizer = Tokenizer(models.WordLevel(vocab, unk_token="[UNK]"))
-    tokenizer.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
-    tokenizer.add_special_tokens(["<|start_think|>", "<|end_think|>", "<|eot_id|>"])
-    tokenizer.save(str(tmp_path / "tokenizer.json"))
-    tok = load_tokenizer(str(tmp_path))
+    tok = marker_tokenizer(tmp_path)
     question = {"role": "user", "content": "question"}
     reply = {"role": "assistant", "content": "result"}
     turns = [[question, dict(reply, reasoning_content="derive")], [question, reply]]
