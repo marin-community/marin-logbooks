@@ -1961,3 +1961,40 @@ and versions `2026.12.31.12` (Extended) and `2026.12.31.13` (Handoff).
 Iris accepted coordinators `/dlwh/checkpoints-ih233-extended-2026.12.31.12-coordinator-4936d2dc`
 and `/dlwh/checkpoints-ih233-handoff-2026.12.31.13-coordinator-1e40947b`
 at 13:47 UTC. Each requests 40 interactive H100s with no checkpoint export.
+
+### 2026-12-31 13:54 UTC — Test an explicit list of active requirements on development data
+
+[StateWise](https://arxiv.org/abs/2610.33766) and
+[constraint lifecycle tracking](https://arxiv.org/abs/2612.12404) motivate
+separating interpretation from execution. Try a simpler [two-pass inference
+comparison](https://github.com/marin-community/marin-logbooks/commit/a3c2feb5cba58392790f26a5259388da7959f5c5)
+on the original 240 order and 64 TOML development pairs. Also report the
+48 file delivery pairs separately. Keep all confirmation inputs, outcomes,
+grades and case labels out of inference. This comparison is exploratory.
+
+Give each model at most 512 direct generation tokens to list active
+requirements using only a serialized transcript. Keep the original turns
+and append the list as an assistant message with an explicit warning that
+it can be wrong. Discard unfinished notes and charge their full cost.
+Allow 3,584 tokens for the final answer, for a combined limit of 4,096.
+Compare against a single 4,096-token pass. Test Native and the field
+example on v0.25 and Revision. Report completion and total token ratios
+against each matched single pass. Even at the same token limit, a second
+request incurs an additional round trip. Do not select by a hidden skill
+or make any claim on the closed independent panel.
+
+All 46 focused tests passed, including budget accounting for truncated
+notes and preservation of the role boundary when a note contains role
+delimiters. The two-pass strategy remains a development candidate only
+if it improves equal-weight success on orders and files, with a positive
+lower 95% bound, and stays within 1.25 times the one-pass generated tokens.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/serve.sh" memo-release-a snowball
+bash "$d/serve.sh" memo-revision-a revision --compact
+uv run --no-sync python -m experiments.post_training.instructions233.register \
+    snowball ih233-memo-release-a scratch/233/memo-release-a --mode collect
+uv run --no-sync python -m experiments.post_training.instructions233.register \
+    revision ih233-memo-revision-a scratch/233/memo-revision-a --mode collect
+```
