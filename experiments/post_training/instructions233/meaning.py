@@ -33,9 +33,18 @@ class Variant(StrEnum):
     CHECK = "meaning"
 
 
+def check(task: client.Task) -> client.Task:
+    """Append the general checklist to the repeated policy, leaving task content unchanged."""
+    messages = compact.compact(task, compact.Layout.REPEAT).messages
+    final = dict(messages[-1], content=messages[-1]["content"] + CHECK)
+    return client.Task(f"{Variant.CHECK}/{task.id}", (*messages[:-1], final))
+
+
 def request(case: screen.Trial | edits.Edit, variant: Variant) -> client.Task:
     """Separate development-only clarifications from a general prompt on the unchanged request."""
     task = case.task
+    if variant == Variant.CHECK:
+        return check(task)
     if variant == Variant.DEFINITIONS:
         if isinstance(case, screen.Trial):
             start, *turns = task.messages
@@ -45,10 +54,7 @@ def request(case: screen.Trial | edits.Edit, variant: Variant) -> client.Task:
         else:
             raise ValueError("No ambiguity control for this rule")
     grouped = compact.compact(task, compact.Layout.REPEAT)
-    messages = grouped.messages
-    if variant == Variant.CHECK:
-        messages = (*messages[:-1], dict(messages[-1], content=messages[-1]["content"] + CHECK))
-    return client.Task(f"{variant}/{case.task.id}", messages)
+    return client.Task(f"{variant}/{case.task.id}", grouped.messages)
 
 
 @click.command()

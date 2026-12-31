@@ -67,3 +67,12 @@ def test_repetition_keeps_the_direct_control_separate_from_both_histories():
         turns = [m["content"] for m in original.task.messages if m["role"] == "user"]
         assert backlog["role"] == "user"
         assert all(turn in backlog["content"] for turn in turns)
+
+    checked = [compare.present(case, compare.Presentation.MEANING) for case in cases]
+    assert compare.problems(checked, rows) == compare.problems(repeated, rows)
+    for source, transformed in zip(grouped, checked, strict=True):
+        assert transformed.task.messages[:-1] == source.task.messages[:-1]
+        final = transformed.task.messages[-1]
+        assert final["role"] == "system"
+        assert final["content"].startswith(source.task.messages[0]["content"])
+        assert "Match fields" in final["content"] and "office" not in final["content"]

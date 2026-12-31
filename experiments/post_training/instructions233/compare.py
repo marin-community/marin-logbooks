@@ -12,7 +12,16 @@ from statistics import mean
 import click
 import numpy as np
 
-from experiments.post_training.instructions233 import client, collect, compact, confirmation, freeze, reminder, screen
+from experiments.post_training.instructions233 import (
+    client,
+    collect,
+    compact,
+    confirmation,
+    freeze,
+    meaning,
+    reminder,
+    screen,
+)
 
 # Published before evaluating the models, logbook 5558d025533ebe38ea8a6fba0223f725edcca62c.
 COMMITMENTS = {
@@ -121,13 +130,16 @@ class Presentation(StrEnum):
     REPEAT = "repeat"
     GROUP = "compact"
     GROUP_REPEAT = "compact-repeat"
+    MEANING = "meaning"
 
 
 def present(case: confirmation.Case, presentation: Presentation) -> confirmation.Case:
     """Keep the original control identity and target when changing how a conversation is rendered."""
     if presentation == Presentation.ORIGINAL:
         return case
-    if presentation == Presentation.REPEAT:
+    if presentation == Presentation.MEANING:
+        task = meaning.check(case.task)
+    elif presentation == Presentation.REPEAT:
         task = reminder.remind(case.task, reminder.Strategy.REPEAT)
     else:
         task = compact.compact(case.task, compact.Layout(presentation.value))
@@ -151,6 +163,7 @@ def offline(cases: list[confirmation.Case], model: str, endpoint: str, path: Pat
 @click.argument("key", type=click.Path(path_type=Path, exists=True))
 @click.option("--prompt", type=click.Choice([prompt.value for prompt in COMMITMENTS]), required=True)
 @click.option("--presentation", type=click.Choice([v.value for v in Presentation]), required=True)
+@click.option("--baseline-prompt", type=click.Choice([p.value for p in COMMITMENTS]))
 @click.option("--baseline-presentation", type=click.Choice([v.value for v in Presentation]))
 @click.option("--baseline", type=(str, click.Path(path_type=Path, exists=True)), required=True, metavar="ENDPOINT FILE")
 @click.option(
@@ -163,16 +176,22 @@ def main(
     key: Path,
     prompt: str,
     presentation: str,
+    baseline_prompt: str | None,
     baseline_presentation: str | None,
     baseline: tuple[str, Path],
     candidate: tuple[str, str, Path],
 ):
     """Use the same presentation unless a separate release control was specified."""
     reference = baseline_presentation or presentation
-    before = verified_cases(key, screen.Prompt(prompt), Presentation(reference))
+    before = verified_cases(key, screen.Prompt(baseline_prompt or prompt), Presentation(reference))
     after = verified_cases(key, screen.Prompt(prompt), Presentation(presentation))
     result = comparison(offline(before, "snowball", *baseline), offline(after, *candidate))
-    result.update(baseline_presentation=reference, candidate_presentation=presentation)
+    result.update(
+        baseline_prompt=baseline_prompt or prompt,
+        candidate_prompt=prompt,
+        baseline_presentation=reference,
+        candidate_presentation=presentation,
+    )
     click.echo(json.dumps(result, indent=2))
 
 
