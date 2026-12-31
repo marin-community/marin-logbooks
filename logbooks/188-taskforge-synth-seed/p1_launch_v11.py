@@ -19,7 +19,14 @@ from rigging.filesystem.storage_path import StoragePath
 PHASES = {"agentic": AGENTIC, "chat": CHAT}
 
 
-async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str] | None, *, resume: bool) -> None:
+async def launch(
+    root: StoragePath,
+    output: StoragePath,
+    routes: tuple[str, str] | None,
+    *,
+    resume: bool,
+    infra_runtime: str | None,
+) -> None:
     """Run the standard fresh P1 driver for agentic and chat cohorts."""
     audit = root / "p1/human-audit"
     packet = audit / "review-bundle-v11.json"
@@ -54,6 +61,11 @@ async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str]
             if recovery.exists():
                 previous = read(recovery)
             recovery = output / "together-recovery.json"
+        if infra_runtime is not None:
+            receipt["runtime_in_use"] = infra_runtime
+            receipt["agentic_authoring"] = "One valid second case that defeats the first-case shortcut"
+            receipt["shellbox_submit"] = "Inactive parent jobs and attempts are classified as cancellation"
+            recovery = output / "together-agentic-recovery.json"
         write(recovery, {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]})
         print("P1_RECOVERY_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
     else:
@@ -96,7 +108,10 @@ def main() -> None:
     parser.add_argument("mistral_route", nargs="?")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--together", action="store_true")
+    parser.add_argument("--infra-runtime", help="Exact runtime commit with the Shellbox lifecycle fix")
     args = parser.parse_args()
+    if args.infra_runtime and not (args.resume and args.together):
+        parser.error("The infrastructure fix records a Together checkpoint resumption")
     if args.together:
         if args.deepseek_route or args.mistral_route:
             parser.error("Together mode does not use relay aliases")
@@ -105,7 +120,7 @@ def main() -> None:
         if not args.deepseek_route or not args.mistral_route:
             parser.error("Specify both teacher aliases or select Together")
         routes = (args.deepseek_route, args.mistral_route)
-    asyncio.run(launch(args.root, args.output, routes, resume=args.resume))
+    asyncio.run(launch(args.root, args.output, routes, resume=args.resume, infra_runtime=args.infra_runtime))
 
 
 if __name__ == "__main__":
