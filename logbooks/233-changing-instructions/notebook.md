@@ -1510,3 +1510,39 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description 'Test whether revising completed drafts improves preservation and execution' --run
 ```
+
+### 2026-12-31 11:15 UTC — Freeze the release prompt and the selection rule
+
+The release with the field example scored 139/240 orders and 19/64 files,
+or 43.80% at 556,461 generated tokens. All 40 order authority pairs and all
+16 file lock pairs failed. It applied every disallowed file change in that
+lock test. Revision passed 31/40 and 16/16 respectively under the same
+prompt. Adding the type check gave the release 121/240 orders and 18/64
+files, or 39.27% at 512,140 tokens. On Rehearsal the scope reminder alone
+scored 182/240 and 42/64 (70.73%, 469,299 tokens). With the field example
+and type check it scored 182/240 and 40/64 (69.17%, 471,972 tokens).
+
+The release server was preempted during the scope trial. The first 474/608
+responses fix the winner even under the most favorable completion. Load the
+bound responses with `client.load_rows`, remove the `illustrate/scope/`
+prefix from identifiers and use `bounds.bounds` on the native order trials.
+For each file pair count a possible win if neither observed answer failed
+`edits.grade(...).whole`. This gives 47–112 order and 18–37 file wins.
+Even 112/240 and 37/64 average only 52.24%. Resume the missing responses
+on the same endpoint. Keep the **57.24%** release meaning prompt fixed.
+
+The selected release presentation uses Decide with grouped acknowledgments
+and the meaning reminder. Compare the trained models using the common
+native, Decide, Review, Repeat, meaning, scope and field example conditions.
+Rank by the equal-weight development score, breaking ties by fewer generated
+tokens, after checking the three general capability limits, generation budget
+and ability to finish both steps in the shell. Use Group on both models and
+also measure the stronger release On-update. Report the chosen trained
+checkpoint under the selected release presentation separately. Keep the
+development estimates distinct from the independent comparison.
+
+The Drafts worker group ending in `af6115a133e7` started at 11:03 UTC.
+The controller confirmed interactive priority. At 11:14 UTC all five tasks
+were running. The first five recorded updates had complete verifier coverage
+and finite losses and gradients. The initial practice score was 23/64. No
+independent confirmation questions have been submitted.
