@@ -133,25 +133,36 @@ def panels(export_root: str, attempt_id: str, examples: list[workshop.Example]) 
     return scores
 
 
+def contrast(name: str, before: dict[int, reminder.Panel], after: dict[int, reminder.Panel]) -> None:
+    """Report paired effects for the same content tasks at each evaluated step."""
+    if before.keys() != after.keys():
+        raise ValueError("Different evaluation steps")
+    for step, reference in before.items():
+        delta = paired.comparison(reference, after[step])
+        del delta["total_token_ratio"]
+        click.echo(json.dumps(dict(step=step, comparison=name, **delta)))
+
+
 @click.command()
 @click.argument("export_root")
 @click.argument("attempt_id")
 @click.option("--compare", type=(str, str), help="Second export root and attempt. Resample within workflow.")
-@click.option("--paths", is_flag=True, help="Compare conflicting and matching destinations within this run.")
+@click.option("--paths", is_flag=True, help="Include matching destinations and compare within each run.")
 def main(export_root: str, attempt_id: str, compare: tuple[str, str] | None, paths: bool) -> None:
     """Check one workspace evaluation series or compare two matched series."""
-    if paths and compare:
-        raise click.UsageError("Choose one comparison")
     cases = curve.with_actions()
     before = panels(export_root, attempt_id, cases)
-    if paths or compare:
-        after = panels(*compare, cases) if compare else panels(export_root, attempt_id, curve.aligned())
-        if before.keys() != after.keys():
-            raise ValueError("Different evaluation steps")
-        for step, reference in before.items():
-            delta = paired.comparison(reference, after[step])
-            del delta["total_token_ratio"]
-            click.echo(json.dumps(dict(step=step, **delta)))
+    if compare:
+        after = panels(*compare, cases)
+        contrast("between runs, conflicting", before, after)
+    if paths:
+        controls = curve.aligned()
+        matched = panels(export_root, attempt_id, controls)
+        contrast("matching vs conflicting, first run", before, matched)
+        if compare:
+            second = panels(*compare, controls)
+            contrast("matching vs conflicting, second run", after, second)
+            contrast("between runs, matching", matched, second)
 
 
 if __name__ == "__main__":

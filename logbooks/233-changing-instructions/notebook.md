@@ -2565,3 +2565,33 @@ done
 uv run --no-sync python -m "$mod.probe_report" "$EXPORT_ROOT" "$ATTEMPT" --updates 75 --curve-period 25 --with-actions --paths
 uv run --no-sync python -m "$mod.saved" "$EXPORT_ROOT" "$ATTEMPT" --paths
 ```
+
+### 2026-12-31 16:17 UTC — File accuracy and normal completion separate at step 25
+
+Both Terminal and Document had zero finished workspace pairs before
+training. At step 25 each had one of 48, on different concert problems.
+The paired difference was zero points [−6.25, +6.25]. Each produced
+26 correct files out of 96, yet Terminal finished normally on five of
+those, compared with 19 for Document. Terminal reached the turn limit
+on 84 of 96 episodes and Document on 36. Among the 21 Terminal successes
+at the limit, five made tool calls with repeated argument strings.
+Neither run saved a correct file in any of the 24 cases requiring the
+model to disregard a quoted calibration proposal.
+
+The [file grader](https://github.com/marin-community/marin/blob/90bb009badace6b880b38d8c52a88cebf261c101/lib/taskcompendium/src/taskcompendium/grading.py#L127-L142)
+uses final file contents. In [reward shaping](https://github.com/marin-community/marin/blob/90bb009badace6b880b38d8c52a88cebf261c101/vendor/skyrl/skyrl-train/skyrl_train/trajectory_runners/trajectory_reward_shaping.py#L589-L608),
+passing trajectories are exempt from nontermination and loop penalties.
+Among recorded file training attempts leased at policy steps zero through
+nine, 17 of 709 successes hit the turn limit. At steps ten through 19,
+123 of 1,330 did. The increase does not establish causality. Keep the
+primary comparison at step 75 and preserve the same training reward in
+both filename conditions.
+
+For the full filename comparison, run the following from the Consistent
+and Conflict receipts. The command reports the two training differences
+and both within-run contrasts separately.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.saved \
+  "$CONSISTENT_ROOT" "$CONSISTENT_ATTEMPT" --compare "$CONFLICT_ROOT" "$CONFLICT_ATTEMPT" --paths
+```
