@@ -112,6 +112,7 @@ LONG_DOCUMENT_TOKENS = 32_768
 PRIMARY_COUNT = 50
 FACTS_CONTEXT_CHAR_LIMIT = 60_000
 FACTS_MIN_DOCUMENT_TOKENS = 1000
+OFFICIAL_DOMAINS = ("legal", "retail", "finance", "healthcare")
 DOMAINS = {
     "finance": re.compile(
         r"\b(?:economic report|budget (?:summary|overview)|financial statements|consumer finance)\b", re.I
@@ -212,10 +213,11 @@ def inventory(output: StoragePath) -> None:
     output_file.write_text(json.dumps({"rows": [row for part in sample.values() for row in part]}, ensure_ascii=False))
 
 
-def allocate(output: StoragePath, *, facts_breadth: bool = False) -> None:
+def allocate(output: StoragePath, *, facts_breadth: bool = False, supplements: tuple[StoragePath, ...] = ()) -> None:
     candidates = [
         row
-        for part in sorted((output / "parts/*.json").glob(), key=str)
+        for source in (output, *supplements)
+        for part in sorted((source / "parts/*.json").glob(), key=str)
         for row in json.loads(part.read_bytes())["rows"]
     ]
     if facts_breadth:
@@ -333,28 +335,19 @@ def official_document_text(response: httpx.Response) -> str:
     return main.get_text("\n", strip=True)
 
 
-def inventory_official_documents(output: StoragePath) -> None:
+def inventory_official_documents(output: StoragePath, domain: str | None = None) -> None:
     """Freeze federal text and provenance before it enters the usual L1/L2 screen."""
     if get_job_info() is None:
         raise RuntimeError("Document intake must run in-region")
     tokenizer = AutoTokenizer.from_pretrained(TOKENIZER, token=False)
     rows = []
     with httpx.Client(follow_redirects=True) as client:
-        court = indexed_links(
-            client, LEGAL_INDEX, lambda href: "24pdf/" in href.lower() and href.lower().endswith(".pdf")
-        )
-        retail = indexed_links(client, RETAIL_INDEX, lambda href: "/Business-Guidance/" in href and href.count("/") >= 4)
-        catalogs = {
-            "legal": court,
-            "retail": [(urljoin(RETAIL_INDEX, path), "") for path in RETAIL_GUIDES] + retail,
-            "finance": [(urljoin(FINANCE_ROOT, path), "") for path in FINANCE_REPORTS],
-            "healthcare": [(f"{HEALTH_ROOT}/{path}", "") for path in HEALTH_GUIDES],
-        }
-        for domain, candidates in catalogs.items():
+        for subject in (domain,) if domain else OFFICIAL_DOMAINS:
+            candidates = official_candidates(client, subject)
             domain_count = 0
             skipped = Counter()
             for url, title in candidates:
-                facts_publisher(url, domain)
+                facts_publisher(url, subject)
                 if EXCLUDED.search(title):
                     skipped["title"] += 1
                     continue
@@ -363,7 +356,7 @@ def inventory_official_documents(output: StoragePath) -> None:
                     skipped[f"http_{response.status_code}"] += 1
                     continue
                 response.raise_for_status()
-                facts_publisher(str(response.url), domain)
+                facts_publisher(str(response.url), subject)
                 text = CONTACT_EMAIL.sub("[contact removed]", official_document_text(response))
                 if not text or EXCLUDED.search(text):
                     skipped["excluded_or_empty"] += 1
@@ -380,8 +373,8 @@ def inventory_official_documents(output: StoragePath) -> None:
                         "source_url": url,
                         "source_revision": "sha256:" + sha256(response.content).hexdigest(),
                         "license": "public-domain",
-                        "license_receipt": BREADTH_LICENSES[domain],
-                        "document_domain": domain,
+                        "license_receipt": BREADTH_LICENSES[subject],
+                        "document_domain": subject,
                         "token_count": count,
                         "text": text,
                         "text_sha256": checksum,
@@ -390,8 +383,24 @@ def inventory_official_documents(output: StoragePath) -> None:
                 domain_count += 1
                 if domain_count == 18:
                     break
-            print("P1_FACTS_OFFICIAL_DOCUMENTS", domain, domain_count, len(candidates), dict(skipped), flush=True)
-    (output / "parts/official.json").write_text(json.dumps({"rows": rows}, ensure_ascii=False))
+            print("P1_FACTS_OFFICIAL_DOCUMENTS", subject, domain_count, len(candidates), dict(skipped), flush=True)
+    name = f"official-{domain}" if domain else "official"
+    (output / f"parts/{name}.json").write_text(json.dumps({"rows": rows}, ensure_ascii=False))
+
+
+def official_candidates(client: httpx.Client, domain: str) -> list[tuple[str, str]]:
+    if domain == "legal":
+        return indexed_links(
+            client, LEGAL_INDEX, lambda href: "24pdf/" in href.lower() and href.lower().endswith(".pdf")
+        )
+    if domain == "retail":
+        retail = indexed_links(client, RETAIL_INDEX, lambda href: "/Business-Guidance/" in href and href.count("/") >= 4)
+        return list(dict.fromkeys([(urljoin(RETAIL_INDEX, path), "") for path in RETAIL_GUIDES] + retail))
+    if domain == "finance":
+        return [(urljoin(FINANCE_ROOT, path), "") for path in FINANCE_REPORTS]
+    if domain == "healthcare":
+        return [(f"{HEALTH_ROOT}/{path}", "") for path in HEALTH_GUIDES]
+    raise ValueError(f"Unknown official document domain: {domain}")
 
 
 def longbench_reserve_rows(
@@ -539,17 +548,18 @@ def main() -> None:
     parser.add_argument("--reserved-longbench-manifest", type=StoragePath)
     parser.add_argument("--reserve-screen", nargs=2, type=StoragePath, action="append", metavar=("L1", "L2"))
     parser.add_argument("--facts-breadth", action="store_true")
+    parser.add_argument("--domain", choices=OFFICIAL_DOMAINS, help="Fetch one publisher independently")
     parser.add_argument("--hosted-teachers", action="store_true", help="Use the hosted DeepSeek and Mistral pair for L2")
     parser.add_argument("--modern-canary", action="store_true", help="Use the screened modern rows for a canary")
     args = parser.parse_args()
     if args.stage == "inventory":
         inventory(args.output)
     elif args.stage == "official":
-        inventory_official_documents(args.output)
+        inventory_official_documents(args.output, args.domain)
     elif args.stage == "technical":
         inventory_technical_manuals(args.output)
     elif args.stage == "allocate":
-        allocate(args.output, facts_breadth=args.facts_breadth)
+        allocate(args.output, facts_breadth=args.facts_breadth, supplements=tuple(args.supplement))
     elif args.stage == "prepare-l2":
         if args.references is None:
             parser.error("L2 preparation requires the reference catalog")

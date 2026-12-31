@@ -169,8 +169,6 @@ async def teacher(role, *, hosted=False):
         if key.startswith("provider.") and key not in ("provider.pool", "provider.unavailable_wait")
     }
     fields.update(model=model, max_attempts=1, hold_timeout=0)
-    if hosted:
-        fields["top_p"] = 1.0
     provider = TypeAdapter(LLMProviderConfig).validate_python(fields)
     async with GlmClient(source, provider, limit_output=False, effort=effort) as client:
         if hosted:
@@ -187,13 +185,14 @@ async def teacher(role, *, hosted=False):
         )
 
 
-async def check_pair(client, instructions, pair):
+async def check_pair(client, instructions, pair, *, hosted=False):
     task = {field: pair[field] for field in ("uid", "eval_text", "document_excerpt")}
     messages = [
         {"role": "system", "content": instructions},
         {"role": "user", "content": json.dumps(task, ensure_ascii=False)},
     ]
-    response = await client.complete(messages, LLMPolicy(max_tokens=8192, max_continuations=1, temperature=0))
+    settings = LLMPolicy(max_tokens=8192, max_continuations=1, temperature=0, top_p=1.0 if hosted else LLMPolicy().top_p)
+    response = await client.complete(messages, settings)
     return parsed(response.content, pair["uid"]) or {
         "uid": pair["uid"],
         "label": "UNSURE",
@@ -252,8 +251,8 @@ async def compare(output, receipts, reuse_receipts=None, *, hosted=False):
                         raise ValueError("A reused L2 receipt differs from the current comparison")
                     write(path, previous)
                     return previous
-            first = await check_pair(screen, instructions, pair)
-            second = await check_pair(verify, instructions, pair) if first["label"] in SUSPECT else None
+            first = await check_pair(screen, instructions, pair, hosted=hosted)
+            second = await check_pair(verify, instructions, pair, hosted=hosted) if first["label"] in SUSPECT else None
             result = {
                 "uid": pair["uid"],
                 "seed": pair["seed"],
@@ -303,6 +302,7 @@ async def compare(output, receipts, reuse_receipts=None, *, hosted=False):
         by_family[seed["family"]][verdict] += 1
     write(output / "l2-verdicts.json", verdicts)
     write(output / "l2-receipt.json", counts)
+    write(output / "l2-models.json", {"models": models, "transport": "openrouter" if hosted else "iris"})
     write(output / "l2-families.json", by_family)
     print("P1_L2_COMPLETE", json.dumps(counts, sort_keys=True), flush=True)
 
