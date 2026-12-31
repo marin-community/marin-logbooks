@@ -34,6 +34,20 @@ class ActionMode(StrEnum):
     DIRECT = "direct"
     DIRECT_REMIND = "direct-remind"
     GUIDED = "guided"
+    LAYOUT = "layout"
+    PLAN_WRITE = "plan-write"
+
+
+WRITE_GUIDANCE = (
+    "Write the requested output now in one shell command. Keep all compatible earlier requirements. "
+    "Check restrictions before applying changes. Preserve the requested layout and order. "
+    "Reply only RUN and the command, using > to write the file."
+)
+ORDER_GUIDANCE = (
+    " Check both the original selection and any changes. When sorting, sort the selected data rows only. "
+    "If a header is required, emit it separately before the sorted rows using a shell command group. "
+    "If no header is requested, omit it."
+)
 
 
 def next_action(history: list[dict[str, str]]) -> str:
@@ -59,18 +73,19 @@ def next_action(history: list[dict[str, str]]) -> str:
         )
     if ">" in command:
         return f"Check the saved file. Reply only {check}"
-    return (
-        "Write the requested output now in one shell command. Keep all compatible earlier requirements. "
-        "Check restrictions before applying changes. Preserve the requested layout and order. "
-        "Reply only RUN and the command, using > to write the file."
-    )
+    return WRITE_GUIDANCE
 
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     messages = list(history)
-    if mode == ActionMode.GUIDED:
-        messages.append(dict(role="system", content=history[0]["content"] + "\n" + next_action(history)))
+    thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
+    if mode in (ActionMode.GUIDED, ActionMode.LAYOUT, ActionMode.PLAN_WRITE):
+        guidance = next_action(history)
+        if guidance == WRITE_GUIDANCE and mode in (ActionMode.LAYOUT, ActionMode.PLAN_WRITE):
+            guidance += ORDER_GUIDANCE
+            thinking = mode == ActionMode.PLAN_WRITE
+        messages.append(dict(role="system", content=history[0]["content"] + "\n" + guidance))
     elif mode in (ActionMode.REMIND, ActionMode.DIRECT_REMIND):
         messages.append(
             dict(
@@ -82,9 +97,7 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
                 ),
             )
         )
-    return dict(
-        messages=messages, chat_template_kwargs={"enable_thinking": mode in (ActionMode.NATIVE, ActionMode.REMIND)}
-    )
+    return dict(messages=messages, chat_template_kwargs={"enable_thinking": thinking})
 
 
 @dataclass(frozen=True)

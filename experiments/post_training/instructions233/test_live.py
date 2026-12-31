@@ -100,10 +100,16 @@ def test_guidance_uses_visible_command_progress_and_resets_after_revision():
     first = guidance()
     step("RUN cat source.txt", 0)
     assert "Write" in guidance()
+    write = live.action_request(history, live.ActionMode.PLAN_WRITE)
+    assert write["chat_template_kwargs"]["enable_thinking"]
+    assert "header" in write["messages"][-1]["content"] and "header" not in guidance()
     step("RUN sort source.txt > out.txt", 1)
     assert "failed command" in guidance()
     step("RUN cat source.txt > out.txt", 0)
     assert guidance().endswith("RUN cat out.txt")
+    verify = live.action_request(history, live.ActionMode.PLAN_WRITE)
+    assert not verify["chat_template_kwargs"]["enable_thinking"]
+    assert verify["messages"][-1]["content"] == guidance()
     step("RUN cat out.txt", 0)
     assert "DONE" in guidance()
     history.append(dict(role="user", content="Reverse the lines."))
