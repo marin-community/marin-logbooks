@@ -3308,3 +3308,29 @@ resumed with the original model and endpoint after checking existing
 records. Guided passed 434/541 strict IFEval prompts, up from 379 on
 v0.25. It reached the limit or left thinking unclosed on 65 prompts
 against 124. It used 820,604 generated tokens against 1,075,167.
+
+### 2026-12-31 20:37 UTC — General scores improve while agent transfer remains unresolved
+
+The same 2,160 native requests completed on Guided, including all
+remaining IFBench and GSM8K inputs. Verified model, endpoint and
+request identities, then rescored the release and both trained models.
+
+| Model | IFEval /541 | IFBench /300 | GSM8K /1,319 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| v0.25 | 379 | 102 | 1,241 | 2,827,062 |
+| Revision | 413 | 116 | 1,252 | 2,458,380 |
+| Guided | 434 | 118 | 1,260 | 2,246,186 |
+
+The Guided scores are 80.22%, 39.33% and 95.53%. Unfinished responses
+fell from 124, 161 and 29 on the release to 65, 131 and 2 respectively.
+All three models saw 167,825 input tokens. Guided used 20.55% fewer
+generated tokens and 19.40% fewer total tokens than the release.
+Timing was affected by co-serving, so token counts are the cost measure.
+
+Keep v0.25 for deployment. Guided clears the headline text thresholds
+on the repeated development screen, with no material regression on
+these three checks. The strongest Guided result on the 72 two-stage
+workspace pairs so far is three pairs, below the release Group result
+of 18. Leave a fresh independent text evaluation unopened until there
+is evidence of transfer. The two interactive training curves in
+progress do not export weights.
