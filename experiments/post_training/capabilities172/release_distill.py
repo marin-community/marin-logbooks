@@ -57,6 +57,7 @@ class Arm(StrEnum):
     DIRECT_ONLY = "directonly"
     QUARTER_BOX = "quarterbox"
     THREE_QUARTER = "threequarter"
+    SHORT_REPEAT = "shortrepeat"
     MASK_MARKERS = "maskmarkers"
     MASK_CLOSE = "maskclose"
     INNER_BOX = "innerbox"
@@ -92,6 +93,7 @@ EXCLUDED_MARKERS = {
     Arm.MASK_CLOSE: ("<|end_think|>",),
 }
 DISTINCT_MATH = (*EXCLUDED_MARKERS, *MODE_ARMS, *BOX_ARMS, *BOX_RATE_ARMS)
+MATH_ARMS = (*DISTINCT_MATH, Arm.SHORT_REPEAT)
 RATE_CONTROLS = {
     Arm.MODES_2X: (Arm.MODES, MODES_SHA, 2e-6),
     Arm.BOX_MID: (Arm.BOX_PERIOD, BOX_PERIOD_SHA, 2.5e-6),
@@ -252,7 +254,7 @@ def training_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str,
     """Replace only selected math replies and keep the initial shuffled ordering."""
     if arm in BOX_RATE_ARMS:
         arm = Arm.BOX_PERIOD
-    if arm in MODE_ARMS:
+    if arm in MODE_ARMS or arm == Arm.SHORT_REPEAT:
         return single_mode_rows(directory, tok, arm)
     if arm in BOX_ARMS or arm in EXCLUDED_MARKERS:
         raw = (directory / compact_sft.TRAIN_FILE).read_bytes()
@@ -496,8 +498,21 @@ def assign_modes(
     return rows
 
 
+def repeat_short_solutions(rows: list[dict]) -> list[dict]:
+    """Replace the longest quarter in each mode with the shortest in one length-sorted group."""
+    result = rows.copy()
+    for thinking in (True, False):
+        indices = [i for i, row in enumerate(rows) if row["chat_template_kwargs"]["enable_thinking"] == thinking]
+        count, remainder = divmod(len(indices), 4)
+        if not count or remainder:
+            raise ValueError("Expected four equal solution groups per mode")
+        for source, target in zip(indices[:count], indices[-count:], strict=True):
+            result[target] = rows[source]
+    return result
+
+
 def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[str, list[int]]]:
-    """Use disjoint prompts and the same solution selection and ordering across assignments."""
+    """Screen distinct prompts before any resampling and preserve the control shuffle."""
     collections = [release_direct.audit(directory, tok, source) for source in release_direct.Source]
     rng = random.Random("singlemode/172")
     rows = []
@@ -506,6 +521,7 @@ def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[s
         candidates = (item for collection in collections for item in collection[family])
         assignment = {
             Arm.SINGLE_MODE: ModeAssignment.BALANCED,
+            Arm.SHORT_REPEAT: ModeAssignment.BALANCED,
             Arm.SUBJECT_MODE: {"algebra": ModeAssignment.THINKING, "gsm": ModeAssignment.DIRECT}[family],
             Arm.DIRECT_ONLY: ModeAssignment.DIRECT,
             Arm.QUARTER_BOX: ModeAssignment.QUARTER,
@@ -520,14 +536,21 @@ def single_mode_rows(directory: Path, tok, arm: Arm) -> tuple[list[dict], dict[s
     patterns = {release_worked.pattern(question) for question in prompts}
     if len(prompts) != len(rows) or any(release_worked.pattern(item["question"]) in patterns for item in held):
         raise ValueError("Duplicate question or held-out template in single-mode training")
+    if arm == Arm.SHORT_REPEAT:
+        # The control sorts by direct solution length within each subject and question quartile.
+        offset = 0
+        for sizes in counts.values():
+            for size in sizes:
+                rows[offset : offset + size] = repeat_short_solutions(rows[offset : offset + size])
+                offset += size
     rng.shuffle(rows)
-    if arm in (Arm.QUARTER_BOX, Arm.THREE_QUARTER):
+    if arm in (Arm.QUARTER_BOX, Arm.THREE_QUARTER, Arm.SHORT_REPEAT):
         rows = [with_final_cue(row, Arm.BOX_PERIOD) for row in rows]
     return rows, counts
 
 
 def training_size(arm: Arm) -> int:
-    if arm in DISTINCT_MATH:
+    if arm in MATH_ARMS:
         return sum(SINGLE_COUNTS.values())
     return SIZE - MODE_COUNTS["general"] if arm in PAIRED_MATH else SIZE
 
@@ -541,7 +564,7 @@ def preset(digest: str, arm: Arm) -> SFTPreset[SFTSpec]:
             raise ValueError(f"The learning rate comparison requires the frozen {source_arm} examples")
     else:
         source_arm = arm
-        learning_rate = 2 * PEAK if arm in (*PAIRED_MATH, *DISTINCT_MATH, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK
+        learning_rate = 2 * PEAK if arm in (*PAIRED_MATH, *MATH_ARMS, Arm.GSM_WORK, Arm.SHORT_WORK) else PEAK
     name = f"ih172/release28-{arm}/{digest}"
     data_name = f"ih172/release28-{source_arm}/{digest}"
     source = ArtifactStep.adopt(f"inputs/{data_name}", VERSION, source=f"{source_arm}/{digest}", read_only=True)

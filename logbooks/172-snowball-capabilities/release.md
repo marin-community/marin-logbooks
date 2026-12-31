@@ -1757,3 +1757,38 @@ Compare first replies against release, the punctuation control and the quarter-t
 The coordinator and all four training workers succeeded on their first attempt. One execution recorded 17 distinct finite losses from step 0 through 16, starting at 0.761976 and ending at 0.272163. The native checkpoint write completed. The inference export matched the punctuation control on config and index hashes and all 79 shard sizes (268,315,593,568 bytes). The step-16 manifest has SHA-256 `3cb9e56f167a082df2657dc20f536291a61f4706c9ea8962b74000a1d3b26cab`.
 
 Use Reno job `ih172-release28-practice-threequarter-e433717881` with interactive priority for both coordinator and inference worker. The preview verified the pinned evaluator, tokenizer, generation settings and all 256 distinct requests. The saved release, punctuation and quarter-thinking replies matched their receipts. Apply the [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) and comparisons above to the first replies. As an additional [mode diagnostic](https://github.com/marin-community/marin-logbooks/blob/accf47f3371bd4750ce446ea5d0d2e021d3e30c1/logbooks/172-snowball-integrity/notebook.md), count algebra replies with exactly one leading nonempty reasoning span and direct replies with no markers. Report these alongside the unchanged official counts. Keep the 23-task evaluation closed until the accuracy, length and accounting requirements all pass.
+
+### 2026-12-31 Balanced training beat both quarter mixes on practice
+
+The 75% thinking checkpoint got 238 of 256 questions right and generated 52,586 tokens (2.32× shorter than release). The coordinator succeeded. All 256 first replies matched the requests, and both family totals matched the server counters.
+
+| Thinking share | Algebra correct | Algebra tokens | GSM8K correct | GSM8K tokens | Total correct | Generated | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release reference | 128 | 95,366 | 116 | 26,736 | 244 | 122,102 | 0 |
+| 25% | 120 | 46,598 | 115 | 13,320 | 235 | 59,918 | 12 |
+| 50% | 125 | 34,576 | 118 | 12,448 | 243 | 47,024 | 17 |
+| 75% | 122 | 38,126 | 116 | 14,460 | 238 | 52,586 | 21 |
+
+The 75% checkpoint gained five answers and lost eleven against release. The 233 joint successes cost 113,780 → 47,764 generated tokens. Against 25% it gained fifteen and lost twelve, with 50,725 → 42,875 tokens on 223 joint successes. Against 50% it gained six and lost eleven, with 43,091 → 47,776 tokens on 232 joint successes. The same nine long algebra questions kept their grades against 50% and used 13,945 → 14,511 tokens. The other 119 used 20,631 → 23,615. All three groups grew, including direct GSM8K.
+
+All 128 algebra replies opened reasoning. Nine contained a total of twelve extra openings, all after newlines. One other reply left reasoning open and yielded an empty final answer. Twelve direct replies contained stray closings, eleven immediately before a box. The strict mode checks passed on 118 algebra and 116 direct replies. No reply hit the token limit. The official reasoning total remains unknown.
+
+Keep the 23-task evaluation closed. The [independent marker study](https://github.com/marin-community/marin-logbooks/blob/5c68a6dd786acc44a6625ce1e817794c5cfd5b60/logbooks/172-snowball-integrity/notebook.md#decision-for-172) cleared boundary errors with serving constraints, but even its shortest guarded run exceeded both budgets. Keep the original sampler and both marker labels.
+
+### 2026-12-31 Give shorter worked solutions more weight
+
+Test whether more exposure to concise derivations shortens work before the first box. Within each subject, question length quartile and response mode of the balanced punctuation control, replace the longest quarter by a second copy of the shortest quarter. Rank by token count in the direct rendering before adding the thinking cue. Preserve the mode at each position, the original shuffle permutation and all optimizer settings. This reduces question diversity and may hurt accuracy on harder problems.
+
+```bash
+module=experiments.post_training.capabilities172.release_distill
+sha=e74caeb1ea6d32a843488d7229a40b1a710fd5b771708ba3f80d5346a4fffbcd
+uv run --no-sync python -m "$module" prepare "$practice" "$shortrepeat" --arm shortrepeat
+echo "$sha  $shortrepeat/verified.jsonl" | sha256sum -c -
+uv run --no-sync python -m "$module" train "$sha" --arm shortrepeat
+```
+
+Verified all 16 groups against the punctuation control. Of 408 distinct questions, 272 appear once and 136 twice. The 544 slots retain 272 thinking and 272 direct replies. Supervised tokens fell from 53,381 to 42,683. The longest rendered example has 944 tokens. The training preview, 59 tests, lint and type checks passed.
+
+Verify the uploaded bytes under `shortrepeat/$sha/` before running `train "$sha" --arm shortrepeat --run` from release. Use Reno job `ih172-release28-shortrepeat-e74caeb1ea6d` at interactive priority for coordinator and children. Use peak 2e-6, batch size 32, unpacked length 2,048 and one pass. Require coordinator and four trainer successes, 17 finite losses in one execution and a verified step-16 export.
+
+Compare first replies to release and the balanced punctuation control under the [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Report paired grades, joint costs, both marker checks and generation on the same long nine, remaining algebra and direct GSM8K. Before any 23-task comparison, require 256 complete replies in the intended modes, no malformed markers, at least 244 correct, at most 40,700 generated and at most 30,704 reasoning tokens.

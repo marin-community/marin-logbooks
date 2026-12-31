@@ -21,6 +21,7 @@ from .release_distill import (
     marker_mask_template,
     mode_pair,
     paired_only,
+    repeat_short_solutions,
     repeated_span,
     shorter_thinking_rows,
     with_direct_start,
@@ -320,3 +321,14 @@ def test_marker_mask_preserves_input_and_both_supervised_spans(tmp_path: Path, a
     assert masked["assistant_masks"][1] == control["assistant_masks"][1]
     ids = masked["input_ids"][0]
     assert [tok.decode([i]) for i, flag in zip(ids, masked["assistant_masks"][0], strict=True) if flag] == expected
+
+
+def test_repeated_solutions_follow_mode_when_neighboring_pairs_reverse_order():
+    rows = [
+        {"chat_template_kwargs": {"enable_thinking": mode}, "length": i}
+        for i, mode in enumerate([True, False, False, True, True, False, False, True])
+    ]
+    sampled = repeat_short_solutions(rows)
+    assert [row["length"] for row in sampled] == [0, 1, 2, 3, 4, 5, 1, 0]
+    with pytest.raises(ValueError, match="four equal"):
+        repeat_short_solutions(rows[:-1])
