@@ -43,3 +43,11 @@ def test_first_box_finishes_inside_a_token():
     tok = Tokenizer(WordLevel(vocabulary))
     assert first_box_stop([0, 1, 2, 3, 4, 0, 3], tok) == 4
     assert first_box_stop([0, 1, 2], tok) is None
+
+
+def test_multiple_pairs_can_coexist_with_other_failures():
+    result = inspect_ids([C, O, 4, C, O, 5, C, O, 6], "stop", True)
+    assert result.errors == (0,)
+    assert result.complete_spans == 2
+    assert result.usage.unclosed and not result.mode_ok
+    assert result.bounds == (0, 3)

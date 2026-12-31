@@ -8,7 +8,7 @@ import json
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, pairwise
 from pathlib import Path
 
 import click
@@ -29,6 +29,7 @@ class Boundary:
     positions: tuple[int, ...]
     errors: tuple[int, ...]
     mode_ok: bool
+    complete_spans: int
 
     @property
     def bounds(self) -> tuple[int, int]:
@@ -54,7 +55,8 @@ def inspect_ids(tokens: list[int], finish: str, thinking: bool) -> Boundary:
         int(finish == "length"),
     )
     mode_ok = (marks == MARKERS and positions[0] == 0 and interior > 0) if thinking else not marks
-    return Boundary(usage, positions, errors, mode_ok)
+    complete_spans = sum(pair == MARKERS for pair in pairwise(marks))
+    return Boundary(usage, positions, errors, mode_ok, complete_spans)
 
 
 def digest(data: bytes) -> str:
@@ -122,6 +124,12 @@ def audit(root: Path, reference: Path, panel: list[dict], tok: Tokenizer) -> lis
             cutoff=check.usage.cutoffs,
             generated=len(tokens),
             mode_ok=int(check.mode_ok),
+            mode_mismatch=int(not check.mode_ok),
+            multiple_spans=int(check.complete_spans > 1),
+            missing_open=int(thinking and START_THINK not in tokens),
+            direct_open=int(not thinking and START_THINK in tokens),
+            nested_replies=int(any(tokens[j] == START_THINK for j in check.errors)),
+            orphan_replies=int(any(tokens[j] == END_THINK for j in check.errors)),
             low=check.bounds[0],
             high=check.bounds[1],
         )
