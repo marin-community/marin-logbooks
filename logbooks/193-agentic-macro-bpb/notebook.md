@@ -840,6 +840,79 @@ Following user approval of the smallest first pilot (`<= 40 GPU-hr` hard cap, `<
 2. **Drop / do not build:** (a) **A1 27B open-weight LLM-judged pseudo-harness** (`27.5%` FAR vs `<= 5%` gate), (b) **A3-fallback chained teacher-forced pivots** (`1–3%` floor, `ρ = +0.286` / `-0.143` on frontier), and (c) **short-budget generative Hinted GPQA-D on RL checkpoints** (`ρ = -1.000` truncation confound; `~8.5 GB200-hr/ckpt` on Mochi even at `768` tokens).
 3. **What remains if frontier discrimination is required:** Real execution via **A3 turn-budgeted container resume** (`k = 50%/75%` gold prefixes in real Harbor/Daytona harnesses) for frontier models, paired with **`B1`/`B2` + `C10_plain`** for low/mid post-training ladders (`Mochiko d512–d2048` → `Mochi`).
 
+### Round 2 Follow-Up (`COORD-2120`, `COORD-2310`, `COORD-0015`, 2026-12-31)
+
+Under a hard **`40.0 GPU-hr`** Round 2 cap, we executed three targeted follow-ups to the Round 1 pilot: (1) stratified dev/holdout **A1 judge calibration + full 300-item label audit** (`scripts/calibrate_a1_judge.py`, `data/a1_dev_adjudication.json`, `data/a1_holdout_adjudication_blind.json`, `data/round2_part1_a1_cleaned_holdout.json`), (2) **real-harness A3 turn-budgeted completion** from gold prefixes in live Daytona `Terminus-2` containers across `7` December frontier models (`scripts/build_a3_prefixes.py`, `scripts/score_a3_real_harness.py`, `scripts/analyze_round2.py`, `data/round2_part3_report.json`), and (3) **cheap 1-rollout/problem round-robin Hinted GPQA-Diamond (`Hint-Prior`, `24k` max tokens, fail-closed grader) + leak-free hint-conditioned MCQ likelihood** on Snowball full-23 (`scripts/score_hinted_gpqa_r2.py`, running/queued under Kueue).
+
+#### 1. Exact Round 2 Budget Accounting (`34.34 / 40.00 GPU-hr` committed + reserved)
+
+- **Completed GPU jobs (`28.84 GPU-hr` total = `7.80 H100-hr + 21.04 GB200-hr`, verified from Iris `task_attempts`):**
+  - **Part 1 (A1 calibration + dev sweeps + sealed blind holdout):** `4.94 GPU-hr` (`Qwen3.8-27B` `R1–R8` + verdicts + preempted retry `1.35 H100-hr`; `Beam-1.0-501B` `R4–R11` + sealed `R12–R14` holdout `3.59 GB200-hr`, final holdout run `1.12 GB200-hr`).
+  - **Part 2 (`snowball-v0.1` `12k` canary):** `0.94 H100-hr` (`4× H100`, `14.14 min`).
+  - **Part 3 (Real-harness A3 across `7/7` December frontier models + canary):** `17.13 GPU-hr` (`4.14 H100-hr` [`qwen3.8-27b` `1.11`, `muse-glimmer-30b` `0.96`, `nemotron-3.5-super-vl-120b` `1.87`, canary `0.20`] + `12.99 GB200-hr` [`inkling-2-small` `2.84`, `glm-5.3-flash` `2.39`, `beam-1.0-501b` `2.03`, `k2-horizon-375b` `5.73`]).
+  - **Mochi canary (`16× GB200`, failed on startup bug below):** `5.83 GB200-hr` (`21.85 min × 16`).
+- **Reserved for Part 2 (`5` Snowball `24k` jobs, `4× H100` each):** `5.50 H100-hr` (`snowball-v0.1-24k` currently running on `cw-us-west-01a`, `4` queued under Kueue on `cw-rno2a`).
+- **Committed + reserved = `34.34 / 40.00 GPU-hr` (`5.66 GPU-hr` remaining headroom).**
+- **Mochi `16× GB200` `TCPStore` bug diagnosis & budget shortfall (QC #4):** On `amb193-r2-mochi-sft400407`, rank 0 (`Worker pid=12478`, `EngineCore_DP0`) crashed immediately at startup (`04:02:42`) with `torch.distributed.DistNetworkError: EADDRINUSE (port 29500)` because `lib/marin/src/marin/inference/iris_vllm.py` hardcodes `_MASTER_PORT = 29500` (`--master-port 29500`, `--data-parallel-rpc-port 29501`) across multi-node DP16 launches. `EngineCore_DP0` exited cleanly at `04:02:44`, but ranks 1–15 were not aborted and retried `TCPStore` against port `29500` for `2 × 600s` (`21.85 min`, `5.83 GB200-hr`). **Fix:** dynamically allocate an open ephemeral port pair on rank 0 in `iris_vllm.py` (distributed via `VllmCoordinatorActor`) instead of hardcoding `29500`, and fail-fast follower tasks when rank 0 exits during startup. **Budget decision:** A single fixed Mochi `16× GB200` run requires `~7.2–9.3 GB200-hr` (`12–15 min` startup = `3.2–4.0 GB200-hr` + `15–20 min` eval = `4.0–5.3 GB200-hr`), leaving a **`~1.5–3.6 GPU-hr` shortfall** against the `5.66 GPU-hr` headroom under the `40.0 GPU-hr` hard cap. Per `COORD-0015`, Mochi is **not relaunched** and Mistral-1T is skipped.
+
+#### 2. Part 1 — A1 Judge Label Audit & Sealed Blind Holdout Gate (`Beam-1.0-501B`, `R14_causal_think_8k`)
+
+- **Split & blinding transparency (QC #3):** `a1_calibration.json` (`300` items) was split 50/50 stratified (`seed=20261231`, `150` dev / `150` holdout).
+  - **Dev adjudication (`data/a1_dev_adjudication.json`) was NOT blind to dev judge outputs** (dev judge FAs/FRs were inspected alongside the full 150-item dev audit per `COORD-2310`): `13/150` (`8.67%`) dev label errors — all `13/100` (`13.0%`) in the `bad` class (`browsing_search:bad 6/20 [30%]`, `swe_repair:bad 3/20 [15%]`, `math_code:bad 2/20 [10%]`, `terminal:bad 1/20 [5%]`, `long_context_retrieval:bad 1/20 [5%]`; `0/50` in `acceptable`). Because dev adjudication saw dev judge verdicts, the dev FAR drop (`R2`: `11.0% -> 2.3%`, `R6`: `8.0% -> 1.1%`) is expected by construction and does **not** count for the gate.
+  - **Holdout adjudication (`data/a1_holdout_adjudication_blind.json`) WAS 100% STRICTLY BLIND to all judge outputs**, sealed in git commit `88b31053ac7` BEFORE any holdout scoring ran: `25/150` (`16.67%`) holdout label errors — `24/100` (`24.0%`) in `bad` (`swe_repair:bad 9/20 [45%]`, `browsing_search:bad 6/20 [30%]`, `terminal:bad 5/20 [25%]`, `math_code:bad 3/20 [15%]`, `long_context_retrieval:bad 1/20 [5%]`) and `1/50` (`2.0%`) in `acceptable` (`a1_alt_math_code_006`). Note that `swe_repair` and `terminal` originally contained `0` `a1_alt_*` positives in `a1_calibration.json`.
+- **Dev rubric selection (`Beam-1.0-501B`, cleaned dev `n=150`):**
+  - `R12_causal_nothink`: `FAR = 4.60% (4/87)`, `TAR = 85.71% (54/63)`, `pf=2` (passes dev gate).
+  - `R13_causal_strict_nothink`: `FAR = 3.45% (3/87)`, `TAR = 79.37% (50/63)`, `pf=0`.
+  - **`R14_causal_think_8k`** *(auto-selected frozen winner)*: **`FAR = 1.15% (1/87)`**, **`TAR = 87.30% (55/63)`**, `pf=3` (passes dev gate).
+- **Single Sealed Blind Holdout Pass (`R14_causal_think_8k`, `n=150`, `pf=1`, `61.9s` — the ONLY number that counts for the gate):**
+
+| Holdout Split / Domain | Cleaned `FAR` `[95% Wilson CI]` | Cleaned `TAR` `[95% Wilson CI]` | Original `FAR` `[95% CI]` | Original `TAR` `[95% CI]` | Partial-Band Gate (`FAR<=5% & TAR>=85%`) |
+| --- | --- | --- | --- | --- | --- |
+| **Overall (`n=150`)** | **`3.90%` (`3/77`)** `[1.3%, 10.8%]` | **`80.82%` (`59/73`)** `[70.3%, 88.2%]` | `17.00%` (`17/100`) `[10.9%, 25.6%]` | `90.00%` (`45/50`) `[78.6%, 95.7%]` | **FAIL overall** *(passes FAR, misses TAR by 4.2 pp)* |
+| **`browsing_search`** | **`0.00%` (`0/14`)** `[0.0%, 21.5%]` | **`94.44%` (`34/36`)** `[81.9%, 98.5%]` | `30.00%` (`6/20`) `[14.6%, 51.9%]` | `93.33%` (`28/30`) `[78.7%, 98.2%]` | **PASS** *(sole passing partial band)* |
+| `math_code` | `0.00%` (`0/18`) `[0.0%, 17.6%]` | `75.00%` (`9/12`) `[46.8%, 91.1%]` | `5.00%` (`1/20`) `[0.9%, 23.6%]` | `80.00%` (`8/10`) `[49.0%, 94.3%]` | FAIL *(TAR)* |
+| `swe_repair` | `0.00%` (`0/11`) `[0.0%, 25.9%]` | `55.56%` (`5/9`) `[26.7%, 81.1%]` | `25.00%` (`5/20`) `[11.2%, 46.9%]` | `N/A` (`0/0`) | FAIL *(TAR; 0 original positives)* |
+| `terminal` | `0.00%` (`0/15`) `[0.0%, 20.4%]` | `20.00%` (`1/5`) `[3.6%, 62.4%]` | `5.00%` (`1/20`) `[0.9%, 23.6%]` | `N/A` (`0/0`) | FAIL *(TAR; 0 original positives)* |
+| `long_context_retrieval` | `15.79%` (`3/19`) `[5.5%, 37.6%]` | `90.91%` (`10/11`) `[62.3%, 98.4%]` | `20.00%` (`4/20`) `[8.1%, 41.6%]` | `90.00%` (`9/10`) `[59.6%, 98.2%]` | FAIL *(FAR; all 3 holdout FAs)* |
+
+- **Part 1 verdict:** **FAIL on the full 5-domain gate; PARTIAL-BAND PASS on `browsing_search` only (`FAR = 0.0% [0/14]`, `TAR = 94.4% [34/36]`).** Importantly, `14/17` original-label "false accepts" on holdout were independently adjudicated as valid actions *blind* before holdout scoring, and across the 4 non-`long_context` domains combined, blind-cleaned `FAR = 0.00% (0/58, CI [0.0%, 6.2%])`. However, `R14` misses `TAR >= 85%` overall (`80.8%`) due to newly relabeled `swe_repair`/`terminal` items and misses `FAR <= 5%` on `long_context_retrieval` (`15.8%`).
+
+#### 3. Part 3 — Real-Harness A3 Turn-Budgeted Completion (`7/7` December Frontier Models, QC #1 & QC #2)
+
+Built `19` live-verified gold-prefix tasks (`4` `ot-tblite` + `15` `terminal-bench-2.0`) and ran real `Terminus-2` via Marin `RolloutEngine` + `Shellbox(Backend.DAYTONA)` + real Harbor `tests/test.sh` at `k ∈ {0%, 50%, 75%}` (`57` episodes/model, `399` live episodes total, `17.13 GPU-hr`). Per QC #2, infrastructure errors (`GradedRolloutInterrupted`) are scored as **invalid** and excluded (not counted as failures), with exact `n_valid / 19` shown per cell (`data/round2_part3_report.json`):
+
+| Model (`n=7` Dec Frontier) | Agent-6 | TB2 | `GPQA-D` | `C10` | `k=0%` valid (`n_valid`) | `k=50%` valid (`n_valid`) | `k=75%` valid (`n_valid`) | `k=0/50/75` raw all-19 | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `inkling-2-small` | `73.60%` | `71.05%` | `91.41%` | `2.6375` | `55.6%` (`18/19`) | `66.7%` (`18/19`) | `64.7%` (`17/19`) | `52.6 / 63.2 / 57.9%` | `2.84 GB200-h` |
+| `glm-5.3-flash` | `71.89%` | `75.66%` | `90.91%` | `2.6566` | `66.7%` (`18/19`) | `68.4%` (`19/19`) | `78.9%` (`19/19`) | `63.2 / 68.4 / 78.9%` | `2.39 GB200-h` |
+| `beam-1.0-501b-a23b-nvfp4` | `64.42%` | `62.17%` | `89.39%` | `2.6850` | `31.6%` (`19/19`) | `57.9%` (`19/19`) | `66.7%` (`18/19`) | `31.6 / 57.9 / 63.2%` | `2.03 GB200-h` |
+| `qwen3.8-27b` | `61.40%` | `54.68%` | `88.72%` | `2.6734` | `55.6%` (`18/19`) | `72.2%` (`18/19`) | `78.9%` (`19/19`) | `52.6 / 68.4 / 78.9%` | `1.11 H100-h` |
+| `k2-horizon-375b-a23b` | `58.47%` | `51.69%` | `88.22%` | `2.7272` | `62.5%` (`16/19`) | `66.7%` (`18/19`) | `76.5%` (`17/19`) | `52.6 / 63.2 / 68.4%` | `5.73 GB200-h` |
+| `muse-glimmer-30b` | `55.33%` | `48.69%` | `82.83%` | `2.6693` | `26.7%` (`15/19`) | `50.0%` (`18/19`) | `72.2%` (`18/19`) | `21.1 / 47.4 / 68.4%` | `0.96 H100-h` |
+| `nvidia-nemotron-3.5-super-vl-120b` | `54.08%` | `51.31%` | `85.52%` | `2.6799` | `47.1%` (`17/19`) | `36.8%` (`19/19`) | `70.6%` (`17/19`) | `42.1 / 36.8 / 63.2%` | `1.87 H100-h` |
+
+**Correlations on `n = 7` December Frontier (`data/round2_part3_report.json`, 5,000 bootstrap resamples):**
+
+| Predictor | vs `agent_6_mean` ρ `[95% CI]` (pairs, $R^2$) | vs `tb2` ρ `[95% CI]` (pairs, $R^2$) |
+| --- | --- | --- |
+| **`GPQA-D` *(best single ladder)*** | **`+0.964`** `[+0.698, +1.000]` (`95.2%`, `0.783`) | **`+0.964`** `[+0.698, +1.000]` (`95.2%`, `0.703`) |
+| `A3 k=50%` *(valid episodes only)* | `+0.613` `[-0.324, +1.000]` (`73.8%`, `0.420`) | `+0.631` `[-0.216, +1.000]` (`73.8%`, `0.244`) |
+| `A3 k=50%` *(raw all-19)* | `+0.655` `[-0.186, +1.000]` (`76.2%`, `0.483`) | `+0.691` `[-0.067, +1.000]` (`76.2%`, `0.325`) |
+| `A3 k=0%` *(valid episodes only)* | `+0.451` `[-0.468, +0.957]` (`64.3%`, `0.208`) | `+0.613` `[-0.412, +1.000]` (`73.8%`, `0.204`) |
+| `A3 k=0/50/75 mean` *(valid only)* | `+0.571` `[-0.333, +1.000]` (`71.4%`, `0.254`) | `+0.714` `[-0.059, +1.000]` (`81.0%`, `0.194`) |
+| `A3 k=75%` *(valid episodes only)* | **`-0.144`** `[-0.887, +1.000]` (`50.0%`, `0.026`) | **`+0.018`** `[-0.961, +0.961]` (`50.0%`, `0.015`) |
+| `C10` (`zbits_norm`) | `+0.536` `[-0.522, +1.000]` (`71.4%`, `0.371`) | `+0.429` `[-0.808, +0.957]` (`61.9%`, `0.378`) |
+| `SuperGPQA` | `+0.429` `[-0.647, +1.000]` (`66.7%`, `0.027`) | `+0.286` `[-0.647, +1.000]` (`66.7%`, `0.008`) |
+
+- **Part 3 verdict (QC #1 & QC #2):**
+  1. **A3 `k=50%` (`+0.613` valid-only / `+0.655` raw) is comparable to `C10` (`+0.536`) and NOT distinguishable from `C10`, `SuperGPQA`, or `k=0%` at `n=7`** (every 95% CI spans `~1.2–1.4` and crosses `0`). **`GPQA-D (+0.964 [+0.698, +1.000])` remains the best single ladder on this frontier panel.**
+  2. **Excluding `GradedRolloutInterrupted` as invalid does NOT rescue `k=75%`:** `k=75%` still collapses (`rho = -0.144` on `agent_6_mean`, `+0.018` on `tb2`) due to **ceiling compression + small-n binary quantization** — all 7 frontier models sit in a `14.2 pp` ceiling band (`64.7%–78.9%`) across `n_valid = 17–19`, where a single task flips `5.3–5.9 pp`.
+
+#### 4. Part 2 — Hinted GPQA-D (`24k` Fail-Closed `Hint-Prior` + Leak-Free Likelihood, QC #5)
+
+- **`snowball-v0.1` `12k` canary (`0.94 H100-hr`):** confirmed why `12k` is still too short (`65.7%` length-stop rate at `H=0`, `h0_acc = 20.2%`, `rr_hinted_acc = 47.0%`, `lik_prob_auc = 0.258`).
+- **`24k` Snowball full-23 fleet (`5.50 H100-hr` reserved, kept queued per QC #5):** `snowball-v0.1-24k` admitted on `cw-us-west-01a` and is actively running (`1782/1782` hint-likelihood cells done, `200/396` `24k` rollouts done with **`0` length stops** so far — eliminating the `12k` truncation confound); the other 4 Snowball full-23 checkpoints (`0921-sft`, `1005-sft`, `arm-a`, `v0.2`) remain queued in Kueue on `cw-rno2a`. Full Part 2 correlations will be appended as an addendum once the 5 Snowball `24k` jobs complete.
+
 ## Final decision
 
 - Selected approach and evidence: **Complete 4-phase verdict across all 59 Phase 3 models, 54 Phase 2 models, 5 native-template diagnostics, and 15 Phase 4 RL checkpoints (including held-out `big-mochi-rl-step105/150/200`)**:

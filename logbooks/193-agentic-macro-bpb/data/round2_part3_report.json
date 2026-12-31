@@ -1,0 +1,1534 @@
+{
+  "protocol": "round2_v7",
+  "part1_a1_judge": {
+    "dev_adjudication": {
+      "split": "dev",
+      "blind_to_judge_outputs": false,
+      "n_total": 150,
+      "n_changed": 13,
+      "overall_error_rate": 0.0867,
+      "bad_class_error_rate": 0.13,
+      "acceptable_class_error_rate": 0.0,
+      "clean_counts": {
+        "acceptable": 63,
+        "bad": 87
+      },
+      "by_domain_class": {
+        "browsing_search:acceptable": {
+          "n": 30,
+          "errors": 0,
+          "error_rate": 0.0
+        },
+        "browsing_search:bad": {
+          "n": 20,
+          "errors": 6,
+          "error_rate": 0.3
+        },
+        "long_context_retrieval:acceptable": {
+          "n": 10,
+          "errors": 0,
+          "error_rate": 0.0
+        },
+        "long_context_retrieval:bad": {
+          "n": 20,
+          "errors": 1,
+          "error_rate": 0.05
+        },
+        "math_code:acceptable": {
+          "n": 10,
+          "errors": 0,
+          "error_rate": 0.0
+        },
+        "math_code:bad": {
+          "n": 20,
+          "errors": 2,
+          "error_rate": 0.1
+        },
+        "swe_repair:bad": {
+          "n": 20,
+          "errors": 3,
+          "error_rate": 0.15
+        },
+        "terminal:bad": {
+          "n": 20,
+          "errors": 1,
+          "error_rate": 0.05
+        }
+      }
+    },
+    "holdout_adjudication_blind": {
+      "split": "holdout",
+      "blind_to_judge_outputs": true,
+      "n_total": 150,
+      "n_changed": 25,
+      "overall_error_rate": 0.1667,
+      "bad_class_error_rate": 0.24,
+      "acceptable_class_error_rate": 0.02,
+      "clean_counts": {
+        "acceptable": 73,
+        "bad": 77
+      },
+      "by_domain_class": {
+        "browsing_search:acceptable": {
+          "n": 30,
+          "errors": 0,
+          "error_rate": 0.0
+        },
+        "browsing_search:bad": {
+          "n": 20,
+          "errors": 6,
+          "error_rate": 0.3
+        },
+        "long_context_retrieval:acceptable": {
+          "n": 10,
+          "errors": 0,
+          "error_rate": 0.0
+        },
+        "long_context_retrieval:bad": {
+          "n": 20,
+          "errors": 1,
+          "error_rate": 0.05
+        },
+        "math_code:acceptable": {
+          "n": 10,
+          "errors": 1,
+          "error_rate": 0.1
+        },
+        "math_code:bad": {
+          "n": 20,
+          "errors": 3,
+          "error_rate": 0.15
+        },
+        "swe_repair:bad": {
+          "n": 20,
+          "errors": 9,
+          "error_rate": 0.45
+        },
+        "terminal:bad": {
+          "n": 20,
+          "errors": 5,
+          "error_rate": 0.25
+        }
+      }
+    }
+  },
+  "part2_hinted_gpqa": {
+    "models": [],
+    "correlations": {}
+  },
+  "part3_a3_real_harness": {
+    "models": [
+      {
+        "model_id": "inkling-2-small",
+        "uri": "s3://marin-us-east-08a/users/<user>/amb193/v7_round2/a3_scores/inkling-2-small.json",
+        "agent_6_mean": 73.6014,
+        "tb2": 71.0526,
+        "ot_tblite": 80.4543,
+        "tb2_ot_mean": 75.7535,
+        "all_23_mean": 69.9498,
+        "c10_macro_choice_bpb": 2.6375,
+        "gpqa_dec": 91.4141,
+        "supergpqa_dec": 66.44,
+        "k0_solve": 0.52632,
+        "k50_solve": 0.63158,
+        "k75_solve": 0.57895,
+        "k50_75_mean": 0.6053,
+        "k0_50_75_mean": 0.5789,
+        "k0_valid_solve": 0.5556,
+        "k50_valid_solve": 0.6667,
+        "k75_valid_solve": 0.6471,
+        "k50_75_valid_mean": 0.6569,
+        "k0_50_75_valid_mean": 0.6231,
+        "k0_n_valid": 18,
+        "k50_n_valid": 18,
+        "k75_n_valid": 17,
+        "k0_n_infra_err": 1,
+        "k50_n_infra_err": 1,
+        "k75_n_infra_err": 2,
+        "k0_infra_err": 0.0526,
+        "k50_infra_err": 0.0526,
+        "k75_infra_err": 0.1053,
+        "k0_mean_turns": 7.37,
+        "k50_mean_turns": 7.05,
+        "k75_mean_turns": 6.37,
+        "timing": {
+          "startup_seconds": 1389.2,
+          "a3_seconds": 1215.0,
+          "total_seconds": 2605.3,
+          "total_gpus": 4,
+          "gpu_type": "GB200",
+          "gpu_hours": 2.8948
+        }
+      },
+      {
+        "model_id": "glm-5.3-flash",
+        "uri": "s3://marin-us-east-08a/users/<user>/amb193/v7_round2/a3_scores/glm-5.3-flash.json",
+        "agent_6_mean": 71.8882,
+        "tb2": 75.6554,
+        "ot_tblite": 75.8906,
+        "tb2_ot_mean": 75.773,
+        "all_23_mean": 63.2656,
+        "c10_macro_choice_bpb": 2.6566,
+        "gpqa_dec": 90.9091,
+        "supergpqa_dec": 56.72,
+        "k0_solve": 0.63158,
+        "k50_solve": 0.68421,
+        "k75_solve": 0.78947,
+        "k50_75_mean": 0.7368,
+        "k0_50_75_mean": 0.7018,
+        "k0_valid_solve": 0.6667,
+        "k50_valid_solve": 0.6842,
+        "k75_valid_solve": 0.7895,
+        "k50_75_valid_mean": 0.7369,
+        "k0_50_75_valid_mean": 0.7135,
+        "k0_n_valid": 18,
+        "k50_n_valid": 19,
+        "k75_n_valid": 19,
+        "k0_n_infra_err": 1,
+        "k50_n_infra_err": 0,
+        "k75_n_infra_err": 0,
+        "k0_infra_err": 0.0526,
+        "k50_infra_err": 0.0,
+        "k75_infra_err": 0.0,
+        "k0_mean_turns": 6.95,
+        "k50_mean_turns": 7.11,
+        "k75_mean_turns": 6.37,
+        "timing": {
+          "startup_seconds": 984.3,
+          "a3_seconds": 1230.5,
+          "total_seconds": 2215.3,
+          "total_gpus": 4,
+          "gpu_type": "GB200",
+          "gpu_hours": 2.4615
+        }
+      },
+      {
+        "model_id": "beam-1.0-501b-a23b-nvfp4",
+        "uri": "s3://marin-us-east-08a/users/<user>/amb193/v7_round2/a3_scores/beam-1.0-501b-a23b-nvfp4.json",
+        "agent_6_mean": 64.4234,
+        "tb2": 62.1723,
+        "ot_tblite": 74.4062,
+        "tb2_ot_mean": 68.2892,
+        "all_23_mean": 63.7794,
+        "c10_macro_choice_bpb": 2.685,
+        "gpqa_dec": 89.3939,
+        "supergpqa_dec": 66.24,
+        "k0_solve": 0.31579,
+        "k50_solve": 0.57895,
+        "k75_solve": 0.63158,
+        "k50_75_mean": 0.6053,
+        "k0_50_75_mean": 0.5088,
+        "k0_valid_solve": 0.3158,
+        "k50_valid_solve": 0.5789,
+        "k75_valid_solve": 0.6667,
+        "k50_75_valid_mean": 0.6228,
+        "k0_50_75_valid_mean": 0.5205,
+        "k0_n_valid": 19,
+        "k50_n_valid": 19,
+        "k75_n_valid": 18,
+        "k0_n_infra_err": 0,
+        "k50_n_infra_err": 0,
+        "k75_n_infra_err": 1,
+        "k0_infra_err": 0.0,
+        "k50_infra_err": 0.0,
+        "k75_infra_err": 0.0526,
+        "k0_mean_turns": 7.79,
+        "k50_mean_turns": 7.05,
+        "k75_mean_turns": 5.84,
+        "timing": {
+          "startup_seconds": 860.8,
+          "a3_seconds": 1022.9,
+          "total_seconds": 1884.4,
+          "total_gpus": 4,
+          "gpu_type": "GB200",
+          "gpu_hours": 2.0938
+        }
+      },
+      {
+        "model_id": "qwen3.8-27b",
+        "uri": "s3://marin-us-east-02a/users/<user>/amb193/v7_round2/a3_scores/qwen3.8-27b.json",
+        "agent_6_mean": 61.4046,
+        "tb2": 54.6816,
+        "ot_tblite": 70.1533,
+        "tb2_ot_mean": 62.4175,
+        "all_23_mean": 64.0054,
+        "c10_macro_choice_bpb": 2.6734,
+        "gpqa_dec": 88.7205,
+        "supergpqa_dec": 63.56,
+        "k0_solve": 0.52632,
+        "k50_solve": 0.68421,
+        "k75_solve": 0.78947,
+        "k50_75_mean": 0.7368,
+        "k0_50_75_mean": 0.6667,
+        "k0_valid_solve": 0.5556,
+        "k50_valid_solve": 0.7222,
+        "k75_valid_solve": 0.7895,
+        "k50_75_valid_mean": 0.7558,
+        "k0_50_75_valid_mean": 0.6891,
+        "k0_n_valid": 18,
+        "k50_n_valid": 18,
+        "k75_n_valid": 19,
+        "k0_n_infra_err": 1,
+        "k50_n_infra_err": 1,
+        "k75_n_infra_err": 0,
+        "k0_infra_err": 0.0526,
+        "k50_infra_err": 0.0526,
+        "k75_infra_err": 0.0,
+        "k0_mean_turns": 0.0,
+        "k50_mean_turns": 0.0,
+        "k75_mean_turns": 0.0,
+        "timing": {
+          "startup_seconds": 330.2,
+          "a3_seconds": 1707.4,
+          "total_seconds": 2037.7,
+          "total_gpus": 2,
+          "gpu_type": "H100",
+          "gpu_hours": 1.1321
+        }
+      },
+      {
+        "model_id": "k2-horizon-375b-a23b",
+        "uri": "s3://marin-us-east-08a/users/<user>/amb193/v7_round2/a3_scores/k2-horizon-375b-a23b.json",
+        "agent_6_mean": 58.4715,
+        "tb2": 51.6854,
+        "ot_tblite": 71.7512,
+        "tb2_ot_mean": 61.7183,
+        "all_23_mean": 52.3548,
+        "c10_macro_choice_bpb": 2.7272,
+        "gpqa_dec": 88.2155,
+        "supergpqa_dec": 56.36,
+        "k0_solve": 0.52632,
+        "k50_solve": 0.63158,
+        "k75_solve": 0.68421,
+        "k50_75_mean": 0.6579,
+        "k0_50_75_mean": 0.614,
+        "k0_valid_solve": 0.625,
+        "k50_valid_solve": 0.6667,
+        "k75_valid_solve": 0.7647,
+        "k50_75_valid_mean": 0.7157,
+        "k0_50_75_valid_mean": 0.6855,
+        "k0_n_valid": 16,
+        "k50_n_valid": 18,
+        "k75_n_valid": 17,
+        "k0_n_infra_err": 3,
+        "k50_n_infra_err": 1,
+        "k75_n_infra_err": 2,
+        "k0_infra_err": 0.1579,
+        "k50_infra_err": 0.0526,
+        "k75_infra_err": 0.1053,
+        "k0_mean_turns": 5.79,
+        "k50_mean_turns": 6.0,
+        "k75_mean_turns": 5.47,
+        "timing": {
+          "startup_seconds": 989.0,
+          "a3_seconds": 1620.9,
+          "total_seconds": 2609.9,
+          "total_gpus": 8,
+          "gpu_type": "GB200",
+          "gpu_hours": 5.7997
+        }
+      },
+      {
+        "model_id": "muse-glimmer-30b",
+        "uri": "s3://marin-us-east-02a/users/<user>/amb193/v7_round2/a3_scores/muse-glimmer-30b.json",
+        "agent_6_mean": 55.3258,
+        "tb2": 48.6891,
+        "ot_tblite": 70.5191,
+        "tb2_ot_mean": 59.6041,
+        "all_23_mean": 57.1836,
+        "c10_macro_choice_bpb": 2.6693,
+        "gpqa_dec": 82.8283,
+        "supergpqa_dec": 60.0,
+        "k0_solve": 0.21053,
+        "k50_solve": 0.47368,
+        "k75_solve": 0.68421,
+        "k50_75_mean": 0.5789,
+        "k0_50_75_mean": 0.4561,
+        "k0_valid_solve": 0.2667,
+        "k50_valid_solve": 0.5,
+        "k75_valid_solve": 0.7222,
+        "k50_75_valid_mean": 0.6111,
+        "k0_50_75_valid_mean": 0.4963,
+        "k0_n_valid": 15,
+        "k50_n_valid": 18,
+        "k75_n_valid": 18,
+        "k0_n_infra_err": 4,
+        "k50_n_infra_err": 1,
+        "k75_n_infra_err": 1,
+        "k0_infra_err": 0.2105,
+        "k50_infra_err": 0.0526,
+        "k75_infra_err": 0.0526,
+        "k0_mean_turns": 5.21,
+        "k50_mean_turns": 7.05,
+        "k75_mean_turns": 6.37,
+        "timing": {
+          "startup_seconds": 355.2,
+          "a3_seconds": 1408.9,
+          "total_seconds": 1764.4,
+          "total_gpus": 2,
+          "gpu_type": "H100",
+          "gpu_hours": 0.9802
+        }
+      },
+      {
+        "model_id": "nvidia-nemotron-3.5-super-vl-120b-a12b-bf16",
+        "uri": "s3://marin-us-east-02a/users/<user>/amb193/v7_round2/a3_scores/nvidia-nemotron-3.5-super-vl-120b-a12b-bf16.json",
+        "agent_6_mean": 54.0806,
+        "tb2": 51.3109,
+        "ot_tblite": 70.6891,
+        "tb2_ot_mean": 61.0,
+        "all_23_mean": 55.0718,
+        "c10_macro_choice_bpb": 2.6799,
+        "gpqa_dec": 85.5219,
+        "supergpqa_dec": 63.4,
+        "k0_solve": 0.42105,
+        "k50_solve": 0.36842,
+        "k75_solve": 0.63158,
+        "k50_75_mean": 0.5,
+        "k0_50_75_mean": 0.4737,
+        "k0_valid_solve": 0.4706,
+        "k50_valid_solve": 0.3684,
+        "k75_valid_solve": 0.7059,
+        "k50_75_valid_mean": 0.5372,
+        "k0_50_75_valid_mean": 0.515,
+        "k0_n_valid": 17,
+        "k50_n_valid": 19,
+        "k75_n_valid": 17,
+        "k0_n_infra_err": 2,
+        "k50_n_infra_err": 0,
+        "k75_n_infra_err": 2,
+        "k0_infra_err": 0.1053,
+        "k50_infra_err": 0.0,
+        "k75_infra_err": 0.1053,
+        "k0_mean_turns": 7.0,
+        "k50_mean_turns": 6.79,
+        "k75_mean_turns": 5.21,
+        "timing": {
+          "startup_seconds": 440.4,
+          "a3_seconds": 1284.2,
+          "total_seconds": 1724.9,
+          "total_gpus": 4,
+          "gpu_type": "H100",
+          "gpu_hours": 1.9166
+        }
+      }
+    ],
+    "correlations": {
+      "agent_6_mean": {
+        "k0_valid_solve": {
+          "n": 7,
+          "rho": 0.4505,
+          "ci95": [
+            -0.468,
+            0.9565
+          ],
+          "r2": 0.2079,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 7,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.6429
+          }
+        },
+        "k50_valid_solve": {
+          "n": 7,
+          "rho": 0.6126,
+          "ci95": [
+            -0.3239,
+            1.0
+          ],
+          "r2": 0.4196,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 5,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7381
+          }
+        },
+        "k75_valid_solve": {
+          "n": 7,
+          "rho": -0.1441,
+          "ci95": [
+            -0.8868,
+            1.0
+          ],
+          "r2": 0.0257,
+          "pairs": {
+            "concordant": 10,
+            "discordant": 10,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.4762,
+            "half_tie_rate": 0.5
+          }
+        },
+        "k50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.5357,
+          "ci95": [
+            -0.5185,
+            1.0
+          ],
+          "r2": 0.2119,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 6,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "k0_50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.5714,
+          "ci95": [
+            -0.3333,
+            1.0
+          ],
+          "r2": 0.2535,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 6,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "k0_solve": {
+          "n": 7,
+          "rho": 0.5559,
+          "ci95": [
+            -0.2499,
+            0.9701
+          ],
+          "r2": 0.3324,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 5,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.6905
+          }
+        },
+        "k50_solve": {
+          "n": 7,
+          "rho": 0.6547,
+          "ci95": [
+            -0.1861,
+            1.0
+          ],
+          "r2": 0.4833,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 4,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7619
+          }
+        },
+        "k75_solve": {
+          "n": 7,
+          "rho": -0.0918,
+          "ci95": [
+            -0.8893,
+            0.9701
+          ],
+          "r2": 0.0002,
+          "pairs": {
+            "concordant": 9,
+            "discordant": 9,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.4286,
+            "half_tie_rate": 0.5
+          }
+        },
+        "k50_75_mean": {
+          "n": 7,
+          "rho": 0.5455,
+          "ci95": [
+            -0.5935,
+            1.0
+          ],
+          "r2": 0.2323,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 5,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "k0_50_75_mean": {
+          "n": 7,
+          "rho": 0.5714,
+          "ci95": [
+            -0.3333,
+            1.0
+          ],
+          "r2": 0.3381,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 6,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "c10_macro_choice_bpb": {
+          "n": 7,
+          "rho": 0.5357,
+          "ci95": [
+            -0.5217,
+            1.0
+          ],
+          "r2": 0.3707,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 6,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "gpqa_dec": {
+          "n": 7,
+          "rho": 0.9643,
+          "ci95": [
+            0.6981,
+            1.0
+          ],
+          "r2": 0.7829,
+          "pairs": {
+            "concordant": 20,
+            "discordant": 1,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.9524,
+            "half_tie_rate": 0.9524
+          }
+        },
+        "supergpqa_dec": {
+          "n": 7,
+          "rho": 0.4286,
+          "ci95": [
+            -0.6471,
+            1.0
+          ],
+          "r2": 0.027,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 7,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.6667
+          }
+        }
+      },
+      "tb2": {
+        "k0_valid_solve": {
+          "n": 7,
+          "rho": 0.6126,
+          "ci95": [
+            -0.4118,
+            1.0
+          ],
+          "r2": 0.2043,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 5,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7381
+          }
+        },
+        "k50_valid_solve": {
+          "n": 7,
+          "rho": 0.6307,
+          "ci95": [
+            -0.2157,
+            1.0
+          ],
+          "r2": 0.2441,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 5,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7381
+          }
+        },
+        "k75_valid_solve": {
+          "n": 7,
+          "rho": 0.018,
+          "ci95": [
+            -0.9608,
+            0.9608
+          ],
+          "r2": 0.0151,
+          "pairs": {
+            "concordant": 10,
+            "discordant": 10,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.4762,
+            "half_tie_rate": 0.5
+          }
+        },
+        "k50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.5714,
+          "ci95": [
+            -0.3333,
+            1.0
+          ],
+          "r2": 0.1232,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 6,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "k0_50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.7143,
+          "ci95": [
+            -0.0588,
+            1.0
+          ],
+          "r2": 0.1939,
+          "pairs": {
+            "concordant": 17,
+            "discordant": 4,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.8095,
+            "half_tie_rate": 0.8095
+          }
+        },
+        "k0_solve": {
+          "n": 7,
+          "rho": 0.7042,
+          "ci95": [
+            -0.1826,
+            1.0
+          ],
+          "r2": 0.3338,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 3,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7857
+          }
+        },
+        "k50_solve": {
+          "n": 7,
+          "rho": 0.691,
+          "ci95": [
+            -0.0667,
+            1.0
+          ],
+          "r2": 0.3249,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 4,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7619
+          }
+        },
+        "k75_solve": {
+          "n": 7,
+          "rho": 0.0367,
+          "ci95": [
+            -0.9393,
+            0.9075
+          ],
+          "r2": 0.0028,
+          "pairs": {
+            "concordant": 9,
+            "discordant": 9,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.4286,
+            "half_tie_rate": 0.5
+          }
+        },
+        "k50_75_mean": {
+          "n": 7,
+          "rho": 0.6183,
+          "ci95": [
+            -0.1687,
+            0.9891
+          ],
+          "r2": 0.1722,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 5,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "k0_50_75_mean": {
+          "n": 7,
+          "rho": 0.7143,
+          "ci95": [
+            -0.0588,
+            1.0
+          ],
+          "r2": 0.2937,
+          "pairs": {
+            "concordant": 17,
+            "discordant": 4,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.8095,
+            "half_tie_rate": 0.8095
+          }
+        },
+        "c10_macro_choice_bpb": {
+          "n": 7,
+          "rho": 0.4286,
+          "ci95": [
+            -0.8077,
+            0.9565
+          ],
+          "r2": 0.3778,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 8,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.619
+          }
+        },
+        "gpqa_dec": {
+          "n": 7,
+          "rho": 0.9643,
+          "ci95": [
+            0.6981,
+            1.0
+          ],
+          "r2": 0.7025,
+          "pairs": {
+            "concordant": 20,
+            "discordant": 1,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.9524,
+            "half_tie_rate": 0.9524
+          }
+        },
+        "supergpqa_dec": {
+          "n": 7,
+          "rho": 0.2857,
+          "ci95": [
+            -0.6471,
+            1.0
+          ],
+          "r2": 0.008,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 7,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.6667
+          }
+        }
+      },
+      "ot_tblite": {
+        "k0_valid_solve": {
+          "n": 7,
+          "rho": 0.3964,
+          "ci95": [
+            -0.4683,
+            1.0
+          ],
+          "r2": 0.082,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 7,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.6429
+          }
+        },
+        "k50_valid_solve": {
+          "n": 7,
+          "rho": 0.0901,
+          "ci95": [
+            -0.7647,
+            0.9359
+          ],
+          "r2": 0.1399,
+          "pairs": {
+            "concordant": 11,
+            "discordant": 9,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.5238,
+            "half_tie_rate": 0.5476
+          }
+        },
+        "k75_valid_solve": {
+          "n": 7,
+          "rho": -0.4505,
+          "ci95": [
+            -1.0,
+            0.5666
+          ],
+          "r2": 0.2593,
+          "pairs": {
+            "concordant": 6,
+            "discordant": 14,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.2857,
+            "half_tie_rate": 0.3095
+          }
+        },
+        "k50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.0357,
+          "ci95": [
+            -0.8082,
+            0.9231
+          ],
+          "r2": 0.013,
+          "pairs": {
+            "concordant": 11,
+            "discordant": 10,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.5238,
+            "half_tie_rate": 0.5238
+          }
+        },
+        "k0_50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.25,
+          "ci95": [
+            -0.7647,
+            1.0
+          ],
+          "r2": 0.0476,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 8,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.619
+          }
+        },
+        "k0_solve": {
+          "n": 7,
+          "rho": 0.4077,
+          "ci95": [
+            -0.5601,
+            1.0
+          ],
+          "r2": 0.1437,
+          "pairs": {
+            "concordant": 12,
+            "discordant": 6,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.5714,
+            "half_tie_rate": 0.6429
+          }
+        },
+        "k50_solve": {
+          "n": 7,
+          "rho": 0.1818,
+          "ci95": [
+            -0.75,
+            0.9361
+          ],
+          "r2": 0.1631,
+          "pairs": {
+            "concordant": 11,
+            "discordant": 8,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.5238,
+            "half_tie_rate": 0.5714
+          }
+        },
+        "k75_solve": {
+          "n": 7,
+          "rho": -0.4589,
+          "ci95": [
+            -1.0,
+            0.5774
+          ],
+          "r2": 0.1611,
+          "pairs": {
+            "concordant": 5,
+            "discordant": 13,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.2381,
+            "half_tie_rate": 0.3095
+          }
+        },
+        "k50_75_mean": {
+          "n": 7,
+          "rho": 0.0909,
+          "ci95": [
+            -0.8414,
+            0.8827
+          ],
+          "r2": 0.0079,
+          "pairs": {
+            "concordant": 10,
+            "discordant": 9,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.4762,
+            "half_tie_rate": 0.5238
+          }
+        },
+        "k0_50_75_mean": {
+          "n": 7,
+          "rho": 0.25,
+          "ci95": [
+            -0.7647,
+            1.0
+          ],
+          "r2": 0.0602,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 8,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.619
+          }
+        },
+        "c10_macro_choice_bpb": {
+          "n": 7,
+          "rho": 0.3571,
+          "ci95": [
+            -0.8868,
+            1.0
+          ],
+          "r2": 0.3597,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 8,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.619
+          }
+        },
+        "gpqa_dec": {
+          "n": 7,
+          "rho": 0.7857,
+          "ci95": [
+            -0.0435,
+            1.0
+          ],
+          "r2": 0.5609,
+          "pairs": {
+            "concordant": 18,
+            "discordant": 3,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.8571,
+            "half_tie_rate": 0.8571
+          }
+        },
+        "supergpqa_dec": {
+          "n": 7,
+          "rho": 0.2143,
+          "ci95": [
+            -0.8824,
+            1.0
+          ],
+          "r2": 0.0906,
+          "pairs": {
+            "concordant": 12,
+            "discordant": 9,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.5714,
+            "half_tie_rate": 0.5714
+          }
+        }
+      },
+      "tb2_ot_mean": {
+        "k0_valid_solve": {
+          "n": 7,
+          "rho": 0.6126,
+          "ci95": [
+            -0.4118,
+            1.0
+          ],
+          "r2": 0.1763,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 5,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7381
+          }
+        },
+        "k50_valid_solve": {
+          "n": 7,
+          "rho": 0.6307,
+          "ci95": [
+            -0.2157,
+            1.0
+          ],
+          "r2": 0.2261,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 5,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7381
+          }
+        },
+        "k75_valid_solve": {
+          "n": 7,
+          "rho": 0.018,
+          "ci95": [
+            -0.9608,
+            0.9608
+          ],
+          "r2": 0.0534,
+          "pairs": {
+            "concordant": 10,
+            "discordant": 10,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.4762,
+            "half_tie_rate": 0.5
+          }
+        },
+        "k50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.5714,
+          "ci95": [
+            -0.3333,
+            1.0
+          ],
+          "r2": 0.088,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 6,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "k0_50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.7143,
+          "ci95": [
+            -0.0588,
+            1.0
+          ],
+          "r2": 0.1541,
+          "pairs": {
+            "concordant": 17,
+            "discordant": 4,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.8095,
+            "half_tie_rate": 0.8095
+          }
+        },
+        "k0_solve": {
+          "n": 7,
+          "rho": 0.7042,
+          "ci95": [
+            -0.1826,
+            1.0
+          ],
+          "r2": 0.2918,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 3,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7857
+          }
+        },
+        "k50_solve": {
+          "n": 7,
+          "rho": 0.691,
+          "ci95": [
+            -0.0667,
+            1.0
+          ],
+          "r2": 0.2928,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 4,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7619
+          }
+        },
+        "k75_solve": {
+          "n": 7,
+          "rho": 0.0367,
+          "ci95": [
+            -0.9393,
+            0.9075
+          ],
+          "r2": 0.0048,
+          "pairs": {
+            "concordant": 9,
+            "discordant": 9,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.4286,
+            "half_tie_rate": 0.5
+          }
+        },
+        "k50_75_mean": {
+          "n": 7,
+          "rho": 0.6183,
+          "ci95": [
+            -0.1687,
+            0.9891
+          ],
+          "r2": 0.1145,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 5,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "k0_50_75_mean": {
+          "n": 7,
+          "rho": 0.7143,
+          "ci95": [
+            -0.0588,
+            1.0
+          ],
+          "r2": 0.2274,
+          "pairs": {
+            "concordant": 17,
+            "discordant": 4,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.8095,
+            "half_tie_rate": 0.8095
+          }
+        },
+        "c10_macro_choice_bpb": {
+          "n": 7,
+          "rho": 0.4286,
+          "ci95": [
+            -0.8077,
+            0.9565
+          ],
+          "r2": 0.3944,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 8,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.619
+          }
+        },
+        "gpqa_dec": {
+          "n": 7,
+          "rho": 0.9643,
+          "ci95": [
+            0.6981,
+            1.0
+          ],
+          "r2": 0.7017,
+          "pairs": {
+            "concordant": 20,
+            "discordant": 1,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.9524,
+            "half_tie_rate": 0.9524
+          }
+        },
+        "supergpqa_dec": {
+          "n": 7,
+          "rho": 0.2857,
+          "ci95": [
+            -0.6471,
+            1.0
+          ],
+          "r2": 0.0223,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 7,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.6667
+          }
+        }
+      },
+      "all_23_mean": {
+        "k0_valid_solve": {
+          "n": 7,
+          "rho": -0.018,
+          "ci95": [
+            -0.7647,
+            0.8667
+          ],
+          "r2": 0.0082,
+          "pairs": {
+            "concordant": 10,
+            "discordant": 10,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.4762,
+            "half_tie_rate": 0.5
+          }
+        },
+        "k50_valid_solve": {
+          "n": 7,
+          "rho": 0.4685,
+          "ci95": [
+            -0.3727,
+            1.0
+          ],
+          "r2": 0.2403,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 6,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.6905
+          }
+        },
+        "k75_valid_solve": {
+          "n": 7,
+          "rho": -0.2523,
+          "ci95": [
+            -1.0,
+            0.8179
+          ],
+          "r2": 0.1216,
+          "pairs": {
+            "concordant": 8,
+            "discordant": 12,
+            "ties_predictor": 1,
+            "total": 21,
+            "rate": 0.381,
+            "half_tie_rate": 0.4048
+          }
+        },
+        "k50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.3571,
+          "ci95": [
+            -0.5556,
+            1.0
+          ],
+          "r2": 0.0703,
+          "pairs": {
+            "concordant": 14,
+            "discordant": 7,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.6667,
+            "half_tie_rate": 0.6667
+          }
+        },
+        "k0_50_75_valid_mean": {
+          "n": 7,
+          "rho": 0.25,
+          "ci95": [
+            -0.6471,
+            0.8868
+          ],
+          "r2": 0.0388,
+          "pairs": {
+            "concordant": 12,
+            "discordant": 9,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.5714,
+            "half_tie_rate": 0.5714
+          }
+        },
+        "k0_solve": {
+          "n": 7,
+          "rho": 0.1853,
+          "ci95": [
+            -0.6863,
+            0.8667
+          ],
+          "r2": 0.0663,
+          "pairs": {
+            "concordant": 10,
+            "discordant": 8,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.4762,
+            "half_tie_rate": 0.5476
+          }
+        },
+        "k50_solve": {
+          "n": 7,
+          "rho": 0.4364,
+          "ci95": [
+            -0.3885,
+            1.0
+          ],
+          "r2": 0.2624,
+          "pairs": {
+            "concordant": 13,
+            "discordant": 6,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.619,
+            "half_tie_rate": 0.6667
+          }
+        },
+        "k75_solve": {
+          "n": 7,
+          "rho": -0.1652,
+          "ci95": [
+            -0.9661,
+            0.9075
+          ],
+          "r2": 0.0056,
+          "pairs": {
+            "concordant": 8,
+            "discordant": 10,
+            "ties_predictor": 3,
+            "total": 21,
+            "rate": 0.381,
+            "half_tie_rate": 0.4524
+          }
+        },
+        "k50_75_mean": {
+          "n": 7,
+          "rho": 0.291,
+          "ci95": [
+            -0.6733,
+            1.0
+          ],
+          "r2": 0.0998,
+          "pairs": {
+            "concordant": 12,
+            "discordant": 7,
+            "ties_predictor": 2,
+            "total": 21,
+            "rate": 0.5714,
+            "half_tie_rate": 0.619
+          }
+        },
+        "k0_50_75_mean": {
+          "n": 7,
+          "rho": 0.25,
+          "ci95": [
+            -0.6471,
+            0.8868
+          ],
+          "r2": 0.1024,
+          "pairs": {
+            "concordant": 12,
+            "discordant": 9,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.5714,
+            "half_tie_rate": 0.5714
+          }
+        },
+        "c10_macro_choice_bpb": {
+          "n": 7,
+          "rho": 0.6071,
+          "ci95": [
+            -0.3333,
+            1.0
+          ],
+          "r2": 0.6303,
+          "pairs": {
+            "concordant": 16,
+            "discordant": 5,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7619,
+            "half_tie_rate": 0.7619
+          }
+        },
+        "gpqa_dec": {
+          "n": 7,
+          "rho": 0.7143,
+          "ci95": [
+            -0.1765,
+            1.0
+          ],
+          "r2": 0.4606,
+          "pairs": {
+            "concordant": 15,
+            "discordant": 6,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.7143,
+            "half_tie_rate": 0.7143
+          }
+        },
+        "supergpqa_dec": {
+          "n": 7,
+          "rho": 0.8214,
+          "ci95": [
+            -0.0667,
+            1.0
+          ],
+          "r2": 0.3553,
+          "pairs": {
+            "concordant": 17,
+            "discordant": 4,
+            "ties_predictor": 0,
+            "total": 21,
+            "rate": 0.8095,
+            "half_tie_rate": 0.8095
+          }
+        }
+      }
+    }
+  }
+}
