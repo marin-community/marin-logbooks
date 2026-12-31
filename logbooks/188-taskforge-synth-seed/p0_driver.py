@@ -35,6 +35,14 @@ from taskforge.wiring import endpoint_source
 MODULES = ("numpy", "pandas", "scipy", "sklearn", "matplotlib")
 HERE = Path(__file__).parent
 POOL_METRICS = re.compile(rb"MACHINE_POOL created=(\d+) reused=(\d+) reset_failures=(\d+) peak=(\d+)")
+AGENTIC_VARIANT_BRIEF = (
+    "Keep the same realistic workspace workflow and make it handle two explicitly described input cases. "
+    "Choose a second valid case in which the tempting shortcut that solves the first case produces a different, "
+    "incorrect result. Both cases must exercise the same required deliverable. Supply their inputs, state the "
+    "behavior that distinguishes them, and use the existing VerifyIt workspace verifier to check both outcomes. "
+    "Run a positive control that handles both cases and a negative control that handles the first case only. "
+    "Preserve the measured difficulty band and the normal fallback to a validated baseline."
+)
 
 
 def load(root, path):
@@ -336,6 +344,8 @@ async def drive(
             if target_difficulty:
                 observed = difficulty_feedback.get(family) if difficulty_feedback else None
                 instructions += " " + author_difficulty_brief(family, observed)
+                if phase == "agentic":
+                    instructions += " " + AGENTIC_VARIANT_BRIEF
             for prompt in ("author.user", "author.repair", "author.revision"):
                 policy[prompt] = policy.get(prompt, templates.prompt(prompt).template) + "\n" + instructions
         name = f"{family}-{role}-{index:02d}"
