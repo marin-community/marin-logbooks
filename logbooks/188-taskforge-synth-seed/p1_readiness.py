@@ -11,7 +11,6 @@ from rigging.secrets import get_secret, require_secret
 from taskforge.llm.client import ModelRequestRejected, ModelUnavailable
 from taskforge.llm.glm_client import GlmClient
 from taskforge.llm.policy import EffortPlacement, LLMPolicy, LLMProviderConfig
-from taskforge.resources.provider import ModelAdmission
 from taskforge.wiring import endpoint_source
 
 READINESS_INTERVAL = 20
@@ -49,11 +48,9 @@ class ProviderReadiness:
             source = endpoint_source(url, relay or None, token or "unused", model, "high")
             config = TypeAdapter(LLMProviderConfig).validate_python({**self.config, "model": model})
             effort = EffortPlacement(policy[f"{role}.reasoning_effort_placement"])
-            admission = ModelAdmission(1, policy[f"{role}.metrics_url"])
             async with GlmClient(source, config, limit_output=hosted, effort=effort) as client:
                 while True:
                     try:
-                        await admission.check(client.metrics_text, time.monotonic())
                         result = await client.complete(
                             PROBE, LLMPolicy(max_tokens=1024, max_continuations=0, temperature=0), {"tools": []}
                         )

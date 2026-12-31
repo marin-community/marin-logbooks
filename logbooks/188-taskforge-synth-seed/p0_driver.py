@@ -243,6 +243,11 @@ async def drive(
             policy.update(
                 {"author.relay_job": author, "solver.relay_job": counterpart, "adversary.relay_job": counterpart}
             )
+            if packet_judge:
+                # Shared vLLM metrics include other tenants' queues. The broker admits streams
+                # after the completion probe, and the driver still enforces its concurrency limit.
+                for teacher_role in ("author", "solver", "adversary"):
+                    policy[f"{teacher_role}.metrics_url"] = ""
         policy.update(
             {
                 "proposals.environments": ["container"] if image else ["reasoning"],
