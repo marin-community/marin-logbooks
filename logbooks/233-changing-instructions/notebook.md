@@ -2451,3 +2451,25 @@ Use the same checks with version 20 and attempt `ad1a28cb9436`. If the
 smoke passes, compare Terminal and Document at steps 0, 25, 50 and 75.
 Use the difference in normally finished workspace pairs at step 75 as
 the primary development comparison. Retain all three text scores.
+
+### 2026-12-31 15:46 UTC — The four-turn workspace check passes
+
+Version 20 completed two finite updates with a successful training receipt
+and all 352 evaluation records at each step. The model responded after
+a tool result in 186 of 192 workspace evaluations. Six and seven files
+respectively matched their targets. Five and four of these episodes also
+ended normally. No pair passed at either step. The order, TOML and text
+delivery counts went from 17/48, 8/32 and 0/48 to 18/48, 8/32 and 0/48.
+
+Of 1,068 recorded workspace training attempts, including prefetch, 155
+earned positive feedback. All 155 continued after a tool observation
+and ended normally. All 168 positive files across training and evaluation
+matched independently. Among groups of attempts at a single prompt,
+67 museum and 47 league groups had both successes and failures.
+
+Proceed with the matched interactive comparison at versions 21 and 22
+after the coordinator exits. Request 40 H100s per run in US East, 75
+updates each, no policy checkpoints. The two runs share development
+questions, so report which pairs each solves and uncertainty on the
+paired difference. One training run per condition cannot measure seed
+variance. Both are exploratory.
