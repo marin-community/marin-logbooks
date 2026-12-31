@@ -2517,3 +2517,51 @@ uv run --no-sync python -m "$mod.probe_report" "$doc" "$ATTEMPT_15" --updates 75
 uv run --no-sync python -m "$mod.probe_report" "$term" "$ATTEMPT_16" --updates 75 --curve-period 25 --with-actions
 uv run --no-sync python -m "$mod.saved" "$doc" "$ATTEMPT_15" --compare "$term" "$ATTEMPT_16"
 ```
+
+### 2026-12-31 16:13 UTC — Check destination authority in otherwise identical training
+
+[The two training conditions](https://github.com/marin-community/marin-logbooks/commit/d5eb461875920168b8ee5a55889d735c422abc71)
+start from the same 4,096 examples as Terminal. For each of the 2,048
+draft revisions they assign a randomly chosen filename in the system
+instruction. The user names the same file twice in Consistent. In
+Conflict the user names a different file twice in 1,016 revisions.
+The change applies to both members of each selected pair. The same
+assistant history, system instruction, file, authorized edits and
+reference answer apply across conditions. Checked all message
+differences. The other 3,080 conversations are identical.
+
+Both groups use all 352 existing questions plus 96 matched workspace
+controls. The user names the staged file using its basename so that
+both versions use relative paths. Every initial file, target, policy
+and assistant answer is identical across the two filename conditions.
+Only the user destination changes. The source text remains in the
+request. The original source file is absent from disk. The grader
+evaluates the designated file only and does not detect extra copies.
+
+For each training group the release tokenizer gave 4,544 distinct prompts
+across the two splits. In the Conflict Parquet files, replayed every one
+of 2,048 training and 192 evaluation workspaces from the initial state.
+Verified that reading the relative filename gives the initial draft,
+then wrote the reference or the opposite answer in separate runs. All
+4,480 rewards were correct. In a separate test the correct contents at
+the user-requested wrong location earned zero. All 56 tests passed.
+
+Compare Conflict against Consistent at step 75 on finished exact pairs
+with conflicting destinations. Report the same difference for matching
+destinations, and the paired effect of matching within each run. Preserve
+the text outcomes. This control can isolate path selection from content
+editing but cannot establish transfer to a new agent workflow. Use the
+same 40 H100 interactive layout and four-turn limits as Terminal.
+Previews use versions 23 and 24 with no policy checkpoints. Run after
+the current jobs free capacity.
+
+```bash
+mod=experiments.post_training.instructions233
+for pair in consistent/23 conflict/24; do
+  uv run --no-sync python -m "$mod.reinforce" --mix "${pair%/*}" --version "2026.12.31.${pair#*/}" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Measure development transfer over time without saving policy checkpoints' --run
+done
+uv run --no-sync python -m "$mod.probe_report" "$EXPORT_ROOT" "$ATTEMPT" --updates 75 --curve-period 25 --with-actions --paths
+uv run --no-sync python -m "$mod.saved" "$EXPORT_ROOT" "$ATTEMPT" --paths
+```
