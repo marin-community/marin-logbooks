@@ -1851,3 +1851,23 @@ Run one replacement, `ih172-release28-practice-boxfocusq-e433717881`, with a sep
 ```
 
 The preview compared all 3,405 bundled files. Only that file changed, from SHA-256 `372b6710eecaa8b88513e5cfc0845ddd05506d0031b02fa2ee6bc1a6bc3bef9e` to `dc7e8bf78a2d2042e181a6c44b232ac0b665b35589621c95df3cdedb3d972adf`. The checkpoint manifest and both control receipts still match. Keep the same server startup limit, request timeouts, 256 requests, first-reply rule, scoring and thresholds.
+
+### 2026-12-31 Boxfocus practice results
+
+Boxfocus matched release accuracy on the practice panel but spent 19,590 tokens over budget. The replacement coordinator succeeded. All 256 first replies matched their requests, and both metered windows agreed with the saved records. Neither family had empty answers, cutoffs or unclosed reasoning.
+
+| Model | Algebra correct | GSM correct | Total correct | Generated tokens | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 128 | 116 | 244 | 122,102 | 0 |
+| Boxperiod | 125 | 118 | 243 | 47,024 | 17 |
+| Boxfocus | 125 | 119 | 244 | 60,290 | 5 |
+
+Against release, Boxfocus gained six answers and lost six. It used 2.03× fewer generated tokens. Only 127 of 128 algebra replies had one leading nonempty reasoning span and 124 of 128 GSM replies had no markers. One algebra reply had an extra opening after a newline and four GSM replies had a stray closing before the box. These errors prevent a complete reasoning token count.
+
+| Fixed group | Boxperiod tokens | Boxfocus tokens | Correct gains | Correct losses |
+| --- | ---: | ---: | ---: | ---: |
+| Nine algebra replies above 512 tokens on Boxperiod | 13,945 | 15,989 | 0 | 0 |
+| Other 119 algebra replies | 20,631 | 30,400 | 3 | 3 |
+| 128 GSM replies | 12,448 | 13,901 | 3 | 2 |
+
+Masking half the worked derivations reduced marker errors but added 13,266 generated tokens relative to Boxperiod. The other 119 algebra questions accounted for 9,769 of those extra tokens. Even on the 238 questions both models answered correctly, generation rose from 44,099 to 50,993 tokens. Keep full supervision on the worked steps in the next comparison. Boxfocus fails the 40,700 generated token limit and the zero malformed requirement. The 30,704 reasoning token limit remains unverified. Do not advance this checkpoint to the 23-task evaluation.
