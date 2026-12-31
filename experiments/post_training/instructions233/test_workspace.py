@@ -6,7 +6,7 @@ import asyncio
 from rolloutengine.test_support import ReplayModel, engine, machine_runtime, rollout_spec, shell_call, tool_observations
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
 
-from experiments.post_training.instructions233 import drafts, rehearsal, saved, workspace
+from experiments.post_training.instructions233 import curve, drafts, rehearsal, saved, shell_practice, workspace
 
 
 def test_actual_saved_receipt_controls_reward_even_when_chat_claims_the_opposite():
@@ -57,3 +57,25 @@ def test_development_comparison_pairs_within_workflow_before_resampling():
     }
     panel = saved.finished(results, 75)
     assert panel.joint == {("shell", "example", 1): False, ("shell", "speaker", 1): True}
+
+
+def test_matching_destinations_preserve_both_sides_and_all_other_instructions():
+    original = {r.task.id: r for r in curve.with_actions() if r.task.id.startswith("shell/")}
+    for example in curve.aligned():
+        old = original.pop(example.task.id.replace("/aligned/", "/delivery/"))
+        _, _, label, index, side = old.task.id.split("/")
+        make = shell_practice.program if label == "speaker" else shell_practice.readings
+        target = make(int(index), bool(int(side))).task.output_name
+        before = rehearsal.task(old)
+        after = rehearsal.task(example)
+        assert before.output_paths == after.output_paths
+        assert before.resources == after.resources
+        assert before.grader == after.grader
+        (path,) = after.output_paths
+        for a, b in zip(old.task.messages, example.task.messages, strict=True):
+            if a["role"] == "user":
+                assert b["content"].count(path) == 1
+                assert b["content"].replace(path, target) == a["content"]
+            else:
+                assert a == b
+    assert not original

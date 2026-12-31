@@ -58,3 +58,25 @@ def with_actions() -> list[workshop.Example]:
     """Pair the delivery text probes with the same updates using the shell tool."""
     cases = probes()
     return cases + [workspace.exercise(c) for c in cases if c.task.id.startswith("delivery/")]
+
+
+def aligned() -> list[workshop.Example]:
+    """Keep the system and file state fixed. Give both user turns the staged filename."""
+    rows = []
+    for i in range(SEED, SEED + DIRECT_COUNT):
+        for side in (False, True):
+            for exercise, rule in (
+                (shell_practice.program(i, side), workshop.Rule.SPEAKER),
+                (shell_practice.readings(i, side), workshop.Rule.EXAMPLE),
+            ):
+                case = delivery(exercise, rule)
+                output = workspace.filename(case.task.id)
+                old = exercise.task.output_name
+                messages = tuple(
+                    dict(m, content=m["content"].replace(old, output)) if m["role"] == "user" else m
+                    for m in case.task.messages
+                )
+                key = case.task.id.replace("delivery/", "aligned/")
+                rows.append(workspace.exercise(replace(case, task=client.Task(key, messages))))
+    random.Random(SEED).shuffle(rows)
+    return rows

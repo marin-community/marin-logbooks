@@ -18,7 +18,7 @@ NAMES = {"league": "standings", "museum": "receipt", "speaker": "directions", "e
 
 def filename(key: str) -> str:
     domain, label, _, _ = key.split("/")
-    return f"/workspace/{NAMES[label if domain == 'delivery' else domain]}.txt"
+    return f"/workspace/{NAMES[label if domain in ('delivery', 'aligned') else domain]}.txt"
 
 
 def exercise(case: workshop.Example) -> workshop.Example:

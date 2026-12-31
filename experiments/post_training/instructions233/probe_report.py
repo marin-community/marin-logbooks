@@ -49,8 +49,13 @@ def panel(rows: list[EvaluationTaskRow], step: int, cases: list[workshop.Example
 @click.option("--updates", type=click.IntRange(1), required=True)
 @click.option("--curve-period", type=click.IntRange(1))
 @click.option("--with-actions", is_flag=True, help="Require every workspace probe in addition to the text probes.")
-def main(export_root: str, attempt_id: str, updates: int, curve_period: int | None, with_actions: bool) -> None:
+@click.option("--paths", is_flag=True, help="Also verify the matched filename control.")
+def main(
+    export_root: str, attempt_id: str, updates: int, curve_period: int | None, with_actions: bool, paths: bool
+) -> None:
     """Check the attempt receipt and all updates before reporting practice changes."""
+    if paths and not with_actions:
+        raise click.UsageError("Use --paths with --with-actions")
     if with_actions and not curve_period:
         raise click.UsageError("Workspace probes require --curve-period")
     if export_root.startswith("s3://"):
@@ -76,6 +81,13 @@ def main(export_root: str, attempt_id: str, updates: int, curve_period: int | No
         cases = curve.with_actions() if with_actions else curve.probes()
     else:
         cases = rehearsal.practice(rehearsal.PROBE_SEED, rehearsal.PROBE_PAIRS)
+    if paths:
+        aligned = [r for r in rows if r.task_id.startswith("shell/aligned/")]
+        rows = [r for r in rows if not r.task_id.startswith("shell/aligned/")]
+        controls = curve.aligned()
+        for i in range(0, updates + 1, curve_period or updates):
+            control = panel(aligned, i, controls)
+            click.echo(json.dumps(dict(step=i, aligned=sum(control.joint.values()), tokens=control.generated)))
     before = panel(rows, 0, cases)
     for i in range(0, updates + 1, curve_period or updates):
         current = panel(rows, i, cases)

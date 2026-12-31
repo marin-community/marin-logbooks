@@ -58,11 +58,11 @@ def finished(results: dict[str, FileResult], tokens: int) -> reminder.Panel:
     return reminder.Panel(joint, 0, tokens)
 
 
-def panels(export_root: str, attempt_id: str) -> dict[int, reminder.Panel]:
+def panels(export_root: str, attempt_id: str, examples: list[workshop.Example]) -> dict[int, reminder.Panel]:
     """Compare captured workspace files to both targets and to the starting file."""
     if export_root.startswith("s3://"):
         configure_coreweave_s3()
-    cases = {r.task.id: r for r in curve.with_actions() if r.task.id.startswith("shell/")}
+    cases = {r.task.id: r for r in examples if r.task.id.startswith("shell/")}
     tasks = {key: case.expected.encode() for key, case in cases.items()}
     scores = {}
     rows = read_evaluations(export_root, attempt_id=attempt_id)
@@ -137,11 +137,15 @@ def panels(export_root: str, attempt_id: str) -> dict[int, reminder.Panel]:
 @click.argument("export_root")
 @click.argument("attempt_id")
 @click.option("--compare", type=(str, str), help="Second export root and attempt. Resample within workflow.")
-def main(export_root: str, attempt_id: str, compare: tuple[str, str] | None) -> None:
+@click.option("--paths", is_flag=True, help="Compare conflicting and matching destinations within this run.")
+def main(export_root: str, attempt_id: str, compare: tuple[str, str] | None, paths: bool) -> None:
     """Check one workspace evaluation series or compare two matched series."""
-    before = panels(export_root, attempt_id)
-    if compare:
-        after = panels(*compare)
+    if paths and compare:
+        raise click.UsageError("Choose one comparison")
+    cases = curve.with_actions()
+    before = panels(export_root, attempt_id, cases)
+    if paths or compare:
+        after = panels(*compare, cases) if compare else panels(export_root, attempt_id, curve.aligned())
         if before.keys() != after.keys():
             raise ValueError("Different evaluation steps")
         for step, reference in before.items():
