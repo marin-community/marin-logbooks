@@ -213,6 +213,7 @@ async def drive(
     hosted_teachers: bool = False,
     shared_teacher_routes: tuple[str, str] | None = None,
     packet_judge: bool = False,
+    together_teachers: bool = False,
 ):
     if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
         raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
@@ -221,7 +222,7 @@ async def drive(
     gate = asyncio.Semaphore(6 if stage == "p1" else 3)
     readiness = (
         ProviderReadiness(dict(load_policy(Path("lib/taskforge/src/taskforge/policy/defaults")).entries))
-        if packet_judge and not prepare
+        if packet_judge and not prepare and not together_teachers
         else None
     )
     selected = [
@@ -252,7 +253,7 @@ async def drive(
             {
                 "proposals.environments": ["container"] if image else ["reasoning"],
                 "proposals.verifications": ["code", "decision_model", "answer_in_box"],
-                "sandbox.agent_harness": "worker-pi",
+                "sandbox.agent_harness": "tools" if together_teachers else "worker-pi",
                 "sandbox.task_images": [image or GRADER_BASE_IMAGE],
                 "adversary.roster": [] if family in adversary_bypass_families else ["false_accept", "false_reject"],
             }
@@ -290,13 +291,14 @@ async def drive(
                 "with the allowed Python image. Use a placed stdio verifier for programming answers."
             )
         driver_env = None
-        if hosted_teachers:
+        if hosted_teachers or together_teachers:
             driver_env = dict(os.environ)
             driver_env.pop("GLM_RELAY_JOB", None)
-            driver_env.update(GLM_BASE_URL=HOSTED_URL, GLM_API_KEY=require_secret(HOSTED_SECRET))
+            base, secret = (PACKET_JUDGE_URL, "TOGETHER_API_KEY") if together_teachers else (HOSTED_URL, HOSTED_SECRET)
+            driver_env.update(GLM_BASE_URL=base, GLM_API_KEY=require_secret(secret))
             counterpart = "mistral" if role == "deepseek" else "deepseek"
             for model_role, teacher in (("author", role), ("solver", counterpart), ("adversary", counterpart)):
-                policy[f"{model_role}.model"] = HOSTED_TEACHERS[teacher]
+                policy[f"{model_role}.model"] = PACKET_JUDGE_MODEL if together_teachers else HOSTED_TEACHERS[teacher]
                 policy[f"{model_role}.relay_job"] = ""
                 policy[f"{model_role}.metrics_url"] = ""
                 policy[f"{model_role}.model_slots"] = 0
@@ -421,6 +423,8 @@ async def drive(
                 "backoff_events": recoveries,
                 "exit_code": status,
             }
+            if together_teachers:
+                receipt["teacher_provider"] = {"base_url": PACKET_JUDGE_URL, "model": PACKET_JUDGE_MODEL}
             if shared_teacher_routes is not None:
                 receipt["teacher_routes"] = {
                     "author": policy["author.relay_job"],

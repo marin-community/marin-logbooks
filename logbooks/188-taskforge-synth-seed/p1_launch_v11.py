@@ -12,14 +12,14 @@ from pathlib import Path
 from p1_decon import read, write
 from p1_driver import AGENTIC, CHAT, COUNT
 from p1_final_packet import FINAL_RUNTIME
-from p1_grader_probes import packet_judge_pin
+from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL, packet_judge_pin
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from rigging.filesystem.storage_path import StoragePath
 
 PHASES = {"agentic": AGENTIC, "chat": CHAT}
 
 
-async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str], *, resume: bool) -> None:
+async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str] | None, *, resume: bool) -> None:
     """Run the standard fresh P1 driver for agentic and chat cohorts."""
     audit = root / "p1/human-audit"
     packet = audit / "review-bundle-v11.json"
@@ -36,7 +36,7 @@ async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str]
         "packet_sha256": FINAL_PACKET_SHA,
         "runtime": FINAL_RUNTIME,
         "judge": packet_judge_pin(),
-        "teacher_routes": list(routes),
+        "teacher_routes": list(routes) if routes is not None else [],
         "slots": {phase: len(families) * COUNT for phase, families in PHASES.items()},
         "receipt_reuse": 0,
     }
@@ -47,10 +47,14 @@ async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str]
             if previous[field] != receipt[field]:
                 raise ValueError(f"Cannot resume P1 with a changed {field}")
         receipt.pop("receipt_reuse")
-        write(
-            output / "provider-recovery.json",
-            {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]},
-        )
+        recovery = output / "provider-recovery.json"
+        if routes is None:
+            receipt["teacher_provider"] = {"base_url": PACKET_JUDGE_URL, "model": PACKET_JUDGE_MODEL}
+            receipt["agentic_harness"] = "tools"
+            if recovery.exists():
+                previous = read(recovery)
+            recovery = output / "together-recovery.json"
+        write(recovery, {**receipt, "checkpoint_resume": True, "previous_teacher_routes": previous["teacher_routes"]})
         print("P1_RECOVERY_START", FINAL_PACKET_SHA, FINAL_RUNTIME, receipt["slots"], flush=True)
     else:
         if original.exists():
@@ -74,8 +78,7 @@ async def launch(root: StoragePath, output: StoragePath, routes: tuple[str, str]
             "--chat-concurrency",
             "4",
             "--packet-judge",
-            "--shared-teacher-routes",
-            *routes,
+            *(("--shared-teacher-routes", *routes) if routes is not None else ("--together-teachers",)),
             *(("--resume-held",) if resume else ()),
         )
     codes = await asyncio.gather(*(job.wait() for job in jobs.values()))
@@ -89,11 +92,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
-    parser.add_argument("deepseek_route")
-    parser.add_argument("mistral_route")
+    parser.add_argument("deepseek_route", nargs="?")
+    parser.add_argument("mistral_route", nargs="?")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--together", action="store_true")
     args = parser.parse_args()
-    asyncio.run(launch(args.root, args.output, (args.deepseek_route, args.mistral_route), resume=args.resume))
+    if args.together:
+        if args.deepseek_route or args.mistral_route:
+            parser.error("Together mode does not use relay aliases")
+        routes = None
+    else:
+        if not args.deepseek_route or not args.mistral_route:
+            parser.error("Specify both teacher aliases or select Together")
+        routes = (args.deepseek_route, args.mistral_route)
+    asyncio.run(launch(args.root, args.output, routes, resume=args.resume))
 
 
 if __name__ == "__main__":

@@ -172,6 +172,7 @@ def main():
     parser.add_argument("--resume-held", action="store_true", help="Resume the original cohort checkpoints")
     teachers = parser.add_mutually_exclusive_group()
     teachers.add_argument("--hosted-teachers", action="store_true")
+    teachers.add_argument("--together-teachers", action="store_true")
     teachers.add_argument("--shared-teacher-routes", nargs=2, metavar=("DEEPSEEK", "MISTRAL"))
     parser.add_argument(
         "--packet-judge", action="store_true", help="Use the reviewed VerifyIt judge pin and quality checks"
@@ -184,6 +185,8 @@ def main():
     parser.add_argument("--offset", type=int, default=0, help="Start at this position in the qualified proposal list")
     parser.add_argument("--wave", help="Unique label for a subset of the phase families")
     args = parser.parse_args()
+    if args.together_teachers and not args.packet_judge:
+        parser.error("Together teachers require the pinned packet judge")
     if args.chat_concurrency < 1:
         parser.error("Chat concurrency must be positive")
     if args.resume_held and (args.prepare or not args.wave):
@@ -233,11 +236,12 @@ def main():
     write_adversary_policy(root)
     with TemporaryDirectory(prefix="taskforge-188-p1-") as directory:
         work = Path(directory)
-        if any(image for _, _, image in cohorts) and not args.prepare:
+        if any(image for _, _, image in cohorts) and not args.prepare and not args.together_teachers:
             setup_pi(work)
-        os.environ["GLM_RELAY_JOB"] = (
-            args.shared_teacher_routes[0] if args.shared_teacher_routes else "/serve/teacher-deepseek-west-188"
-        )
+        if not args.together_teachers:
+            os.environ["GLM_RELAY_JOB"] = (
+                args.shared_teacher_routes[0] if args.shared_teacher_routes else "/serve/teacher-deepseek-west-188"
+            )
         asyncio.run(
             drive(
                 root,
@@ -257,6 +261,7 @@ def main():
                 hosted_teachers=args.hosted_teachers,
                 shared_teacher_routes=tuple(args.shared_teacher_routes) if args.shared_teacher_routes else None,
                 packet_judge=args.packet_judge,
+                together_teachers=args.together_teachers,
                 preserve_driver_index=args.resume_held,
                 difficulty_feedback=feedback,
             )
