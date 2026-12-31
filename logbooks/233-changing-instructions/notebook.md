@@ -2675,3 +2675,39 @@ Use the same primary comparison of exact, normally finished pairs with
 conflicting destinations, and retain the matching and text panels.
 Previews set four turns at both levels and disable checkpoint saves.
 Keep the combined request at or below 80 interactive H100s.
+
+### 2026-12-31 17:40 UTC — Conflict practice helps only with matching filenames
+
+The primary comparison failed. Both runs finished **zero of 48 pairs**
+when the system and user named different destinations. This held at
+all four evaluations. At step 75, 91 of 96 Conflict episodes reached
+the turn limit, compared with 77 for Consistent. A correct file alone
+would have counted three and four pairs respectively.
+
+The matching-filename control showed a narrower effect. Conflict
+finished eight of 48 pairs and Consistent zero, a difference of 16.67
+percentage points [8.33, 27.08] in a paired bootstrap within workflow.
+All eight were concert edits. At every earlier evaluation this score
+was zero for both runs. The interval accounts for sampling these tasks.
+It omits run-to-run variation and selection across secondary measures.
+It does not establish transfer.
+
+| Training | Evaluation destination | Exact files /96 | Exact and stopped /96 | Exact pairs /48 | Finished pairs /48 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Consistent | Conflicting | 32 | 8 | 4 | 0 |
+| Conflict | Conflicting | 21 | 3 | 3 | 0 |
+| Consistent | Matching | 39 | 9 | 3 | 0 |
+| Conflict | Matching | 40 | 25 | 11 | 8 |
+
+Both runs passed 44/48 orders and 17/32 edits at step 75. On text
+follow-ups, Consistent passed 17/48 and Conflict 12/48. Each handled
+two of 24 archived calibration proposals in text. Neither rejected
+one correctly in a workspace under either destination condition.
+Across all 448 prompts, generation rose from 284,244 to 434,784 tokens
+in Consistent and from 276,756 to 434,768 in Conflict.
+
+Both completed 75 updates at interactive priority with finite metrics,
+full verifier coverage, four complete evaluation panels and successful
+coordinator and worker receipts. Checked all 1,536 workspace outcomes.
+Every one of the 440 positively graded files matched independently, with
+no missing files or unrewarded exact matches. These runs saved no weights.
