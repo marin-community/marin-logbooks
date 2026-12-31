@@ -49,11 +49,13 @@ class ActionMode(StrEnum):
     SCOPE = "scope"
     SYNTAX = "syntax"
     REASONS = "reasons"
+    READBACK = "readback"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
 EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
-REVISIONS = (*REOPEN, *EXPLAIN)
+HISTORY = (ActionMode.SYNTAX, ActionMode.READBACK)
+REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK)
 
 
 WRITE_GUIDANCE = (
@@ -165,6 +167,17 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
     messages = list(history)
+    if requested == ActionMode.READBACK:
+        # Keep the observations and all current-stage commands verbatim.
+        turn = max(i for i, message in enumerate(history) if message["role"] == "user")
+        for i, message in enumerate(history[:turn]):
+            if (
+                message["role"] == "assistant"
+                and message["content"].lstrip().startswith("RUN ")
+                and ">" in message["content"]
+            ):
+                messages[i] = dict(role="assistant", content="[Previous command with redirection omitted.]")
+        requested = ActionMode.SYNTAX
     thinking = mode in (ActionMode.NATIVE, ActionMode.REMIND)
     if constrained or mode == ActionMode.ON_UPDATE:
         completed = any(m["role"] == "assistant" and m["content"].strip() == "DONE" for m in history)

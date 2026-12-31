@@ -281,3 +281,28 @@ def test_examples_change_only_the_explanation_after_the_user_reopens_a_job():
     history.extend([dict(role="assistant", content="RUN cat original.txt > output.txt"), history[3]])
     assert live.action_request(history, control) == live.action_request(history, treatment)
     assert live.action_request(history, control)["messages"][-1]["content"].endswith("RUN cat output.txt")
+
+
+def test_hiding_previous_redirects_preserves_requests_and_tool_results():
+    history = [
+        dict(role="system", content="Verify with RUN cat out.txt before finishing."),
+        dict(role="user", content="Filter x > 5."),
+        dict(role="assistant", content="RUN cat numbers"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout="4\n7\n"))),
+        dict(role="assistant", content="RUN grep 7 numbers > out.txt"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout=""))),
+        dict(role="assistant", content="RUN cat out.txt"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout="7\n"))),
+        dict(role="assistant", content="DONE"),
+    ]
+    original, masked = live.HISTORY
+    assert live.action_request(history[:4], original) == live.action_request(history[:4], masked)
+    history.append(dict(role="user", content="Actually keep both lines."))
+    for extra in ([], [dict(role="assistant", content="RUN cat numbers > out.txt"), history[5]]):
+        current = history + extra
+        control = live.action_request(current, original)
+        request = live.action_request(current, masked)
+        assert "grep" not in request["messages"][4]["content"]
+        assert current[4]["content"] == "RUN grep 7 numbers > out.txt"
+        request["messages"][4] = current[4]
+        assert request == control
