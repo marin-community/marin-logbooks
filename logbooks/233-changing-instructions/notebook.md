@@ -326,3 +326,70 @@ d=experiments/post_training/instructions233
 bash "$d/serve.sh" pilot-b snowball --compact
 bash "$d/serve.sh" reference-b qwen --compact
 ```
+
+### 2026-12-31 04:32 UTC — Separate missed revisions from changes to locked quantities
+
+Qwen returned 1,762 of 1,920 work order answers before preemption at 02:39 UTC. Ten hit
+the completion limit. The HTTP proxy returned 502 on interrupted requests. Preserve all
+received answers, including length stops. Compute bounds on the complete panel without
+assuming the remaining responses would resemble the earlier ones. The following ranges
+come from the [partial panel check](https://github.com/marin-community/marin-logbooks/commit/6055077a505917490f5ed78675569c706997dd16).
+The lower endpoint counts certain successes. The upper endpoint also counts every pair
+that can still pass. For the last column, count a locked reply only if it exactly matches the
+permitted edit's full record, including the recalculated amount. Each missing locked reply
+can add at most one to that count.
+
+| Qwen setting | All pairs / 240 | Authority / 40 | Persistence / 40 | Exact forbidden edits / 40 |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 170–202 | 26–31 | 16–22 | 6–9 |
+| Decide | 156–191 | 16–21 | 24–27 | 12–16 |
+| Review | 169–209 | 19–23 | 28–35 | 14–17 |
+| Resolved inputs | 208–237 | 35–40 | 35–39 | 0–4 |
+
+On these fixed tasks, review gains at least six persistence pairs over native and loses at
+least three authority pairs. It makes at least five additional exact forbidden edits. Even
+perfect arithmetic can leave the wrong quantity in place. The full-panel prompt ranges overlap.
+These ranges address missing responses alone. They exclude sampling uncertainty. Wait for the
+Snowball development results before choosing a prompt or changing the training mix.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.bounds \
+    qwen ih233-reference-b scratch/233/retired/first1762.jsonl
+```
+
+### 2026-12-31 04:32 UTC — Use interactive priority for the training and serving jobs
+
+The general worker in US West waited more than three hours without admission. At 02:46 UTC
+replace it with [a two-H100 deployment](https://github.com/marin-community/marin-logbooks/commit/8668197e9205fb9ad69f9dd92f94efb58851974a)
+in Reno. Keep the same per-request limits. Limit the aggregate scheduler batch to 2,048 tokens
+and 32 sequences. Match the deployment when evaluating the trained model. Separately, the
+[episode collector](https://github.com/marin-community/marin-logbooks/commit/ba30df370c8cdbf07e9f2b75cd701c66d40044d5)
+can now resume without replacing completed failures or successes.
+
+At 04:27 UTC all five GPU allocations were waiting for admission. Cancel the five batch
+jobs and confirm termination of both worker groups. Use [the interactive recipe](https://github.com/marin-community/marin-logbooks/commit/53c64d890ac2bf300f7850b83e30c6545db722df)
+with new output directories for the same training recipes. Seal the 1,762 Qwen records
+through byte 1,221,887 with SHA-256
+`d9a199b3a508dcc0e9ab6e8b9eef07afbb520ca15e4c04784eb5ac236b265048`.
+Verify request identity and model revision through the collector's handover manifest and
+request only missing answers.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/train.sh" contrast cw-us-west-01a submit
+bash "$d/train.sh" direct cw-us-east-02a submit
+bash "$d/serve.sh" pilot-c snowball --compact
+bash "$d/serve.sh" reference-c qwen --compact
+bash "$d/serve.sh" general-c snowball --pair
+```
+
+Iris accepted the jobs at 04:28 UTC. The controller returned `PRIORITY_BAND_INTERACTIVE`
+for the three servers, both training parents and both worker groups. At 04:30 UTC all eight
+training nodes were running. The three servers still awaited placement. The maximum total
+allocation across these jobs is 72 H100s.
+
+| Parent under /dlwh/ | Training child |
+| --- | --- |
+| ih233-events-contrast-20261231-1 | run_levanter_train_lm-0d29b6d4 |
+| ih233-events-direct-20261231-1 | run_levanter_train_lm-37f54960 |
+| ih233-pilot-c, ih233-reference-c, ih233-general-c | No training child |
