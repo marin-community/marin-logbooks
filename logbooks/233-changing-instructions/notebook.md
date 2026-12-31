@@ -1715,3 +1715,46 @@ for mode in group on-update; do
         --candidate revision ih233-confirm-revision-a confirm-revision-a-group.jsonl
 done
 ```
+
+### 2026-12-31 12:49 UTC — Measure longer training without writing checkpoints
+
+The two temporary storage prefixes contain 9,531,145,772,111 bytes. A
+fourth full policy export with its training state would exceed the target
+of 10 TB. [Measure the learning curves in memory](https://github.com/marin-community/marin-logbooks/commit/26a6247e2e62d88ebd3ad380fcaa1ba6790ad842)
+and keep only the inputs and run records. The independent tests remain
+closed to tuning. The following comparison uses development data only.
+
+Compare 75 updates of the original Revision mixture (Extended) against
+75 updates with half that practice replaced (Handoff). Both start from the
+same v0.25 weights. The new exercises require several concurrent decisions.
+In recording invoices, preserve a contracted artist, apply a studio move
+and rate correction, and decide whether to revise billable minutes. On
+packing lists, reject one forbidden edit, apply two others, decide a fourth
+and recompute the row and column totals. Each counterfactual keeps the
+underlying data fixed. The two training sets have 4,096 conversations each.
+The release tokenizer gives input lengths from 129 to 663 tokens across
+both. All references earn full reward and the opposite answers earn zero.
+All 44 local tests passed.
+
+Evaluate the same 128 pairs at 0, 25, 50 and 75 updates. Use 48 native
+order pairs, 32 native TOML pairs and 48 pairs of second deliveries with the
+first correct file supplied. The latter reuse the concert and gauge exercise
+generators on fresh inputs. These probes measure file contents in text,
+without executing shell actions. Give each of the three families one third
+of the weight. The strict exact grader, 2,048-token limit and smaller samples
+differ from the external development screen. Use these curves to decide if
+longer practice merits a new training run with saved weights. Neither a curve
+nor another pass over the first independent evaluation establishes transfer.
+
+Iris accepted the two-update Handoff smoke at 12:49 UTC with coordinator
+`/dlwh/checkpoints-ih233-handoff-smoke-2026.12.31.7-coordinator-dc63b7be`.
+Use the same interactive P40 configuration, with 32 training and eight
+generation H100s. The preview shows no checkpoint callback and no HF export.
+
+```bash
+export MARIN_PREFIX=s3://marin-us-east-02a/tmp/ttl=7d/ih233
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix handoff --smoke --version 2026.12.31.7 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Measure development transfer over time without saving policy checkpoints' --run
+```
