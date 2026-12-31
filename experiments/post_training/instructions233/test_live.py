@@ -359,3 +359,20 @@ def test_literal_revision_keeps_the_initial_command_and_requires_new_verificatio
         assert not re.fullmatch(pattern, "DONE")
         verified = live.action_request([*opened, write, receipt], rewrite)
         assert verified["messages"][-1]["content"].endswith("RUN cat out.txt")
+
+
+def test_sorting_cues_are_taken_from_the_request_and_rechecked_at_revision():
+    policy = dict(role="system", content="Check with RUN cat out.txt. You can sort if asked.")
+    first = dict(role="user", content="Edit the note in src.txt and save to out.txt.")
+    read = dict(role="assistant", content="RUN cat src.txt")
+    observed = dict(role="tool", content=json.dumps(dict(exit=0, stdout="Sort this list.")))
+    history = [policy, first, read, observed]
+    for mode in live.ROUTING:
+        assert live.action_request(history, mode) == live.action_request(history, live.ActionMode.SYNTAX)
+    history.extend([dict(role="assistant", content="DONE"), dict(role="user", content="Append the closing date.")])
+    select, adapt = live.ROUTING
+    assert live.action_request(history, select) == live.action_request(history, live.ActionMode.SYNTAX)
+    assert live.action_request(history, adapt) == live.action_request(history, live.ActionMode.REFRESH)
+    history[-1]["content"] = "Also list the dates in sorted order."
+    for mode in live.ROUTING:
+        assert live.action_request(history, mode) == live.action_request(history, live.ActionMode.GROUP)

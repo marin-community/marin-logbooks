@@ -3928,3 +3928,29 @@ the other prompts from the Actions comparison, Binding on text
 and travel. Require text success of 80% and an agent gain of
 at least ten points over release with a positive lower bound
 before planning fresh independent tests.
+
+### 2026-12-31 23:44 UTC — Choose the command example from the visible request
+
+Group can sort data rows below a header. In some other jobs
+the model added both a header and sorting without being asked.
+The earlier sorting hint changed two things at once. It prompted
+an immediate rewrite for a sorted job and changed the examples
+for other jobs. Isolate those choices on development.
+
+Select uses Group throughout when a user turn mentions sorting
+or alphabetical order. Otherwise it uses Syntax. Adapt makes
+one more change, using Refresh on revisions without a sorting cue.
+This prompts the model to adapt its earlier command. Both routes
+use only user text for the cue. Negations or quoted text can
+trigger it. Neither route sees file checks, workflow names or
+the permission flag.
+
+Run both on v0.25 and Guided on all 72 development pairs. Compare
+with Group on each model and compare models within prompt.
+Retain the stronger release result for subsequent transfer checks.
+Keep the original independent evaluation closed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+  "$MODEL" "$ENDPOINT" "$PRIVATE/routing-$MODEL" --mode collect --study routing
+```
