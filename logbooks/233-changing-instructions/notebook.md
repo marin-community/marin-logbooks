@@ -3159,3 +3159,47 @@ for pair in fixed/33 rotating/34; do
     --description 'Test whether moving a disputed field changes transfer to new workspace revisions' --run
 done
 ```
+
+### 2026-12-31 20:04 UTC — Check the first development score above 80%
+
+Guided at step 75 reached 235/240 order pairs and 40/64 edits with
+the field example. The mean of **80.21%** is 22.97 points higher
+[17.71, 28.07] than the v0.25 Meaning control. Guided gained 98 pairs
+and lost seven. That reduced weighted failures by 53.71%. Generation
+fell from 1,075,746 to 421,490 tokens and total tokens fell 39.37%.
+Guided solved 38–40 of 40 order pairs per skill but still missed all
+16 retraction pairs on the configuration edits. The original wording
+is ambiguous. Keep every failure in the score.
+
+The final reminder alone scored 210 orders and 45 edits, averaging
+78.91% for a 50.67% error reduction against Meaning. This gained
+7.19 points [3.12, 11.20] against Revision with the same reminder
+and used 395,960 generated tokens. Neither result is independent.
+
+Repeat Guided with the field example twice on the same server and
+report all three scores. Reuse the unmodified travel tasks and
+the native IFEval, IFBench and GSM8K controls. These checks cannot
+establish a gain on unseen instructions. Require evidence of agent
+transfer before spending another independent text suite.
+
+[Compare identical example commands](https://github.com/marin-community/marin-logbooks/commit/c0132c35e2016f90a88c5b7f098e67bf17cd02b2)
+with and without a short explanation of authorization on the 72
+development shell pairs. Syntax shows editing, calculation without
+a header and sorting with a header. Reasons shows the same examples
+on the first delivery. Only on a revision does it add the permissions
+or source of each edit. It also increases the input length. Use the
+same three commands for every job, regardless of the contents or
+target. A local replay of the examples verified all three files. The
+70 focused tests passed.
+
+Compare v0.25 and Guided under both prompts. Report finished pairs
+after replay, first deliveries and generation. Keep the previous
+strongest release setting in the comparison if it does better.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.delivery" "$MODEL" "$ENDPOINT" "$PREFIX" --mode collect --study examples
+uv run --no-sync python -m "$mod.exemplars" guided "$ENDPOINT" "$REPEAT" --mode collect --study binding
+uv run --no-sync python -m "$mod.travel" guided "$ENDPOINT" "$TRAVEL_RESULTS" --mode collect --panel "$TRAVEL"
+uv run --no-sync python -m "$mod.general" "$DIRECTORY" guided "$ENDPOINT" "$RESULTS" --mode collect
+```
