@@ -405,3 +405,28 @@ Two US East batch jobs used two H100s each for GLM-4.7-Flash inference at revisi
 **Review contract.** The unit is the final business state after one attempt. Score all sixty requests, including those that hit a generation or turn limit. A pass requires every requested change, correct amounts and destinations, correct booking time, attendees and ticket fields where requested, and preservation of unrelated records. Ignore action order, successful recovery from rejected calls and server-maintained timestamps. Distinguish a requested money movement from a specifically required receipt type or count. Treat alternate readings of unspecified reasons and metadata as ambiguous when they would change the verdict. Flag any clear consensus disagreement for correction and keep original scores frozen. One attempt per request measures this release on this set only.
 
 For diagnosis run `uv run python logbooks/206-festival/desk_outcomes.py "$LOCAL_ARCHIVE" "$LOCAL_REPORT" "$REPLAY_DIR"` from the checkout. This reports a service success only when all its records match. We checked the decomposition against every reference and no-op. A separate review uses the raw initial and final records, in orders seeded with 206 and 207. We have already worked with the checker while building the tasks. This prospective review of a new set reuses that checker and covers a single release.
+
+### Release Snowball on 60 fresh desks
+
+2026-12-31 UTC. **Snowball v0.25 passed 6/60 (10%)** with the brief descriptions. [Frozen design](#fresh-desk-evaluation-design). The single four-H100 US East batch job was preempted during setup, resumed automatically, and completed on its second allocation. All 60 attempts received grades and reproduced exactly on CPU. The 12 earlier requests are excluded. Each business had one attempt, so these counts describe this run and do not estimate a change from the earlier panel.
+
+| Services required | Full passes |
+| --- | ---: |
+| Zendesk and Google Calendar | 5/24 |
+| Zendesk and Stripe | 1/28 |
+| All three | 0/8 |
+
+**What failed.** On 20 failures exactly one service was wrong, comprising 12 Zendesk, six Stripe and two Calendar mismatches. The other 34 failures had multiple mismatches. Overall, Snowball got all required ticket records right on 14/60, calendar records on 17/32 and billing records on 6/36. It left tickets untouched in 34/60. Of the 36 billing cases, it completed 1/14 standalone refund workflows and 0/22 credit note workflows end to end. It got the financial records right in three cases in each group.
+
+The tools rejected 95 of 484 dispatched calls. Missing resources accounted for 46 rejections across 26 attempts. In 24 of those calls across 16 desks, the model supplied a Zendesk ticket number as the Stripe customer ID. Refund and balance allocations that failed to match the required post-payment amount accounted for 29 rejections across ten attempts. Fourteen attempts reached the generation limit and six exhausted the turn budget. These include 13 of 22 credit note cases. The remaining 34 failures stopped normally. Completion tokens totaled 364,366. The [analysis](desk_outcomes.py) uses only the final state for service success, so an earlier rejected call does not preclude a pass.
+
+**Review.** No disagreement in 60 graded attempts and no change to the score. Two fresh GPT-6 Codex reviewers compared the instructions and unnormalized initial and final records for the [frozen population](https://github.com/marin-community/marin-logbooks/issues/206#issuecomment-8238632968) without seeing scores or model identity. They agreed on all six passes and 54 failures with no ambiguous cases (κ = 1). Both the definite-only and all-consensus estimates are 0/60. For extrapolation, the conservative approximate 95% interval is 0–12.2% using 100,000 bootstrap resamples stratified by verdict with seed 206 and Bonferroni-adjusted exact upper bounds for the two zero-error strata. The reviewers shared a model and workspace with instructed isolation, so common errors are possible. Retain the frozen grader for this run. This is a single-release outcome review, with no rerun or independent multi-model panel.
+
+**Interpretation.** The release often leaves parts of a request unfinished, including after a successful calendar edit. The billing results also show specific errors in identifier selection and allocation. A useful follow-up would compare guidance about identifier types and credit allocation on unseen requests while measuring both complete outcomes and per-service results. These cases have now been inspected. The run does not isolate the effect of documentation or establish generalization to new APIs.
+
+The browser shows the recorded calls separately for the new set and the earlier comparison. Browser checks covered all 72 requests and each new trace length. Regression tests passed 363 cases with four deselected.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Report | `c7b25df1e1628f1a3e8904f41b976dd3721e5472461aba2a43e660f53020818d` |
+| Review archive | `a210798005d8689466decc97372f2de24e735f5dceb5ad72e953af7cec253f1b` |

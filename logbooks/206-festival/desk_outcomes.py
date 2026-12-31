@@ -60,6 +60,18 @@ def summarize(archive: Path, report: Path, replay: Path):
         assert isinstance(event, TextMessage)
         missed, unchanged = outcomes(task, cases[event.content])
         assert row["reward"] == int(not missed)
+        if "Stripe" in apps:
+            expected = task.grader.parameters["expected"]
+            assert isinstance(expected, dict) and isinstance(expected["credit_notes"], list)
+            billing = (
+                "credit note"
+                if len(expected["credit_notes"]) > len(cases[event.content]["before"]["credit_notes"])
+                else "standalone refund"
+            )
+            counts[billing, "total"] += 1
+            counts[billing, "completed"] += int(not missed)
+            counts[billing, "correct billing"] += int("Stripe" not in missed)
+            counts[billing, "length or turn limit"] += int(row["stop"] in ("length", "max_turns"))
         counts[apps, "total"] += 1
         counts[apps, "pass"] += int(not missed)
         counts["outcome", ", ".join(sorted(missed)) or "passed"] += 1
@@ -74,6 +86,19 @@ def summarize(archive: Path, report: Path, replay: Path):
         counts["total", "dispatched"] += len(row["observations"])
         rejected = [msg["error"] for obs in row["observations"] if "error" in (msg := json.loads(obs["content"]))]
         errors.update(rejected)
+        calls = [call["function"] for turn in turns for call in turn["calls"]]
+        mixed_ids = 0
+        for call, obs in zip(calls[: len(row["observations"])], row["observations"], strict=True):
+            if call["name"] not in ("list_balance_transactions", "retrieve_customer"):
+                continue
+            if json.loads(obs["content"]).get("error") != "resource_missing":
+                continue
+            customer = json.loads(call["arguments"])["customer"]
+            mixed_ids += int(customer in cases[event.content]["before"]["tickets"])
+        counts["ticket as customer ID", "calls"] += mixed_ids
+        counts["ticket as customer ID", "attempts"] += int(mixed_ids > 0)
+        for error in set(rejected):
+            counts["attempts with error", error] += 1
         counts["attempts with rejections", "pass" if row["reward"] else "fail"] += int(bool(rejected))
     for k, v in counts.items():
         print(k, v)
