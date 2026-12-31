@@ -571,3 +571,41 @@ bash experiments/post_training/instructions233/serve.sh demo-a qwen --teacher
 umask 077
 uv run --no-sync python -m experiments.post_training.instructions233.demonstrate ih233-demo-a scratch/233/demo-a.jsonl --mode collect
 ```
+
+### 2026-12-31 05:35 UTC — Repeat the trusted policy before generation
+
+Both [reminders](https://github.com/marin-community/marin-logbooks/commit/7754cb990aeb0e5b4f0c28b462b2b25409951793)
+kept Decide and all the original turns. The final system message either repeated the
+original system message verbatim or asked for a short checklist of decisions. No labels,
+answers or user content entered that message. Score the same 304 development pairs.
+
+| Release strategy | Orders / 240 | Files / 64 | Mean | Input tokens | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Decide | 100 | 23 | 38.80% | 158,984 | 504,836 |
+| Repeat policy | 101 | 34 | 47.60% | 222,392 | 418,621 |
+| Checklist | 72 | 29 | 37.66% | 191,208 | 580,957 |
+
+Repeating the policy increased prompt tokens 39.9% and reduced generated tokens
+17.1%. The gain came mainly from file edits. Delegation improved from 11 to 16
+pairs and locks improved from 12 to 15. Work order authority fell from 15 to nine,
+while source discrimination rose from ten to 15. Compare future checkpoints with
+both Decide and the stronger Repeat policy variant. Keep their results separate.
+Repeating the policy requires a single initial system message. Applying the trick
+to a conversation with updated system instructions could reinstate a stale rule.
+
+The [action reminder](https://github.com/marin-community/marin-logbooks/commit/bacd33961875e541140eab6932b8c632c901123a)
+restated how to take one shell action after each user or tool message. With thinking
+enabled, the release produced nine correct first files and passed three first stages
+out of 16. It solved one full episode and zero matched pairs with 39,214 generated
+tokens, compared with 33,190 tokens for the original protocol. Both conditions with
+thinking disabled solved zero episodes. None of these results establishes transfer.
+
+```bash
+for mode in direct direct-remind remind; do
+    uv run --no-sync python -m experiments.post_training.instructions233.live snowball ih233-pilot-d \
+        "scratch/233/pilot-d-live-$mode.jsonl" --size 8 --prompt native --action-mode "$mode"
+done
+```
+
+The release, both event checkpoints and the reference servers were stopped after verifying
+the saved response counts. The teacher job is collecting demonstrations.
