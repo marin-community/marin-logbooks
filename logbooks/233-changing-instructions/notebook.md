@@ -4261,3 +4261,79 @@ bash experiments/post_training/instructions233/train.sh prompted "$CLUSTER" subm
 Stage the verified input at
 `$MARIN_PREFIX/training/b34bf8b86de4f4b7f770903d33962915d99e3c0a4521873726abc0ff4bb7b611.jsonl`
 before submission.
+
+### 2027-01-01 02:13 UTC — Review supervision reverses the bias
+
+Permissions completed all 32 supervised steps. Training loss fell
+from 1.645 to 0.414. The weight index covered all 39 shards and
+502 tensors. With Review, the model got 72/72 fully authorized
+requests right, up from zero for Guided. On restricted requests
+it fell from 34/72 to zero. No pair had correct decisions on
+both sides. With Review and Backlog the counts were 71, zero
+and zero. Four pairs still passed the workspace checks with
+Review and three with Review and Backlog. A bad review can
+leave enough information for the model to recover.
+
+| Prompt | First files /144 | Complete episodes /144 | Pairs /72 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Group | 99 | 54 | 23 | 17,228 |
+| Direct | 80 | 30 | 0 | 105,190 |
+| Sort hint | 141 | 27 | 3 | 16,469 |
+| Backlog | 139 | 26 | 4 | 15,846 |
+| Resume | 97 | 28 | 4 | 20,045 |
+| Review | 139 | 27 | 4 | 16,815 |
+| Review with Backlog | 139 | 22 | 3 | 15,854 |
+| Rewrite | 141 | 30 | 0 | 19,201 |
+| Rebuild | 140 | 16 | 3 | 23,714 |
+| Select | 142 | 53 | 24 | 16,256 |
+| Adapt | 138 | 69 | 22 | 16,275 |
+| Redraft | 139 | 47 | 22 | 15,666 |
+| Restore | 140 | 50 | 23 | 16,217 |
+
+Select solved all 24 visit pairs and none of the others.
+Against release Redraft it gained four and lost two, up 2.78
+points [−2.78, 9.72]. Only Rebuild solved pairs on concert
+notes (one) or gauges (two). It missed every visit pair and
+exceeded the token budget. Replay verified every recorded
+success. Release remains the recommendation.
+
+On Scope one model command exhausted the simulator output
+budget. Count it as failed. The evaluator exited before writing
+the trace. Keep the 143 completed records, exclude the panel
+from selection and leave its token total unknown. Do not retry
+the command. The evaluator now saves the trace and fails the
+episode on output exhaustion during an action or inspection.
+Test both cases by limiting output in an actual simulator.
+
+With Binding, Permissions passed 234/240 orders and 44/64 edits,
+including zero of 16 ambiguous retractions. Mean success was
+83.13%, reducing errors by 60.54% against v0.25 with Meaning.
+The paired gain was 25.89 points [21.25, 30.31]. Generation
+fell by 62.74% and total tokens by 40.93%. Against the first
+Guided measurement the difference was 2.92 points [−1.82, 7.97].
+The travel score rose from 93 to 101 of 150 against release,
+up 5.33 points [−6.00, 17.33] at 541,971 generated tokens.
+These are development and diagnostic results.
+
+### 2027-01-01 02:14 UTC — Transcript failed to reproduce the staged advantage
+
+The repeat at seed 20261021 passed its audit. All 75 updates
+had grades and finite training metrics. All 448 responses were
+present at steps 0, 25, 50 and 75. The final grade matched the
+file checks for all 192 workspace attempts. None reported a
+missing file. All 121 exact files finished normally. Across
+the last panel, generation totaled 426,893 tokens. The exported
+tensor names, shapes and types matched Guided.
+
+| Paths | Partial /48 | Transcript /48 | Gained | Lost | Change in points [95% interval] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Conflicting | 31 | 13 | 5 | 23 | −37.50 [−52.08, −22.92] |
+| Matching | 23 | 19 | 10 | 14 | −8.33 [−27.08, 10.42] |
+
+The conflicting case fell from 24 pairs at step 50 to 13 at
+step 75. On archived proposals only 2/24 files were correct
+at step 75 and 16 matched the opposite answer. Direct requests
+still passed 23/24. Matching the filenames left the same
+asymmetry, with 4/24 and 24/24 correct. The final text scores
+were 37/48 orders, 23/32 edits and 22/48 deliveries. Check the
+export on the full two-stage development tasks separately.

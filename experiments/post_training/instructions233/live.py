@@ -16,7 +16,7 @@ import click
 import yaml
 from rigging.auth import CfAccessTokenProvider
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
-from shellbox.machine import Command, Machine, MachineSpec, PackageSpec
+from shellbox.machine import Command, Machine, MachineOutputLimitExceeded, MachineSpec, PackageSpec
 
 from experiments.post_training.instructions233 import clause_review, client, collect, exemplars, screen
 
@@ -444,7 +444,11 @@ async def episode(
                 if not action.startswith("RUN "):
                     break
                 source = action.removeprefix("RUN ").strip()
-                result = await command(machine, source)
+                try:
+                    result = await command(machine, source)
+                except MachineOutputLimitExceeded:
+                    trace[-1]["error"] = "output_limit_exceeded"
+                    break
                 verified = (
                     source == f"cat {case.output_name}"
                     and result.exit_code == 0
@@ -461,7 +465,16 @@ async def episode(
                 history.append(dict(role="tool", content=observation))
                 if remaining <= 0:
                     break
-            checks = await inspect(machine, case, i)
+            error = trace[-1].get("error")
+            checks = {case.input_name: False, case.output_name: False}
+            if not error:
+                try:
+                    checks = await inspect(machine, case, i)
+                except MachineOutputLimitExceeded:
+                    error = "inspection_output_limit_exceeded"
+            if error:
+                stages.append(dict(checks=checks, verified=False, done=done, passed=False, error=error))
+                break
             stages.append(
                 dict(checks=checks, verified=verified, done=done, passed=all(checks.values()) and verified and done)
             )

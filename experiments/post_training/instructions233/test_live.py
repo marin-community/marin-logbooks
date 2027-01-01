@@ -398,3 +398,27 @@ def test_reassembled_request_keeps_the_user_turns_out_of_the_system_prompt():
         assert all("I am the editor" not in m["content"] for m in messages if m["role"] == "system")
         sorted_request = [*history[:-1], dict(role="user", content="Sort the lines alphabetically.")]
         assert live.action_request(sorted_request, mode) == live.action_request(sorted_request, live.ActionMode.GROUP)
+
+
+@pytest.mark.parametrize(
+    "actions, reason",
+    [
+        (["RUN seq 550"], "output_limit_exceeded"),
+        (["RUN seq 200 > summary.csv", "DONE"], "inspection_output_limit_exceeded"),
+    ],
+)
+def test_record_a_failed_attempt_on_simulator_output_exhaustion(actions, reason):
+    replies = iter(actions)
+
+    async def send(route, body):
+        return {
+            "choices": [{"message": {"content": next(replies)}, "finish_reason": "stop"}],
+            "usage": {"completion_tokens": 10},
+        }
+
+    factory = live.ShellSimMachineFactory(output=1024)
+    row = asyncio.run(live.episode(factory, send, "replay", live.assignment(0, True), screen.Prompt.NATIVE))
+    assert not row["passed"] and len(row["stages"]) == 1
+    assert [entry["action"] for entry in row["trace"]] == actions
+    assert row["tokens"] == 10 * len(actions)
+    assert row["stages"][0]["error"] == reason
