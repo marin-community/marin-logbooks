@@ -6,7 +6,7 @@
 import json
 
 import pytest
-from p1_1405_author_publish import longbench_screen_rows, run_screen
+from p1_1405_author_publish import accepted_snapshot, longbench_screen_rows, run_screen
 from p1_1425_digest_roster import accepted_record, roster_workpiece
 from p1_1500_rl_export import project
 from p1_grader_probes import PACKET_JUDGE_MODEL
@@ -99,3 +99,18 @@ def test_longbench_early_screen_drops_an_answer_found_without_the_document(tmp_p
 
     assert retained["final_digest"] == "needs-document"
     assert StoragePath(retained["no_document_control"]).name == "needs-document.json"
+
+
+def test_partial_publication_keeps_its_snapshot_when_another_task_finishes(tmp_path, monkeypatch):
+    run = StoragePath(str(tmp_path))
+    index = run / "final-digest-screen-partial" / "accepted-index.json"
+    first = {"workpiece": "first", "final_digest": "first-digest"}
+    later = {"workpiece": "later", "final_digest": "later-digest"}
+    completed = [first]
+    monkeypatch.setattr("p1_1405_author_publish.authored_rows", lambda *_: list(completed))
+
+    index.write_text(json.dumps(accepted_snapshot(run, "longbench-v2", index)))
+    completed.append(later)
+
+    assert accepted_snapshot(run, "longbench-v2", index) == [first]
+    assert accepted_snapshot(run, "longbench-v2", None) == [first, later]

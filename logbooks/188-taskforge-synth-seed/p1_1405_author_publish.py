@@ -63,6 +63,13 @@ def authored_rows(run, family):
     return rows
 
 
+def accepted_snapshot(run, family, index):
+    """Use an already frozen partial cohort while its writer continues producing work."""
+    if index is not None and index.exists():
+        return read(index)
+    return authored_rows(run, family)
+
+
 async def judge_reference(task):
     if judge_spec(task.grader) is None:
         return []
@@ -132,6 +139,7 @@ def main():
     parser.add_argument("runtime")
     parser.add_argument("writers", nargs="*")
     parser.add_argument("--stage", choices=("all", "prepare", "l1", "l2", "publish"), default="all")
+    parser.add_argument("--snapshot", help="Screen a separate snapshot of completed work while the writer runs")
     parser.add_argument("--l1-shards", type=int)
     parser.add_argument("--l2-verification-model")
     args = parser.parse_args()
@@ -139,15 +147,17 @@ def main():
         parser.error("--l1-shards requires publish and at least two completed L1 partitions")
     if args.l2_verification_model is not None and args.stage not in {"all", "l2"}:
         parser.error("--l2-verification-model requires a new L2 comparison")
+    if args.snapshot is not None and not args.snapshot.replace("-", "").isalnum():
+        parser.error("Snapshot names use letters, digits and hyphens")
     root, run, family, runtime = args.root, args.run, args.family, args.runtime
     for writer in args.writers:
         wait_for_writer(writer)
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("Cannot publish against a different pilot packet")
-    output = run / "final-digest-screen"
+    output = run / (f"final-digest-screen-{args.snapshot}" if args.snapshot else "final-digest-screen")
     index = output / "accepted-index.json"
-    rows = authored_rows(run, family)
+    rows = accepted_snapshot(run, family, index if args.snapshot else None)
     if not rows:
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
         return
