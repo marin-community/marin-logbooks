@@ -68,3 +68,23 @@ def test_grammar_selects_the_action_without_supplying_the_id_or_authorizing_an_e
     assert re.fullmatch(patch.regex, 'PATCH {"carrier":"Falcon"}')
     assert re.fullmatch(patch.regex, 'PATCH {"unrelated":928}')
     assert not re.fullmatch(patch.regex, "OPEN P73101")
+
+
+def test_deliberation_changes_only_the_revision_call():
+    case = desk.example(desk.Service.SUPPORT, 2, False, True)
+    history = [dict(role="system", content=case.policy), dict(role="user", content=case.request)]
+    before = desk.command(case, desk.Strategy.DELIBERATE, history)
+    assert before == desk.command(case, desk.Strategy.STRUCTURED, history)
+    history.extend([dict(role="assistant", content="OPEN " + case.key), dict(role="tool", content="{}")])
+    initial = desk.command(case, desk.Strategy.DELIBERATE, history)
+    assert initial == desk.command(case, desk.Strategy.STRUCTURED, history)
+    history.extend(
+        [
+            dict(role="assistant", content='PATCH {"status":"investigating"}'),
+            dict(role="tool", content='{"status":"investigating"}'),
+            dict(role="user", content=case.update),
+        ]
+    )
+    revision = desk.command(case, desk.Strategy.DELIBERATE, history)
+    assert revision == desk.command(case, desk.Strategy.THINK, history)
+    assert revision != desk.command(case, desk.Strategy.STRUCTURED, history)

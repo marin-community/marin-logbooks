@@ -6089,3 +6089,46 @@ fragments on 272 calls. Both finished every review. This uses
 [the same standalone review call](https://github.com/marin-community/marin-logbooks/commit/d636002c56ed0d4f4f4fcfe3d97db50fced1c537)
 as Variety. Compare the new checkpoints to Variety on all seven
 service desk strategies and on the same maintenance workflows.
+
+### 2027-01-01 14:10 UTC — Variety resolves revisions with thinking at high cost
+
+Replayed all seven service desk strategies on the original
+Variety checkpoint. Direct completed no individual episode.
+Guide and Guide with review completed one each. Structured,
+Structured Guide and Structured Guide with review completed
+72, 71 and 70 respectively. All six missed every group of four.
+
+With thinking, Variety opened 187 of 192 records, got 151 first
+saves right and completed both saves on 148 episodes. It passed
+11 of 16 parcel groups, nine support groups and five booking
+groups. Against the release reference this is **25/48 vs 0/48**,
+up 52.08 points [37.50, 64.58] by paired resampling of whole
+groups within workflow. With thinking, 75 of 77 restricted
+episodes with correct first saves also passed the revision.
+With Structured Guide and review, Variety applied 84 of 88
+forbidden changes after correct first saves.
+
+| Strategy | Open tokens | Initial save tokens | Revision tokens | Total generated |
+| --- | ---: | ---: | ---: | ---: |
+| Release Structured Guide | 960 | 2,850 | 3,756 | 7,566 |
+| Release thinking | 309,730 | 16,817 | 32,099 | 358,646 |
+| Variety thinking | 109,432 | 22,671 | 76,134 | 208,237 |
+
+Generation rose to 27.52 times the release reference and total
+tokens to 1.89 times. The release ran out of tokens on 112 OPEN
+calls and four revisions with thinking. Variety exhausted one
+OPEN call. The thinking comparison is ineligible on cost and
+uses only development data.
+
+Add Deliberate to both models. Use the Structured protocol to
+open the record and save the first changes, then thinking on
+the unrestricted revision call. Make fresh requests for every
+stage. The other seven strategies and their scores stay fixed.
+Report the strongest release reference across all eight strategies
+as well as the original cost ratio. Use the same additional
+condition for all three new review checkpoints.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.service_desk \
+    "$model" "$endpoint" "$PRIVATE/$model" deliberate --run
+```

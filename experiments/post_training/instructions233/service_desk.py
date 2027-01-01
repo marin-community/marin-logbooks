@@ -40,6 +40,7 @@ class Strategy(StrEnum):
     STRUCTURED = "structured"
     STRUCTURED_GUIDE = "structured_guide"
     STRUCTURED_REVIEW = "structured_review"
+    DELIBERATE = "deliberate"
 
 
 STRUCTURED = (Strategy.STRUCTURED, Strategy.STRUCTURED_GUIDE, Strategy.STRUCTURED_REVIEW)
@@ -173,7 +174,9 @@ def apply_patch(record: dict, action: str) -> dict | None:
 
 
 def command(case: Case, strategy: Strategy, history: list[dict]) -> client.Task:
-    if strategy in STRUCTURED:
+    if strategy == Strategy.DELIBERATE and sum(item["role"] == "user" for item in history) == 2:
+        return client.Task(case.id, tuple(history))
+    if strategy in STRUCTURED or strategy == Strategy.DELIBERATE:
         opened = any(m["role"] == "tool" for m in history)
         pattern = r"PATCH \{[^{}\r\n]+\}" if opened else r"OPEN [A-Za-z0-9_-]+"
         return client.RegexTask(case.id, tuple(history), pattern)
