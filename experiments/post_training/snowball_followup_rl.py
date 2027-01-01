@@ -210,7 +210,7 @@ def parity_preset(preset: Preset, output_root: str) -> Preset:
         seed=17,
         recipe=replace(preset.recipe, layout=replace(layout, workload=Training(plan)), config=config),
         held_out_tasks=task_set_ref("eval-lite", "eval_lite"),
-        evaluations=(Evaluation("eval_lite_100", "validation", _HELD_OUT_SAMPLING, source="held_out"),),
+        evaluations=(Evaluation("eval_lite_100", "validation", _HELD_OUT_SAMPLING, source="held_out", every=1),),
         batch_mix=None,
         checkpoints="none",
         checkpoint_every=None,
