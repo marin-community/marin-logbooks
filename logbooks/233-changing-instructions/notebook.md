@@ -7038,3 +7038,47 @@ for model in records records2 records3; do
     bash experiments/post_training/instructions233/train.sh "$model" "$CLUSTER" submit
 done
 ```
+
+### 2027-01-01 18:17 UTC — Check complete orders and saved records
+
+Started all three Records runs at interactive priority. In addition
+to the planned text tests, replay Deliberate on the 48 open service
+desk groups. Keep the budget, prompt and tool interface used with
+Variety and release. Measure the first save and both saves out of
+192 episodes, then require both saves on all four variants per
+group. Check generation and total tokens. Training requires the
+model to produce complete updated JSON, while the tool expects
+partial updates. Test whether new errors on the first save offset
+any gain in revision quality. Keep independent Intake closed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.service_desk \
+    "$model" "$endpoint" "$prefix" deliberate --run
+```
+
+To score all eight histories, pair by skill and original order
+number. The two tests differ only in the system policy on types.
+Pass the same model and its own cached files for both tests.
+Archive the writer and review endpoints separately when they
+differ. The writer and each review protocol get separate scores.
+
+```python
+from experiments.post_training.instructions233 import contracts, representation
+
+shared = await representation.evaluate(
+    model, reviewer, writer, writer_path, review_path, False
+)
+split = await representation.evaluate(
+    model, split_endpoint, split_endpoint, split_writer_path, split_review_path,
+    False, contracts.Cue.SPLIT
+)
+for protocol in shared:
+    score = representation.combined(shared[protocol], split[protocol])
+    print(protocol, sum(score.joint.values()), len(score.joint), score.generated, score.context)
+```
+
+The first two Fields runs completed all 256 updates without
+preemption. Verified each export and retired 1,132 temporary
+restart objects totaling 1,608,093,058,808 bytes after both
+exports were serving. Verified the exports remained unchanged.
+The third Fields run also completed without preemption.

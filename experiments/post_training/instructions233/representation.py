@@ -197,6 +197,19 @@ async def evaluate(
     return panels
 
 
+def combined(shared: reminder.Panel, split: reminder.Panel) -> reminder.Panel:
+    """Require all eight replies for an order and charge both permission tests."""
+    joint = {}
+    for (cue, skill, pair), solved in shared.joint.items():
+        key = (contracts.Cue.SPLIT.value, skill, pair)
+        if cue != contracts.Cue.BINDING or key not in split.joint:
+            raise ValueError("Unmatched permission tests")
+        joint["combined", skill, pair] = solved and split.joint[key]
+    if len(joint) != len(split.joint) or not joint:
+        raise ValueError("Unmatched permission tests")
+    return reminder.Panel(joint, shared.context + split.context, shared.generated + split.generated)
+
+
 @click.command()
 @click.argument("model", type=click.Choice(list(collect.MODELS)))
 @click.argument("endpoint")

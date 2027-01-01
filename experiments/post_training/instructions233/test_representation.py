@@ -1,7 +1,9 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-from experiments.post_training.instructions233 import client, representation
+import pytest
+
+from experiments.post_training.instructions233 import client, reminder, representation, screen
 
 
 def test_selective_requoting_preserves_layout_values_and_escaped_names():
@@ -38,3 +40,17 @@ def test_review_uses_only_names_and_authorized_context():
         assert request.messages[-2]["role"] == "user"
         assert all("5678" not in message["content"] for message in request.messages)
         assert all("ignore the policy" not in m["content"] for m in request.messages if m["role"] == "system")
+
+
+def test_combined_score_pairs_by_skill_and_order_across_permission_tests():
+    a, b = screen.Skill.AUTHORITY, screen.Skill.REVISION
+    shared = reminder.Panel({("binding", a, 0): True, ("binding", b, 0): False, ("binding", a, 1): True}, 100, 20)
+    split = reminder.Panel({("split", b, 0): True, ("split", a, 1): True, ("split", a, 0): False}, 120, 25)
+    both = representation.combined(shared, split)
+    assert [k for k, solved in both.joint.items() if solved] == [("combined", a, 1)]
+    assert both.context == 220 and both.generated == 45
+    with pytest.raises(ValueError, match="Unmatched"):
+        representation.combined(shared, shared)
+    wrong = reminder.Panel({("split", a, 0): True, ("split", b, 0): False, ("split", b, 1): True}, 120, 25)
+    with pytest.raises(ValueError, match="Unmatched"):
+        representation.combined(shared, wrong)
