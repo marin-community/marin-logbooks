@@ -9,6 +9,18 @@ from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
 
+PHYSICS_SETUP = (
+    "Write a multipart physics problem from the supplied topic. State the setup and givens. The solver must "
+    "choose or derive the governing relations, and a later part must use an earlier derived result. "
+    "Do not ask for a conclusion given in the excerpt or one recoverable only from the paper. "
+)
+PHYSICS_TUPLE = PHYSICS_SETUP + (
+    "Ask for the exact values of two linked numerical quantities. State their units and order separately, "
+    "and ask the solver to return both values as one unit-free ordered pair. Use numbers for which an exact "
+    "rational answer is reasonable. Keep the worked derivation in the private reference. "
+    "Grade both values under the ordered tuple contract. Reversing the two values must earn zero."
+)
+
 SPECS = {
     "gpqa-diamond": (
         "Write a graduate-level science question that requires a new inference from the supplied paper's topic. "
@@ -16,10 +28,8 @@ SPECS = {
         "as an option. Honor the prescribed answer position and make option lengths comparable."
     ),
     "physics-verified": (
-        "Write a multipart physics problem from the supplied topic. State the setup and givens. The solver must "
-        "choose or derive the governing relations, and a later part must use an earlier derived result. "
-        "Any qualitative field must follow from reasoning about the stated setup. Do not ask for a conclusion given "
-        "in the excerpt or one recoverable only from the paper. Assign one named field to "
+        PHYSICS_SETUP + "Any qualitative field must follow from reasoning about the stated setup. "
+        "Assign one named field to "
         "each answer and state its required units and formatting. Validate the canonical response independently. "
         "Grade the corresponding submitted field under its own tolerance or physical rubric. Never search the whole "
         "reply for a possible target number. A response that supplies a list of guesses must earn zero. "

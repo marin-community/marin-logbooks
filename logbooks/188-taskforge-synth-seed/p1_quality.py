@@ -28,7 +28,7 @@ from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visi
 from taskforge.stages.quality import words as normalized_words
 from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS, RESEARCH_PROMPT_ONLY_FILE
 from verifyit.modes.grade_mcq import extract_final_choice
-from verifyit.spec import McqExtraction, McqSpec, StdioSpec, WorkspaceStateSpec
+from verifyit.spec import MathSpec, MathType, McqExtraction, McqSpec, StdioSpec, WorkspaceStateSpec
 
 DOCUMENT_ONLY = frozenset({"facts-grounding-v2", "longbench-v2"})
 PDBTHINK_STRUCTURE_IMPORTER = "structural-query-v1"
@@ -244,7 +244,7 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "prose that combines the relevant facts. Keep source phrases short and retain necessary names, numbers "
             "and units. If the overlap check fires, revise the reference prose and replay its matching positive control."
         )
-    if family == "physics-verified":
+    if family == "physics-verified" and "judge" in allowed:
         instructions += (
             " Multipart JudgeSpecs use the checklist rubric with at least two answer_fields and no separate criteria. "
             "Ask for exactly the declared JSON keys in an ordinary plain-text or stated-format reply. For a numeric "
@@ -260,6 +260,17 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "and a variant with one field or both values changed scores 0. "
             "State the question without giving away the expected result or repeating any worked reference field. "
             "Keep the expected values distinct. Grade a field swap, a list of guesses, and a negated claim at zero."
+        )
+    if family == "physics-verified" and allowed == ("math",):
+        grader = verifyit_package(
+            MathSpec(expected="(1/2, 3/2)", math_type=MathType.TUPLE, reject_conflicting_boxes=True)
+        ).grader
+        instructions += (
+            " Choose two dependent quantities with different exact values. Use their ordered pair as the canonical "
+            "reply and keep both derivations private. Start with this VerifyIt MathSpec for task.json. Replace "
+            "expected with the correct ordered pair and keep the tuple contract and strict-answer flag.\n"
+            f"```json\n{grader.model_dump_json(exclude_none=True)}\n```\n"
+            "Replay a pair with swapped components, a pair with one changed component, and two competing pairs."
         )
     if family == "imo-proofbench":
         instructions += (
@@ -352,6 +363,8 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
     if set(allowed) & {"math", "numeric", "mcq"}:
         answer_line = FINAL_LETTER if "mcq" in allowed else FINAL_VALUE
+        if family == "physics-verified" and allowed == ("math",):
+            answer_line = "Give only the final answer as an ordered pair on the last line."
         instructions += (
             f" State the solver's final answer format explicitly. For a plain reply, write '{answer_line}' "
             "in the final user message. If asking for a box or JSON, use the matching answer_format."

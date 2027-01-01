@@ -9,6 +9,7 @@ from random import Random
 
 import pytest
 from export import with_oracle_answer
+from p1_closed_form import packet_answer_reward
 from p1_longbench_blind import task_control
 from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
 from p1_round_seven import blind_admitted
@@ -38,7 +39,7 @@ from taskforge.stages.stdio_samples import samples_in_prompt, samples_match_case
 from taskforge.stages.workspace_contract import workspace_contract_findings
 from verifyit.candidate import grade_candidate
 from verifyit.modes.grade_workspace_state import read_assertions
-from verifyit.spec import ExactSpec, McqSpec, StdioSpec
+from verifyit.spec import ExactSpec, MathSpec, MathType, McqSpec, StdioSpec
 
 
 def task_with(prompt, verifier):
@@ -111,6 +112,18 @@ def test_physics_brief_models_a_complete_named_reply():
 
     assert json.loads(sample[1]) == {"spatial_rate": 2.375, "trend": "The mode shifts upward."}
     assert "grade tool reply, solution/answer.txt and positive control" in rendered
+
+
+def test_physics_exact_pair_grades_both_ordered_quantities(tmp_path):
+    rendered = Prompt(verifier_prompt_template("physics-verified", ("math",))).render()
+    grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
+    spec = verifyit_spec(grader)
+    assert isinstance(spec, MathSpec) and spec.math_type == MathType.TUPLE
+    task = task_with("Give only the final answer as an ordered pair on the last line.", spec)
+
+    assert packet_answer_reward(task, spec, "(0.5, 1.5)", tmp_path) == 1
+    assert packet_answer_reward(task, spec, "(1.5, 0.5)", tmp_path) == 0
+    assert packet_answer_reward(task, spec, r"\boxed{(3/2,1/2)} or \boxed{(1/2,3/2)}", tmp_path) == 0
 
 
 @pytest.mark.parametrize(("family", "option_count"), [("gpqa-diamond", 4), ("supergpqa-2500", 8)])

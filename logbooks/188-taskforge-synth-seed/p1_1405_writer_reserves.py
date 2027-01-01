@@ -17,7 +17,7 @@ from p1_direct_materialization import abandoned_slots
 from p1_document_registry import document_assignments
 from p1_documents import DOCUMENT_INSTRUCTIONS, document_records
 from p1_rno_native_remaining import archived_receipts
-from p1_science import SPECS
+from p1_science import PHYSICS_TUPLE, SPECS
 from p1_screened_status import effective_slots
 from p1_seeds import authoring_record, qualified_seed_rows
 from p1_specialized import render_proposals, seal_proposals
@@ -64,6 +64,11 @@ def main():
     resume = "--resume-held" in options
     scale = "--scale" in options
     modes = ("math", "numeric") if "--numeric-verifiers" in options else None
+    physics_tuple = "--physics-tuple" in options
+    if physics_tuple:
+        if family != "physics-verified" or modes is not None:
+            raise ValueError("The tuple mode applies to the multipart Physics canary")
+        modes = ("math",)
     iteration = next((int(value) for value in options if value.isdigit()), 1)
     canary_iteration = next(
         (int(option.removeprefix("--canary=")) for option in options if option.startswith("--canary=")),
@@ -111,6 +116,8 @@ def main():
             if row.get("same_label_candidates") == row.get("relation_candidates") == 1 and row.get("reference_urls")
         ]
     instruction, candidates = family_records(family, available)
+    if physics_tuple:
+        instruction = PHYSICS_TUPLE
     if family == "facts-grounding-v2":
         longbench = root / "p1/tf188-seeds/manifests/longbench-v2/seeds.json"
         allowed = document_assignments(
