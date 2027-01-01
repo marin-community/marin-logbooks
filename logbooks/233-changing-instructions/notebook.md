@@ -6564,3 +6564,22 @@ The first requests are identical across these two panels, but
 the model generated each delivery independently. A future
 comparison should branch from the same saved state for a direct
 test of the revision and retain a separate end-to-end score.
+
+### 2027-01-01 15:33 UTC — Leave a fully rejected turn for the writer to judge
+
+During collection the original reviews showed that Prior removed
+154 later destination updates in full. The release reviewer
+removed every follow-up. Add one exploratory arm before collecting
+its answers. Reuse exactly the same recorded decisions at their
+full token cost. Only remove sentences from turns where at least
+one sentence was kept and at least one was excluded. Otherwise
+pass the unchanged turn to the writer under the same policy.
+This can reintroduce forbidden requests. Test all six models
+with the same generation limit as reviewing every turn.
+The original three arms continue as registered. The additional
+requests share the serving endpoints and may change batching.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.followups \
+    "$model" "$endpoint" "$prefix" --study mixed --run
+```

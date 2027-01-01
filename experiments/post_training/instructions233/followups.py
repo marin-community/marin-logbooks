@@ -30,6 +30,12 @@ class Strategy(StrEnum):
     BINDING = "binding"
     FIRST = "first"
     EACH = "each"
+    MIXED = "mixed"
+
+
+class Study(StrEnum):
+    ORIGINAL = "original"
+    MIXED = "mixed"
 
 
 def reviews(task: client.Task) -> dict[int, client.RegexTask]:
@@ -46,22 +52,22 @@ def reviews(task: client.Task) -> dict[int, client.RegexTask]:
     return result
 
 
-def revise(text: str, row: dict) -> str:
+def revise(text: str, row: dict, strategy: Strategy) -> str:
     """Keep the original turn on an unfinished review and preserve the source of every retained sentence."""
     if row["finish_reason"] != "stop" or row["flags"]["unclosed_think"]:
         return text
     parts = scope_review.split(text, scope_review.Unit.SENTENCE)
     labels = clause_review.mask(len(parts), row["answer"].strip())
-    if "X" not in labels:
+    if "X" not in labels or (strategy == Strategy.MIXED and "K" not in labels):
         return text
     return "\n".join(p for p, label in zip(parts, labels, strict=True) if label == "K") or "No further changes."
 
 
-def request(task: client.Task, chosen: dict[int, client.RegexTask], rows: dict) -> client.Task:
+def request(task: client.Task, chosen: dict[int, client.RegexTask], rows: dict, strategy: Strategy) -> client.Task:
     """Apply exclusions in user turns without exposing reviewer output as an instruction."""
     messages = list(task.messages)
     for i, review in chosen.items():
-        messages[i] = dict(role="user", content=revise(messages[i]["content"], rows[review.id]))
+        messages[i] = dict(role="user", content=revise(messages[i]["content"], rows[review.id], strategy))
     return exemplars.illustrate(client.Task(task.id, tuple(messages)), exemplars.Position.BINDING)
 
 
@@ -74,7 +80,7 @@ def select(reviews_by_turn: dict[int, client.RegexTask], strategy: Strategy) -> 
     return reviews_by_turn
 
 
-async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> None:
+async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, study: Study = Study.ORIGINAL) -> None:
     """Charge each strategy for its reviews, even when two strategies reuse the same decision."""
     cases = scope_review.panel(model)
     by_task = {case.task.id: reviews(case.task) for case in cases}
@@ -84,7 +90,7 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> None:
     async def collect_rows(tasks: list[client.Task], key: str, budget: client.Budget) -> dict:
         path = prefix.with_name(f"{prefix.name}-{key}.jsonl")
         random.Random(23405).shuffle(tasks)
-        if run:
+        if run and (study == Study.ORIGINAL or key == Strategy.MIXED):
             await collect.collect(tasks, binding, endpoint, path, 32, budget=budget)
         return rank.answers(tasks, path, binding, endpoint, budget=budget)
 
@@ -92,9 +98,10 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> None:
         [t for group in by_task.values() for t in group.values()], "decisions", scope_review.BUDGET
     )
     panels = {}
-    for strategy in Strategy:
+    strategies = (Strategy.BINDING, Strategy.FIRST, Strategy.EACH) if study == Study.ORIGINAL else (Strategy.MIXED,)
+    for strategy in strategies:
         selected = {key: select(group, strategy) for key, group in by_task.items()}
-        tasks = [request(case.task, selected[case.task.id], decisions) for case in cases]
+        tasks = [request(case.task, selected[case.task.id], decisions, strategy) for case in cases]
         slots = max(map(len, selected.values()))
         available = collect.BUDGET.max_completion_tokens - slots * scope_review.BUDGET.max_completion_tokens
         budget = replace(collect.BUDGET, max_completion_tokens=available)
@@ -125,7 +132,9 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> None:
                     counts=counts,
                     generated=scores.generated,
                     context=scores.context,
-                    vs_binding=paired.comparison(panels[Strategy.BINDING], scores),
+                    vs_binding=(
+                        paired.comparison(panels[Strategy.BINDING], scores) if Strategy.BINDING in panels else None
+                    ),
                 )
             )
         )
@@ -136,8 +145,9 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> None:
 @click.argument("endpoint")
 @click.argument("prefix", type=click.Path(path_type=Path))
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, prefix: Path, run: bool) -> None:
-    asyncio.run(evaluate(model, endpoint, prefix, run))
+@click.option("--study", type=click.Choice(list(Study)), default=Study.ORIGINAL)
+def main(model: str, endpoint: str, prefix: Path, run: bool, study: Study) -> None:
+    asyncio.run(evaluate(model, endpoint, prefix, run, study))
 
 
 if __name__ == "__main__":
