@@ -4,6 +4,7 @@
 """Build an eval-only position-gated Snowball hook from the measured probes and SAE slices."""
 
 import argparse
+import hashlib
 import importlib
 import io
 import json
@@ -134,9 +135,18 @@ def assemble(directory: Path, calibration: StoragePath, output: StoragePath) -> 
     )
     buffer = io.BytesIO()
     np.savez(buffer, **payload)
-    output.write_bytes(buffer.getvalue())
+    contents = buffer.getvalue()
+    output.write_bytes(contents)
     print(
-        "SNAPPY_HOOK", json.dumps({"gated_layers": gate_layers, "orthogonal_layers": [22, 23], "bytes": buffer.tell()})
+        "SNAPPY_HOOK",
+        json.dumps(
+            {
+                "gated_layers": gate_layers,
+                "orthogonal_layers": [22, 23],
+                "bytes": len(contents),
+                "sha256": hashlib.sha256(contents).hexdigest(),
+            }
+        ),
     )
 
 

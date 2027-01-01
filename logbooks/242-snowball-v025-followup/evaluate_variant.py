@@ -17,7 +17,7 @@ from rigging.filesystem.storage_path import StoragePath
 
 from experiments.evaluation.policy.commands import cli
 
-VARIANTS = ("static-brake", "snappy", "distilled")
+VARIANTS = ("static-brake", "snappy")
 RL_CHECKPOINTS = ("rl-best", "rl-final")
 EAST_BUCKET = "s3://marin-us-east-08a"
 

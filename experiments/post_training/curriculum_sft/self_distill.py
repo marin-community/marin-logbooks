@@ -213,49 +213,21 @@ def grade_samples(
 
 
 def _sample(endpoint: OpenAIEndpoint, problem: dict[str, Any], config: SelfDistillConfig) -> list[tuple[str, str]]:
-    return sample_completions(
-        endpoint,
-        [{"role": "user", "content": problem["problem"]}],
-        samples=config.samples_per_problem,
-        temperature=config.temperature,
-        max_tokens=config.max_completion_tokens,
-        seed=config.seed,
-    )
-
-
-def sample_completions(
-    endpoint: OpenAIEndpoint,
-    messages: list[dict[str, Any]],
-    *,
-    samples: int,
-    temperature: float,
-    max_tokens: int,
-    seed: int,
-) -> list[tuple[str, str]]:
-    """Request Snowball completions with the thinking delimiters preserved."""
     headers = {"Authorization": f"Bearer {endpoint.api_key}"} if endpoint.api_key else {}
     body = {
         "model": endpoint.model,
-        "messages": messages,
-        "n": samples,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "seed": seed,
+        "messages": [{"role": "user", "content": problem["problem"]}],
+        "n": config.samples_per_problem,
+        "temperature": config.temperature,
+        "max_tokens": config.max_completion_tokens,
+        "seed": config.seed,
         # Snowball's think delimiters are special tokens; keep them so the reasoning can be split out.
         "skip_special_tokens": False,
         "chat_template_kwargs": {"enable_thinking": True},
     }
     response = requests.post(endpoint.url("chat/completions"), json=body, headers=headers, timeout=REQUEST_TIMEOUT)
     response.raise_for_status()
-    completions = []
-    for choice in response.json()["choices"]:
-        message = choice["message"]
-        content = message["content"] or ""
-        reasoning = message.get("reasoning_content") or message.get("reasoning")
-        if reasoning and content and END_THINK not in content:
-            content = f"{START_THINK}{reasoning}{END_THINK}{content}"
-        completions.append((choice["finish_reason"], content))
-    return completions
+    return [(choice["finish_reason"], choice["message"]["content"] or "") for choice in response.json()["choices"]]
 
 
 def _serve_and_sample(config: SelfDistillConfig) -> None:

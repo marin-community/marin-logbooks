@@ -6,16 +6,12 @@ import json
 import pytest
 from marin.evaluation.hardware import AcceleratorChoice, Platform
 from marin.evaluation.model_config import ModelConfig
-from marin.inference.types import OpenAIEndpoint
-from requests import Response
 
 from experiments.post_training.curriculum_sft.self_distill import (
     AnswerCheck,
     SelfDistillConfig,
     answer_matches,
     grade_samples,
-    sample_completions,
-    split_thinking,
 )
 
 
@@ -37,27 +33,6 @@ def _config(answer_check: AnswerCheck, max_sequence_tokens: int = 10_000) -> Sel
         max_sequence_tokens=max_sequence_tokens,
         seed=17,
     )
-
-
-@pytest.mark.parametrize("reasoning_field", ["reasoning", "reasoning_content"])
-def test_sample_completions_preserves_parsed_snowball_reasoning(monkeypatch, reasoning_field):
-    response = Response()
-    response.status_code = 200
-    response._content = json.dumps(
-        {"choices": [{"finish_reason": "stop", "message": {reasoning_field: "Half of one.", "content": "0.5"}}]}
-    ).encode()
-    monkeypatch.setattr("requests.post", lambda *args, **kwargs: response)
-    [(finish, reply)] = sample_completions(
-        OpenAIEndpoint("http://localhost/v1", "snowball"),
-        [{"role": "user", "content": "Compute 1/2."}],
-        samples=1,
-        temperature=0.0,
-        max_tokens=256,
-        seed=17,
-    )
-
-    assert finish == "stop"
-    assert split_thinking(reply) == ("Half of one.", "0.5")
 
 
 def test_grade_samples_keeps_first_closed_correct_sample_that_fits():

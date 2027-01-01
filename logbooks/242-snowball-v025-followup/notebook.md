@@ -13,13 +13,12 @@ status: active
 
 ## Question and decision criteria
 
-How often does v0.25 loop, and how much of Snappy's effect can transfer to a
-weights-only Snowball checkpoint? Measure the unmodified checkpoint, static
-brake-head scaling, the full position-gated hook in vLLM, and short
-self-distillation from that hook. Use the same loop protocol, matching
-decoding settings and paired regression probes. Among the two weights-only
-variants, select the one that recovers the most of the full hook's loop
-reduction while passing the probes. Report the three variants before selection.
+How often does v0.25 loop, and how much does Snappy reduce looping? Compare
+the unmodified checkpoint, static brake-head scaling, and the full
+position-gated hook using matching decoding settings and paired regression
+probes. The full hook is the RL initializer if it preserves loop reduction,
+passes the regression probes, and passes exact-token vLLM–Megatron parity
+at update zero.
 
 ## Baseline
 
@@ -105,12 +104,10 @@ with a seed distinct from the calibration examples. Unmodified v0.25 passed
 99.0% of copy requests and 97.5% of progress requests. Both results use the
 same sampling settings planned for the edited variants.
 
-The short SFT uses locally verified Snappy replies to admitted Atlas
-ordinality and Cascade IF training prompts. Preserve the vLLM parser's
-separate reasoning field and check complete replies against the original
-deterministic verifiers. Train the assistant spans for 20 steps from the
-untouched v0.25 checkpoint, then evaluate the exported weights on the same
-public benchmark and copy panels.
+The shared r14/r15 H3-orth hook already supports training through the
+intervention. The coordinator canceled the distillation teacher and chose
+to reuse that implementation. The parity probe uses four public prompts,
+two replies per prompt, and the same 131,072-token context as production.
 
 ## January 1, 2027 — Qualify the mixed RL sources
 
