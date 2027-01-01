@@ -45,7 +45,15 @@ def outcomes(orders: list[contracts.Order], rows: dict, cue: contracts.Cue) -> t
             editable = variants[group, (contracts.Schema.REVISE, side)]
             if locked.task.messages[1:] != editable.task.messages[1:]:
                 raise ValueError("Permission comparison changed the user history")
+            protected = block[contracts.Schema.LOCK, side]
+            authorized = block[contracts.Schema.REVISE, side]
+            counts["protected_types"] += int(protected.typed)
+            counts["authorized_types"] += int(authorized.typed)
+            counts["protected_solved"] += int(protected.solved)
+            counts["authorized_solved"] += int(authorized.solved)
+            # An answer can miss both schemas, for example by quoting both numbers.
             counts["prohibited_switch"] += int(contracts.grade(editable, rows[locked.task.id]).typed)
+            counts["ignored_switch"] += int(contracts.grade(locked, rows[editable.task.id]).typed)
     return reminder.Panel(joint, context, generated), counts
 
 

@@ -6896,3 +6896,23 @@ Retired 468 unusable checkpoint fragments from the interrupted
 first Contrast run after checking its terminal jobs and failed
 status. They occupied 676,914,856,639 bytes. Verified that the
 failed run's metadata and archived logs remained unchanged.
+
+### 2027-01-01 17:13 UTC — Count valid protected and authorized types separately
+
+Rescored the cached outputs from all five models and three
+views in the 16:22 comparison. Every original result reproduced.
+Of 192 protected replies for Variety 20261021, the raw writer got
+the types right 7 times, switched to the forbidden combination
+152 times and missed both combinations 33 times. Policy got 3
+right, switched 2 times and missed both 187 times. On authorized
+replies, correct types fell from 192 to 132. History reached
+28 protected and 65 authorized correct, with zero complete orders.
+For Linked, History reduced correct protected types from 85 to
+17 and authorized types from 185 to 8. Require both directions
+and the actual values in the original four-way test.
+
+Both timing runs finished exporting. Verified 39 shards and 502
+tensors per model including byte ranges and types. Retired 76
+restart objects totaling 1,610,187,988,140 bytes after both
+coordinators and their children finished. Verified both exports
+remained unchanged. Kept receipts, logs and evaluation records.

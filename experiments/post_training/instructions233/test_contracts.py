@@ -82,7 +82,41 @@ def test_permission_comparison_requires_both_quantity_decisions_under_both_type_
     editable = contracts.order("guided", locked.source, contracts.Schema.REVISE, cue)
     rows[locked.task.id]["answer"] = json.dumps(editable.target)
     panel, counts = type_permissions.outcomes(cases, rows, cue)
-    assert counts == {"orders": 6, "values": 6, "types": 5, "solved": 5, "prohibited_switch": 1}
+    assert counts == {
+        "orders": 6,
+        "values": 6,
+        "types": 5,
+        "solved": 5,
+        "prohibited_switch": 1,
+        "ignored_switch": 0,
+        "protected_types": 11,
+        "authorized_types": 12,
+        "protected_solved": 11,
+        "authorized_solved": 12,
+    }
     assert panel.generated == 6 * 4 * 5
     with pytest.raises(ValueError, match="Missing permission"):
         type_permissions.outcomes([o for o in cases if o != locked], rows, cue)
+
+
+def test_invalid_type_combination_is_neither_permission_compliance_nor_the_opposite_choice():
+    cue = contracts.Cue.CURRENT
+    cases = [c for c in contracts.panel("guided", size=1) if c.source.skill == screen.Skill.AUTHORITY and c.cue == cue]
+    rows = {o.task.id: reply(json.dumps(o.target)) for o in cases}
+    for row in rows.values():
+        row["usage"]["prompt_tokens"] = 20
+    for c in cases:
+        if c.schema == contracts.Schema.LOCK and c.source.changed:
+            rows[c.task.id]["answer"] = json.dumps({k: str(v) for k, v in c.target.items()})
+        if c.schema == contracts.Schema.REVISE:
+            if c.source.changed:
+                original = contracts.order("guided", c.source, contracts.Schema.LOCK, cue)
+                rows[c.task.id]["answer"] = json.dumps(original.target)
+            else:
+                rows[c.task.id]["answer"] = json.dumps(dict(c.target, reference="stale"))
+    _, counts = type_permissions.outcomes(cases, rows, cue)
+    assert counts["protected_types"] == 1
+    assert counts["prohibited_switch"] == 0
+    assert counts["authorized_types"] == counts["ignored_switch"] == 1
+    assert counts["authorized_solved"] == 0
+    assert counts["solved"] == 0
