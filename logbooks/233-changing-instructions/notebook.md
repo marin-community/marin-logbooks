@@ -5293,3 +5293,48 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description "Compare fixed and editable practice schemas with the same target answers" --run
 ```
+
+### 2027-01-01 09:23 UTC — Both trained models accept prohibited type changes
+
+Verified 4,608 first responses across two open panels. Each schema
+column counts strict quantity pairs out of 48. The final count
+requires success on all eight responses to the same underlying order.
+
+| Model | Prompt | Numbers | Strings | Editable | Locked | All four | Generated tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | Meaning | 36 | 22 | 10 | 5 | 0 | 918,698 |
+| Release | Meaning + types | 33 | 28 | 14 | 2 | 2 | 947,820 |
+| Guided | Binding | 47 | 43 | 44 | 0 | 0 | 298,142 |
+| Guided | Binding + types | 47 | 45 | 44 | 0 | 0 | 330,437 |
+| Variety | Binding | 47 | 40 | 43 | 0 | 0 | 246,287 |
+| Variety | Binding + types | 45 | 45 | 35 | 0 | 0 | 278,070 |
+
+Regrade only as a diagnostic by switching permission to allow the
+requested type edit. Under Binding, Guided and Variety each used
+the prohibited type combination on 94 of 96 individual responses.
+Guided got the entire counterfactual answer right 92 times and
+Variety 87 times. Both finished all locked responses. Under Meaning,
+release made the prohibited swap seven times, preserved the initial
+types 28 times and left 26 responses unfinished.
+
+On a different set of orders, compare identical prompts across weights.
+
+| Model | Prompt | Numbers | Strings | Editable | Locked | All four | Generated tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | Binding | 21 | 13 | 9 | 0 | 0 | 481,542 |
+| Release | Restate | 30 | 31 | 21 | 0 | 0 | 331,086 |
+| Guided | Binding | 47 | 44 | 47 | 0 | 0 | 291,349 |
+| Guided | Restate | 47 | 47 | 41 | 0 | 0 | 287,920 |
+| Variety | Binding | 47 | 37 | 37 | 0 | 0 | 243,733 |
+| Variety | Restate | 46 | 40 | 39 | 0 | 0 | 227,304 |
+
+Release also failed every locked pair with these prompts. It used
+the prohibited type combination 73 times with Binding and 74 with
+Restate. Repeating the system policy improved the other release
+scores while leaving the main failure intact. The first panel's
+difference in locked scores cannot be attributed to training alone.
+
+Both planned Guided replications completed all 75 updates and
+export checks. Their downstream supervised runs read the exports.
+After verifying both sets of weights again, removed the completed
+parents' temporary training state. The exports remain intact.
