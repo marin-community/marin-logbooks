@@ -488,6 +488,7 @@ class PreflightGate(Section):
 class Prompts(Section):
     count: PositiveInt = field(128)
     samples_per_prompt: PositiveInt = field(4)
+    grade_responses: bool = field(True)
 
 
 class FilteredReplay(Section):

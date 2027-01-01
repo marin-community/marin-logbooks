@@ -10,7 +10,6 @@ from dataclasses import replace
 
 import click
 from iris.cluster.client.job_info import get_job_info
-from iris.rpc import job_pb2
 from marin.execution.build_context import resolve_version
 from marin.execution.lazy import ArtifactStep
 from marin.rl.cli import rl_build_options
@@ -185,6 +184,7 @@ def parity_preset(preset: Preset, output_root: str) -> Preset:
         )
     ).to_skyrl()
     probe["trainer"]["mismatch_probe"]["archive_uri"] = f"{output_root}/parity-archive"
+    probe["trainer"]["mismatch_probe"]["prompts"]["grade_responses"] = False
     for key in ("ckpt_interval", "hf_save_interval"):
         probe["trainer"].pop(key, None)
     assert preset.recipe.config.context_budget is not None
@@ -196,7 +196,6 @@ def parity_preset(preset: Preset, output_root: str) -> Preset:
                 max_new_tokens_per_turn=512,
                 max_turns=1,
             ),
-            environment=sections.Environment(task_sessions={"factory_order": ["daytona", "iris", "shellsim", "local"]}),
             trainer=sections.Trainer(
                 eval_before_train=False,
                 rollout_buffer=sections.RolloutBuffer(
@@ -308,8 +307,7 @@ def main(
     spec = replace(spec, version=resolve_version(name, None))
     if parity:
         spec = replace(spec, train_data=spec.validation_data)
-    profile = job_pb2.CONTAINER_PROFILE_USERNS if parity else None
-    return rl_compose.run_step(preset, spec, container_profile=profile)
+    return rl_compose.run_step(preset, spec, container_profile=None)
 
 
 if __name__ == "__main__":

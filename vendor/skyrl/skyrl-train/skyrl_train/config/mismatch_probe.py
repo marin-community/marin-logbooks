@@ -63,6 +63,10 @@ def validate_mismatch_probe_config(
     updates = probe.get("updates")
     if isinstance(updates, bool) or not isinstance(updates, int) or updates < 0:
         raise ValueError("trainer.mismatch_probe.updates must be a non-negative integer")
+    if not isinstance(prompts.get("grade_responses", True), bool):
+        raise ValueError("trainer.mismatch_probe.prompts.grade_responses must be a boolean")
+    if not prompts.get("grade_responses", True) and updates != 0:
+        raise ValueError("Generation-only mismatch probes require zero training updates")
     modes = probe.get("extra_trainer_modes") or []
     if (
         not isinstance(modes, Sequence)
