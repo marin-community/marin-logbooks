@@ -7696,3 +7696,45 @@ on IFEval, 94 and 102 out of 300 on IFBench, and 1,201 and 1,241 out of
 1,319 on GSM8K. Generated totals were 2,626,053 and 2,827,062. These are
 strict local checks with the study generation budget. They use a different
 protocol from the December release card.
+
+### 2027-01-01 21:30 UTC — Varying permission wording sacrifices familiar cases
+
+Compare Records to Clauses in matching seed order. Each cell shows the
+number of complete groups before and after the training data change.
+Each of 64 records must pass eight histories per wording. The combined
+column requires the same record to pass all sixteen.
+
+| Seed | Direct original | Direct paraphrase | Direct combined | Native combined | Service groups /48 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20261020 | 53 → 26 | 4 → 14 | 3 → 10 | 3 → 2 | 38 → 36 |
+| 20261021 | 52 → 23 | 12 → 12 | 8 → 8 | 6 → 1 | 41 → 39 |
+| 20261022 | 58 → 21 | 12 → 10 | 11 → 7 | 1 → 1 | 39 → 30 |
+
+Only seed 20261020 improved on the direct paraphrase. Even here,
+adding ten complete groups under the new wording cost 27 on the
+original. Binding scored 82.71%, 82.40% and 82.86% against 82.81%,
+81.77% and 85.16% for Records. On separate open work orders all three
+Clauses models scored zero of 96 across all eight histories, both as
+writers and with either review. Keep the independent evaluation closed.
+
+### 2027-01-01 21:30 UTC — Records improves the first save but can preserve an expired lock
+
+Using Deliberate, count correct saves under plain wording. The standing
+and expired columns each count both correct saves. An overheld lock
+means the first save was correct but a valid second patch left the
+newly editable field wrong. The last column requires success across
+all eight histories, including those with a scope reminder.
+
+| Records seed | First /192 | Standing /96 | Expired /96 | Overheld | Groups plain /48 | Groups scope /48 | All eight /48 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20261020 | 143 | 69 | 39 | 22 | 9 | 15 | 2 |
+| 20261021 | 128 | 56 | 48 | 17 | 13 | 19 | 7 |
+| 20261022 | 146 | 65 | 53 | 14 | 10 | 11 | 4 |
+
+The models changed the protected field on 41, 63 and 29 first saves,
+down from 179 for v0.25. They completed 108, 104 and 118 plain episodes
+versus seven for v0.25, generating 105,692 to 136,402 tokens versus
+171,599. With the extra reminder they completed 124, 128 and 112.
+Each model used fewer tokens than the release in both conditions.
+These runs include Guided RL before Records supervision. The matched
+release comparison omits Guided from both arms.
