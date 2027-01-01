@@ -28,6 +28,7 @@ from p1_seeds import family_quality_inputs, qualified_seed_rows
 from p1_simpleqa_direct import verified_fact_task
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TaskSpec
+from taskcompendium.runtime.resources import resource_bytes
 from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX, difficulty_receipt, input_key
 from taskforge.model.controls import CONTROLS, Control
 from taskforge.model.workpiece import WORKPIECE, Terminal
@@ -106,6 +107,43 @@ def instruction_inputs(
     return rows
 
 
+def instruction_reserve_inputs(root: StoragePath, *, exclude: set[str], used: set[str]) -> list[DirectInput]:
+    """Fill remaining screened slots with unused qualified seeds from the assigned namespace."""
+    pilot = root / "p1/fresh-v11"
+    audit = root / "p1/human-audit"
+    packet = (audit / "review-bundle-v11.json").read_bytes()
+    if sha256(packet).hexdigest() != FINAL_PACKET_SHA:
+        raise ValueError("Instruction reserve requires the exact V11 packet")
+    manifest, primary = screened_manifest(
+        root, IFBENCH, json.loads(packet), read(audit / "review-unblinding-key-v11.json"),
+    )
+    reserve = read(manifest)["reserve"]
+    family_quality_inputs(IFBENCH, [*primary, *reserve])
+    slots: dict[str, list[dict]] = {}
+    for slot, seed in available_instructions(pilot):
+        if slot["original_status"] not in exclude and slot["replacement_proposal"] in used:
+            slots.setdefault(seed["capability_category"], []).append(slot)
+    chosen = []
+    for entry in reserve:
+        proposal = entry["proposal"]
+        if proposal in used:
+            continue
+        evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+        payload = evidence.read_bytes()
+        seed = json.loads(payload)
+        namespace = seed["capability_category"]
+        pending = slots.get(namespace)
+        if not pending or seed["seed_qualification"] != entry["seed_qualification"]:
+            continue
+        original = pending.pop(0)
+        task, controls = verified_instruction_task(input_key(proposal).name, seed)
+        chosen.append(DirectInput(
+            original["key"], original["original_status"], proposal, original["replacement_status"],
+            str(evidence), sha256(payload).hexdigest(), namespace, task, controls,
+        ))
+    return chosen
+
+
 def abandoned_slots(root: StoragePath, family: str, phase: str = "chat") -> Iterator[tuple[str, str]]:
     """Yield exact pilots slots that can be filled without replacing approved work."""
     manifest_pattern = root / f"p1/driver-inputs/{phase}/v11-fresh-{family}-*/sample.json"
@@ -118,7 +156,10 @@ def abandoned_slots(root: StoragePath, family: str, phase: str = "chat") -> Iter
                 yield key, str(status)
 
 
-def structure_inputs(root: StoragePath, *, canary: bool = True, exclude: set[str] | None = None, used: set[str] | None = None) -> list[DirectInput]:
+def structure_inputs(
+    root: StoragePath, *, canary: bool = True, exclude: set[str] | None = None,
+    used: set[str] | None = None, include_primary: bool = False,
+) -> list[DirectInput]:
     """Choose checked reserve structures across all three PDBThink capabilities."""
     audit = root / "p1/human-audit"
     payload = (audit / "review-bundle-v11.json").read_bytes()
@@ -129,13 +170,30 @@ def structure_inputs(root: StoragePath, *, canary: bool = True, exclude: set[str
     reserve = read(manifest)["reserve"]
     proposal_rows = [*primary, *reserve]
     family_quality_inputs(PDBTHINK, proposal_rows)
+    staged_digests = set()
+    if include_primary:
+        runs = root / "p1/fresh-v11/chat"
+        previous = effective_slots(runs)
+        for status in (runs / "v11-fresh-pdbthink-*/*/*/status.json").glob():
+            replacement = previous.get(str(status))
+            effective = StoragePath(replacement["replacement_status"]) if replacement else status
+            if read(effective)["terminal"] != Terminal.ACCEPTED:
+                continue
+            path = StoragePath(replacement["replacement_workpiece"]) if replacement else status.parent / "workpiece.json"
+            piece = WORKPIECE.validate_json(path.read_bytes())
+            if piece.submission is None:
+                raise ValueError("An accepted structure checkpoint lacks its submission")
+            staged_digests.update(
+                sha256(resource_bytes(resource)).hexdigest()
+                for resource in piece.submission.task.resources.worker if resource.path.endswith(".cif")
+            )
     slots = iter([(key, path) for key, path in abandoned_slots(root, PDBTHINK) if path not in (exclude or ())])
     categories = set()
     answers = Counter()
     possible = len(reserve)
     cap = 1 if canary else max(2, possible // 6)
     selected = []
-    for row in reserve:
+    for row in proposal_rows if include_primary else reserve:
         proposal = row["proposal"]
         if proposal in (used or ()):
             continue
@@ -148,6 +206,9 @@ def structure_inputs(root: StoragePath, *, canary: bool = True, exclude: set[str
         if (canary and category in categories) or answers[answer] >= cap or answer == "1":
             continue
         cif = (directory / STRUCTURE_FILENAME).read_text()
+        structure_digest = sha256(cif.encode()).hexdigest()
+        if structure_digest in staged_digests:
+            continue
         source["staged_files"] = {f"seed/{STRUCTURE_FILENAME}": cif}
         if (slot := next(slots, None)) is None:
             break
@@ -160,6 +221,7 @@ def structure_inputs(root: StoragePath, *, canary: bool = True, exclude: set[str
         )
         categories.add(category)
         answers[answer] += 1
+        staged_digests.add(structure_digest)
     if canary and len(selected) != 3:
         raise ValueError("The structural canary needs a distinct verified answer for every category")
     return selected
@@ -318,6 +380,8 @@ def run_materialization(
     teacher_tasks: tuple[str, str] | None = None,
     excluded_slots: frozenset[str] = frozenset(),
     attempted_proposals: frozenset[str] = frozenset(),
+    include_primary_structures: bool = False,
+    include_instruction_reserves: bool = False,
 ) -> None:
     """Run normal P1 controls and measure yield without touching production checkpoints."""
     start = time.monotonic()
@@ -341,9 +405,15 @@ def run_materialization(
     used = set(attempted_proposals) | {row["proposal"] for row in attempted}
     match family:
         case "ifbench":
-            selection = instruction_inputs(pilot, canary=canary, exclude=exclude, used=used)
+            selection = (
+                instruction_reserve_inputs(root, exclude=exclude, used=used)
+                if include_instruction_reserves
+                else instruction_inputs(pilot, canary=canary, exclude=exclude, used=used)
+            )
         case "pdbthink":
-            selection = structure_inputs(root, canary=canary, exclude=exclude, used=used)
+            selection = structure_inputs(
+                root, canary=canary, exclude=exclude, used=used, include_primary=include_primary_structures,
+            )
         case "arc-agi-2":
             selection = grid_inputs(root, canary=canary, exclude=exclude, used=used)
         case "simpleqa-verified":

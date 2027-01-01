@@ -15,6 +15,7 @@ from iris.client.client import iris_ctx
 from p0_driver import RNO_MODELS, RNO_ROUTES, drive
 from p1_decon import read, write
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from p1_rno_resize import resume_plan
 from p1_screened_status import effective_slots
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.driver import WORKPIECE, difficulty_receipt, input_key
@@ -70,6 +71,10 @@ def main():
     root = StoragePath(sys.argv[1])
     runtime = sys.argv[2]
     roots = tuple(path + "/0" for path in sys.argv[3:5])
+    resize = len(sys.argv) == 7
+    permits = int(sys.argv[5]) if resize else PERMITS
+    if not 1 <= permits <= 24:
+        raise ValueError("RNO retry permits must be between 1 and 24")
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("Agentic recovery requires the exact approved V11 packet")
@@ -81,17 +86,22 @@ def main():
         ):
             raise ValueError("A checked RNO teacher registration is unavailable")
     output = pilot / "reauthor" / "agentic-rno-v1"
-    groups, entries = plan(root, pilot / "agentic")
+    if resize:
+        groups, previous = resume_plan(output, runtime, sys.argv[6], permits)
+        entries = previous["items"]
+    else:
+        groups, entries = plan(root, pilot / "agentic")
     metadata = {
         "runtime": runtime,
         "packet_sha256": FINAL_PACKET_SHA,
-        "workpiece_permits": PERMITS,
+        "workpiece_permits": permits,
         "sandbox_provider": "daytona_rl_declarative",
         "teacher_routes": RNO_ROUTES,
         "difficulty_use": "measurement",
         "items": entries,
     }
-    write(output / "plan.json", metadata)
+    if not resize:
+        write(output / "plan.json", metadata)
     print("P1_AGENTIC_REAUTHOR_QUEUED", len(entries), dict(Counter(row["family"] for row in entries)), flush=True)
     with TemporaryDirectory(prefix="taskforge-188-agentic-reauthor-") as directory:
         asyncio.run(
@@ -109,7 +119,9 @@ def main():
                 wave=WAVE,
                 quality_checks=True,
                 packet_judge=True,
-                shared_phase_slots=PERMITS,
+                chat_concurrency=4 if resize else None,
+                shared_phase_slots=permits,
+                preserve_driver_index=resize,
                 shared_teacher_routes=RNO_ROUTES,
                 shared_teacher_tasks=roots,
                 daytona_api_key_env="DAYTONA_RL_API_KEY",

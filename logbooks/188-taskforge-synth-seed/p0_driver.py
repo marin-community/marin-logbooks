@@ -249,6 +249,7 @@ async def drive(
                     raise ValueError("The private broker route differs from the smoke-checked serving task")
     if daytona_api_key_env and not shared_rno:
         raise ValueError("The Daytona RL deployment is scoped to the shared RNO work roots")
+    image_width = chat_concurrency if shared_rno and phase == "agentic" and chat_concurrency else 2
     sandbox_policy = {"sandbox.daytona_api_key_env": daytona_api_key_env} if daytona_api_key_env else {}
     if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
         raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
@@ -412,7 +413,7 @@ async def drive(
             if previous:
                 (destination / "cohort-pre-resume-metrics.json").write_text(json.dumps(previous, sort_keys=True))
             if image:
-                pool, concurrency = "12", "2"
+                pool, concurrency = str(6 * image_width), str(image_width)
             else:
                 width = chat_concurrency or (12 if stage == "p1" else 8)
                 pool, concurrency = str(6 * width), str(width)
@@ -534,7 +535,7 @@ async def drive(
         if shared_phase_slots is None:
             results = await run_cohorts()
         else:
-            cohort_slots = 2 if phase == "agentic" else (chat_concurrency or 12)
+            cohort_slots = image_width if phase == "agentic" else (chat_concurrency or 12)
             max_slots = min(P1_COHORT_LIMIT, len(selected)) * cohort_slots
             if not 0 < shared_phase_slots <= max_slots:
                 raise ValueError(f"Shared {phase} workpiece slots must be within the existing {max_slots}-slot cap")

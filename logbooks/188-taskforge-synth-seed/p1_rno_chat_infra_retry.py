@@ -18,6 +18,7 @@ from p1_decon import read, write
 from p1_driver import CHAT
 from p1_driver import groups as pilot_groups
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from p1_rno_resize import resume_plan
 from p1_rno_agentic_reauthor import record_reauthored_outcomes
 from p1_screened_status import effective_slots, slot_status_paths
 from rigging.filesystem.storage_path import StoragePath
@@ -150,6 +151,10 @@ async def plan_retries(root, pilot):
 def main():
     root, runtime = StoragePath(sys.argv[1]), sys.argv[2]
     roots = tuple(path + "/0" for path in sys.argv[3:5])
+    resize = len(sys.argv) == 7
+    permits = int(sys.argv[5]) if resize else PERMITS
+    if not 1 <= permits <= 24:
+        raise ValueError("RNO retry permits must be between 1 and 24")
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("Chat recovery requires the exact approved packet")
@@ -160,18 +165,23 @@ def main():
             for item in client.list_endpoint_instances(route)
         ):
             raise ValueError("A checked RNO teacher registration is unavailable")
-    cohorts, entries = asyncio.run(plan_retries(root, pilot))
     output = pilot / "reauthor" / "chat-infra-rno-v1"
+    if resize:
+        cohorts, previous = resume_plan(output, runtime, sys.argv[6], permits)
+        entries = previous["items"]
+    else:
+        cohorts, entries = asyncio.run(plan_retries(root, pilot))
     metadata = {
         "runtime": runtime,
         "packet_sha256": FINAL_PACKET_SHA,
-        "workpiece_permits": PERMITS,
+        "workpiece_permits": permits,
         "sandbox_provider": "daytona_rl_declarative",
         "teacher_routes": RNO_ROUTES,
         "difficulty_use": "measurement",
         "items": entries,
     }
-    write(output / "plan.json", metadata)
+    if not resize:
+        write(output / "plan.json", metadata)
     if not entries:
         return
     print("P1_CHAT_INFRA_QUEUED", len(entries), flush=True)
@@ -191,7 +201,8 @@ def main():
                 wave=WAVE,
                 quality_checks=True,
                 packet_judge=True,
-                shared_phase_slots=PERMITS,
+                shared_phase_slots=permits,
+                preserve_driver_index=resize,
                 shared_teacher_routes=RNO_ROUTES,
                 shared_teacher_tasks=roots,
                 daytona_api_key_env="DAYTONA_RL_API_KEY",
