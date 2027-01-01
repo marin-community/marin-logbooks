@@ -1,0 +1,7 @@
+{
+  "head_o_proj_scale": [
+    {"layer": 19, "head": 3, "scale": 2.0},
+    {"layer": 22, "head": 7, "scale": 2.0},
+    {"layer": 23, "head": 17, "scale": 1.5}
+  ]
+}
