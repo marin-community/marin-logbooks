@@ -779,3 +779,36 @@ The [evaluation entry point](api_transfer.py) checks a fixed archive hash and th
 The [transfer browser](../../experiments/post_training/office/transfer_browser.py) uses the rollout engine to replay a person's calls against fresh state. Run `uv run python -m experiments.post_training.office.transfer_browser DIRECTORY DIGEST` with the private release and its pinned hash. The verifier can supply matched pass counts to the local UI after CPU replay. Neither hidden state nor verifier code is served to the browser.
 
 The initial GLM job generated descriptions for the 36 operations, then failed when one proposed workspace exhausted the draft limit. It wrote no complete service group. No evaluation launched on partial data. Separately, CPU fixture checks exercised all 240 operation pairs with ten policies each. Browser checks covered public reads, grading, undo and narrow displays. The new generator uses a constrained object schema and per-case saves to avoid losing a group when one item is malformed.
+
+### Snowball transfer results on six held-out services
+
+2027-01-01 UTC. The frozen step-32 policy succeeded on 762 of 960 attempts (79.4%), up from 693 (72.2%) for release v0.25. The difference was **+7.19 percentage points**, with a paired 95% interval of +1.56 to +11.88 points from 20,000 bootstrap resamples of whole services. Dropping any one service gave gains of 6.0 to 9.6 points. We measured only six services, so extrapolation to other services remains uncertain.
+
+The main benefit was reliability. With four tries, Snowball solved 232 of 240 cases after training and 229 before, a +1.25 point change (paired interval +0.42 to +2.08). Four cases gained coverage and one lost it. Counting successes out of four, 88 cases improved, 49 regressed and 103 tied.
+
+| Service | Release wins / 160 | Step 32 wins / 160 | Change (points) | Tasks solved in four tries / 40, release → step 32 |
+|---|---:|---:|---:|---:|
+| GitHub Issues | 101 | 122 | +13.13 | 36 → 37 |
+| WooCommerce | 133 | 146 | +8.13 | 39 → 40 |
+| Dropbox | 133 | 150 | +10.63 | 40 → 40 |
+| Slack | 118 | 123 | +3.13 | 40 → 40 |
+| Todoist | 85 | 106 | +13.13 | 34 → 35 |
+| Spotify | 123 | 115 | −5.00 | 40 → 40 |
+
+**Diagnostics.** Across all services the number of attempts with zero recorded tool calls fell from 88 to 58. Among attempts that called tools the success rate rose from 79.5% to 84.5%. Spotify went the other way on tool use. Attempts with zero calls rose from 25 to 35, including 16 and 29 ordinary stops respectively. When the policy made a tool call, 123/135 (91.1%) and 115/125 (92.0%) succeeded. This is descriptive. The two policies can start on different cases, and these traces cannot distinguish reasons for a missing call. A useful next check would separate tool formatting failures from decisions to answer directly.
+
+**Cost.** The policies averaged 2,072 and 2,046.5 completion tokens per attempt, respectively. Total calls fell from 6,110 to 5,222 and turn-limit stops from 35 to 11. Counting only successes using at most 8,192 completion tokens across the entire episode gave 690 and 760 wins on the same denominator. The two evaluations used four interactive H100s each, about 2.09 H100-hours combined. Generation and language review used about 0.54 more including the unsuccessful first job. These estimates use worker durations and exclude earlier desk training.
+
+**Checks.** GLM generated the workspaces, messages and tool descriptions. A language review pass covered 29 flagged cases including a mixed-language title. Before evaluation we selected whole GLM responses after checking the requests against the intended changes. On two cases we chose an explicit draft despite disagreement from the GLM multiple-choice check. Both remain in all primary results. Excluding those two gives 690 versus 757 wins on 952 attempts (+7.04 points). No cases were dropped or revised after seeing policy scores.
+
+All 240 cases passed 2,400 CPU rollout checks and 720 SkyRL registry checks. The local UI passed checks on all six services. Two valid solution paths, reset, no-op, partial, wrong-target, collateral and undo checks ran before GPU evaluation. The [paired evaluator](api_transfer.py) replayed all 1,920 attempts and reproduced every stored result. A separate reconstruction compared the final records and fields touched against the business targets. Every win matched both. Two release and three step-32 attempts reached the right final records after touching extra fields, so the strict grader failed them. Counting those as wins would give 695 versus 765. These checks do not rule out every simulator or grading error.
+
+**Scope.** These are small simulations with four primary records, recurring language and constrained operations. Some synthetic identifiers use simplified formats. They test combinations of operations across APIs absent from this RL run. They do not measure live account reliability or establish that Snowball had never seen these APIs. The earlier in-domain score used a different task population and difficulty.
+
+The [frozen protocol](https://github.com/marin-community/marin-logbooks/blob/1c02b0d38a664f77c0b4a0a311c103579bfbdb51/logbooks/206-festival/notebook.md#transfer-to-entirely-held-out-apis) and [evaluation source](https://github.com/marin-community/marin-logbooks/tree/fb112fbcd3c2f70d00db2024d16d0851efa38d08/logbooks/206-festival) predate evaluation. Both Iris jobs succeeded without preemption and verified the checkpoint fingerprints. The private archives were read back and checked.
+
+| Artifact | SHA-256 |
+|---|---|
+| Evaluation panel | `241684f8d95172bd3294db3f61852b58674054ec97ff56cfde16e3fb5464c393` |
+| Validation bundle | `acca23145d98dbcbc508e32dd81475bf0c84e15d4da2edf2fd3c1cf44dce840d` |
+| Analysis bundle | `b6895c19f1ae6608790c83f4380c5bf22dd980ae613c74c5effc4838df5909e2` |
