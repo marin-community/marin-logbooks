@@ -47,6 +47,7 @@ def validate_prebuilt_inputs(
     hosted_teachers: bool = False,
     shared_teacher_routes: tuple[str, str] | None = None,
     shared_phase_slots: int | None = None,
+    phase: str = "chat",
 ) -> tuple[list[tuple[dict, TaskSpec]], Counter[str]]:
     """Run normal P1 validation and retain the original proposal for each built task."""
     by_input = {entry["input"]: entry for entry in inputs}
@@ -55,14 +56,15 @@ def validate_prebuilt_inputs(
     cohorts = defaultdict(list)
     for row in inputs:
         cohorts[family, row["author_role"], row["solver_image"]].append(row["input"])
-    together = shared_phase_slots is not None
-    if together and (hosted_teachers or shared_teacher_routes is not None):
-        raise ValueError("An isolated prebuilt run uses only the pinned Together route")
-    if not together:
+    isolated = shared_phase_slots is not None
+    together = isolated and shared_teacher_routes is None
+    if isolated and hosted_teachers:
+        raise ValueError("An isolated prebuilt run uses only pinned teachers")
+    if not isolated:
         os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
     with TemporaryDirectory(prefix=f"taskforge-188-{family}-") as directory:
         work = Path(directory)
-        if any(image for _, _, image in cohorts):
+        if not isolated and any(image for _, _, image in cohorts):
             setup_pi(work)
         asyncio.run(
             drive(
@@ -70,11 +72,11 @@ def validate_prebuilt_inputs(
                 output,
                 cohorts,
                 work,
-                "chat",
+                phase,
                 False,
                 resume_held,
                 None,
-                together,
+                isolated,
                 stage="p1",
                 wave=wave,
                 chat_concurrency=chat_concurrency,
@@ -84,7 +86,7 @@ def validate_prebuilt_inputs(
                 max_modify_rounds=0,
                 hosted_teachers=hosted_teachers,
                 shared_teacher_routes=shared_teacher_routes,
-                packet_judge=together,
+                packet_judge=isolated,
                 together_teachers=together,
                 shared_phase_slots=shared_phase_slots,
             )

@@ -8,7 +8,7 @@ import re
 from collections import Counter, defaultdict
 
 from iris.client.client import iris_ctx
-from p1_screened_status import screened_cohort_runs, screened_slots
+from p1_screened_status import effective_slots, screened_cohort_runs, screened_slots
 from rigging.filesystem.storage_path import StoragePath
 from rigging.timing import Timestamp
 from rolloutengine.models import GradedRollout
@@ -76,7 +76,8 @@ async def main():
     root = StoragePath(args.root)
     runs = StoragePath(args.runs)
     restart_runs = StoragePath(args.restart_runs) if args.restart_runs else None
-    replacements = screened_slots(runs) if args.stage == "p1" else {}
+    screened_sources = screened_slots(runs) if args.stage == "p1" else {}
+    replacements = effective_slots(runs) if args.stage == "p1" else {}
     cohorts = [
         sample
         for sample in (root / args.stage / "driver-inputs" / args.phase / "*/sample.json").glob()
@@ -102,7 +103,7 @@ async def main():
             if restarted.exists():
                 attempts.append(restarted)
         keys = [input_key(row["proposal"]) for row in json.loads(sample.read_text())["sample"]]
-        screened = screened_cohort_runs(runs / cohort_name, keys, replacements)
+        screened = screened_cohort_runs(runs / cohort_name, keys, screened_sources)
         active = (attempts[-1],) if screened is None else screened
         pool_roots.update(run.parent for run in (*attempts, *(screened or ())))
         completed += bool(active) and all((run / "cohort-metrics.json").exists() for run in active)

@@ -11,7 +11,7 @@ from collections import Counter
 from iris.client.client import iris_ctx
 from iris.cluster.types import JobName
 from iris.resources.state import is_job_finished
-from p1_screened_status import screened_slots, slot_status_paths
+from p1_screened_status import effective_slots, slot_status_paths
 from rigging.filesystem.buckets import filesystem_for
 from rigging.filesystem.storage_path import StoragePath
 from s3fs.utils import FileExpired
@@ -26,7 +26,7 @@ def snapshot(root, phase, previous, *, runs=None, target=None):
         runs = root / "p1" / RUNS[phase]
     fs, _ = filesystem_for(str(runs))
     fs.invalidate_cache()
-    replacements = screened_slots(runs)
+    replacements = effective_slots(runs)
     for key in replacements:
         previous.pop(key, None)
     for key, path in slot_status_paths(runs, replacements):

@@ -27,6 +27,27 @@ def screened_slots(runs: StoragePath) -> dict[str, dict]:
     return affected
 
 
+def effective_slots(runs: StoragePath) -> dict[str, dict]:
+    """Resolve source repairs and checked direct acceptances onto the original roster."""
+    replacements = screened_slots(runs)
+    if runs.name not in {"agentic", "chat"}:
+        return replacements
+    pattern = runs.parent / f"protocol/direct-materialization/accepted-{runs.name}-*.json"
+    for manifest in sorted(pattern.glob(), key=str):
+        for row in json.loads(manifest.read_text())["slots"]:
+            original = row["original_status"]
+            previous = replacements.get(original, {})
+            expected_previous = previous.get("replacement_status", original)
+            if (
+                not original.startswith(str(runs) + "/")
+                or row["previous_effective_status"] != expected_previous
+                or not row.get("final_digest")
+            ):
+                raise ValueError("Direct materialization must replace one unaccepted pilot checkpoint")
+            replacements[original] = row
+    return replacements
+
+
 def slot_status_paths(
     runs: StoragePath, replacements: dict[str, dict]
 ) -> Iterator[tuple[str, StoragePath]]:

@@ -228,8 +228,14 @@ async def drive(
     together_teachers: bool = False,
     shared_phase_slots: int | None = None,
 ):
-    if shared_phase_slots is not None and (stage != "p1" or not together_teachers or prepare):
-        raise ValueError("Shared phase permits require a runnable Together P1 wave")
+    shared_rno = shared_phase_slots is not None and shared_teacher_routes is not None
+    if shared_phase_slots is not None and (stage != "p1" or prepare or not (together_teachers or shared_rno)):
+        raise ValueError("Shared phase permits require a runnable P1 wave with pinned teacher routing")
+    if shared_rno and (
+        together_teachers
+        or shared_teacher_routes != ("/serve/teacher-deepseek-rno2a-188-scale", "/serve/teacher-mistral-rno2a-188-scale")
+    ):
+        raise ValueError("Shared RNO permits require the two separately smoke-checked non-GLM teacher aliases")
     if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
         raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
     if stage == "p0" and phase == "agentic" and not prepare and not resume_held:
@@ -237,7 +243,7 @@ async def drive(
     gate = asyncio.Semaphore(P1_COHORT_LIMIT if stage == "p1" else 3)
     readiness = (
         ProviderReadiness(dict(load_policy(Path("lib/taskforge/src/taskforge/policy/defaults")).entries))
-        if packet_judge and not prepare and not together_teachers
+        if packet_judge and not prepare and not together_teachers and not shared_rno
         else None
     )
     selected = [
@@ -269,11 +275,13 @@ async def drive(
                 # after the completion probe, and the driver still enforces its concurrency limit.
                 for teacher_role in ("author", "solver", "adversary"):
                     policy[f"{teacher_role}.metrics_url"] = ""
+                    if shared_rno:
+                        policy[f"{teacher_role}.model_slots"] = 0
         policy.update(
             {
                 "proposals.environments": ["container"] if image else ["reasoning"],
                 "proposals.verifications": ["code", "decision_model", "answer_in_box"],
-                "sandbox.agent_harness": "tools" if together_teachers else "worker-pi",
+                "sandbox.agent_harness": "tools" if together_teachers or shared_rno else "worker-pi",
                 "sandbox.task_images": [image or GRADER_BASE_IMAGE],
                 "adversary.roster": [] if family in adversary_bypass_families else ["false_accept", "false_reject"],
             }
@@ -400,13 +408,17 @@ async def drive(
             stats = {}
             recoveries = 0
             if shared is not None:
-                source = endpoint_source(
-                    PACKET_JUDGE_URL,
-                    None,
-                    require_secret("TOGETHER_API_KEY"),
-                    PACKET_JUDGE_MODEL,
-                    load_policy(Path("lib/taskforge/src/taskforge/policy/defaults")).setting("provider.pool", str),
-                )
+                pool_policy = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
+                pool_effort = pool_policy.setting("provider.pool", str)
+                if shared_rno:
+                    model = policy["author.model"]
+                    if "glm" in model.casefold():
+                        raise ValueError("GLM roles must use Together")
+                    source = endpoint_source(None, policy["author.relay_job"], "unused", model, pool_effort)
+                else:
+                    source = endpoint_source(
+                        PACKET_JUDGE_URL, None, require_secret("TOGETHER_API_KEY"), PACKET_JUDGE_MODEL, pool_effort
+                    )
                 arguments = argparse.Namespace(
                     inputs=str(sample),
                     output=str(destination),

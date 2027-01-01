@@ -13,7 +13,7 @@ from io import StringIO
 from pathlib import Path
 
 from p1_monitor import snapshot
-from p1_screened_status import screened_slots
+from p1_screened_status import effective_slots
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.driver import input_key
 from taskforge.model.workpiece import WORKPIECE, Terminal
@@ -142,7 +142,7 @@ def main():
     original = {}
     terminals = {}
     snapshot(root, args.phase, terminals, runs=runs, target=args.expected)
-    replacements = screened_slots(runs)
+    replacements = effective_slots(runs)
     for index in sorted((root / f"p1/driver-inputs/{args.phase}/*/sample.json").glob(), key=str):
         cohort = index.parent.name
         if args.cohort_prefix and not cohort.startswith(args.cohort_prefix + "-"):
