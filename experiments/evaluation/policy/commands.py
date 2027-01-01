@@ -4,6 +4,7 @@
 """Eval policy Click command group, mounted as ``policy`` under :mod:`experiments.evaluation.cli`."""
 
 from collections.abc import Callable, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from evalrecords.rollout_results import score_curated_record
 from fray.types import JobTags
 from iris.cli.connect import open_iris_client
 from iris.cli.tracking import tracking_options
+from iris.client.client import iris_ctx
 from iris.rpc.proto_display import PRIORITY_BAND_NAMES, priority_band_name, priority_band_value
 from marin.evaluation.model_config import ModelConfig, load_model_config, prompt_format
 from marin.evaluation.runner import EvaluationBatch
@@ -301,8 +303,15 @@ def _check_submission_checkout(checkout: CheckoutState, limit: int | None) -> No
         raise click.ClickException("commit or remove uncommitted changes before launching a full run")
 
 
-def _submit_batches(batches: list[EvaluationBatch]) -> None:
-    with open_iris_client(cluster_name=EVALUATION_CONTROLLER_CLUSTER, workspace=find_project_root()) as client:
+def _submit_batches(batches: list[EvaluationBatch], worker_cluster: str | None = None) -> None:
+    if worker_cluster is not None:
+        if any(batch.accelerator.target_cluster != worker_cluster for batch in batches):
+            raise click.UsageError("Worker submission requires every batch to target the worker's cluster")
+        batches = [replace(batch, submission_cluster=worker_cluster) for batch in batches]
+        connection = nullcontext(iris_ctx().client)
+    else:
+        connection = open_iris_client(cluster_name=EVALUATION_CONTROLLER_CLUSTER, workspace=find_project_root())
+    with connection as client:
         for batch in batches:
             group = launch_group(batch, client)
             click.echo(f"submitted {group.group_id}  job {group.job.job_id}  records {group.records_prefix}")
@@ -411,6 +420,7 @@ def show(version: str, model_names: tuple[str, ...], all_baselines: bool, model_
 )
 @click.option("--limit", type=click.IntRange(min=1), default=None, help="Cap items per task for a smoke run.")
 @click.option("--federated-cluster", default=None, help="GPU cluster to serve on; defaults to the fleet profile.")
+@click.option("--worker-cluster", default=None, help="Submit children through the current Iris worker's cluster.")
 @click.option("--dry-run", is_flag=True, help="Resolve and print each server's launch without submitting.")
 @click.option(
     "--rerun",
@@ -429,6 +439,7 @@ def launch(
     evaluations: frozenset[str] | None,
     limit: int | None,
     federated_cluster: str | None,
+    worker_cluster: str | None,
     dry_run: bool,
     rerun: tuple[str, ...],
     secret_refs: tuple[str, ...],
@@ -480,7 +491,7 @@ def launch(
         _print_launch_plan(policy, plan, checkout)
     if dry_run or not batches:
         return
-    _submit_batches(batches)
+    _submit_batches(batches, worker_cluster)
 
 
 @cli.command()

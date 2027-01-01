@@ -25,6 +25,8 @@ def main() -> None:
     parser.add_argument("variant", choices=VARIANTS)
     parser.add_argument("--weights", required=True)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--evaluations")
+    parser.add_argument("--limit", type=int)
     args = parser.parse_args()
     checkpoint = args.weights.rstrip("/")
     if "IRIS_OUTPUT_DIR" not in os.environ or not checkpoint.startswith(f"{BUCKET}/marin/"):
@@ -54,6 +56,8 @@ def main() -> None:
             "batch",
             "--federated-cluster",
             "cw-rno2a",
+            "--worker-cluster",
+            "cw-rno2a",
             "--model-config",
             str(file),
             "--secret-ref",
@@ -63,6 +67,10 @@ def main() -> None:
         ]
         if args.dry_run:
             options.append("--dry-run")
+        if args.evaluations is not None:
+            options.extend(("--evaluations", args.evaluations))
+        if args.limit is not None:
+            options.extend(("--limit", str(args.limit)))
         cli.main(args=options)
 
 
