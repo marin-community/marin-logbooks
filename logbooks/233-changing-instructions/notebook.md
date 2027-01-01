@@ -7201,7 +7201,7 @@ is one candidate and cannot serve as three replications. Keep independent
 confirmation closed. These seeds have already been evaluated there.
 
 ```bash
-uv run --no-sync iris --cluster=marin job run --job-name ih233-average-72 \
+uv run --no-sync iris --cluster=marin job run --secret-behavior isolate --job-name ih233-average-72 \
     --target-cluster "$CLUSTER" --enable-extra-resources --cpu 16 --memory 128GB \
     --disk 32GB --timeout 10800 --priority interactive --no-wait \
     --sync-package marin-core --extra cpu --tracking-category sft \
@@ -7210,3 +7210,20 @@ uv run --no-sync iris --cluster=marin job run --job-name ih233-average-72 \
     -- python -m experiments.post_training.instructions233.average \
     --root "$MARIN_PREFIX/checkpoints/ih233" --revision "$(git rev-parse HEAD)"
 ```
+
+### 2027-01-01 18:56 UTC — Verify the first export and the release control
+
+The first Records training job finished without preemptions. The metric history
+contains 256 consecutive updates. All 502 tensor headers match the index and
+shard sizes in the 39 weight files. Started the two evaluation servers after
+those checks. The second run has reached 256 updates and is exporting.
+
+After sharing the constraint adapter with IHEval, rescoring all 2,160 cached
+release controls reproduced 379/541 on IFEval, 102/300 on IFBench and 1,241/1,319
+on GSM8K. The responses used 2,827,062 generated tokens with 314 unfinished.
+Those responses count as failures.
+
+The CPU submission requires isolated secrets in this environment. The first
+submission stopped before scheduling. The command above now includes the
+option used for the running job. Check the merge manifest, original parent
+inventories and tensor headers before serving the result.
