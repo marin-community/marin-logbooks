@@ -219,7 +219,12 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
     if family == "facts-grounding-v2":
         instructions += (
             " The reply must address the full request, with all factual claims supported by the visible document. "
-            "Its first third alone must leave part of the request unanswered."
+            "Its first third alone must leave part of the request unanswered. For each rubric criterion, identify "
+            "the deliverable in the visible final request that requires it. Drop a criterion if an otherwise "
+            "complete answer can omit it. Ask for citations, terminology, or a particular format only when the "
+            "request genuinely needs them. Grade supported paraphrases equally. Write the canonical reply in fresh "
+            "prose that combines the relevant facts. Keep source phrases short and retain necessary names, numbers "
+            "and units. If the overlap check fires, revise the reference prose and replay its matching positive control."
         )
     if family == "physics-verified":
         instructions += (
