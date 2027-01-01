@@ -231,7 +231,8 @@ def structure_inputs(
         if (slot := next(slots, None)) is None:
             break
         key, prior = slot
-        task, controls = verified_structure_task(input_key(proposal).name, source)
+        identity = f"refill-{sha256(data).hexdigest()[:24]}" if refill_receipt else input_key(proposal).name
+        task, controls = verified_structure_task(identity, source)
         checked_structure_evidence(task, source, require_whole_chains=True, recompute=True)
         selected.append(
             DirectInput(key, prior, proposal, prior, str(source_path), sha256(data).hexdigest(), category,
@@ -401,6 +402,7 @@ def run_materialization(
     include_primary_structures: bool = False,
     include_instruction_reserves: bool = False,
     structure_refill_receipt: StoragePath | None = None,
+    preserve_driver_index: bool = False,
 ) -> None:
     """Run normal P1 controls and measure yield without touching production checkpoints."""
     start = time.monotonic()
@@ -461,6 +463,7 @@ def run_materialization(
         shared_teacher_routes=teacher_routes,
         daytona_api_key_env=daytona_api_key_env,
         shared_teacher_tasks=teacher_tasks,
+        preserve_driver_index=preserve_driver_index,
     )
     submissions = {entry["proposal"]: (entry, task) for entry, task in accepted}
     bands: Counter[str] = Counter()

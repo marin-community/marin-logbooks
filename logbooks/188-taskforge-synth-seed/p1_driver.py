@@ -50,6 +50,7 @@ def validate_prebuilt_inputs(
     phase: str = "chat",
     daytona_api_key_env: str | None = None,
     shared_teacher_tasks: tuple[str, str] | None = None,
+    preserve_driver_index: bool = False,
 ) -> tuple[list[tuple[dict, TaskSpec]], Counter[str]]:
     """Run normal P1 validation and retain the original proposal for each built task."""
     by_input = {entry["input"]: entry for entry in inputs}
@@ -84,7 +85,7 @@ def validate_prebuilt_inputs(
                 chat_concurrency=chat_concurrency,
                 adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True,
-                preserve_driver_index=resume_held,
+                preserve_driver_index=preserve_driver_index or resume_held,
                 max_modify_rounds=0,
                 hosted_teachers=hosted_teachers,
                 shared_teacher_routes=shared_teacher_routes,

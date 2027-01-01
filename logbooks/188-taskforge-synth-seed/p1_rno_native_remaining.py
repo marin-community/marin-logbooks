@@ -13,6 +13,7 @@ from p1_decon import read
 from p1_direct_materialization import publish_acceptances, run_materialization
 from p1_driver import CHAT
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from p1_rno_resize import wait_for_writer
 from p1_screened_status import effective_slots
 from rigging.filesystem.storage_path import StoragePath
 
@@ -54,6 +55,12 @@ def native_remaining():
     primary_structures = "--pdbthink-primary" in options
     if primary_structures:
         options.remove("--pdbthink-primary")
+    resume = "--resume-writer" in options
+    if resume:
+        index = options.index("--resume-writer")
+        writer = options[index + 1]
+        del options[index : index + 2]
+        wait_for_writer(writer)
     requested = tuple(options) or CHAT
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
@@ -109,6 +116,7 @@ def native_remaining():
                 teacher_tasks=roots, excluded_slots=occupied, attempted_proposals=tried,
                 include_primary_structures=primary_structures,
                 include_instruction_reserves=instruction_reserves,
+                preserve_driver_index=resume,
             )
         except ValueError as error:
             if str(error) != NO_CANDIDATES:
