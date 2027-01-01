@@ -128,7 +128,13 @@ def panel() -> list[live.Assignment]:
 @click.argument("model", type=click.Choice(list(collect.MODELS)))
 @click.argument("endpoint")
 @click.argument("output", type=click.Path(path_type=Path))
-@click.option("--mode", type=click.Choice([live.ActionMode.REDRAFT, *live.RECONSIDER]), required=True)
+@click.option(
+    "--mode",
+    type=click.Choice(
+        [mode.value for mode in (live.ActionMode.REDRAFT, *live.RECONSIDER, live.ActionMode.PORTABLE, *live.PATCHES)]
+    ),
+    required=True,
+)
 @click.option("--run", is_flag=True)
 def main(model: str, endpoint: str, output: Path, mode: str, run: bool) -> None:
     cases = panel()

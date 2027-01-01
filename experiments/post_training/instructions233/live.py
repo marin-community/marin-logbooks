@@ -68,6 +68,9 @@ class ActionMode(StrEnum):
     INDEX_FRAME = "index-frame"
     RECONSIDER = "reconsider"
     INDEX_RECONSIDER = "index-reconsider"
+    PORTABLE = "portable"
+    PATCH = "patch"
+    INDEX_PATCH = "index-patch"
     LINES = "lines"
     INDEX_LINES = "index-lines"
     TOOLS = "tools"
@@ -86,8 +89,10 @@ INDEXED = {
     ActionMode.INDEX_FRAME: ActionMode.FRAME,
     ActionMode.INDEX_RECONSIDER: ActionMode.RECONSIDER,
     ActionMode.INDEX_LINES: ActionMode.LINES,
+    ActionMode.INDEX_PATCH: ActionMode.PATCH,
 }
 RECONSIDER = (ActionMode.RECONSIDER, ActionMode.INDEX_RECONSIDER)
+PATCHES = (ActionMode.PATCH, ActionMode.INDEX_PATCH)
 LINES = (ActionMode.LINES, ActionMode.INDEX_LINES)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
@@ -138,6 +143,20 @@ SELECTION_GUIDANCE = (
 )
 
 
+AWK_GUIDANCE = (
+    " In this shell, calculate arithmetic in a temporary variable before printing it. "
+    "For example, use awk '{v=$1*3; print $2 \",\" v}' records > result. "
+    "Adjacent parentheses after a string cause a parser error."
+)
+PATCH_GUIDANCE = (
+    "Make the requested text changes in the saved output with sed -i. Keep the original input untouched. "
+    "Match the current file text exactly, including quotes. Preserve previous edits except where superseded. "
+    "Check each change against the policy. Use a separate substitution for every permitted edit. "
+    "For example, RUN sed -i 's/room: lobby/room: hall/;s/day: Wed/day: Fri/' schedule. "
+    "Use the actual edits and filename. The next step will be a separate readback."
+)
+
+
 PROGRAM_GUIDANCE = (
     "Revise the earlier shell program now. Read from the original input and write to the output. "
     "Keep earlier edits unless superseded. Check each new change separately against the policy. "
@@ -167,8 +186,8 @@ LINE_GUIDANCE = (
 LINE_PATTERN = r"RUN printf '%s\\n'( '([^'\r\n]|'\\'')*')+ > [a-zA-Z0-9_][a-zA-Z0-9_.-]*"
 
 
-def program_pattern(history: list[dict[str, str]]) -> str | None:
-    """Anchor a simple transformation to a successful source read and a fixed readback policy."""
+def source_and_target(history: list[dict[str, str]]) -> tuple[str, str] | None:
+    """Use a successful source read and a fixed readback policy to identify distinct filenames."""
     if len(history) < 4 or history[0]["role"] != "system":
         return None
     source, observation = history[2:4]
@@ -181,6 +200,14 @@ def program_pattern(history: list[dict[str, str]]) -> str | None:
     before, after = read[1], destinations[0]
     if before == after:
         return None
+    return before, after
+
+
+def program_pattern(history: list[dict[str, str]]) -> str | None:
+    names = source_and_target(history)
+    if names is None:
+        return None
+    before, after = names
     return rf"RUN (sed|awk) '[^'\r\n]+' {re.escape(before)} > {re.escape(after)}"
 
 
@@ -291,11 +318,31 @@ def route(history: list[dict[str, str]], mode: ActionMode) -> ActionMode:
     return ActionMode.SYNTAX
 
 
+def patch_target(history: list[dict[str, str]]) -> str | None:
+    """Identify a prior sed edit with a trusted readback target distinct from the source."""
+    names = source_and_target(history)
+    if names is None:
+        return None
+    turn = max(i for i, item in enumerate(history) if item["role"] == "user")
+    if not any(item["role"] == "user" for item in history[:turn]):
+        return None
+    edited = any(
+        item["role"] == "assistant" and re.search(r"(?:^RUN |[|&] )sed ", item["content"]) for item in history[:turn]
+    )
+    if not edited:
+        return None
+    return names[1]
+
+
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     mode = INDEXED.get(mode, mode)
     if mode == ActionMode.TOOLS:
         return shell_tools.request(history)
+    patch = patch_target(history) if mode == ActionMode.PATCH else None
+    portable = mode in (ActionMode.PORTABLE, ActionMode.PATCH)
+    if portable:
+        mode = ActionMode.RECONSIDER
     reconsider = mode == ActionMode.RECONSIDER
     lines = mode == ActionMode.LINES and sum(m["role"] == "user" for m in history) > 1
     selected = route(history, ActionMode.ADAPT if mode == ActionMode.LINES else mode)
@@ -339,7 +386,14 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
         guidance = next_action(history, requested)
         policy = history[0]["content"]
         writing = guidance == WRITE_GUIDANCE
-        if writing and lines:
+        if patch and history[-1]["role"] == "tool" and history[-2]["content"].startswith("RUN sed -i "):
+            if json.loads(history[-1]["content"])["exit"] == 0:
+                guidance = f"Check the saved file. Reply only RUN cat {patch}"
+                writing = False
+        if writing and patch:
+            guidance = PATCH_GUIDANCE
+            pattern = rf"RUN sed -i '[^'\r\n]+' {re.escape(patch)}"
+        elif writing and lines:
             guidance = LINE_GUIDANCE
             pattern = LINE_PATTERN
         elif writing and requested in PROGRAMS:
@@ -385,6 +439,8 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
                 if requested == ActionMode.SCOPE and mode == ActionMode.POLICY_LAST:
                     guidance += " " + exemplars.SCOPE
             thinking = mode == ActionMode.PLAN_WRITE
+        if writing and portable and not patch:
+            guidance += AWK_GUIDANCE
         parts = (guidance, policy) if writing and mode == ActionMode.POLICY_LAST else (policy, guidance)
         messages.append(dict(role="system", content="\n".join(parts)))
     elif mode in (ActionMode.REMIND, ActionMode.DIRECT_REMIND):

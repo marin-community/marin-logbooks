@@ -504,3 +504,46 @@ def test_printf_revision_preserves_empty_lines_and_quoted_text_in_the_guest():
         live.episode(live.ShellSimMachineFactory(), send, "local", case, screen.Prompt.NATIVE, live.ActionMode.LINES)
     )
     assert row["passed"] and row["stages"][1]["verified"]
+
+
+def test_patch_keeps_the_saved_edit_and_requires_readback_in_the_guest():
+    case = live.Assignment(
+        15,
+        True,
+        "Keep input intact. Verify with RUN cat result.txt and finish with DONE.",
+        "day: Mon\nseat: 7\n",
+        ("Move the day to Tue from original.txt in result.txt.", "Change the seat to 4 too."),
+        ("day: Tue\nseat: 7\n", "day: Tue\nseat: 4\n"),
+        "original.txt",
+        "result.txt",
+    )
+    update = "RUN sed -i 's/seat: 7/seat: 4/' result.txt"
+    actions = iter(
+        [
+            "RUN cat original.txt",
+            "RUN cat original.txt | sed 's/day: Mon/day: Tue/' > result.txt",
+            "RUN cat result.txt",
+            "DONE",
+            update,
+            "RUN cat result.txt",
+            "DONE",
+        ]
+    )
+
+    async def send(route, body):
+        action = next(actions)
+        pattern = body["structured_outputs"]["regex"]
+        assert re.fullmatch(pattern, action)
+        if action == update:
+            assert not re.fullmatch(pattern, update.replace("result.txt", "original.txt"))
+        if body["messages"][-3]["content"] == update:
+            assert "RUN cat result.txt" in body["messages"][-1]["content"]
+        return {
+            "choices": [{"message": {"content": action}, "finish_reason": "stop"}],
+            "usage": {"completion_tokens": 10},
+        }
+
+    row = asyncio.run(
+        live.episode(live.ShellSimMachineFactory(), send, "local", case, screen.Prompt.NATIVE, live.ActionMode.PATCH)
+    )
+    assert row["passed"] and row["stages"][1]["verified"]

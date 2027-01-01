@@ -5656,3 +5656,35 @@ These open tasks do not substitute for independent transfer.
 uv run --no-sync python -m experiments.post_training.instructions233.maintenance \
     "$model" "$endpoint" "$PRIVATE/$model-$mode.jsonl" --mode "$mode" --run
 ```
+
+### 2027-01-01 12:10 UTC — Separate shell syntax from lost earlier edits
+
+Corrected the evaluation client's mode choices to accept the
+lowercase names used in the commands. Its first invocation exited
+before collecting any responses. Ran all three release strategies
+on the same endpoint. All 432 episodes are complete. Replay
+confirmed every claimed success.
+
+| Strategy | First CSS / 48 | First JSON / 48 | First inventory / 48 | Complete / 144 | Joint / 72 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Redraft | 48 | 48 | 0 | 4 | 0 | 16,345 |
+| Reconsider | 48 | 48 | 0 | 1 | 0 | 18,928 |
+| With index review | 48 | 47 | 0 | 0 | 0 | 17,152 |
+
+All 144 inventory episodes encountered the same awk parser
+error as the reference attempt. For CSS and JSON reports, some
+second commands rebuilt from the original source and dropped a
+successful first edit. Redraft leads on cost but the zero joint
+score makes this a weak comparator.
+
+Test two interventions on development. Portable adds an awk
+example that computes a value before including it in a string.
+Patch adds a change for previously edited files. When a prior
+sed command and distinct source and output names are visible,
+ask the model for substitutions on the saved output. Constrain
+the initial revision command to that form and keep the separate
+readback. Test Patch with and without review. Run all three
+strategies on release before comparing trained models. Keep
+the original results and use the best of all six strategies as
+the new development reference, breaking ties on generation cost.
+No success on this panel counts as independent evidence.
