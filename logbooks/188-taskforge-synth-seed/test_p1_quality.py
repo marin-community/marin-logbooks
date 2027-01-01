@@ -8,7 +8,8 @@ from random import Random
 
 import pytest
 from export import with_oracle_answer
-from p1_quality import balanced_choices, prompt_findings
+from p1_quality import balanced_choices, prompt_findings, verifier_prompt_template
+from shellbox.machine import NetworkPolicy
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import GradeResult, Outcome
 from taskcompendium.models import (
@@ -20,11 +21,14 @@ from taskcompendium.models import (
     Source,
     TaskSpec,
     TextMessage,
+    VerifyitGrader,
 )
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import Repaired, Submission, Workpiece
+from taskforge.policy import Prompt
+from taskforge.stages.workspace_contract import workspace_contract_findings
 from verifyit.spec import ExactSpec
 
 
@@ -48,6 +52,27 @@ def test_only_grounding_families_may_restrict_prior_knowledge():
     assert {item.rule for item in prompt_findings(task, "physics-verified")} == {"visible_evaluation_cue", "background_knowledge_restriction"}
     normal = task_with("Explain the two observations in the passage.", ExactSpec(expected=("Two observations.",)))
     assert not prompt_findings(normal, "physics-verified")
+
+
+def test_author_workspace_grader_example_passes_the_workspace_preflight():
+    rendered = Prompt(verifier_prompt_template("ot-tblite")).render()
+    grader_json = rendered.split("```json\n", 1)[1].split("\n```", 1)[0]
+    task = task_with("Create the result file at /workspace/result.", ExactSpec(expected=("done",)))
+    task = task.model_copy(
+        update={
+            "answer_type": AnswerType.WORKSPACE_STATE,
+            "environment_requirements": EnvironmentRequirements(
+                working_directory="/workspace", network=NetworkPolicy.DENY
+            ),
+            "grader": VerifyitGrader.model_validate_json(grader_json),
+            "labels": {"workspace_inputs": "[]"},
+            "resources": ResourceGroups(
+                oracle=(inline_resource("solution/oracle.sh", b"touch result"),),
+                verifier=(inline_resource("workspace-state.json", b'[{"kind":"file","path":"result"}]'),),
+            ),
+        }
+    )
+    assert workspace_contract_findings(task) == ()
 
 
 def test_choice_placement_and_source_copy_check():

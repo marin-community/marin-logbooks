@@ -8,14 +8,26 @@ from random import Random
 
 from p1_longbench_contract import longbench_control
 from p1_closed_form import CLOSED_FORMS, FINAL_LETTER, FINAL_VALUE, states_closed_form
-from taskcompendium.models import TaskSpec, TextMessage, VerifyitGrader, judge_spec, verifyit_spec
+from shellbox.machine import NetworkPolicy
+from taskcompendium.grader import verifyit_package
+from taskcompendium.models import (
+    ArtifactKind,
+    GraderMachine,
+    TaskSpec,
+    TextMessage,
+    VerifierArtifact,
+    VerifyitGrader,
+    judge_spec,
+    verifyit_spec,
+)
+from taskforge.lowering import requirements
 from taskforge.model.quality import QualityFinding, QualityProfile
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visible_text
 from taskforge.stages.quality import words as normalized_words
 from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS
 from verifyit.modes.grade_mcq import extract_final_choice
-from verifyit.spec import McqExtraction, McqSpec
+from verifyit.spec import McqExtraction, McqSpec, WorkspaceStateSpec
 
 DOCUMENT_ONLY = frozenset({"facts-grounding-v2", "longbench-v2"})
 PDBTHINK_STRUCTURE_IMPORTER = "structural-query-v1"
@@ -60,6 +72,11 @@ VERIFYIT_MODES = {
 }
 
 
+def verifier_prompt_template(family: str) -> str:
+    """Prepare literal verifier instructions for the policy formatter."""
+    return verifier_instructions(family).replace("{", "{{").replace("}", "}}")
+
+
 def verifier_instructions(family: str) -> str:
     allowed = VERIFYIT_MODES[family]
     modes = ", ".join(allowed)
@@ -70,8 +87,23 @@ def verifier_instructions(family: str) -> str:
         "use an existing pinned test suite. Keep tests, grading criteria and reference answers private."
     )
     if "workspace_state" in allowed:
+        example = verifyit_package(
+            WorkspaceStateSpec(workspace="/workspace/collected"),
+            placement=GraderMachine(
+                environment=requirements(image=GRADER_BASE_IMAGE, workdir="/workspace").model_copy(
+                    update={"network": NetworkPolicy.DENY}
+                ),
+                artifacts=(
+                    VerifierArtifact(source="/workspace", target="/workspace/collected", kind=ArtifactKind.DIRECTORY),
+                ),
+            ),
+        ).grader
         instructions += (
-            " Use workspace_state for new offline tasks. Put workspace-state.json and all named reference files "
+            " Use workspace_state for new offline tasks. Start task.json's grader field from this valid example. "
+            "The directory artifact is required. Its source must equal the worker root, and its target must "
+            "equal parameters.workspace. If the worker root is /app, change the artifact source to /app.\n"
+            f"```json\n{example.model_dump_json(exclude_none=True)}\n```\n"
+            "Put workspace-state.json and all named reference files "
             "in task.json resources.verifier. Use workspace-state.json as the relative grader.parameters.manifest. "
             "It must be a nonempty JSON array of assertions with path and kind (file, directory or absent). "
             "An assertion path is relative to the copied worker root, such as results.json. A reference is relative "
@@ -98,7 +130,8 @@ def verifier_instructions(family: str) -> str:
             "root and octal strings such as 600 for control file modes. Workspace-state assertions produce binary "
             "rewards. Expect 1 for a correct workspace and 0 for an incorrect workspace. Replay each negative "
             "control against a clean initial tree and check its actual reward. Correct missing inputs and the oracle "
-            "in task.json before retrying the same draft. "
+            "in task.json before retrying the same draft. When grade reports Cannot grade draft, change the "
+            "invalid draft or candidate files before asking for another grade. "
             "Keep the original solver image and use an offline worker and grader."
         )
     if "script" in allowed:

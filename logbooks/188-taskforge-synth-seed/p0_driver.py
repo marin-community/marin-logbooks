@@ -20,7 +20,7 @@ from iris.resources.state import JobState
 from p0_compare_judges import HOSTED, HOSTED_SECRET, HOSTED_TEACHERS, HOSTED_URL
 from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from p1_readiness import ProviderReadiness
-from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_instructions
+from p1_quality import AUTHORING_CHECKS, DOCUMENT_ONLY, VERIFYIT_MODES, quality_profile, verifier_prompt_template
 from pydantic import TypeAdapter
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret, require_secret
@@ -330,7 +330,7 @@ async def drive(
         if stage == "p1":
             policy["quality.verifyit_modes"] = VERIFYIT_MODES[family]
             templates = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
-            instructions = verifier_instructions(family)
+            instructions = verifier_prompt_template(family)
             for prompt in ("author.user", "author.repair", "author.revision"):
                 policy[prompt] = policy.get(prompt, templates.prompt(prompt).template) + "\n" + instructions
         name = f"{family}-{role}-{index:02d}"
