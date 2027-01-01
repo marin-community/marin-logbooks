@@ -1337,6 +1337,136 @@ This section gives every commit, script, Iris command, model revision/path, bank
 
 </details>
 
+## Round 3 Addendum: Remaining 4 Hinted GPQA-D Checkpoints (`COORD-0745`)
+
+All four remaining Round 3 Hinted GPQA-D H100 runs (`mochiko-d768-sft`, `snowball-0921-sft`, `snowball-arm-a`, `snowball-1005-sft`) completed on `cw-us-west-01a` (`BATCH`, `0` timeouts, `53.99 H100-hr` total; sealed in `data/round3_addendum_gpqa_report.json`, posted in `#193` addendum comment `issuecomment-8286789960`).
+
+- **Snowball `96k` (`n=5` full-23 vs `Agent-6`):** unhinted `h0_acc` reaches **`ρ = +0.9000` (`9/10` pairs)**, beating round-robin `rr_hinted_acc` (`+0.8000`, `8/10`) and zero-gen `lik_prob_auc` (`+0.2000`) / `lik_logp_auc` (`-0.9000`).
+- **Mochiko width ladder + `snowball-v0.2` (`n=5`):** zero-gen `lik_prob_auc` reaches **`ρ = +1.0000` (`10/10`)**, while `h0_acc` and `rr_hinted_acc` reach `+0.9000` (`mochiko-d1536-sft` inverts below `d1024` due to `75.5%` length stops).
+- **Upstream Marin PR:** Dynamic vLLM rendezvous port allocation (`iris_vllm.py` + `vllm_cache.py`) opened as draft PR `marin-community/marin#14116` (`agent-generated`, CodeQL green, `153/153` inference tests passing).
+
+## COORD-0755: Stratified Post-Trained Snowball Cohort (`N=47` Matched / `55` HF-Verified)
+
+### Motivation & Hypothesis
+
+Prior #193 panels (`Dec-13`, `n=8` Dec frontier, `Oct-6`, `4`-checkpoint Mochi RL, `5`-checkpoint Snowball) were small and homogeneous in agentic training, making full-length unhinted `GPQA-Diamond` appear to be the single best predictor of agentic performance (`ρ = +0.90` to `+1.00`). To test whether `GPQA-Diamond` genuinely tracks agentic capability or is confounded by agentic-training exposure (failing on chat/thinking/Math-RL Snowballs that score well on `GPQA-D` without agentic training), we built the Snowball family tree from the Marina Snowball family-tree applet (`d3b5517a-c119-4fd9-999d-362183422bf3`), `mumwelt`, and CoreWeave EvalDash archives (`61` cataloged post-trained Snowballs, `55` HF-verified across four exposure strata `L0`–`L3`).
+
+### Protocol, Compute & Infra-Error Audit
+
+- **Uniform scoring (`scripts/score_snowball_cohort.py`, `4x H100` `TP=1, DP=4, EP=4`, CUDA graphs ON, `BATCH`):** Each HF-verified Snowball is scored in a single vLLM session on `C10_plain` + `C10_native` (`827` mid+late 5-domain questions), full-length unhinted `GPQA-Diamond` (`198` questions, `enable_thinking=True`, up to `73,728` tokens clamped to `max_position_embeddings - 4096`, where missing from EvalDash), and uniform live real-harness `A3` (`19` verified Daytona `Terminus-2` tasks at `k=0%` and `k=50%`, `38` episodes/model).
+- **Coverage & GPU-hours:** All `55/55` HF-verified models have `C10_plain` + `C10_native` JSONs; **`47/55`** are fully matched with valid `GPQA-D + C10_plain + C10_native + A3 k=0% + A3 k=50%` (`12` L0, `10` L1, `9` L2, `16` L3; exceeding the `>=40` floor), and `32` have harvested EvalDash canonical agentic composites (`swebench-verified`, `tb2-recovery`, `ot-tblite-recovery`, `bfcl`, `tau3-pi`; `>=2` benchmarks). Total cohort GPU-hours logged across completed JSONs: **`308.46 H100-hr`** (`BATCH`).
+- **Strict infra-error separation:** `RolloutEngine` raises `GradedRolloutInterrupted: Rollout interrupted during attempt` specifically when `limits.attempt_timeout` (`600s`) expires while a model loops or fails to finish an episode (valid `solved=0` model failure). By contrast, `Rollout interrupted during model` / `setup` / `verifier` / `cleanup` and Daytona/HTTP/connection errors are strictly treated as infrastructure failures (excluded from denominators; any `k`-level with `<80%` valid episodes is marked `None`/absent, never `0`). Three early runs (`sb-27t-s1-wildchat`, `sb-10t-rlvr-step92`, `sb-10t-rlvr2-step146`) hit vLLM preemption (`during model`) and were cleanly re-scored on A3 with S3 stage resume; `sb-math-e11-dapo` and `sb-math-e12-grpo` (`<80%` valid A3 k=0) and 6 queued stragglers remain excluded from the matched `N=47` set.
+
+### Stratum Summary (`N=55` HF-Verified / `N=47` Matched)
+
+| Stratum | Exposure | Total HF | Valid GPQA-D | Valid A3 `k=0%` | Mean GPQA-D | Mean A3 `k=0%` | Mean EvalDash SWE-v | Mean `C10_plain` (zbits) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `no_agentic` (Chat / Think / Math-RL only) | L0 | 15 | 14 | 12 | 38.2% | 2.3% | — | 3.078 |
+| `mixed_chat_nonagentic_rlvr` (Mixed chat / non-agentic RLVR) | L1 | 10 | 10 | 10 | 43.5% | 2.7% | 8.5% | 2.791 |
+| `agentic_sft` (Agentic SFT) | L2 | 11 | 9 | 9 | 59.6% | 6.4% | 11.8% | 2.972 |
+| `agentic_rl_merge` (Agentic RL / merges / releases) | L3 | 19 | 19 | 16 | 59.9% | 11.2% | 20.6% | 2.951 |
+
+### Head-to-Head Predictors on Matched Stratified Cohort (`A3 k=0%`, `n=47`)
+
+| Predictor | Full `ρ` (95% CI) | Full `τ-b` (95% CI) | Partial `ρ \| L0–L3` | Partial `ρ \| stratum` | Partial `ρ \| binary` | `L0` (`n=12`) | `L1` (`n=10`) | `L0+L1` (`n=22`) | `L2` (`n=9`) | `L3` (`n=16`) | `L2+L3` (`n=25`) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **`A3 k=50%` probe** | `+0.582` `[+0.34, +0.77]` | `+0.472` `[+0.26, +0.64]` | `+0.399` `[+0.09, +0.66]` | `+0.400` `[+0.09, +0.65]` | `+0.438` `[+0.13, +0.69]` | `+0.462` `[-0.36, +0.83]` | `+0.044` `[-0.66, +0.70]` | `+0.337` `[-0.08, +0.67]` | `+0.827` `[+0.43, +0.96]` | `+0.165` `[-0.42, +0.65]` | `+0.492` `[+0.11, +0.77]` |
+| **`GPQA-Diamond`** | `+0.490` `[+0.23, +0.69]` | `+0.366` `[+0.17, +0.54]` | `+0.222` `[-0.07, +0.49]` | `+0.262` `[-0.01, +0.50]` | `+0.258` `[-0.03, +0.51]` | `-0.027` `[-0.57, +0.50]` | `+0.234` `[-0.45, +0.78]` | `+0.122` `[-0.31, +0.52]` | `-0.107` `[-0.89, +0.63]` | `+0.478` `[-0.07, +0.80]` | `+0.324` `[-0.09, +0.66]` |
+| `C10_native` (`-zbits`) | `+0.225` `[-0.07, +0.49]` | `+0.177` `[-0.03, +0.37]` | `+0.011` `[-0.24, +0.27]` | `+0.214` `[-0.12, +0.49]` | `+0.163` `[-0.10, +0.42]` | `+0.296` `[-0.42, +0.84]` | `+0.194` `[-0.48, +0.81]` | `+0.221` `[-0.25, +0.64]` | `+0.490` `[-0.18, +0.90]` | `+0.060` `[-0.48, +0.59]` | `+0.226` `[-0.19, +0.59]` |
+| `C10_plain` (`-zbits`) | `+0.133` `[-0.15, +0.40]` | `+0.109` `[-0.09, +0.31]` | `-0.072` `[-0.32, +0.20]` | `+0.086` `[-0.25, +0.41]` | `+0.079` `[-0.19, +0.35]` | `-0.067` `[-0.66, +0.61]` | `+0.288` `[-0.35, +0.81]` | `+0.125` `[-0.36, +0.59]` | `+0.401` `[-0.29, +0.87]` | `+0.080` `[-0.47, +0.65]` | `+0.088` `[-0.32, +0.49]` |
+
+*Sensitivity (`>=60k`-token GPQA-D runs only, `n=41`):* `GPQA-D` Full `ρ = +0.553`, Partial `| L0–L3 = +0.129 [-0.25, +0.46]`, Partial `| stratum = +0.161`, `L0 = -0.009`, `L2 = -0.391`, `L2+L3 = +0.184`. `A3 k=50%` Full `ρ = +0.565`, Partial `| binary = +0.359`, `L2+L3 = +0.475`.
+
+### Harvested EvalDash Canonical Agentic Targets (Selection-Biased Toward `L2+L3`)
+
+| Target (`n` with GPQA) | `GPQA-D` Full `ρ` | `GPQA-D` Partial `\| L0–L3` | `GPQA-D` `L0+L1` | `GPQA-D` `L2+L3` | `C10_plain` Full `ρ` | `C10_native` Full `ρ` | `A3 k=50%` Full `ρ` |
+|---|---|---|---|---|---|---|---|
+| `EvalDash Agent Mean` (5-bench) (`n=31`) | `+0.749` `[+0.53, +0.87]` | `+0.659` `[+0.29, +0.85]` | `-0.071` `[-1.00, +0.68]` | `+0.562` `[+0.19, +0.82]` | `-0.268` `[-0.65, +0.17]` | `-0.257` `[-0.62, +0.17]` | `+0.250` `[-0.14, +0.60]` |
+| `swebench-verified` (`n=25`) | `+0.659` `[+0.37, +0.82]` | `+0.534` `[+0.24, +0.74]` | `+0.400` `[-1.00, +1.00]` | `+0.653` `[+0.34, +0.83]` | `-0.475` `[-0.80, -0.02]` | `-0.252` `[-0.68, +0.16]` | `+0.211` `[-0.25, +0.60]` |
+| `tb2-recovery` (`n=23`) | `+0.248` `[-0.23, +0.68]` | `-0.093` `[-0.53, +0.47]` | `+0.714` `[-0.23, +1.00]` | `+0.119` `[-0.44, +0.67]` | `-0.150` `[-0.56, +0.31]` | `+0.008` `[-0.43, +0.43]` | `+0.402` `[-0.08, +0.76]` |
+| `ot-tblite-recovery` (`n=27`) | `+0.290` `[-0.14, +0.66]` | `+0.016` `[-0.44, +0.52]` | `+0.893` `[+0.41, +1.00]` | `-0.028` `[-0.50, +0.48]` | `-0.260` `[-0.59, +0.12]` | `-0.182` `[-0.56, +0.23]` | `+0.513` `[+0.18, +0.76]` |
+| `bfcl` (`n=33`) | `+0.655` `[+0.41, +0.81]` | `+0.571` `[+0.17, +0.79]` | `-0.437` `[-0.84, +0.23]` | `+0.478` `[+0.00, +0.79]` | `-0.024` `[-0.38, +0.36]` | `-0.068` `[-0.42, +0.29]` | `-0.103` `[-0.46, +0.31]` |
+| `tau3-pi` (`n=23`) | `-0.420` `[-0.68, -0.04]` | `-0.425` `[-0.65, -0.11]` | `-0.100` `[-1.00, +1.00]` | `-0.337` `[-0.64, +0.10]` | `+0.423` `[+0.02, +0.75]` | `+0.562` `[+0.18, +0.86]` | `-0.430` `[-0.72, -0.05]` |
+
+### Diagnostic Figures
+
+- `figures/snowball_cohort_gpqa_vs_agentic.png` — Scatter of full-length unhinted `GPQA-Diamond` vs uniform `A3 k=0%` and harvested `EvalDash Agent Mean`, colored by exposure stratum (`L0`–`L3`), exposing the high-`GPQA-D` / near-zero-agentic failure mode (`sb-mmlupro-e2`, `sb-mixed-rs-sft`, `sb-math-e6-repaired`) and the reverse R2E-Gym failure mode (`sb-ota-r2egym-30`, `sb-r2egym-new24`).
+- `figures/snowball_cohort_predictors_comparison.png` — Side-by-side matched `n=47` comparison of `GPQA-D`, `-C10_plain`, and `A3 k=50%` against `A3 k=0%`, showing why `C10_plain` fails across recipes (`L1` mixed non-agentic RLVR attains the lowest `C10_plain` bits `2.639–2.781` despite `2.7%` `A3 k=0%`).
+- `figures/snowball_cohort_stratum_correlations.png` — Two-panel forest plot of full, partial (`| stratum`), and per-stratum Spearman `ρ` with 95% bootstrap CIs across both `A3 k=0%` and `EvalDash Agent Mean`.
+
+### Key Findings & Revised Claim
+
+1. **The user's objection is confirmed:** On the full stratified `N=47` Snowball cohort spanning `L0`–`L3`, `GPQA-Diamond`'s correlation with uniform real-harness agentic performance (`A3 k=0%`) drops from `+0.90–+1.00` (prior small homogeneous panels) to **`ρ = +0.490 [+0.23, +0.69]`** (`τ = +0.366`), and **collapses to statistical insignificance once agentic-training exposure is controlled**: `Partial | L0–L3 = +0.222 [-0.07, +0.49]`, `Partial | stratum = +0.262 [-0.01, +0.50]`, `Partial | binary = +0.258 [-0.03, +0.51]`. Within strata, `GPQA-D` is flat noise on non-agentic models (`L0 = -0.027`, `L1 = +0.234`, `L0+L1 = +0.122`) and negative on `L2` agentic SFT (`-0.107`).
+2. **Explicit failure modes:** Non-agentic models span `GPQA-D = 18.7% -> 57.1%` (`sb-mmlupro-e2` `57.1%`, `sb-mixed-rs-sft` `56.9%`, `sb-crux-rs-sft` `52.0%`, `sb-mopd-step100` `50.5%`, `sb-math-e6-repaired` `47.5%`) yet stay pinned at `0.0%–5.6%` `A3 k=0%` (`L0` mean `2.3%`, `L1` mean `2.7%`). Conversely, R2E-Gym agentic RL models (`sb-ota-r2egym-30` `31.3%` GPQA, `sb-r2egym-new24` `33.8%` GPQA) score `14–26 pp` *lower* on `GPQA-D` than Math-RL/MMLU-Pro models yet reach `A3 k=50% = 33.3% / 26.3%` and `EvalDash Agent Mean = 7.2% / 10.2%`.
+3. **Why EvalDash looked stronger — and where `GPQA-D` still breaks even inside `L2+L3`:** Harvested `EvalDash Agent Mean` (`GPQA-D Full = +0.749`, `Partial | stratum = +0.614`, `L2+L3 = +0.562`) is heavily selection-biased toward agentic-trained models (`n=24` `L2+L3` vs `n=1` `L0`, `n=6` `L1`) and driven by `swebench-verified` (`L2+L3 = +0.653`) and `bfcl` (`L2+L3 = +0.478`, though `L0+L1 = -0.437`). Even inside EvalDash, `GPQA-D` collapses on terminal benchmarks (`tb2-recovery` `Full = +0.248`, `Partial | L0–L3 = -0.093`; `ot-tblite-recovery` `Full = +0.290`, `Partial | L0–L3 = +0.016`) and **significantly inverts on `tau3-pi` (`Full = -0.420 [-0.68, -0.04]`, `Partial | L0–L3 = -0.425`)**, where `C10_native` achieves `+0.562` full / `+0.654` partial / `+0.994` on `L2`.
+4. **Head-to-head across proxies:** On uniform `A3 k=0%` (`n=47`), **`A3 k=50%` is the only predictor whose partial correlation survives controlling for exposure** (`Full = +0.582 [+0.34, +0.77]`, `Partial | stratum = +0.400 [+0.09, +0.65]`, `Partial | binary = +0.438 [+0.13, +0.69]`, `L2 = +0.827 [+0.43, +0.96]`, `L2+L3 = +0.492 [+0.11, +0.77]`), and it also leads on `ot-tblite-recovery` (`+0.513`) and `tb2-recovery` (`+0.402`), though it does not transfer to non-terminal `bfcl` (`-0.103`) or `tau3-pi` (`-0.430`). Meanwhile **`C10_plain` breaks across heterogeneous Snowball recipes (`+0.133` on `A3 k=0%`, `-0.268` on EvalDash)** because `L1` non-agentic RLVR (`10T`/`Crux`/`MMLU-Pro`) attains lower `C10_plain` bits (`mean = 2.791`) than `L2`/`L3` agentic models (`2.972`/`2.951`), confirming that `C10` cannot compare across unrelated post-training data mixtures.
+5. **Revised scope of the `GPQA-Diamond` claim:** Full-length unhinted `GPQA-Diamond` is **not** a general predictor of agentic capability across arbitrary post-training recipes. It predicts agentic capability **only conditional on comparable agentic training** (e.g., cross-family frontier releases or coding-heavy `L2+L3` sweeps like SWE-bench Verified and Mochi RL), and fails completely whenever agentic training exposure varies or on non-coding interactive/policy benchmarks (`tb2-recovery`, `ot-tblite-recovery`, `tau3-pi`).
+
+### Complete 55-Model Stratified Snowball Cohort Table
+
+<details>
+<summary>All 55 HF-verified post-trained Snowballs (`data/snowball_cohort_report.json`)</summary>
+
+| Model (`short_id`) | L | Stratum | Recipe | GPQA-D | Src | `C10_plain` | `C10_native` | A3 `k=0%` (`n`) | A3 `k=50%` (`n`) | EvalDash Mean (`nb`) | SWE-v | H100-hr |
+|---|---:|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| `sb-27t-s1-wildchat` | L0 | `no_agentic` | 2.7T WildChat chat-only SFT (1 epoch) | 25.3% | `cohort` | 3.085 | 3.078 | 0.0% (19) | 10.5% (19) | — | — | 9.19 |
+| `sb-27t-s2-thinking` | L0 | `no_agentic` | 2.7T WildChat -> Nemotron science-reasoning thinking SFT | 35.4% | `cohort` | 3.094 | 3.079 | 0.0% (19) | 10.5% (19) | — | — | 8.87 |
+| `sb-57t-s1-chat` | L0 | `no_agentic` | 5.7T WildChat chat-only SFT (1 epoch) | 35.4% | `cohort` | 3.075 | 3.016 | 5.6% (18) | 21.1% (19) | — | — | 1.74 |
+| `sb-57t-s2-thinking` | L0 | `no_agentic` | 5.7T WildChat -> Nemotron science-reasoning thinking SFT | 45.5% | `cohort` | 3.047 | 2.989 | 5.3% (19) | 10.5% (19) | — | — | 4.08 |
+| `sb-math-e2-unreg` | L0 | `no_agentic` | 2.7T Thinking SFT -> unregularized Math RL step 20 | 37.4% | `cohort` | 3.082 | 3.078 | 0.0% (19) | 5.3% (19) | — | — | 8.34 |
+| `sb-math-e6-repaired` | L0 | `no_agentic` | 2.7T Thinking SFT -> RLVR-MATH E6 step 20 (repaired) | 47.5% | `cohort` | 3.067 | 3.063 | 0.0% (17) | 11.1% (18) | 1.7% (3) | — | 4.67 |
+| `sb-math-e6-repro` | L0 | `no_agentic` | 2.7T Thinking SFT -> RLVR-MATH E6 repro step 20 (frozen bias) | 46.0% | `cohort` | 3.084 | 3.089 | 0.0% (16) | 0.0% (16) | — | — | 18.33 |
+| `sb-math-hero-v3g` | L0 | `no_agentic` | 2.7T Thinking SFT -> MuonH Math RLVR hero-v3g step 12 | 44.4% | `cohort` | 3.099 | 3.084 | 0.0% (17) | 5.6% (18) | — | — | 4.91 |
+| `sb-math-hero-v3i` | L0 | `no_agentic` | 2.7T Thinking SFT -> AdamW Math RLVR hero-v3i step 8 | — | `—` | 3.094 | 3.082 | — | — | — | — | 0.00 |
+| `sb-math-e11-dapo` | L0 | `no_agentic` | 2.7T Thinking SFT -> DeepScaleR DAPO Math RL step 24 | 40.9% | `cohort` | 3.094 | 3.080 | — | 6.2% (16) | — | — | 4.64 |
+| `sb-math-e12-grpo` | L0 | `no_agentic` | 2.7T Thinking SFT -> DeepScaleR GRPO Math RL step 8 | 31.3% | `cohort` | 3.085 | 3.078 | — | — | — | — | 11.35 |
+| `sb-math-e14-dapo17k` | L0 | `no_agentic` | 2.7T Thinking SFT -> DAPO17k GRPO Math RL step 16 | 39.4% | `cohort` | 3.109 | 3.087 | 11.8% (17) | 12.5% (16) | — | — | 4.50 |
+| `sb-math-e15-rep` | L0 | `no_agentic` | 2.7T Thinking SFT -> RLVR-MATH E15 step 20 (repaired) | 43.9% | `cohort` | 3.068 | 3.063 | 5.3% (19) | 0.0% (19) | — | — | 6.94 |
+| `sb-math-e17a` | L0 | `no_agentic` | 2.7T Thinking SFT -> RLVR-MATH E17a step 16 (frozen bias) | 18.7% | `cohort` | 3.067 | 3.067 | 0.0% (18) | 0.0% (19) | — | — | 3.08 |
+| `sb-math-e17f` | L0 | `no_agentic` | 2.7T Thinking SFT -> DeepScaleR E17f step 16 (frozen bias) | 44.4% | `cohort` | 3.025 | 3.049 | 0.0% (19) | 5.3% (19) | — | — | 6.78 |
+| `sb-10t-rlvr-step92` | L1 | `mixed_chat_nonagentic_rlvr` | 10T Datakit 09.11 -> sync non-agentic Mixed-RLVR1 step 92 | 42.6% | `evaldash` | 2.639 | 2.590 | 5.3% (19) | 5.3% (19) | 7.8% (5) | 6.8% | 8.91 |
+| `sb-10t-rlvr2-step146` | L1 | `mixed_chat_nonagentic_rlvr` | 10T async non-agentic Mixed-RLVR2 step 146 | 33.0% | `evaldash` | 2.775 | 2.642 | 0.0% (19) | 0.0% (19) | 5.2% (2) | — | 9.91 |
+| `sb-crux-expert-e` | L1 | `mixed_chat_nonagentic_rlvr` | Step92 -> CruxEval SFT expert E (1454 GLM5.3 CruxEval traces) | 28.3% | `cohort` | 2.781 | 2.692 | 5.3% (19) | 10.5% (19) | — | — | 13.03 |
+| `sb-crux-rs-sft` | L1 | `mixed_chat_nonagentic_rlvr` | Step92 -> CruxEval rejection-sampled SFT step 282 | 52.0% | `evaldash` | 2.764 | 2.682 | 5.6% (18) | 10.5% (19) | 7.1% (5) | 7.6% | 3.59 |
+| `sb-crux-opd` | L1 | `mixed_chat_nonagentic_rlvr` | Step92 -> CruxEval on-policy distillation step 75 | 46.5% | `evaldash` | 2.825 | 2.721 | 5.3% (19) | 11.1% (18) | 7.4% (5) | 8.0% | 6.16 |
+| `sb-mmlupro-e2` | L1 | `mixed_chat_nonagentic_rlvr` | Step92 -> MMLU-Pro SFT expert E2 (1359 traces) | 57.1% | `cohort` | 2.715 | 2.625 | 5.3% (19) | 15.8% (19) | — | — | 9.93 |
+| `sb-mixed-rs-sft` | L1 | `mixed_chat_nonagentic_rlvr` | Step92 -> CruxEval+MMLU-Pro mixed RS-SFT step 727 | 56.9% | `evaldash` | 2.759 | 2.669 | 0.0% (19) | 10.5% (19) | 6.5% (4) | — | 6.72 |
+| `sb-mopd-step100` | L1 | `mixed_chat_nonagentic_rlvr` | Step92 -> CruxEval+MMLU-Pro MOPD step 100 | 50.5% | `evaldash` | 2.758 | 2.666 | 0.0% (19) | 15.8% (19) | 7.5% (5) | 11.4% | 4.88 |
+| `sb-glm53-rlvr-sft` | L1 | `mixed_chat_nonagentic_rlvr` | 10T GLM53 RLVR SFT 2026.09.23 | 22.2% | `evaldash` | 2.967 | 2.951 | 0.0% (18) | 0.0% (19) | — | — | 5.98 |
+| `sb-mix-v4-think` | L1 | `mixed_chat_nonagentic_rlvr` | Antidoom Step12 -> thinking mix v4 SFT step 465 | 45.6% | `evaldash` | 2.929 | 2.800 | 0.0% (18) | 26.3% (19) | — | — | 6.94 |
+| `sb-27t-s3-opencode` | L2 | `agentic_sft` | 2.7T Thinking -> 29-component OpenCode agentic SFT (repaired) | — | `—` | 3.030 | 3.008 | — | — | — | — | 0.00 |
+| `sb-57t-s3-opencode` | L2 | `agentic_sft` | 5.7T Thinking -> 29-component OpenCode agentic SFT | 27.3% | `cohort` | 3.039 | 2.982 | 0.0% (18) | 0.0% (19) | — | — | 4.21 |
+| `sb-57t-s3-terminal` | L2 | `agentic_sft` | 5.7T Thinking -> Nemotron-Terminal agentic SFT | — | `—` | 3.033 | 2.952 | — | — | 10.9% (3) | — | 0.00 |
+| `sb-dk-0921` | L2 | `agentic_sft` | 10T Broad 203-leaf Datakit + Terminus SFT | 63.0% | `evaldash` | 2.974 | 2.855 | 0.0% (17) | 5.6% (18) | 13.2% (5) | 13.6% | 4.36 |
+| `sb-dk-1005` | L2 | `agentic_sft` | 10T Broad 216-source A/B agentic+general SFT (4750 steps) | 66.3% | `evaldash` | 2.961 | 2.822 | 21.1% (19) | 31.6% (19) | 23.6% (5) | 26.1% | 5.00 |
+| `sb-relay-acont` | L2 | `agentic_sft` | 10T Relay agentic SFT (acont step 999) | 61.1% | `evaldash` | 2.890 | 2.784 | 5.3% (19) | 21.1% (19) | 9.6% (4) | 1.6% | 4.54 |
+| `sb-relay-allkimi` | L2 | `agentic_sft` | 10T Relay SWE/Terminal agentic SFT (allkimi step 1203) | 59.9% | `evaldash` | 2.917 | 2.786 | 21.1% (19) | 26.3% (19) | 11.2% (4) | 11.1% | 2.41 |
+| `sb-dk-repro-222` | L2 | `agentic_sft` | 10T Datakit SFT repro step 222 | 61.5% | `evaldash` | 2.978 | 2.875 | 5.3% (19) | 16.7% (18) | 11.2% (4) | 0.2% | 5.51 |
+| `sb-dk-repro-1024` | L2 | `agentic_sft` | 10T Datakit SFT repro step 1024 | 62.5% | `evaldash` | 2.956 | 2.886 | 0.0% (19) | 21.1% (19) | 13.8% (5) | 13.1% | 4.58 |
+| `sb-dk-repro-2048` | L2 | `agentic_sft` | 10T Datakit SFT repro step 2048 | 67.0% | `evaldash` | 2.954 | 2.862 | 5.3% (19) | 26.3% (19) | 18.7% (4) | — | 6.49 |
+| `sb-plateau-swe10` | L2 | `agentic_sft` | SWE 10-epoch plateau dropping SFT | 67.5% | `evaldash` | 2.955 | 2.816 | 0.0% (18) | 5.3% (19) | 16.5% (5) | 17.2% | 1.75 |
+| `sb-r2egym-new24` | L3 | `agentic_rl_merge` | 5.7T Nemotron-Terminal -> R2E-Gym agentic RL step 24 | 33.8% | `cohort` | 3.035 | 2.955 | 5.3% (19) | 26.3% (19) | 10.2% (3) | — | 5.15 |
+| `sb-ota-r2egym-30` | L3 | `agentic_rl_merge` | 5.7T OTA SFT -> R2E-Gym agentic RL step 30 | 31.3% | `cohort` | 3.055 | 2.913 | 5.6% (18) | 33.3% (18) | 7.2% (3) | — | 4.65 |
+| `sb-57t-mixed-rlvr` | L3 | `agentic_rl_merge` | 5.7T Nemotron-Terminal -> Mixed RLVR step 38 | 54.0% | `cohort` | 2.936 | 2.790 | 5.3% (19) | 15.8% (19) | 9.4% (5) | 12.6% | 5.40 |
+| `sb-0921-dr-doom` | L3 | `agentic_rl_merge` | 10T Datakit 09.21 -> Dr-Doom FTPO | 64.1% | `evaldash` | 2.954 | 2.838 | 0.0% (19) | 22.2% (18) | 8.9% (4) | 4.6% | 4.38 |
+| `sb-antidoom-s12` | L3 | `agentic_rl_merge` | 10T Antidoom RLVR1 step 12 | 67.3% | `evaldash` | 2.984 | 2.856 | 5.6% (18) | 27.8% (18) | 15.0% (5) | 31.1% | 2.36 |
+| `sb-antidoom-kl20` | L3 | `agentic_rl_merge` | 10T Antidoom RLVR1 reference-KL step 20 | 64.5% | `evaldash` | 2.959 | 2.886 | 15.8% (19) | 21.1% (19) | 18.4% (5) | 21.4% | 2.22 |
+| `sb-bfcl-recovery` | L3 | `agentic_rl_merge` | 10T Antidoom -> BFCL DPO recovery | 63.1% | `evaldash` | 2.974 | 2.948 | — | — | 15.2% (2) | 6.0% | 0.00 |
+| `sb-bfcl-ftpo` | L3 | `agentic_rl_merge` | 10T BFCL Recovery -> BFCL Protocol FTPO | 62.3% | `evaldash` | 2.976 | 2.962 | — | — | 16.8% (2) | 7.6% | 0.00 |
+| `sb-merge-nupa-100` | L3 | `agentic_rl_merge` | 10T NUPA/BFCL merge shared 100% | 52.5% | `evaldash` | 2.781 | 2.736 | 0.0% (19) | 10.5% (19) | 18.8% (5) | 18.0% | 14.85 |
+| `sb-merge-c2-ties` | L3 | `agentic_rl_merge` | 10T Campaign-2 DARE-TIES merge | 62.3% | `evaldash` | 2.942 | 2.814 | — | — | 25.6% (4) | 22.6% | 0.00 |
+| `sb-merge-c3-lin` | L3 | `agentic_rl_merge` | 10T Campaign-3 DARE-Linear merge (v0) | 67.3% | `evaldash` | 2.979 | 2.866 | 5.6% (18) | 22.2% (18) | 20.6% (5) | 29.8% | 2.32 |
+| `sb-merge-c4-ad05` | L3 | `agentic_rl_merge` | 10T Campaign-4 Adaptive-Delta 0.5 merge | 65.8% | `evaldash` | 2.981 | 2.882 | 15.8% (19) | 21.1% (19) | 20.7% (4) | 32.8% | 14.22 |
+| `sb-v0.1` | L3 | `agentic_rl_merge` | Release v0.1 (Smartie .32 step 14) | 64.8% | `evaldash` | 2.919 | 2.789 | 10.5% (19) | 15.8% (19) | 19.1% (5) | 25.2% | 4.53 |
+| `sb-smartie-49-s12` | L3 | `agentic_rl_merge` | Smartie .49 six-source continuation RL step 12 | 65.1% | `evaldash` | 2.963 | 2.842 | 15.8% (19) | 10.5% (19) | 27.9% (3) | 19.7% | 7.22 |
+| `sb-smartie-57-s8` | L3 | `agentic_rl_merge` | Smartie .57 RL step 8 | 64.3% | `evaldash` | 3.040 | 2.920 | 15.8% (19) | 21.1% (19) | 22.4% (4) | 28.5% | 6.92 |
+| `sb-id-a13` | L3 | `agentic_rl_merge` | v0.1 -> Identity PathB A13 SFT | 64.1% | `evaldash` | 2.975 | 2.852 | 15.8% (19) | 5.3% (19) | 16.9% (5) | 28.1% | 3.10 |
+| `sb-arm-a` | L3 | `agentic_rl_merge` | 10T Arm A Doom RLVR step 40 (Dec policy) | 58.8% | `dec` | 2.872 | 2.757 | 15.8% (19) | 36.8% (19) | — | — | 5.72 |
+| `sb-v0.2` | L3 | `agentic_rl_merge` | Release v0.2 (RLVR step 40, Dec policy) | 70.2% | `dec` | 2.873 | 2.762 | 31.6% (19) | 42.1% (19) | — | — | 7.27 |
+| `sb-v0.25` | L3 | `agentic_rl_merge` | Release v0.25 (Dec policy) | 62.6% | `cohort` | 2.875 | 2.724 | 15.8% (19) | 47.4% (19) | — | — | 5.87 |
+
+</details>
+
 ## Known limits
 
 - **Private internal storage and unreleased weights:** All built trace/choice parquets (`s3://marin-rno2a/...`, `s3://marin-us-east-08a/...`, `s3://marin-us-east-02a/...`), Filer links (`https://filer.marina.oa.dev/...`), Finelog telemetry (`marin-cw`), December/October FineStore eval archives, `#155` Hublot rollouts, and unreleased internal Marin checkpoints (Mochi SFT/RL, `big-mochi-rl-step105/150/200`, internal Snowball SFT/merge checkpoints) require Marin internal CoreWeave / Marina access and cannot be downloaded publicly by policy. Every public Hugging Face model is pinned by exact `repo@commit`, and all scripts, bank manifests (counts & SHA-256 digests), pre-registrations, unit tests, and sealed aggregate report JSONs are committed publicly in `marin-community/marin-logbooks` (`data/milestone4_report.json` has been sanitized to strip `sample_tail_*` template-probe text excerpts while preserving all capability flags and aggregate measurements; earlier commits on the research branch prior to this sanitization remain in git history pending maintainer policy on history rewrite).
