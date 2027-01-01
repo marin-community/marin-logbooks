@@ -58,9 +58,8 @@ def traces(tool_dir: Path, output: str, audit_output: str, *, exact_only: bool) 
     return builder.main()
 
 
-def forward(tool_dir: Path, output: str, gpus: int, max_traces: int) -> int:
+def forward(tool_dir: Path, output: str, trace_uri: str, gpus: int, max_traces: int) -> int:
     """Run the original head and residual recorder with Snowball tensor dimensions."""
-    trace_uri = f"{output}/traces/trace_set.jsonl.gz"
     if not StoragePath(trace_uri).exists():
         raise FileNotFoundError("The matched trace set must exist before the Megatron forward pass")
     fetch_audit_sources(tool_dir, FORWARD_SOURCES)
@@ -151,11 +150,13 @@ def main() -> int:
     parser.add_argument("--output", required=True)
     parser.add_argument("--gpus", type=int, default=8)
     parser.add_argument("--max-traces", type=int, default=0)
+    parser.add_argument("--trace-set", help="Reuse a frozen trace set from a separately versioned regional run")
     parser.add_argument("--exact-only", action="store_true", help="Build an exact-loop calibration trace set")
     args = parser.parse_args()
     output, audit_output = args.output.rstrip("/"), args.audit_output.rstrip("/")
+    trace_set = args.trace_set or f"{output}/traces/trace_set.jsonl.gz"
     if "IRIS_OUTPUT_DIR" not in os.environ or any(
-        not prefix.startswith(f"{BUCKET}/marin/experiments/") for prefix in (output, audit_output)
+        not prefix.startswith(f"{BUCKET}/marin/experiments/") for prefix in (output, audit_output, trace_set)
     ):
         parser.error("Run in Iris with Reno experiment prefixes")
     with TemporaryDirectory(prefix="snowball-loop-mechanism-") as tmp:
@@ -163,7 +164,7 @@ def main() -> int:
         if args.phase == "traces":
             return traces(Path(tmp), output, audit_output, exact_only=args.exact_only)
         if args.phase == "forward":
-            return forward(Path(tmp), output, args.gpus, args.max_traces)
+            return forward(Path(tmp), output, trace_set, args.gpus, args.max_traces)
         return rank(Path(tmp), output)
 
 
