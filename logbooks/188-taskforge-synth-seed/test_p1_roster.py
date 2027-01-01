@@ -6,6 +6,7 @@
 import json
 
 import pytest
+from p1_1405_author_publish import run_screen
 from p1_1425_digest_roster import accepted_record, roster_workpiece
 from p1_1500_rl_export import project
 from rigging.filesystem.storage_path import StoragePath
@@ -61,3 +62,17 @@ def test_roster_rejects_an_unrelated_checkpoint():
 
     with pytest.raises(ValueError, match="P1 storage root"):
         roster_workpiece(pilot, "s3://regional/taskforge/w0/workpiece.json")
+
+
+@pytest.mark.parametrize("stage", ["prepare", "l1", "l2", "publish"])
+def test_split_screen_preserves_the_accepted_digest_snapshot(tmp_path, stage):
+    output = StoragePath(str(tmp_path))
+    index = output / "accepted-index.json"
+    accepted = [{"workpiece": "workpiece.json", "final_digest": "original"}]
+    index.write_text(json.dumps(accepted))
+
+    with pytest.raises(ValueError, match="accepted digest index"):
+        replacement = [{"workpiece": "workpiece.json", "final_digest": "different"}]
+        run_screen(stage, output, index, output / "references", replacement, None)
+
+    assert json.loads(index.read_text()) == accepted

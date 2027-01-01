@@ -78,6 +78,12 @@ def main():
                 "and the derivation private. Use a VerifyIt MathSpec with the same scalar in its expected "
                 "value, canonical reply and positive control. Submit after the exact-reference and negative checks pass."
             )
+        if modes == ("math",):
+            instructions += (
+                " Make the derivation depend on an interaction between at least two constraints specific to "
+                "your new instance. Applying a textbook theorem directly or changing its constants is insufficient. "
+                "Keep the instance-specific argument in the worked reference and submit one scalar."
+            )
         rendered, seeds = render_proposals(
             family, records(draw, family), instructions, output=inputs,
         )

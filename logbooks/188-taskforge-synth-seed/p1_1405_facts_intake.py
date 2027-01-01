@@ -3,8 +3,8 @@
 
 """Screen licensed FACTS documents disjoint from the existing context allocations."""
 
+import argparse
 import asyncio
-import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -62,20 +62,31 @@ def stage_completed_sources(
 
 
 def main():
-    root = StoragePath(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=StoragePath)
+    parser.add_argument("writer", nargs="?")
+    parser.add_argument("--output", type=StoragePath)
+    parser.add_argument("--publisher-stage", type=StoragePath, help="Draw only from this publisher intake")
+    parser.add_argument("--max-seeds", type=int, default=24)
+    parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--completed-shards", nargs="+", type=int)
+    args = parser.parse_args()
+    if args.max_seeds < 1 or (args.writer and args.completed_shards):
+        parser.error("Use a positive draw size and one way to select a completed lexical screen")
+    root = args.root
     source = root / "p1/tf188-seeds/manifests"
-    output = root / "p1/refill-1405" / FAMILY
+    output = args.output or root / "p1/refill-1405" / FAMILY
     references = root / "t6/writer-references-v1"
-    if len(sys.argv) > 2:
-        if sys.argv[2] == "--completed-shards":
-            completed = tuple(int(arg) for arg in sys.argv[3:])
+    if args.writer or args.completed_shards:
+        if args.completed_shards:
+            completed = tuple(args.completed_shards)
             if len(set(completed)) != len(completed):
                 raise ValueError("L1 partitions must be distinct")
             full = output
             output = output.parent / f"{FAMILY}-ready-shards"
             stage_completed_sources(full, output, references, completed)
         else:
-            wait_for_writer(sys.argv[2])
+            wait_for_writer(args.writer)
         rows = read(output / "seed-screen-input.json")
         prepare_pairs(rows, read(output / "seed-retrieval-tfidf.json"), output, references)
         asyncio.run(compare(output, output / "pair-receipts", hosted=True))
@@ -128,8 +139,12 @@ def main():
     with ThreadPoolExecutor(max_workers=12) as pool:
         reserved.extend(row for row in pool.map(recorded_context, slot_status_paths(runs, effective)) if row)
     candidates = []
-    official = root / "p1/refill-1405/facts-publishers/parts/*.json"
-    pools = [read(root / "p1" / name / f"{FAMILY}.json") for name in ARCHIVES]
+    if args.publisher_stage:
+        official = args.publisher_stage / "parts/*.json"
+        pools = []
+    else:
+        official = root / "p1/refill-1405/facts-publishers/parts/*.json"
+        pools = [read(root / "p1" / name / f"{FAMILY}.json") for name in ARCHIVES]
     pools.extend(read(path)["rows"] for path in official.glob())
     for pool in pools:
         for row in pool:
@@ -150,7 +165,7 @@ def main():
         for group in zip_longest(*(publishers[key] for key in sorted(publishers)))
         for row in group
         if row is not None
-    ][:24]
+    ][:args.max_seeds]
     selected = [
         {**row, "category": kind, "task_type": kind} for row, kind in zip(selected, cycle(sorted(REQUEST_TYPES[FAMILY])))
     ]
@@ -166,7 +181,8 @@ def main():
         rows = [{**row, "id": row["seed_id"], "family": FAMILY, "repair": False, "repository": None} for row in selected]
         write(output / "seed-screen-input.json", rows)
         print("P1_1405_FACTS_RETRIEVAL", retrieval(str(output), str(references), top_k=5), flush=True)
-        score_l1(output, str(references), None)
+        if not args.prepare_only:
+            score_l1(output, str(references), None)
 
 
 if __name__ == "__main__":

@@ -3,14 +3,14 @@
 
 """Screen final authored digests and bind passing chat tasks to open pilot slots."""
 
+import argparse
 import asyncio
 import json
-import sys
 from collections import Counter
 from hashlib import sha256
 
 from openai import AsyncOpenAI
-from p1_decon import CONTROL_COUNT, compare, prepare, read, write
+from p1_decon import CONTROL_COUNT, compare, merge_l1, prepare, read, write
 from p1_direct_materialization import abandoned_slots, publish_acceptances, stage_native_input
 from p1_grader_audit import packet_judge_connection, packet_judge_grade
 from p1_grader_probes import PACKET_JUDGE_URL
@@ -79,9 +79,38 @@ async def longbench_control(task, source, digest):
         return await task_control(client, task, source, digest)
 
 
+def run_screen(stage, output, index, references, rows, l1_shards):
+    """Run final screening together or through existing independent L1 and L2 jobs."""
+    if stage in {"all", "prepare"}:
+        if index.exists() and read(index) != rows:
+            raise ValueError("Cannot replace the accepted digest index of an existing screening run")
+        write(index, rows)
+        prepare(index, output, references)
+    elif read(index) != rows:
+        raise ValueError("The final screen does not match the frozen accepted digest index")
+    if stage in {"all", "l1"}:
+        score_l1(output, str(references), None)
+    if stage in {"all", "l2"}:
+        asyncio.run(compare(output, output / "pair-receipts", hosted=True))
+    if l1_shards is not None:
+        merge_l1(output, str(references), l1_shards, None)
+    return stage in {"all", "publish"}
+
+
 def main():
-    root, run, family, runtime = StoragePath(sys.argv[1]), StoragePath(sys.argv[2]), sys.argv[3], sys.argv[4]
-    for writer in sys.argv[5:]:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=StoragePath)
+    parser.add_argument("run", type=StoragePath)
+    parser.add_argument("family")
+    parser.add_argument("runtime")
+    parser.add_argument("writers", nargs="*")
+    parser.add_argument("--stage", choices=("all", "prepare", "l1", "l2", "publish"), default="all")
+    parser.add_argument("--l1-shards", type=int)
+    args = parser.parse_args()
+    if args.l1_shards is not None and (args.stage != "publish" or args.l1_shards < 2):
+        parser.error("--l1-shards requires publish and at least two completed L1 partitions")
+    root, run, family, runtime = args.root, args.run, args.family, args.runtime
+    for writer in args.writers:
         wait_for_writer(writer)
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
@@ -92,11 +121,9 @@ def main():
     if not rows:
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
         return
-    write(index, rows)
     references = root / "t6/writer-references-v1"
-    prepare(index, output, references)
-    score_l1(output, str(references), None)
-    asyncio.run(compare(output, output / "pair-receipts", hosted=True))
+    if not run_screen(args.stage, output, index, references, rows, args.l1_shards):
+        return
     paired = read(output / "l2-receipt.json")
     if any(
         paired[key] != CONTROL_COUNT for key in ("known_positives", "screen_positive_hits", "verified_positive_hits")
