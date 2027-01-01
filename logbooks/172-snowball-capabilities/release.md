@@ -2658,3 +2658,23 @@ Require four successful training tasks, four finite losses in one execution and 
 All four workers completed training. The four losses were finite and came from one execution. Training loss moved from 0.4473 on the first batch to 0.3815 on the last. The step-3 export contained all 79 weight shards and the expected parameter names. The practice preview verified 256 distinct request hashes and confirmed interactive priority for the coordinator and inference worker.
 
 Use the same 256 prompts, generation settings, seeds and scoring as the original release. Compare the repair with its Dualshort starting point to measure the effect of four updates. Count unmatched reasoning markers on direct prompts separately from correctness. Compare token totals with the release and check savings on the questions both models answered correctly.
+
+### Repair practice results
+
+[Repair](https://github.com/marin-community/marin-logbooks/issues/172#issuecomment-8293475261) generated 40,393 tokens against the release’s 122,102. The ratio was 3.02× overall and 2.97× across 236 shared successes. It scored 241/256, three short of release. All 128 algebra replies had a single nonempty reasoning block, with 26,514 reasoning tokens. Three direct replies had unmatched closing markers, so the aggregate reasoning count is undefined. Four direct marker faults disappeared relative to Dualshort and two new ones appeared. Only two faults coincided with incorrect answers. Fixing both would still leave one accuracy loss. Keep the full suite closed.
+
+### 2027-01-01 Risk selection
+
+Test whether full correct solutions help recover accuracy while retaining compactness. Across the six mixed training archives used for Repair, 98 of 103 direct questions and 130 of 172 algebra questions with at least one completed, structurally valid wrong answer also had a short clean correct alternative. Use only these training questions. Rank each mode by wrong completed draws divided by all training draws, adding direct marker faults to the numerator on GSM. Count faults and wrong answers in disjoint categories. Break ties by a deterministic hash. Use the shortest qualifying correct response per question, capped at 128 tokens for direct and 192 for algebra.
+
+[Risk](../../experiments/post_training/capabilities172/release_risk.py) takes 64 questions per mode. Regrade and supervise each entire assistant turn, including 4,707 direct and 6,406 algebra tokens. The training and held-out prompts were disjoint. The Repair export changes the default when the thinking option is absent. Set it explicitly for both modes. The exported and release tokenizer preparations matched the archived tokens and full assistant masks and produced identical training bytes, SHA-256 `fac294fcca9011427cf0ef8a31526b599cf6a6fbb2ef273960dc3beff7f90bec`.
+
+Start from Repair step 3 with a fresh optimizer, peak learning rate 5e-7, batch size 32 and four updates. Use interactive priority for all jobs. Use the private study root and an output directory containing the exported tokenizer.
+
+```bash
+module=experiments.post_training.capabilities172.release_risk
+uv run --no-sync python -m "$module" prepare "$root" "$output"
+uv run --no-sync python -m "$module" train --initializer "$initializer" --run
+```
+
+Require four successful workers, four finite losses from a single execution and a verified step-3 export. Compare first replies against Repair and release under the original pinned tokenizer and generation settings. Keep the same practice gates for accuracy, length, marker integrity and savings on shared successes.

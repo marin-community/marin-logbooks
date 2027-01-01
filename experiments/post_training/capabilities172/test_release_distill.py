@@ -10,7 +10,7 @@ from levanter.tokenizers import load_tokenizer
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 
-from . import release_native, release_repair
+from . import release_native, release_repair, release_risk
 from .release_direct import Assessment
 from .release_distill import (
     Arm,
@@ -411,3 +411,13 @@ def test_calculator_keeps_exact_decimal_steps_and_both_answer_formats():
 @pytest.mark.parametrize("steps", ["<<1+1=4>><<4-1=3>>", "<<1/0=3>>", "<<1+1=2>>", "<<2**0+2=3>>", "<<2+1=3>><<"])
 def test_calculator_rejects_corrupt_incomplete_or_unsupported_sequences(steps):
     assert calculator_work(steps + "\n#### 3", "3") is None
+
+
+def test_risk_selection_requires_a_wrong_answer_and_normalizes_by_exposure():
+    history = {
+        "often_seen": release_risk.History(total=100, wrong=6),
+        "rare": release_risk.History(total=10, wrong=1),
+        "mixed": release_risk.History(total=20, wrong=1, direct_faults=2),
+        "faults_only": release_risk.History(total=10, direct_faults=5),
+    }
+    assert release_risk.ranked_keys(list(history), history) == ["mixed", "rare", "often_seen"]
