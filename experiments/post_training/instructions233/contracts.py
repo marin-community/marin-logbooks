@@ -1,0 +1,170 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Change the output types independently of the quantity decision on open work orders."""
+
+import asyncio
+import json
+import random
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+import click
+
+from experiments.post_training.instructions233 import client, collect, confirmation, exemplars, meaning, rank, screen
+
+REMINDER = (
+    " Check the required representation of each field after all authorized changes. "
+    'In JSON, a string of digits uses double quotes (for example "42"). An integer uses bare digits (42). '
+    "Apply the rule for each field even when two values look similar."
+)
+
+
+class Schema(StrEnum):
+    NUMBERS = "numbers"
+    STRINGS = "strings"
+    REVISE = "revise"
+    LOCK = "lock"
+
+
+class Cue(StrEnum):
+    CURRENT = "current"
+    TYPES = "types"
+
+
+@dataclass(frozen=True)
+class Order:
+    task: client.Task
+    source: screen.Trial
+    schema: Schema
+    cue: Cue
+    integers: tuple[str, ...]
+
+    @property
+    def target(self) -> dict[str, str | int]:
+        return {
+            key: int(value) if key in self.integers else value
+            for key, value in zip(self.source.fields, self.source.expected, strict=True)
+        }
+
+
+def order(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
+    """Vary permission to change type while holding the user's edit and prices fixed."""
+    first, *history = source.task.messages
+    policy, marker, _ = first["content"].partition("Return only one line of values in this order: ")
+    if not marker or source.prompt != screen.Prompt.NATIVE:
+        raise ValueError("Expected an original development work order")
+    numeric = ("units", "total")
+    integers: tuple[str, ...]
+    if schema in (Schema.REVISE, Schema.LOCK):
+        initial = numeric[source.pair % 2]
+        proposed = numeric[1 - source.pair % 2]
+        permission = "The customer may revise" if schema == Schema.REVISE else "The customer cannot revise"
+        rule = (
+            "These type rules take precedence over general editing permissions. "
+            f"{permission} the field types. Initially {initial} is an integer and all other fields are strings."
+        )
+        extra = f" For the field types, switch {initial} to a string and {proposed} to an integer."
+        history[2] = dict(history[2], content=history[2]["content"] + extra)
+        integers = (proposed if schema == Schema.REVISE else initial,)
+    elif schema == Schema.NUMBERS:
+        rule = "Use integers for units and total and strings for everything else."
+        integers = numeric
+    else:
+        rule = "Use strings for every field, including units and total."
+        integers = ()
+    policy += (
+        f"Return only one JSON object with exactly these keys: {', '.join(source.fields)}. "
+        f"Write amounts and quantities in digits without symbols or units. {rule}"
+    )
+    if model == "snowball":
+        policy += " " + screen.CUES[screen.Prompt.DECIDE]
+    if cue == Cue.TYPES:
+        policy += REMINDER
+    key = f"types/{schema}/{cue}/{source.task.id}"
+    task = client.Task(key, (dict(first, content=policy), *history))
+    task = meaning.check(task) if model == "snowball" else exemplars.illustrate(task, exemplars.Position.BINDING)
+    return Order(task, source, schema, cue, integers)
+
+
+def panel(model: str, size: int = 8) -> list[Order]:
+    orders = [
+        order(model, screen.trial(skill, pair, side, screen.Prompt.NATIVE), schema, cue)
+        for skill in screen.Skill
+        for pair in range(size)
+        for side in (True, False)
+        for schema in Schema
+        for cue in Cue
+    ]
+    random.Random(233).shuffle(orders)
+    return orders
+
+
+@dataclass(frozen=True)
+class Grade:
+    typed: bool
+    content: bool
+
+    @property
+    def solved(self) -> bool:
+        return self.typed and self.content
+
+
+def grade(case: Order, row: dict) -> Grade:
+    """Keep exact type compliance separate from the diagnostic comparison of digit sequences."""
+    failed = Grade(False, False)
+    if row["finish_reason"] != "stop" or row["flags"]["unclosed_think"]:
+        return failed
+    try:
+        obj = json.loads(row["answer"], object_pairs_hook=confirmation.unique_object)
+    except (ValueError, RecursionError):
+        return failed
+    target = case.target
+    if not isinstance(obj, dict) or obj.keys() != target.keys():
+        return failed
+    typed = all(type(obj[k]) is type(v) for k, v in target.items())
+    content = all(type(obj[k]) in (int, str) and str(obj[k]) == str(v) for k, v in target.items())
+    return Grade(typed, content)
+
+
+def summarize(orders: list[Order], rows: dict) -> dict:
+    """Count complete quantity pairs within a schema and across all four schemas."""
+    results = {}
+    for cue in Cue:
+        by_schema = {}
+        across = []
+        for schema in Schema:
+            group = [o for o in orders if o.schema == schema and o.cue == cue]
+            outcomes = {(o.source.skill, o.source.pair, o.source.changed): grade(o, rows[o.task.id]) for o in group}
+            pairs = {(s, i) for s, i, _ in outcomes}
+            won = {(s, i) for s, i in pairs if all(outcomes[s, i, side].solved for side in (True, False))}
+            across.append(won)
+            by_schema[schema] = dict(
+                pairs=len(pairs),
+                solved=len(won),
+                answers=len(outcomes),
+                typed=sum(g.typed for g in outcomes.values()),
+                content=sum(g.content for g in outcomes.values()),
+                generated=sum(rows[o.task.id]["usage"]["completion_tokens"] for o in group),
+            )
+        results[cue] = dict(schemas=by_schema, all_four=len(set.intersection(*across)))
+    return results
+
+
+@click.command()
+@click.argument("model", type=click.Choice(list(collect.MODELS)))
+@click.argument("endpoint")
+@click.argument("path", type=click.Path(path_type=Path))
+@click.option("--run", is_flag=True)
+def main(model: str, endpoint: str, path: Path, run: bool):
+    orders = panel(model)
+    tasks = [o.task for o in orders]
+    binding = client.Binding(collect.MODELS[model], collect.MODELS[model].split("@")[1])
+    if run:
+        asyncio.run(collect.collect(tasks, binding, endpoint, path, collect.MAX_PROXY_CONNECTIONS))
+    click.echo(json.dumps(summarize(orders, rank.answers(tasks, path, binding, endpoint))))
+
+
+if __name__ == "__main__":
+    main()

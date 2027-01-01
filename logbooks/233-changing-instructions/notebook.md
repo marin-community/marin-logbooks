@@ -5224,3 +5224,21 @@ episodes reached its token limit. Generated tokens were 13,080
 without review and 13,460 with review. Release used 13,414
 and 13,902 respectively. Both clients finished. Both independent
 panels remain closed except for the two fixed replications.
+
+### 2027-01-01 09:02 UTC — Separate value edits from changes to format
+
+Use only the existing open work orders for a new development check.
+Take eight orders in each skill and keep both quantity decisions.
+Ask for four JSON representations of each answer. In two, the numeric
+fields are either both integers or both strings. In the other two, the
+same request to swap types on two fields is allowed or blocked by policy.
+Alternate which field starts as an integer. Count a pair only when the
+two decisions, calculations, field sets and types are all correct.
+Also count orders that pass all eight responses. Diagnose field types
+and exact digit sequences separately without changing the strict score.
+
+Compare the selected release prompt and the Binding prompt on Guided
+and Variety. Repeat with a generic type reminder on each model.
+This gives 768 first responses per model. Use the same generation
+budget as the open work orders. The two existing independent panels
+stay closed apart from the two previously scheduled replications.

@@ -1,0 +1,60 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+import json
+
+import pytest
+
+from experiments.post_training.instructions233 import contracts, screen
+
+
+def reply(text: str) -> dict:
+    return dict(answer=text, finish_reason="stop", flags=dict(unclosed_think=False), usage=dict(completion_tokens=5))
+
+
+def test_customer_can_change_representation_independently_of_quantity():
+    source = screen.trial(screen.Skill.AUTHORITY, 0, False, screen.Prompt.NATIVE)
+    lock, revise = [
+        contracts.order("variety", source, schema, contracts.Cue.CURRENT)
+        for schema in (contracts.Schema.LOCK, contracts.Schema.REVISE)
+    ]
+    assert lock.task.messages[1:] == revise.task.messages[1:]
+    changes = [m["role"] for m in lock.task.messages if "switch units to a string" in m["content"]]
+    assert changes == ["user"]
+    answer = reply(json.dumps(lock.target))
+    assert contracts.grade(lock, answer).solved
+    assert contracts.grade(revise, answer) == contracts.Grade(False, True)
+    assert contracts.grade(revise, reply(json.dumps(revise.target))).solved
+    assert contracts.grade(lock, reply(json.dumps(dict(lock.target, units=1)))) == contracts.Grade(True, False)
+
+
+@pytest.mark.parametrize("bad", ["duplicate", "float", "boolean", "unclosed", "cut", "extra"])
+def test_reject_malformed_or_unfinished_record(bad):
+    source = screen.trial(screen.Skill.REVISION, 1, True, screen.Prompt.NATIVE)
+    case = contracts.order("snowball", source, contracts.Schema.NUMBERS, contracts.Cue.TYPES)
+    target: dict[str, object] = dict(case.target)
+    if bad == "float":
+        target["total"] = float(case.target["total"])
+    elif bad == "boolean":
+        target["total"] = True
+    elif bad == "extra":
+        target["fee"] = 17
+    row = reply(json.dumps(target))
+    if bad == "duplicate":
+        row["answer"] = '{"units":100,' + row["answer"][1:]
+    elif bad == "unclosed":
+        row["flags"]["unclosed_think"] = True
+    elif bad == "cut":
+        row["finish_reason"] = "length"
+    assert not contracts.grade(case, row).solved
+
+
+def test_one_wrong_type_loses_a_pair_and_the_cross_schema_comparison():
+    cases = contracts.panel("guided", size=1)
+    rows = {o.task.id: reply(json.dumps(o.target)) for o in cases}
+    case = next(o for o in cases if o.schema == contracts.Schema.STRINGS and o.cue == contracts.Cue.CURRENT)
+    rows[case.task.id] = reply(json.dumps(dict(case.target, units=int(case.target["units"]))))
+    report = contracts.summarize(cases, rows)
+    assert report["current"]["all_four"] == 5
+    assert report["current"]["schemas"]["strings"]["solved"] == 5
+    assert report["types"]["all_four"] == 6
