@@ -104,7 +104,7 @@ def test_numeric_olympiad_brief_does_not_offer_a_judge_fallback():
     assert "JudgeSpec fallback" in general
 
 
-def test_livecodebench_brief_example_matches_its_fresh_stdio_contract():
+def test_livecodebench_brief_example_matches_its_fresh_stdio_contract(tmp_path, monkeypatch):
     rendered = Prompt(verifier_prompt_template("livecodebench", ("stdio",))).render()
     grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
     _, heading, samples = rendered.partition("### Sample Input 1")
@@ -121,6 +121,22 @@ def test_livecodebench_brief_example_matches_its_fresh_stdio_contract():
     assert isinstance(spec, StdioSpec)
     samples = samples_in_prompt(task)
     assert samples == ((b"2 3\n", b"5\n"),)
+    assert samples_match_cases(task, spec, samples)
+
+    cases = tmp_path / "cases"
+    cases.mkdir()
+    (cases / "input_1.txt").write_bytes(b"4 9\n")
+    (cases / "output_1.txt").write_bytes(b"13\n")
+    monkeypatch.chdir(tmp_path)
+    construction = rendered.split("```python\n", 1)[1].split("\n```", 1)[0]
+    generated = {}
+    exec(construction, generated)
+    task = task.model_copy(update={
+        "context": ConversationInput(events=(TextMessage(role="user", content=generated["visible_sample"]),)),
+        "resources": ResourceGroups.model_validate({"verifier": generated["sample_resources"]}),
+    })
+    samples = samples_in_prompt(task)
+    assert samples == ((b"4 9\n", b"13\n"),)
     assert samples_match_cases(task, spec, samples)
 
 
