@@ -25,7 +25,7 @@ from taskforge.model.quality import QualityFinding, QualityProfile
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visible_text
 from taskforge.stages.quality import words as normalized_words
-from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS
+from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS, RESEARCH_PROMPT_ONLY_FILE
 from verifyit.modes.grade_mcq import extract_final_choice
 from verifyit.spec import McqExtraction, McqSpec, WorkspaceStateSpec
 
@@ -184,7 +184,10 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             " Use the checklist JudgeSpec with explicit criteria tied to the solver request. Each criterion must "
             "be required by the visible question or entailed by a complete correct answer. Accept equivalent "
             "supporting observations or reasoning when the question allows alternatives. Require explicit "
-            "claim endorsement before measuring checklist credit."
+            "claim endorsement before measuring checklist credit. In task.json resources.oracle, also embed "
+            f"{RESEARCH_PROMPT_ONLY_FILE} as an inline UTF-8 file. Its text is a concise, complete alternative "
+            "answer to exactly the visible requests, with no extra deliverables. The checklist must award it "
+            "full credit. Keep it separate from the canonical worked reply in solution/answer.txt."
         )
     if family in {"multichallenge", "facts-grounding-v2"}:
         instructions += (

@@ -28,6 +28,7 @@ from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import Repaired, Submission, Workpiece
 from taskforge.policy import Prompt
+from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE
 from taskforge.stages.workspace_contract import workspace_contract_findings
 from verifyit.spec import ExactSpec
 
@@ -77,6 +78,13 @@ def test_author_workspace_grader_example_passes_the_workspace_preflight():
         }
     )
     assert workspace_contract_findings(task) == ()
+
+
+def test_research_author_brief_renders_the_required_private_control_path():
+    rendered = Prompt(verifier_prompt_template("frontierscience-research", ("judge",))).render()
+
+    assert "resources.oracle" in rendered
+    assert RESEARCH_PROMPT_ONLY_FILE in rendered
 
 
 def test_choice_placement_and_source_copy_check():
