@@ -780,7 +780,12 @@ def _recipe_env(value: object) -> Iterator[str]:
 
 
 def run_step(
-    preset: presets.Preset, spec: SkyRLSpec, *, wandb_entity: str | None = None, forward_env: tuple[str, ...] = ()
+    preset: presets.Preset,
+    spec: SkyRLSpec,
+    *,
+    wandb_entity: str | None = None,
+    forward_env: tuple[str, ...] = (),
+    container_profile: job_pb2.ContainerProfile | None = job_pb2.CONTAINER_PROFILE_PRIVILEGED,
 ) -> ArtifactStep[SkyRLRun]:
     """Bind an RL specification to its declared execution resources."""
     layout = preset.recipe.layout
@@ -812,7 +817,7 @@ def run_step(
             job_timeout_seconds=layout.job_timeout_seconds,
             wandb_entity=wandb_entity or preset.wandb_entity,
             required_env_vars=tuple(dict.fromkeys((*required_env, *forward_env))),
-            container_profile=job_pb2.CONTAINER_PROFILE_PRIVILEGED,
+            container_profile=container_profile,
             role_topology=layout.role_topology,
         ),
         export_hf=preset.export != "none",
