@@ -59,6 +59,8 @@ class ActionMode(StrEnum):
     REBUILD = "rebuild"
     SELECT = "select"
     ADAPT = "adapt"
+    REDRAFT = "redraft"
+    RESTORE = "restore"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
@@ -68,6 +70,7 @@ REGROUP = (ActionMode.SORT_HINT, ActionMode.BACKLOG)
 CHECKED = (ActionMode.REVIEW, ActionMode.REVIEW_BACKLOG)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
+REASSEMBLE = (ActionMode.REDRAFT, ActionMode.RESTORE)
 REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *REGROUP, *CHECKED, *REWRITES)
 
 
@@ -195,18 +198,26 @@ def sorting_requested(history: list[dict[str, str]]) -> bool:
 
 def route(history: list[dict[str, str]], mode: ActionMode) -> ActionMode:
     """Use the grouped sort example only on a user sorting cue."""
-    if mode not in ROUTING:
+    if mode not in (*ROUTING, *REASSEMBLE):
         return mode
     if sorting_requested(history):
         return ActionMode.GROUP
-    if mode == ActionMode.ADAPT and sum(m["role"] == "user" for m in history) > 1:
-        return ActionMode.REFRESH
+    if sum(m["role"] == "user" for m in history) > 1:
+        if mode == ActionMode.ADAPT:
+            return ActionMode.REFRESH
+        if mode == ActionMode.REDRAFT:
+            return ActionMode.BACKLOG
+        if mode == ActionMode.RESTORE:
+            return ActionMode.PRESERVE
     return ActionMode.SYNTAX
 
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
-    mode = route(history, mode)
+    selected = route(history, mode)
+    if mode == ActionMode.RESTORE and selected == ActionMode.PRESERVE:
+        history = regroup(history)
+    mode = selected
     preserve = mode in (ActionMode.PRESERVE, ActionMode.REFRESH)
     constrained = preserve or mode in (
         ActionMode.LINE,

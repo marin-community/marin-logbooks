@@ -4125,3 +4125,27 @@ was 76.67%, a 45.43% error reduction against v0.25 Meaning. It
 generated 409,474 tokens. Against Guided Binding the score fell
 3.54 points [−8.96, 1.77]. Travel fell from 107/150 to 94/150
 with 540,417 tokens on Short. Keep the release.
+
+### 2027-01-01 01:21 UTC — Rebuild the request for edits without sorting
+
+Short solved five gauge pairs with Backlog. The prompt discards
+the earlier write command and combines both user requests in order.
+It also solved only two visit pairs. Group solved 16 visit pairs.
+Before scoring Broad with Backlog, test two ways of combining
+these prompts. Both use Group for sorting cues and Syntax for the
+first delivery otherwise. When a revision has no sorting cue,
+Redraft uses Backlog. Restore combines the requests in the same
+way and gives the simpler Preserve guidance. The original source
+read stays in the tool role. Recheck the choice after each user
+request. A quotation can still trigger the sorting cue.
+
+Run both on v0.25 and Broad. Use first attempts on the 72 pairs.
+Report the paired change against Select and the matched release
+prompt. Include results for the remaining models as secondary
+comparisons. If the release improves, keep the stronger reference.
+Use the same replay and cost tests.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+  "$MODEL" "$ENDPOINT" "$PRIVATE/assemble-$MODEL" --mode collect --study assemble
+```
