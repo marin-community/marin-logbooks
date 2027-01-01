@@ -209,7 +209,7 @@ def structure_inputs(
     categories = set()
     answers = Counter()
     possible = len(reserve)
-    cap = 1 if canary else max(2, possible // 6)
+    cap = 1 if canary or refill_receipt else max(2, possible // 6)
     selected = []
     for row in proposal_rows if include_primary else reserve:
         proposal = row["proposal"]
@@ -424,7 +424,10 @@ def run_materialization(
         attempted = measured["items"]
         if measured["runtime"] == runtime:
             retained = [row for row in attempted if row["digest"]]
-    exclude = set(excluded_slots) | {row["original_status"] for row in attempted}
+    # A screened structural refill supplies distinct proposals for open slots the canary failed.
+    exclude = set(excluded_slots) | {
+        row["original_status"] for row in attempted if row["digest"] or structure_refill_receipt is None
+    }
     used = set(attempted_proposals) | {row["proposal"] for row in attempted}
     match family:
         case "ifbench" | "simpleqa-verified" if refill_inputs:
