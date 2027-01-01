@@ -179,7 +179,11 @@ def pin_recovery(manifest: StoragePath, output: StoragePath, plan: dict, *, resu
         write(manifest, plan)
 
 
-async def run(root: StoragePath, runtime: str, *, prepare: bool, resume: bool):
+async def run(
+    root: StoragePath, runtime: str, *, prepare: bool, resume: bool, share_phase_permits: bool = False
+):
+    if share_phase_permits and (prepare or not resume):
+        raise ValueError("Shared screened permits require the original checkpoints")
     cohorts, output, plan = stage(root, runtime, write_inputs=not prepare)
     if prepare:
         print("P1_SCREENED_PLAN", json.dumps(dict(Counter(row["family"] for row in plan["slots"]))), flush=True)
@@ -191,6 +195,7 @@ async def run(root: StoragePath, runtime: str, *, prepare: bool, resume: bool):
                 root, output, cohorts, Path(directory), "chat", False, resume, None, True,
                 stage="p1", wave=WAVE, chat_concurrency=4, adversary_bypass_families=ADVERSARY_BYPASS_FAMILIES,
                 quality_checks=True, preserve_driver_index=resume, packet_judge=True, together_teachers=True,
+                shared_phase_slots=8 if share_phase_permits else None,
             )
         )
         while not validation.done():
@@ -207,8 +212,12 @@ def main():
     parser.add_argument("--runtime", required=True)
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--share-phase-permits", action="store_true")
     arguments = parser.parse_args()
-    asyncio.run(run(arguments.root, arguments.runtime, prepare=arguments.prepare, resume=arguments.resume))
+    asyncio.run(
+        run(arguments.root, arguments.runtime, prepare=arguments.prepare, resume=arguments.resume,
+            share_phase_permits=arguments.share_phase_permits)
+    )
 
 
 if __name__ == "__main__":

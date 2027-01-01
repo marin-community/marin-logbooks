@@ -190,6 +190,7 @@ def main():
         "--packet-judge", action="store_true", help="Use the reviewed VerifyIt judge pin and quality checks"
     )
     parser.add_argument("--chat-concurrency", type=int, default=12)
+    parser.add_argument("--shared-phase-slots", type=int)
     parser.add_argument("--qualified-proposals", type=StoragePath)
     parser.add_argument("--skip-accepted-index", type=StoragePath, help="Keep accepted tasks from a completed wave")
     parser.add_argument("--count", type=int, default=COUNT)
@@ -271,6 +272,7 @@ def main():
                 shared_teacher_routes=tuple(args.shared_teacher_routes) if args.shared_teacher_routes else None,
                 packet_judge=args.packet_judge,
                 together_teachers=args.together_teachers,
+                shared_phase_slots=args.shared_phase_slots,
                 preserve_driver_index=args.resume_held,
             )
         )

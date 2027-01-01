@@ -29,10 +29,13 @@ async def launch(
     infra_runtime: str | None,
     workspace_validity_recovery: bool = False,
     resume_phase: str | None = None,
+    share_phase_permits: bool = False,
 ) -> None:
     """Run the standard fresh P1 driver for agentic and chat cohorts."""
     if resume_phase is not None and not workspace_validity_recovery:
         raise ValueError("Single-phase launch requires workspace validity recovery")
+    if share_phase_permits and (not resume or routes is not None):
+        raise ValueError("Shared phase permits require a Together checkpoint resume")
     phases = (resume_phase,) if resume_phase is not None else tuple(PHASES)
     suffix = f"-{resume_phase}" if resume_phase is not None else ""
     audit = root / "p1/human-audit"
@@ -54,6 +57,9 @@ async def launch(
         "slots": {phase: len(families) * COUNT for phase, families in PHASES.items()},
         "receipt_reuse": 0,
     }
+    phase_caps = {"agentic": 12, "chat": 24}
+    if share_phase_permits:
+        receipt["shared_phase_slots"] = {phase: phase_caps[phase] for phase in phases}
     original = output / "launch.json"
     if resume:
         previous = read(original)
@@ -108,6 +114,7 @@ async def launch(
             "--packet-judge",
             *(("--shared-teacher-routes", *routes) if routes is not None else ("--together-teachers",)),
             *(("--resume-held",) if resume else ()),
+            *(("--shared-phase-slots", str(phase_caps[phase])) if share_phase_permits else ()),
         )
     codes = await asyncio.gather(*(job.wait() for job in jobs.values()))
     outcomes = dict(zip(jobs, codes, strict=True))
@@ -126,6 +133,7 @@ def main() -> None:
     parser.add_argument("--workspace-validity-recovery", action="store_true")
     parser.add_argument("--phase", choices=tuple(PHASES), help="Resume a single pilot phase in a separate Iris root")
     parser.add_argument("--together", action="store_true")
+    parser.add_argument("--share-phase-permits", action="store_true")
     parser.add_argument("--infra-runtime", help="Exact runtime commit with the Shellbox lifecycle fix")
     args = parser.parse_args()
     if args.infra_runtime and not (args.resume and args.together):
@@ -151,6 +159,7 @@ def main() -> None:
             infra_runtime=args.infra_runtime,
             workspace_validity_recovery=args.workspace_validity_recovery,
             resume_phase=args.phase,
+            share_phase_permits=args.share_phase_permits,
         )
     )
 

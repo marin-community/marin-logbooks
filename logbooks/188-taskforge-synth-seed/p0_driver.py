@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
+from dataclasses import asdict
 from itertools import zip_longest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -29,17 +30,22 @@ from p1_quality import (
     verifier_prompt_template,
 )
 from pydantic import TypeAdapter
+from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import get_secret, require_secret
 from rolloutengine.agents.pi.worker import WORKER_PI_VERSION, _pi_package
+from taskforge.driver import SharedDriverPool, run_pool, shared_driver_pool
 from taskforge.llm.client import ModelUnavailable
 from taskforge.llm.glm_client import GlmClient
 from taskforge.llm.policy import EffortPlacement, LLMPolicy, LLMProviderConfig
 from taskforge.policy import GRADER_BASE_IMAGE, load_policy
+from taskforge.resources.machine_pool import MachinePoolStatistics
 from taskforge.wiring import endpoint_source
 
 MODULES = ("numpy", "pandas", "scipy", "sklearn", "matplotlib")
 HERE = Path(__file__).parent
+P1_COHORT_LIMIT = 6
+SANDBOXES_PER_WORKPIECE = 6
 POOL_METRICS = re.compile(rb"MACHINE_POOL created=(\d+) reused=(\d+) reset_failures=(\d+) peak=(\d+)")
 
 
@@ -219,12 +225,15 @@ async def drive(
     shared_teacher_routes: tuple[str, str] | None = None,
     packet_judge: bool = False,
     together_teachers: bool = False,
+    shared_phase_slots: int | None = None,
 ):
+    if shared_phase_slots is not None and (stage != "p1" or not together_teachers or prepare):
+        raise ValueError("Shared phase permits require a runnable Together P1 wave")
     if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
         raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
     if stage == "p0" and phase == "agentic" and not prepare and not resume_held:
         await transport(root)
-    gate = asyncio.Semaphore(6 if stage == "p1" else 3)
+    gate = asyncio.Semaphore(P1_COHORT_LIMIT if stage == "p1" else 3)
     readiness = (
         ProviderReadiness(dict(load_policy(Path("lib/taskforge/src/taskforge/policy/defaults")).entries))
         if packet_judge and not prepare and not together_teachers
@@ -245,7 +254,7 @@ async def drive(
             by_family[selection[1][0]].append(selection)
         selected = [selection for row in zip_longest(*by_family.values()) for selection in row if selection is not None]
 
-    async def cohort(index, key, proposals):
+    async def cohort(index, key, proposals, shared: SharedDriverPool | None = None):
         family, role, image = key
         policy = json.loads((HERE / "overlays" / f"{role}-author.json").read_text())
         if shared_teacher_routes is not None:
@@ -303,10 +312,13 @@ async def drive(
             )
         driver_env = None
         if hosted_teachers or together_teachers:
-            driver_env = dict(os.environ)
-            driver_env.pop("GLM_RELAY_JOB", None)
-            base, secret = (PACKET_JUDGE_URL, "TOGETHER_API_KEY") if together_teachers else (HOSTED_URL, HOSTED_SECRET)
-            driver_env.update(GLM_BASE_URL=base, GLM_API_KEY=require_secret(secret))
+            if shared is None:
+                driver_env = dict(os.environ)
+                driver_env.pop("GLM_RELAY_JOB", None)
+                base, secret = (
+                    (PACKET_JUDGE_URL, "TOGETHER_API_KEY") if together_teachers else (HOSTED_URL, HOSTED_SECRET)
+                )
+                driver_env.update(GLM_BASE_URL=base, GLM_API_KEY=require_secret(secret))
             counterpart = "mistral" if role == "deepseek" else "deepseek"
             for model_role, teacher in (("author", role), ("solver", counterpart), ("adversary", counterpart)):
                 policy[f"{model_role}.model"] = PACKET_JUDGE_MODEL if together_teachers else HOSTED_TEACHERS[teacher]
@@ -383,45 +395,73 @@ async def drive(
             if readiness is not None and not hosted_teachers:
                 await readiness.wait(policy)
             started = time.time()
-            driver = await asyncio.create_subprocess_exec(
-                sys.executable,
-                "-m",
-                "taskforge.driver",
-                "run",
-                "--inputs",
-                str(sample),
-                "--output",
-                str(destination),
-                "--policy",
-                str(overlay),
-                "--work-dir",
-                str(folder / "work"),
-                "--arm",
-                "S",
-                "--pool",
-                pool,
-                "--concurrency",
-                concurrency,
-                *(("--resume-held",) if resume_held else ()),
-                *(("--ranks", ",".join(map(str, ranks))) if ranks else ()),
-                env=driver_env,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-                limit=1024 * 1024,
-            )
+            failure = None
             stats = {}
             recoveries = 0
-            assert driver.stdout is not None
-            async for line in driver.stdout:
-                sys.stdout.buffer.write(line)
-                sys.stdout.buffer.flush()
-                if b"left in availability window, retrying in" in line:
-                    recoveries += 1
-                if metrics := POOL_METRICS.search(line):
-                    stats = dict(
-                        zip(("created", "reused", "reset_failures", "peak"), map(int, metrics.groups()), strict=True)
-                    )
-            status = await driver.wait()
+            if shared is not None:
+                source = endpoint_source(
+                    PACKET_JUDGE_URL,
+                    None,
+                    require_secret("TOGETHER_API_KEY"),
+                    PACKET_JUDGE_MODEL,
+                    load_policy(Path("lib/taskforge/src/taskforge/policy/defaults")).setting("provider.pool", str),
+                )
+                arguments = argparse.Namespace(
+                    inputs=str(sample),
+                    output=str(destination),
+                    policy=str(overlay),
+                    work_dir=str(folder / "work"),
+                    arm="S",
+                    resume_held=resume_held,
+                    ranks=ranks,
+                    buckets=4096,
+                    bucket_range=None,
+                    concurrency=int(concurrency),
+                    pool=int(pool),
+                )
+                try:
+                    await run_pool(arguments, shared=shared, source=source)
+                except Exception as error:
+                    failure = error
+                status = int(failure is not None)
+            else:
+                driver = await asyncio.create_subprocess_exec(
+                    sys.executable,
+                    "-m",
+                    "taskforge.driver",
+                    "run",
+                    "--inputs",
+                    str(sample),
+                    "--output",
+                    str(destination),
+                    "--policy",
+                    str(overlay),
+                    "--work-dir",
+                    str(folder / "work"),
+                    "--arm",
+                    "S",
+                    "--pool",
+                    pool,
+                    "--concurrency",
+                    concurrency,
+                    *(("--resume-held",) if resume_held else ()),
+                    *(("--ranks", ",".join(map(str, ranks))) if ranks else ()),
+                    env=driver_env,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.STDOUT,
+                    limit=1024 * 1024,
+                )
+                assert driver.stdout is not None
+                async for line in driver.stdout:
+                    sys.stdout.buffer.write(line)
+                    sys.stdout.buffer.flush()
+                    if b"left in availability window, retrying in" in line:
+                        recoveries += 1
+                    if metrics := POOL_METRICS.search(line):
+                        stats = dict(
+                            zip(("created", "reused", "reset_failures", "peak"), map(int, metrics.groups()), strict=True)
+                        )
+                status = await driver.wait()
             receipt = {
                 "family": family,
                 "author": role,
@@ -432,6 +472,9 @@ async def drive(
                 "backoff_events": recoveries,
                 "exit_code": status,
             }
+            if shared is not None:
+                receipt["shared_phase_slots"] = shared.workpieces.slots
+                receipt["pool_and_backoff_scope"] = "Prior cohort attempts only; shared activity is in the phase pool receipt and job logs"
             if together_teachers:
                 receipt["teacher_provider"] = {"base_url": PACKET_JUDGE_URL, "model": PACKET_JUDGE_MODEL}
             if shared_teacher_routes is not None:
@@ -450,14 +493,47 @@ async def drive(
             metrics_path.write_text(json.dumps(receipt, sort_keys=True))
             print(f"{stage.upper()}_COHORT_METRICS", name, json.dumps(receipt, sort_keys=True), flush=True)
             if status:
-                raise RuntimeError(f"{stage.upper()} driver failed for {name}")
+                raise RuntimeError(f"{stage.upper()} driver failed for {name}") from failure
+
+    async def run_cohorts(shared: SharedDriverPool | None = None):
+        return await asyncio.gather(
+            *(cohort(index, key, tasks, shared) for index, key, tasks in selected), return_exceptions=True
+        )
 
     stop = asyncio.Event()
     monitor = None if prepare else asyncio.create_task(sample_sandboxes(output, stop, resume_held, cohort_name or wave))
     try:
-        results = await asyncio.gather(
-            *(cohort(index, key, tasks) for index, key, tasks in selected), return_exceptions=True
-        )
+        if shared_phase_slots is None:
+            results = await run_cohorts()
+        else:
+            cohort_slots = 2 if phase == "agentic" else (chat_concurrency or 12)
+            max_slots = min(P1_COHORT_LIMIT, len(selected)) * cohort_slots
+            if not 0 < shared_phase_slots <= max_slots:
+                raise ValueError(f"Shared {phase} workpiece slots must be within the existing {max_slots}-slot cap")
+            configure_coreweave_s3()
+            policy = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
+            capacity = SANDBOXES_PER_WORKPIECE * shared_phase_slots
+            job = get_job_info()
+            if job is None:
+                raise ValueError("Shared P1 phase pools require Iris")
+            identity = job.job_id.to_wire().rsplit("/", 1)[-1] + f"-{job.attempt_id}"
+            aggregate = output / "shared-pools" / f"{identity}.json"
+            peak = 0
+
+            def record_pool(statistics: MachinePoolStatistics) -> None:
+                record = {
+                    "phase": phase, "workpiece_capacity": shared_phase_slots, "workpiece_peak": peak,
+                    "machine_capacity": capacity, **asdict(statistics),
+                }
+                aggregate.write_text(json.dumps(record, sort_keys=True))
+                print("P1_SHARED_POOL", json.dumps(record, sort_keys=True), flush=True)
+
+            async with shared_driver_pool(policy, shared_phase_slots, capacity, report_statistics=record_pool) as pool:
+                print("P1_SHARED_PERMITS", phase, shared_phase_slots, capacity, flush=True)
+                try:
+                    results = await run_cohorts(pool)
+                finally:
+                    peak = pool.workpieces.peak
     finally:
         stop.set()
         if monitor is not None:

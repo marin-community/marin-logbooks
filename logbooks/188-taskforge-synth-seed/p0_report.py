@@ -93,6 +93,7 @@ async def main():
     receipt = []
     completed = 0
     recorded_metrics = set()
+    pool_roots = {runs}
     for sample in cohorts:
         cohort_name = sample.parent.name
         attempts = [runs / cohort_name]
@@ -103,6 +104,7 @@ async def main():
         keys = [input_key(row["proposal"]) for row in json.loads(sample.read_text())["sample"]]
         screened = screened_cohort_runs(runs / cohort_name, keys, replacements)
         active = (attempts[-1],) if screened is None else screened
+        pool_roots.update(run.parent for run in (*attempts, *(screened or ())))
         completed += bool(active) and all((run / "cohort-metrics.json").exists() for run in active)
         for run in (*attempts, *(screened or ())):
             metrics = run / "cohort-metrics.json"
@@ -239,6 +241,11 @@ async def main():
         summary["task_tokens"] = task_tokens
     if args.stage == "p1":
         summary["terminal_reasons"] = terminal_reasons
+        summary["shared_pools"] = [
+            json.loads(path.read_text())
+            for root in sorted(pool_roots, key=str)
+            for path in sorted((root / "shared-pools/*.json").glob(), key=str)
+        ]
     if args.job_prefix:
         summary["sandbox_lifetimes"] = sandbox_job_peak(args.job_prefix)
     sample = runs / "sandbox-samples.json"

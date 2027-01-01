@@ -206,7 +206,8 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         )
     if family in {"multichallenge", "facts-grounding-v2"}:
         instructions += (
-            " Supply one complete private reference and an explicit criteria array tied to the visible request. "
+            " Set grader.parameters.references to a JSON array containing one complete private reference reply. "
+            "Set grader.parameters.criteria to an array of requirements tied to the visible request. "
             "Taskforge supplies the binary VerifyIt judge instructions, labels and scores."
         )
     if family == "multichallenge":
