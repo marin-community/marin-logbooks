@@ -2551,3 +2551,13 @@ Direct marker faults in successive four-update blocks were 13/684, 11/704, 10/73
 Start Dualboth from the same Dualshort export as Dualmore. Hold the optimizer restart, seed, training panels, 16 updates, monitor, algebra rule and boundary costs fixed. Add the same shortest-reply length cost to direct training groups only when all four replies are correct, terminate normally and contain no reasoning markers. Keep the original rewards for faulty or unsolved groups. The length cost cannot directly shorten wrong replies. Track the incidence and token share of direct replies above 512 tokens, sampled marker faults by block and paired correct-answer lengths by mode against Dualmore.
 
 Use only step 16 with the [unchanged promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial). Replay both modes and verify the training panels against Dualmore. Keep the mixed practice and release gates unchanged.
+
+[Dualboth](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer from Dualshort step 16. It uses the same 16-update SkyRL configuration, seed 1721231 and mixed split. Verify actual training groups and charges against the archived draws. Reuse the monitor unchanged. Compare step 16 against this run’s step zero and the prior Dualshort endpoint.
+
+The data round trip verified all 560 training and 208 monitor rows. Both training modes carry the shortest-reply rule. All 39 targeted tests passed. The native [length penalty](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) test checks the direct cost, mixed grades, cutoffs, stray closing markers and unchanged evaluation rewards. Comparing the staged tasks with Dualmore found only the 192 intended direct label changes. Preflight verified the parent inventory, launcher bundle and interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm dualboth --version 2027.01.01.13
+uv run --no-sync python -m "$module" --arm dualboth --version 2027.01.01.13 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

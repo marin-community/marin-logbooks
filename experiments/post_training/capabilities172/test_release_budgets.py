@@ -111,3 +111,25 @@ def test_tail_penalty_uses_only_clean_peers_and_protects_short_replies(tmp_path)
     assert result["cutoff"]["shaped"] == pytest.approx([0.90625, 23 / 24, 1, 1])
     assert result["nested"]["shaped"] == pytest.approx([0.875, 11 / 12, 1, 0.75])
     assert result["eval"]["shaped"] == [1, 1, 1, 1]
+
+
+def test_direct_length_cost_requires_four_clean_correct_completions(tmp_path):
+    task = release_dual.gsm_task(0, "What is two plus five?", "7")
+    labelled = release_length.label_dual_training(task, release_length.BOTH_SHORTEST)
+    path = tmp_path / "direct.json"
+    path.write_text(
+        json.dumps(
+            {
+                "generator": release_rl.stopping_recipe(release_rl.stopping_preset()).to_skyrl()["generator"],
+                "ids": [list(range(20, 20 + n)) for n in (80, 40, 20, 50)],
+                "extra_marker": END_THINK,
+                "solved": labelled.model_dump(mode="json"),
+            }
+        )
+    )
+    result = run_native_test("cloud.iris.tests.ih172_budget_probe", [str(path)])
+    assert result["clean"]["shaped"] == pytest.approx([0.8125, 0.875, 1, 0.85])
+    assert result["failed"]["shaped"] == [1, 1, 0, 1]
+    assert result["cutoff"]["incidence"] == 0
+    assert result["nested"]["shaped"] == [1, 1, 1, 0.75]
+    assert result["eval"]["shaped"] == [1, 1, 1, 1]

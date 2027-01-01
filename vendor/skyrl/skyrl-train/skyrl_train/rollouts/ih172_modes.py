@@ -2,11 +2,12 @@
 
 from typing import Any
 
-from skyrl_train.rollouts.ih172_length import END_THINK, START_THINK
 from skyrl_train.trajectory_runners.types import TaskRequestBatch, TrajectoryBatch
 from taskcompendium.models import TaskSpec
 
 MODE = "ih172_mode"
+START_THINK = 128002
+END_THINK = 128003
 
 
 def mode_template(task: TaskSpec, template: dict[str, Any]) -> dict[str, Any]:

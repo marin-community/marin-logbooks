@@ -60,7 +60,8 @@ def probe(phase, step, task, case="original"):
         elif case == "cutoff":
             output["stop_reasons"][2] = "length"
         elif case == "nested":
-            output["response_ids"] = [*responses[:3], [responses[3][0], *responses[3]]]
+            marker = data.get("extra_marker", responses[3][0])
+            output["response_ids"] = [*responses[:3], [marker, *responses[3]]]
             output["loss_masks"][3].append(1)
     batch = finalize_trajectory_batch(request, output, data["generator"])
     return {

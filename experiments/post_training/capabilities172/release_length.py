@@ -22,6 +22,7 @@ from experiments.post_training.capabilities172 import (
     release_rl,
 )
 
+BOTH_SHORTEST = "both_shortest"
 MATCHED_UPDATES = 16
 EARLY_UPDATES = 13
 EARLY_SEED = 1721232
@@ -40,6 +41,7 @@ class Arm(StrEnum):
     DUAL_MORE = "dualmore"
     DUAL_MEDIAN = "dualmedian"
     DUAL_TAIL = "dualtail"
+    DUAL_BOTH = "dualboth"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -52,8 +54,10 @@ class Arm(StrEnum):
 
 
 def label_dual_training(task: TaskSpec, reference: str) -> TaskSpec:
-    """Apply the selected length rule only to thinking-mode training groups."""
+    """Apply the selected length rule to the requested training modes."""
     mode = task.labels[release_dual.MODE]
+    if reference == BOTH_SHORTEST and mode in ("algebra", "gsm"):
+        return release_budgets.label_solved(task, release_budgets.SOLVED_LABEL)
     if mode == "gsm":
         return task
     if mode != "algebra":
@@ -69,7 +73,7 @@ def stage_dual_length(*, source: str, output: str, reference: str) -> None:
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL):
+    if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH):
         parent, revision, step = Arm.DUAL_SHORT.job_name, DUAL_SHORT_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-dualshort-exports"
     elif arm == Arm.DUAL_SHORT:
@@ -96,12 +100,13 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
-    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL):
+    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH):
         reference = {
             Arm.DUAL_SHORT: release_budgets.SOLVED_LABEL,
             Arm.DUAL_MORE: release_budgets.SOLVED_LABEL,
             Arm.DUAL_MEDIAN: release_budgets.MEDIAN_LABEL,
             Arm.DUAL_TAIL: release_budgets.TAIL_LABEL,
+            Arm.DUAL_BOTH: BOTH_SHORTEST,
         }[arm]
         data = apply(dataset, stage_dual_length, version=version, source=source, output=OUT, reference=reference)
     elif arm == Arm.DUAL:

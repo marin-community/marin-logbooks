@@ -1,8 +1,9 @@
-"""The Snowball stopping study's constrained updates on labelled algebra training groups."""
+"""The Snowball stopping study's constrained updates on labelled training groups."""
 
 import math
 from statistics import median
 
+from skyrl_train.rollouts.ih172_modes import MODE, valid_boundary
 from skyrl_train.trajectory_runners.trajectory_reward_shaping import (
     NormalizedReward,
     refresh_trajectory_reward_shaping_metrics,
@@ -14,8 +15,6 @@ SOLVED_LABEL = "ih172_shortest_clean"
 MEDIAN_LABEL = "ih172_group_median_clean"
 TAIL_LABEL = "ih172_longer_clean"
 DRAWS = 4
-START_THINK = 128002
-END_THINK = 128003
 MAX_COST = 0.25
 TAIL_FLOOR = 256
 
@@ -47,6 +46,10 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
         raise ValueError("Expected four single-turn responses")
     if any(batch.get("exclude_from_baseline") or []):
         return
+    modes = {row.spec.task.labels.get(MODE, "algebra") for row in request.rows}
+    if len(modes) != 1 or ("gsm" in modes and shortest is None):
+        raise ValueError("Expected one mode and a shortest-reply rule for direct answers")
+    mode = modes.pop()
     lengths = []
     for i, ids in enumerate(batch["response_ids"]):
         if parts[i]["successful_length"] != 0:
@@ -56,10 +59,7 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
             (outcomes[i] == 1 if frozen is None else outcomes[i] > 0)
             and stops[i] == "stop"
             and parts[i]["reasoning_span"] == 0
-            and tokens[:1] == [START_THINK]
-            and tokens.count(START_THINK) == 1
-            and tokens.count(END_THINK) == 1
-            and tokens.index(END_THINK) > 1
+            and valid_boundary(mode, tokens)
         )
         lengths.append(len(tokens) if eligible else 0)
 
