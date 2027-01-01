@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
+from hashlib import sha256
 
 import pytest
-from p1_direct_materialization import run_materialization, stage_native_input
+import p1_direct_materialization as direct
 from p1_ifbench_direct import verified_instruction_task
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from p1_rno_native_remaining import archived_receipts
 from p1_screened_status import effective_slots, screened_slots, slot_status_paths
 from p1_simpleqa_direct import question_and_aliases
 from rigging.filesystem.storage_path import StoragePath
@@ -95,8 +97,44 @@ def test_original_task_id_with_directory_keeps_controls_next_to_the_input(tmp_pa
         },
     )
     task = task.model_copy(update={"id": "source/reviewed-task"})
-    path = stage_native_input(StoragePath(str(tmp_path)), task, controls)
+    path = direct.stage_native_input(StoragePath(str(tmp_path)), task, controls)
     assert source_controls(str(path), task) == controls
+
+
+def test_native_archive_prefers_only_a_seal_bound_to_the_original_receipt(tmp_path):
+    base = StoragePath(str(tmp_path))
+    old = base / "canary/receipt.json"
+    sealed = old.parent / "scale-ready.json"
+    payload = json.dumps({"packet_sha256": FINAL_PACKET_SHA, "items": [{"status": "accepted"}]}).encode()
+    old.write_bytes(payload)
+    updated = {"packet_sha256": FINAL_PACKET_SHA, "items": [{"proposal": "seed"}]}
+    sealed.write_text(json.dumps({**updated, "original_receipt_sha256": sha256(payload).hexdigest()}))
+    assert [path for path, _ in archived_receipts(base)] == [sealed]
+
+    old.write_bytes(payload + b" ")
+    assert [path for path, _ in archived_receipts(base)] == [old]
+
+
+def test_structure_refill_rejects_a_changed_sealed_sample(tmp_path, monkeypatch):
+    root = StoragePath(str(tmp_path))
+    audit = root / "p1/human-audit"
+    packet = b"[]"
+    (audit / "review-bundle-v11.json").write_bytes(packet)
+    (audit / "review-unblinding-key-v11.json").write_text("{}")
+    packet_sha = sha256(packet).hexdigest()
+    monkeypatch.setattr(direct, "FINAL_PACKET_SHA", packet_sha)
+    sample = root / "refill/pdbthink/sample.json"
+    original = b'{"sample": [], "reserve": []}'
+    sample.write_bytes(original + b" ")
+    receipt = root / "refill/receipt.json"
+    receipt.write_text(json.dumps({
+        "packet_sha256": packet_sha,
+        "sample": str(sample),
+        "sample_sha256": sha256(original).hexdigest(),
+    }))
+
+    with pytest.raises(ValueError, match="does not bind the approved packet and proposals"):
+        direct.structure_inputs(root, refill_receipt=receipt)
 
 
 def test_screened_structural_refill_can_fill_a_failed_canary_slot(tmp_path, monkeypatch):
@@ -121,7 +159,7 @@ def test_screened_structural_refill_can_fill_a_failed_canary_slot(tmp_path, monk
 
     monkeypatch.setattr("p1_direct_materialization.structure_inputs", capture)
     with pytest.raises(ValueError, match="no additional qualified"):
-        run_materialization(
+        direct.run_materialization(
             root, root / "new-wave", "pinned", "pdbthink",
             canary_receipt=receipt, structure_refill_receipt=refill,
         )
