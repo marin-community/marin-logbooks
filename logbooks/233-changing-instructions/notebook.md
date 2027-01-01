@@ -5396,3 +5396,35 @@ every fragment of every revision they reached. Variety still
 never passed the separate readback check. The cheapest condition
 used 1.65 times the generated tokens of release Redraft. Keep
 the verification requirement and retire this interface for now.
+
+### 2027-01-01 10:00 UTC — The Fieldwork shortfall replicates
+
+Both new supervised runs completed with finite losses on every
+step and 39 indexed shards covering 502 tensors in each export.
+The final 32 losses averaged 0.1156 and 0.1967. Verified the
+original agent and text commitments and the model-specific
+text prompts for both replications. Ran Fieldwork as specified.
+All four models used the same 384 episodes, grouped into 192
+pairs. Every success replayed. The same release comparator
+applies to all three seeds.
+
+| Model or RL seed | First stage / 384 | Both stages / 384 | Pairs / 192 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Release Redraft | 186 | 36 | 7 | 35,074 |
+| Variety 20261020 | 170 | 33 | 0 | 35,184 |
+| Variety 20261021 | 153 | 31 | 1 | 38,586 |
+| Variety 20261022 | 150 | 40 | 1 | 34,026 |
+
+For each new replica the paired difference against release
+was −3.13 percentage points [−5.73, −0.52], with one win and
+seven losses. Generation changed by +10.01% and −2.99%.
+As with release, all solved pairs were in the count report.
+All four models solved zero pairs in each of the five remaining
+workflows (credits, notices, paths, sheets and shelf lists).
+These low scores make the panel a weak measure of differences
+on those workflows. There is no evidence of agent transfer.
+Keep the independent comparison closed.
+
+Static and Negotiated started from release using versions
+`2027.01.01.56` and `2027.01.01.57`, respectively. These models
+will use open development data for selection.
