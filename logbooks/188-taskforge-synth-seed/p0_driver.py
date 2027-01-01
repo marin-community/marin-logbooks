@@ -47,6 +47,8 @@ MODULES = ("numpy", "pandas", "scipy", "sklearn", "matplotlib")
 HERE = Path(__file__).parent
 P1_COHORT_LIMIT = 6
 SANDBOXES_PER_WORKPIECE = 6
+RNO_ROUTES = ("/serve/teacher-deepseek-rno2a-188-scale", "/serve/teacher-mistral-rno2a-188-scale")
+RNO_MODELS = ("teacher-deepseek-v4.1-flash-1214", "teacher-mistral-5-flash-preview")
 POOL_METRICS = re.compile(rb"MACHINE_POOL created=(\d+) reused=(\d+) reset_failures=(\d+) peak=(\d+)")
 
 
@@ -228,15 +230,23 @@ async def drive(
     together_teachers: bool = False,
     shared_phase_slots: int | None = None,
     daytona_api_key_env: str | None = None,
+    shared_teacher_tasks: tuple[str, str] | None = None,
 ):
     shared_rno = shared_phase_slots is not None and shared_teacher_routes is not None
     if shared_phase_slots is not None and (stage != "p1" or prepare or not (together_teachers or shared_rno)):
         raise ValueError("Shared phase permits require a runnable P1 wave with pinned teacher routing")
-    if shared_rno and (
-        together_teachers
-        or shared_teacher_routes != ("/serve/teacher-deepseek-rno2a-188-scale", "/serve/teacher-mistral-rno2a-188-scale")
-    ):
-        raise ValueError("Shared RNO permits require the two separately smoke-checked non-GLM teacher aliases")
+    if shared_rno:
+        if together_teachers:
+            raise ValueError("Shared RNO permits require the pinned non-GLM teacher models")
+        if shared_teacher_routes != RNO_ROUTES:
+            if shared_teacher_tasks is None:
+                raise ValueError("Private broker routes require the verified serving tasks")
+            assert shared_teacher_routes is not None
+            client = iris_ctx().client
+            for route, model, task in zip(shared_teacher_routes, RNO_MODELS, shared_teacher_tasks, strict=True):
+                entries = client.list_endpoint_instances(route)
+                if len(entries) != 1 or entries[0].task_id != task or entries[0].metadata.get("model") != model:
+                    raise ValueError("The private broker route differs from the smoke-checked serving task")
     if daytona_api_key_env and not shared_rno:
         raise ValueError("The Daytona RL deployment is scoped to the shared RNO work roots")
     sandbox_policy = {"sandbox.daytona_api_key_env": daytona_api_key_env} if daytona_api_key_env else {}

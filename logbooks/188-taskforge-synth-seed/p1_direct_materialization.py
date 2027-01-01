@@ -311,6 +311,7 @@ def run_materialization(
     teacher_routes: tuple[str, str] | None = None,
     daytona_api_key_env: str | None = None,
     canary_runtime: str | None = None,
+    teacher_tasks: tuple[str, str] | None = None,
 ) -> None:
     """Run normal P1 controls and measure yield without touching production checkpoints."""
     start = time.monotonic()
@@ -363,6 +364,7 @@ def run_materialization(
         root, output, wave, family, inputs, chat_concurrency=slots, shared_phase_slots=slots, phase=phase,
         shared_teacher_routes=teacher_routes,
         daytona_api_key_env=daytona_api_key_env,
+        shared_teacher_tasks=teacher_tasks,
     )
     submissions = {entry["proposal"]: (entry, task) for entry, task in accepted}
     bands: Counter[str] = Counter()
