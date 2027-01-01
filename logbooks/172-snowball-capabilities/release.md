@@ -2144,3 +2144,19 @@ Both runs saw the same 128-question set at each of the 16 updates. Solved16 cove
 | 16 | 141 | 136 | 29,936 | 25,480 | 24,163 | 4 | 339 |
 
 Next, initialize from the verified step-16 control export and apply the same fully solved group rule for 16 updates. Keep the prompt split, seed, grader, optimizer settings and length rule fixed. Compare step 16 with that run's own step 0 on all 144 questions, tracking losses and recoveries as well as token counts. Use the original control and Solved16 endpoints for context. The continuation has more total training, so it can screen a candidate but cannot isolate the causal effect of training order. No evaluation questions or per-question outcomes enter training.
+
+### 2027-01-01 Apply length pressure after stopping training
+
+Can the model keep the answers it recovered during stopping training while cutting its token use? [Retain16](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer from the verified step-16 Stop16 policy. The extra training makes this a candidate screen. It cannot isolate the effect of training order.
+
+Keep the Solved16 recipe for 16 updates with seed 1721231, learning rate 5e-7 and the same shuffled training questions. Apply the [length cost](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) only when all four draws are eligible, correct, well formed and stop normally. For a reply of n generated tokens in a group whose shortest reply has m tokens, subtract `0.25 × (1 − m/n)` from its stopping reward.
+
+Compare the terminal policy with its own step 0 on the 144 greedy monitor questions. Pair gains and losses, check the five recoveries that distinguished Stop16 from Solved16, and report generated tokens, reasoning tokens, cutoffs and malformed spans. Compare both earlier endpoints on the same questions. The [mixed practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades) still require at least 244/256 correct, at most 40,700 generated and 30,704 reasoning tokens, complete usage records and clean replies in both modes before the full suite.
+
+All 32 targeted tests passed. The data round trip verified 368 training questions and 144 validation questions. The resolved training settings and tokenizer match Solved16, with the starting weights changed and outputs isolated. The bundle includes the launcher, data builder, reward hook and its caller. The coordinator, five training nodes and four separate export nodes request interactive priority. Each GPU node uses eight H100s. Training has a two-hour timeout.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm retain16 --version 2027.01.01.4
+uv run --no-sync python -m "$module" --arm retain16 --version 2027.01.01.4 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

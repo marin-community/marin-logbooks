@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare length costs with a stopping-only control from the same pilot."""
+"""Compare length costs starting from the stopping pilot or its longer control."""
 
 from dataclasses import replace
 from enum import StrEnum
@@ -16,6 +16,7 @@ from experiments.post_training.capabilities172 import release_budgets, release_r
 
 MATCHED_UPDATES = 16
 PILOT_VERSION = "2026.12.31.2"
+CONTROL_VERSION = "2027.01.01.2"
 
 
 class Arm(StrEnum):
@@ -23,6 +24,7 @@ class Arm(StrEnum):
     CONTROL = "stop16"
     TREATMENT = "length16"
     SOLVED = "solved16"
+    RETAIN = "retain16"
 
     @property
     def job_name(self) -> str:
@@ -30,15 +32,16 @@ class Arm(StrEnum):
 
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
-    """Use the verified pilot export and its archived training groups without rerunning it."""
-    exports = ArtifactStep.adopt(
-        "inputs/ih172-stoprl-exports",
-        PILOT_VERSION,
-        source=f"{release_rl.ARM}/{PILOT_VERSION}/exports",
-        read_only=True,
-    )
+    """Initialize a new optimizer from the selected read-only policy export."""
+    if arm == Arm.RETAIN:
+        parent, revision, step = Arm.CONTROL.job_name, CONTROL_VERSION, MATCHED_UPDATES
+        source_name = "inputs/ih172-stop16-exports"
+    else:
+        parent, revision, step = release_rl.ARM, PILOT_VERSION, release_rl.UPDATES
+        source_name = "inputs/ih172-stoprl-exports"
+    exports = ArtifactStep.adopt(source_name, revision, source=f"{parent}/{revision}/exports", read_only=True)
     model = ArtifactHfModel(
-        exports, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path="global_step_2/policy"
+        exports, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path=f"global_step_{step}/policy"
     )
     preset = replace(release_rl.stopping_preset(), model=model)
     if arm != Arm.PILOT:
@@ -48,7 +51,7 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
     source = release_rl.worked_source()
     if arm == Arm.CONTROL:
         data = apply(dataset, release_rl.stage, version=version, source=source, output=OUT)
-    elif arm == Arm.SOLVED:
+    elif arm in (Arm.SOLVED, Arm.RETAIN):
         data = apply(dataset, release_budgets.stage_solved, version=version, source=source, output=OUT)
     else:
         data = apply(dataset, release_budgets.stage, version=version, source=source, exports=exports, output=OUT)
