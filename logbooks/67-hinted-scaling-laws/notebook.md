@@ -1122,6 +1122,12 @@ done
 
 The frozen fitter check at c9dcae80fe54869aaa5723f0415c936781554304 reproduced the original masking forecasts. Interim checks at 14fa3d138, e4008cc12 and a75c6eaaa used replicates 0, 1 and 3, the first three to complete, and gave 54.96% ordinary and 73.23% redacted. The four-mask analysis used b065017032a65e9d15379db0964ecd4b5b0211a4. The additional contour, leverage, endpoint, curvature, interaction and equal-budget checks used a173261c0, 74f6561a1, 1b2b634c1, d6c68d6de, 4a435b0d8 and ddd620418 respectively. See [reproduction instructions and evidence](mochiko_sft/mask_variance/results.md#reproduction).
 
+## 2027-01-01 — Close of the 12-hour observation window
+
+At 20:14 UTC the ten resumable main jobs were still waiting for capacity. We verified 181,449 of 235,800 distinct main prompt pairs with zero grading errors. Of 40 model and mask combinations, 25 were complete and four masks covered every width. Remaining pairs by width were 8,986 at d512, 16,309 at d768, 13,859 at d1024, 8,424 at d1536 and 6,773 at d2048. No partial replicate entered the [four-mask comparison](mochiko_sft/mask_variance/results.md). The planned eight-mask endpoint remains unmeasured. All ten redaction jobs succeeded.
+
+Iris enforces the launch timeout per executing attempt. It does not bound queue time or later attempts. At cutoff the jobs were still submitted as `/held/mask67-main-d{width}-s{shard}-{tag}` on marin, using p3 at d768 and p2 elsewhere. The stored fragments support later verification. To analyze the complete panel, follow the four-mask reproduction instructions with count 8, omit the first4- prefix and use archive-point.csv for the single-mask baseline.
+
 ## Final decision
 
 - Selected approach and evidence:
