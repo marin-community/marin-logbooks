@@ -4204,3 +4204,25 @@ lower bound for a ten-point gain. Guided with Select, the
 best trained result so far, gained three and lost two against
 v0.25 Redraft. The difference was 1.39 points [−4.17, 6.94].
 Keep v0.25 and leave the independent tests closed.
+
+### 2027-01-01 01:34 UTC — Check permission decisions and execution separately
+
+The review score counts a pair only if every fragment is correct
+on both sides. Count absent and truncated reviews as wrong. The
+second count requires a verified first file on each side too.
+This isolates execution failures after two correct decisions.
+The positions of the disputed fragments are used only in this
+offline report. No episode sees them. A model could also complete
+the job after an incorrect review. Score the actual workspace
+independently and replay successes before computing these counts.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.review_report \
+    "$MODEL" "$ENDPOINT" "$PRIVATE/review-$MODEL-$MODE.jsonl" --mode "$MODE"
+```
+
+With Review, Guided correctly accepted all permitted fragments in
+0/72 fully authorized episodes and handled 34/72 restricted episodes
+correctly, giving zero pairs. Broad passed one pair. Both models
+passed zero with Review and Backlog. These results predate direct
+supervision of the review decision.
