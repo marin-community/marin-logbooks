@@ -68,13 +68,20 @@ async def main():
     parser.add_argument("--runs", required=True)
     parser.add_argument("--stage", choices=("p0", "p1"), default="p0")
     parser.add_argument("--checkpoint", action="store_true", help="Count outcomes without reading transcripts")
+    parser.add_argument("--cohort-prefix", help="Read the driver indices for one named wave")
     parser.add_argument("--restart-runs", help="Separate run root for cohorts restarted from fresh history")
     parser.add_argument("--job-prefix", help="Iris job prefix for the combined sandbox lifetime measure")
     args = parser.parse_args()
     root = StoragePath(args.root)
     runs = StoragePath(args.runs)
     restart_runs = StoragePath(args.restart_runs) if args.restart_runs else None
-    cohorts = (root / args.stage / "driver-inputs" / args.phase / "*/sample.json").glob()
+    cohorts = [
+        sample
+        for sample in (root / args.stage / "driver-inputs" / args.phase / "*/sample.json").glob()
+        if args.cohort_prefix is None or sample.parent.name.startswith(args.cohort_prefix + "-")
+    ]
+    if args.cohort_prefix and not cohorts:
+        parser.error(f"No driver indices found for wave {args.cohort_prefix!r}")
     here = defaultdict(Counter)
     transcripts = []
     incomplete = {}
