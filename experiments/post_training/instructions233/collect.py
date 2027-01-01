@@ -29,6 +29,8 @@ MODELS = {
     "grades": "ih233-workshop-grades@2027.01.01.46-step-31",
     "index": "ih233-workshop-index@2027.01.01.48-step-31",
     "dropless": "ih233-workshop-dropless@2027.01.01.49-step-31",
+    "repeat": "ih233-workshop-repeat@2027.01.01.50-step-255",
+    "variety": "ih233-workshop-variety@2027.01.01.51-step-255",
     "mixed": "ih233-workshop-mixed@2026.12.31.1-step-23",
     "rehearsal": "ih233-rehearsal@2026.12.31.3-step-25",
     "revision": "ih233-revision@2026.12.31.4-step-25",

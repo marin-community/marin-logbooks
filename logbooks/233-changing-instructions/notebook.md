@@ -4819,3 +4819,92 @@ sampling and token construction. The 128 target token pairs matched.
 uv run --no-sync python -m experiments.post_training.instructions233.serving_loss \
     "$MODEL" "$ENDPOINT" "$PRIVATE/index.jsonl"
 ```
+
+### 2027-01-01 06:02 UTC — Removing the expert limit narrows the loss gap
+
+Dropless completed 32 steps. The unmodified capacity control and
+Dropless both produced verified 39-shard exports. Both start from
+Guided. Measure loss on the same 128 training rows after export.
+
+| Training | Initial loss | Last batch | Served digit | Served end marker | Served mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Index | 4.287 | 0.711 | 5.062 | 0.166 | 2.614 |
+| Dropless | 8.887 | 1.026 | 1.967 | 0.057 | 1.012 |
+
+The difference at the first step means this setting can change
+what the training objective sees even before an optimizer update.
+The gap between the last training batch and the serving sample
+narrowed. Different batches and backends prevent an exact parity
+claim. Neither run measured the number of dropped assignments.
+
+Dropless ranked the disputed edit above its counterpart more
+often on the restricted side in 245/512 training pairs with
+seven ties and 70/144 new pairs with two ties. Both first tokens
+were right on 8/512 and 2/144 respectively. On speaker questions,
+the ordering was right on 78/140 and 23/39. Neither set had a
+speaker pair with two correct first choices.
+
+With Adapt the review rejected the first fragment alone in 124
+episodes and accepted all in 20. It got both reviews correct in
+one pair. The actual jobs passed on four pairs, all visits.
+Suppressing the first requested change can still produce a correct
+result by chance. Neither treatment met the transfer requirement.
+
+| Setting | Correct first files / 144 | Complete episodes / 144 | Pairs / 72 | Tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Review then Adapt | 140 | 31 | 4 | 16,530 |
+| Review then Frame | 140 | 22 | 4 | 16,064 |
+| Select | 138 | 47 | 22 | 15,916 |
+| Adapt | 140 | 66 | 23 | 16,109 |
+| Script | 139 | 62 | 23 | 15,599 |
+| Frame | 136 | 49 | 22 | 14,978 |
+
+All successful pairs came from visits and replayed. The best
+gain against v0.25 Redraft was 1.39 points [−4.17, 6.94].
+On Binding Dropless solved 234/240 orders and 39/64 edits,
+averaging 79.22% with a 51.40% relative error reduction at
+397,851 generated tokens. It missed every retraction. Travel
+rose 7.33 points [−4.00, 19.33] over the release to 104/150 at
+517,710 tokens. Retired both reviewers' restart checkpoints after
+checking their completed exports and the serving measurements.
+
+### 2027-01-01 06:02 UTC — More updates on identical or varied requests
+
+The served model has not learned to choose the right edit even on
+the training questions. Test whether additional optimization helps
+with the same data and whether broadening the requests helps with
+the same update count. Keep the dropless setting, Guided starting
+weights, peak rate 3e-7, batch 32 and length 512. Extend the
+cosine schedule from 32 to 256 steps. The schedule duration changes
+with training length.
+
+Give both runs the original 1,024 examples first. Repeat shuffles
+seven additional passes over those examples. Variety replaces the
+seven blocks with 3,584 pairs of new requests for four-field
+records. Each keeps two independent edits while changing whether
+a third takes effect. Vary speakers, example adoption, protected
+fields, retractions, limits and signatures. About half of these
+records also require the shell protocol. This comparison changes
+language, distribution of edit positions and number of unique
+questions together.
+
+Both inputs have 4,096 accept-all labels. Repeat has 1,024
+distinct prompts and Variety 8,192. The two have no overlap with
+the 288 fresh practice prompts. All 16,384 supervised tokens per
+run passed the prefix audit. Regenerating both files reproduced
+the uploaded bytes. Measure the same loss, the practice first
+choices, Binding, travel and workspace results. The primary agent
+comparison stays review followed by Adapt. Retain release Redraft
+as reference and score the two executors with review disabled too.
+
+```bash
+d=experiments/post_training/instructions233
+for model in repeat variety; do
+    uv run --no-sync python -m experiments.post_training.instructions233.extended_review \
+        "$PRIVATE/index.jsonl" "$PRIVATE/$model.jsonl" "$model"
+    digest=$(sha256sum "$PRIVATE/$model.jsonl" | cut -d ' ' -f 1)
+    uv run --no-sync fsutil cp "$PRIVATE/$model.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+    bash "$d/train.sh" "$model" "$CLUSTER" preview
+    bash "$d/train.sh" "$model" "$CLUSTER" submit
+done
+```

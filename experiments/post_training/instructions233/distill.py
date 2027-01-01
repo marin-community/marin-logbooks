@@ -23,6 +23,8 @@ PERMISSIONS_DIGEST = "d5b32c19e2f622d3d2e37f6b798ca2ccfdf5cd0efc7f7db8a29adc0d24
 PROMPTED_DIGEST = "b34bf8b86de4f4b7f770903d33962915d99e3c0a4521873726abc0ff4bb7b611"
 GRADES_DIGEST = "3c348fc276e8746872eb561c6d8371d74ed128361c067d9348b6c6ac24f8363e"
 INDEX_DIGEST = "993df055a40f4fa9de23b6f25706be2dbf393b461462fb86ec17b4723dbf5fbe"
+REPEAT_DIGEST = "43922bb48d2b519b85b5a3c219ab8db57f89428908aeec83be736e907547adb6"
+VARIETY_DIGEST = "e19a4b0c7ebd3d46a5d33f9ae0e9d8dca73902b8124350287803b5d53a2339af"
 GUIDED_VERSIONS = {
     "actions": "2026.12.31.37",
     "short": "2026.12.31.41",
@@ -32,6 +34,8 @@ GUIDED_VERSIONS = {
     "grades": "2027.01.01.46",
     "index": "2027.01.01.48",
     "dropless": "2027.01.01.49",
+    "repeat": "2027.01.01.50",
+    "variety": "2027.01.01.51",
 }
 
 
@@ -57,6 +61,8 @@ TREATMENTS = {
     "grades": Treatment(3e-7, GRADES_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=1024),
     "index": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
     "dropless": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
+    "repeat": Treatment(3e-7, REPEAT_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512),
+    "variety": Treatment(3e-7, VARIETY_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512),
 }
 
 
@@ -103,7 +109,7 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
             raise TypeError("Expected a Hugging Face initializer")
         guided = f"{prefix}/checkpoints/ih233/guided/2026.12.31.30/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=guided, tokenizer_path=None)
-        if label == "dropless":
+        if label in ("dropless", "repeat", "variety"):
             if not isinstance(model.model, SnowballConfig) or model.model.moe_capacity_factor != 1.0:
                 raise ValueError("Expected the capacity-limited Snowball control")
             model = replace(model, model=replace(model.model, moe_capacity_factor=None))
