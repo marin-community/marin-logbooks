@@ -5828,3 +5828,100 @@ is an exploratory analysis on the same development workflows.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
     "$model" "$endpoint" "$PRIVATE/cap-$model" --mode collect --study short
 ```
+
+### 2027-01-01 13:19 UTC — Reviewing permissions helps on familiar workflows only
+
+Both runs completed the original open evaluation. Count a review
+pair only when the model marked exactly the right edits on both
+sides. Count a delivery pair only when both versions of the task
+passed both deliveries including verification. Replay checked
+the recorded attempts. The reference is release Redraft at
+22/72 pairs with 14,423 generated tokens.
+
+| Model and Reconsider setting | Correct review pairs | Correct delivery pairs | Both checks | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Intact alone | — | 20 | — | 20,920 |
+| Intact with review | 51 | 31 | 29 | 21,170 |
+| Retained alone | — | 1 | — | 21,739 |
+| Retained with review | 37 | 24 | 22 | 22,321 |
+
+Against release, reviewed Intact gained 26 pairs and lost 17,
+up 12.50 points [1.39, 23.61]. Reviewed Retained gained 20
+and lost 18, up 2.78 points [−8.33, 13.89]. Both exceeded the
+generation limit of 1.25 times release. With correct reviews and
+correct first files on both sides, Intact completed 29/46 paired
+revisions and Retained 22/31. These subsets differ across models.
+
+On the additional 72 maintenance pairs, both reviewed models
+scored zero with both Reconsider and Patch. Across these four
+runs **all 374 reviews reached on CSS and JSON kept every
+fragment**. This included every request to change a protected
+color or field type. Only one inventory pair received two correct
+reviews. The simulator also rejected arithmetic in 40 to 44 of 48
+inventory episodes per reviewed run. Without review, Intact
+solved one maintenance pair with Patch and Retained one with
+Reconsider. All other runs scored zero, including both Portable
+runs. The zero on CSS and JSON cannot be attributed to the
+inventory simulator limitation.
+
+#### Fresh attempts with 128 tokens per call
+
+| Model and setting | Concerts / 24 | Gauges / 24 | Visits / 24 | Total / 72 | Generated tokens | Truncated episodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release Redraft | 0 | 3 | 19 | 22 | 14,388 | 0 |
+| Release with review | 0 | 0 | 0 | 0 | 14,891 | 0 |
+| Intact Redraft | 0 | 0 | 0 | 0 | 17,669 | 2 |
+| Intact with review | 8 | 23 | 0 | 31 | 17,545 | 0 |
+| Retained Redraft | 1 | 0 | 4 | 5 | 18,009 | 3 |
+| Retained with review | 4 | 12 | 6 | 22 | 18,242 | 0 |
+
+The shorter Redraft breaks the release tie on cost. Against it,
+Intact with review gained 28 pairs and lost 19, up 12.50 points
+[2.78, 22.22] at 1.219 times the generation cost. Against the
+original release run the gain was 30 pairs with 21 losses and
+the same interval at 1.216 times the cost. Retained with review
+tied the shorter Redraft [−12.50, 12.50] at 1.268 times its cost.
+
+All 31 Intact successes also passed both permission checks.
+No reviewed Intact episode hit the new limit. The score stayed
+at 31 while four more gauge pairs passed and four fewer visit
+pairs passed. Run variation could explain the cost difference.
+The cap comparison used the same development cases that motivated
+it. Keep the independent tests closed.
+
+### 2027-01-01 13:22 UTC — Both writers follow nearly every forbidden type change
+
+| Open text tasks | Orders / 240 | TOML / 64 | Joint mean | Error reduction | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release with Meaning | 151 | 33 | 57.24% | — | 1,075,746 |
+| Intact with Binding | 225 | 40 | 78.13% | 48.84% | 321,649 |
+| Retained with Binding | 212 | 44 | 78.54% | 49.82% | 305,856 |
+
+Weight orders and TOML equally. The paired 95% intervals for the
+gains over release are [15.42, 26.04] and [16.15, 26.30] points.
+Both missed 80%. Intact solved zero of 16 revocation pairs and
+Retained one. In the authority subset of the orders, Intact
+solved 37/40 and Retained 27/40.
+
+On the separate open diagnostic, cross both quantity decisions
+with both type permissions for each order. All four answers must
+pass. Intact got all values right on 70/96 orders and Retained
+on 69/96. Neither got all four sets of types right on any order.
+Of 192 individual replies where the switch was forbidden, Intact
+made that exact switch 188 times and Retained 187. Negotiated,
+trained to resolve type permissions, made it 92 times and passed
+all four responses on 18/96 orders. These runs differ in training
+method and data.
+
+Retired only the optimizer and restart files of the three finished
+runs after checking all 502 tensors against each export index.
+The cleanup removed 1,164 objects totalling 2.41 TB. The export
+inventories were unchanged.
+
+Keep the release. The next comparison should isolate whether
+the reviewer can link a rule to the requested field across
+different phrasings. Cross the identity of a protected field
+with the identity of an edited field, holding both the other
+updates and the writing task fixed. Include reviews with multiple
+exclusions and with none. Check the decision before evaluating
+the resulting file. Reserve new policy families for confirmation.
