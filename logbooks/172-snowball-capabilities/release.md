@@ -2005,3 +2005,30 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --version 2027.01.01.1
 uv run --no-sync python -m "$module" --version 2027.01.01.1 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 LengthRL replay and paired monitor
+
+[LengthRL at ed93cc2d84](https://github.com/marin-community/marin-logbooks/tree/ed93cc2d849379d7cc6e65bb9069ae0e6298f6d3/experiments/post_training/capabilities172) completed both updates and exported step 2. The terminal receipt matched the training attempt and checkpoint. The tokenizer matched byte for byte. All 39 shard headers matched the expected layout of 476 BF16 tensors and 26 FP32 router biases. This checks the export structure only.
+
+The private archive contains 256 distinct groups of four training responses and 432 monitor responses. Replaying the cost from the archived task grades, stops, token IDs and frozen training medians reproduced the logged counts and mean contributions over all 512 responses per update. The raw verifier means matched the archived success fractions. The groups differed between updates.
+
+| Update | Raw successes | Responses charged | Mean length contribution |
+| --- | ---: | ---: | ---: |
+| 1 | 486/512 | 243 | −0.0315921 |
+| 2 | 476/512 | 0 | 0 |
+
+The same 144 held-out algebra questions from the training source were scored greedily at each step. Gains and losses compare with this run's step 0. Every cutoff left an open reasoning span. Counts include all tokens through the cutoff. There were no additional marker faults.
+
+| Step | Correct | Gains | Losses | Generated | Reasoning | Cutoffs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 139 | — | — | 26,736 | 25,399 | 2 |
+| 1 | 137 | 0 | 2 | 27,918 | 26,584 | 3 |
+| 2 | 138 | 0 | 1 | 27,857 | 26,524 | 3 |
+
+One previously correct answer went from 588 tokens to the 1,024-token limit. That accounts for the one lost answer and 436 of the 1,121 additional tokens at step 2. On the 141 questions that finished both times, generation rose from 24,100 to 24,785. The other two questions hit the limit both times. The integration check passed. These two updates give no evidence of compression and cannot isolate the effect of the length cost. Keep this checkpoint out of practice and the release suite.
+
+### 2027-01-01 Matched stopping comparison
+
+Run a control and a treatment for 16 updates each from the same verified first-stage stopping export. Both use the same stopping costs, learning rate, seed 1721231, shuffled pool of 368 training questions, 128 groups per update and four responses per group. Allow reuse across updates. Check actual prompt pairing by update after training. Only the treatment receives frozen budget labels and charges eligible responses on odd updates. Keep the full median and the same 0.25 maximum cost.
+
+Record the same 144-question greedy monitor before training and after each update. Compare the two terminal checkpoints at step 16, including each arm's change from its own baseline. Report paired gains, losses, generated and reasoning tokens, cutoffs and marker faults. Keep all limit hits in the totals. Use earlier steps to show the trajectory without selecting a winner from them. This is a single-seed algebra diagnostic. The mixed practice gates and the matched 23-task release comparison remain unchanged.
