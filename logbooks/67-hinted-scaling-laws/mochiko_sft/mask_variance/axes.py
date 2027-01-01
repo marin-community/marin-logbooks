@@ -18,7 +18,7 @@ from scipy.optimize import least_squares
 H = np.arange(11) / 10
 
 
-def load_words(root, ids):
+def load_words(root, ids, prefix):
     """Verify all per-problem measurements and align levels, masks and model sizes."""
     index = {p: i for i, p in enumerate(ids)}
     out = np.full((5, 2, len(ids), 11, 3), np.nan)
@@ -37,7 +37,7 @@ def load_words(root, ids):
     assert np.isnan(out[:, 1, :, 10]).all()
     out[:, 1, :, 10] = out[:, 0, :, 10]
     assert np.isfinite(out).all() and (out[..., :2] == out[:1, ..., :2]).all()
-    pd.DataFrame(hashes, columns=["file", "sha256"]).to_csv(HERE / "nll-hashes.csv", index=False)
+    pd.DataFrame(hashes, columns=["file", "sha256"]).to_csv(HERE / f"{prefix}nll-hashes.csv", index=False)
     return out
 
 
@@ -102,7 +102,7 @@ def estimate(task):
     return rows
 
 
-def tasks(root, delphi):
+def tasks(root, delphi, prefix):
     data = np.load(root / "masks/main.npz")
     old = data["old"]
     multi = old.copy()
@@ -110,7 +110,7 @@ def tasks(root, delphi):
     new = old.copy()
     idx = np.arange(655)
     new[:-1, 1:-1] = np.take_along_axis(data["table"].mean(-1), (idx % 8)[None, None, :, None], axis=-1)[..., 0]
-    words = load_words(root / "masks", data["ids"])
+    words = load_words(root / "masks" / prefix.rstrip("-"), data["ids"], prefix)
     full = words[:, 0, :, 10]
     bpb = full[:, :, 2].sum(1) / full[:, :, 0].sum(1) / np.log(2)
     source = matrix((root / "requests.json.gz").read_bytes())
@@ -147,7 +147,9 @@ def tasks(root, delphi):
         for n in range(2, 6):
             for name, h in methods.items():
                 yield "mochiko", arm, name, -1, n, C, accuracy.mean(-1), h, bpb
-    pd.DataFrame(measurements).to_csv(HERE / "information.csv", index=False)
+    pd.DataFrame(measurements).to_csv(HERE / f"{prefix}information.csv", index=False)
+    if prefix:
+        return
     folds = np.random.default_rng(6719).permutation(len(idx)) % 5
     for fold in range(5):
         validation = full[:, folds == fold]
@@ -167,15 +169,15 @@ def tasks(root, delphi):
             yield "delphi", "matched", name, -1, n, x, scores, np.tile(H, (len(x), 1)), ref.bits_per_byte.to_numpy()
 
 
-def main(root, delphi):
+def main(root, delphi, prefix):
     with ProcessPoolExecutor(4) as pool:
-        results = pd.DataFrame([r for group in pool.map(estimate, tasks(root, delphi)) for r in group])
-    results.to_csv(HERE / "axis-fits.csv", index=False)
+        results = pd.DataFrame([r for group in pool.map(estimate, tasks(root, delphi, prefix)) for r in group])
+    results.to_csv(HERE / f"{prefix}axis-fits.csv", index=False)
     scores = results.groupby(["family", "arm", "method", "n", "target", "largest"], as_index=False)[
         ["forecast", "actual"]
     ].mean()
     scores["ae_pp"] = (scores.forecast - scores.actual).abs() * 100
-    scores.to_csv(HERE / "axis-scores.csv", index=False)
+    scores.to_csv(HERE / f"{prefix}axis-scores.csv", index=False)
     print(
         scores[scores.largest]
         .pivot(index=["family", "arm", "method"], columns="n", values="forecast")
@@ -186,4 +188,4 @@ def main(root, delphi):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else "")
