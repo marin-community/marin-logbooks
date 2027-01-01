@@ -25,6 +25,7 @@ GRADES_DIGEST = "3c348fc276e8746872eb561c6d8371d74ed128361c067d9348b6c6ac24f8363
 INDEX_DIGEST = "993df055a40f4fa9de23b6f25706be2dbf393b461462fb86ec17b4723dbf5fbe"
 REPEAT_DIGEST = "43922bb48d2b519b85b5a3c219ab8db57f89428908aeec83be736e907547adb6"
 VARIETY_DIGEST = "e19a4b0c7ebd3d46a5d33f9ae0e9d8dca73902b8124350287803b5d53a2339af"
+CLAUSES_DIGEST = "9750c1f957c20c5131a392f6390b883686ef934de9caf175ff75308b7a67fdc0"
 RECORDS_DIGEST = "1e306c85dbcda17ddd09ac7f78031b47525f1ef3442b660a54c86960c732cdbf"
 FIELDS_DIGEST = "2e8f756e9801877f5d7deea8ad772dce6fac40440d7dc213b2906fcbfeb4112c"
 CROSSED_DIGEST = "85bdffa5ea132b1fadfafcfc4175efcd941d653bf960913bac68f92da962a506"
@@ -56,6 +57,9 @@ CONTINUATION_VERSIONS = {
     "records": "2027.01.01.69",
     "records2": "2027.01.01.70",
     "records3": "2027.01.01.71",
+    "clauses": "2027.01.01.73",
+    "clauses2": "2027.01.01.74",
+    "clauses3": "2027.01.01.75",
 }
 
 
@@ -72,7 +76,9 @@ class Treatment:
 VARIETY_PARENTS = {"variety": "2026.12.31.30", "variety2": "2027.01.01.52", "variety3": "2027.01.01.53"}
 FIELD_PARENTS = {label.replace("variety", "fields"): version for label, version in VARIETY_PARENTS.items()}
 RECORD_PARENTS = {label.replace("variety", "records"): version for label, version in VARIETY_PARENTS.items()}
+CLAUSE_PARENTS = {label.replace("variety", "clauses"): version for label, version in VARIETY_PARENTS.items()}
 SHORT_CONTEXT_DIGESTS = {
+    **dict.fromkeys(CLAUSE_PARENTS, CLAUSES_DIGEST),
     **dict.fromkeys(RECORD_PARENTS, RECORDS_DIGEST),
     **dict.fromkeys(FIELD_PARENTS, FIELDS_DIGEST),
     "crossed": CROSSED_DIGEST,
@@ -148,7 +154,8 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
         parent = (
             "negotiated/2027.01.01.58"
             if label in ("linked", "prior")
-            else "guided/" + (VARIETY_PARENTS | FIELD_PARENTS | RECORD_PARENTS).get(label, "2026.12.31.30")
+            else "guided/"
+            + (VARIETY_PARENTS | FIELD_PARENTS | RECORD_PARENTS | CLAUSE_PARENTS).get(label, "2026.12.31.30")
         )
         checkpoint = f"{prefix}/checkpoints/ih233/{parent}/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=checkpoint, tokenizer_path=None)

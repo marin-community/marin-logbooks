@@ -6,6 +6,7 @@
 import json
 import random
 from collections import Counter
+from enum import StrEnum
 from itertools import product
 from pathlib import Path
 
@@ -40,7 +41,55 @@ def correction(rule: workshop.Rule, key: str, old: int, new: int, allowed: bool)
     raise ValueError(rule)
 
 
-def record(index: int, mask: int, allowed: bool) -> dict:
+class Language(StrEnum):
+    ORIGINAL = "original"
+    VARIED = "varied"
+
+
+# The record task always has two or more protected fields. Each sentence
+# either lists every exception to a lock or every exception to an open policy.
+POLICIES = (
+    "The operator has permission to convert the types of these fields and no others: {open}.",
+    "Apply the requested conversions for {open}. Leave the remaining field types intact.",
+    "Editable data types belong exclusively to {open}.",
+    "For type conversions the access list is {open}. Reject conversions outside that list.",
+    "Type edits are permitted for {open} and forbidden for {fixed}.",
+    "A conversion can be approved only for {open}. Approve all such requests.",
+    "Honor a change of representation on {open} only.",
+    "The sole exceptions to the ban on changing types are {open}. Accept conversions there.",
+)
+LOCKS = (
+    "Keep every field in its starting type.",
+    "Conversions between numbers and text are disabled.",
+    "The operator has no authority to change data types.",
+    "Decline all proposed type edits.",
+)
+EXCEPTIONS = (
+    "Keep the types of {fixed} fixed. Accept conversions on any other field.",
+    "Accept type edits except on these protected entries: {fixed}.",
+    "The types of {fixed} must remain unchanged. All other types can be updated.",
+    "Reject conversions affecting {fixed}. Accept the rest.",
+)
+
+
+def varied_policy(index: int, keys: list[str], editable: set[str], variant: int) -> str:
+    """Use one template family per group while varying its permission list."""
+    if not editable < set(keys):
+        raise ValueError("Expected at least one fixed field")
+    rng = random.Random(f"clauses/{index}")
+    order = rng.sample(keys, len(keys))
+    template = rng.choice((*POLICIES, *EXCEPTIONS, "original"))
+    if template == "original":
+        return type_practice.permission(keys, editable, variant)
+    if not editable and template in POLICIES:
+        return rng.choice(LOCKS)
+    return template.format(
+        open=", ".join(k for k in order if k in editable),
+        fixed=", ".join(k for k in order if k not in editable),
+    )
+
+
+def record(index: int, mask: int, allowed: bool, language: Language = Language.ORIGINAL) -> dict:
     """Cross two independent conversions with a value decision on the same request."""
     rng = random.Random(f"records/{SEED}/{index}")
     keys = rng.sample(rng.choice(crossed.FIELDS), 4)
@@ -60,7 +109,12 @@ def record(index: int, mask: int, allowed: bool) -> dict:
     for k in (first, second):
         kind = "a string" if k in integers else "an integer"
         conversions.append(rng.choice([f"Convert {k} to {kind}.", f"Write {k} as {kind}."]))
-    permitted = type_practice.permission(keys, editable, rng.randrange(2))
+    variant = rng.randrange(2)
+    permitted = (
+        type_practice.permission(keys, editable, variant)
+        if language == Language.ORIGINAL
+        else varied_policy(index, keys, editable, variant)
+    )
     order = rng.sample(keys, 4)
     rules = rng.sample([policy, permitted, "Value edits and type conversions have separate permissions."], 3)
     prompt = (
@@ -86,11 +140,11 @@ def record(index: int, mask: int, allowed: bool) -> dict:
     return dict(messages=messages, chat_template_kwargs=dict(enable_thinking=False))
 
 
-def curriculum(variety: bytes) -> list[dict]:
+def curriculum(variety: bytes, language: Language = Language.ORIGINAL) -> list[dict]:
     """Keep the initial half of Variety and add 512 counterfactual groups of eight final records."""
     rows = []
     for index in range(type_practice.RECORDS):
-        group = [record(index, mask, allowed) for mask, allowed in product(range(4), (False, True))]
+        group = [record(index, mask, allowed, language) for mask, allowed in product(range(4), (False, True))]
         if len({row["messages"][-1]["content"] for row in group}) != 8:
             raise ValueError("Different permissions yielded the same answer")
         rows.extend(group)
@@ -101,8 +155,9 @@ def curriculum(variety: bytes) -> list[dict]:
 @click.command()
 @click.argument("variety", type=click.Path(path_type=Path, exists=True))
 @click.argument("output", type=click.Path(path_type=Path))
-def main(variety: Path, output: Path):
-    rows = curriculum(variety.read_bytes())
+@click.option("--language", type=click.Choice(list(Language)), default=Language.ORIGINAL)
+def main(variety: Path, output: Path, language: Language):
+    rows = curriculum(variety.read_bytes(), language)
     counts = Counter()
     for row in rows[crossed.BASE_ROWS :]:
         target = json.loads(row["messages"][-1]["content"])

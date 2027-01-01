@@ -31,3 +31,13 @@ def test_value_limit_and_adoption_apply_independently_of_both_conversion_permiss
         assert answer(1, mask, True)["green"] == "48"
         assert int(answer(3, mask, False)["staff"]) == 111
         assert int(answer(3, mask, True)["staff"]) == 149
+
+
+def test_conversion_exceptions_preserve_a_protected_type_after_a_value_change():
+    policy = full_records.varied_policy(3, ["alpha", "beta", "gamma", "delta"], {"beta"}, 0)
+    assert policy == "The types of gamma, alpha, delta must remain unchanged. All other types can be updated."
+    original = full_records.record(3, 1, True)
+    varied = full_records.record(3, 1, True, full_records.Language.VARIED)
+    assert "All other types can be updated." in varied["messages"][0]["content"]
+    assert varied["messages"][1:] == original["messages"][1:]
+    assert int(json.loads(varied["messages"][-1]["content"])["staff"]) == 149

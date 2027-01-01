@@ -7364,3 +7364,62 @@ The service desk group counts tie Variety despite losing some initial saves.
 These tests remain open development evidence. Keep the independent tasks
 closed. The separate CPU average finished. Verified the parent inventories,
 metadata hashes, index and 502 output headers before launching its evaluations.
+
+### 2027-01-01 19:39 UTC — Averaging the Variety seeds lost complete orders
+
+The average passed 211/240 orders and 44/64 TOML pairs for 78.33% on Binding.
+The three parents scored 80.78%, 79.64% and 80.83% (mean 80.42%). The average
+passed 1/96 Shared and 0/96 Split groups with the unreviewed writer. The
+eight-history score was zero for the writer and either review. A perfect choice
+among those responses also gives zero. All eight values were already correct
+on 52/96 groups. The writer used 648,876 generated tokens.
+
+The averaged model saved 184/192 initial records correctly and 169/192 correct
+records across both saves. It passed 31/48 complete groups on Deliberate
+against 38, 41 and 39 for the parents (mean 39.33). It used 80,651 generated
+and 217,375 total tokens. It still improves on release on this open task.
+The merge does not justify a new independent evaluation.
+
+### 2027-01-01 19:39 UTC — Vary only how the policy grants permission
+
+Test Clauses (.73, .74 and .75) against the corresponding Records models
+with the same Guided parents, optimizer, dropless routing, examples, targets,
+shuffle and supervision. Change only the system clause governing conversions
+in the 4,096 record corrections. Mix positive lists, exceptions to an open
+policy, explicit grants and denials, and the original forms. Keep the terms
+of the policy constant within each history. Use the original messages for the
+first 4,096 examples.
+
+Regeneration reproduced the original data. A separate check recovered the
+editable fields from all revised policies and confirmed that each original
+target and every user and assistant message were unchanged. Of the record
+examples 344 retained the original wording, 1,626 used a positive list, 1,272
+listed exceptions, 620 locked all types and 234 named both sets. The 8,192
+distinct inputs match serving tokenization. The longest sequence has 308
+tokens. The 120,536 supervised tokens match Records. The upload and readback
+reproduced SHA-256 `9750c1f957c20c5131a392f6390b883686ef934de9caf175ff75308b7a67fdc0`.
+
+Measure all eight responses on the 64 open paraphrase groups in direct mode
+against each matched Records run. Also report both original conditions and
+native paraphrase, the two work order permission tests, Binding, Deliberate,
+general controls and IHEval. The paraphrase motivated training and is open
+development evidence. Treat a gain confined to this comparison as evidence
+of a narrow fix. Reserve new domains and wording for subsequent confirmation.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.full_records" "$PRIVATE/variety-v2.jsonl" \
+    "$PRIVATE/clauses.jsonl" --language VARIED
+digest=$(sha256sum "$PRIVATE/clauses.jsonl" | cut -d ' ' -f 1)
+uv run --no-sync fsutil cp "$PRIVATE/clauses.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+for model in clauses clauses2 clauses3; do
+    bash experiments/post_training/instructions233/train.sh "$model" "$CLUSTER" preview
+    bash experiments/post_training/instructions233/train.sh "$model" "$CLUSTER" submit
+done
+```
+
+Verified that all four trainers for .68 through .71 and their coordinators
+succeeded and their exported weights matched their indices. To accommodate
+the next three runs, removed only their 2,256 temporary restart objects
+(3,216,062,373,723 bytes). A fresh inventory confirmed that the four exports
+were unchanged and their temporary restart prefixes empty.
