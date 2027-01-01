@@ -6617,3 +6617,62 @@ for spec in together:64 spaced:65; do
         --description "Compare simultaneous and separated field edits with matched targets" --run
 done
 ```
+
+### 2027-01-01 15:45 UTC — Sentence review trades correct values for correct types
+
+**Scoring correction.** The collector shuffled its input list
+before scoring. The original join then matched replies to the
+wrong orders. Zero correct value groups on every checkpoint
+exposed this during collection. [Shuffling a copy](https://github.com/marin-community/marin-logbooks/commit/3352d0290e9ea659da4f29559f3c327d59c28391)
+keeps the request order on the wire unchanged. Recomputed all
+scores from the original replies and independently joined by
+stable task ID. Both methods agree on every aggregate of values,
+types, solved orders and prohibited switches. Matched every
+token total to the raw collection. Discard the initial reports.
+The earlier shell simulations use a separate fixture-based join.
+
+The exploratory Mixed command initially rejected its lowercase
+argument before sending a request. Fixed the choice names and ran
+it against the original reviews. Each checkpoint supplied 1,472
+reviews and four sets of 384 final replies. The reviews all
+finished. Include every unfinished final answer as a failure.
+No history was regenerated to repair the scorer.
+
+Each result below gives correct **values / types / both** out
+of 96 open orders. Require every one of four responses per
+order. First reviews the first follow-up only. Each reviews every
+follow-up. Mixed passes fully rejected turns through unchanged.
+
+| Model | Binding | First | Each | Mixed |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 11 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 8 / 0 / 0 |
+| Variety 20261020 | 74 / 0 / 0 | 67 / 3 / 2 | 0 / 1 / 0 | 27 / 1 / 0 |
+| Variety 20261021 | 81 / 1 / 1 | 75 / 21 / 17 | 65 / 25 / 18 | 75 / 24 / 21 |
+| Variety 20261022 | 72 / 1 / 1 | 70 / 0 / 0 | 72 / 0 / 0 | 74 / 0 / 0 |
+| Prior | 72 / 17 / 12 | 71 / 27 / 16 | 21 / 35 / 4 | 54 / 30 / 13 |
+| Linked | 74 / 25 / 20 | 50 / 28 / 10 | 25 / 34 / 10 | 31 / 38 / 12 |
+
+For Linked, Each reduced prohibited type switches from 71 to
+13 of 192, but lost 49 groups on values. It dropped the user's
+valid delivery change entirely on 26 histories. Mixed still
+lost 43 value groups. The corresponding improvement on Variety
+20261021 was 20 more complete groups for Mixed than Binding,
+a difference of 20.83 percentage points [12.50, 29.17]. It
+did not repeat on the other seeds. Intervals use 10,000 paired
+draws of orders within skill. These diagnostic orders were reused
+for development. Release Binding here differs from the stronger
+prompt selected for the independent text comparison.
+
+| Model | Binding generated / all tokens | First | Each | Mixed |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 581236 / 830724 | 671603 / 1011651 | 448284 / 1087996 | 558104 / 1217000 |
+| Variety 20261020 | 271582 / 521070 | 262289 / 611064 | 258345 / 913632 | 281541 / 938024 |
+| Variety 20261021 | 350321 / 599809 | 344099 / 691165 | 345607 / 1001361 | 351608 / 1007418 |
+| Variety 20261022 | 417657 / 667145 | 414911 / 765063 | 429410 / 1088306 | 418154 / 1077050 |
+| Prior | 363954 / 613442 | 346516 / 693976 | 361077 / 1016617 | 366615 / 1022771 |
+| Linked | 383720 / 633208 | 356604 / 703329 | 372572 / 1027116 | 371691 / 1026339 |
+
+Mixed required 1.68 times the total tokens for Variety 20261021
+and 1.62 times for Linked, including repeated context. Retain
+Binding as the primary trained-model diagnostic while testing
+whether simultaneous or spaced updates help during training.
