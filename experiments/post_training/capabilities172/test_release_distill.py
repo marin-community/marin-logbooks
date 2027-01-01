@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import random
+import string
 from pathlib import Path
 
 import pytest
 from levanter.tokenizers import load_tokenizer
 from rolloutengine.chat_template import MARIN_CHAT_TEMPLATE
-from tokenizers import Tokenizer, models, pre_tokenizers
+from tokenizers import Tokenizer, decoders, models, pre_tokenizers
 
+from . import release_native, release_repair
 from .release_direct import Assessment
 from .release_distill import (
     Arm,
@@ -30,6 +32,7 @@ from .release_distill import (
     with_direct_start,
     with_final_cue,
 )
+from .release_meter import END_THINK, START_THINK
 
 
 def test_quartiles_are_defined_before_filtering_and_keep_scarce_long_questions():
@@ -246,6 +249,34 @@ def marker_tokenizer(tmp_path: Path):
     tokenizer.add_special_tokens(["<|start_think|>", "<|end_think|>", "<|eot_id|>"])
     tokenizer.save(str(tmp_path / "tokenizer.json"))
     return load_tokenizer(str(tmp_path))
+
+
+def test_direct_repair_keeps_work_but_only_supervises_the_answer_and_end(tmp_path: Path):
+    # The space before the box belongs to the supervised span.
+    vocab = {char: i for i, char in enumerate(string.printable)}
+    tokenizer = Tokenizer(models.BPE(vocab, []))
+    tokenizer.decoder = decoders.Fuse()
+    tokenizer.add_special_tokens(["<|start_think|>", "<|end_think|>", "<|eot_id|>"])
+    tokenizer.save(str(tmp_path / "tokenizer.json"))
+    tok = load_tokenizer(str(tmp_path))
+    work = tok.encode("derive result.", add_special_tokens=False)
+    answer = tok.encode(r"\boxed{6}", add_special_tokens=False)
+    ids = [*work, END_THINK, *answer, release_native.TURN_END]
+    repaired = release_repair.candidate(ids, "gsm", tok)
+    assert repaired is not None
+    assert repaired.tokens[: repaired.loss_start] == work
+    reply = repaired.row["messages"][-1]
+    assert reply["content"] == r"derive result. \boxed{6}"
+    chat = [{"role": "user", "content": "question"}, reply]
+    masked = tok.apply_chat_template_with_masks(
+        [chat], chat_template=repaired.row["chat_template_kwargs"]["chat_template"]
+    )
+    assert (
+        masked["input_ids"] == tok.apply_chat_template_with_masks([chat], chat_template=MARIN_CHAT_TEMPLATE)["input_ids"]
+    )
+    pairs = zip(masked["input_ids"][0], masked["assistant_masks"][0], strict=True)
+    assert tok.decode([i for i, flag in pairs if flag]) == r" \boxed{6}<|eot_id|>"
+    assert release_repair.candidate([START_THINK, *ids], "gsm", tok) is None
 
 
 def test_box_focus_preserves_both_modes_and_masks_only_work(tmp_path: Path):

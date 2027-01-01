@@ -2630,3 +2630,25 @@ The [paired comparison](https://github.com/marin-community/marin-logbooks/issues
 ### Box025 checkpoint verification
 
 The v0.25 Boxperiod coordinator and all four training workers completed successfully. The training record contains 17 finite losses from one execution and the final step-16 export passed verification. The model configuration and weight index match the v0.1 Boxperiod export byte for byte. Training loss fell from 0.736 to 0.292. Use the trained v0.25 checkpoint for one matched practice run with the original v0.1 generation file, tokenizer, seeds and reasoning modes. Compare the changes from each untrained control using the protocol above. Keep the alternative sampling experiment separate.
+
+### Matched Boxperiod results
+
+The [paired results](https://github.com/marin-community/marin-logbooks/issues/172#issuecomment-8291997189) favor starting from v0.1. With the same 17 updates, v0.1 went from 244 to 243 correct and v0.25 from 241 to 225. The v0.25 model reduced generation from 224,156 to 44,402 tokens. Its trained counterpart on v0.1 used 47,024 tokens. The v0.25 model lost 14 algebra answers on net and left 20 unmatched closing markers on GSM8K. Neither model cleared practice.
+
+### 2027-01-01 Repair direct answer endings
+
+Across six mixed RL training archives, 284 of 308 direct responses with marker faults still received a correct grade. In 296 of 308 the closing marker immediately preceded the answer box. [Boxfocus](#2026-12-31-boxfocus-practice-results) supervised the ending of worked examples from the original release and still had four stray closers. Test whether preserving the exact context that led the model to emit a stray closer helps Dualshort learn the transition.
+
+[Repair](../../experiments/post_training/capabilities172/release_repair.py) uses only training draws from Dualshort, Dualmore, Dualmedian, Dualtail, Dualboth and Both13. Require a correct completed reply, a terminal box and an unchanged token prefix. Replace the stray marker after sentence punctuation with a space, regrade and supervise only the box transition through end of turn. Keep direct replies up to 128 tokens. Pair these with intact correct algebra draws up to 192 tokens, supervising the full reply. Use the shortest qualifying draw per question, deterministic hash selection and a fixed shuffle. The 560 training prompts were disjoint from monitor and practice prompts after normalizing whitespace, case and the added answer instruction.
+
+The exported Dualshort tokenizer, tokenizer configuration and template matched the original release byte for byte. The independent preflight and preparation command produced identical bytes, SHA-256 `f2b2078084aa7ae4f3b0f604fea6e369876e891edbf34fc7e730d638e1a03660`. Each mode has 64 examples. The loss covers 400 direct and 5,262 algebra tokens. Equal example counts therefore give the algebra task more supervised tokens.
+
+Run from Dualshort step 16 with a fresh optimizer, peak learning rate 1e-6, batch size 32 and one unpacked pass. Both coordinator and workers use interactive priority in Reno. Use the private study root, an output directory containing the exported tokenizer, and the pinned export as initializer.
+
+```bash
+module=experiments.post_training.capabilities172.release_repair
+uv run --no-sync python -m "$module" prepare "$root" "$output"
+uv run --no-sync python -m "$module" train --initializer "$initializer" --run
+```
+
+Require four successful training tasks, four finite losses in one execution and a verified step-3 export. Then compare the 256 first replies to Dualshort and the release under original decoding. Report direct marker faults, paired accuracy and token costs on shared successes. Keep all practice and release thresholds unchanged.
