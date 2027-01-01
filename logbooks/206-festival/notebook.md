@@ -662,3 +662,11 @@ Use mean binary reward per attempt as the primary outcome. Estimate pass@4 by av
 python -m logbooks.206-festival.desk_sample release "$ATOMIC" "$RELEASE" "$RELEASE_REPORT"
 python -m logbooks.206-festival.desk_sample step8 "$ATOMIC" "$POLICY" "$STEP8_REPORT"
 ```
+
+### Matched scoring procedure
+
+[Verify both reports](desk_matched.py) against the checkpoint fingerprints, fixed selection digests, task order and draw seeds. Replay every row with the original evaluator. Compute pass@4 using the fraction of four-draw subsets that contain at least one pass. For uncertainty, use 20,000 paired resamples of the 10 held-out or 20 training operation families. Each sampled family contributes both of its tasks and all draws for both checkpoints. These intervals describe variation across families in this panel.
+
+```bash
+python -m logbooks.206-festival.desk_matched outputs/office outputs/office/desk-rl/matched
+```
