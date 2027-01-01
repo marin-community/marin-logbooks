@@ -91,6 +91,27 @@ qualified prompts with verified, complete responses from the hooked teacher.
 Reuse paired evaluation inputs and regression probes across the three edited
 variants. Run the full hook with CUDA graphs enabled in eval serving.
 
+The initial replay measured 66 exact-loop traces and 66 matched controls.
+Its archived builder still used the Mochi model identifier for verdict
+lookups, so the fitted F2 gate did not use Snowball's judge labels. Rebinding
+the trial keys yielded 65 exact-loop traces, 65 controls, and 32
+judge-classified paraphrased loops. Rebuild the full hook from this cohort.
+The first hook passed the one-item GPQA serving smoke and loaded on all four
+vLLM workers with full CUDA graphs. Those checks verify serving on the
+initial hook revision.
+
+The holdout reuses the 400-prompt Mochi faithful-copy and progress suite
+with a seed distinct from the calibration examples. Unmodified v0.25 passed
+99.0% of copy requests and 97.5% of progress requests. Both results use the
+same sampling settings planned for the edited variants.
+
+The short SFT uses locally verified Snappy replies to admitted Atlas
+ordinality and Cascade IF training prompts. Preserve the vLLM parser's
+separate reasoning field and check complete replies against the original
+deterministic verifiers. Train the assistant spans for 20 steps from the
+untouched v0.25 checkpoint, then evaluate the exported weights on the same
+public benchmark and copy panels.
+
 ## January 1, 2027 — Qualify the mixed RL sources
 
 Build thirds for instruction following, ordinal binding, and Taskforge plus
@@ -112,6 +133,11 @@ inspect the qualified Cascade mixed releases for an existing executable IF
 slice, then use the admitted Nemotron IF alternatives if that slice is empty.
 
 Report effective family shares after deduplication and validation sampling.
+
+Serve the RL-best and RL-final weights from restricted East 08A storage.
+Use the canonical December-policy OpenRouter DeepSeek-V4.1-Flash-1017 judge
+for public December evaluation replies across all six checkpoint columns.
+Keep the training rollout records and weights in East 08A.
 Use a uniformly seeded 200-prompt holdout from the assembled cohort. Apply the
 same 1,800-second trial deadline across task families. Retain validation-best
 and final HF checkpoints and measure both on the complete December policy

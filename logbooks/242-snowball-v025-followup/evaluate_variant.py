@@ -18,6 +18,8 @@ from rigging.filesystem.storage_path import StoragePath
 from experiments.evaluation.policy.commands import cli
 
 VARIANTS = ("static-brake", "snappy", "distilled")
+RL_CHECKPOINTS = ("rl-best", "rl-final")
+EAST_BUCKET = "s3://marin-us-east-08a"
 
 
 def matched_model(variant: str, checkpoint: str) -> dict:
@@ -36,7 +38,7 @@ def matched_model(variant: str, checkpoint: str) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("variant", choices=VARIANTS)
+    parser.add_argument("variant", choices=(*VARIANTS, *RL_CHECKPOINTS))
     parser.add_argument("--weights", required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--evaluations")
@@ -44,10 +46,12 @@ def main() -> None:
     parser.add_argument("--secret-ref", action="append", default=[])
     args = parser.parse_args()
     checkpoint = args.weights.rstrip("/")
-    if "IRIS_OUTPUT_DIR" not in os.environ or not checkpoint.startswith(f"{BUCKET}/marin/"):
-        parser.error("Use the Reno checkpoint and evaluation worker")
-    if "/private/" in checkpoint:
-        parser.error("This entry point is for the three public-checkpoint intervention measurements")
+    rl_model = args.variant in RL_CHECKPOINTS
+    bucket, cluster = (EAST_BUCKET, "cw-us-east-08a") if rl_model else (BUCKET, "cw-rno2a")
+    if "IRIS_OUTPUT_DIR" not in os.environ or not checkpoint.startswith(f"{bucket}/marin/"):
+        parser.error(f"Use an Iris evaluation worker and checkpoint in {cluster}")
+    if ("/private/" in checkpoint) != rl_model:
+        parser.error("Use restricted storage for RL exports and public regional storage for intervention weights")
     if not (StoragePath(checkpoint) / "model.safetensors.index.json").exists():
         raise FileNotFoundError("The intervention weights must finish exporting before evaluation")
     with TemporaryDirectory(prefix="snowball-variant-eval-") as temporary:
@@ -61,9 +65,9 @@ def main() -> None:
             "--priority",
             "batch",
             "--federated-cluster",
-            "cw-rno2a",
+            cluster,
             "--worker-cluster",
-            "cw-rno2a",
+            cluster,
             "--model-config",
             str(file),
             "--secret-ref",
