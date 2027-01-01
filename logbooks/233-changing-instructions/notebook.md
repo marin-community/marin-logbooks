@@ -4955,3 +4955,61 @@ are exploratory tests on development tasks.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
     "$MODEL" "$ENDPOINT" "$PRIVATE/reconsider-$MODEL" --mode collect --study reconsider
 ```
+
+### 2027-01-01 07:33 UTC — Variety clears the workspace threshold on development
+
+The strongest release workflow remains Redraft at 22/72.
+Without review Repeat solved 11, 9, 7 and 9 pairs on Select, Adapt,
+Script and Frame respectively. Variety solved 20, 21, 21 and 22.
+All of these successes were visits.
+
+| System with Reconsider | Concert / 24 | Gauge / 24 | Visits / 24 | Pairs / 72 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | 0 | 0 | 21 | 21 | 14,839 |
+| v0.25 with Index review | 0 | 0 | 0 | 0 | 14,900 |
+| Repeat | 0 | 0 | 9 | 9 | 15,202 |
+| Repeat with Index review | 0 | 14 | 10 | 24 | 15,022 |
+| Variety | 0 | 0 | 21 | 21 | 15,183 |
+| Variety with Index review | 4 | 22 | 21 | 47 | 15,111 |
+
+Variety with review and Reconsider gained 27 and lost two pairs
+against release Redraft. The difference was 34.72 points
+[25.00, 44.44] on this development panel. It solved 139/144 first
+files and 105 complete episodes. The reviewer made both decisions
+correctly in 24 concert, 22 gauge and eight visits pairs. Counting
+final files alone would miss incorrect decisions on visits.
+
+Replaying every trace for the two leading workflows reproduced
+all successes and failures. Retokenizing the reconstructed chat
+requests with the release tokenizer gave an estimated 664,833 total
+tokens over 1,246 calls for Variety and 667,068 over 1,173 calls
+for Redraft. Generation rose 4.77%. These counts exclude service
+overhead and do not measure latency. The new example addressed a
+specific error found during development. Its effect on gauges
+dominates the gain. Require a fresh comparison on new workflows.
+
+Both trained exports remain available after retiring their restart
+states. The general comparison uses the same native prompts.
+Variety solved 431/541 on IFEval and 126/300 on IFBench, up 9.61
+points [5.73, 13.49] and 8.00 points [3.00, 13.00] versus release.
+
+### 2027-01-01 07:34 UTC — Replicate Guided followed by Variety
+
+Vary the RL seed from 20261020 to 20261021 and 20261022, then
+apply the same Variety supervised stage to each model. The current
+generator reproduced the original 4,096 training tasks and 448
+validation tasks exactly. Keep the training data, prompt, schedule
+and final step fixed. Report all three seeds. The text comparison
+uses Binding against release Meaning. The agent comparison uses
+Index review with Reconsider against release Redraft. Neither panel
+is independent. Keep the previous confirmation panels closed.
+
+```bash
+for pair in '20261021 2027.01.01.52' '20261022 2027.01.01.53'; do
+    read -r seed version <<< "$pair"
+    uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+        --mix guided --seed "$seed" --version "$version" \
+        --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+        --description "Replicate Guided for the Variety instruction review study with training seed $seed" --run
+done
+```
