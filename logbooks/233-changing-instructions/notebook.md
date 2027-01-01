@@ -5126,3 +5126,28 @@ uv run --no-sync python -m "$mod" "$TEXT_KEY" --commitment "$digest" \
     --baseline "$RELEASE_ENDPOINT" "$PRIVATE/amendments-snowball.jsonl" \
     --candidate "$MODEL" "$ENDPOINT" "$PRIVATE/amendments-$MODEL.jsonl"
 ```
+
+### 2027-01-01 08:01 UTC — The workspace result fails to generalize
+
+Neither system transferred well to Fieldwork. The first Variety
+model lost seven pairs and gained none against v0.25 Redraft.
+The change was −3.65 points [−6.25, −1.56]. The seven release
+successes were on bike returns. No workflow had a pair solved
+by Variety. Each completed episode counted below replayed.
+
+| Model | First delivery / 384 | Reached second stage | Both deliveries | Pairs / 192 | Generated tokens | Calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | 186 | 376 | 36 | 7 | 35,074 | 3,138 |
+| Variety | 170 | 384 | 33 | 0 | 35,184 | 3,199 |
+
+Generation rose 0.31%. No Variety episode hit a generation
+limit. On 130 episodes Variety got the first file right and
+declared completion of the second stage without passing the
+checks. Keep the prior release. Complete the fixed comparisons,
+including the other two seeds. Exclude these workflows from
+subsequent selection, supervision and prompt development.
+
+The first two independent text collections started after the
+panel commitment. The Variety server was preempted during
+collection. Preserve the 22 recorded responses and resume only
+missing requests once the endpoint is serving the same model.
