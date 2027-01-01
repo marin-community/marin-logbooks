@@ -7971,3 +7971,56 @@ record tasks. Unfinished replies fell from 254 to 183 and 399 to
 (−16.3%) and from 5,133,901 to 4,164,098 on v0.25 (−18.9%).
 The trained merge still generated 16.6% more tokens than its trained
 parent. These counts measure generation cost at fixed decoding settings.
+
+### 2027-01-01 22:44 UTC — The larger IHEval gain comes from Guided
+
+Compare four v0.25 policies on the same 3,246 requests. Use the first
+Guided seed, 20261020. Records supervision used the same demonstrations,
+order, training settings and length whether it started at the release
+or after Guided. The RL run had its own data and compute budget.
+
+| Training from v0.25 | Mean | Repeated conflict /1,082 | All six /541 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 43.62% | 144 | 10 | 5,133,901 |
+| Records alone (.77) | 45.72% | 160 | 20 | 4,164,098 |
+| Guided alone (.30) | 55.70% | 331 | 32 | 4,431,393 |
+| Guided then Records (.69) | 58.23% | 371 | 43 | 3,693,748 |
+
+Guided alone gained 12.08 points [10.29, 13.89] on the mean and 17.28
+[14.60, 20.06] under repeated conflict. Of the 187 net extra passes
+there, 156 came from the 935 requests where both replies were visible
+and finished normally. This makes Guided the stronger lead for learning
+to handle persistent conflicts. The result measures these two recipes
+at their actual budgets.
+
+After Guided, Records added 2.53 points [0.92, 4.16] to the mean.
+That exceeded the same supervision from release by just 0.43 points
+[−1.76, 2.65]. Apply the same four-way resampling to release, .77,
+.30 and .69 in that order. On repeated conflicts the extra supervised
+gain was 2.22 points [−1.29, 5.64]. Keep this as a secondary comparison.
+Across all three Guided seeds followed by Records the mean ranged from
+50.37% to 58.23%. A single training trajectory can overstate progress.
+
+### 2027-01-01 22:44 UTC — Matched general checks favor the trained merge on final scores
+
+| Benchmark | v0.2 before → after | v0.25 before → after | Difference in gains, points [95% interval] |
+| --- | ---: | ---: | ---: |
+| IFEval /541 | 357 → 400 | 379 → 411 | −2.03 [−7.21, 3.14] |
+| IFBench /300 | 94 → 103 | 102 → 121 | +3.33 [−4.00, 10.67] |
+| GSM8K /1,319 | 1,201 → 1,219 | 1,241 → 1,241 | −1.36 [−3.26, 0.45] |
+
+The two trained policies had one and three normally stopped empty replies
+respectively across 2,160 requests. Generation fell from 2,626,053 to
+2,187,300 tokens on v0.2 and from 2,827,062 to 2,411,397 on v0.25.
+On v0.25 the corresponding Guided-only scores were 80.22%, 39.33%
+and 95.53%, with 2,246,186 generated tokens. Guided followed by Records
+scored 80.96%, 43.67% and 95.15%, with 2,001,211 generated tokens.
+The general panels give no clear evidence of greater supervised gains
+on either release. These are automatic checks at the same generation
+limits. They do not measure latency or answer quality on open questions.
+
+The supervised runs used [the original training plans](https://github.com/marin-community/marin-logbooks/commit/57fb07d0175b0323590f1db918544b40fcb3defa).
+Their IHEval jobs used [the comparison branch](https://github.com/marin-community/marin-logbooks/commit/9b2b8ac7d138671d208070b5c074274ee85a9210).
+The Guided-only evaluation used [the next revision](https://github.com/marin-community/marin-logbooks/commit/927dcef781b5e456e18f67c12949bd9cda6f64a1)
+and the same `iheval` command with model key `guided`. Its general
+comparison reused the 2,160 verified answers from the original run.
