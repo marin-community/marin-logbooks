@@ -2490,3 +2490,28 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm dualmedian --version 2027.01.01.11
 uv run --no-sync python -m "$module" --arm dualmedian --version 2027.01.01.11 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Dualmedian loses one answer in each mode
+
+[Dualmedian](https://github.com/marin-community/marin-logbooks/blob/33d878cb16c96fd8465a932ef5989595d2369d62/experiments/post_training/capabilities172/release_length.py) missed both accuracy thresholds and the cutoff limit. Skip mixed practice and the full suite. The export check covered 502 tensors across 39 shards and verified tokenizer bytes. Replay verified all 11,728 records. All 16 training panels matched Dualmore by question ID.
+
+| Greedy monitor | Algebra correct | Direct correct | Generated | Reasoning | Cutoffs | Direct marker faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dualshort step 16 | 141 | 63 | 31,336 | 24,608 | 2 | 0 |
+| Dualmore step 16 | 138 | 63 | 31,169 | 24,509 | 3 | 0 |
+| Dualmedian step 0 | 141 | 63 | 31,448 | 24,739 | 2 | 0 |
+| Dualmedian step 16 | 140 | 62 | 30,799 | 23,830 | 3 | 0 |
+
+On 140 algebra questions answered correctly at both Dualmedian endpoints, generation fell from 23,341 to 21,987 tokens. One correct 583-token response became a cutoff and the same two other questions hit the cap both times. On 62 jointly correct direct questions, generation rose from 5,205 to 5,435 tokens. One completed direct answer became incorrect. Neither mode gained a correct answer. Remeasuring Dualshort at step zero changed two algebra grades despite identical counts. The one-answer endpoint advantage over Dualmore is too small to establish that the median rule preserves accuracy better.
+
+The verifier accepted 5,140/5,376 algebra and 2,666/2,816 direct training responses. Training logged 2,369 length charges, 94 boundary charges, 48 termination charges and 14 loop charges. Direct marker faults across four successive blocks were 9/684, 14/704, 10/732 and 7/696 compared with 10, 13, 10 and 10 on the matched Dualmore blocks. Of 40 direct faults, 38 passed the verifier.
+
+### 2027-01-01 Test length penalties on longer successful replies
+
+Dualmedian’s 226 algebra training responses over 1,024 tokens used 528,765 of 1,494,379 algebra tokens. Of these responses, 124 were correct and 66 incurred a length charge. Dualmore charged 68 of 213 over that threshold. Both rules required all four replies to be clean and correct.
+
+Start Dualtail from Dualshort with the same 16 updates, seed, questions, verifier and boundary costs as Dualmore and Dualmedian. Within each algebra group of four, use the larger of 256 tokens and the shortest clean correct completion as the reference. Charge a clean correct reply only for the fraction of its tokens above the reference, multiplied by 0.25. A single clean success pays nothing. A failed or malformed sibling cannot set the reference or invalidate a good pair. Direct responses retain their original training objective.
+
+The 256-token floor exempts about three quarters of the algebra draws. Applying the proposed rule to the archived Dualmedian draws would charge 850 responses including 107 above 1,024 tokens. On Dualmore it would charge 875 including 108 above 1,024. This measures which replies receive a penalty on fixed draws. It does not predict the accuracy or length of the new policy.
+
+Use only step 16 under the [same promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial), including the comparisons with step zero and Dualshort. Replay the new costs, verify the training panels against Dualmore and report paired grade changes, long responses and sampled direct faults. Preserve the mixed practice and release requirements.
