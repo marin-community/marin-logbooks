@@ -30,6 +30,7 @@ MODELS = {
     "index": "ih233-workshop-index@2027.01.01.48-step-31",
     "dropless": "ih233-workshop-dropless@2027.01.01.49-step-31",
     "repeat": "ih233-workshop-repeat@2027.01.01.50-step-255",
+    "average": "ih233-average@2027.01.01.72",
     "variety": "ih233-workshop-variety@2027.01.01.51-step-255",
     "variety2": "ih233-workshop-variety2@2027.01.01.54-step-255",
     "variety3": "ih233-workshop-variety3@2027.01.01.55-step-255",

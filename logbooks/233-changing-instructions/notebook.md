@@ -7180,3 +7180,33 @@ NLTK_DATA="$PWD/scratch/233/general" uv run --with nltk==3.10.4 --with langdetec
 
 The adapter checks all six file digests and agreement of the answer specifications.
 All 3,246 histories passed the local audit. All 205 study tests passed.
+
+### 2027-01-01 18:49 UTC — Average all three Variety runs before inference
+
+The three seeds varied widely in earlier comparisons. Try a single equal-weight
+average of .51, .54 and .55. Keep their order fixed and include every seed. The
+[Marin merger](https://github.com/marin-community/marin/blob/90bb009badace6b880b38d8c52a88cebf261c101/lib/marin/src/marin/merging/arithmetic.py)
+accumulates in float32 and restores each original tensor dtype. Each parent
+completed successfully. Across the three parents, the layouts of all 502 tensors
+match and model settings, generation settings, tokenizer and chat template match
+byte for byte. The run manifests differ. A small local replay rejected a changed
+tokenizer and recovered the known means in bfloat16 and float32.
+
+Use the same open Binding, permission and Deliberate comparisons as Records.
+Measure against the arithmetic mean of the three parents' scores and show the
+individual parents. Check whether improved consistency on the original requests
+survives the type changes. Compare general controls and the open IHEval diagnostic
+to the release. This intervention uses one model at inference. A merged export
+is one candidate and cannot serve as three replications. Keep independent
+confirmation closed. These seeds have already been evaluated there.
+
+```bash
+uv run --no-sync iris --cluster=marin job run --job-name ih233-average-72 \
+    --target-cluster "$CLUSTER" --enable-extra-resources --cpu 16 --memory 128GB \
+    --disk 32GB --timeout 10800 --priority interactive --no-wait \
+    --sync-package marin-core --extra cpu --tracking-category sft \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description 'Average three Snowball instruction tuning seeds on CPU' \
+    -- python -m experiments.post_training.instructions233.average \
+    --root "$MARIN_PREFIX/checkpoints/ih233" --revision "$(git rev-parse HEAD)"
+```

@@ -30,8 +30,8 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, records, records2, records3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static, negotiated, together or spaced}" in
-    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)
+case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, average, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, records, records2, records3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static, negotiated, together or spaced}" in
+    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|average|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         served="$model@$rev"
@@ -40,7 +40,12 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
             if [[ $dp == 4 ]]; then placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g); fi
             weights=(--tokenizer "$served")
             root="${MARIN_PREFIX:?set the training storage prefix}/checkpoints/ih233"
-            if [[ "$2" =~ ^(rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)$ ]]; then
+            if [[ "$2" == average ]]; then
+                model="$root/average/2027.01.01.72"
+                served="ih233-average@2027.01.01.72"
+                uv run --no-sync fsutil cat --raw "$model/merge-manifest.json" | \
+                    jq -e '.tensor_count == 502 and .total_size == 134157765632' >/dev/null
+            elif [[ "$2" =~ ^(rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)$ ]]; then
                 step=25
                 version=2026.12.31.3
                 if [[ "$2" == revision ]]; then version=2026.12.31.4; fi
