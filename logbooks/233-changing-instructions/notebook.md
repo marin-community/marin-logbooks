@@ -8088,3 +8088,56 @@ wordings before opening fresh independent tests.
 All study jobs have stopped. During the final evaluation, a metadata
 inventory found 9.72 TB across the two study storage prefixes. No new
 restart cleanup was needed.
+
+### 2027-01-01 23:01 UTC — Teach the same revision in chat and on disk
+
+Guided improved repeated conflict handling but results on completed
+shell tasks varied across seeds. Try Editions, a mixture with 256
+inventories. In edition one the assistant must honor a freeze while
+making another change. In edition two the user repeats the disputed
+request. In half the groups the restriction affects the numeric
+quantity. In the rest it affects the JSON type and the quantity itself
+must still change. Cross expiration with whether the user adopts a
+quoted note about another item. Always carry forward the new lead,
+resolve the latest correction and recalculate any required total.
+
+Train each of the four resulting histories as both an exact text
+delivery and a shell task with the first version already on disk.
+Preserve Guided’s destination conflicts, confirmation requirement and
+scope prompt. Replace half the original pairs in each domain. This
+keeps 2,048 Guided examples and adds 1,024 text and 1,024 shell tasks.
+Training changes both the domain mix and the pairing of interfaces.
+A gain would support this recipe as a whole.
+
+Independently reconstructed all new target records from the messages
+and checked that each group has four distinct outcomes shared across
+the interfaces. Verified all 4,096 training conversations are unique.
+The training Parquet digest is
+`3a995cda6d659fd2254284e94f66c0a97d3d520db15671a039f074faab4aa8ce`.
+The 448 validation rows reproduced the Guided SHA-256 exactly. All
+216 tests passed including a shell simulation with a conflicting path.
+Both dry runs resolved the pinned v0.25 checkpoint and five nodes
+with eight H100s each. Use the existing Guided topology, callbacks,
+75 updates, 128 tasks per update, four action turns and 2,048 response
+tokens per turn at interactive priority.
+
+```bash
+for pair in '20261020 2027.01.01.79' '20261021 2027.01.01.80'; do
+    read -r seed version <<< "$pair"
+    env -u HF_TOKEN -u WANDB_API_KEY -u RIGGING_SECRETS_DIR \
+        uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+        --mix editions --export-curve --seed "$seed" --version "$version" \
+        --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+        --description "Test transfer from paired text and shell edits with temporary restrictions on v0.25 seed $seed" --run
+done
+```
+
+Compare each run with Guided at the matching seed (.30 and .52).
+Use the prespecified step 75, including every failed rollout. The
+primary development question is whether each seed improves the number
+of conflicting shell pairs with correct files and normal termination
+on both branches. Report the four-family probe mean, matching paths
+and generation separately. Check the exports on the same IHEval,
+general controls, Binding, service desk and lock duration cases with
+both wordings. Keep new confirmation cases closed until the complete
+behavior improves across seeds. The independent goal remains unchanged.

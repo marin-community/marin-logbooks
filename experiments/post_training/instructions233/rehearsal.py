@@ -32,6 +32,7 @@ from experiments.post_training.instructions233 import (
     derived,
     dispatch,
     drafts,
+    editions,
     exemplars,
     handoff,
     revisions,
@@ -122,6 +123,7 @@ class Mix(StrEnum):
     FINISHED = "finished"
     CUED = "cued"
     GUIDED = "guided"
+    EDITIONS = "editions"
     STATIC = "static"
     NEGOTIATED = "negotiated"
     TOGETHER = "together"
@@ -141,6 +143,7 @@ class Mix(StrEnum):
         return self in (
             Mix.CUED,
             Mix.GUIDED,
+            Mix.EDITIONS,
             Mix.STATIC,
             Mix.NEGOTIATED,
             Mix.TOGETHER,
@@ -213,6 +216,24 @@ def training(mix: Mix) -> list[workshop.Example]:
             if row.task.id.startswith("workshop/"):
                 _, seed, index, side = row.task.id.split("/")
                 rows[i] = with_scope(workshop.example(int(seed), int(index), bool(int(side)), presentation))
+        return rows
+    if mix == Mix.EDITIONS:
+        # Retain entire Guided pairs, sampling half of each training domain.
+        guided = training(Mix.GUIDED)
+        rng = random.Random(editions.SEED)
+        domains: dict[str, set[int]] = {}
+        for row in guided:
+            domain, _, index, _ = row.task.id.rsplit("/", 3)
+            domains.setdefault(domain, set()).add(int(index))
+        selected = {
+            (domain, i) for domain, ids in sorted(domains.items()) for i in rng.sample(sorted(ids), len(ids) // 2)
+        }
+        rows = [with_scope(row) for row in editions.paired_deliveries()]
+        for row in guided:
+            domain, _, index, _ = row.task.id.rsplit("/", 3)
+            if (domain, int(index)) in selected:
+                rows.append(row)
+        rng.shuffle(rows)
         return rows
     if mix == Mix.GUIDED:
         return [with_scope(row) for row in training(Mix.CUED)]
