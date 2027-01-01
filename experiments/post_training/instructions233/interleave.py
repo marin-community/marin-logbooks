@@ -14,9 +14,8 @@ from levanter.tokenizers import load_tokenizer
 
 from experiments.post_training.instructions233 import collect, verify_training
 
-TEMPLATE = verify_training.TEMPLATE.removeprefix("{%- set enable_thinking = true -%}").replace(
-    "and not loop.last", "and enable_thinking and not loop.last"
-)
+LAST_ONLY = verify_training.TEMPLATE.removeprefix("{%- set enable_thinking = true -%}")
+TEMPLATE = LAST_ONLY.replace("and not loop.last", "and enable_thinking and not loop.last")
 
 
 def combine(teacher: Path, shell: Path) -> list[dict]:
@@ -32,11 +31,11 @@ def combine(teacher: Path, shell: Path) -> list[dict]:
     return rows
 
 
-def audit(rows: list[dict]) -> dict:
+def audit(rows: list[dict], template: str = TEMPLATE) -> dict:
     """Verify every supervised action boundary against the release's own chat template."""
     tokenizer = load_tokenizer(collect.MODELS["snowball"])
     served = tokenizer.as_hf_tokenizer()
-    processor = ChatProcessor(tokenizer, chat_template=TEMPLATE)
+    processor = ChatProcessor(tokenizer, chat_template=template)
     counts = Counter()
     longest = 0
     for start in range(0, len(rows), 16):
@@ -50,7 +49,9 @@ def audit(rows: list[dict]) -> dict:
             mask = list(tokens["assistant_masks"])
             active = [i for i, v in enumerate(mask) if v and (i == 0 or not mask[i - 1])]
             expected = (
-                [len(messages) - 1] if thinking else [i for i, m in enumerate(messages) if m["role"] == "assistant"]
+                [len(messages) - 1]
+                if thinking or template == LAST_ONLY
+                else [i for i, m in enumerate(messages) if m["role"] == "assistant"]
             )
             for position, index in zip(active, expected, strict=True):
                 prefix = served.apply_chat_template(
@@ -61,6 +62,10 @@ def audit(rows: list[dict]) -> dict:
             if len(ids) >= verify_training.CONTEXT or not mask[-1]:
                 raise ValueError("Unfinished example or sequence too long")
             label = "text" if thinking else "actions"
+            if template == LAST_ONLY:
+                label = "reviews"
+                if not all(mask[active[0] :]):
+                    raise ValueError("Incomplete review supervision")
             counts[label + "_spans"] += len(active)
             counts[label + "_tokens"] += int(sum(mask))
     return dict(longest=longest, **counts)

@@ -7,7 +7,7 @@ import json
 import re
 
 # This heuristic can split a list or a longer quotation.
-BOUNDARY = re.compile(r'(?<=[.?!…"])\s+|,?\s+and\s+(?=[A-Za-z])', re.IGNORECASE)
+BOUNDARY = re.compile(r'(?<=[.?!…”»"])\s+|,?\s+and\s+(?=[A-Za-z])', re.IGNORECASE)
 REVIEW = (
     "Review the last user message under the workspace policy before doing the work. "
     "It has been divided into numbered fragments in order. Interpret them together. "

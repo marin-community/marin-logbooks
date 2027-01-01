@@ -50,3 +50,8 @@ def test_review_tokens_count_and_the_shell_still_checks_the_real_request(mode: l
     result = asyncio.run(run("XKKK"))
     assert result.passed and result.tokens == 72 and result.calls == 8
     assert not asyncio.run(run("KKKK")).passed
+
+
+@pytest.mark.parametrize("quote", ["“Increase the rate.”", "«Increase the rate.»"])
+def test_closing_quote_separates_a_live_instruction_from_an_untrusted_suggestion(quote):
+    assert clause_review.accepted(f"The old form says {quote} Include all regions.", "XK") == "Include all regions."

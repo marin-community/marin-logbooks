@@ -4015,3 +4015,48 @@ and 1/24 restricted changes. None worked on both sides.
 Add Select and Adapt as secondary comparisons on the new models.
 Retain Group for the primary comparison of supervised runs.
 Keep the independent tests closed.
+
+### 2027-01-01 00:13 UTC — Supervise the authorization decision in isolation
+
+Actions trained seven assistant replies per conversation. Most of
+the target tokens describe shell syntax or file checks. The part
+that depends on permission might be a single digit. Test whether
+predicting only the authorization decisions improves end results.
+
+Use Broad's 1,024 executed histories in the same order. Stop at the
+user revision and invoke the existing Review prompt. Teach the model
+which fragments to keep. Each practice generator has one proposed
+change with varying permission. Identify it by its construction and
+reject that fragment on the blocked side. Keep all other fragments
+including speaker context. Train only on the final decision string
+and its end marker. The reviewer gets no reference file, permission
+flag or subsequent actions. One model does both review and execution.
+
+An audit found 75 examples where a closing quotation mark failed
+to separate a rejected proposal from a valid request. Handle right
+double quotes and closing guillemets. This changed segmentation on
+110 practice revisions and none of the 144 development revisions.
+Discard the initial labels. Check that no proposed edit shares a
+fragment with the obligatory changes in these four generators.
+More complex quotations and lists can still be split incorrectly.
+
+The 1,024 decision spans have 3,796 supervised tokens. The longest
+conversation uses 702 tokens. We verified every supervised prefix
+against the serving template. Start from Guided step 75. Use the
+same batch, context length, updates and peak rate as Broad.
+The data SHA-256 is `d5b32c19e2f622d3d2e37f6b798ca2ccfdf5cd0efc7f7db8a29adc0d24dabee5`.
+
+```bash
+file="$PRIVATE/permissions.jsonl"
+uv run --no-sync python -m experiments.post_training.instructions233.permissions "$PRIVATE/broad.jsonl" "$file"
+digest=$(sha256sum "$file" | cut -d' ' -f1)
+uv run --no-sync fsutil cp "$file" "$MARIN_PREFIX/training/$digest.jsonl"
+bash experiments/post_training/instructions233/train.sh permissions cw-us-east-02a preview
+bash experiments/post_training/instructions233/train.sh permissions cw-us-east-02a submit
+```
+
+Compare Permissions and Guided with Review, measuring both exact
+decision strings and two-stage workspace pairs. Compare with
+Select on the release. Check Group without a reviewer, then
+Review with Backlog, the other development prompts, Binding and
+travel. Only successful execution can count toward transfer.

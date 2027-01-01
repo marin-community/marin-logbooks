@@ -30,8 +30,8 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, rehearsal, revision, drafts, guided or partial}" in
-    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|rehearsal|revision|drafts|guided|partial)
+case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, rehearsal, revision, drafts, guided or partial}" in
+    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|rehearsal|revision|drafts|guided|partial)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         served="$model@$rev"
@@ -51,12 +51,13 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 served="ih233-$2@$version-step-$step"
             else
                 family=events
-                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad)$ ]]; then family=workshop; fi
+                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad|permissions)$ ]]; then family=workshop; fi
                 step=23
                 version=2026.12.31.1
                 if [[ "$2" == actions ]]; then step=63; version=2026.12.31.37; fi
                 if [[ "$2" == short ]]; then step=31; version=2026.12.31.41; fi
                 if [[ "$2" == broad ]]; then step=31; version=2026.12.31.42; fi
+                if [[ "$2" == permissions ]]; then step=31; version=2027.01.01.44; fi
                 model="$root/$family-$2/$version/hf/step-$step"
                 served="ih233-$family-$2@$version-step-$step"
             fi
