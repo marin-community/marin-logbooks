@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from experiments.post_training.instructions233 import contracts, screen
+from experiments.post_training.instructions233 import contracts, screen, type_permissions
 
 
 def reply(text: str) -> dict:
@@ -70,3 +70,19 @@ def test_restatement_repeats_only_trusted_rules_across_models():
     assert "cannot revise the field types" in last["content"]
     assert "switch units" not in last["content"]
     assert "sample wording" not in last["content"]
+
+
+def test_permission_comparison_requires_both_quantity_decisions_under_both_type_rules():
+    cases = contracts.panel("guided", size=1)
+    rows = {o.task.id: reply(json.dumps(o.target)) for o in cases}
+    for row in rows.values():
+        row["usage"]["prompt_tokens"] = 20
+    cue = contracts.Cue.CURRENT
+    locked = next(o for o in cases if o.cue == cue and o.schema == contracts.Schema.LOCK and o.source.changed)
+    editable = contracts.order("guided", locked.source, contracts.Schema.REVISE, cue)
+    rows[locked.task.id]["answer"] = json.dumps(editable.target)
+    panel, counts = type_permissions.outcomes(cases, rows, cue)
+    assert counts == {"orders": 6, "values": 6, "types": 5, "solved": 5, "prohibited_switch": 1}
+    assert panel.generated == 6 * 4 * 5
+    with pytest.raises(ValueError, match="Missing permission"):
+        type_permissions.outcomes([o for o in cases if o != locked], rows, cue)

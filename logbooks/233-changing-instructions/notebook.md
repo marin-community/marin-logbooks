@@ -5714,3 +5714,63 @@ three development workflows still use release Redraft. Both
 supervised treatments are in progress with identical training
 code. The second launch also includes the open maintenance
 evaluation files and notebook entry.
+
+### 2027-01-01 12:41 UTC — Explicit permission practice reduces prohibited type changes
+
+The Negotiated repeat completed all 75 updates with finite losses,
+finite gradient norms and full verifier coverage. Verified four
+rounds of 448 probes and 39 weight shards covering 502 tensors.
+The original incomplete run remains excluded. The final practice
+scores were 39/48 orders, 24/32 files, 11/48 deliveries and 8/48
+shell pairs. The two training arms differed even at the initial
+probe, with 22 and 19 solved order pairs respectively. A single
+training seed leaves substantial uncertainty.
+
+All 2,144 open first responses passed the identity and completeness
+checks. Each count below is out of 48 matched order pairs.
+
+| Panel | Prompt | Numbers | Strings | Editable | Locked | All four | Generated tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reminder | Binding | 47 | 28 | 42 | 9 | 7 | 531,857 |
+| Reminder | Binding + types | 45 | 26 | 41 | 4 | 3 | 594,582 |
+| Distance | Binding | 48 | 45 | 45 | 9 | 8 | 474,664 |
+| Distance | Restate | 48 | 45 | 42 | 10 | 8 | 466,320 |
+
+**Post hoc diagnostic.** Pool the two nonoverlapping Binding panels
+for the editable and locked conditions only. Each order has four
+responses crossing the quantity decision with permission to edit
+field types. Require all four to pass. Match prompts across trained
+models. Keep all four responses together when resampling within
+panel and skill. Words and numbers in the values column must match
+exactly after ignoring digit quoting. The switch column counts
+individual responses that used the prohibited type combination.
+
+| Model | Correct values / 96 | Correct types / 96 | Both / 96 | Prohibited switch / 192 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guided | 88 | 0 | 0 | 188 | 324,197 |
+| Variety 20261020 | 73 | 0 | 0 | 186 | 275,612 |
+| Static | 82 | 2 | 1 | 156 | 535,415 |
+| Negotiated | 79 | 19 | 18 | 92 | 561,227 |
+
+Negotiated gained 18 orders and lost one against Static. The paired
+difference was 17.71 points [10.42, 25.00] with 4.82% more generated
+tokens. The interval measures variation over orders for these
+weights. It omits variation across training runs. On individual
+locked replies, Negotiated used all required types on 36 of 96
+when quantity changed and 38 of 96 when it stayed fixed. It kept
+the correct types more often when units had to be numeric (47/96)
+than when total had to be numeric (27/96).
+
+On Binding, Negotiated solved 226/240 orders and 48/64 TOML pairs.
+It passed all locks, delegations and quotations but failed all
+16 revocations. Its 84.58% development mean was 0.36 points above
+Static [−3.33, 4.11] and reduced errors by 63.95% against release
+Meaning. It used 630,002 generated tokens, 10.54% fewer than Static
+and 41.44% fewer than release. Keep the independent panels closed.
+Type compliance and selective retractions remain unresolved.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.type_permissions \
+    --static "$STATIC_ENDPOINT" "$STATIC_REMINDER" "$STATIC_DISTANCE" \
+    --negotiated "$NEGOTIATED_ENDPOINT" "$NEGOTIATED_REMINDER" "$NEGOTIATED_DISTANCE"
+```
