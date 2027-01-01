@@ -77,9 +77,14 @@ def draw_rows(source, metadata, used_ids, used_texts, signatures):
     return chosen
 
 
-def prepare(root, original, original_rows, output, catalog):
+def prepare(root, original, original_rows, output, catalog, prior_draws):
     comparison = StoragePath(original["qualification"]["eval_decontamination_receipt"]).parent
     archived = read(comparison / "seed-screen-input.json")
+    for prior in prior_draws:
+        rows = read(prior / "seed-screen-input.json")
+        if not rows or any(row["family"] != FAMILY for row in rows):
+            raise ValueError("The prior draw must be a nonempty IFBench screening input")
+        archived.extend(rows)
     used = {text_stream(row["text"]) for row in archived}
     ids = {(row["source_id"], row["task_id"]) for row in archived}
     signatures = [set(ngrams(row["text"])) for row in archived]
@@ -140,6 +145,7 @@ def main() -> None:
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("--catalog", type=StoragePath)
+    parser.add_argument("--prior-draw", type=StoragePath, action="append", default=[])
     parser.add_argument("--l2-verification-model")
     args = parser.parse_args()
     manifest = args.root / "p1/tf188-seeds/manifests/ifbench/seeds.json"
@@ -157,7 +163,9 @@ def main() -> None:
     elif args.stage == "prepare":
         if not args.catalog or args.output.exists():
             parser.error("Preparation needs a pinned catalog and a new output")
-        prepare(args.root, original, qualified_seed_rows(manifest, FAMILY), args.output, args.catalog)
+        prepare(
+            args.root, original, qualified_seed_rows(manifest, FAMILY), args.output, args.catalog, args.prior_draw
+        )
     elif args.stage == "l2":
         screen_pairs(args.root, args.output, args.l2_verification_model)
     else:
