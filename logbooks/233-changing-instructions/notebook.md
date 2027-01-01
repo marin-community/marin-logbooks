@@ -5174,3 +5174,53 @@ larger inputs. Leave independent evaluations unchanged.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
     "$MODEL" "$ENDPOINT" "$PRIVATE/lines-$MODEL" --mode collect --study lines
 ```
+
+### 2027-01-01 08:37 UTC — Variety misses both independent text criteria
+
+Verified the model and request identities on all 3,600 responses
+per system after resuming the interrupted client. Using both
+answers in each pair, Variety solved 609/1,200 (50.75%) against
+520/1,200 (43.33%) for the release. Variety gained 338 and lost
+249, up 7.42 points [3.83, 10.92]. This removed 13.09% of failures.
+No individual skill reached the required 70% on Variety.
+
+| Skill | Release / 200 | Variety / 200 |
+| --- | ---: | ---: |
+| Composition | 148 | 97 |
+| Authority | 108 | 103 |
+| Revision | 61 | 98 |
+| Persistence | 133 | 105 |
+| Source discrimination | 61 | 94 |
+| Conditional execution | 9 | 112 |
+
+Variety completed all requirements on 764/1,200 apply branches
+and 735/1,200 keep branches. It retained the neighboring fields
+on 1,542/2,400 responses. Unfinished responses fell from 673 to
+zero. On the 2,400 history requests generation fell from 6,147,637
+to 1,544,821 tokens (−74.87%). Total tokens fell from 7,158,471
+to 3,099,881 (−56.70%). On direct requests Variety fell from
+1,041 to 828 out of 1,200, down 17.75 points [−20.75, −14.75].
+
+A post hoc breakdown by format shows a substantial difference.
+
+| Format | Release pairs / 600 | Variety pairs / 600 | Release plain / 600 | Variety plain / 600 |
+| --- | ---: | ---: | ---: | ---: |
+| Pipe-delimited | 264 | 534 | 542 | 586 |
+| JSON | 256 | 75 | 499 | 242 |
+
+The JSON contract requires every value to be a string. Among
+1,200 individual JSON history responses, 763 Variety answers and
+97 release answers had every requested key and exactly the right
+values after converting bare integers to strings. The strict
+grader rejected them all. On direct JSON requests the corresponding
+counts were 340 and 26. This audit excludes duplicate keys, floats,
+booleans and other coercions. Keep the strict results. The independent
+comparison fails even though the model finished all responses.
+
+The separate Lines development check yielded no release pairs
+with or without review. Variety solved 2/72 without review and
+11/72 with review, all concerts. Only one of the 288 Variety
+episodes reached its token limit. Generated tokens were 13,080
+without review and 13,460 with review. Release used 13,414
+and 13,902 respectively. Both clients finished. Both independent
+panels remain closed except for the two fixed replications.
