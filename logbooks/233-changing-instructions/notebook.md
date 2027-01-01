@@ -7100,3 +7100,58 @@ token charges.
 uv run --no-sync python -m experiments.post_training.instructions233.answer_only \
     "$model" "$endpoint" "$direct_shared" "$direct_split" --study permissions --mode collect
 ```
+
+### 2027-01-01 18:27 UTC — Policy review gains mostly disappear when permissions differ by field
+
+Verified all 256 training updates per Fields run, all 39 weight
+files per export, and 8,736 development responses across the three
+models. Each permission test uses 96 orders with four histories per
+order. Shared means that both proposed type edits are permitted or
+both are forbidden. Split means that exactly one is permitted. The
+eight-history score requires success under both tests on the same
+order. Each entry below gives complete orders out of 96 in the order
+**writer, Policy, History**.
+
+| Model | Shared | Split | All eight | All eight values correct, ignoring digit quoting |
+| --- | --- | --- | --- | ---: |
+| Release Binding | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 3 |
+| Variety 20261020 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 58 |
+| Variety 20261021 | 1, 0, 0 | 0, 0, 0 | 0, 0, 0 | 54 |
+| Variety 20261022 | 1, 0, 1 | 0, 0, 0 | 0, 0, 0 | 54 |
+| Fields 20261020 | 0, 21, 2 | 0, 2, 0 | 0, 1, 0 | 45 |
+| Fields 20261021 | 1, 17, 1 | 0, 0, 0 | 0, 0, 0 | 53 |
+| Fields 20261022 | 0, 25, 0 | 0, 1, 0 | 0, 1, 0 | 51 |
+
+The primary comparison, History on Shared versus the matched
+Variety run, changed by +2, +1 and −1 orders. The secondary
+Policy comparison on Shared gained 21.88 percentage points
+[14.58, 30.21], 17.71 [10.42, 25.03] and 26.04 [17.71, 35.42].
+Intervals resample whole orders within skill for each fixed
+pair of checkpoints. No run passed more than two Split orders.
+Under split permissions the unreviewed Fields writers applied
+both conversions in 381, 367 and 378 of 384 replies. With Policy,
+those counts fell to 231, 252 and 236.
+
+As an upper bound on selecting among these answers, give credit
+on each response whenever any of the writer, Policy or History
+answers was fully correct. Then require all eight responses.
+Even with correct selections supplied, Fields reaches 1, 0 and
+4 orders. All four controls score zero. Even perfect requoting
+cannot resolve incorrect values. The last column counts the
+orders for which all eight replies already have the correct
+values. Direct supervision of complete records is under way.
+
+| Fields seed | Orders /240 | TOML /64 | Binding | Change vs Variety in points [95% interval] | Generated tokens |
+| --- | ---: | ---: | ---: | --- | ---: |
+| 20261020 | 223 | 39 | 76.93% | −3.85 [−9.27, 1.56] | 300,636 |
+| 20261021 | 229 | 45 | 82.86% | +3.23 [−1.35, 8.02] | 429,361 |
+| 20261022 | 219 | 45 | 80.78% | −0.05 [−4.01, 3.85] | 516,461 |
+
+The broader test weights orders and files equally. Each model
+missed all 16 TOML revocation pairs under the original wording.
+None of the paired differences excludes zero. For the separate
+eight-history test the total token counts including input under
+History were 1,322,693, 1,521,684 and 1,520,419 against
+1,924,319 for release Binding. Policy used 1,214,437, 1,413,428
+and 1,412,163 against 1,840,277. These are development diagnostics.
+Keep the independent comparisons closed.
