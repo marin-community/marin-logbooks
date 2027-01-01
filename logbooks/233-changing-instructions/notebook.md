@@ -5688,3 +5688,29 @@ strategies on release before comparing trained models. Keep
 the original results and use the best of all six strategies as
 the new development reference, breaking ties on generation cost.
 No success on this panel counts as independent evidence.
+
+### 2027-01-01 12:19 UTC — Editing the saved file helps only on permissive examples
+
+Completed and verified another 432 release episodes. Replay
+confirmed all nine complete deliveries across both stages.
+
+| Strategy | First CSS / 48 | First JSON / 48 | First inventory / 48 | Complete / 144 | Joint / 72 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Portable | 44 | 46 | 0 | 0 | 0 | 18,122 |
+| Patch | 46 | 43 | 3 | 9 | 0 | 15,463 |
+| Patch with index review | 44 | 47 | 4 | 0 | 0 | 16,212 |
+
+Patch solved eight CSS and one inventory episode. All nine
+came from the side permitting the change. The same parser
+error occurred in 48, 45 and 44 inventory episodes respectively.
+First-stage performance varied despite identical prompts for
+the three strategies at that stage. The additional syntax
+guidance is insufficient to rule out simulator effects.
+
+All six strategies tied at zero pairs. Patch used the fewest
+generated tokens. Use that reference and show workflow scores
+separately, with the simulator limitation explicit. The original
+three development workflows still use release Redraft. Both
+supervised treatments are in progress with identical training
+code. The second launch also includes the open maintenance
+evaluation files and notebook entry.
