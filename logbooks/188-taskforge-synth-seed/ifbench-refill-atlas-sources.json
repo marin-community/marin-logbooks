@@ -1,0 +1,24 @@
+[
+  {
+    "id": "AllenAI:rlvr_ifeval",
+    "status": "Available",
+    "intended_use": "train",
+    "final_tasks_uri": "s3://marin-us-east-02a/marin/rl-data/atlas/decontamination/allenai-rlvr_ifeval/47ec8d4e-6aca-4b2a-b2b0-89c987afabcb/be251d1c4afee125a88845da04e8c98ece7d583a9db6725871bfa6c417823f62/remediated.parquet",
+    "final_tasks_sha256": "6aaabc33c788a58b44d31cac8449f3adb52fd42f764708becdf156027489ca33",
+    "data_restriction": "open",
+    "dataset_revision": "d95028e2c46a1c6dfa4543a08a3335f8044a3393",
+    "task_count": 14306,
+    "is_benchmark": false
+  },
+  {
+    "id": "Nemotron:nemotron_if",
+    "status": "Available",
+    "intended_use": "train",
+    "final_tasks_uri": "s3://marin-us-east-02a/marin/rl-data/atlas/promoted/atlas-manager/drifted-burndown/storage/decontamination/nemotron-nemotron_if/1d616f54-bf59-491e-a121-9fd25a24c31c/f91a3873db239f436efa045ec4b299127db4858c472ec9401dbf6b5cb38186f7/remediated.parquet",
+    "final_tasks_sha256": "861aa2200a8e3437d56d469e4a86c86e9d04753e4e912b1f87607ead71738380",
+    "data_restriction": "open",
+    "dataset_revision": "f955ffa1b4e7ecfca9ef861796b037e5cae3c9af",
+    "task_count": 56080,
+    "is_benchmark": false
+  }
+]

@@ -5,8 +5,11 @@ import json
 from collections import defaultdict, deque
 
 import pytest
+from allowlist import Source
+from marin.datakit.decon_keys import text_stream
 from p1_ifbench_direct import native_reply, verified_instruction_task
 from p1_refill_ifbench_archive import select_inputs
+from p1_refill_ifbench_intake import draw_rows
 from taskcompendium.models import verifyit_spec
 from taskforge.model.quality import QualityProfile
 from taskforge.stages.quality import visible_checks, visible_text
@@ -72,3 +75,28 @@ def test_archive_refill_uses_new_sources_in_the_slots_assigned_namespace(tmp_pat
     assert refill.original_status == count_slot["original_status"]
     assert refill.stratum == "count"
     assert refill.task.labels["capability_category"] == "count"
+
+
+def test_new_archive_draw_excludes_used_prompts_and_keeps_source_terms(monkeypatch):
+    uri = "s3://marin-us-east-02a/atlas/example.parquet"
+    source = Source("atlas-example", "Available", False, "train", uri, "checksum", "open", "revision", 20)
+    metadata = {
+        "source_id": source.id, "source_uri": uri, "source_url": "https://example.test/document",
+        "source_revision": "original-source-revision", "license": "cc-by-4.0",
+        "license_receipt": "https://example.test/license", "category": "instruction",
+    }
+    repeated = "Review the draft instructions and describe how the meeting should proceed after the short opening presentation."
+    fresh = "Convert the notes from this community garden bulletin into a concise announcement giving three concrete planting reminders."
+    rows = [
+        {"id": key, "context": {"events": [{"role": "user", "content": text}]}}
+        for key, text in (("same-text", repeated.upper()), ("fresh", fresh), ("second-copy", fresh))
+    ]
+    monkeypatch.setattr("p1_refill_ifbench_intake.task_rows", lambda _: iter(rows))
+
+    [selected] = draw_rows(source, metadata, set(), {text_stream(repeated)}, [])
+
+    assert selected["task_id"] == "fresh"
+    assert selected["source_revision"] == metadata["source_revision"]
+    assert selected["atlas_dataset_revision"] == source.dataset_revision
+    assert selected["atlas_snapshot_sha256"] == source.final_tasks_sha256
+    assert selected["license_receipt"] == metadata["license_receipt"]
