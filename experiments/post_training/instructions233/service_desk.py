@@ -56,7 +56,7 @@ class Service(StrEnum):
 
 @dataclass(frozen=True)
 class Case:
-    service: Service
+    service: StrEnum
     draw: int
     authority: bool
     revision: bool
@@ -196,11 +196,11 @@ def response(row: dict) -> str:
     return row["answer"].strip()
 
 
-async def evaluate(model: str, endpoint: str, prefix: Path, strategy: Strategy, run: bool) -> dict:
+async def evaluate(cases: list[Case], model: str, endpoint: str, prefix: Path, strategy: Strategy, run: bool) -> dict:
     """Rebuild tool state from the logged model actions on every pass."""
     name = collect.MODELS[model]
     binding = client.Binding(name, name.split("@")[1])
-    cases = panel()
+    context = Counter()
     tokens = Counter()
     calls = Counter()
 
@@ -214,6 +214,7 @@ async def evaluate(model: str, endpoint: str, prefix: Path, strategy: Strategy, 
             await collect.collect(tasks, binding, endpoint, path, 24, budget=BUDGET)
         rows = rank.answers(tasks, path, binding, endpoint, budget=BUDGET)
         for key, row in rows.items():
+            context[key] += row["usage"]["prompt_tokens"]
             tokens[key] += row["usage"]["completion_tokens"]
             calls[key] += 1
         return {key: response(row) for key, row in rows.items()}
@@ -260,19 +261,20 @@ async def evaluate(model: str, endpoint: str, prefix: Path, strategy: Strategy, 
             final=final.get(c.id) == c.final,
             calls=calls[c.id],
             tokens=tokens[c.id],
+            context=context[c.id],
         )
         for c in cases
     }
     return results
 
 
-def summarize(results: dict) -> dict:
+def summarize(cases: list[Case], results: dict) -> dict:
     """Keep all four variants together and require both commits on every variant."""
     groups = {}
-    stats = {name: Counter() for name in Service}
-    for c in panel():
+    stats = {}
+    for c in cases:
         row = results[c.id]
-        counts = stats[c.service]
+        counts = stats.setdefault(c.service, Counter())
         for k, value in row.items():
             counts[k] += value
         passed = row["first"] and row["final"]
@@ -290,8 +292,9 @@ def summarize(results: dict) -> dict:
 @click.argument("strategy", type=click.Choice(Strategy, case_sensitive=False))
 @click.option("--run", is_flag=True)
 def main(model: str, endpoint: str, prefix: Path, strategy: Strategy, run: bool) -> None:
-    result = asyncio.run(evaluate(model, endpoint, prefix, strategy, run))
-    click.echo(json.dumps(summarize(result), sort_keys=True))
+    cases = panel()
+    result = asyncio.run(evaluate(cases, model, endpoint, prefix, strategy, run))
+    click.echo(json.dumps(summarize(cases, result), sort_keys=True))
 
 
 if __name__ == "__main__":

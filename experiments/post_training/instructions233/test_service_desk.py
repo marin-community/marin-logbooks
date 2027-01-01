@@ -49,7 +49,7 @@ def test_invalid_patch_cannot_partially_overwrite_a_record(payload):
 def test_repairing_a_bad_first_delivery_cannot_win_the_group():
     rows = {c.id: dict(first=True, final=True) for c in desk.panel()}
     rows["booking/0/0/1"]["first"] = False
-    totals = desk.summarize(rows)
+    totals = desk.summarize(desk.panel(), rows)
     assert totals["booking"]["all_four"] == desk.SIZE - 1
     assert totals["booking"]["final"] == desk.SIZE * 4
     assert totals["booking"]["both"] == desk.SIZE * 4 - 1
