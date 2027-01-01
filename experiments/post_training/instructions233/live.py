@@ -7,6 +7,7 @@ import asyncio
 import json
 import random
 import re
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -582,6 +583,8 @@ async def run_panel(
     cases: list[Assignment],
     prompt: screen.Prompt,
     mode: ActionMode = ActionMode.NATIVE,
+    *,
+    prepare: Callable[[Assignment, client.Transport], client.Transport] | None = None,
 ) -> None:
     """Run each member in a fresh machine and log first attempts only."""
     cases = unfinished_cases(cases, model, endpoint, prompt, path, mode)
@@ -600,7 +603,8 @@ async def run_panel(
 
                 async def worker():
                     for case in pending:
-                        row = await episode(factory, transport, model, case, prompt, mode)
+                        send = prepare(case, transport) if prepare else transport
+                        row = await episode(factory, send, model, case, prompt, mode)
                         out.write(json.dumps(dict(endpoint=endpoint, **row)) + "\n")
                         out.flush()
 

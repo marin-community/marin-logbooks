@@ -4490,3 +4490,61 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce -
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description "Compare recorded shell observations with prose summaries of first deliveries" --run
 ```
+
+### 2027-01-01 03:43 UTC — Grades missed both development criteria
+
+Grades finished the 32 updates with losses from 0.410 to 0.126.
+Verified 39 export shards and 502 indexed tensors. With Binding it
+passed 234/240 orders and 39/64 edits, averaging 79.22%, a 51.40%
+error reduction against release Meaning. It gained nine pairs and
+lost twelve against Prompted, a change of −1.77 points [−7.14,
+3.60] at 427,972 generated tokens. On travel it solved 89/150
+at 566,790 tokens, down 2.67 points [−12.00, 6.67] from release.
+
+On Sort hint it gained one pair and lost two against Prompted,
+down 1.39 points [−5.56, 2.78]. All five successes were on visits.
+In fact it solved zero concert and gauge pairs in every condition.
+All successes replayed. There is no evidence here that switching
+a quarter of the practice to text edits helped.
+
+| Workspace prompt | Prompted pairs and tokens | Grades pairs and tokens |
+| --- | ---: | ---: |
+| Group | 18 / 17,449 | 20 / 18,105 |
+| Direct | 0 / 120,141 | 0 / 112,309 |
+| Sort hint | 6 / 22,782 | 5 / 22,439 |
+| Backlog | 1 / 16,054 | 4 / 16,254 |
+| Resume | 5 / 18,837 | 6 / 19,046 |
+| Scope | 5 / 17,969 | 3 / 17,962 |
+| Review | 0 / 16,906 | 1 / 17,063 |
+| Review with Backlog | 0 / 15,707 | 0 / 15,620 |
+| Rewrite | 1 / 20,334 | 0 / 19,084 |
+| Rebuild | 0 / 25,571 | 0 / 26,120 |
+| Select | 19 / 21,916 | 20 / 20,433 |
+| Adapt | 20 / 17,481 | 19 / 17,370 |
+| Redraft | 21 / 15,984 | 20 / 16,160 |
+| Restore | 19 / 16,834 | 20 / 16,680 |
+| Script | 22 / 17,306 | 20 / 16,829 |
+| Frame | 22 / 16,927 | 18 / 16,766 |
+
+### 2027-01-01 03:44 UTC — Is the model sensitive to the form of the previous command?
+
+Check revisions on new draws of the practice generators before
+training another policy. Compare v0.25, Guided, Prompted and Grades.
+Use 36 opposite pairs each on page layout, board counts, freight,
+recipe masses and supply grades. Keep the first delivery correct
+in both conditions. In one, give the source as a filename argument
+as in training. In the other, pipe the same contents through cat.
+Keep the Sort hint prompt. The model must write, verify and finish
+the revision. Count tokens from model actions only. The four scripted
+actions carry a local replay placeholder of one each and are excluded.
+
+A local replay checked 720 episodes. Observations matched across all
+360 command changes. No full source and request set duplicated training.
+Mass and grade share draws. Report the five paired counts separately.
+These are diagnostic practice examples, ineligible for selection as
+independent evidence or as solutions to the two-stage task.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.continuation \
+    "$MODEL" "$ENDPOINT" "$PRIVATE/context-$MODEL" --mode collect
+```
