@@ -28,6 +28,7 @@ def main():
     root = StoragePath(sys.argv[1])
     resume = "--resume-held" in sys.argv[2:]
     next_draw = "--next" in sys.argv[2:]
+    modes = ("math",) if "--math-only" in sys.argv[2:] else None
     draw_index = next(
         (int(argument.removeprefix("--draw=")) for argument in sys.argv[2:] if argument.startswith("--draw=")),
         2 if next_draw else 1,
@@ -92,7 +93,7 @@ def main():
             root, author, groups, Path(directory), "chat", False, resume, None, True,
             stage="p1", wave="v11-answerbench-refill", quality_checks=True,
             packet_judge=True, together_teachers=True, shared_phase_slots=2, chat_concurrency=2,
-            preserve_driver_index=resume,
+            preserve_driver_index=resume, allowed_verifier_modes=modes,
         ))
     outcomes, bands = Counter(), Counter()
     for path in (author / "v11-*/*/*/workpiece.json").glob():
