@@ -7515,3 +7515,25 @@ It generated 4,026,664 tokens with 191 unfinished. On the general
 checks it passed 442/541 IFEval, 128/300 IFBench and 1,248/1,319 GSM8K
 with 2,098,382 generated tokens and 184 unfinished. Averaging did
 little to improve consistent conflict resolution.
+
+### 2027-01-01 20:18 UTC — Pair release and trained responses by task
+
+The new scorer checks request fingerprints, model bindings, budgets and
+task IDs for all four caches before estimating either training effect.
+The regression example has a higher final score and a smaller gain.
+All 209 tests passed. Use the same pinned grading environment as
+`iheval` with this command after collection. Repeat for `general`
+with that dataset and the four corresponding endpoints and caches.
+
+```bash
+python -m experiments.post_training.instructions233.adaptation "$IHEVAL" iheval \
+    --parent "$PARENT_ENDPOINT" "$PARENT_CACHE" \
+    --coldparent "$TRAINED_PARENT_ENDPOINT" "$TRAINED_PARENT_CACHE" \
+    --snowball "$RELEASE_ENDPOINT" "$RELEASE_CACHE" \
+    --coldmerge "$TRAINED_MERGE_ENDPOINT" "$TRAINED_MERGE_CACHE"
+```
+
+Use the same Binding prompt for all four models in the development
+comparison. Replaying the original v0.25 Binding responses gives
+43.80% with equal weight on orders and files. The stronger Meaning
+prompt (57.24%) remains the reference for the deployment decision.
