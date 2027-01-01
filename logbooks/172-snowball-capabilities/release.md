@@ -2403,3 +2403,26 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm dualshort --version 2027.01.01.9
 uv run --no-sync python -m "$module" --arm dualshort --version 2027.01.01.9 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Dualshort saves tokens on correct algebra answers
+
+[Dualshort](https://github.com/marin-community/marin-logbooks/blob/ffb53dac34347928185f2310802df921d04e0813/experiments/post_training/capabilities172/release_length.py) passed the mixed development screen. Over 16 updates, the model kept 204 of 208 answers correct and used 3,233 fewer generated tokens (9.4%) and 3,110 fewer reasoning tokens (11.2%). The length penalty applied only to algebra groups with four clean correct responses. The largest saving came from the 139 algebra questions answered correctly both times. They used 25,519 generated tokens at the start and 22,583 at the end, with the median falling from 159 to 134.
+
+| Mode | Step | Correct | Generated | Reasoning | Wrong mode | Cutoffs |
+|---|---:|---:|---:|---:|---:|---:|
+| Algebra | 0 | 141/144 | 29,048 | 27,718 | 3 | 3 |
+| Algebra | 16 | 141/144 | 25,944 | 24,608 | 2 | 2 |
+| Direct GSM8K | 0 | 63/64 | 5,521 | 0 | 3 | 0 |
+| Direct GSM8K | 16 | 63/64 | 5,392 | 0 | 0 | 0 |
+
+Two algebra questions recovered from the 1,024-token limit. Two previously correct answers became wrong, one by exhausting the limit. One other question exhausted the limit both times. All direct grades stayed the same. The 63 correct direct responses saved just two tokens in total. Direct markers disappeared for the last four checks. Algebra accuracy varied from 138 to 141 in those checks.
+
+Replaying 8,192 training responses and 3,536 monitor responses reproduced the recorded grades and penalties. Training yielded 5,146/5,376 correct algebra answers and 2,683/2,816 correct direct answers. There were 3,575 length charges, 160 boundary charges, 55 termination charges and 10 loop charges. All 16 training panels matched Dual16 by question ID. The export inventory covered 502 tensors across 39 shards and the tokenizer matched.
+
+Remeasuring the Dual16 weights at step zero changed four grades, added three direct marker faults and reduced generated tokens by 11. Only 112 of 208 responses were token-identical. Dualshort ended below both starting measurements on both token counts. The within-run comparison uses a greedy training monitor with a different verifier from mixed practice. It cannot establish a Figure 2 rank or isolate the penalty effect from additional training.
+
+### 2027-01-01 Dualshort mixed practice protocol
+
+Run the verified step-16 export once under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Reuse the original release and Boxperiod controls. The preview verified 256 distinct requests, the pinned release tokenizer and generation configuration, and interactive priority for the coordinator and one worker with eight H100s. Among 3,405 bundled files only the inference placement deadline differs from the pinned workspace. Preserve the first replies and reconcile both usage windows.
+
+Require at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens, zero empty, malformed, unclosed or truncated replies, one leading nonempty reasoning span for each algebra question and no reasoning markers on GSM8K. Check savings on joint successes. Only the matched 23-task evaluation can establish the release claim.
