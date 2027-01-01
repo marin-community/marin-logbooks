@@ -6676,3 +6676,36 @@ Mixed required 1.68 times the total tokens for Variety 20261021
 and 1.62 times for Linked, including repeated context. Retain
 Binding as the primary trained-model diagnostic while testing
 whether simultaneous or spaced updates help during training.
+
+### 2027-01-01 15:58 UTC — Revise the same first delivery in four ways
+
+Does copying a verified file help when both revision methods start
+with the same edits? Run `branches` on Release, Linked, Prior and
+Variety 20261021. Use only open development cases. The main
+comparison is Linked short-index-copy versus short-review. Both
+ask which clauses to exclude. One writes a complete file from the
+last readback after an initial sed edit. The other revisits the
+source. Without a matching readback the copy method falls back
+to reconsidering the request. Include short-copy and short-redraft
+to measure performance without review.
+
+Generate one first delivery per model and permission setting,
+strip whitespace around commands before adding them to the history,
+and repeat the recorded actions in fresh guests. Check identical
+observations and first-stage grades. Keep failed starts. Charge the
+first delivery each time. Allow six calls per turn with 128 generated
+tokens per call, including review. Replay all claimed successes.
+
+Count 72 pairs that preserve an edit and 48 that replace it. The
+primary outcome requires success under both permission settings
+and both instructions on each of 48 CSS and JSON problems.
+Inventory contributes only to the preservation measure. Compare
+with the release method passing the most four-episode groups,
+breaking ties by lower generated cost across all 240 episodes.
+Report cost against the 1.25 limit. This test can guide development
+but cannot establish independent transfer.
+
+```bash
+uv run python -m experiments.post_training.instructions233.branches \
+    "$model" "$endpoint" "$prefix" --run
+```

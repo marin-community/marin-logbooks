@@ -78,6 +78,8 @@ class ActionMode(StrEnum):
     INDEX_CURRENT = "index-current"
     COPY = "copy"
     INDEX_COPY = "index-copy"
+    SHORT_COPY = "short-copy"
+    SHORT_INDEX_COPY = "short-index-copy"
     LINES = "lines"
     INDEX_LINES = "index-lines"
     TOOLS = "tools"
@@ -100,11 +102,13 @@ INDEXED = {
     ActionMode.INDEX_PATCH: ActionMode.PATCH,
     ActionMode.INDEX_CURRENT: ActionMode.CURRENT,
     ActionMode.INDEX_COPY: ActionMode.COPY,
+    ActionMode.SHORT_INDEX_COPY: ActionMode.SHORT_COPY,
 }
 RECONSIDER = (ActionMode.RECONSIDER, ActionMode.INDEX_RECONSIDER)
 PATCHES = (ActionMode.PATCH, ActionMode.INDEX_PATCH)
 CURRENT_FILES = (ActionMode.CURRENT, ActionMode.INDEX_CURRENT, ActionMode.COPY, ActionMode.INDEX_COPY)
 SHORT = (ActionMode.SHORT_REDRAFT, ActionMode.SHORT_REVIEW)
+SHORT_COPIES = (ActionMode.SHORT_COPY, ActionMode.SHORT_INDEX_COPY)
 LINES = (ActionMode.LINES, ActionMode.INDEX_LINES)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
@@ -370,6 +374,12 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     mode = ActionMode.REDRAFT if mode == ActionMode.SHORT_REDRAFT else INDEXED.get(mode, mode)
     if mode == ActionMode.TOOLS:
         return shell_tools.request(history)
+    if mode == ActionMode.SHORT_COPY:
+        target = patch_target(history)
+        if target is None or current_file(history, target) is None:
+            mode = ActionMode.RECONSIDER
+        else:
+            mode = ActionMode.COPY
     revision_format = mode
     if mode in CURRENT_FILES:
         mode = ActionMode.PATCH
@@ -599,7 +609,7 @@ async def episode(
         for i, request in enumerate(case.requests):
             history.append(dict(role="user", content=request))
             remaining = PER_TURN
-            limit = SHORT_CALL if mode in SHORT else PER_CALL
+            limit = SHORT_CALL if mode in (*SHORT, *SHORT_COPIES) else PER_CALL
             if i and mode in (*REWRITES, *LINES):
                 limit = LITERAL_REVISION_LIMIT
             verified = done = False
@@ -627,6 +637,9 @@ async def episode(
                 total += spent
                 remaining -= spent
                 action = answer.strip()
+                if i == 0 and mode in (*SHORT, *SHORT_COPIES):
+                    # A replayed first delivery uses the canonical commands recorded in the trace.
+                    answer = action
                 trace.append(dict(stage=i, action=action, finish=choice["finish_reason"], tokens=spent))
                 if mode in TOOLS and not reviewing:
                     action = shell_tools.action(choice, answer)
