@@ -204,14 +204,13 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         )
     if family == "physics-verified":
         instructions += (
-            " Multipart JudgeSpecs use the checklist rubric with answer_fields and no separate criteria. "
-            "Require exactly the declared JSON object keys in a plain-text or stated-format reply. Each "
-            "numeric field specifies its name, expected scalar and tolerance_abs or tolerance_rel. Each "
-            "numeric field must have a solver-visible line naming the field and its required precision in "
-            "decimal places or significant digits. Use one precision per field or specify it for all numeric fields. "
-            "qualitative field specifies its name and criterion, including the required polarity. Use at "
-            "least two fields and keep the response's expected values distinct. Grade a field swap, a list of "
-            "possible numbers, and a negated qualitative claim at zero."
+            " Multipart JudgeSpecs use the checklist rubric with at least two answer_fields and no separate criteria. "
+            "Ask for exactly the declared JSON keys in an ordinary plain-text or stated-format reply. For a numeric "
+            "key, put the same name and one reporting precision on its own line in the solver prompt, for example "
+            "spatial_rate: give the value in m/s to 3 decimal places. Put the expected bare scalar and tolerance "
+            "only in the private judge field. A qualitative field's name and polarity belong in its rubric. "
+            "State the question without giving away the expected result or repeating any worked reference field. "
+            "Keep the expected values distinct. Grade a field swap, a list of guesses, and a negated claim at zero."
         )
     if family == "imo-proofbench":
         instructions += (
