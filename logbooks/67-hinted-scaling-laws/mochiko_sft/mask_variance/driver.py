@@ -82,12 +82,7 @@ def score(server, directory, label, arm, rep, tag, rows, previous):
     print(f"Verified {uri} ({len(records)} rows)", flush=True)
 
 
-def main(width: int, arm: str, shard: int, tag: str, previous: list[str]):
-    assert shard in (0, 1) and arm in ("main", "redact")
-    configure_coreweave_s3()
-    with fsspec.open(f"{MATRIX}/inputs/requests_paper_protocol.json.gz", "rb") as handle:
-        rows = matrix(handle.read())
-    label = f"mochiko_sft_d{width}"
+def backend(width: int, label: str) -> tuple[VllmBackend, ModelSpec]:
     spec = ModelSpec(
         weights=f"{ROOT}/exports/grug/mochiko/d{width}-sft-step{STEPS[width]}/hf-bf16/",
         tokenizer=str(Path("scratch_olymp/tokenizer").resolve()),
@@ -105,7 +100,17 @@ def main(width: int, arm: str, shard: int, tag: str, previous: list[str]):
         max_num_seqs=1024,
         extra_args=("--compilation-config=" + json.dumps(COMPILATION, separators=(",", ":")),),
     )
-    with TemporaryDirectory() as directory, VllmBackend(engine).serve(spec) as server:
+    return VllmBackend(engine), spec
+
+
+def main(width: int, arm: str, shard: int, tag: str, previous: list[str]):
+    assert shard in (0, 1) and arm in ("main", "redact")
+    configure_coreweave_s3()
+    with fsspec.open(f"{MATRIX}/inputs/requests_paper_protocol.json.gz", "rb") as handle:
+        rows = matrix(handle.read())
+    label = f"mochiko_sft_d{width}"
+    worker, spec = backend(width, label)
+    with TemporaryDirectory() as directory, worker.serve(spec) as server:
         for rep in range(shard, 8 + (arm == "redact"), 2):
             score(server, directory, label, arm, rep, tag, rows, previous)
 
