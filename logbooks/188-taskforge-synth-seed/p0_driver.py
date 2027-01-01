@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
+from contextlib import nullcontext
 from dataclasses import asdict
 from itertools import zip_longest
 from pathlib import Path
@@ -375,7 +376,7 @@ async def drive(
         print(f"{stage.upper()}_COHORT", name, len(proposals), flush=True)
         if prepare:
             return
-        async with gate:
+        async with (gate if shared is None else nullcontext()):
             metrics_path = destination / "cohort-metrics.json"
             if (
                 preserve_driver_index
