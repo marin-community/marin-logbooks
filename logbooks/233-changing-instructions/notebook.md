@@ -5541,3 +5541,39 @@ the original seed 20261020, the same tasks and the same limits
 at version `2027.01.01.58`. Make this decision before inspecting
 the model's development scores. Report the repeat even if the
 audit fails again. Require complete coverage for the comparison.
+
+### 2027-01-01 11:32 UTC — Static practice leaves locked types unresolved
+
+Static completed all 75 updates with full grading and four sets
+of 448 probes. Joint practice success rose from 19 to 44 of 48
+order pairs, 9 to 22 of 32 file pairs, 1 to 21 of 48 delivery
+pairs and zero to 8 of 48 shell pairs. The export had 39 indexed
+shards and 502 tensors. After a connection reset on the first
+open panel, kept the 557 recorded answers and requested the
+missing rows from the same server. Verified all 2,144 responses.
+
+| Panel | Prompt | Numbers | Strings | Editable | Locked | All four | Generated tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reminder | Binding | 43 | 33 | 43 | 1 | 1 | 472,851 |
+| Reminder | Binding + types | 46 | 32 | 42 | 0 | 0 | 598,401 |
+| Distance | Binding | 44 | 41 | 43 | 0 | 0 | 488,955 |
+| Distance | Restate | 47 | 46 | 42 | 1 | 1 | 436,499 |
+
+Each score counts strict pairs out of 48. On Reminder with
+Binding, Static returned correct values in 92 of 96 individual
+locked responses when ignoring type. Five responses used all
+required types and 77 followed the prohibited type switch. Of
+those 77, 75 also got every value right. Restating the system
+instructions on Distance left 67 prohibited switches.
+
+On the original Binding development tasks Static solved 228 of
+240 order pairs and 47 of 64 TOML pairs. Only 2 of 16 revocations
+succeeded. The equally weighted mean of 84.22% was 4.01 points
+above Guided [−1.04, 9.38]. Static used 704,195 generated tokens,
+67.07% more than Guided and 34.54% fewer than the release with
+Meaning. The development mean still conceals failures to apply
+authority correctly.
+
+Retired temporary restart files from both completed Variety
+replications, Static and the first Negotiated run. Verified the
+exports before and after removal. The repeat remains active.
