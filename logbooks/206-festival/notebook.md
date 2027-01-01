@@ -651,3 +651,14 @@ The verifier graded all 1,024 rollouts. Batch pass counts out of 128 were 41, 45
 As a separate check, read the training attempt with `finestore.rl.rollouts.iter_rollouts`, grouping by `task_id` and `policy_step` (1–4 versus 5–8). Reconstruct calls by decoding each stored `arguments_json` once and charge stored prompt and response token counts. Replay with [the CPU evaluation grader](../../experiments/post_training/office/desk_replay.py). In 60 trajectories the training context ended immediately after a tool call. End those replays at the boundary with no further action. All 1,024 scores matched. First-turn prompt lengths matched the corresponding baseline tasks. This verifies score consistency across the two paths. A shared grader bug could still affect both.
 
 All 40 training tasks appeared in each half. Giving each task equal weight, sampled success rose from 36.6% to 47.9%. Twenty-seven tasks improved, seven tied and six declined. The gap with greedy evaluation was already large in batch one. Different decoding settings, rollout limits and serving paths prevent attributing that gap to a single cause. A useful follow-up would compare both frozen policies under matched sampling on fresh held-out families before scaling training.
+
+### Matched sampling plan
+
+2027-01-01 UTC. Compare release Snowball v0.25 with the frozen step-eight export using [one evaluator](desk_sample.py) and the existing 40 training and 20 held-out desks. This is a follow-up on the previously inspected panel. Neither policy trains during this comparison. Give each policy eight attempts per task at temperature 0.7, with the same task, draw and turn seeds, thinking enabled and the greedy comparison's tool, context, completion and turn limits. Verify checkpoint identity using the weight index and a sample of shard bytes, since the two index files are identical. Run one four-H100 interactive job per policy, up to eight H100s concurrently. Estimate 4–8 H100-hours total.
+
+Use mean binary reward per attempt as the primary outcome. Estimate pass@4 by averaging over all four-draw subsets of eight. Report paired differences separately for each split with 95% percentile intervals resampling operation families together with all their tasks and draws. Track completion tokens and limit stops. Require every action trace to replay on CPU with the same observations and grade. Eight draws help estimate sampling variability, but there are still only ten held-out families. Preserve individual records privately.
+
+```bash
+python -m logbooks.206-festival.desk_sample release "$ATOMIC" "$RELEASE" "$RELEASE_REPORT"
+python -m logbooks.206-festival.desk_sample step8 "$ATOMIC" "$POLICY" "$STEP8_REPORT"
+```
