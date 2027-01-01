@@ -107,17 +107,17 @@ def census(output: str, directory: Path) -> int:
     return 0
 
 
-def judge(output: str) -> int:
+def judge(output: str, census_output: str) -> int:
     """Run the frozen R9+G1 judge and the original stratified reducer."""
     judge_audit = importlib.import_module("stage2_llm_judge")
-    judge_audit.STAGE1_S3_PREFIX = f"{output}/stage1"
+    judge_audit.STAGE1_S3_PREFIX = f"{census_output}/stage1"
     judge_audit.STAGE2_S3_PREFIX = f"{output}/stage2"
     if result := asyncio.run(judge_audit.run_checkpoint(CHECKPOINT, 24)):
         return result
 
     aggregate = importlib.import_module("stage3_aggregate")
     aggregate.CHECKPOINT_ORDER = (CHECKPOINT,)
-    aggregate.STAGE1_S3_PREFIX = f"{output}/stage1"
+    aggregate.STAGE1_S3_PREFIX = f"{census_output}/stage1"
     aggregate.STAGE2_S3_PREFIX = f"{output}/stage2"
     aggregate.STAGE3_S3_PREFIX = f"{output}/stage3"
     return aggregate.main()
@@ -127,15 +127,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("census", "judge"))
     parser.add_argument("--output", required=True)
+    parser.add_argument("--census-output", help="Reuse the stage-1 panel from a separately versioned run")
     args = parser.parse_args()
     output = args.output.rstrip("/")
-    if "IRIS_OUTPUT_DIR" not in os.environ or not output.startswith(f"{BUCKET}/marin/experiments/"):
+    census_output = (args.census_output or output).rstrip("/")
+    if "IRIS_OUTPUT_DIR" not in os.environ or any(
+        not prefix.startswith(f"{BUCKET}/marin/experiments/") for prefix in (output, census_output)
+    ):
         parser.error("Run in Iris with a Reno experiment output prefix")
     with TemporaryDirectory(prefix="snowball-loop-audit-") as tmp:
         directory = Path(tmp)
         fetch_audit_sources(directory)
         sys.path.insert(0, tmp)
-        return census(output, directory) if args.phase == "census" else judge(output)
+        return census(output, directory) if args.phase == "census" else judge(output, census_output)
 
 
 if __name__ == "__main__":
