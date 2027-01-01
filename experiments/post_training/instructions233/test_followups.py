@@ -37,3 +37,12 @@ def test_filtering_is_causal_and_leaves_the_policy_and_later_corrections_in_plac
     assert mixed.messages[5] == task.messages[5]
     each = followups.request(task, followups.reviews(task), rows, followups.Strategy.EACH)
     assert each.messages[5] == dict(role="user", content="No further changes.")
+
+
+def test_interleaved_replies_match_the_orders_that_requested_them():
+    cases = followups.scope_review.panel("linked")[:12]
+    tasks = [followups.request(c.task, {}, {}, followups.Strategy.BINDING) for c in cases]
+    responses = {task.id: c.target for task, c in zip(tasks, cases, strict=True)}
+    shuffled = followups.collection_order(tasks)
+    assert [responses[t.id] for t in shuffled] != [c.target for c in cases]
+    assert [responses[t.id] for t in tasks] == [c.target for c in cases]

@@ -80,6 +80,13 @@ def select(reviews_by_turn: dict[int, client.RegexTask], strategy: Strategy) -> 
     return reviews_by_turn
 
 
+def collection_order(tasks: list[client.Task]) -> list[client.Task]:
+    """Interleave requests without changing the association between cases and tasks."""
+    shuffled = list(tasks)
+    random.Random(23405).shuffle(shuffled)
+    return shuffled
+
+
 async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, study: Study = Study.ORIGINAL) -> None:
     """Charge each strategy for its reviews, even when two strategies reuse the same decision."""
     cases = scope_review.panel(model)
@@ -89,7 +96,7 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, study: St
 
     async def collect_rows(tasks: list[client.Task], key: str, budget: client.Budget) -> dict:
         path = prefix.with_name(f"{prefix.name}-{key}.jsonl")
-        random.Random(23405).shuffle(tasks)
+        tasks = collection_order(tasks)
         if run and (study == Study.ORIGINAL or key == Strategy.MIXED):
             await collect.collect(tasks, binding, endpoint, path, 32, budget=budget)
         return rank.answers(tasks, path, binding, endpoint, budget=budget)
@@ -145,9 +152,9 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, study: St
 @click.argument("endpoint")
 @click.argument("prefix", type=click.Path(path_type=Path))
 @click.option("--run", is_flag=True)
-@click.option("--study", type=click.Choice(list(Study)), default=Study.ORIGINAL)
-def main(model: str, endpoint: str, prefix: Path, run: bool, study: Study) -> None:
-    asyncio.run(evaluate(model, endpoint, prefix, run, study))
+@click.option("--study", type=click.Choice([study.value for study in Study]), default=Study.ORIGINAL.value)
+def main(model: str, endpoint: str, prefix: Path, run: bool, study: str) -> None:
+    asyncio.run(evaluate(model, endpoint, prefix, run, Study(study)))
 
 
 if __name__ == "__main__":
