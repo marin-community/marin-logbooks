@@ -6514,3 +6514,53 @@ and total tokens. Keep all independent suites closed.
 uv run --no-sync python -m experiments.post_training.instructions233.followups \
     "$model" "$endpoint" "$prefix" --run
 ```
+
+### 2027-01-01 15:29 UTC — Full revised files help only in combination with review for Linked
+
+Replayed every claimed success from the [six-strategy comparison](https://github.com/marin-community/marin-logbooks/commit/57f19dabbd87a194a128d0610ad283f7a6e5583b)
+in a fresh ShellSim workspace. The two panels together contain
+8,640 episodes across six models. Each cell below shows solved
+pairs without and with index review. Passing requires a verified
+first and second delivery in both permission conditions.
+
+| Model | Maintenance Patch / 72 | Current / 72 | Copy / 72 | Replacement Patch / 48 | Current / 48 | Copy / 48 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Variety 20261020 | 0 / 0 | 1 / 0 | 5 / 4 | 0 / 1 | 7 / 3 | 10 / 12 |
+| Variety 20261021 | 0 / 0 | 0 / 0 | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Variety 20261022 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Prior | 0 / 0 | 0 / 3 | 0 / 7 | 0 / 0 | 0 / 0 | 0 / 5 |
+| Linked | 0 / 1 | 0 / 1 | 0 / 25 | 0 / 0 | 0 / 0 | 0 / 13 |
+
+For Linked with review, hiding the original source and commands
+alone left the maintenance score at 1/72. Asking for a full
+rewrite from the saved output gained **24 pairs and lost none**
+against Patch with review. The gain was 33.33 percentage points
+[26.39, 41.67] with 10,000 paired resamples within workflow.
+Generation grew from 16,673 to 17,965 tokens, 7.75% more.
+Against release Patch, the cheapest of six tied settings, the gain
+was 34.72 points [26.39, 43.06] at 1.18 times the generation.
+
+The 25 successes included 19/24 JSON and 6/24 CSS pairs. Every
+one also passed both reviews. Only 20/48 first CSS deliveries and
+2/48 first inventory deliveries passed. No inventory pair passed.
+Release Patch used 15,223 tokens and Linked Copy with review
+finished all 1,006 calls. The zero release score and repeated use
+of these open tasks limit the comparison.
+
+When the second request explicitly replaced the earlier edit,
+Linked with Copy and review passed 13/48 pairs, all JSON.
+Release Current passed none. Linked used 17,274 tokens, 2.44
+times the release's 7,086. Four full rewrites used all 2,048
+tokens each. Even excluding those calls from the cost would
+leave 9,082 tokens, above the 1.25 limit. All four failures
+remain in the reported scores and costs.
+
+For a stricter check, require a model to handle both preservation
+and replacement on the same file in both permission conditions.
+Linked with Copy and review solved 12/24 JSON and 0/24 CSS
+groups. On CSS no group even passed all four first deliveries.
+The first requests are identical across these two panels, but
+the model generated each delivery independently. A future
+comparison should branch from the same saved state for a direct
+test of the revision and retain a separate end-to-end score.
