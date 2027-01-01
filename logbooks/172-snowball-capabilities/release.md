@@ -2261,3 +2261,43 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm median13 --version 2027.01.01.6
 uv run --no-sync python -m "$module" --arm median13 --version 2027.01.01.6 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Median13 qualifies for mixed practice
+
+[Median13](https://github.com/marin-community/marin-logbooks/blob/c6424174ef0ccabbd308a87f18a3a3e4001ccecd/vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) passed the [algebra screen](#2027-01-01-retain13-loses-two-completed-answers). It kept all five Stop16 recoveries. Its savings against Stop16 were small, 205 generated tokens (0.68%) and 209 reasoning tokens (0.73%). Repeating the starting measurement on the same Stop16 weights added 573 tokens on each measure. The observed savings are smaller than that variation.
+
+| Greedy algebra monitor | Correct out of 144 | Generated | Reasoning | Cutoffs | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stop16 endpoint | 141 | 29,936 | 28,611 | 3 | 0 |
+| Retain13 start | 140 | 31,055 | 29,734 | 4 | 0 |
+| Retain13 endpoint | 139 | 28,542 | 27,219 | 3 | 0 |
+| Median13 start | 141 | 30,509 | 29,184 | 3 | 0 |
+| Median13 endpoint | 141 | 29,731 | 28,402 | 3 | 0 |
+
+Relative to both Stop16 and its own start, Median13 gained one correct answer where a cutoff disappeared and lost one to a new cutoff. The three final cutoffs left open reasoning spans. The 140 questions both Stop16 and Median13 answered correctly used 26,539 versus 25,865 generated tokens and 25,225 versus 24,553 reasoning tokens. Median13 was shorter on 51, tied on 61 and longer on 28. The median change was zero.
+
+The 13 training panels matched Retain13 at every update. Median13 finished with three gains and one loss against Retain13 and used 1,189 more generated and 1,183 more reasoning tokens. Median13 already had one extra correct answer at initialization. Relative to its own start, Median13 saved 778 generated and 782 reasoning tokens.
+
+Replay covered 6,656 training responses and 2,016 monitor responses. Of 1,664 groups, 1,508 qualified for the cost. Replay reproduced all 2,978 charges and each update's mean penalty. The trainer recorded 6,396 verifier successes and 87 length stops. The receipt and tokenizer checked out. All 39 shard headers accounted for the expected 476 BF16 tensors and 26 FP32 router biases.
+
+| Update | Correct | Generated | Reasoning | Cutoffs | Training responses charged |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 141 | 30,352 | 29,027 | 3 | 222 |
+| 2 | 141 | 30,049 | 28,710 | 2 | 234 |
+| 3 | 141 | 30,296 | 28,974 | 3 | 223 |
+| 4 | 139 | 30,334 | 29,012 | 3 | 233 |
+| 5 | 140 | 30,331 | 29,013 | 3 | 225 |
+| 6 | 141 | 30,343 | 29,021 | 3 | 225 |
+| 7 | 141 | 29,605 | 28,287 | 3 | 230 |
+| 8 | 141 | 29,386 | 28,065 | 3 | 239 |
+| 9 | 141 | 29,338 | 28,004 | 2 | 233 |
+| 10 | 141 | 29,219 | 27,892 | 3 | 230 |
+| 11 | 140 | 28,834 | 27,502 | 2 | 234 |
+| 12 | 139 | 28,803 | 27,482 | 3 | 222 |
+| 13 | 141 | 29,731 | 28,402 | 3 | 228 |
+
+### 2027-01-01 Median13 mixed practice protocol
+
+Run the verified step-13 export once under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Reuse the original release and Boxperiod controls. The preview verified 256 distinct requests, the pinned release tokenizer and generation configuration, and interactive priority for the coordinator and one worker with eight H100s. Among 3,405 bundled files only the inference placement deadline differs from the pinned workspace. Preserve the first replies and reconcile both usage windows.
+
+Require at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens, zero empty, malformed, unclosed or truncated replies, one leading nonempty reasoning span for each algebra question and no reasoning markers on GSM8K. Check savings on joint successes. Only the matched 23-task evaluation can establish the release claim.
