@@ -185,7 +185,8 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         instructions += (
             " Cross distractor variants when options contain several factual clauses. Each changed value "
             "must recur in at least two options. Avoid a key that can be identified by majority-voting "
-            "the options without reading the document. Include four explicitly labeled options."
+            "the options without reading the document. Include four explicitly labeled options. Leave grader.placement "
+            "unset. VerifyIt MCQ grades the answer in process."
         )
     if family in {"imo-answerbench", "frontierscience-olympiad"}:
         instructions += (
@@ -335,6 +336,7 @@ def quality_profile(family: str) -> QualityProfile:
         "mrcr": QualityProfile.MRCR,
         "ifbench": QualityProfile.IFBENCH,
         "livecodebench": QualityProfile.LIVECODEBENCH,
+        "longbench-v2": QualityProfile.LONGBENCH,
         "tb2": QualityProfile.WORKSPACE_STATE,
         "ot-tblite": QualityProfile.WORKSPACE_STATE,
     }.get(family, QualityProfile.DEFAULT)
