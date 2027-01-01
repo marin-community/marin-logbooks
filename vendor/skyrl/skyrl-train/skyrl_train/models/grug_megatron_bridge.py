@@ -99,9 +99,9 @@ class GrugModelProvider(GPTModelProvider):
                 "plain softmax, zero dropout and no attention logit tracking or clipping"
             )
         if self.grug_h3_orth_model_path is not None and (
-            self.tensor_model_parallel_size != 1 or "mlp" not in self.grug_sconv_sites
+            self.tensor_model_parallel_size != 1 or self.mlp_chunks_for_training != 1
         ):
-            raise ValueError("H3-orth requires the Mochi layer spec with TP1")
+            raise ValueError("Grug H3-orth requires TP1 and an unchunked MLP")
         if self.grug_sconv_sites and self.mlp_chunks_for_training != 1:
             raise ValueError("ShortConv requires an unchunked MLP sequence")
         long_flags = grug_long_layer_flags(self.num_layers, self.grug_global_every)
