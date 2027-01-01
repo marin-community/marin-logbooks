@@ -3,6 +3,7 @@
 
 """Shared solver-facing checks and construction rules for #188 repair tasks."""
 
+import json
 from collections.abc import Sequence
 from random import Random
 
@@ -117,6 +118,17 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
                 ),
             ),
         ).grader
+        manifest = [
+            {"path": "results", "kind": "directory", "entries": ["result.json"]},
+            {
+                "path": "results/result.json",
+                "kind": "file",
+                "reference": "expected/result.json",
+                "format": "json",
+                "mode": 0o600,
+            },
+            {"path": "scratch", "kind": "absent"},
+        ]
         instructions += (
             " Use workspace_state for new offline tasks. Start task.json's grader field from this valid example. "
             "The directory artifact is required. Its source must equal the worker root, and its target must "
@@ -124,11 +136,12 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             f"```json\n{example.model_dump_json(exclude_none=True)}\n```\n"
             "Put workspace-state.json and all named reference files "
             "in task.json resources.verifier. Use workspace-state.json as the relative grader.parameters.manifest. "
-            "It must be a nonempty JSON array of assertions with path and kind (file, directory or absent). "
-            "An assertion path is relative to the copied worker root, such as results.json. A reference is relative "
-            "to the private verifier resources, such as expected/results.json. Neither starts with / or uses '..'. "
-            "File assertions may use reference and format (bytes or json). Directory assertions may use entries. "
-            "File and directory assertions may use integer mode. "
+            "Use one assertion per relative path. This valid manifest checks the only file in results, the file's "
+            "JSON and permissions, and the absence of scratch. Directory entries list distinct immediate names. "
+            "The manifest uses the decimal JSON number 384 for Unix mode 600. Candidate resource modes use quoted "
+            "octal strings. Use format bytes for exact file contents or json for JSON values. Put "
+            "expected/result.json beside the manifest in the verifier resources.\n"
+            f"```json\n{json.dumps(manifest, indent=2)}\n```\n"
             f"Use a fresh grader_machine with image {GRADER_BASE_IMAGE}. Set the worker working_directory "
             "explicitly to /workspace or /app. Use that same root in the prompt and copy the whole worker root "
             "to the VerifyIt workspace with one directory VerifierArtifact and no excludes or collect commands. "
@@ -249,9 +262,10 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "field and an optional params object. Match the assigned IFBench namespace in the seed evidence "
             "and include that value in the task label capability_category. Use answer_type text and answer_format "
             "plain_text, an empty solver environment_requirements object and no solver tools. Leave grader.placement "
-            "unset for the in-process IFEval grader. Start by grading the "
-            "canonical reply. Read the grade tool's constraint_verdicts and fix each failing constraint until the "
-            "reply earns 1. Then change one requirement at a time to build targeted zero-credit controls. "
+            "unset for the in-process IFEval grader. Compose the complete canonical reply first. Choose literal "
+            "parameter values that it satisfies and use the same values in the visible instructions. Grade that "
+            "exact reply before adding further requirements. Use constraint_verdicts to repair any failure. Once "
+            "the canonical reply earns full credit, vary one requirement at a time to build zero-credit controls. "
             "Use all-or-nothing grading and preserve the complete reply. "
             "Ask for ordinary composition and state every constraint parameter literally, including each numeric "
             "value, required word and letter. For unique words, keep written possessives distinct. "

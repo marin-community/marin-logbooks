@@ -103,3 +103,29 @@ def test_scoped_report_uses_each_screened_cohort_once(tmp_path):
         for old_path, key in zip(original_status, keys, strict=True)
     }
     assert screened_cohort_runs(obsolete, keys, replacements) == (replacement,)
+
+
+def test_resumed_screened_hold_counts_only_after_checked_publication(tmp_path):
+    root = StoragePath(str(tmp_path))
+    chat = root / "chat"
+    original = chat / "v11-fresh-ifbench-deepseek-01/ifbench/104/status.json"
+    checked = root / "screened/checked/ifbench/104/status.json"
+    raw = root / "screened/v11-screened-ifbench-deepseek-01/ifbench/404/status.json"
+    slot = {
+        "original_status": str(original),
+        "replacement_status": str(checked),
+        "replacement_workpiece": str(raw.parent / "workpiece.json"),
+    }
+    write(root / "protocol/screened-source-quarantine.json", {"slots": [slot]})
+    write(root / "protocol/screened-source-recovery.json", {"slots": [slot]})
+    write(checked, {"terminal": "held"})
+    write(raw, {"terminal": "held"})
+    previous = {}
+    assert snapshot(root, "chat", previous, runs=chat)["outcomes"] == {"held": 1}
+
+    write(raw, {"terminal": None})
+    assert snapshot(root, "chat", previous, runs=chat)["outcomes"] == {}
+    write(raw, {"terminal": "accepted"})
+    assert snapshot(root, "chat", previous, runs=chat)["outcomes"] == {}
+    write(checked, {"terminal": "accepted"})
+    assert snapshot(root, "chat", previous, runs=chat)["outcomes"] == {"accepted": 1}

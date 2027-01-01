@@ -4,6 +4,7 @@
 """Regression fixtures for shared P1 generation and grading contracts."""
 
 import json
+import re
 from random import Random
 
 import pytest
@@ -30,6 +31,7 @@ from taskforge.model.workpiece import Repaired, Submission, Workpiece
 from taskforge.policy import Prompt
 from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE
 from taskforge.stages.workspace_contract import workspace_contract_findings
+from verifyit.modes.grade_workspace_state import read_assertions
 from verifyit.spec import ExactSpec
 
 
@@ -98,8 +100,15 @@ def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():
 def test_workspace_brief_uses_assertion_feedback_and_finishes_controls():
     rendered = Prompt(verifier_prompt_template("tb2", ("workspace_state",))).render()
 
+    payloads = (json.loads(block) for block in re.findall(r"```json\n(.*?)\n```", rendered, flags=re.S))
+    manifest = next(payload for payload in payloads if isinstance(payload, list))
+    resources = {"workspace-state.json": json.dumps(manifest).encode(), "expected/result.json": b'{"value": 1}'}
+    directory, output, missing = read_assertions("workspace-state.json", lambda path: resources[str(path)])
+
+    assert directory.entries == {"result.json"}
+    assert output.mode == 0o600 and output.compare_json
+    assert missing.kind == "absent"
     assert "grader_checks" in rendered
-    assert "oracle and negative controls earn their expected rewards, call submit" in rendered
 
 
 def test_ifbench_brief_uses_reply_only_grading_and_constraint_feedback():

@@ -34,6 +34,12 @@ def snapshot(root, phase, previous, *, runs=None, target=None):
             continue
         try:
             status = json.loads(path.read_text())
+            replacement = replacements.get(key)
+            if replacement and status.get("terminal") == "held" and not status.get("source_finding"):
+                workpiece = StoragePath(replacement["replacement_workpiece"])
+                current = json.loads((workpiece.parent / "status.json").read_text())
+                if current.get("terminal") != "held":
+                    status = {}
         except (FileNotFoundError, FileExpired):
             # A concurrent checkpoint can atomically replace the object during this read.
             continue
