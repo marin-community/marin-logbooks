@@ -15,6 +15,8 @@ from marin.rl.skyrl import ArtifactHfModel
 from experiments.post_training.capabilities172 import release_budgets, release_rl
 
 MATCHED_UPDATES = 16
+EARLY_UPDATES = 13
+EARLY_SEED = 1721232
 PILOT_VERSION = "2026.12.31.2"
 CONTROL_VERSION = "2027.01.01.2"
 
@@ -25,6 +27,7 @@ class Arm(StrEnum):
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
+    EARLY = "retain13"
 
     @property
     def job_name(self) -> str:
@@ -33,7 +36,7 @@ class Arm(StrEnum):
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm == Arm.RETAIN:
+    if arm in (Arm.RETAIN, Arm.EARLY):
         parent, revision, step = Arm.CONTROL.job_name, CONTROL_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-stop16-exports"
     else:
@@ -44,14 +47,16 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
         exports, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path=f"global_step_{step}/policy"
     )
     preset = replace(release_rl.stopping_preset(), model=model)
-    if arm != Arm.PILOT:
+    if arm == Arm.EARLY:
+        preset = replace(preset.with_updates(EARLY_UPDATES), checkpoint_every=EARLY_UPDATES, seed=EARLY_SEED)
+    elif arm != Arm.PILOT:
         preset = replace(preset.with_updates(MATCHED_UPDATES), checkpoint_every=MATCHED_UPDATES)
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
     if arm == Arm.CONTROL:
         data = apply(dataset, release_rl.stage, version=version, source=source, output=OUT)
-    elif arm in (Arm.SOLVED, Arm.RETAIN):
+    elif arm in (Arm.SOLVED, Arm.RETAIN, Arm.EARLY):
         data = apply(dataset, release_budgets.stage_solved, version=version, source=source, output=OUT)
     else:
         data = apply(dataset, release_budgets.stage, version=version, source=source, exports=exports, output=OUT)

@@ -2202,3 +2202,15 @@ The 16 training panels matched both earlier runs. Replay covered all 368 trainin
 Step 13 matched Stop16's 141 correct with two gains and two losses. It kept three of the five recoveries and saved 3,456 generated and 3,477 reasoning tokens. Only one response hit the limit. This observation comes from inspecting the trajectory after training. The run exported step 16 only.
 
 Next, test 13 updates prospectively from the same Stop16 export with a fresh training seed (1721232). Keep the data split, reward, constant learning rate, optimizer settings and greedy monitor fixed. Report its terminal comparison with its own step 0 and Stop16, including the five recoveries. A promising result would match or beat 141 correct, use fewer tokens on both measures than both baselines and avoid increasing cutoffs or marker errors. This remains a screen on the same algebra questions. The [practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades) and the Figure 2 comparison remain unchanged.
+
+### 2027-01-01 Retain13 prospective screen
+
+The [launcher](../../experiments/post_training/capabilities172/release_length.py) fixes the endpoint at update 13 before training. Use the Stop16 export, a fresh optimizer, seed 1721232 and the same 368 training and 144 monitor questions. A new training seed can change the order of the panels. Track that overlap separately. Compare the exported policy as specified [above](#2027-01-01-retain16-keeps-three-of-five-recoveries). Include every cutoff and keep the two token measures separate.
+
+All 32 targeted tests and the data round trip passed. The resolved recipe matches Retain16 after adjusting the horizon, checkpoint and end-of-run evaluation intervals. The greedy callback still runs before training and after each update. The tokenizer and initial model match, and the output locations are separate. The bundle carries the same reward hook. The coordinator, trainer and export request interactive priority. Training requests five nodes of eight H100s for up to two hours, followed by four nodes of eight H100s for export.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm retain13 --version 2027.01.01.5
+uv run --no-sync python -m "$module" --arm retain13 --version 2027.01.01.5 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```
