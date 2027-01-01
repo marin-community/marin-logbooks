@@ -547,3 +547,22 @@ def test_patch_keeps_the_saved_edit_and_requires_readback_in_the_guest():
         live.episode(live.ShellSimMachineFactory(), send, "local", case, screen.Prompt.NATIVE, live.ActionMode.PATCH)
     )
     assert row["passed"] and row["stages"][1]["verified"]
+
+
+@pytest.mark.parametrize("mode", live.SHORT)
+def test_short_calls_count_truncated_commands_as_failures(mode):
+    async def truncated(route, body):
+        assert body["max_tokens"] == 128
+        return {
+            "choices": [{"message": {"content": "RUN cat visits.csv > summary.csv"}, "finish_reason": "length"}],
+            "usage": {"completion_tokens": 128},
+        }
+
+    row = asyncio.run(
+        live.episode(
+            live.ShellSimMachineFactory(), truncated, "local", live.assignment(0, True), screen.Prompt.NATIVE, mode
+        )
+    )
+    assert not row["passed"] and row["tokens"] == 128
+    assert "observation" not in row["trace"][0]
+    assert len(row["trace"]) == 1

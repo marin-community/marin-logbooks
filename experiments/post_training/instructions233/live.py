@@ -27,6 +27,7 @@ READBACK = f"cat {REPORT}"
 MAX_CALLS = 6
 PER_TURN = 6144
 PER_CALL = 2048
+SHORT_CALL = 128
 LITERAL_REVISION_LIMIT = 144
 
 
@@ -68,6 +69,8 @@ class ActionMode(StrEnum):
     INDEX_FRAME = "index-frame"
     RECONSIDER = "reconsider"
     INDEX_RECONSIDER = "index-reconsider"
+    SHORT_REDRAFT = "short-redraft"
+    SHORT_REVIEW = "short-review"
     PORTABLE = "portable"
     PATCH = "patch"
     INDEX_PATCH = "index-patch"
@@ -88,11 +91,13 @@ INDEXED = {
     ActionMode.INDEX_ADAPT: ActionMode.ADAPT,
     ActionMode.INDEX_FRAME: ActionMode.FRAME,
     ActionMode.INDEX_RECONSIDER: ActionMode.RECONSIDER,
+    ActionMode.SHORT_REVIEW: ActionMode.RECONSIDER,
     ActionMode.INDEX_LINES: ActionMode.LINES,
     ActionMode.INDEX_PATCH: ActionMode.PATCH,
 }
 RECONSIDER = (ActionMode.RECONSIDER, ActionMode.INDEX_RECONSIDER)
 PATCHES = (ActionMode.PATCH, ActionMode.INDEX_PATCH)
+SHORT = (ActionMode.SHORT_REDRAFT, ActionMode.SHORT_REVIEW)
 LINES = (ActionMode.LINES, ActionMode.INDEX_LINES)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
@@ -336,7 +341,7 @@ def patch_target(history: list[dict[str, str]]) -> str | None:
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
-    mode = INDEXED.get(mode, mode)
+    mode = ActionMode.REDRAFT if mode == ActionMode.SHORT_REDRAFT else INDEXED.get(mode, mode)
     if mode == ActionMode.TOOLS:
         return shell_tools.request(history)
     patch = patch_target(history) if mode == ActionMode.PATCH else None
@@ -555,7 +560,9 @@ async def episode(
         for i, request in enumerate(case.requests):
             history.append(dict(role="user", content=request))
             remaining = PER_TURN
-            limit = LITERAL_REVISION_LIMIT if i and mode in (*REWRITES, *LINES) else PER_CALL
+            limit = SHORT_CALL if mode in SHORT else PER_CALL
+            if i and mode in (*REWRITES, *LINES):
+                limit = LITERAL_REVISION_LIMIT
             verified = done = False
             for call in range(MAX_CALLS):
                 reviewing = i > 0 and call == 0 and (mode in CHECKED or mode in INDEXED)

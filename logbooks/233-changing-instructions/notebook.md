@@ -5800,3 +5800,31 @@ Patch. Neither reference uses this review.
 uv run --no-sync python -m experiments.post_training.instructions233.review_report \
     "$model" "$endpoint" "$trace" --panel maintenance --mode index-patch
 ```
+
+### 2027-01-01 13:08 UTC — Bound repetitive shell commands in a fresh comparison
+
+Both supervised runs completed 256 steps with finite losses and
+exported 39 shards with 502 tensors. Final 32-step losses averaged
+0.0550 for Intact and 0.0399 for Retained. The difference in
+training inputs makes this an unreliable way to choose between them.
+
+On the original open delivery tasks Intact with index review solved
+31/72 pairs against release Redraft's 22. It used 21,170 tokens
+against 14,423, exceeding the cost limit. Two failed attempts at
+the very first visit report repeated a filter until the per-call
+limit of 2,048. Every successful command fit in 95 tokens. Do not
+retroactively shorten either failure.
+
+Run fresh, isolated comparisons on release, Intact and Retained.
+Keep all prompts and checks identical to Redraft and Reconsider
+with index review. Cap every model call at 128 generated tokens,
+including any review. Count every truncation as a failure with its
+full cost. Compare to the original release reference as well as
+the best release strategy with this new budget. Retain the stronger
+reference by joint success and use lower cost to break ties. This
+is an exploratory analysis on the same development workflows.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$model" "$endpoint" "$PRIVATE/cap-$model" --mode collect --study short
+```
