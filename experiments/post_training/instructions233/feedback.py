@@ -12,7 +12,7 @@ from finestore.rl.rollouts import ROLLOUT_ATTEMPTS_TABLE
 from finestore.rl.run_records import run_records_root
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 
-from experiments.post_training.instructions233 import rehearsal
+from experiments.post_training.instructions233 import editions, rehearsal
 
 
 @click.command()
@@ -49,6 +49,8 @@ def main(export_root: str, attempt_id: str, mix: str) -> None:
             raise ValueError("Unknown policy step")
         period = min(steps) // 25
         domain, *_, side = key.split("/")
+        if domain == "shell" and key.startswith(f"shell/routing/{editions.SEED}/"):
+            domain = "editions_shell"
         counts = table[period, domain, cases[key], int(side)]
         if len(group) != 4 or None in rewards:
             counts["incomplete"] += 1

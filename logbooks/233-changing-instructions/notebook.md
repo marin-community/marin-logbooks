@@ -8208,3 +8208,37 @@ done
 Run `saved --compare` on the same pairs with `--paths` for the
 separate primary check of correct files and normal stops on both
 branches. Keep the development checkpoints fixed at update 75.
+
+### 2027-01-01 23:33 UTC — Standing restrictions rarely earn early rewards
+
+The two Editions runs both trailed Guided at update 25 on the four
+primary probe families. Editions reached 26.82% and 26.04% and
+neither earned a conflicting shell pair. Keep the comparison at
+update 75. Inspect where the policy can already earn credit.
+
+In `feedback`, separate the new inventory shell tasks by the routing
+seed, leaving the retained Guided tasks in the shell category. For
+the inventory tasks, sides 0 and 1 keep a standing restriction. Sides
+2 and 3 lift it. Pool the two choices for adopting quoted material
+within each duration. Each group samples four attempts on the same
+request. The counts below are groups with at least one success,
+among complete groups with earliest leased policy step 0–24. These
+include prefetched work.
+
+| Interface | .79 standing | .79 expired | .80 standing | .80 expired |
+| --- | ---: | ---: | ---: | ---: |
+| Text | 30/414 | 320/419 | 31/425 | 311/410 |
+| Shell | 9/413 | 294/407 | 17/433 | 242/406 |
+
+All successful groups under a standing restriction had a mixture
+of successes and failures. Check later periods before attributing
+a persistent bias to this initial imbalance. Also check the two
+actual saves separately. In Editions the first correct save is in
+the prompt. In the service test the assistant makes both saves.
+
+The two Guided controls each solved one of 48 service cases across
+all eight combinations of duration, user revision and wording. Under
+the plain wording, .30 solved two of 48 groups of four and .52
+also solved two. With the extra reminder .30 solved five and .52
+solved two. Both runs replayed exactly. Release solved zero under
+either wording.
