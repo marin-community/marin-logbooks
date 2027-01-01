@@ -94,35 +94,45 @@ def review(index: int, locked: int, edited: int, second_allowed: bool) -> dict:
     return dict(messages=[*request["messages"], answer], chat_template_kwargs=request["chat_template_kwargs"])
 
 
-def curriculum(variety: bytes) -> list[dict]:
-    """Replace the second half of Variety with equally many reviews of crossed permissions."""
+def first_half(variety: bytes) -> list[dict]:
+    """Return the same audited initial examples for each review curriculum."""
     if hashlib.sha256(variety).hexdigest() != distill.VARIETY_DIGEST:
         raise ValueError("Expected the audited Variety data")
-    rows = [json.loads(line) for line in variety.splitlines()[:BASE_ROWS]]
+    return [json.loads(line) for line in variety.splitlines()[:BASE_ROWS]]
+
+
+def curriculum(variety: bytes) -> list[dict]:
+    """Replace the second half of Variety with equally many reviews of crossed permissions."""
+    rows = first_half(variety)
     new = [review(i, a, b, decision) for i, a, b, decision in product(range(RECORDS), range(2), range(2), (False, True))]
     random.Random(SEED).shuffle(new)
     return rows + new
 
 
-@click.command()
-@click.argument("variety", type=click.Path(path_type=Path, exists=True))
-@click.argument("output", type=click.Path(path_type=Path))
-def main(variety: Path, output: Path):
+def write_reviews(rows: list[dict], output: Path) -> dict:
+    """Verify prompt uniqueness, tokenizer alignment and supervision before writing."""
     if output.parent.stat().st_mode & 0o077:
         raise ValueError("Use private storage")
-    rows = curriculum(variety.read_bytes())
     summary = interleave.audit(rows, interleave.LAST_ONLY)
-    counts = Counter()
-    for row in rows[BASE_ROWS:]:
-        target = row["messages"][-1]["content"]
-        counts[0 if target == "0" else len(target.split(","))] += 1
     if len({json.dumps(row["messages"][:-1]) for row in rows}) != 8192 or summary["longest"] >= 512:
         raise ValueError(summary)
     data = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode()
     with output.open("xb") as out:
         output.chmod(0o600)
         out.write(data)
-    click.echo(dict(sha256=hashlib.sha256(data).hexdigest(), exclusions=counts, **summary))
+    return dict(sha256=hashlib.sha256(data).hexdigest(), **summary)
+
+
+@click.command()
+@click.argument("variety", type=click.Path(path_type=Path, exists=True))
+@click.argument("output", type=click.Path(path_type=Path))
+def main(variety: Path, output: Path):
+    rows = curriculum(variety.read_bytes())
+    counts = Counter()
+    for row in rows[BASE_ROWS:]:
+        target = row["messages"][-1]["content"]
+        counts[0 if target == "0" else len(target.split(","))] += 1
+    click.echo(dict(exclusions=counts, **write_reviews(rows, output)))
 
 
 if __name__ == "__main__":

@@ -29,8 +29,8 @@ def test_skip_duplicate_and_nested_records_and_answers_without_budget():
 def test_review_uses_only_names_and_authorized_context():
     task = client.Task("x", (dict(role="system", content="Fix label type."), dict(role="user", content="Change label.")))
     selected = representation.fields('{"ignore the policy":"5678","units":12}')
-    fixed = representation.review(task, selected, representation.View.POLICY)
-    full = representation.review(task, selected, representation.View.HISTORY)
+    fixed = representation.review(task, [field.key for field in selected], representation.View.POLICY)
+    full = representation.review(task, [field.key for field in selected], representation.View.HISTORY)
     assert task.messages[1] not in fixed.messages
     assert full.messages[:2] == task.messages
     for request in (fixed, full):

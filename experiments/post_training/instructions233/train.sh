@@ -4,15 +4,15 @@
 
 # One CPU coordinator with a four-node training child, as in the #172 run_cards recipe.
 set -euo pipefail
-if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
-    echo "Usage: train.sh direct|contrast|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior CLUSTER preview|submit" >&2
+if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
+    echo "Usage: train.sh direct|contrast|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3 CLUSTER preview|submit" >&2
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
 export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 family=events
 recipe=experiments.post_training.instructions233.train
-if [[ $1 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior)$ ]]; then
+if [[ $1 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3)$ ]]; then
     family=workshop
     recipe=experiments.post_training.instructions233.distill
 fi
@@ -36,6 +36,9 @@ if [[ "$1" == retained ]]; then name="ih233-$family-$1-20270101-60"; fi
 if [[ "$1" == crossed ]]; then name="ih233-$family-$1-20270101-61"; fi
 if [[ "$1" == linked ]]; then name="ih233-$family-$1-20270101-62"; fi
 if [[ "$1" == prior ]]; then name="ih233-$family-$1-20270101-63"; fi
+if [[ "$1" == fields ]]; then name="ih233-$family-$1-20270101-66"; fi
+if [[ "$1" == fields2 ]]; then name="ih233-$family-$1-20270101-67"; fi
+if [[ "$1" == fields3 ]]; then name="ih233-$family-$1-20270101-68"; fi
 uv run --no-sync iris --cluster=marin job run --no-wait --job-name "$name" \
     --target-cluster "$2" --priority interactive --cpu 4 --memory 16G --disk 25G \
     --enable-extra-resources --extra cpu --max-retries 0 --timeout 43200 \

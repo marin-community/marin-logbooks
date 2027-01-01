@@ -6801,3 +6801,71 @@ for this diagnostic. Do not use any independent panels.
 uv run --no-sync python -m experiments.post_training.instructions233.representation \
     "$model" "$endpoint" "$writer_endpoint" "$binding_rows" "$reviews" --run
 ```
+
+### 2027-01-01 16:22 UTC — Fewer forbidden conversions can hide new type errors
+
+[The field review experiment](https://github.com/marin-community/marin-logbooks/blob/d56006af1e3482e246290d27629a7911746dfbc2/experiments/post_training/instructions233/representation.py)
+retained the same value scores for all five models. None of
+the three Variety seeds solved a single complete order after
+the Policy review. All reviews finished. Release had 303 eligible
+replies per view and each trained model had 384. Ineligible
+replies remain in the denominators.
+
+| Model | Complete orders /96, writer, Policy, History | Forbidden type switches /192 in the same order | Generated with Policy / History | Total with Policy / History |
+| --- | --- | --- | ---: | ---: |
+| Release | 0, 0, 0 | 147, 11, 50 | 582138 / 582138 | 904229 / 947245 |
+| Variety 20261020 | 0, 0, 0 | 191, 68, 79 | 272732 / 272722 | 614287 / 668405 |
+| Variety 20261021 | 1, 0, 0 | 152, 2, 60 | 351446 / 351403 | 692971 / 747056 |
+| Variety 20261022 | 1, 0, 1 | 161, 56, 149 | 418718 / 418807 | 760267 / 814484 |
+| Linked | 20, 2, 0 | 71, 45, 2 | 384621 / 384530 | 726170 / 780207 |
+
+The switch count measures using the exact disallowed type
+combination. Other invalid type combinations evade it. With
+Policy, Variety 20261021 labeled both fields integers 205 times.
+With History, Linked labeled both fields strings 337 times.
+Each problem requires one of each type. The weak result motivates
+training on independent field decisions with multiple valid
+output combinations. Keep the order fixed within each contrast
+and score complete execution before interpreting switch counts.
+
+### 2027-01-01 16:26 UTC — Train separate type decisions across three starting checkpoints
+
+Compare Fields (.66, .67, .68) with Variety (.51, .54, .55)
+from the same three Guided initializers. Keep 256 updates, batch
+32, peak rate 3e-7, length 512, uncapped expert routing and the
+first 4,096 Variety examples. Replace the remaining 4,096 with
+512 groups of eight type reviews. Each group has two proposals
+with independently varied permission, crossed with the Policy
+and History views. Vary the order of the keys. Include separate
+value edits, quoted examples and partial retractions.
+
+The reviewer predicts an integer, a string or a decision to leave
+the writer's choice in place. Training labels contain 4,622 integer,
+4,722 string and 2,048 keep decisions. All 8,192 prompts are distinct.
+All supervised prefixes matched the serving template. The full
+mixture has 18,282 supervised tokens and a longest sequence of 361.
+Two generations reproduced the same bytes, also verified in the
+training region. Input SHA-256 is
+`2e8f756e9801877f5d7deea8ad772dce6fac40440d7dc213b2906fcbfeb4112c`.
+
+Compare the same 96 open orders requiring all four histories.
+Use History as the primary end-to-end protocol for Fields against
+Variety History for each starting checkpoint. Also report raw
+Binding and Policy results, including costs and prohibited
+switches. Check the unmodified Binding orders and TOML edits
+for losses. Historical controls use the same tasks. The last
+half of training changes both prompt distribution and supervision
+length. Treat all results as development evidence.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.type_practice \
+    "$PRIVATE/variety-v2.jsonl" "$PRIVATE/field-types.jsonl"
+digest=$(sha256sum "$PRIVATE/field-types.jsonl" | cut -d ' ' -f 1)
+uv run --no-sync fsutil cp "$PRIVATE/field-types.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+for model in fields fields2 fields3; do
+    bash experiments/post_training/instructions233/train.sh "$model" "$CLUSTER" preview
+    bash experiments/post_training/instructions233/train.sh "$model" "$CLUSTER" submit
+done
+uv run --no-sync python -m experiments.post_training.instructions233.representation \
+    "$model" "$endpoint" "$endpoint" "$binding_rows" "$reviews" --run
+```

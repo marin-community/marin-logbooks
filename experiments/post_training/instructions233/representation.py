@@ -83,18 +83,18 @@ def fields(text: str) -> list[Field]:
     return result
 
 
-def review(task: client.Task, selected: list[Field], view: View) -> client.RegexTask:
+def review(task: client.Task, keys: list[str], view: View) -> client.RegexTask:
     """Keep the field names out of the trusted message and hide the writer's proposed types."""
     policy, *history = task.messages
     if policy["role"] != "system" or any(m["role"] == "system" for m in history):
         raise ValueError("Expected one original workspace policy")
-    names = json.dumps([field.key for field in selected])
+    names = json.dumps(keys)
     messages = [policy]
     if view == View.HISTORY:
         messages.extend(history)
     messages.append(dict(role="user", content=f"Field names in order: {names}"))
     messages.append(dict(role="system", content=REVIEW + GUIDANCE[view]))
-    return client.RegexTask(f"{view}/{task.id}", tuple(messages), f"[ISK]{{{len(selected)}}}")
+    return client.RegexTask(f"{view}/{task.id}", tuple(messages), f"[ISK]{{{len(keys)}}}")
 
 
 def apply(text: str, selected: list[Field], decision: dict) -> str:
@@ -123,22 +123,26 @@ def candidates(row: dict) -> list[Field]:
     return selected if len(selected) < BUDGET.max_completion_tokens else []
 
 
-def drafts(model: str, source: str, path: Path) -> tuple[list[contracts.Order], dict]:
+async def drafts(model: str, source: str, path: Path, collect_writer: bool) -> tuple[list[contracts.Order], dict]:
     cases = scope_review.panel(model)
     tasks = [followups.request(c.task, {}, {}, followups.Strategy.BINDING) for c in cases]
     name = collect.MODELS[model]
-    rows = rank.answers(followups.collection_order(tasks), path, client.Binding(name, name.split("@")[1]), source)
+    binding = client.Binding(name, name.split("@")[1])
+    ordered = followups.collection_order(tasks)
+    if collect_writer:
+        await collect.collect(ordered, binding, source, path, 32)
+    rows = rank.answers(ordered, path, binding, source)
     return cases, {c.task.id: rows[t.id] for c, t in zip(cases, tasks, strict=True)}
 
 
 async def evaluate(model: str, endpoint: str, source: str, path: Path, output: Path, run: bool) -> None:
     """Reuse the exact Binding responses and charge each review arm for all its calls."""
-    cases, original = drafts(model, source, path)
+    cases, original = await drafts(model, source, path, collect_writer=run and endpoint == source)
     before, counts = type_permissions.outcomes(cases, original, contracts.Cue.BINDING)
     click.echo(json.dumps(dict(writer=counts, generated=before.generated, context=before.context)))
     eligible = {key: selected for key, row in original.items() if (selected := candidates(row))}
     queries = {
-        (view, c.task.id): review(c.task, eligible[c.task.id], view)
+        (view, c.task.id): review(c.task, [f.key for f in eligible[c.task.id]], view)
         for view in View
         for c in cases
         if c.task.id in eligible
@@ -184,7 +188,7 @@ async def evaluate(model: str, endpoint: str, source: str, path: Path, output: P
 @click.argument("model", type=click.Choice(list(collect.MODELS)))
 @click.argument("endpoint")
 @click.argument("source")
-@click.argument("path", type=click.Path(path_type=Path, exists=True))
+@click.argument("path", type=click.Path(path_type=Path))
 @click.argument("output", type=click.Path(path_type=Path))
 @click.option("--run", is_flag=True)
 def main(model: str, endpoint: str, source: str, path: Path, output: Path, run: bool) -> None:
