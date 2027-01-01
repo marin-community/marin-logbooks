@@ -2596,3 +2596,13 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm both13 --version 2027.01.01.14
 uv run --no-sync python -m "$module" --arm both13 --version 2027.01.01.14 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Compare the unmodified v0.25 baseline
+
+The [v0.25 report](https://public.applets.marina.oa.dev/a/fbbbc459-58d8-481f-ad29-77b92ed991fa/v/2/) compares a weight merge of v0.2 with the original v0.1 release. It reports 37.8% versus 30.5% on the December policy’s equal-weight mean across 23 families. The [original Figure 2 comparison](#2026-12-28-a-release-target-for-a-single-compact-checkpoint) still determines release eligibility. The December mean cannot establish a change in that rank or in generation length.
+
+Use the public [v0.25 BF16 snapshot](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.25/tree/e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2) as a second starting checkpoint for the compact training study. The hub metadata lists 39 weight shards. Its weight index has the same 502 tensor names as [v0.1](https://huggingface.co/open-athena/Snowball-Smartie-RL-2026.10.15.32-step14/tree/6783e9743478bd25a9ce03ab3460e84d6a9814b0). The tokenizer, tokenizer configuration and chat template match byte for byte. The new generation configuration sets temperature 0.6, top-p 0.95 and an additional stop token. Keep the original generation configuration, including its two stop IDs, and the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) for both controls. This isolates the weights under the study settings.
+
+Use the [same collector](../../experiments/post_training/capabilities172/release_practice.py) with 128 thinking algebra and 128 direct GSM8K questions. Reuse verified v0.1 first replies. Check all claims, prompt lengths, counter windows and mode boundaries before comparing grades, total tokens, long replies, cutoffs and paired costs on shared successes. Treat this as a baseline comparison independent of Both13. A claim about the response to training requires comparing changes under matched training. Preserve the original budgets and rank target.
+
+Preview confirmed interactive priority for the coordinator and one eight-H100 worker in Reno. The private archive binds the launcher, placement patch, capture code and pinned Hub inventory before submission.
