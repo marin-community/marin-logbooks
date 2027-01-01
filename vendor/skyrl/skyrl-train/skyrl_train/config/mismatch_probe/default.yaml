@@ -1,5 +1,5 @@
 enabled: false
-prompts: {count: 128, samples_per_prompt: 4}
+prompts: {count: 128, samples_per_prompt: 4, grade_responses: true}
 seed: null
 archive_uri: null
 reuse_probe: null

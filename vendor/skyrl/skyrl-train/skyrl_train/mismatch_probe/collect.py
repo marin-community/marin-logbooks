@@ -16,6 +16,7 @@ import ray
 import torch
 from finestore.rl import mismatch_probe as mismatch
 from loguru import logger
+from taskcompendium.models import NoGrader
 
 from skyrl_train.config.mismatch_probe import (
     CACHE_BOTH,
@@ -187,6 +188,18 @@ class ProbeCollector:
                             )
                             sampling["seed"] = seed
                             request, _ = prepare_trajectory_request([prompt], 1, sampling, "eval", 0)
+                            if not self.spec.prompts.get("grade_responses", True):
+                                (row,) = request.rows
+                                task = row.spec.task.model_copy(
+                                    update={"grader": NoGrader(reason="Update-zero token parity")}
+                                )
+                                spec = row.spec.model_copy(
+                                    update={"task": task, "verifier_machine": None, "judge_connection": None}
+                                )
+                                ungraded = replace(request, rows=(replace(row, spec=spec, group_grader=None),))
+                                if ungraded.public_prompts != request.public_prompts:
+                                    raise ValueError("Generation-only parity changed the rollout prompt")
+                                request = ungraded
                             request.trajectory_ids[0].repetition_id = repetition
                             tasks.append(
                                 group.create_task(
