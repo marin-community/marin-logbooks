@@ -6472,3 +6472,45 @@ each order once. This check gives no execution credit.
 uv run --no-sync python -m experiments.post_training.instructions233.scope_review \
     "$model" "$endpoint" "$prefix-scope.jsonl" --run
 ```
+
+### 2027-01-01 15:25 UTC — Sentence boundaries change permission decisions
+
+All 4,608 reviews finished. Count the order only if the reviewer
+kept the whole two-field type change when permitted and excluded
+it entirely when forbidden under both quantity variants. The last
+column counts individual first follow-ups where sentence review
+also removed some of the preceding text. That text can include
+a quantity proposal which the same policy restricts.
+
+| Checkpoint | Fragment / 96 | Sentence / 96 | Allowed / 192 with sentences | Blocked / 192 with sentences | Other exclusions / 384 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 0 | 0 | 0 | 192 | 384 |
+| Variety 20261020 | 0 | 22 | 187 | 70 | 9 |
+| Variety 20261021 | 0 | 60 | 169 | 162 | 13 |
+| Variety 20261022 | 0 | 0 | 192 | 0 | 0 |
+| Prior | 0 | 76 | 192 | 168 | 2 |
+| Linked | 46 | 82 | 186 | 179 | 59 |
+
+Linked split a single type proposal into an accepted and a rejected
+part 78 times with fragment review. The new boundary removes that
+choice but can still lose earlier work. Test the actual answer next.
+The release reviewer rejected every sentence and the third Variety
+seed kept every sentence.
+
+Compare Binding alone, reviewing only the first follow-up and
+reviewing each follow-up. Use the same six checkpoints on all 384
+histories. The first follow-up condition is diagnostic because the
+type proposal always occurs there. For each review show only the
+original history through that turn. Remove rejected sentences in
+place and keep the original text on an unfinished review. Keep all
+earlier speaker roles and all system instructions. Charge each
+strategy for all its calls. Reserve 48 tokens per review out of
+4,096, using a common final answer cap within each strategy. The
+longest histories require six reviews. Report all four answers
+correct per order, field types and values separately, generation
+and total tokens. Keep all independent suites closed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.followups \
+    "$model" "$endpoint" "$prefix" --run
+```
