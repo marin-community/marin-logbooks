@@ -49,6 +49,14 @@ SPECS = {
         "and rejects a wrong value and a malformed reply. Once those checks pass, retain that draft and "
         "submit it with the worked derivation and controls."
     ),
+    "frontierscience-research": (
+        "Use the supplied paper to design a bounded research question about a benign physical measurement "
+        "or simulation. Give the solver the relevant observations, assumptions and constraints. Ask for a "
+        "diagnostic that distinguishes two plausible explanations, with a measurable outcome that would "
+        "favor each explanation. Keep the response requirements tied to that decision. In the worked "
+        "reference, explain what the diagnostic would establish and what would remain uncertain. Do not "
+        "require specific wording, details from the unseen paper or additional deliverables."
+    ),
     "supergpqa-2500": (
         "Write a graduate-level question in the discipline named in the evidence packet. Require an inference "
         "across facts or an application of a disciplinary principle. Cover defense history and institutions "

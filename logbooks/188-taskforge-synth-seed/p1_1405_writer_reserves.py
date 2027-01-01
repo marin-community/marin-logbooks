@@ -109,6 +109,12 @@ def main():
     occupied = effective_slots(pilot / "chat")
     open_slots = [status for _, status in abandoned_slots(root, family) if status not in occupied]
     available = [row for row in qualified_seed_rows(manifest, family) if row["seed_id"] not in used]
+    domain = next(
+        (option.removeprefix("--source-domain=") for option in options if option.startswith("--source-domain=")),
+        None,
+    )
+    if domain:
+        available = [row for row in available if row.get("domain") == domain]
     if family == "simpleqa-verified":
         available = [
             row
