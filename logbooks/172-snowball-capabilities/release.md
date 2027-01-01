@@ -1956,3 +1956,28 @@ For each readout, the 144 unique task IDs and prompts matched the monitoring spl
 The coordinator, five training workers and four export workers succeeded. The native checkpoint marker and terminal receipt both specify step 2. The export has 39 shards and all 502 expected tensor names. Header offsets and sizes account for 134,157,778,944 payload bytes, matching the reference. The 26 router biases use float32 and the other 476 tensors use bfloat16. Tokenizer bytes match the pinned reference. The private manifest digest is `bbe98dac68c5619faf7f974a8d94cf53672bba378283482c98fa53c0d1adf4aa`.
 
 Keep the full suite closed. The next length experiment can use 254 of the 256 sampled training questions with at least one verified, complete, single-span success. Of those, 213 have four usable responses, 32 have three, seven have two and two have one. Freeze per-question medians before the next update, keep monitoring and practice replies out of the budgets, and leave questions without a budget unpenalized. Check whether excess-length charges preserve correctness on hard questions.
+
+### 2027-01-01 Calcsteps practice results
+
+[Shortening the worked GSM8K examples](#2026-12-31-replace-gsm8k-prose-with-checked-calculator-steps) saved 549 generated tokens on GSM8K against Boxperiod but added 7,301 on algebra. The net increase was 6,752 tokens. Calcsteps lost two correct answers overall. Keep Boxperiod as the comparison for further training. Neither candidate qualifies for the release suite.
+
+The practice coordinator succeeded. Iris reported two preemptions on the inference child, which ended in the killed state. The coordinator verified both usage windows. All 256 claims and first replies matched their request IDs and model. The private receipt digest is `f27df574a87c8b38e42c203576235d0fb67bcdfe91fb4e0aaf810ced8f7469bf`. The same checks covered both frozen controls.
+
+| Model | Algebra correct | GSM8K correct | Total correct | Generated tokens | Malformed replies |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 128 | 116 | 244 | 122,102 | 0 |
+| Boxperiod | 125 | 118 | 243 | 47,024 | 17 |
+| Calcsteps | 126 | 115 | 241 | 53,776 | 9 |
+
+Calcsteps gained five answers and lost eight against release. On the 236 questions both answered correctly, generation fell from 106,349 to 44,219 tokens. The table below uses the nine algebra questions selected by Boxperiod length before scoring Calcsteps. Gains and losses refer to Calcsteps against Boxperiod.
+
+| Questions | Gains | Losses | Boxperiod tokens | Calcsteps tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Nine long algebra | 0 | 1 | 13,945 | 16,001 |
+| Other 119 algebra | 3 | 1 | 20,631 | 25,876 |
+| All 128 GSM8K | 3 | 6 | 12,448 | 11,899 |
+| All 256 | 6 | 8 | 47,024 | 53,776 |
+
+The algebra increase extends beyond the longest replies. On the 115 jointly correct questions in the other algebra group, generation grew from 19,661 to 24,810 tokens. That increase alone exceeds the GSM8K saving.
+
+Calcsteps had no empty answers, cutoffs or unclosed spans. Three algebra replies opened a second reasoning span after a newline, and six GSM8K replies had an orphan closing marker before the answer box. That leaves 125 valid algebra patterns and 122 valid GSM8K patterns. A reliable total reasoning count is unavailable. The [practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades) require 244 correct answers, at most 40,700 generated tokens and 30,704 reasoning tokens, and clean output in both modes. Calcsteps fell three answers short and exceeded the generation limit by 13,076 tokens.
