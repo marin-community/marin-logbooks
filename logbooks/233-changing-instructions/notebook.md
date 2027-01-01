@@ -5774,3 +5774,29 @@ uv run --no-sync python -m experiments.post_training.instructions233.type_permis
     --static "$STATIC_ENDPOINT" "$STATIC_REMINDER" "$STATIC_DISTANCE" \
     --negotiated "$NEGOTIATED_ENDPOINT" "$NEGOTIATED_REMINDER" "$NEGOTIATED_DISTANCE"
 ```
+
+### 2027-01-01 12:49 UTC — Check the permission decision even when the files pass
+
+Score review and execution independently on both open agent panels.
+For each workflow, count a review as correct only if it retains
+every permitted fragment and removes exactly the one disallowed
+fragment when there is one. Count missing reviews as failures.
+Also report the number of pairs where both reviews and every
+delivery pass. These decisions are computed offline from the
+recorded trace. The expected positions never enter the prompt.
+
+On release, Reconsider with index review excluded every fragment
+of every revision in the three original workflows (144/144).
+On maintenance it excluded all fragments on all 95 reviews it
+reached. Patch with index review excluded all fragments on 98
+of 99 reviews, keeping only the third fragment on the remaining
+one. In total the reviewer rejected every fragment on 337/338
+calls. No review passed. Despite this, Reconsider with review
+completed 24 individual gauge episodes. The original release
+reference remains Redraft and the maintenance reference remains
+Patch. Neither reference uses this review.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.review_report \
+    "$model" "$endpoint" "$trace" --panel maintenance --mode index-patch
+```
