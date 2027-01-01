@@ -5242,3 +5242,21 @@ and Variety. Repeat with a generic type reminder on each model.
 This gives 768 first responses per model. Use the same generation
 budget as the open work orders. The two existing independent panels
 stay closed apart from the two previously scheduled replications.
+
+### 2027-01-01 09:09 UTC — Repeat the controlling instruction
+
+Early open results on the two trained models showed they usually
+applied the type change even when policy prohibited it. Test whether
+repeating the original system instruction at the end helps. Use the
+next eight open work orders per skill, the same Binding prompt on
+all three models and its existing Restate variant. Shorten the uniform
+string rule to omit the two numeric field names on both arms.
+Use only within-panel comparisons for the effect of policy repetition.
+The first panel uses different orders and release prompting.
+
+```bash
+for study in REMINDER DISTANCE; do
+    uv run --no-sync python -m experiments.post_training.instructions233.contracts \
+        --study "$study" --run "$model" "$endpoint" "$results/$model-$study.jsonl"
+done
+```

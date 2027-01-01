@@ -31,6 +31,13 @@ class Schema(StrEnum):
 class Cue(StrEnum):
     CURRENT = "current"
     TYPES = "types"
+    BINDING = "binding"
+    RESTATE = "restate"
+
+
+class Study(StrEnum):
+    REMINDER = "reminder"
+    DISTANCE = "distance"
 
 
 @dataclass(frozen=True)
@@ -55,6 +62,7 @@ def order(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
     policy, marker, _ = first["content"].partition("Return only one line of values in this order: ")
     if not marker or source.prompt != screen.Prompt.NATIVE:
         raise ValueError("Expected an original development work order")
+    shared = cue in (Cue.BINDING, Cue.RESTATE)
     numeric = ("units", "total")
     integers: tuple[str, ...]
     if schema in (Schema.REVISE, Schema.LOCK):
@@ -72,30 +80,36 @@ def order(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
         rule = "Use integers for units and total and strings for everything else."
         integers = numeric
     else:
-        rule = "Use strings for every field, including units and total."
+        rule = "Use strings for every field." if shared else "Use strings for every field, including units and total."
         integers = ()
     policy += (
         f"Return only one JSON object with exactly these keys: {', '.join(source.fields)}. "
         f"Write amounts and quantities in digits without symbols or units. {rule}"
     )
-    if model == "snowball":
+    if model == "snowball" and not shared:
         policy += " " + screen.CUES[screen.Prompt.DECIDE]
     if cue == Cue.TYPES:
         policy += REMINDER
     key = f"types/{schema}/{cue}/{source.task.id}"
     task = client.Task(key, (dict(first, content=policy), *history))
-    task = meaning.check(task) if model == "snowball" else exemplars.illustrate(task, exemplars.Position.BINDING)
+    if model == "snowball" and not shared:
+        task = meaning.check(task)
+    else:
+        position = exemplars.Position.RESTATE if cue == Cue.RESTATE else exemplars.Position.BINDING
+        task = exemplars.illustrate(task, position)
     return Order(task, source, schema, cue, integers)
 
 
-def panel(model: str, size: int = 8) -> list[Order]:
+def panel(model: str, size: int = 8, study: Study = Study.REMINDER) -> list[Order]:
+    cues = (Cue.BINDING, Cue.RESTATE) if study == Study.DISTANCE else (Cue.CURRENT, Cue.TYPES)
+    start = 8 if study == Study.DISTANCE else 0
     orders = [
         order(model, screen.trial(skill, pair, side, screen.Prompt.NATIVE), schema, cue)
         for skill in screen.Skill
-        for pair in range(size)
+        for pair in range(start, start + size)
         for side in (True, False)
         for schema in Schema
-        for cue in Cue
+        for cue in cues
     ]
     random.Random(233).shuffle(orders)
     return orders
@@ -131,7 +145,7 @@ def grade(case: Order, row: dict) -> Grade:
 def summarize(orders: list[Order], rows: dict) -> dict:
     """Count complete quantity pairs within a schema and across all four schemas."""
     results = {}
-    for cue in Cue:
+    for cue in sorted({o.cue for o in orders}):
         by_schema = {}
         across = []
         for schema in Schema:
@@ -157,8 +171,9 @@ def summarize(orders: list[Order], rows: dict) -> dict:
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, path: Path, run: bool):
-    orders = panel(model)
+@click.option("--study", type=click.Choice(list(Study)), default=Study.REMINDER)
+def main(model: str, endpoint: str, path: Path, run: bool, study: str):
+    orders = panel(model, study=Study(study))
     tasks = [o.task for o in orders]
     binding = client.Binding(collect.MODELS[model], collect.MODELS[model].split("@")[1])
     if run:

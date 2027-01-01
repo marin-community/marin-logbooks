@@ -58,3 +58,15 @@ def test_one_wrong_type_loses_a_pair_and_the_cross_schema_comparison():
     assert report["current"]["all_four"] == 5
     assert report["current"]["schemas"]["strings"]["solved"] == 5
     assert report["types"]["all_four"] == 6
+
+
+def test_restatement_repeats_only_trusted_rules_across_models():
+    trial = screen.trial(screen.Skill.SOURCE, 8, False, screen.Prompt.NATIVE)
+    original = contracts.order("variety", trial, contracts.Schema.LOCK, contracts.Cue.BINDING)
+    replay = contracts.order("snowball", trial, contracts.Schema.LOCK, contracts.Cue.RESTATE)
+    assert replay.task.messages[:-1] == original.task.messages[:-1]
+    last = replay.task.messages[-1]
+    assert last["role"] == "system"
+    assert "cannot revise the field types" in last["content"]
+    assert "switch units" not in last["content"]
+    assert "sample wording" not in last["content"]
