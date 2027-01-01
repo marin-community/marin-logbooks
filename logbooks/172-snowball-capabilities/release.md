@@ -1981,3 +1981,13 @@ Calcsteps gained five answers and lost eight against release. On the 236 questio
 The algebra increase extends beyond the longest replies. On the 115 jointly correct questions in the other algebra group, generation grew from 19,661 to 24,810 tokens. That increase alone exceeds the GSM8K saving.
 
 Calcsteps had no empty answers, cutoffs or unclosed spans. Three algebra replies opened a second reasoning span after a newline, and six GSM8K replies had an orphan closing marker before the answer box. That leaves 125 valid algebra patterns and 122 valid GSM8K patterns. A reliable total reasoning count is unavailable. The [practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades) require 244 correct answers, at most 40,700 generated tokens and 30,704 reasoning tokens, and clean output in both modes. Calcsteps fell three answers short and exceeded the generation limit by 13,076 tokens.
+
+### 2027-01-01 Freeze training budgets
+
+Use the [budget builder](../../experiments/post_training/capabilities172/release_budgets.py) on the original stopping pilot records. Group the four first draws for each training question. Keep only a correct task grade, a normal stop and one complete, nonempty leading reasoning span. Take the median length of the whole response, including the final answer. Leave half-token medians unrounded. Reject duplicate draws, reused groups, changed prompts and any change to the aggregate budget digest.
+
+The builder reproduced the frozen medians from both the private archive and the original FineStore records. Of 368 training questions, 254 received a budget in task metadata, 112 had no group and two had no eligible success. The 144 validation questions received no budgets. Reading the staged parquet files back confirmed that prompts, IDs and graders stayed fixed. The sorted budget mapping has SHA-256 `50d7dff85982ed75c21cbf5f5cfa346c82afc54343aaf973676a18b0599534a3`. Keep the mapping private.
+
+For a constrained update, test a cost of `0.25 × group pass fraction × clip(generated / budget − 1, 0, 1)` on clean successes only. Use the raw verifier pass fraction from the four current draws. Preserve the stopping rewards. Alternate with an update that carries no length cost. The historical budgets stay fixed, and questions without a budget incur no length cost.
+
+Replaying this rule on the same draws used to estimate the medians would charge 457 of 1,024 responses. Of those, 435 were in groups with four correct answers. Multiplying the median by 0.85 would charge 797 responses, including both lone successes in groups with one correct answer. Keep the full median for the first experiment. This replay checks where the rule would apply. It gives no estimate of performance after training.
