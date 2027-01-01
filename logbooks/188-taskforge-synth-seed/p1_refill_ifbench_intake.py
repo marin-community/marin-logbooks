@@ -105,17 +105,24 @@ def prepare(root, original, original_rows, output, catalog, prior_draws):
     print("P1_IFBENCH_NEW_INTAKE", len(rows), dict(Counter(row["source_id"] for row in rows)), counts, flush=True)
 
 
-def screen_pairs(root, output, verification_model):
+def screen_pairs(root, output, verification_model, source=None):
     references = root / "t6/writer-references-v1"
-    rows = read(output / "seed-screen-input.json")
-    prepare_pairs(rows, read(output / "seed-retrieval-tfidf.json"), output, references)
+    source = source or output
+    rows = read(source / "seed-screen-input.json")
+    if source != output:
+        index = output / "seed-screen-input.json"
+        if index.exists() and read(index) != rows:
+            raise ValueError("Calibration replay must screen the same input draw")
+        write(index, rows)
+    prepare_pairs(rows, read(source / "seed-retrieval-tfidf.json"), output, references)
     asyncio.run(compare(output, output / "pair-receipts", hosted=True, verification_model=verification_model))
 
 
-def seal(root, original, output):
+def seal(root, original, output, lexical=None):
     references = root / "t6/writer-references-v1"
+    lexical = lexical or output
     rows = read(output / "seed-screen-input.json")
-    eligible = source_screen_hashes(references, [(output, output)])
+    eligible = source_screen_hashes(references, [(lexical, output)])
     independent = [row for row in rows if row["text_sha256"] in eligible]
     manifest = output / "qualified-seeds.json"
     if not independent:
@@ -128,7 +135,7 @@ def seal(root, original, output):
             "category_quotas": quotas,
             "row_counts_per_category": quotas,
             "eval_decontamination_receipt": str(output / "l2-receipt.json"),
-            "l1_decontamination_receipt": str(output / "seed-decon-encoder-cpu.json"),
+            "l1_decontamination_receipt": str(lexical / "seed-decon-encoder-cpu.json"),
             "l2_models": read(output / "l2-models.json"),
             "l2_verdicts_receipt": str(output / "l2-verdicts.json"),
             "l2_summary": read(output / "l2-receipt.json"),
@@ -147,6 +154,7 @@ def main() -> None:
     parser.add_argument("--catalog", type=StoragePath)
     parser.add_argument("--prior-draw", type=StoragePath, action="append", default=[])
     parser.add_argument("--l2-verification-model")
+    parser.add_argument("--screen-input", type=StoragePath)
     args = parser.parse_args()
     manifest = args.root / "p1/tf188-seeds/manifests/ifbench/seeds.json"
     original = read(manifest)
@@ -167,9 +175,9 @@ def main() -> None:
             args.root, original, qualified_seed_rows(manifest, FAMILY), args.output, args.catalog, args.prior_draw
         )
     elif args.stage == "l2":
-        screen_pairs(args.root, args.output, args.l2_verification_model)
+        screen_pairs(args.root, args.output, args.l2_verification_model, args.screen_input)
     else:
-        seal(args.root, original, args.output)
+        seal(args.root, original, args.output, args.screen_input)
 
 
 if __name__ == "__main__":
