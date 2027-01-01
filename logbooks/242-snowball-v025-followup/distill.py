@@ -178,17 +178,25 @@ def generate(output: StoragePath) -> None:
             )
         )
     retained = Counter({source: 0 for source in ATLAS_SOURCES})
+    finish_reasons = Counter(finish for replies in samples for finish, _ in replies)
+    closed = sum(split_thinking(reply) is not None for replies in samples for _, reply in replies)
     rows = []
     for (source, task), replies in zip(tasks, samples, strict=True):
         if row := select_trace(task, replies, counter):
             retained[source] += 1
             rows.append(row)
+    receipt = {
+        "prompts_per_source": PROMPTS_PER_SOURCE,
+        "seed": SEED,
+        "finish_reasons": dict(finish_reasons),
+        "closed_thinking": closed,
+        "retained": dict(retained),
+    }
+    print("SNOWBALL_DISTILL_TEACHER", json.dumps(receipt, sort_keys=True))
     if min(retained.values()) < MIN_RETAINED_PER_SOURCE:
         raise ValueError(f"Too few verified teacher traces: {dict(retained)}")
     write_table(output, CHAT_FILE, rows, REASONING_CHAT_SCHEMA)
-    receipt = {"prompts_per_source": PROMPTS_PER_SOURCE, "seed": SEED, "retained": dict(retained)}
     (output / RECEIPT_FILE).write_text(json.dumps(receipt, indent=2))
-    print("SNOWBALL_DISTILL_TEACHER", json.dumps(receipt, sort_keys=True))
 
 
 def train(teacher: StoragePath, output: StoragePath, dry_run: bool) -> None:

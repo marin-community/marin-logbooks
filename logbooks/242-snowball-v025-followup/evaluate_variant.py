@@ -41,6 +41,7 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--evaluations")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--secret-ref", action="append", default=[])
     args = parser.parse_args()
     checkpoint = args.weights.rstrip("/")
     if "IRIS_OUTPUT_DIR" not in os.environ or not checkpoint.startswith(f"{BUCKET}/marin/"):
@@ -76,6 +77,8 @@ def main() -> None:
             options.extend(("--evaluations", args.evaluations))
         if args.limit is not None:
             options.extend(("--limit", str(args.limit)))
+        for secret in args.secret_ref:
+            options.extend(("--secret-ref", secret))
         cli.main(args=options)
 
 

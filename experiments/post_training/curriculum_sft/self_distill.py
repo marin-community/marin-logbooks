@@ -247,7 +247,15 @@ def sample_completions(
     }
     response = requests.post(endpoint.url("chat/completions"), json=body, headers=headers, timeout=REQUEST_TIMEOUT)
     response.raise_for_status()
-    return [(choice["finish_reason"], choice["message"]["content"] or "") for choice in response.json()["choices"]]
+    completions = []
+    for choice in response.json()["choices"]:
+        message = choice["message"]
+        content = message["content"] or ""
+        reasoning = message.get("reasoning_content") or message.get("reasoning")
+        if reasoning and content and END_THINK not in content:
+            content = f"{START_THINK}{reasoning}{END_THINK}{content}"
+        completions.append((choice["finish_reason"], content))
+    return completions
 
 
 def _serve_and_sample(config: SelfDistillConfig) -> None:

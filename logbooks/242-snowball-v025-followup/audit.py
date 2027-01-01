@@ -17,6 +17,8 @@ from artifact_sources import BUCKET, CHECKPOINT, EVAL_ROOT, RUN_MANIFEST, TOKENI
 from evalrecords.records import RunStatus, read_record
 from rigging.filesystem.storage_path import StoragePath
 
+CANONICAL_CW_EVAL_ROOT = "s3://marin-us-east-02a/marin/evals"
+
 
 def pinned_runs(
     benchmarks: tuple[str, ...], *, manifest: dict[str, str], eval_root: str
@@ -32,8 +34,9 @@ def pinned_runs(
         record = read_record(f"{run_dir}/record.json")
         if record.status != RunStatus.SUCCEEDED or not record.results_path:
             raise ValueError(f"Missing sealed rollouts for {benchmark}")
-        if not record.results_path.startswith(f"{BUCKET}/") or "/private/" in record.results_path:
-            raise ValueError(f"Rollouts are outside the regional bucket for {benchmark}")
+        result_scope = f"{BUCKET}/" if eval_root == EVAL_ROOT else f"{run_dir}/"
+        if not record.results_path.startswith(result_scope) or "/private/" in record.results_path:
+            raise ValueError(f"Rollouts are outside the pinned public evaluation record for {benchmark}")
         runs[CHECKPOINT, benchmark] = {
             "checkpoint": CHECKPOINT,
             "benchmark": benchmark,
@@ -132,18 +135,20 @@ def main() -> int:
     args = parser.parse_args()
     output = args.output.rstrip("/")
     census_output = (args.census_output or output).rstrip("/")
+    eval_root = args.eval_root.rstrip("/")
     if "IRIS_OUTPUT_DIR" not in os.environ or any(
         not prefix.startswith(f"{BUCKET}/marin/experiments/") or "/private/" in prefix
         for prefix in (
             output,
             census_output,
-            args.eval_root,
             *(p for p in (args.variant_runs, args.paired_baseline) if p),
         )
     ):
         parser.error("Run in Iris with public Reno experiment prefixes")
     if bool(args.variant_runs) != bool(args.paired_baseline):
         parser.error("Variant audits require both a public release manifest and the original matched panel")
+    if eval_root != EVAL_ROOT and not (args.variant_runs and eval_root == CANONICAL_CW_EVAL_ROOT):
+        parser.error("Use the sealed baseline records or the canonical public CoreWeave variant records")
     with TemporaryDirectory(prefix="snowball-loop-audit-") as tmp:
         directory = Path(tmp)
         fetch_audit_sources(directory)
@@ -153,7 +158,7 @@ def main() -> int:
         if args.paired_baseline:
             prepare_paired_reader(directory, args.paired_baseline.rstrip("/"))
         manifest_path = StoragePath(args.variant_runs) if args.variant_runs else RUN_MANIFEST
-        return census(output, directory, manifest=json.loads(manifest_path.read_text()), eval_root=args.eval_root)
+        return census(output, directory, manifest=json.loads(manifest_path.read_text()), eval_root=eval_root)
 
 
 if __name__ == "__main__":
