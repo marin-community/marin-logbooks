@@ -213,14 +213,34 @@ def grade_samples(
 
 
 def _sample(endpoint: OpenAIEndpoint, problem: dict[str, Any], config: SelfDistillConfig) -> list[tuple[str, str]]:
+    return sample_completions(
+        endpoint,
+        [{"role": "user", "content": problem["problem"]}],
+        samples=config.samples_per_problem,
+        temperature=config.temperature,
+        max_tokens=config.max_completion_tokens,
+        seed=config.seed,
+    )
+
+
+def sample_completions(
+    endpoint: OpenAIEndpoint,
+    messages: list[dict[str, Any]],
+    *,
+    samples: int,
+    temperature: float,
+    max_tokens: int,
+    seed: int,
+) -> list[tuple[str, str]]:
+    """Request Snowball completions with the thinking delimiters preserved."""
     headers = {"Authorization": f"Bearer {endpoint.api_key}"} if endpoint.api_key else {}
     body = {
         "model": endpoint.model,
-        "messages": [{"role": "user", "content": problem["problem"]}],
-        "n": config.samples_per_problem,
-        "temperature": config.temperature,
-        "max_tokens": config.max_completion_tokens,
-        "seed": config.seed,
+        "messages": messages,
+        "n": samples,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "seed": seed,
         # Snowball's think delimiters are special tokens; keep them so the reasoning can be split out.
         "skip_special_tokens": False,
         "chat_template_kwargs": {"enable_thinking": True},

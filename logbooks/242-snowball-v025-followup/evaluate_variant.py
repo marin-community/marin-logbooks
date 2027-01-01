@@ -20,6 +20,20 @@ from experiments.evaluation.policy.commands import cli
 VARIANTS = ("static-brake", "snappy", "distilled")
 
 
+def matched_model(variant: str, checkpoint: str) -> dict:
+    """Resolve the December baseline's serving pins for a new checkpoint."""
+    runs = json.loads(RUN_MANIFEST.read_text())
+    control = read_record(f"{EVAL_ROOT}/{runs['gpqa-diamond']}/record.json").model
+    original = control.source_config or control.config
+    if original is None:
+        raise ValueError("The baseline record must pin the model serving configuration")
+    model = original.model_dump(mode="json", exclude_none=True)
+    model.update(name=f"snowball-v025-{variant}", location=checkpoint)
+    model.pop("identity", None)
+    model.pop("revision", None)
+    return model
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("variant", choices=VARIANTS)
@@ -35,18 +49,9 @@ def main() -> None:
         parser.error("This entry point is for the three public-checkpoint intervention measurements")
     if not (StoragePath(checkpoint) / "model.safetensors.index.json").exists():
         raise FileNotFoundError("The intervention weights must finish exporting before evaluation")
-    runs = json.loads(RUN_MANIFEST.read_text())
-    control = read_record(f"{EVAL_ROOT}/{runs['gpqa-diamond']}/record.json").model
-    original = control.source_config or control.config
-    if original is None:
-        raise ValueError("The baseline record must pin the model serving configuration")
-    model = original.model_dump(mode="json", exclude_none=True)
-    model.update(name=f"snowball-v025-{args.variant}", location=checkpoint)
-    model.pop("identity", None)
-    model.pop("revision", None)
     with TemporaryDirectory(prefix="snowball-variant-eval-") as temporary:
         file = Path(temporary) / "model.yaml"
-        file.write_text(yaml.safe_dump(model, sort_keys=False))
+        file.write_text(yaml.safe_dump(matched_model(args.variant, checkpoint), sort_keys=False))
         load_model_config(file)
         options = [
             "launch",

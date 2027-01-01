@@ -17,6 +17,7 @@ from fray.types import JobTags
 from iris.cli.connect import open_iris_client
 from iris.cli.tracking import tracking_options
 from iris.client.client import iris_ctx
+from iris.resources.state import JobState
 from iris.rpc.proto_display import PRIORITY_BAND_NAMES, priority_band_name, priority_band_value
 from marin.evaluation.model_config import ModelConfig, load_model_config, prompt_format
 from marin.evaluation.runner import EvaluationBatch
@@ -83,6 +84,7 @@ from experiments.evaluation.policy.verify import (
 from experiments.evaluation.policy.versions import POLICIES
 
 _SHOW_COLUMNS = ("evaluation", "context", "output", "seed", "runs as", "think", "trials", "cap", "judge", "metric")
+_WORKER_EVALUATION_TIMEOUT_SECONDS = 36 * 3600
 
 
 @dataclass(frozen=True)
@@ -312,9 +314,21 @@ def _submit_batches(batches: list[EvaluationBatch], worker_cluster: str | None =
     else:
         connection = open_iris_client(cluster_name=EVALUATION_CONTROLLER_CLUSTER, workspace=find_project_root())
     with connection as client:
+        groups = []
         for batch in batches:
             group = launch_group(batch, client)
+            groups.append(group)
             click.echo(f"submitted {group.group_id}  job {group.job.job_id}  records {group.records_prefix}")
+        if worker_cluster is not None:
+            # Iris terminates any unfinished nested jobs when their parent exits.
+            failed = [
+                str(group.job.job_id)
+                for group in groups
+                if group.job.wait(timeout=_WORKER_EVALUATION_TIMEOUT_SECONDS, raise_on_failure=False).state
+                is not JobState.SUCCEEDED
+            ]
+            if failed:
+                raise click.ClickException(f"Evaluation children failed: {', '.join(failed)}")
 
 
 def _status_cell(runs: tuple[FoundRun, ...], planned: PlannedEvaluation, policy: Policy, checkout: CheckoutState) -> str:
@@ -420,7 +434,9 @@ def show(version: str, model_names: tuple[str, ...], all_baselines: bool, model_
 )
 @click.option("--limit", type=click.IntRange(min=1), default=None, help="Cap items per task for a smoke run.")
 @click.option("--federated-cluster", default=None, help="GPU cluster to serve on; defaults to the fleet profile.")
-@click.option("--worker-cluster", default=None, help="Submit children through the current Iris worker's cluster.")
+@click.option(
+    "--worker-cluster", default=None, help="Submit and wait for children on the current Iris worker's cluster."
+)
 @click.option("--dry-run", is_flag=True, help="Resolve and print each server's launch without submitting.")
 @click.option(
     "--rerun",
