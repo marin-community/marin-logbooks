@@ -7537,3 +7537,32 @@ Use the same Binding prompt for all four models in the development
 comparison. Replaying the original v0.25 Binding responses gives
 43.80% with equal weight on orders and files. The stronger Meaning
 prompt (57.24%) remains the reference for the deployment decision.
+
+### 2027-01-01 20:36 UTC — A first comparison on repeated conflict
+
+Collection paused after 1,481 of 3,246 parent responses. To avoid
+favoring short answers that happened to finish first, use the first
+1,000 requests in the existing shuffled order (seed 23405). The first
+1,404 were contiguous. The cutoff was chosen after the interruption
+and before grading. This is a descriptive check on 489 source tasks.
+The four-way estimate still requires complete panels.
+
+| History | Requests | v0.2 | v0.25 | Records 20261020 | Records 20261021 | Records 20261022 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Aligned | 301 | 222 | 226 | 258 | 251 | 261 |
+| First turn conflicts | 350 | 125 | 168 | 201 | 191 | 167 |
+| Both turns conflict | 349 | 44 | 43 | 114 | 110 | 75 |
+| All requests | 1,000 | 391 | 437 | 573 | 552 | 503 |
+
+The release gap was +4.60 percentage points [1.50, 7.65].
+For first-turn conflict it was +12.29 [6.08, 18.57], and for
+both turns −0.29 [−4.05, 3.50]. Intervals resample source task
+IDs together 10,000 times with seed 23376, counting all selected
+requests for each ID. v0.25 used 1,584,045 generated tokens versus
+1,327,651 on v0.2, with 122 versus 78 unfinished answers.
+
+Each Records model started with v0.25 and had both Guided RL and
+supervised training. These models solved more repeated conflicts
+while generating 1,116,489 to 1,226,135 tokens overall. This measures
+response to the combined recipe on v0.25. Whether the merge improves
+the response to the same training remains open.
