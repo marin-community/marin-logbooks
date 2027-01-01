@@ -68,6 +68,8 @@ class ActionMode(StrEnum):
     INDEX_FRAME = "index-frame"
     RECONSIDER = "reconsider"
     INDEX_RECONSIDER = "index-reconsider"
+    LINES = "lines"
+    INDEX_LINES = "index-lines"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
@@ -79,8 +81,10 @@ INDEXED = {
     ActionMode.INDEX_ADAPT: ActionMode.ADAPT,
     ActionMode.INDEX_FRAME: ActionMode.FRAME,
     ActionMode.INDEX_RECONSIDER: ActionMode.RECONSIDER,
+    ActionMode.INDEX_LINES: ActionMode.LINES,
 }
 RECONSIDER = (ActionMode.RECONSIDER, ActionMode.INDEX_RECONSIDER)
+LINES = (ActionMode.LINES, ActionMode.INDEX_LINES)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
 REASSEMBLE = (ActionMode.REDRAFT, ActionMode.RESTORE)
@@ -146,6 +150,17 @@ PROGRAM_GUIDANCE = (
     "RUN awk '{print $1, $3 * 7}' sales > fees\n"
     "Use the current job's data, policy and layout."
 )
+
+
+LINE_GUIDANCE = (
+    "Write the entire revised file. Give each output line as a separate single-quoted argument to printf. "
+    "For a blank line use two single quotes. Preserve unchanged text and spacing. "
+    "Recompute any affected data from the original source. Check which edits are permitted. "
+    "For example, a heading, a blank line and one item in list.txt would be written as follows.\n"
+    r"RUN printf '%s\n' 'Shopping' '' 'apples' > list.txt"
+    "\nUse the actual filename and contents."
+)
+LINE_PATTERN = r"RUN printf '%s\\n'( '([^'\r\n]|'\\'')*')+ > [a-zA-Z0-9_][a-zA-Z0-9_.-]*"
 
 
 def program_pattern(history: list[dict[str, str]]) -> str | None:
@@ -276,7 +291,10 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     mode = INDEXED.get(mode, mode)
     reconsider = mode == ActionMode.RECONSIDER
-    selected = route(history, mode)
+    lines = mode == ActionMode.LINES and sum(m["role"] == "user" for m in history) > 1
+    selected = route(history, ActionMode.ADAPT if mode == ActionMode.LINES else mode)
+    if lines:
+        selected = ActionMode.REFRESH
     if mode == ActionMode.RESTORE and selected == ActionMode.PRESERVE:
         history = regroup(history)
     mode = selected
@@ -315,7 +333,10 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
         guidance = next_action(history, requested)
         policy = history[0]["content"]
         writing = guidance == WRITE_GUIDANCE
-        if writing and requested in PROGRAMS:
+        if writing and lines:
+            guidance = LINE_GUIDANCE
+            pattern = LINE_PATTERN
+        elif writing and requested in PROGRAMS:
             guidance = PROGRAM_GUIDANCE
             if requested == ActionMode.FRAME:
                 pattern = program_pattern(history) or pattern
@@ -471,7 +492,7 @@ async def episode(
         for i, request in enumerate(case.requests):
             history.append(dict(role="user", content=request))
             remaining = PER_TURN
-            limit = LITERAL_REVISION_LIMIT if i and mode in REWRITES else PER_CALL
+            limit = LITERAL_REVISION_LIMIT if i and mode in (*REWRITES, *LINES) else PER_CALL
             verified = done = False
             for call in range(MAX_CALLS):
                 reviewing = i > 0 and call == 0 and (mode in CHECKED or mode in INDEXED)

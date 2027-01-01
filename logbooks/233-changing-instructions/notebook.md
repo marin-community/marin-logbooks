@@ -5151,3 +5151,26 @@ The first two independent text collections started after the
 panel commitment. The Variety server was preempted during
 collection. Preserve the 22 recorded responses and resume only
 missing requests once the endpoint is serving the same model.
+
+### 2027-01-01 08:06 UTC — Separate deciding on a revision from programming it
+
+Return to the three open development workflows. Earlier attempts
+at writing the complete revised text with a here-document often
+failed to stop. Test a short single-line command that passes each
+line as an argument to printf with a fixed format. The model must
+produce all content and the output filename. Limit revision calls
+to 144 tokens as in Rewrite. Use the ordinary Adapt procedure on
+the first delivery. Compare with and without Index review on the
+release and first Variety model.
+
+Check final bytes through the existing verifier and replay correct
+episodes. Compare the new release prompt to Redraft. Measure
+commands, output tokens, first deliveries, both deliveries,
+paired successes and length cutoffs. This is a short-file protocol.
+A complete rewrite can cost much more than a small program on
+larger inputs. Leave independent evaluations unchanged.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$MODEL" "$ENDPOINT" "$PRIVATE/lines-$MODEL" --mode collect --study lines
+```

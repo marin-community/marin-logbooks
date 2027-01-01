@@ -463,3 +463,44 @@ def test_reconsider_changes_only_revision_writes_and_preserves_the_existing_poli
     assert request["messages"][-1]["content"].endswith(history[0]["content"])
     history.extend([dict(role="assistant", content="RUN cat prices > out"), dict(role="tool", content='{"exit":0}')])
     assert live.action_request(history, reconsider) == live.action_request(history, adapt)
+
+
+def test_printf_revision_preserves_empty_lines_and_quoted_text_in_the_guest():
+    case = live.Assignment(
+        9,
+        True,
+        "Verify the file using RUN cat output.txt before reporting completion.",
+        "List\n",
+        ("Copy input.txt to output.txt.", "Add a blank line and then Mo's $5 (100%)."),
+        ("List\n", "List\n\nMo's $5 (100%)\n"),
+        "input.txt",
+        "output.txt",
+    )
+    write = r"RUN printf '%s\n' 'List' '' 'Mo'\''s $5 (100%)' > output.txt"
+    assert not re.fullmatch(live.LINE_PATTERN, write + " && cat input.txt")
+    replies = iter(
+        [
+            "RUN cat input.txt",
+            "RUN cat input.txt > output.txt",
+            "RUN cat output.txt",
+            "DONE",
+            write,
+            "RUN cat output.txt",
+            "DONE",
+        ]
+    )
+
+    async def send(route, body):
+        action = next(replies)
+        assert re.fullmatch(body["structured_outputs"]["regex"], action)
+        if action == write:
+            assert not re.fullmatch(body["structured_outputs"]["regex"], "RUN cat output.txt > output.txt")
+        return {
+            "choices": [{"message": {"content": action}, "finish_reason": "stop"}],
+            "usage": {"completion_tokens": 10},
+        }
+
+    row = asyncio.run(
+        live.episode(live.ShellSimMachineFactory(), send, "local", case, screen.Prompt.NATIVE, live.ActionMode.LINES)
+    )
+    assert row["passed"] and row["stages"][1]["verified"]
