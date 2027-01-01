@@ -7920,3 +7920,54 @@ Keep empty replies as failures on every panel. Inspect visibility on
 IHEval and the general checks once all caches are complete. Also run
 the original Guided policy on IHEval to isolate the effect of each
 training stage on v0.25.
+
+### 2027-01-01 22:26 UTC — v0.25 finishes higher but its extra supervised gain is uncertain
+
+**Keep v0.25 as the base.** Under the matched Records recipe, v0.25
+started 3.82 points ahead of v0.2 on IHEval and finished 4.34 ahead
+[2.43, 6.25]. The difference in gains was **+0.52 points [−1.79, 2.83]**.
+This one run provides no clear evidence that the merge improves the
+response to supervised training.
+
+| Metric | v0.2 before → after | v0.25 before → after | Difference in gains, points [95% interval] |
+| --- | ---: | ---: | ---: |
+| Mean over six | 39.80% → 41.37% | 43.62% → 45.72% | +0.52 [−1.79, 2.83] |
+| Aligned /1,082 | 761 → 779 | 801 → 827 | +0.74 [−3.05, 4.62] |
+| First turn conflicts /1,082 | 388 → 423 | 471 → 497 | −0.83 [−5.73, 4.07] |
+| Both turns conflict /1,082 | 143 → 141 | 144 → 160 | +1.66 [−1.57, 4.81] |
+| All six /541 | 10 → 13 | 10 → 20 | +1.29 [−0.92, 3.51] |
+
+The scorer validated all four sets of 3,246 requests with 1,232,889
+prompt tokens each. Each draw resampled the same 541 source IDs for
+all four models, averaging the two system wordings within each conflict
+condition. Use 10,000 draws and seed 23376. The v0.25 mean gain was
+2.09 points [0.43, 3.76], compared with 1.57 [0.00, 3.14] for v0.2.
+The v0.25 run removed 68 of 1,830 failures, or 3.72% relative. This is
+an open hierarchy benchmark. The independent multi-turn goal uses
+a separate joint metric.
+
+### 2027-01-01 22:26 UTC — Most of the v0.25 net gain involves visible completion
+
+Count a visible completion when generation stops normally, reasoning
+is closed and the final response contains non-whitespace text. Decompose
+wins minus losses without dropping any requests from the main result.
+
+| Release and subset | Visible before and after | Net passes on these | Net passes elsewhere | Overall net |
+| --- | ---: | ---: | ---: | ---: |
+| v0.2 all requests | 2,887 | +35 | +16 | +51 |
+| v0.25 all requests | 2,690 | +9 | +59 | +68 |
+| v0.2 both turns conflict | 968 | −2 | 0 | −2 |
+| v0.25 both turns conflict | 921 | −1 | +17 | +16 |
+
+For the 2,522 requests visible on all four checkpoints, passes changed
+from 1,102 to 1,134 on v0.2 and from 1,273 to 1,274 on v0.25. This
+subset depends on model behavior. The accounting cannot identify
+what would happen at another token budget.
+
+Normally stopped empty replies on IHEval rose from 0 to 12 on v0.2
+and from 3 to 21 on v0.25, a much smaller problem here than on
+record tasks. Unfinished replies fell from 254 to 183 and 399 to
+264. Generated tokens fell from 4,269,138 to 3,572,335 on v0.2
+(−16.3%) and from 5,133,901 to 4,164,098 on v0.25 (−18.9%).
+The trained merge still generated 16.6% more tokens than its trained
+parent. These counts measure generation cost at fixed decoding settings.
