@@ -3997,3 +3997,21 @@ Group passed 18 with 15,794. All solved pairs came from visits,
 where all three use Group. Treat the one-pair gain as potential
 decode variation. Use 19 as the development reference, so a
 ten-point gain now requires at least 27/72.
+
+### 2027-01-01 00:07 UTC — The sorting cue helps the first file
+
+With Select, Guided got 142/144 first files right and passed
+47 full episodes. It solved 23/72 pairs with 17,020 generated tokens.
+It gained four and lost none against v0.25 Select, up 5.56 points
+[1.39, 11.11]. Adapt passed 142 first deliveries, 66 full episodes
+and 22 pairs using 16,960 tokens. Against v0.25 Adapt it gained
+six pairs and lost one, up 6.94 points [0.00, 13.89]. Against
+v0.25 Select the gain was 4.17 points [−1.39, 9.72].
+
+All successful pairs came from visit reports, where the prompts
+were identical to Group. All successes replayed. In particular,
+Guided with Adapt completed 14/24 authorized concert changes
+and 1/24 restricted changes. None worked on both sides.
+Add Select and Adapt as secondary comparisons on the new models.
+Retain Group for the primary comparison of supervised runs.
+Keep the independent tests closed.
