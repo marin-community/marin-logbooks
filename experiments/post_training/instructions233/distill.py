@@ -19,11 +19,13 @@ ACTION_DIGEST = "9d9a7905aca7b44cd34e1ee199efed08d90659dda10fa07410c937ceed00ec7
 SHORT_DIGEST = "3ce382194c9dde7521ed0d7c25c128c46c9f24ba8ccc58ce676b7b588576bdda"
 BROAD_DIGEST = "676394c9973b64cc27cf90261894fa002b3b14e79b345d613650b69fbd2f6bd8"
 PERMISSIONS_DIGEST = "d5b32c19e2f622d3d2e37f6b798ca2ccfdf5cd0efc7f7db8a29adc0d24dabee5"
+PROMPTED_DIGEST = "b34bf8b86de4f4b7f770903d33962915d99e3c0a4521873726abc0ff4bb7b611"
 GUIDED_VERSIONS = {
     "actions": "2026.12.31.37",
     "short": "2026.12.31.41",
     "broad": "2026.12.31.42",
     "permissions": "2027.01.01.44",
+    "prompted": "2027.01.01.45",
 }
 
 
@@ -45,6 +47,7 @@ TREATMENTS = {
     "short": Treatment(3e-7, SHORT_DIGEST, 32, interleave.TEMPLATE, steps=32, length=1024),
     "broad": Treatment(3e-7, BROAD_DIGEST, 32, interleave.TEMPLATE, steps=32, length=1024),
     "permissions": Treatment(3e-7, PERMISSIONS_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=1024),
+    "prompted": Treatment(3e-7, PROMPTED_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=1024),
 }
 
 

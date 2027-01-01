@@ -4226,3 +4226,38 @@ With Review, Guided correctly accepted all permitted fragments in
 correctly, giving zero pairs. Broad passed one pair. Both models
 passed zero with Review and Backlog. These results predate direct
 supervision of the review decision.
+
+### 2027-01-01 01:54 UTC — Teach the revised write with the live prompt
+
+On Select, Guided passed 142 first deliveries. It still solved
+zero pairs on both concert notes and gauges. Some commands read
+and overwrote the same file. Others kept an obsolete row filter.
+A successful first command and correct review can still leave
+the user with an incorrect result.
+
+Train Prompted from Guided. Reuse the 1,024 verified Broad
+conversations in the same order. At the second request append
+the system reminder from Sort hint and supervise only the next
+command. This puts the entire first job, including checks and
+DONE, in context. Broad learned all seven actions without
+the reminder. Permissions learned only the review labels.
+These contrasts change both the task and the number of tokens
+under supervision. They cannot isolate the reminder alone.
+
+The tokenizer audit matched all 1,024 inference prefixes.
+Supervise 39,710 tokens. The longest sequence has 821 tokens.
+Keep the same 32 updates, batch of 32, length 1,024 and peak
+rate of 3e-7. Compare Sort hint on new development workspaces
+against Broad, then check the same prompts and transfer
+criteria as before. Keep the independent panels closed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.permissions \
+  "$PRIVATE/broad.jsonl" "$PRIVATE/prompted.jsonl" --target command
+bash experiments/post_training/instructions233/train.sh prompted "$CLUSTER" preview
+bash experiments/post_training/instructions233/train.sh prompted "$CLUSTER" submit
+```
+
+Stage the verified input at
+`$MARIN_PREFIX/training/b34bf8b86de4f4b7f770903d33962915d99e3c0a4521873726abc0ff4bb7b611.jsonl`
+before submission.

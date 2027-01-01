@@ -19,3 +19,15 @@ def test_review_precedes_the_revision_and_keeps_compatible_changes():
         kept = clause_review.accepted(exercise.task.requests[1], review[-1]["content"])
         assert "Set tin to 76 g" in kept and "Keep the first change" in kept
         assert ("69 g of feldspar" in kept) == allowed
+
+
+def test_supervise_the_write_before_verification_after_a_change_of_scope():
+    exercise = action_study.freight(128, False)
+    transcript = asyncio.run(shell_practice.demonstrate(ShellSimMachineFactory(), exercise))
+    row = permissions.decision(exercise, transcript, permissions.Target.COMMAND)
+    messages = row["messages"]
+    assert messages[:-2] == transcript[:-5]
+    assert messages[-2]["role"] == "system"
+    assert messages[-2]["content"].endswith(exercise.task.system)
+    assert "$2 >=" in exercise.initial and "$2 >=" not in messages[-1]["content"]
+    assert messages[-1]["content"] == f"RUN {exercise.followup}"
