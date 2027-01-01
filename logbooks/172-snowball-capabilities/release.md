@@ -2480,3 +2480,13 @@ Sampled direct marker faults fell from 93/2,816 in Dualshort to 43/2,816 in Dual
 Run Dualmedian from the same Dualshort export as Dualmore. Keep the 16 updates, optimizer initialization, split, seed, boundary costs and direct training unchanged. For algebra groups with four clean correct completions, charge 0.25 times the fraction of each reply above the group median, floored at zero. On the archived Dualmore draws this would have charged 2,335 replies across 1,189 eligible groups, compared with 3,505 under the shortest rule. This counts exposure on fixed draws. Only a new on-policy run can measure the training effect.
 
 Use the same [step-16 promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial), including comparison against Dualshort and the new step zero. Check all 16 training panels against Dualmore, replay grades and costs, compare paired gains and losses and track sampled direct faults by block. Preserve the mixed practice and release gates.
+
+[Dualmedian](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer from Dualshort step 16. It uses the same 16-update SkyRL configuration, seed 1721231 and mixed split. Verify actual training groups and charges against the archived draws. Reuse the monitor unchanged. Compare step 16 against this run’s step zero and the prior Dualshort endpoint.
+
+The data round trip verified all 560 training and 208 monitor rows. Only the 368 algebra training rows carry a length rule. The direct rows retain their mode label and have no length charge. All 37 targeted tests passed, including native checks of both length rules and boundary penalties. Comparing the staged tasks with Dualmore found only the 368 intended reference label changes. Preflight verified the parent inventory, launcher bundle and interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm dualmedian --version 2027.01.01.11
+uv run --no-sync python -m "$module" --arm dualmedian --version 2027.01.01.11 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

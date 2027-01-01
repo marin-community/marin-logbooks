@@ -3,7 +3,9 @@
 
 import json
 
-from experiments.post_training.capabilities172 import release_dual, release_length, release_rl
+import pytest
+
+from experiments.post_training.capabilities172 import release_budgets, release_dual, release_length, release_rl
 from experiments.post_training.capabilities172.release_meter import END_THINK, START_THINK
 from experiments.post_training.skyrl_test_support import run_native_test
 
@@ -34,12 +36,19 @@ def test_mixed_stopping_preserves_raw_grades_and_charges_each_wrong_mode_once(tm
     assert result["shaped"] == [1, 1, 0.75, 0.75, 0.75, 0.75, 0.75, 0, 0.75]
 
 
-def test_mixed_length_cost_keeps_direct_grades_and_only_charges_clean_algebra_groups(tmp_path):
+@pytest.mark.parametrize(
+    ("reference", "expected"),
+    [
+        (release_budgets.SOLVED_LABEL, [0.875, 1, 1, 0.95]),
+        (release_budgets.MEDIAN_LABEL, [0.890625, 1, 1, 0.975]),
+    ],
+)
+def test_mixed_length_cost_only_charges_clean_algebra_groups(tmp_path, reference, expected):
     question = "How many hours are in one day?"
     direct = release_dual.gsm_task(1, question, "24")
     algebra = release_rl.algebra_task(2, question, "24").model_copy(update={"labels": {release_dual.MODE: "algebra"}})
-    assert release_length.label_dual_training(direct) == direct
-    labelled = release_length.label_dual_training(algebra)
+    assert release_length.label_dual_training(direct, reference) == direct
+    labelled = release_length.label_dual_training(algebra, reference)
     short = [START_THINK, 42, END_THINK, 9]
     path = tmp_path / "dual-short.json"
     path.write_text(
@@ -52,7 +61,7 @@ def test_mixed_length_cost_keeps_direct_grades_and_only_charges_clean_algebra_gr
         )
     )
     result = run_native_test("cloud.iris.tests.ih172_budget_probe", [str(path)])
-    assert result["clean"]["shaped"] == [0.875, 1, 1, 0.95]
+    assert result["clean"]["shaped"] == expected
     assert result["eval"]["shaped"] == [1, 1, 1, 1]
     assert result["nested"]["shaped"] == [1, 1, 1, 0.75]
     assert result["failed"]["shaped"] == [1, 1, 0, 1]

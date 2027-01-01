@@ -38,6 +38,7 @@ class Arm(StrEnum):
     DUAL = "dual16"
     DUAL_SHORT = "dualshort"
     DUAL_MORE = "dualmore"
+    DUAL_MEDIAN = "dualmedian"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -49,25 +50,25 @@ class Arm(StrEnum):
         return f"ih172-release28-{self.value}"
 
 
-def label_dual_training(task: TaskSpec) -> TaskSpec:
-    """Apply the shortest clean rule only to thinking-mode training groups."""
+def label_dual_training(task: TaskSpec, reference: str) -> TaskSpec:
+    """Apply the selected length rule only to thinking-mode training groups."""
     mode = task.labels[release_dual.MODE]
     if mode == "gsm":
         return task
     if mode != "algebra":
         raise ValueError("Unknown stopping mode")
-    return release_budgets.label_solved(task, release_budgets.SOLVED_LABEL)
+    return release_budgets.label_solved(task, reference)
 
 
-def stage_dual_short(*, source: str, output: str) -> None:
+def stage_dual_length(*, source: str, output: str, reference: str) -> None:
     train, monitor = release_dual.panels((StoragePath(source) / compact_sft.TRAIN_FILE).read_bytes())
-    materialize.write_panel(output, "train.parquet", [label_dual_training(task) for task in train])
+    materialize.write_panel(output, "train.parquet", [label_dual_training(task, reference) for task in train])
     materialize.write_panel(output, "validation.parquet", monitor)
 
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm == Arm.DUAL_MORE:
+    if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN):
         parent, revision, step = Arm.DUAL_SHORT.job_name, DUAL_SHORT_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-dualshort-exports"
     elif arm == Arm.DUAL_SHORT:
@@ -94,8 +95,9 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
-    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE):
-        data = apply(dataset, stage_dual_short, version=version, source=source, output=OUT)
+    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN):
+        reference = release_budgets.MEDIAN_LABEL if arm == Arm.DUAL_MEDIAN else release_budgets.SOLVED_LABEL
+        data = apply(dataset, stage_dual_length, version=version, source=source, output=OUT, reference=reference)
     elif arm == Arm.DUAL:
         data = apply(dataset, release_dual.stage, version=version, source=source, output=OUT)
     elif arm == Arm.CONTROL:
