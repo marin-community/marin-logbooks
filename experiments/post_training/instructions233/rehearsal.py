@@ -122,6 +122,8 @@ class Mix(StrEnum):
     FINISHED = "finished"
     CUED = "cued"
     GUIDED = "guided"
+    STATIC = "static"
+    NEGOTIATED = "negotiated"
     FORMULA = "formula"
     VARIED = "varied"
     FIXED = "fixed"
@@ -137,6 +139,8 @@ class Mix(StrEnum):
         return self in (
             Mix.CUED,
             Mix.GUIDED,
+            Mix.STATIC,
+            Mix.NEGOTIATED,
             Mix.FORMULA,
             Mix.VARIED,
             Mix.FIXED,
@@ -198,6 +202,14 @@ def training(mix: Mix) -> list[workshop.Example]:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
     if mix == Mix.DRAFTS:
         return draft_training(revisions.Wording.ORIGINAL)
+    if mix in (Mix.STATIC, Mix.NEGOTIATED):
+        presentation = workshop.Presentation(mix.value)
+        rows = training(Mix.GUIDED)
+        for i, row in enumerate(rows):
+            if row.task.id.startswith("workshop/"):
+                _, seed, index, side = row.task.id.split("/")
+                rows[i] = with_scope(workshop.example(int(seed), int(index), bool(int(side)), presentation))
+        return rows
     if mix == Mix.GUIDED:
         return [with_scope(row) for row in training(Mix.CUED)]
     if mix in (Mix.PARTIAL, Mix.TRANSCRIPT):

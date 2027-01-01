@@ -5260,3 +5260,36 @@ for study in REMINDER DISTANCE; do
         --study "$study" --run "$model" "$endpoint" "$results/$model-$study.jsonl"
 done
 ```
+
+### 2027-01-01 09:14 UTC — Compare fixed and editable practice schemas
+
+Neither Guided nor Variety respected the protected types on any
+of the 96 responses with their usual prompt. Each model returned
+the right field values in at least 89 of those responses when
+ignoring whether digits were quoted. Both handled explicitly named
+numeric fields as strings on all 96 type checks.
+
+Compare two changes to the Guided reinforcement learning data.
+Keep 3,584 of 4,096 tasks unchanged and rewrite the 512 workshop
+records. Static specifies the final schema up front. Negotiated
+requires a separate decision about an edit to one field type.
+The system either grants or denies permission directly or reserves
+type edits for the database owner. Cross the type decision with
+both sides of each quantity problem. The same final text earns
+reward in both arms. Use compact JSON with exact matching.
+
+Verified all 4,096 task specifications in each arm. The new rows
+have 130 targets with no integer fields, 262 with one and 120 with
+two. Negotiated has 246 accepted type changes and 266 blocked ones.
+The 448 learning probes stay the same. Compare 75 updates from
+release using seed 20261020 and the same export schedule. Evaluate
+both on the open orders, edits and type panels before considering
+another round of fine-tuning. Existing independent tasks stay closed
+to both arms.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix "$mix" --seed 20261020 --export-curve --version "$version" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description "Compare fixed and editable practice schemas with the same target answers" --run
+```

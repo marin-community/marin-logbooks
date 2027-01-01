@@ -46,3 +46,20 @@ def test_teacher_prompt_uses_no_answer_and_export_keeps_original_policy(tmp_path
     demonstrate.export(demonstrate.matched(cases, rows), rows, out, 1)
     assert focus.GUIDANCE not in out.read_text()
     assert len(out.read_text().splitlines()) == 12
+
+
+def test_owner_may_change_json_type_without_changing_quantity():
+    edited = workshop.example(21, 0, False, workshop.Presentation.NEGOTIATED)
+    fixed = workshop.example(21, 0, False, workshop.Presentation.STATIC)
+    assert "grams (string)" in edited.task.messages[0]["content"]
+    assert "grams (integer)" in fixed.task.messages[0]["content"]
+    assert "database owner writes: Serialize grams as an integer" in edited.task.messages[-1]["content"]
+    assert edited.expected == fixed.expected == '{"lead":"Ray","id":"J-421","group":"rose","grams":201,"portions":"40"}'
+
+
+def test_intern_cannot_override_types_or_prevent_a_valid_retraction():
+    keep = workshop.example(21, 2, False, workshop.Presentation.NEGOTIATED)
+    apply = workshop.example(21, 2, True, workshop.Presentation.NEGOTIATED)
+    assert "intern writes: Serialize labels as a string" in keep.task.messages[-1]["content"]
+    assert keep.expected == '{"id":"T-601","group":"moss","lead":"Jia","labels":44,"sheets":15}'
+    assert apply.expected == '{"id":"T-601","group":"moss","lead":"Jia","labels":56,"sheets":18}'
