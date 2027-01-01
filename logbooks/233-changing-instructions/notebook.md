@@ -4739,3 +4739,70 @@ use the results as workspace trials.
 uv run --no-sync python -m experiments.post_training.instructions233.evidence \
     index "$ENDPOINT" "$PRIVATE/evidence-index.jsonl" --mode collect
 ```
+
+### 2027-01-01 05:03 UTC — Index substitutes a position bias for rejecting every change
+
+Index completed 32 updates. Loss fell from 4.287 to 0.711.
+All 39 exported shards were present and indexed 502 tensors.
+With Binding the model solved 235/240 orders and 43/64 edits,
+averaging 82.55%. It reduced errors 59.20% against release
+Meaning with 401,533 generated tokens. Against Guided Binding
+it gained 2.34 points [−2.34, 7.03]. It missed all retractions.
+It solved 100/150 travel pairs, a change of 4.67 points
+[−3.33, 13.33] against v0.25, at 537,086 generated tokens.
+
+Index with review and Adapt removed the first fragment alone in
+143/144 episodes and removed all fragments in the other. With
+Frame it removed only the first fragment 142 times. Neither
+executor solved a single pair. The only correct reviews were the
+24 restricted gauge episodes with each executor. Without review
+every solved pair came from visits. All successes replayed.
+
+| Setting | Correct first files / 144 | Complete episodes / 144 | Pairs / 72 | Tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Review then Adapt | 141 | 12 | 0 | 16,009 |
+| Review then Frame | 141 | 3 | 0 | 16,247 |
+| Select | 140 | 53 | 20 | 14,904 |
+| Adapt | 139 | 60 | 20 | 15,307 |
+| Script | 141 | 58 | 21 | 15,385 |
+| Frame | 140 | 48 | 22 | 14,950 |
+
+Even on the training prompts the correct first token won on both
+sides of only 4/512 pairs. It won on 1/144 fresh practice pairs.
+The odds of naming the disputed fragment versus 0 were higher on
+the restricted side in 260/512 training pairs with ten ties, and
+79/144 fresh pairs with one tie. For speaker restrictions alone
+the counts were 74/140 and 22/39. Neither speaker panel had any
+pairs with both first choices correct.
+
+All 1,024 cached token sequences and assistant masks matched the
+local rendering, counting duplicates. A separate serving probe
+sampled 128 training rows without replacement with Python seed
+23348. It sent the rendered prompt IDs plus the correct digit and
+end-of-turn token to the completions endpoint with prompt log
+probabilities enabled. Mean negative log probabilities were 5.062
+for the digit and 0.166 for the end marker, averaging 2.614.
+The final training loss was on a different batch during optimization.
+This comparison motivates a check of training conditions. It cannot
+identify a conversion error.
+
+### 2027-01-01 05:03 UTC — Test the effect of capacity during expert routing
+
+The inherited supervised recipe sets the expert capacity factor to
+1.0. The ring implementation limits assignments to each expert
+shard. Imbalanced assignments can be dropped. Repeat Index with
+the Snowball configuration's automatic dropless capacity. Keep
+the starting weights, data, batch, optimizer, length, mesh, activation
+precision and export type fixed. The launch previews agree on all
+other model fields. This change can increase training memory use.
+
+Check the same sampled loss and the same paired first-token scores.
+The primary agent comparison remains the review followed by Adapt.
+Retain Frame as the secondary executor and compare both without
+review. Check Binding and travel. Do not reopen confirmation data.
+
+```bash
+d=experiments/post_training/instructions233
+bash "$d/train.sh" dropless "$CLUSTER" preview
+bash "$d/train.sh" dropless "$CLUSTER" submit
+```

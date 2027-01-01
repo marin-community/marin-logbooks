@@ -7,6 +7,7 @@ import hashlib
 import os
 from dataclasses import dataclass, replace
 
+from levanter.models.snowball import SnowballConfig
 from marin.execution.lazy import OUT, apply
 from rigging.filesystem.storage_path import StoragePath
 
@@ -30,6 +31,7 @@ GUIDED_VERSIONS = {
     "prompted": "2027.01.01.45",
     "grades": "2027.01.01.46",
     "index": "2027.01.01.48",
+    "dropless": "2027.01.01.49",
 }
 
 
@@ -54,6 +56,7 @@ TREATMENTS = {
     "prompted": Treatment(3e-7, PROMPTED_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=1024),
     "grades": Treatment(3e-7, GRADES_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=1024),
     "index": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
+    "dropless": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
 }
 
 
@@ -100,6 +103,10 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
             raise TypeError("Expected a Hugging Face initializer")
         guided = f"{prefix}/checkpoints/ih233/guided/2026.12.31.30/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=guided, tokenizer_path=None)
+        if label == "dropless":
+            if not isinstance(model.model, SnowballConfig) or model.model.moe_capacity_factor != 1.0:
+                raise ValueError("Expected the capacity-limited Snowball control")
+            model = replace(model, model=replace(model.model, moe_capacity_factor=None))
         recipe = replace(recipe, model=model, version=GUIDED_VERSIONS[label])
     return replace(result, recipe=recipe)
 

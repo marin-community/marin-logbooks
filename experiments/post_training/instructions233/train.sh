@@ -4,15 +4,15 @@
 
 # One CPU coordinator with a four-node training child, as in the #172 run_cards recipe.
 set -euo pipefail
-if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
-    echo "Usage: train.sh direct|contrast|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index CLUSTER preview|submit" >&2
+if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
+    echo "Usage: train.sh direct|contrast|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless CLUSTER preview|submit" >&2
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
 export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 family=events
 recipe=experiments.post_training.instructions233.train
-if [[ $1 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index)$ ]]; then
+if [[ $1 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless)$ ]]; then
     family=workshop
     recipe=experiments.post_training.instructions233.distill
 fi
@@ -26,6 +26,7 @@ if [[ "$1" == permissions ]]; then name="ih233-$family-$1-20270101-44"; fi
 if [[ "$1" == prompted ]]; then name="ih233-$family-$1-20270101-45"; fi
 if [[ "$1" == grades ]]; then name="ih233-$family-$1-20270101-46"; fi
 if [[ "$1" == index ]]; then name="ih233-$family-$1-20270101-48"; fi
+if [[ "$1" == dropless ]]; then name="ih233-$family-$1-20270101-49"; fi
 uv run --no-sync iris --cluster=marin job run --no-wait --job-name "$name" \
     --target-cluster "$2" --priority interactive --cpu 4 --memory 16G --disk 25G \
     --enable-extra-resources --extra cpu --max-retries 0 --timeout 43200 \
