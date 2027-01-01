@@ -6275,3 +6275,114 @@ Separately, the shell delivery command rejected Crossed as an
 unknown model before the first request. Switched its model list
 to the existing checkpoint registry and resumed that panel on
 the original server.
+
+### 2027-01-01 15:01 UTC — Variety transfers to new record workflows
+
+All three Variety seeds cleared the [frozen transfer criterion](https://github.com/marin-community/marin-logbooks/commit/8bdae1134dcbcefb1afb0a45743fc166b3dc3320).
+The primary run gained **23.96 percentage points** over release
+[17.19, 30.73] and generated 38.36% fewer tokens. Each group
+requires correct initial and revised records in all four versions
+of a private case. Release and all three models used Deliberate.
+The six workflows were new. The record interface was familiar.
+
+Verified the [panel commitment](https://github.com/marin-community/marin-logbooks/commit/792b1def8339dddee1b9184ae61920840d39367e)
+and replayed 2,304 calls per checkpoint. Every episode reached the
+revision. Release hit the generation limit 53 times there, against
+three, one and two times for the respective seeds. No earlier
+call reached its limit. All truncations count as failures.
+
+| Model or seed | First / 768 | Both / 768 | Groups / 192 | Wins / losses vs release | Gain in points [95% interval] | Generated tokens | All tokens |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| Release | 558 | 369 | 32 | — | — | 508,465 | 1,061,388 |
+| 20261020 | 515 | 466 | 78 | 55 / 9 | 23.96 [17.19, 30.73] | 313,434 | 866,162 |
+| 20261021 | 562 | 522 | 103 | 78 / 7 | 36.98 [30.21, 43.75] | 380,501 | 933,720 |
+| 20261022 | 537 | 505 | 96 | 71 / 7 | 33.33 [27.08, 39.58] | 393,617 | 946,510 |
+
+Each interval uses 10,000 paired draws within workflows. The
+same cases were used for all seeds. Intervals measure variation
+across cases for each fixed checkpoint.
+
+| Complete groups / 32 | Release | 20261020 | 20261021 | 20261022 |
+| --- | ---: | ---: | ---: | ---: |
+| Museum loans | 1 | 22 | 21 | 31 |
+| Planting plans | 17 | 27 | 26 | 26 |
+| Broadcast scheduling | 0 | 0 | 0 | 0 |
+| Repair routing | 8 | 19 | 24 | 24 |
+| Archive files | 6 | 2 | 9 | 6 |
+| Market stalls | 0 | 8 | 23 | 9 |
+
+Two descriptive checks help locate the gain. First, on the 109
+groups where both release and the primary seed saved all four
+initial records correctly, release completed 28 groups and Variety
+78. The corresponding counts were 29 versus 87 on 116 groups
+for the second seed and 31 versus 91 on 111 for the third.
+Second, even granting release every truncated revision after a
+correct first save would raise its score only to 45/192.
+
+The primary model lost 43 first saves overall. On broadcasting
+the second seed failed all 128 initial saves. The earlier
+independent shell result remains negative. Keep Intake closed.
+The finding supports revision of records through this interface
+and leaves broad agent transfer unresolved.
+
+### 2027-01-01 15:03 UTC — Better permission reviews still leave incorrect files
+
+The three new runs completed all 256 updates. Each used 32 H100s
+at interactive priority. The fourth cell, Variety, is historical.
+Use one seed per cell for this open development comparison.
+
+| Model | Starting weights | Reviews | Isolated delivery / 72 | Isolated maintenance / 72 |
+| --- | --- | --- | ---: | ---: |
+| Variety | Guided | Original | 53 | 1 |
+| Crossed | Guided | Mixed | 49 | 38 |
+| Prior | Negotiated | Original | 51 | 15 |
+| Linked | Negotiated | Mixed | 55 | 66 |
+
+On maintenance the mixed training set gained 51.39 percentage
+points [41.67, 61.11] from Guided and 70.83 [61.11, 80.56]
+from Negotiated. Each pair requires both decisions to be right.
+On delivery the changes were −5.56 [−15.28, 4.17] and +5.56
+[−1.39, 12.50]. These paired intervals describe variation across
+the cases within workflows.
+
+Replayed Reconsider with index review on both shell panels.
+Each count below is out of 72 pairs. A correct file pair requires
+both saves on each side of the permission contrast. The last
+column for each panel requires correct reviews as well.
+
+| Model | Delivery reviews | Files | Both | Maintenance reviews | Files | Both |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Variety | 54 | 47 | 33 | 0 | 0 | 0 |
+| Crossed | 50 | 45 | 37 | 2 | 1 | 1 |
+| Prior | 51 | 32 | 32 | 17 | 1 | 0 |
+| Linked | 55 | 48 | 48 | 45 | 2 | 2 |
+
+Linked reached the maintenance review in 109/144 episodes.
+All 45 pairs with correct reviews had correct first deliveries,
+yet only two passed after revision. None passed on CSS or JSON.
+The two passes were inventory edits. Linked generated 16,726
+tokens on maintenance and 15,339 on delivery. Release passed
+0/72 on maintenance with Patch and 22/72 on delivery with Redraft.
+The highest maintenance result across the five tested strategies
+and these four models was Crossed at 5/72 with Patch and index
+review. Improving the review alone leaves substantial errors
+in execution.
+
+| Model | Binding orders / 240 | TOML / 64 | Mean | Type and quantity / 96 | Forbidden switches / 192 | Service desk / 48 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Variety | 219 | 45 | 80.78% | 0 | 186 | 38 |
+| Crossed | 229 | 44 | 82.08% | 0 | 188 | 33 |
+| Prior | 225 | 46 | 82.81% | 13 | 71 | 37 |
+| Linked | 223 | 45 | 81.61% | 14 | 72 | 42 |
+
+The Binding mean weights orders and TOML equally. Release Meaning
+scored 57.24%. The last column uses Deliberate on the open service
+tasks. The Negotiated starting weights help with forbidden type
+changes in both comparisons. Mixing the reviews changes that
+error count by at most two. None of these three new checkpoints
+saw the independent tests.
+
+After checking 502 tensors per model against the 39 exported
+shards, retired 1,711 temporary restart objects totalling 2.41 TB
+from the three completed runs. Rechecked the size and object tag
+of every exported file afterward. All were unchanged.
