@@ -5013,3 +5013,14 @@ for pair in '20261021 2027.01.01.52' '20261022 2027.01.01.53'; do
         --description "Replicate Guided for the Variety instruction review study with training seed $seed" --run
 done
 ```
+
+### 2027-01-01 07:37 UTC — General comparison for Variety
+
+Variety passed 1,253/1,319 on GSM8K against 1,241 for v0.25.
+The paired change was 0.91 percentage points [−0.15, 1.97].
+Across all 2,160 general prompts Variety used 2,124,839 generated
+tokens versus 2,827,062 on release. Both used 167,825 input
+tokens. Generation fell 24.84% and total tokens fell 23.45%.
+The point estimates clear all three general limits. The fresh
+plain controls and independent agent and text comparisons remain
+open. Both new Guided training coordinators started.
