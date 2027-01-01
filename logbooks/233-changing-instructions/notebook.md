@@ -6916,3 +6916,40 @@ tensors per model including byte ranges and types. Retired 76
 restart objects totaling 1,610,187,988,140 bytes after both
 coordinators and their children finished. Verified both exports
 remained unchanged. Kept receipts, logs and evaluation records.
+
+### 2027-01-01 17:21 UTC — Spacing requests in training left more orders incomplete
+
+Verified all 2,144 responses per model, including the original
+prompts, budgets and checkpoint identities. On the same 96 open
+orders, require both quantity decisions with each of two permission
+settings. Correct values give diagnostic credit for matching digits
+regardless of quoting. Complete orders require exact types and
+values on all four responses.
+
+| Practice | Values /96 | Types /96 | Complete /96 | Protected types /192 | Authorized types /192 | Forbidden switches /192 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Static | 82 | 2 | 1 | 12 | 186 | 156 | 535,415 |
+| Negotiated | 79 | 19 | 18 | 74 | 185 | 92 | 561,227 |
+| Together | 84 | 12 | 12 | 43 | 191 | 130 | 388,766 |
+| Spaced | 71 | 4 | 3 | 24 | 184 | 143 | 349,624 |
+
+Moving one request earlier in training gained three orders and
+lost twelve, a difference of −9.38 points [−16.67, −2.08].
+Together gained eight and lost fourteen against the earlier
+Negotiated run, −6.25 points [−15.62, 2.08]. Each interval
+resamples complete orders within skill and cue for a fixed pair
+of models. All use seed 20261020. A single run per condition
+leaves training variation unresolved.
+
+The broader Binding comparison weights orders and TOML equally.
+Against release Meaning at 57.24%, Together reached 82.60%
+(224/240 orders, 46/64 files) and Spaced 83.18% (223, 47).
+Errors fell 59.32% and 60.66%. Both missed all 16 TOML
+revocation pairs. Together generated 627,663 tokens and Spaced
+464,151. Including input, the two consumed 76.21% and 63.86%
+of the release budget. Keep the independent evaluations closed.
+
+Started the three planned Fields runs at interactive priority.
+The third started after the first timing server shut down.
+The timing comparisons used the existing grading code
+with [separate permission counts](https://github.com/marin-community/marin-logbooks/blob/83dac241361bb2900d38374c86cff1246e32cd81/experiments/post_training/instructions233/type_permissions.py).
