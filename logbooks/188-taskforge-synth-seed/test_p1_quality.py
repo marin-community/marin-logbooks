@@ -128,7 +128,7 @@ def test_livecodebench_brief_example_matches_its_fresh_stdio_contract():
 async def test_longbench_final_control_solves_only_the_last_question(monkeypatch):
     source = "A. Inventory log\nEarlier entries have incomplete temperature records."
     question = "Which entry resolves both gaps?\n\nA. First entry\nB. Last entry\nC. Middle entry\nD. None"
-    task = task_with(question, McqSpec(expected="B", options=4, require_single_answer=True))
+    task = task_with(question, McqSpec(expected="b", options=4, require_single_answer=True))
     task = task.model_copy(update={
         "context": ConversationInput(events=(TextMessage(role="user", content=source), *task.context.events)),
     })

@@ -19,7 +19,7 @@ from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import require_secret
 from taskcompendium.models import TaskSpec, VerifyitGrader, verifyit_spec
 from taskcompendium.submission import final_user_text
-from taskforge.stages.quality import CHOICES, visible_text
+from taskforge.stages.quality import CHOICES, read_choices, visible_text
 from verifyit.spec import McqSpec
 
 V9_SHA = "ce5f21ecd374ca3794a53c58da97256fad5938ef644399f37bda70227184c98d"
@@ -102,7 +102,11 @@ async def task_control(client: AsyncOpenAI, task: TaskSpec, source: str, digest:
     spec = verifyit_spec(task.grader)
     if not isinstance(spec, McqSpec) or spec.options != 4 or not spec.require_single_answer:
         return {**receipt, "status": "invalid_verifier"}
-    if not source.strip() or not any(source.strip() in text for _, text in visible_text(task)):
+    visible_choices = read_choices(task)
+    if visible_choices is None or not visible_choices.valid:
+        return {**receipt, "status": "invalid_visible_choices"}
+    source = source.strip()
+    if not source or not any(source in text for _, text in visible_text(task)):
         return {**receipt, "status": "missing_document"}
     try:
         question = question_only(final_user_text(task.context.events), source)
@@ -113,7 +117,7 @@ async def task_control(client: AsyncOpenAI, task: TaskSpec, source: str, digest:
         **receipt,
         "question_sha256": sha256(question.encode()).hexdigest(),
         "choices": choices,
-        "correct": choices.count(spec.expected) if all(choices) else None,
+        "correct": choices.count(visible_choices.key) if all(choices) else None,
         "status": "graded" if all(choices) else "incomplete",
     }
 
