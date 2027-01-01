@@ -104,6 +104,7 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
             "routing",
             "assemble",
             "programs",
+            "reconsider",
             "index",
         ]
     ),
@@ -123,7 +124,8 @@ def main(model: str, endpoint: str, path: Path, mode: str, study: str) -> None:
         "routing": live.ROUTING,
         "assemble": live.REASSEMBLE,
         "programs": live.PROGRAMS,
-        "index": tuple(live.INDEXED),
+        "index": (live.ActionMode.INDEX_ADAPT, live.ActionMode.INDEX_FRAME),
+        "reconsider": live.RECONSIDER,
     }[study]
     before, after = [asyncio.run(attempts(model, endpoint, path, action, mode)) for action in actions]
     click.echo(json.dumps(replay.comparison(before, after)))

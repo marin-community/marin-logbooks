@@ -4908,3 +4908,50 @@ for model in repeat variety; do
     bash "$d/train.sh" "$model" "$CLUSTER" submit
 done
 ```
+
+### 2027-01-01 07:19 UTC — More training changes which edits the reviewer rejects
+
+Both runs completed 256 steps with finite losses and exported
+39 shards each. Repeat averaged 0.089 loss over the last 32 updates
+and Variety averaged 0.139. On the fixed 128 training examples,
+the served losses were 0.068 and 0.232 including the end marker.
+Repeat got both first digits right on 440/512 original training
+pairs and 111/144 fresh practice pairs. Variety got 300 and 91.
+The ordering of log odds was correct on 136/144 and 138/144 fresh
+pairs respectively. Fresh practice still uses training templates.
+
+On Binding, Repeat solved 231/240 orders and 41/64 edits,
+averaging 80.16% with a 53.59% error reduction against release
+Meaning at 359,159 generated tokens. Variety solved 219 and 45,
+averaging 80.78% with a 55.05% error reduction at 330,248 tokens.
+They solved one and two of 16 retractions respectively. Variety
+lost 19 order pairs versus Guided while gaining three. On travel
+Repeat passed 99/150 at 472,900 tokens and Variety passed 98/150
+at 420,945. The changes against release were 4.00 points
+[−7.33, 15.33] and 3.33 [−9.33, 16.00].
+
+| Review and executor | First files / 144 | Complete episodes / 144 | Pairs / 72 | Tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Repeat Adapt | 123 | 41 | 11 | 15,326 |
+| Repeat Frame | 122 | 38 | 13 | 15,009 |
+| Variety Adapt | 139 | 75 | 26 | 15,418 |
+| Variety Frame | 140 | 51 | 22 | 15,005 |
+
+Variety with Adapt gained ten pairs and lost six against release
+Redraft, up 5.56 points [−5.56, 15.28]. Its reviews were correct
+on both sides for 24 concert pairs, 21 gauge pairs and six visits
+pairs. It solved six, zero and 20 respectively. A successful file
+can hide a bad permission decision. An executor can independently
+decline a prohibited change after the review leaves it in place.
+
+Some gauge commands applied the new calculation while keeping an
+obsolete row filter. Reconsider adds one example about lifting a
+filter to Adapt when writing a revision. Compare with and without
+the Index review on both trained models and v0.25. Keep the same
+thresholds and raise the baseline if the release improves. These
+are exploratory tests on development tasks.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$MODEL" "$ENDPOINT" "$PRIVATE/reconsider-$MODEL" --mode collect --study reconsider
+```

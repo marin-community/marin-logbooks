@@ -66,6 +66,8 @@ class ActionMode(StrEnum):
     FRAME = "frame"
     INDEX_ADAPT = "index-adapt"
     INDEX_FRAME = "index-frame"
+    RECONSIDER = "reconsider"
+    INDEX_RECONSIDER = "index-reconsider"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
@@ -73,7 +75,12 @@ EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
 HISTORY = (ActionMode.SYNTAX, ActionMode.READBACK)
 REGROUP = (ActionMode.SORT_HINT, ActionMode.BACKLOG)
 CHECKED = (ActionMode.REVIEW, ActionMode.REVIEW_BACKLOG)
-INDEXED = {ActionMode.INDEX_ADAPT: ActionMode.ADAPT, ActionMode.INDEX_FRAME: ActionMode.FRAME}
+INDEXED = {
+    ActionMode.INDEX_ADAPT: ActionMode.ADAPT,
+    ActionMode.INDEX_FRAME: ActionMode.FRAME,
+    ActionMode.INDEX_RECONSIDER: ActionMode.RECONSIDER,
+}
+RECONSIDER = (ActionMode.RECONSIDER, ActionMode.INDEX_RECONSIDER)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
 REASSEMBLE = (ActionMode.REDRAFT, ActionMode.RESTORE)
@@ -111,6 +118,15 @@ REVISION_GUIDANCE = (
     "revision is complete. Adapt the earlier write command, starting from the original input. "
     "Retain all earlier edits and conditions unless replaced. Distinguish current requests from quotations "
     "and verify the sender's authority separately for each edit. Do all permitted work even when declining one change."
+)
+
+
+SELECTION_GUIDANCE = (
+    " Recheck which records belong in the revised file. If the user now wants all records, "
+    "remove the old selection condition entirely. Apply the current calculation to every input row. "
+    "For example, to include all items at the existing price factor, replace "
+    "awk '$2 > 3 {print $1, $2*7}' with awk '{print $1, $2*7}'. "
+    "Keep any filters that still apply."
 )
 
 
@@ -240,14 +256,14 @@ def sorting_requested(history: list[dict[str, str]]) -> bool:
 
 def route(history: list[dict[str, str]], mode: ActionMode) -> ActionMode:
     """Use the grouped sort example only on a user sorting cue."""
-    if mode not in (*ROUTING, *REASSEMBLE, *PROGRAMS):
+    if mode not in (*ROUTING, *REASSEMBLE, *PROGRAMS, ActionMode.RECONSIDER):
         return mode
     if sorting_requested(history):
         return ActionMode.GROUP
     if sum(m["role"] == "user" for m in history) > 1:
         if mode in PROGRAMS:
             return mode
-        if mode == ActionMode.ADAPT:
+        if mode in (ActionMode.ADAPT, ActionMode.RECONSIDER):
             return ActionMode.REFRESH
         if mode == ActionMode.REDRAFT:
             return ActionMode.BACKLOG
@@ -259,6 +275,7 @@ def route(history: list[dict[str, str]], mode: ActionMode) -> ActionMode:
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     mode = INDEXED.get(mode, mode)
+    reconsider = mode == ActionMode.RECONSIDER
     selected = route(history, mode)
     if mode == ActionMode.RESTORE and selected == ActionMode.PRESERVE:
         history = regroup(history)
@@ -306,6 +323,8 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
             guidance += PRESERVE_GUIDANCE
             if requested == ActionMode.REFRESH and mode == ActionMode.POLICY_LAST:
                 guidance += REVISION_GUIDANCE
+                if reconsider:
+                    guidance += SELECTION_GUIDANCE
         elif writing and (requested == ActionMode.LITERAL or literal_revision):
             guidance = (
                 "Produce the complete new file directly using a single quoted shell here-document. "

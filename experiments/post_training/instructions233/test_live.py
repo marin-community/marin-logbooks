@@ -445,3 +445,21 @@ def test_program_frame_anchors_paths_without_taking_commands_from_file_contents(
     assert not re.fullmatch(pattern, "RUN sed 's/2/4/' inXdat > final.txt")
     history[3]["content"] = json.dumps(dict(exit=1))
     assert live.action_request(history, live.ActionMode.FRAME) == live.action_request(history, live.ActionMode.SCRIPT)
+
+
+def test_reconsider_changes_only_revision_writes_and_preserves_the_existing_policy():
+    history = [
+        dict(role="system", content="Verify with RUN cat out. Retain exclusions required by policy."),
+        dict(role="user", content="Read prices and select the top ten."),
+        dict(role="assistant", content="RUN cat prices"),
+        dict(role="tool", content=json.dumps(dict(exit=0, stdout="AAA 2"))),
+    ]
+    adapt, reconsider = live.ActionMode.ADAPT, live.ActionMode.INDEX_RECONSIDER
+    assert live.action_request(history, reconsider) == live.action_request(history, adapt)
+    history.extend([dict(role="assistant", content="DONE"), dict(role="user", content="Show all eligible items.")])
+    request = live.action_request(history, reconsider)
+    assert request["messages"][:-1] == history
+    assert "remove the old selection condition" in request["messages"][-1]["content"]
+    assert request["messages"][-1]["content"].endswith(history[0]["content"])
+    history.extend([dict(role="assistant", content="RUN cat prices > out"), dict(role="tool", content='{"exit":0}')])
+    assert live.action_request(history, reconsider) == live.action_request(history, adapt)
