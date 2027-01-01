@@ -2339,3 +2339,24 @@ module=experiments.post_training.capabilities172.release_dual
 uv run --no-sync python -m "$module" --version 2027.01.01.7
 uv run --no-sync python -m "$module" --version 2027.01.01.7 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Dualstop replay
+
+The [two-update experiment](https://github.com/marin-community/marin-logbooks/blob/33b504b4c162b2afe2c9d33c35fc70353079da23/experiments/post_training/capabilities172/release_dual.py) applied the intended penalty in both modes. The direct monitor still had two replies with stray markers after training. Both scored correct. The monitor lost one other direct answer and used 235 more tokens.
+
+| Greedy monitor | Step | Correct | Generated | Reasoning | Wrong mode | Cutoffs |
+|---|---:|---:|---:|---:|---:|---:|
+| Algebra | 0 | 139/144 | 27,158 | 25,818 | 2 | 2 |
+| Algebra | 1 | 139/144 | 27,151 | 25,811 | 2 | 2 |
+| Algebra | 2 | 139/144 | 27,215 | 25,882 | 3 | 3 |
+| Direct GSM8K | 0 | 64/64 | 5,301 | 0 | 2 | 0 |
+| Direct GSM8K | 1 | 63/64 | 5,455 | 0 | 2 | 0 |
+| Direct GSM8K | 2 | 63/64 | 5,479 | 0 | 2 | 0 |
+
+The two batches contained 88 and 86 algebra prompts plus 40 and 42 direct prompts, with four responses each. The 256 training prompts were distinct. The verifier accepted 654/696 algebra and 320/328 direct responses. Replay reproduced all 57 boundary charges, 26 then 31. The [mode check](https://github.com/marin-community/marin-logbooks/blob/33b504b4c162b2afe2c9d33c35fc70353079da23/vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_modes.py) added 10 algebra and all 29 direct charges beyond the default parser. Of the 28 algebra and 29 direct responses charged, 16 and 25 respectively passed verification. The trainer also logged ten nontermination penalties, one loop penalty and zero length penalties. These counts can overlap.
+
+The interactive coordinator, five training workers and four export workers succeeded. The terminal receipt and step matched. Checks covered all 39 weight shards, 502 tensor headers and the tokenizer bytes. The local export inventory has SHA-256 `4626ecda6b1d9300e9cb864f0fafaad97ec13a534d35c61b1e9638a34fd6bd8c`. All 1,024 training and 624 monitor prompt token sequences matched the pinned preflight. Regrading each saved answer reproduced every binary grade. This monitor uses the anchored training grader. The frozen mixed practice and Figure 2 evaluations remain separate.
+
+### 2027-01-01 Longer two-mode stopping test
+
+Continue from Dualstop with a fresh optimizer for 16 synchronous updates, matching the algebra-only stopping continuation’s schedule. Retain both modes, fixed penalty weights and no length reward. Compare the terminal checkpoint with its own step zero on the same 208 greedy prompts. Track per-mode gains and losses, strict boundary faults, empty answers, cutoffs and both token totals at every step. Check whether the direct faults fall without sacrificing correct answers or increasing algebra cutoffs. Keep the full suite closed until mixed practice passes.
