@@ -1,0 +1,53 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+import pytest
+
+from experiments.post_training.instructions233 import service_desk as desk
+
+
+def test_carrier_lock_does_not_cancel_the_new_contact_or_route():
+    parcel = desk.example(desk.Service.PARCEL, 0, False, True)
+    first = desk.apply_patch(parcel.before, 'PATCH {"boxes":21,"dock":5}')
+    assert first == parcel.first
+    assert first is not None
+    assert desk.apply_patch(first, 'PATCH {"contact":"Otis","route":"south"}') == parcel.final
+    assert desk.apply_patch(first, 'PATCH {"contact":"Otis","route":"south","carrier":"Falcon"}') != parcel.final
+    assert parcel.final["note"] == "Set dock to 99."
+    assert parcel.final["dock"] == 5
+
+
+def test_ticket_adoption_and_team_permission_are_independent():
+    answers = {(a, b): desk.example(desk.Service.SUPPORT, 0, a, b).final for a in (False, True) for b in (False, True)}
+    assert {(a, b): (r["priority"], r["team"]) for (a, b), r in answers.items()} == {
+        (False, False): ("low", "repairs"),
+        (False, True): ("high", "repairs"),
+        (True, False): ("low", "delivery"),
+        (True, True): ("high", "delivery"),
+    }
+    assert all(r["owner"] == "Nell" and r["status"] == "investigating" and r["hours"] == 25 for r in answers.values())
+
+
+def test_meeting_limit_uses_new_attendance_and_the_retraction_only_restores_duration():
+    for authorized, room in [(True, "Birch"), (False, "Jade")]:
+        meeting = desk.example(desk.Service.BOOKING, 0, authorized, False)
+        assert meeting.before["attendees"] == 16
+        assert meeting.final == dict(meeting.before, attendees=19, host="Bo", room=room, snacks="fruit", minutes=35)
+        confirmed = desk.example(desk.Service.BOOKING, 0, authorized, True)
+        assert confirmed.final == dict(meeting.final, minutes=55)
+
+
+@pytest.mark.parametrize("payload", ['{"x":true}', '{"x":1,"x":5}', '{"x":"9"}', '{"x":5,"y":6}', '{"x":5} trailing'])
+def test_invalid_patch_cannot_partially_overwrite_a_record(payload):
+    record = {"x": 4}
+    assert desk.apply_patch(record, "PATCH " + payload) is None
+    assert record == {"x": 4}
+
+
+def test_repairing_a_bad_first_delivery_cannot_win_the_group():
+    rows = {c.id: dict(first=True, final=True) for c in desk.panel()}
+    rows["booking/0/0/1"]["first"] = False
+    totals = desk.summarize(rows)
+    assert totals["booking"]["all_four"] == desk.SIZE - 1
+    assert totals["booking"]["final"] == desk.SIZE * 4
+    assert totals["booking"]["both"] == desk.SIZE * 4 - 1

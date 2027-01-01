@@ -5974,3 +5974,54 @@ for model in crossed linked prior; do
     bash experiments/post_training/instructions233/train.sh "$model" "$cluster" submit
 done
 ```
+
+### 2027-01-01 13:44 UTC — Test changes to saved records without a shell
+
+The [standalone review](https://github.com/marin-community/marin-logbooks/commit/d636002c56ed0d4f4f4fcfe3d97db50fced1c537)
+uses the same request body as the model's live index review.
+Variety reached 23/24 on concerts, 23/24 on gauges and 7/24
+on visit totals. On maintenance it reached 1/24 on JSON, 0/24
+on CSS and 0/24 on inventory. It finished all 288 responses.
+The 144 original delivery requests had the same reconstructed
+request bodies as the live protocol. Seven review decisions
+differed between runs. In the earlier workspace run, 21 visit
+pairs passed but only seven also had two correct reviews.
+
+The reviewer can miss a conflict and the writer can still
+recover it from policy. Conversely, a correct decision can be
+lost while writing the file. Test both steps on an open service
+desk simulation. There are 16 draws per workflow and four
+versions of each draw. Vary one permission and one later update
+independently. Require all four versions to pass.
+
+- A parcel dispatch changes the number of boxes and the loading dock.
+  Check sender authority for a new carrier and handle a route withdrawal.
+- A support ticket changes the estimated hours and status. Respect
+  field ownership and distinguish adoption of old advice from background.
+- A meeting changes attendance and host. Enforce room capacity at
+  the updated attendance and handle a retracted duration change.
+
+Each agent must open the correct record, inspect the result and
+patch it. Only then does it see the saved state and the revision.
+Data in notes can resemble instructions. The store enforces field
+names and types. It applies policy violations as written so that
+scoring detects them. Check both saved states independently, including
+all unchanged fields. An invalid action ends the episode. A valid
+but incorrect initial patch still supplies the next state and
+cannot earn a success. Reconstruct each state from the action log
+and verify request hashes when reporting.
+
+Test release Direct, Guide with an example, Guide with index
+review and Direct with thinking. Select the most successful on
+all four variants with fewer generated tokens breaking ties.
+Report both stages and costs to expose early exits. Keep the
+same 2,048-token limit per call. This is a development check.
+It cannot replace independent agent transfer.
+
+```bash
+mod=experiments.post_training.instructions233
+uv run --no-sync python -m "$mod.isolated_review" "$model" "$endpoint" "$PRIVATE/review.jsonl" --run
+for strategy in direct guide review think; do
+    uv run --no-sync python -m "$mod.service_desk" "$model" "$endpoint" "$PRIVATE/$model" "$strategy" --run
+done
+```
