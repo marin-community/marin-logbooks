@@ -2360,3 +2360,13 @@ The interactive coordinator, five training workers and four export workers succe
 ### 2027-01-01 Longer two-mode stopping test
 
 Continue from Dualstop with a fresh optimizer for 16 synchronous updates, matching the algebra-only stopping continuation’s schedule. Retain both modes, fixed penalty weights and no length reward. Compare the terminal checkpoint with its own step zero on the same 208 greedy prompts. Track per-mode gains and losses, strict boundary faults, empty answers, cutoffs and both token totals at every step. Check whether the direct faults fall without sacrificing correct answers or increasing algebra cutoffs. Keep the full suite closed until mixed practice passes.
+
+[Dual16](../../experiments/post_training/capabilities172/release_length.py) uses the verified step-two Dualstop export and seed 1721231. Its resolved SkyRL settings match Stop16, including shuffling, 128 prompts per update, four responses per prompt and zero staleness. The data builder and mode checks are unchanged from Dualstop. Verify the step-zero monitor again because a fresh launch can change greedy outputs. The endpoint is step 16. Earlier steps describe the trajectory only.
+
+All 35 targeted tests passed. The dry run verified the input export and the bundle included the launcher, data builder and mode checks. The interactive coordinator requests five training nodes with a two-hour limit and a separate four-node export, all interactive in Reno with eight H100s per node.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm dual16 --version 2027.01.01.8
+uv run --no-sync python -m "$module" --arm dual16 --version 2027.01.01.8 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```
