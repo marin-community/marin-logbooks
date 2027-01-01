@@ -20,7 +20,7 @@ from experiments.post_training.office.desk_eval import COMPLETION, CONTEXT, epis
 from experiments.post_training.office.desk_replay import replay
 
 from .desk_after import HELD, TRAIN, identifiers
-from .desk_sample import CHECKPOINTS, DRAWS, OPTIONS, seed_for
+from .desk_sample import CHECKPOINTS, DRAWS, OPTIONS, History, seed_for
 
 
 @dataclass(frozen=True)
@@ -32,8 +32,9 @@ class Outcome:
     turn_limit: int
 
 
-async def verify(tasks: dict[str, TaskSpec], folder: Path, label: str) -> dict[str, Outcome]:
-    report = json.loads((folder / f"{label}.json").read_text())
+async def verify(tasks: dict[str, TaskSpec], report: dict, label: str, history: History) -> dict[str, Outcome]:
+    # The original control predates the history field and always used messages alone.
+    assert report.get("history", History.MESSAGES) == history
     assert report["fingerprint"] == CHECKPOINTS[label] and report["archive"] == ATOMIC_DIGEST
     assert report["sampling"] == OPTIONS and report["context"] == CONTEXT and report["completion"] == COMPLETION
     assert report["limits"] == episode(next(iter(tasks.values()))).limits.model_dump(mode="json")
@@ -57,12 +58,18 @@ async def verify(tasks: dict[str, TaskSpec], folder: Path, label: str) -> dict[s
     return outcomes
 
 
-def compare(keys: list[str], families: dict[str, str], release: dict[str, Outcome], step8: dict[str, Outcome]) -> None:
+def compare(
+    keys: list[str],
+    families: dict[str, str],
+    before: dict[str, Outcome],
+    after: dict[str, Outcome],
+    labels: tuple[str, str] = ("release", "step8"),
+) -> None:
     changes = defaultdict(int)
     for key in keys:
-        changes[families[key]] += step8[key].passes - release[key].passes
+        changes[families[key]] += after[key].passes - before[key].passes
     assert set(Counter(families[key] for key in keys).values()) == {2}
-    for label, outcomes in (("release", release), ("step8", step8)):
+    for label, outcomes in zip(labels, (before, after), strict=True):
         rows = [outcomes[k] for k in keys]
         print(
             label,
@@ -83,7 +90,7 @@ def compare(keys: list[str], families: dict[str, str], release: dict[str, Outcom
         )
 
     def difference(indices: list[int]) -> dict[str, float | int]:
-        pairs = [(release[keys[i]], step8[keys[i]]) for i in indices]
+        pairs = [(before[keys[i]], after[keys[i]]) for i in indices]
         return {
             "pass@1": sum(b.passes - a.passes for a, b in pairs) / (len(indices) * DRAWS),
             "pass@4": sum(b.pass_four - a.pass_four for a, b in pairs) / len(indices),
@@ -102,8 +109,11 @@ async def main(root: Path, folder: Path) -> None:
     families = json.loads((directory / "operations.json").read_text())
     assert set(families) == set(tasks) == train | held and train.isdisjoint(held)
     assert {families[k] for k in train}.isdisjoint({families[k] for k in held})
-    release = await verify(tasks, folder, "release")
-    step8 = await verify(tasks, folder, "step8")
+    reports = {label: json.loads((folder / f"{label}.json").read_text()) for label in CHECKPOINTS}
+    history = History(reports["release"].get("history", History.MESSAGES))
+    print("history", history)
+    release = await verify(tasks, reports["release"], "release", history)
+    step8 = await verify(tasks, reports["step8"], "step8", history)
     for split, ids in (("held", held), ("train", train)):
         print(split)
         compare(sorted(ids), families, release, step8)

@@ -659,8 +659,8 @@ All 40 training tasks appeared in each half. Giving each task equal weight, samp
 Use mean binary reward per attempt as the primary outcome. Estimate pass@4 by averaging over all four-draw subsets of eight. Report paired differences separately for each split with 95% percentile intervals resampling operation families together with all their tasks and draws. Track completion tokens and limit stops. Require every action trace to replay on CPU with the same observations and grade. Eight draws help estimate sampling variability, but there are still only ten held-out families. Preserve individual records privately.
 
 ```bash
-python -m logbooks.206-festival.desk_sample release "$ATOMIC" "$RELEASE" "$RELEASE_REPORT"
-python -m logbooks.206-festival.desk_sample step8 "$ATOMIC" "$POLICY" "$STEP8_REPORT"
+python -m logbooks.206-festival.desk_sample --history messages release "$ATOMIC" "$RELEASE" "$RELEASE_REPORT"
+python -m logbooks.206-festival.desk_sample --history messages step8 "$ATOMIC" "$POLICY" "$STEP8_REPORT"
 ```
 
 ### Matched scoring procedure
@@ -699,3 +699,22 @@ Repeat the [frozen eight-draw comparison](desk_sample.py) with `--history interl
 ### History analysis procedure
 
 Run `python -m logbooks.206-festival.desk_history outputs/office` on the trusted host. The [diagnostic](desk_history.py) uses the private per-step action and usage summaries and the two matched report directories. Replay both settings independently. Check the starting prompt lengths, compute second-turn growth and compare the score on the training batches' task subsets. Count identical nonempty first actions by function and argument string, ignoring call IDs. Use this subgroup as a descriptive check because decoding can vary with batching. The primary comparison includes every attempt, including those without tool calls.
+
+### Interleaved history closes the training gap
+
+2027-01-01 UTC. The external desk client dropped the model's prior reasoning between tool calls. SkyRL continued from generated tokens. Forwarding vLLM's reasoning field within each episode restored the expected prompt growth and closed the large score gap. Use interleaved history as the [sampled desk evaluator](desk_sample.py) default going forward. The previous sampled and greedy results describe the message-only path. The shared chat adapter, greedy evaluator and training code remain unchanged. The paired scorer rejects mixed modes.
+
+| Same 32 tasks per comparison | Training | External, messages only | External, interleaved | Median second-turn growth, training / messages / interleaved |
+|---|---:|---:|---:|---:|
+| First batch and release | 41/128 (32.0%) | 19/256 (7.4%) | 93/256 (36.3%) | +110 / −770 / +110 tokens |
+| Last batch and step eight | 64/128 (50.0%) | 31/256 (12.1%) | 140/256 (54.7%) | +111 / −1,502.5 / +111 tokens |
+
+The last batch used the pre-update policy. Generation limits, batching and exact token continuation still differ from external evaluation. [CPU verification](desk_history.py) reproduced all 1,920 saved attempts across both modes. Initial prompt counts agreed, but matching seeds did not produce identical first actions in every pair. Among pairs with the same nonempty initial calls, release passes rose from 12 to 64 out of 147, and step-eight passes rose from 40 to 120 out of 205. This subgroup is descriptive. Each job was preempted once, then completed. Successful attempts used about 2.1 H100-hours combined, excluding preempted work. The step-eight engine logged a shutdown error after grading all 480 attempts. The saved report was complete.
+
+| Interleaved evaluation | Release | Step 8 | Change in percentage points (95% paired family bootstrap) |
+|---|---:|---:|---:|
+| Training success | 123/320 (38.4%) | 183/320 (57.2%) | +18.8 (+13.1 to +24.4) |
+| Held-out success | 51/160 (31.9%) | 72/160 (45.0%) | +13.1 (+6.3 to +21.3) |
+| Held-out pass@4 | 58.9% | 77.6% | +18.7 (+7.8 to +30.1) |
+
+Nine held-out families improved and one declined. Held-out successes covered 14 of 20 tasks at least once for release and 18 for step eight. Mean held-out completion tokens grew from 5,150 to 8,250. Passes per million completion tokens fell from 61.9 to 54.5. Counting only completed passes within 8,192 completion tokens across the entire episode retained 50 and 60 passes respectively, from 160 attempts each. This is a retrospective cutoff. These results support better per-attempt success on this panel, with higher generation cost. They cover one training run and ten previously inspected operation families on familiar APIs.

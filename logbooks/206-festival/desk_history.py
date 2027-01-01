@@ -62,11 +62,8 @@ async def diagnose(root: Path) -> None:
         panels = {}
         for name in ("matched", "history"):
             report = json.loads((folder / name / f"{label}.json").read_text())
-            if name == "history":
-                assert report["history"] == History.INTERLEAVED
-            else:
-                assert "history" not in report
-            results[label, name] = await verify(tasks, folder / name, label)
+            history = History.INTERLEAVED if name == "history" else History.MESSAGES
+            results[label, name] = await verify(tasks, report, label, history)
             panels[name] = [r["result"] for r in report["rows"]]
             print(name, "same 32 tasks")
             describe([r for r in panels[name] if r["id"] in subset])
@@ -79,7 +76,9 @@ async def diagnose(root: Path) -> None:
         print("passes when first calls matched", sum(a["reward"] for a, b in same), sum(b["reward"] for a, b in same))
         for split, keys in splits.items():
             print(label, split, "effect of history")
-            compare(sorted(keys), families, results[label, "matched"], results[label, "history"])
+            compare(
+                sorted(keys), families, results[label, "matched"], results[label, "history"], ("messages", "interleaved")
+            )
     for split, keys in splits.items():
         print(split, "effect of training with history")
         compare(sorted(keys), families, results["release", "history"], results["step8", "history"])

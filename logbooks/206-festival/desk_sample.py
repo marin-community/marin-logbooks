@@ -124,7 +124,7 @@ if __name__ == "__main__":
     parser.add_argument("label", choices=CHECKPOINTS)
     for field in ("archive", "weights", "output"):
         parser.add_argument(field, type=StoragePath)
-    parser.add_argument("--history", type=History, choices=list(History), default=History.MESSAGES)
+    parser.add_argument("--history", type=History, choices=list(History), default=History.INTERLEAVED)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     score(args.label, args.archive, args.weights, args.output, args.history)
