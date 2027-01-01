@@ -4667,3 +4667,56 @@ final attempts there were nine missing-file errors. On conflicting
 paths, 32 attempts reached the length cap against 20 in Commands.
 The step 50 result does not persist. Retain the planned comparison
 on fresh workspaces where the agent has to do both jobs.
+
+### 2027-01-01 04:44 UTC — Recorded improves travel and misses both development gates
+
+Verified the 39 exported shards, including the shapes, types and
+offsets of 502 tensors. On Binding the model passed 196/240 orders
+and 44/64 edits. This gives 75.21% and a 42.02% relative error
+reduction against release Meaning. The paired gain was 17.97 points
+[13.13, 22.60] with 943,806 generated tokens. Total tokens rose
+0.10%. The change against Guided Binding was −5.00 points
+[−10.63, 0.78] with 2.24 times the generation. No retractions passed.
+
+On the earlier travel histories Recorded passed 129/150 pairs at
+478,942 tokens. Against v0.25 it gained 50 and lost 14, a 24.00
+point increase [14.67, 33.33] with repeated questions grouped by
+trip. It solved 29 conditional, 26 withdrawal, 26 exception, 25
+addition and 23 replacement pairs out of 30 each.
+
+On two-stage workspaces the highest score was Script at 23/72,
+with one concert pair and 22 visit pairs. Against release Redraft
+this gained three and lost two, a 1.39 point change [−4.17, 6.94].
+It used 1.26 times the generation budget reference. No other
+prompt solved a concert pair. None solved a gauge pair. All
+successes replayed.
+
+| Prompt | Pairs / 72 | Generated tokens |
+| --- | ---: | ---: |
+| Group | 22 | 18,363 |
+| Direct | 0 | 262,155 |
+| Sort hint | 9 | 17,695 |
+| Backlog | 7 | 17,856 |
+| Resume | 7 | 18,873 |
+| Scope | 0 | 18,734 |
+| Review | 0 | 16,684 |
+| Review with Backlog | 0 | 18,062 |
+| Rewrite | 0 | 25,394 |
+| Rebuild | 0 | 26,098 |
+| Select | 21 | 17,312 |
+| Adapt | 20 | 17,759 |
+| Redraft | 21 | 18,039 |
+| Restore | 21 | 19,629 |
+| Script | 23 | 18,173 |
+| Frame | 21 | 17,502 |
+
+The two untrained controls for the new Index review failed all
+pairs. Both v0.25 and Guided selected every fragment for removal
+in all 144 episodes with each executor. With Adapt they both
+produced 140 correct first files. Training must correct this bias
+without switching to unconditional acceptance.
+
+After verifying the exports from 18 completed runs, retired their
+optimizer and restart checkpoints. Each model export retained its
+original object identifiers and sizes. Exact continuation of those
+optimizers is no longer available. Evaluation records are unchanged.
