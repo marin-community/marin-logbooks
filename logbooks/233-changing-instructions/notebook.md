@@ -6025,3 +6025,31 @@ for strategy in direct guide review think; do
     uv run --no-sync python -m "$mod.service_desk" "$model" "$endpoint" "$PRIVATE/$model" "$strategy" --run
 done
 ```
+
+### 2027-01-01 13:53 UTC — Separate record access errors from editing errors
+
+The first three release strategies failed every set of four.
+Direct opened 103 of 192 records, sending a patch immediately
+on all 64 booking requests and 25 support requests. On 82 of
+103 revision calls it tried to open the record again. Guide
+opened 144 records and correctly completed 25 individual
+episodes. All 25 were parcel requests. With review it completed
+three booking requests. The thinking comparison is still running.
+
+Test three additional strategies alongside these original four.
+Keep Direct, Guide and Guide with review identical except for a
+decoding constraint on the available action. Before receiving tool
+data, allow OPEN with an arbitrary identifier. After the first
+tool response, allow PATCH followed by a single brace-delimited
+line. The model must choose the ID, field names and values.
+Unknown fields, malformed JSON and type errors remain failures.
+Use the strongest of all seven release conditions by four-way
+success then generated tokens. Preserve separate scores for
+each workflow. This change uses observations on development.
+
+```bash
+for strategy in structured structured_guide structured_review; do
+    uv run --no-sync python -m experiments.post_training.instructions233.service_desk \
+        "$model" "$endpoint" "$PRIVATE/$model" "$strategy" --run
+done
+```

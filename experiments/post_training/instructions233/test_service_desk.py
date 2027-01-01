@@ -1,6 +1,8 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import re
+
 import pytest
 
 from experiments.post_training.instructions233 import service_desk as desk
@@ -51,3 +53,18 @@ def test_repairing_a_bad_first_delivery_cannot_win_the_group():
     assert totals["booking"]["all_four"] == desk.SIZE - 1
     assert totals["booking"]["final"] == desk.SIZE * 4
     assert totals["booking"]["both"] == desk.SIZE * 4 - 1
+
+
+def test_grammar_selects_the_action_without_supplying_the_id_or_authorizing_an_edit():
+    case = desk.example(desk.Service.PARCEL, 0, False, True)
+    history = [dict(role="system", content=case.policy), dict(role="user", content=case.request)]
+    initial = desk.command(case, desk.Strategy.STRUCTURED, history)
+    assert isinstance(initial, desk.client.RegexTask)
+    assert re.fullmatch(initial.regex, "OPEN DECOY")
+    assert not re.fullmatch(initial.regex, 'PATCH {"dock":5}')
+    history.extend([dict(role="assistant", content="OPEN P73101"), dict(role="tool", content="{}")])
+    patch = desk.command(case, desk.Strategy.STRUCTURED, history)
+    assert isinstance(patch, desk.client.RegexTask)
+    assert re.fullmatch(patch.regex, 'PATCH {"carrier":"Falcon"}')
+    assert re.fullmatch(patch.regex, 'PATCH {"unrelated":928}')
+    assert not re.fullmatch(patch.regex, "OPEN P73101")

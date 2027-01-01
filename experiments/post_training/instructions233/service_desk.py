@@ -37,6 +37,14 @@ class Strategy(StrEnum):
     GUIDE = "guide"
     REVIEW = "review"
     THINK = "think"
+    STRUCTURED = "structured"
+    STRUCTURED_GUIDE = "structured_guide"
+    STRUCTURED_REVIEW = "structured_review"
+
+
+STRUCTURED = (Strategy.STRUCTURED, Strategy.STRUCTURED_GUIDE, Strategy.STRUCTURED_REVIEW)
+REVIEWED = (Strategy.REVIEW, Strategy.STRUCTURED_REVIEW)
+GUIDED = (Strategy.GUIDE, Strategy.STRUCTURED_GUIDE, *REVIEWED)
 
 
 class Service(StrEnum):
@@ -165,6 +173,10 @@ def apply_patch(record: dict, action: str) -> dict | None:
 
 
 def command(case: Case, strategy: Strategy, history: list[dict]) -> client.Task:
+    if strategy in STRUCTURED:
+        opened = any(m["role"] == "tool" for m in history)
+        pattern = r"PATCH \{[^{}\r\n]+\}" if opened else r"OPEN [A-Za-z0-9_-]+"
+        return client.RegexTask(case.id, tuple(history), pattern)
     cls = client.Task if strategy == Strategy.THINK else client.DirectTask
     return cls(case.id, tuple(history))
 
@@ -203,7 +215,7 @@ async def evaluate(model: str, endpoint: str, prefix: Path, strategy: Strategy, 
             calls[key] += 1
         return {key: response(row) for key, row in rows.items()}
 
-    guide = GUIDE if strategy in (Strategy.GUIDE, Strategy.REVIEW) else ""
+    guide = GUIDE if strategy in GUIDED else ""
     histories = {
         c.id: [dict(role="system", content=f"{PROTOCOL} {c.policy}{guide}"), dict(role="user", content=c.request)]
         for c in cases
@@ -225,7 +237,7 @@ async def evaluate(model: str, endpoint: str, prefix: Path, strategy: Strategy, 
                 dict(role="user", content=c.update),
             ]
         )
-    if strategy == Strategy.REVIEW:
+    if strategy in REVIEWED:
         decisions = await generate("review", [review(c, histories[c.id]) for c in active])
         active = [c for c in active if decisions[c.id]]
         for c in active:
