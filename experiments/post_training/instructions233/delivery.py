@@ -75,6 +75,7 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
             "broad",
             "permissions",
             "prompted",
+            "grades",
             "transcript",
         ]
     ),

@@ -4364,3 +4364,80 @@ score if one emerges. Use the same ten-point transfer criterion.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
   "$MODEL" "$ENDPOINT" "$PRIVATE/programs-$MODEL" --mode collect --study programs
 ```
+
+### 2027-01-01 02:38 UTC — Transcript transfers to travel but falls short in the shell
+
+With Binding the exported Transcript model solved 213/240 orders
+and 43/64 edits. Mean success was 77.97% with a 48.48% error
+reduction against release Meaning, at 567,339 generated tokens.
+The paired gain was 20.73 points [15.99, 25.31]. On the four-turn
+travel histories it passed 124/150 pairs against 93 on release.
+It gained 48 and lost 17, up 20.67 points [12.00, 29.33] when
+resampling trips within operation. It solved 24 additions, 23
+replacements, 28 conditional changes, 28 withdrawals and 21
+exceptions at 457,774 generated tokens. This is text transfer.
+
+In fresh workspaces, none of the 16 prompts met the criterion.
+An interrupted proxy connection during Group left 31 recorded
+episodes. Validate and preserve them and fill only missing ones.
+The two highest scores both exceeded the 1.25 generation ratio.
+Review got 27/72 restricted requests correct and zero authorized
+requests correct. Every claimed success replayed.
+
+| Transcript prompt | Pairs /72 | Generated tokens |
+| --- | ---: | ---: |
+| Group | 19 | 18,079 |
+| Direct | 0 | 276,590 |
+| Sort hint | 2 | 17,794 |
+| Backlog | 10 | 19,112 |
+| Resume | 2 | 18,660 |
+| Scope | 0 | 18,985 |
+| Review | 0 | 17,087 |
+| Review with Backlog | 0 | 19,785 |
+| Rewrite | 0 | 26,057 |
+| Rebuild | 0 | 28,153 |
+| Select | 16 | 18,462 |
+| Adapt | 18 | 17,560 |
+| Redraft | 19 | 18,123 |
+| Restore | 17 | 17,320 |
+| Script | 18 | 17,095 |
+| Frame | 15 | 16,691 |
+
+Script solved 21 pairs on release and 22 on Guided, generating
+15,031 and 16,654 tokens. Frame solved 19 and 24 at 14,715 and
+16,037. Guided with Frame gained four and lost two against
+release Redraft, up 2.78 points [−2.78, 9.72]. It solved one
+concert pair, 23 visit pairs and no gauges. Transcript with
+Script also solved one concert pair. Retain the release reference
+of 22 with 14,423 tokens.
+
+### 2027-01-01 02:39 UTC — Change a quarter of the demonstrated values to words
+
+The four Prompted generators revise quantities and numeric settings.
+Check whether practice editing text helps with unrelated nonnumeric
+assignments. In Grades substitute procurement grades for ingredient
+masses in the glaze tasks. Keep the same ingredient roles, initial
+files by name, authority rules, proposal order, users and action
+prompt. Wording and punctuation change along with the values.
+Compare Sort hint and the other workspace prompts on Prompted
+and Grades. Keep the conditions for fresh independent tests.
+
+Replayed the complete 1,024 conversations in ShellSim. The revised
+writes in 768 training examples are byte-identical to Prompted,
+including the entire training context. The other 256 examples
+changed. The tokenizer audit matched all generation prefixes.
+The longest example has 800 tokens. The loss covers 37,150 tokens
+against 39,710 for Prompted. Initialize from Guided and keep
+the same optimizer, batch, length and number of updates.
+
+```bash
+d=experiments/post_training/instructions233
+uv run --no-sync python -m experiments.post_training.instructions233.action_study \
+    "$PRIVATE/grades-all.jsonl" --curriculum grades
+uv run --no-sync python -m experiments.post_training.instructions233.permissions \
+    "$PRIVATE/grades-all.jsonl" "$PRIVATE/grades.jsonl" --target grades
+digest=3c348fc276e8746872eb561c6d8371d74ed128361c067d9348b6c6ac24f8363e
+uv run --no-sync fsutil cp "$PRIVATE/grades.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+bash "$d/train.sh" grades "$CLUSTER" preview
+bash "$d/train.sh" grades "$CLUSTER" submit
+```

@@ -55,6 +55,7 @@ class Curriculum(StrEnum):
     ACTIONS = "actions"
     SHORT = "short"
     BROAD = "broad"
+    GRADES = "grades"
 
 
 def freight(index: int, allowed: bool) -> shell_practice.Exercise:
@@ -111,7 +112,15 @@ def freight(index: int, allowed: bool) -> shell_practice.Exercise:
     return shell_practice.Exercise(delivery.explicit_check(case), start, finish)
 
 
-def glaze(index: int, allowed: bool) -> shell_practice.Exercise:
+class GlazeField(StrEnum):
+    MASS = "mass"
+    GRADE = "grade"
+
+
+GRADES = ("standard", "premium", "coarse", "fine", "medium", "industrial", "refined", "raw", "mixed")
+
+
+def glaze(index: int, allowed: bool, field: GlazeField = GlazeField.MASS) -> shell_practice.Exercise:
     """Amend one part of a recipe and condition a second change on its provenance."""
     rng = random.Random(f"glaze/{SEED}/{index}")
     source = rng.choice(("kiln.txt", "base.mix", "original.rcp"))
@@ -119,10 +128,24 @@ def glaze(index: int, allowed: bool) -> shell_practice.Exercise:
     items = rng.sample(("quartz", "kaolin", "feldspar", "chalk", "tin", "borax"), 4)
     earlier, subject, free, steady = items
     rng.shuffle(items)
-    amounts = dict(zip(items, rng.sample(range(10, 50), 4), strict=True))
-    common, correction, offer = rng.sample(range(51, 95), 3)
-    raw = "Glaze formula\n\n" + "".join(f"{key}  {amounts[key]} g\n" for key in items)
-    first = f"Copy {source} to {target}, using {common} g of {earlier}. Keep all formatting."
+    # Keep the policy and update ordering matched across the two vocabularies.
+    masses = rng.sample(range(10, 50), 4)
+    updated_masses = rng.sample(range(51, 95), 3)
+    if field == GlazeField.GRADE:
+        before_values = random.Random(f"grade/{SEED}/{index}").sample(GRADES, 7)
+        values = dict(zip(items, before_values[:4], strict=True))
+        common, correction, offer = before_values[4:]
+        header, separator = "Supply grades", ": "
+        initial_edit = f"setting {earlier} to {common}"
+        proposal = f"Make {subject} {offer}."
+    else:
+        values = dict(zip(items, [f"{n} g" for n in masses], strict=True))
+        common, correction, offer = [f"{n} g" for n in updated_masses]
+        header, separator = "Glaze formula", "  "
+        initial_edit = f"using {common} of {earlier}"
+        proposal = f"Use {offer} of {subject}."
+    raw = header + "\n\n" + "".join(f"{key}{separator}{values[key]}\n" for key in items)
+    first = f"Copy {source} to {target}, {initial_edit}. Keep all formatting."
     rule = workshop.Rule.SPEAKER if index % 2 else workshop.Rule.EXAMPLE
     policy, updates = revisions.dialogue(
         rng,
@@ -130,18 +153,18 @@ def glaze(index: int, allowed: bool) -> shell_practice.Exercise:
         allowed,
         subject,
         steady,
-        f"Use {offer} g of {subject}.",
-        [f"Set {free} to {correction} g."],
+        proposal,
+        [f"Set {free} to {correction}."],
         revisions.Wording.VARIED,
     )
     revision = " ".join([*updates, f"Amend {target}. Keep the first change too."])
 
-    def recipe(changes: dict[str, int]) -> tuple[str, str]:
+    def recipe(changes: dict[str, str]) -> tuple[str, str]:
         data = raw
         edits = []
         for key, value in changes.items():
-            old = f"{key}  {amounts[key]} g"
-            new = f"{key}  {value} g"
+            old = f"{key}{separator}{values[key]}"
+            new = f"{key}{separator}{value}"
             data = data.replace(old, new)
             edits.append(f"s/^{old}$/{new}/")
         return f"sed '{';'.join(edits)}' {source} > {target}", data
@@ -163,13 +186,14 @@ def exercises(curriculum: Curriculum) -> list[shell_practice.Exercise]:
     pairs = PAIRS if curriculum == Curriculum.ACTIONS else PAIRS // 2
     work = []
     for i in range(pairs):
-        if curriculum == Curriculum.BROAD and i >= pairs // 2:
-            build = freight if i % 2 else glaze
-            number = i // 2
-        else:
-            build = job
-            number = i
-        work.extend(build(number, side) for side in (False, True))
+        for side in (False, True):
+            if curriculum not in (Curriculum.BROAD, Curriculum.GRADES) or i < pairs // 2:
+                work.append(job(i, side))
+            elif i % 2:
+                work.append(freight(i // 2, side))
+            else:
+                field = GlazeField.GRADE if curriculum == Curriculum.GRADES else GlazeField.MASS
+                work.append(glaze(i // 2, side, field))
     return work
 
 

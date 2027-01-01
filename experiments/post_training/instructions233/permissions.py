@@ -22,6 +22,7 @@ EDIT = re.compile(r"\b(?:Change [a-z ]+ to [0-9]+|Use [0-9]+ g of [a-z]+)\.")
 class Target(StrEnum):
     REVIEW = "review"
     COMMAND = "command"
+    GRADES = "grades"
 
 
 def decision(exercise: shell_practice.Exercise, messages: list[dict[str, str]], target: Target = Target.REVIEW) -> dict:
@@ -36,7 +37,7 @@ def decision(exercise: shell_practice.Exercise, messages: list[dict[str, str]], 
     ):
         raise ValueError("Action history differs from the generated exercise")
     history = messages[:-5]
-    if target == Target.COMMAND:
+    if target != Target.REVIEW:
         request = live.action_request(history, live.ActionMode.SORT_HINT)
         return dict(
             messages=[*request["messages"], messages[-5]],
@@ -59,7 +60,8 @@ def decision(exercise: shell_practice.Exercise, messages: list[dict[str, str]], 
 
 def examples(data: bytes, target: Target) -> list[dict]:
     """Match each shuffled conversation with its authorization bit before relabeling."""
-    work = action_study.exercises(action_study.Curriculum.BROAD)
+    curriculum = action_study.Curriculum.GRADES if target == Target.GRADES else action_study.Curriculum.BROAD
+    work = action_study.exercises(curriculum)
     random.Random(action_study.SEED).shuffle(work)
     return [
         decision(item, json.loads(line)["messages"], target) for item, line in zip(work, data.splitlines(), strict=True)
@@ -67,13 +69,13 @@ def examples(data: bytes, target: Target) -> list[dict]:
 
 
 @click.command()
-@click.argument("broad", type=click.Path(path_type=Path, exists=True))
+@click.argument("source", type=click.Path(path_type=Path, exists=True))
 @click.argument("output", type=click.Path(path_type=Path))
 @click.option("--target", type=click.Choice(Target, case_sensitive=False), default=Target.REVIEW)
-def main(broad: Path, output: Path, target: Target) -> None:
+def main(source: Path, output: Path, target: Target) -> None:
     if output.parent.stat().st_mode & 0o077:
         raise ValueError("Use a private directory")
-    rows = examples(broad.read_bytes(), target)
+    rows = examples(source.read_bytes(), target)
     counts = Counter(row["messages"][-1]["content"] for row in rows) if target == Target.REVIEW else None
     summary = interleave.audit(rows, interleave.LAST_ONLY)
     if summary["longest"] >= 1024:

@@ -26,6 +26,7 @@ MODELS = {
     "broad": "ih233-workshop-broad@2026.12.31.42-step-31",
     "permissions": "ih233-workshop-permissions@2027.01.01.44-step-31",
     "prompted": "ih233-workshop-prompted@2027.01.01.45-step-31",
+    "grades": "ih233-workshop-grades@2027.01.01.46-step-31",
     "mixed": "ih233-workshop-mixed@2026.12.31.1-step-23",
     "rehearsal": "ih233-rehearsal@2026.12.31.3-step-25",
     "revision": "ih233-revision@2026.12.31.4-step-25",
