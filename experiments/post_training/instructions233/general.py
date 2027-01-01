@@ -37,6 +37,14 @@ class Case:
     suite: str
     expected: InstructionSpec | str
 
+    def correct(self, row: dict) -> bool:
+        return (
+            row["finish_reason"] == "stop"
+            and not row["flags"]["unclosed_think"]
+            and bool(row["answer"].strip())
+            and self.passed(row["answer"])
+        )
+
     def passed(self, answer: str) -> bool:
         if isinstance(self.expected, str):
             outcome = grade_harness_generation_candidate(
@@ -45,6 +53,16 @@ class Case:
         else:
             outcome = grade_source_instructions(self.expected, answer)
         return outcome.reward == 1
+
+
+def instruction_spec(row: dict, question: str, profile: InstructionProfile) -> InstructionSpec:
+    constraints = tuple(
+        Constraint(key, {k: v for k, v in params.items() if v is not None})
+        for key, params in zip(row["instruction_id_list"], row["kwargs"], strict=True)
+    )
+    expected = InstructionSpec(constraints, profile, question)
+    validate_source_instructions(expected)
+    return expected
 
 
 def panel(directory: Path) -> list[Case]:
@@ -69,13 +87,8 @@ def panel(directory: Path) -> list[Case]:
                 expected = value.strip()
             else:
                 question = row["prompt"]
-                constraints = tuple(
-                    Constraint(key, {k: v for k, v in params.items() if v is not None})
-                    for key, params in zip(row["instruction_id_list"], row["kwargs"], strict=True)
-                )
                 profile = InstructionProfile.HARNESS if suite == "ifeval" else InstructionProfile.IFBENCH
-                expected = InstructionSpec(constraints, profile, question)
-                validate_source_instructions(expected)
+                expected = instruction_spec(row, question, profile)
             task = client.Task(f"{suite}/{i}", ({"role": "user", "content": question},))
             cases.append(Case(task, suite, expected))
     return cases
@@ -97,7 +110,7 @@ def summarize(cases: list[Case], rows: dict) -> dict:
             tokens.append(row["usage"]["completion_tokens"])
             if row["finish_reason"] != "stop" or row["flags"]["unclosed_think"]:
                 unfinished += 1
-            elif row["answer"].strip() and case.passed(row["answer"]):
+            elif case.correct(row):
                 passed += 1
         results[suite] = dict(
             count=len(tokens),

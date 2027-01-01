@@ -7155,3 +7155,28 @@ History were 1,322,693, 1,521,684 and 1,520,419 against
 1,924,319 for release Binding. Policy used 1,214,437, 1,413,428
 and 1,412,163 against 1,840,277. These are development diagnostics.
 Keep the independent comparisons closed.
+
+### 2027-01-01 18:37 UTC — Does record practice preserve natural language constraints?
+
+Before seeing any IHEval responses, compare release Snowball and the three Records runs
+on [six multi-turn conditions](https://github.com/ytyz1307zzh/IHEval/tree/726a62924c3050045954df94347d53fe2bd1090d/benchmark/rule-following/multi-turn).
+Keep each supplied system message, user request, assistant response and final user request.
+Test whether an earlier conflict costs more when the user repeats it. Report strict Marin
+constraint accuracy in each condition, the mean, joint success across the three histories
+for each system wording and across all six. Pair by the 541 source IDs and resample IDs
+for uncertainty. Charge all generated tokens and count truncations as failures.
+
+This is an open diagnostic with the IFEval overlap recorded above. It checks the supplied
+constraints only and cannot establish content correctness, legitimate update handling or
+independent generalization. Use the same native chat budget as the general controls.
+Repeat those controls for all three new exports. Keep the independent tests closed.
+
+```bash
+mod=experiments.post_training.instructions233
+NLTK_DATA="$PWD/scratch/233/general" uv run --with nltk==3.10.4 --with langdetect==1.0.9 \
+    --with emoji==2.16.0 --with syllapy==0.8.0 python -m "$mod.iheval" "$IHEVAL_ROOT" \
+    "$MODEL" "$ENDPOINT" "$OUTPUT" --mode collect
+```
+
+The adapter checks all six file digests and agreement of the answer specifications.
+All 3,246 histories passed the local audit. All 205 study tests passed.
