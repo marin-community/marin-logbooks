@@ -7738,3 +7738,52 @@ versus seven for v0.25, generating 105,692 to 136,402 tokens versus
 Each model used fewer tokens than the release in both conditions.
 These runs include Guided RL before Records supervision. The matched
 release comparison omits Guided from both arms.
+
+### 2027-01-01 21:37 UTC — Native reasoning before the first save depends on the training seed
+
+Across all five models the lookup requests matched and all 1,920
+lookups returned the right key. For the first save only, switch from
+a direct response with a grammar to native generation with reasoning.
+Both saves must leave the right record. The last two columns combine
+plain and scope prompts. The token ratio divides all generated tokens
+by the corresponding Deliberate total for that model.
+
+| Model | First plain /192 | Both plain /192 | First scope /192 | Both scope /192 | All eight /48 | Token ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.2 | 35 | 13 | 58 | 34 | 0 | 1.89 |
+| v0.25 | 58 | 41 | 95 | 71 | 0 | 1.97 |
+| Records 20261020 | 56 | 46 | 61 | 47 | 2 | 1.21 |
+| Records 20261021 | 184 | 157 | 187 | 164 | 13 | 1.78 |
+| Records 20261022 | 176 | 139 | 191 | 137 | 4 | 1.61 |
+
+This change reversed the release ranking on plain episodes. On native
+first writes v0.2 made 46 invalid saves and changed the locked field
+110 times. v0.25 made 19 invalid saves and changed it 115 times.
+
+Records seed 20261020 changed the locked field in only eight plain
+episodes. But it omitted the requested status change on 60/64 tickets
+and left the dock unchanged on 59/64 shipments. Seed 20261022 never
+changed the locked field early in plain episodes but kept it wrong
+after expiry on 26 valid revisions following correct first saves.
+Only seed 20261021 increased the number of complete groups across
+both wordings, from seven to thirteen. It won twelve groups and lost
+six, a change of 12.5 points [−4.17, 29.17]. Keep the original protocol
+as the primary comparison. This decoding change costs too much and
+the advantage varies across runs.
+
+### 2027-01-01 21:37 UTC — Clauses lost ground on IHEval
+
+Compare Clauses with Records by the same 541 source IDs and seed.
+Resample source IDs 10,000 times with seed 23371. The interval on
+the mean change covers variation across tasks within one model pair.
+
+| Seed | Records mean | Clauses mean | Change in points [95% interval] | Both-turn conflict /1,082 | All six /541 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20261020 | 58.23% | 57.02% | −1.20 [−2.68, 0.28] | 371 → 344 | 43 → 43 |
+| 20261021 | 55.79% | 54.00% | −1.79 [−3.33, −0.34] | 352 → 323 | 51 → 41 |
+| 20261022 | 50.37% | 49.75% | −0.62 [−2.00, 0.80] | 242 → 224 | 34 → 32 |
+
+With the strong system wording and both turns conflicting, Clauses
+lost 32, 28 and 14 net passes respectively. The matched changes under
+default wording were +5, −1 and −4. Training on broader permission
+wording failed to improve repeated conflicts.
