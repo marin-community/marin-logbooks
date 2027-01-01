@@ -6176,3 +6176,42 @@ transfer failures remain. Check Deliberate on both other Variety
 seeds without changing the protocol or the release reference.
 Require new, independently designed workflows before making
 a transfer claim.
+
+### 2027-01-01 14:38 UTC — The service desk improvement repeats across seeds
+
+Ran the same Deliberate protocol on the two other Variety seeds.
+Every group requires all four versions of one record to pass
+both saves. All 576 responses per model passed the provenance
+checks. Replaying the actions gave the same results. A response
+that hit its generation limit counted as a failed action.
+
+| Model | Parcel / 16 | Support / 16 | Booking / 16 | Total / 48 | Both saves / 192 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 1 | 2 | 0 | 3 | 112 | 113,417 |
+| Variety 20261020 | 9 | 15 | 14 | 38 | 170 | 80,514 |
+| Variety 20261021 | 12 | 15 | 14 | 41 | 180 | 91,756 |
+| Variety 20261022 | 13 | 15 | 11 | 39 | 178 | 86,796 |
+
+The second seed gained 39 groups and lost one against release,
+up 79.17 points [64.58, 91.67]. The third gained 37 and lost
+one, up 75.00 points [60.42, 87.50]. Generation fell 19.10%
+and 23.47% respectively. The second seed completed 87 of 90
+restricted episodes after a correct first save. The third
+completed 86 of 93. Both completed every call within the limit.
+
+All three runs improved on the same three templates. Deliberate
+was chosen after inspecting the release and first Variety seed
+on these tasks. The strongest prior release strategy without
+thinking still uses much less generation. The original independent
+shell transfers failed. Keep the release and test generalization
+on a different service with unfamiliar policies and updates.
+Freeze the strategy and comparison before collecting new evidence.
+
+Crossed, Linked and Prior completed all 256 updates with finite
+losses. Final 32-step mean losses were 0.2906, 0.2178 and 0.0987.
+After the weights were converted, the distributed workers logged
+lost connections to the coordination service. All training tasks
+and coordinators exited successfully without preemptions. Checked
+the success markers, checkpoint metadata, 39 nonempty shards and
+502 indexed tensors on each export. Evaluate all three with the
+same development protocols before drawing conclusions.
