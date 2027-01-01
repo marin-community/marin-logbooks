@@ -8141,3 +8141,34 @@ and generation separately. Check the exports on the same IHEval,
 general controls, Binding, service desk and lock duration cases with
 both wordings. Keep new confirmation cases closed until the complete
 behavior improves across seeds. The independent goal remains unchanged.
+
+### 2027-01-01 23:09 UTC — Editions started on both seeds
+
+The trainers from [1a9033ee](https://github.com/marin-community/marin-logbooks/commit/1a9033ee8e3ab5737d453d7996dd4ca550efc153)
+are running on 40 H100s each at interactive priority. The coordinator
+suffixes are `eccd34d2` for .79 and `6fc601d3` for .80. The trainer
+suffixes are `a4b16ca2068f` and `a13701fdcd71`, respectively. Before
+launch I checked the exported weights of completed runs .75 and .76,
+removed their 1,142 restart objects (1,608,011,183,197 bytes), then
+verified that the exports were unchanged. Both sets of 39 shards and
+the run logs remain available. Those two optimizer states are retired.
+
+The serving aliases `editions` and `editions2` select the step 75
+policy from .79 and .80 respectively. Both use the v0.25 tokenizer.
+After checking outputs, use one endpoint per task group per seed.
+
+```bash
+for model in editions editions2; do
+    for group in rep ihe expiry; do
+        bash experiments/post_training/instructions233/serve.sh \
+            "$group-$model-a" "$model" --dry-run
+    done
+done
+```
+
+Remove `--dry-run` to serve. The trained models use east placement
+near the weights. The rep
+client evaluates permissions, Binding and the service desk. The ihe
+client measures IHEval and the general controls. The expiry client
+checks temporary and standing locks with both wordings. These are
+development comparisons. Each endpoint requests four H100s.
