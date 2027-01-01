@@ -63,7 +63,10 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
 
 @click.command()
 @click.argument(
-    "model", type=click.Choice(["snowball", "revision", "guided", "actions", "partial", "short", "broad", "permissions"])
+    "model",
+    type=click.Choice(
+        ["snowball", "revision", "guided", "actions", "partial", "short", "broad", "permissions", "transcript"]
+    ),
 )
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
