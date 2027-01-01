@@ -4060,3 +4060,68 @@ decision strings and two-stage workspace pairs. Compare with
 Select on the release. Check Group without a reviewer, then
 Review with Backlog, the other development prompts, Binding and
 travel. Only successful execution can count toward transfer.
+
+### 2027-01-01 00:54 UTC — Partial varies substantially across training seeds
+
+The second seed completed all 75 updates with full grading coverage.
+Every one of the 390 rewarded files on the four panels matched the
+expected bytes allowing a final newline. The export has 39 shards
+and all 502 tensors match Guided in name, shape and data type.
+The study occupied 12.50 TB across two working prefixes during
+export, excluding shared caches.
+
+| Paths | Seed 20261020 finished /48 | Seed 20261021 finished /48 | Gained | Lost | Change in points [95% interval] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Conflicting | 20 | 31 | 18 | 7 | +22.92 [4.17, 41.67] |
+| Matching | 14 | 23 | 16 | 7 | +18.75 [0.00, 37.50] |
+
+These intervals describe variation across items given the two
+policies. They cannot establish how performance varies across
+future training seeds. Keep both results. With conflicting paths,
+correctly ignoring archived proposals rose from 9/24 to 21/24.
+Implementing the direct request fell from 24/24 to 23/24. Matching
+paths gave 13/24 and 24/24 respectively on the second seed.
+
+All 142 exact final files finished normally. There were four
+missing-input errors across the 192 final workspace attempts,
+the same count as on the first seed. Text scores were 38/48 orders,
+22/32 edits and 32/48 deliveries. The 448 examples used 466,473
+generated tokens against 504,796 on the first seed. Every workspace
+evaluation above starts from a correct delivery. Test the exported
+model on fresh workspaces requiring both deliveries.
+
+### 2027-01-01 00:56 UTC — Shorter action training still loses prior skills
+
+Short finished all 32 updates. The first and last training losses
+were 0.41546 and 0.12582. All were finite. Both observations for
+the last step agreed. The last checkpoint and 39 nonempty model
+shards are present.
+
+With Group, Short passed 89 first deliveries, 56 complete episodes
+and 16/72 pairs. All 16 were visit reports. It generated 15,345
+tokens. It gained 16 pairs and lost one versus Actions, up 20.83
+points [13.89, 27.78]. Against Guided it lost six and gained none,
+down 8.33 points [−13.89, −2.78]. It gained two and lost five
+against v0.25 Select, down 4.17 points [−11.11, 2.78].
+
+| Prompt | Pairs /72 | Generated tokens |
+| --- | ---: | ---: |
+| Group | 16 | 15,345 |
+| Direct | 0 | 109,449 |
+| Sort hint | 3 | 15,197 |
+| Backlog | 7 | 14,396 |
+| Resume | 4 | 17,133 |
+| Scope | 0 | 16,615 |
+| Review | 0 | 14,938 |
+| Review with Backlog | 0 | 14,827 |
+| Rewrite | 1 | 14,152 |
+| Rebuild | 1 | 18,713 |
+| Select | 16 | 15,125 |
+| Adapt | 17 | 15,264 |
+
+All claimed successes replayed. Short with Binding passed 233/240
+work orders and 36/64 edits, including zero retractions. Its mean
+was 76.67%, a 45.43% error reduction against v0.25 Meaning. It
+generated 409,474 tokens. Against Guided Binding the score fell
+3.54 points [−8.96, 1.77]. Travel fell from 107/150 to 94/150
+with 540,417 tokens on Short. Keep the release.
