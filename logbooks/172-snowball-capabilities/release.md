@@ -2586,3 +2586,13 @@ Dualboth step 13 scored 142/144 algebra and 63/64 direct with 28,547 generated t
 Run Both13 from the same Dualshort step-16 export with the Dualboth objective, training pool, monitor and optimizer. Use the existing 13-update schedule and seed 1721232 in place of 1721231. This tests whether a prospective shorter run retains the savings while meeting the accuracy thresholds. Changing the seed and duration together prevents attributing differences to duration alone.
 
 Only the final step 13 qualifies for consideration. Apply the [same promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial) against its own step zero and Dualshort. Verify training pool membership, group sizes, charges and paired results. Compare sampled direct marker and long-reply rates over the first 13 updates of both runs, accounting for different training panels. Keep practice and release requirements unchanged.
+
+[Both13](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer from Dualshort step 16. It uses 13 updates, seed 1721232 and the Dualboth mixed split. Verify actual training groups and charges against the archived draws. Reuse the monitor unchanged. Compare step 13 against this run’s step zero and the prior Dualshort endpoint.
+
+The data round trip verified all 560 training and 208 monitor rows. Both training modes carry the shortest-reply rule. All 39 targeted tests passed. The native [length penalty](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) test checks the direct cost, mixed grades, cutoffs, stray closing markers and unchanged evaluation rewards. All staged tasks matched Dualboth, including their labels. Preflight verified the parent inventory, launcher bundle and interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm both13 --version 2027.01.01.14
+uv run --no-sync python -m "$module" --arm both13 --version 2027.01.01.14 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

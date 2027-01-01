@@ -42,6 +42,7 @@ class Arm(StrEnum):
     DUAL_MEDIAN = "dualmedian"
     DUAL_TAIL = "dualtail"
     DUAL_BOTH = "dualboth"
+    BOTH_13 = "both13"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -73,7 +74,7 @@ def stage_dual_length(*, source: str, output: str, reference: str) -> None:
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH):
+    if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH, Arm.BOTH_13):
         parent, revision, step = Arm.DUAL_SHORT.job_name, DUAL_SHORT_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-dualshort-exports"
     elif arm == Arm.DUAL_SHORT:
@@ -93,20 +94,21 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
         exports, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path=f"global_step_{step}/policy"
     )
     preset = replace(release_rl.stopping_preset(), model=model)
-    if arm in (Arm.EARLY, Arm.MEDIAN):
+    if arm in (Arm.EARLY, Arm.MEDIAN, Arm.BOTH_13):
         preset = replace(preset.with_updates(EARLY_UPDATES), checkpoint_every=EARLY_UPDATES, seed=EARLY_SEED)
     elif arm != Arm.PILOT:
         preset = replace(preset.with_updates(MATCHED_UPDATES), checkpoint_every=MATCHED_UPDATES)
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
-    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH):
+    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH, Arm.BOTH_13):
         reference = {
             Arm.DUAL_SHORT: release_budgets.SOLVED_LABEL,
             Arm.DUAL_MORE: release_budgets.SOLVED_LABEL,
             Arm.DUAL_MEDIAN: release_budgets.MEDIAN_LABEL,
             Arm.DUAL_TAIL: release_budgets.TAIL_LABEL,
             Arm.DUAL_BOTH: BOTH_SHORTEST,
+            Arm.BOTH_13: BOTH_SHORTEST,
         }[arm]
         data = apply(dataset, stage_dual_length, version=version, source=source, output=OUT, reference=reference)
     elif arm == Arm.DUAL:
