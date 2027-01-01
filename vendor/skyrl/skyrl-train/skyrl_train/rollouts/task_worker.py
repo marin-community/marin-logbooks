@@ -74,6 +74,7 @@ from skyrl_train.inference_engines.utils import get_sampling_params_for_backend
 from skyrl_train.rollouts.activity import ResponseActivity
 from skyrl_train.rollouts.archive import CompletedRollout, RolloutArchive
 from skyrl_train.rollouts.buffer import RolloutTask, RolloutWriter, write_trajectory_batch
+from skyrl_train.rollouts.ih172_modes import mode_template
 from skyrl_train.rollouts.group_grading import GROUP_GRADERS, GroupGrader, grade_groups
 from skyrl_train.rollouts.workers import WorkerShard, detached_config
 from skyrl_train.rollouts.loop_judge import LoopJudgeCallback, LoopJudgeConfig
@@ -596,7 +597,7 @@ class TaskRolloutWorker:
                         sampling_params=sampling,
                         max_context_length=max_context_length,
                         max_prompt_length=None if external_agent else max_input_length,
-                        chat_template_kwargs=self.chat_template_kwargs,
+                        chat_template_kwargs=mode_template(task, self.chat_template_kwargs),
                         session_id=attempt_id,
                     )
                 except (GenerationLimitReached, ContextLengthExceededError) as error:

@@ -13,6 +13,7 @@ from skyrl_train.metric_names import (
 from skyrl_train.trajectory_runners.types import TrajectoryBatch, TaskRequestBatch
 from skyrl_train.trajectory_runners.trajectory_reward_shaping import shape_trajectory_rewards
 from skyrl_train.rollouts.ih172_length import apply_length_budget
+from skyrl_train.rollouts.ih172_modes import mark_mode_violations
 from skyrl_train.rollouts.loop_judge import LoopJudgeCallback
 from skyrl_train.rollout_observability import rollout_phase
 
@@ -84,6 +85,7 @@ def finalize_trajectory_batch(
             metrics[key] = metrics.get(key, 0) + 1
     output["rollout_metrics"] = metrics
     with rollout_phase("finalize"):
+        mark_mode_violations(input_batch, output)
         shape_trajectory_rewards(output, config.get("trajectory_reward_shaping"))
         apply_length_budget(input_batch, output)
         add_alignment_metrics(output)

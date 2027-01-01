@@ -2323,3 +2323,19 @@ The interactive coordinator succeeded. Iris reported the inference child killed 
 The algebra-only continuation improved span integrity on the thinking task while the direct task still produced closing markers. Test whether a single policy can learn both boundaries. Start from Boxperiod to avoid inheriting the added length of the algebra-only continuation. Preserve the 368 training and 144 monitor algebra questions. The pinned worked split also has 256 distinct GSM8K questions, all with passing reference grades. None of the 768 training-source questions exactly matches a practice question. Shuffle the GSM8K questions with seed 1721231 and reserve 64 for internal monitoring. Keep the other 192 for training.
 
 First verify the native prompt tokens, grader and penalty on both modes. Algebra needs one nonempty leading span. Direct replies must contain neither reasoning marker, including on otherwise correct answers. Keep the original grader outcomes separate. Use a short on-policy smoke to verify both modes before testing any length preference. Check disjointness, per-mode accuracy, strict marker counts, stops and token costs. This development monitor cannot estimate Figure 2 rank. Preserve the mixed practice and release gates.
+
+### 2027-01-01 Two-mode stopping smoke
+
+[Dualstop](../../experiments/post_training/capabilities172/release_dual.py) starts from the verified Boxperiod step-16 export and matches the first stopping trial’s resolved SkyRL settings. It mixes 368 algebra and 192 direct questions before sampling. Seed 1721231 shuffles the direct split and separately shuffles the mixed training set. The first two blocks of 128 rows contain 40 and 42 direct questions. Verify the actual sample mix from the archive. The greedy monitor holds 144 algebra and 64 direct questions.
+
+The [mode label](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_modes.py) switches the template and adds missing boundary violations before the existing 0.25 per-rollout charge. Both modes use the anchored math verifier for training and monitoring. This differs from flexible numeric extraction on direct practice questions, so keep those scores separate. The practice and release graders are unchanged.
+
+All 768 rows survived serialization, had distinct questions disjoint by exact match from practice, and passed reference grading in the native CPU runtime. With a local tokenizer standing in for the serving engine, the [native client probe](../../vendor/skyrl/cloud/iris/tests/ih172_dual_probe.py) matched every expected practice-style prompt token sequence. Switching modes changed every prompt. The longest prompt used 840 of 1,024 available tokens. All 35 targeted tests passed. The bundle includes the changed runtime and launcher. The coordinator, five training nodes and four separate export nodes request interactive priority in Reno with eight H100s per GPU node and a two-hour training limit.
+
+Run two synchronous RLOO-N updates with four draws per prompt and no length charge. Before considering a longer trial, check that both modes actually occur in both updates, replay the raw grades and marker charges, and compare each monitor against step zero. Two steps can verify the mechanism but cannot establish that the policy learned to stop.
+
+```bash
+module=experiments.post_training.capabilities172.release_dual
+uv run --no-sync python -m "$module" --version 2027.01.01.7
+uv run --no-sync python -m "$module" --version 2027.01.01.7 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```
