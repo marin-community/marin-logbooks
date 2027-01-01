@@ -5577,3 +5577,49 @@ authority correctly.
 Retired temporary restart files from both completed Variety
 replications, Static and the first Negotiated run. Verified the
 exports before and after removal. The repeat remains active.
+
+### 2027-01-01 11:46 UTC — Teach permission decisions and revision commands together
+
+Variety sometimes delivered every first file and then missed
+every paired revision in the same workflow. Test whether training
+on the next command helps a model use a good permission decision.
+Start two runs from the same original Guided export. Keep the
+tokenizer, optimizer, seed, uncapped expert routing, 256 updates
+and batch of 32 from Variety. Use the same shuffled example order,
+answer tokens and context limit in both arms.
+
+Generate 256 new input draws for each of page layout, wood lots,
+freight charges and glaze recipes. Cross each with both permissions.
+Verify both deliveries of every demonstration by running the
+commands and reading the resulting files. From those 2,048
+episodes take the review and the command that writes the revision.
+Add 4,096 reviews of other records. In Intact, train the writer on
+the original user revision. In Retained, remove only the fragments
+excluded by the correct review. The review itself always sees the
+original text. The writer keeps the earlier dialogue, commands,
+observations and workspace instructions. Use the same Reconsider
+guidance as at inference.
+
+At evaluation the models must supply their own decisions. Compare
+both models with and without index review on the 72 open agent
+pairs. Keep release Redraft as the reference. Check both deliveries
+and replay successes. Track changes in acceptance, execution and
+generation cost. Also run Binding on the 304 text pairs and check
+locked types separately. Keep both independent panels closed.
+A gain on these open tasks alone cannot establish transfer.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.paired_writes "$PRIVATE"
+file="$PRIVATE/$model.jsonl"
+digest=$(sha256sum "$file" | cut -d' ' -f1)
+uv run --no-sync fsutil cp -n "$file" "$MARIN_PREFIX/training/$digest.jsonl"
+bash experiments/post_training/instructions233/train.sh "$model" "$cluster" preview
+bash experiments/post_training/instructions233/train.sh "$model" "$cluster" submit
+```
+
+All 2,048 episodes passed both deliveries. Audited the served
+prefix and loss mask of every example. Each arm had 8,192
+distinct inputs, 91,792 supervised tokens and a maximum length
+of 800 tokens within a 1,024-token context. Exactly 1,024 inputs
+differed across arms. Every target matched. Use versions
+`2027.01.01.59` for Intact and `2027.01.01.60` for Retained.

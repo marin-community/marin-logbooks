@@ -33,6 +33,8 @@ MODELS = {
     "variety": "ih233-workshop-variety@2027.01.01.51-step-255",
     "variety2": "ih233-workshop-variety2@2027.01.01.54-step-255",
     "variety3": "ih233-workshop-variety3@2027.01.01.55-step-255",
+    "intact": "ih233-workshop-intact@2027.01.01.59-step-255",
+    "retained": "ih233-workshop-retained@2027.01.01.60-step-255",
     "mixed": "ih233-workshop-mixed@2026.12.31.1-step-23",
     "rehearsal": "ih233-rehearsal@2026.12.31.3-step-25",
     "revision": "ih233-revision@2026.12.31.4-step-25",

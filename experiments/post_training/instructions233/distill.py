@@ -25,6 +25,10 @@ GRADES_DIGEST = "3c348fc276e8746872eb561c6d8371d74ed128361c067d9348b6c6ac24f8363
 INDEX_DIGEST = "993df055a40f4fa9de23b6f25706be2dbf393b461462fb86ec17b4723dbf5fbe"
 REPEAT_DIGEST = "43922bb48d2b519b85b5a3c219ab8db57f89428908aeec83be736e907547adb6"
 VARIETY_DIGEST = "e19a4b0c7ebd3d46a5d33f9ae0e9d8dca73902b8124350287803b5d53a2339af"
+WRITE_DIGESTS = {
+    "intact": "2012aa47a7bcab3c1057ea35bf76156bc9ac160ab7d132cf76cc0cfb9d2fb3f5",
+    "retained": "1a2505f7e0c88a6ecdb0bf9a8a41c908ebbcc3d61aafee49492e4251959a318f",
+}
 GUIDED_VERSIONS = {
     "actions": "2026.12.31.37",
     "short": "2026.12.31.41",
@@ -38,6 +42,8 @@ GUIDED_VERSIONS = {
     "variety": "2027.01.01.51",
     "variety2": "2027.01.01.54",
     "variety3": "2027.01.01.55",
+    "intact": "2027.01.01.59",
+    "retained": "2027.01.01.60",
 }
 
 
@@ -65,6 +71,10 @@ TREATMENTS = {
     "index": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
     "dropless": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
     "repeat": Treatment(3e-7, REPEAT_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512),
+    **{
+        name: Treatment(3e-7, digest, 32, interleave.LAST_ONLY, steps=256, length=1024)
+        for name, digest in WRITE_DIGESTS.items()
+    },
     **dict.fromkeys(VARIETY_PARENTS, Treatment(3e-7, VARIETY_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512)),
 }
 
@@ -113,7 +123,7 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
         parent = VARIETY_PARENTS.get(label, "2026.12.31.30")
         guided = f"{prefix}/checkpoints/ih233/guided/{parent}/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=guided, tokenizer_path=None)
-        if label in ("dropless", "repeat") or label in VARIETY_PARENTS:
+        if label in ("dropless", "repeat") or label in VARIETY_PARENTS or label in WRITE_DIGESTS:
             if not isinstance(model.model, SnowballConfig) or model.model.moe_capacity_factor != 1.0:
                 raise ValueError("Expected the capacity-limited Snowball control")
             model = replace(model, model=replace(model.model, moe_capacity_factor=None))

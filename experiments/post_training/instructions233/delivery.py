@@ -92,6 +92,8 @@ async def attempts(
             "variety",
             "variety2",
             "variety3",
+            "intact",
+            "retained",
             "index",
             "transcript",
             "recorded",
