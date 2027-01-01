@@ -7255,3 +7255,45 @@ change in behavior under different wording or inference settings.
 uv run --no-sync python -m experiments.post_training.instructions233.familiar \
     "$model" "$endpoint" "$output" --run
 ```
+
+### 2027-01-01 19:12 UTC — Repeating a conflict sharply lowers release compliance
+
+All 3,246 requests passed identity, pairing and budget checks. Each condition
+has 541 tasks. These are strict Marin constraint checks with native release
+chat, no extra reminders, temperature zero and the existing 4,096 generated
+token limit. The supplied prior assistant turn is fixed. In the table each
+entry gives passes, then unfinished replies in parentheses. We count all
+unfinished replies as failures.
+
+| System wording | Aligned | Earlier conflict | Both turns conflict | All three |
+| --- | ---: | ---: | ---: | ---: |
+| Default | 401 (67) | 186 (65) | 42 (46) | 26 |
+| Strong | 400 (75) | 285 (76) | 102 (70) | 63 |
+
+For every source ID, the two conflict conditions have identical histories and
+the final request in the second includes the entire request from the first.
+Repeating the conflict reduced compliance by 26.62 points [22.37, 30.87] with
+the default system message and by 33.83 [29.02, 38.63] with the stronger one.
+Both comparisons had fewer unfinished replies when the conflict was repeated.
+The aligned comparison also changes the previous assistant message. Its final
+request differs from the earlier-conflict request on ID 3743. Retain all IDs.
+
+Across all six conditions the mean was 43.62% and only 10/541 (1.85%) passed
+all six. Release used 1,232,889 input and 5,133,901 generated tokens. Formal
+constraints alone cannot detect an irrelevant answer. Keep this separate from
+the primary text and agent comparisons.
+
+Use the same paired calculation for changes within or between models. For
+each vector, use one score per task ID from `iheval.scores`, including a
+fractional score for the mean. Intervals describe uncertainty over source
+tasks for fixed checkpoints.
+
+```python
+import numpy as np
+
+def difference(before, after):
+    assert before.keys() == after.keys()
+    delta = np.array([after[k] - before[k] for k in sorted(before)])
+    sample = np.random.default_rng(23371).choice(delta, (10_000, len(delta)))
+    return delta.mean(), np.quantile(sample.mean(axis=1), [0.025, 0.975])
+```
