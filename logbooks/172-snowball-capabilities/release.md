@@ -2160,3 +2160,45 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm retain16 --version 2027.01.01.4
 uv run --no-sync python -m "$module" --arm retain16 --version 2027.01.01.4 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Retain16 keeps three of five recoveries
+
+The [16-update continuation](https://github.com/marin-community/marin-logbooks/blob/089257d9af2c05cd625b172c01ab271efa144113/experiments/post_training/capabilities172/release_length.py) saved 11.30% of generated tokens and 11.78% of reasoning tokens against Stop16. It lost three correct answers and gained none. Two losses hit the limit and one finished with an incorrect answer. Keep this export out of mixed practice and the release suite.
+
+| Greedy algebra monitor | Correct out of 144 | Generated | Reasoning | Cutoffs | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stop16 endpoint | 141 | 29,936 | 28,611 | 3 | 0 |
+| Solved16 endpoint | 136 | 25,480 | 24,163 | 4 | 0 |
+| Retain16 start | 141 | 31,214 | 29,880 | 3 | 0 |
+| Retain16 endpoint | 138 | 26,554 | 25,241 | 5 | 0 |
+
+Retain16 loaded the Stop16 export. Repeating the starting measurement changed which answers were correct, with one gain and one loss, and added 1,278 generated tokens. From that actual start, Retain16 gained one answer, lost four and saved 4,660 generated tokens (14.93%) and 4,639 reasoning tokens (15.53%). All five final cutoffs left open reasoning spans and count toward both totals.
+
+Of the five Stop16 recoveries that Solved16 missed, Retain16 answered four correctly at initialization. Two were correct at both measurements, one became correct, one hit the limit and one finished incorrectly. Relative to Solved16, Retain16 gained those three answers and lost one other to a cutoff at a cost of 1,074 additional generated tokens. The extra updates and variation on reload limit conclusions about training order.
+
+The 138 questions both Stop16 and Retain16 answered correctly used 25,470 versus 21,334 generated tokens and 24,175 versus 20,037 reasoning tokens. Retain16 was shorter on 102, tied on 15 and longer on 21, with a median saving of 12 generated tokens. The three lost answers cost 754 additional generated tokens, offsetting some of the savings.
+
+The 16 training panels matched both earlier runs. Replay covered all 368 training questions, 8,192 training responses and 2,448 monitor responses. Of 2,048 four-draw groups, 1,877 qualified for length pressure. Replay reproduced all 5,570 charges and each update's mean cost. Training had 7,897 verifier successes, 93 length stops, 16 reasoning marker penalties and 18 loop penalties. The receipt, step, tokenizer bytes and 39 shard headers checked out, including 476 BF16 tensors and 26 FP32 router biases.
+
+| Update | Retain16 correct | Generated | Reasoning | Cutoffs | Training responses charged |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 141 | 29,442 | 28,124 | 3 | 355 |
+| 2 | 140 | 30,182 | 28,867 | 4 | 360 |
+| 3 | 141 | 30,398 | 29,077 | 3 | 348 |
+| 4 | 141 | 30,431 | 29,106 | 3 | 332 |
+| 5 | 141 | 30,394 | 29,075 | 3 | 358 |
+| 6 | 138 | 31,604 | 30,296 | 5 | 346 |
+| 7 | 139 | 30,462 | 29,147 | 4 | 349 |
+| 8 | 138 | 30,101 | 28,779 | 4 | 353 |
+| 9 | 141 | 30,270 | 28,936 | 2 | 353 |
+| 10 | 139 | 28,484 | 27,154 | 3 | 345 |
+| 11 | 139 | 27,651 | 26,327 | 3 | 350 |
+| 12 | 139 | 27,542 | 26,205 | 2 | 354 |
+| 13 | 141 | 26,480 | 25,134 | 1 | 342 |
+| 14 | 140 | 25,413 | 24,076 | 2 | 357 |
+| 15 | 139 | 26,144 | 24,820 | 3 | 334 |
+| 16 | 138 | 26,554 | 25,241 | 5 | 334 |
+
+Step 13 matched Stop16's 141 correct with two gains and two losses. It kept three of the five recoveries and saved 3,456 generated and 3,477 reasoning tokens. Only one response hit the limit. This observation comes from inspecting the trajectory after training. The run exported step 16 only.
+
+Next, test 13 updates prospectively from the same Stop16 export with a fresh training seed (1721232). Keep the data split, reward, constant learning rate, optimizer settings and greedy monitor fixed. Report its terminal comparison with its own step 0 and Stop16, including the five recoveries. A promising result would match or beat 141 correct, use fewer tokens on both measures than both baselines and avoid increasing cutoffs or marker errors. This remains a screen on the same algebra questions. The [practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades) and the Figure 2 comparison remain unchanged.
