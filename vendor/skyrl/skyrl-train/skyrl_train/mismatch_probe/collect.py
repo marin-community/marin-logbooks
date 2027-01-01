@@ -127,6 +127,29 @@ def _prompt_group_contract(trainer, samples_per_prompt: int) -> GroupAdvantageIn
     return replace(current, physical_group_size=samples_per_prompt, minimum_group_size=minimum)
 
 
+def _token_score_batch(batch: dict) -> dict:
+    """Mark densely logged, single-turn sampled tokens for scoring."""
+    responses = batch["response_ids"]
+    scores = batch.get("rollout_logprobs")
+    if scores is None:
+        raise ValueError("Generation-only parity requires logged vLLM scores")
+    for response, logprobs, spans in zip(responses, scores, batch["response_turn_spans"], strict=True):
+        if (
+            not response
+            or spans != [(0, len(response))]
+            or logprobs is None
+            or len(logprobs) != len(response)
+            or not np.isfinite(logprobs).all()
+            or not np.any(np.asarray(logprobs) < 0)
+        ):
+            raise ValueError("Generation-only parity requires one fully logged model response per sample")
+    return {
+        **batch,
+        "loss_masks": [[1] * len(response) for response in responses],
+        "rewards": [[0.0] * len(response) for response in responses],
+    }
+
+
 class ProbeCollector:
     """Frozen probe data and engine collection independent of callback scheduling."""
 
@@ -213,6 +236,8 @@ class ProbeCollector:
                 batches = [task.result() for task in tasks]
         finally:
             await trainer.trajectory_runner.stop_eval_session()
+        if not self.spec.prompts.get("grade_responses", True):
+            batches = [_token_score_batch(batch) for batch in batches]
         trajectory = concatenate_trajectory_batches(
             batches,
             require_rollout_logprobs=True,
@@ -275,16 +300,20 @@ class ProbeCollector:
             raise ValueError("mismatch probe requires exact vLLM response IDs from the trajectory runner")
         raw_rewards = trajectory["rewards"]
         rewards = [float(sum(value)) if isinstance(value, list) else float(value) for value in raw_rewards]
+        score_only = not self.spec.prompts.get("grade_responses", True)
         original_contract = trainer.group_advantage_invariant
         original_metrics = dict(trainer.all_metrics)
         try:
-            trainer.group_advantage_invariant = _prompt_group_contract(
-                trainer, int(self.spec.prompts.samples_per_prompt)
+            samples = int(self.spec.prompts.samples_per_prompt)
+            trainer.group_advantage_invariant = (
+                GroupAdvantageInvariant.no_group_advantage(physical_group_size=samples)
+                if score_only
+                else _prompt_group_contract(trainer, samples)
             )
-            if self.source_manifest is None:
+            if self.source_manifest is None and not score_only:
                 trajectory = trainer.postprocess_trajectory_batch(trajectory, uids)
             training_input = trainer.convert_to_training_input(trajectory, uids)
-            if self.source_manifest is None:
+            if self.source_manifest is None and not score_only:
                 training_input = trainer.compute_advantages(training_input)
         finally:
             trainer.group_advantage_invariant = original_contract
@@ -316,12 +345,12 @@ class ProbeCollector:
                 if self.source_manifest is not None:
                     route_valid_mask = self.probes[position].route_valid_mask
             advantage = None
-            if self.source_manifest is None:
+            if self.source_manifest is not None:
+                advantage = self.probes[position].advantage
+            elif not score_only:
                 valid = training_input["loss_mask"][position, :response_length].bool()
                 values = training_input["advantages"][position, :response_length][valid]
                 advantage = float(values.mean().item()) if values.numel() else 0.0
-            else:
-                advantage = self.probes[position].advantage
             rows.append(
                 schema.ProbeRow(
                     probe_hash="pending",
@@ -333,7 +362,7 @@ class ProbeCollector:
                     trainer_input_ids=trainer_response,
                     response_mask=training_input["response_mask"][position, :response_length].bool().tolist(),
                     loss_mask=training_input["loss_mask"][position, :response_length].bool().tolist(),
-                    reward=rewards[position],
+                    reward=None if score_only else rewards[position],
                     advantage=advantage,
                     request_seed=seeds[position],
                     batch_position=position,
