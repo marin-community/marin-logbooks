@@ -48,6 +48,8 @@ MODELS = {
     "recorded": "ih233-recorded@2027.01.01.47-step-75",
     "static": "ih233-static@2027.01.01.56-step-75",
     "negotiated": "ih233-negotiated@2027.01.01.58-step-75",
+    "together": "ih233-together@2027.01.01.64-step-75",
+    "spaced": "ih233-spaced@2027.01.01.65-step-75",
     "qwen": "Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0",
 }
 CHECKPOINTS = [model for model in MODELS if model not in {"snowball", "qwen"}]
