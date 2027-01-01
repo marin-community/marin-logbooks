@@ -123,8 +123,10 @@ def candidates(row: dict) -> list[Field]:
     return selected if len(selected) < BUDGET.max_completion_tokens else []
 
 
-async def drafts(model: str, source: str, path: Path, collect_writer: bool) -> tuple[list[contracts.Order], dict]:
-    cases = scope_review.panel(model)
+async def drafts(
+    model: str, source: str, path: Path, collect_writer: bool, cue: contracts.Cue
+) -> tuple[list[contracts.Order], dict]:
+    cases = scope_review.panel(model, cue)
     tasks = [followups.request(c.task, {}, {}, followups.Strategy.BINDING) for c in cases]
     name = collect.MODELS[model]
     binding = client.Binding(name, name.split("@")[1])
@@ -136,11 +138,17 @@ async def drafts(model: str, source: str, path: Path, collect_writer: bool) -> t
 
 
 async def evaluate(
-    model: str, endpoint: str, source: str, path: Path, output: Path, run: bool
+    model: str,
+    endpoint: str,
+    source: str,
+    path: Path,
+    output: Path,
+    run: bool,
+    cue: contracts.Cue = contracts.Cue.BINDING,
 ) -> dict[str, reminder.Panel]:
     """Reuse the exact Binding responses and charge each review arm for all its calls."""
-    cases, original = await drafts(model, source, path, collect_writer=run and endpoint == source)
-    before, counts = type_permissions.outcomes(cases, original, contracts.Cue.BINDING)
+    cases, original = await drafts(model, source, path, collect_writer=run and endpoint == source, cue=cue)
+    before, counts = type_permissions.outcomes(cases, original, cue)
     click.echo(json.dumps(dict(writer=counts, generated=before.generated, context=before.context)))
     eligible = {key: selected for key, row in original.items() if (selected := candidates(row))}
     queries = {
@@ -167,7 +175,7 @@ async def evaluate(
             unfinished += choice["finish_reason"] != "stop" or choice["flags"]["unclosed_think"]
             context += choice["usage"]["prompt_tokens"]
             generated += choice["usage"]["completion_tokens"]
-        scores, after = type_permissions.outcomes(cases, rows, contracts.Cue.BINDING)
+        scores, after = type_permissions.outcomes(cases, rows, cue)
         if after["values"] != counts["values"]:
             raise ValueError("A type edit changed the content score")
         charged = reminder.Panel(scores.joint, scores.context + context, scores.generated + generated)
@@ -196,6 +204,7 @@ async def evaluate(
 @click.argument("path", type=click.Path(path_type=Path))
 @click.argument("output", type=click.Path(path_type=Path))
 @click.option("--run", is_flag=True)
+@click.option("--cue", type=click.Choice(["binding", "split"]), default="binding")
 @click.option(
     "--baseline",
     type=(click.Choice(list(collect.MODELS)), str, str, Path, Path),
@@ -208,13 +217,14 @@ def main(
     path: Path,
     output: Path,
     run: bool,
+    cue: str,
     baseline: tuple[str, str, str, Path, Path] | None,
 ) -> None:
-    if baseline is None:
-        asyncio.run(evaluate(model, endpoint, source, path, output, run))
+    condition = contracts.Cue(cue)
+    previous = asyncio.run(evaluate(*baseline, run=False, cue=condition)) if baseline else None
+    current = asyncio.run(evaluate(model, endpoint, source, path, output, run, condition))
+    if previous is None or baseline is None:
         return
-    previous = asyncio.run(evaluate(*baseline, run=False))
-    current = asyncio.run(evaluate(model, endpoint, source, path, output, run))
     comparisons = {key: paired.comparison(previous[key], panel) for key, panel in current.items()}
     click.echo(json.dumps(dict(baseline=baseline[0], model=model, paired=comparisons)))
 

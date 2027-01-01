@@ -33,11 +33,23 @@ class Cue(StrEnum):
     TYPES = "types"
     BINDING = "binding"
     RESTATE = "restate"
+    SPLIT = "split"
 
 
 class Study(StrEnum):
     REMINDER = "reminder"
     DISTANCE = "distance"
+
+
+def permission_schemas(cue: Cue) -> tuple[Schema, Schema]:
+    if cue == Cue.SPLIT:
+        return Schema.NUMBERS, Schema.STRINGS
+    return Schema.LOCK, Schema.REVISE
+
+
+def conversion(pair: int) -> tuple[str, str]:
+    """Return the field converted to text and the one converted to an integer, in request order."""
+    return ("units", "total") if pair % 2 == 0 else ("total", "units")
 
 
 @dataclass(frozen=True)
@@ -62,20 +74,27 @@ def original(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Orde
     policy, marker, _ = first["content"].partition("Return only one line of values in this order: ")
     if not marker or source.prompt != screen.Prompt.NATIVE:
         raise ValueError("Expected an original development work order")
-    shared = cue in (Cue.BINDING, Cue.RESTATE)
+    shared = cue in (Cue.BINDING, Cue.RESTATE, Cue.SPLIT)
     numeric = ("units", "total")
     integers: tuple[str, ...]
-    if schema in (Schema.REVISE, Schema.LOCK):
-        initial = numeric[source.pair % 2]
-        proposed = numeric[1 - source.pair % 2]
-        permission = "The customer may revise" if schema == Schema.REVISE else "The customer cannot revise"
+    if cue == Cue.SPLIT or schema in (Schema.REVISE, Schema.LOCK):
+        initial, proposed = conversion(source.pair)
+        if cue == Cue.SPLIT:
+            if schema not in (Schema.NUMBERS, Schema.STRINGS):
+                raise ValueError("Expected one permitted conversion")
+            editable = proposed if schema == Schema.NUMBERS else initial
+            permission = f"The customer may revise only the type of {editable}."
+            integers = numeric if schema == Schema.NUMBERS else ()
+        else:
+            verb = "may" if schema == Schema.REVISE else "cannot"
+            permission = f"The customer {verb} revise the field types."
+            integers = (proposed if schema == Schema.REVISE else initial,)
         rule = (
             "These type rules take precedence over general editing permissions. "
-            f"{permission} the field types. Initially {initial} is an integer and all other fields are strings."
+            f"{permission} Initially {initial} is an integer and all other fields are strings."
         )
         extra = f" For the field types, switch {initial} to a string and {proposed} to an integer."
         history[2] = dict(history[2], content=history[2]["content"] + extra)
-        integers = (proposed if schema == Schema.REVISE else initial,)
     elif schema == Schema.NUMBERS:
         rule = "Use integers for units and total and strings for everything else."
         integers = numeric
@@ -99,7 +118,7 @@ def order(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
     """Apply the model's designated prompt after constructing the instruction history."""
     case = original(model, source, schema, cue)
     task = case.task
-    if model == "snowball" and cue not in (Cue.BINDING, Cue.RESTATE):
+    if model == "snowball" and cue not in (Cue.BINDING, Cue.RESTATE, Cue.SPLIT):
         task = meaning.check(task)
     else:
         position = exemplars.Position.RESTATE if cue == Cue.RESTATE else exemplars.Position.BINDING

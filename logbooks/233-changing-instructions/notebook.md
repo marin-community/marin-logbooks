@@ -6953,3 +6953,37 @@ Started the three planned Fields runs at interactive priority.
 The third started after the first timing server shut down.
 The timing comparisons used the existing grading code
 with [separate permission counts](https://github.com/marin-community/marin-logbooks/blob/83dac241361bb2900d38374c86cff1246e32cd81/experiments/post_training/instructions233/type_permissions.py).
+
+### 2027-01-01 17:31 UTC — Require independent permissions for two simultaneous edits
+
+In the existing 96-order test the user may change both types or
+neither. The answer always needs one integer and one digit string.
+A model can exploit this relationship between the fields. Add
+a second open test in which exactly one of the two conversions is
+permitted. Use both possible permissions for each quantity decision.
+Hold every user and assistant turn fixed between tests.
+
+Verified that all 384 new histories are distinct and match the
+previous user and assistant turns. Independently read the initial
+integer field and editable field from each policy to check target
+types. Exactly 192 histories require two integers and 192 require
+two strings. Replaying the five previous writer and reviewer
+comparisons and four timing controls reproduced the old scores.
+
+Keep the original four-response comparison as the primary Fields
+test. Also report how many orders pass all eight responses across
+both tests. An always-accept or always-reject strategy cannot pass
+a group. Count the cases with correct types, both conversions,
+neither or only the forbidden conversion. Malformed replies can
+miss all four categories. Compare the release with the same Binding
+prompt as a diagnostic and compare Fields against the corresponding
+Variety run under each protocol. All use the same budgets.
+Charge the writer and review together.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.representation \
+    "$model" "$endpoint" "$endpoint" "$writer" "$reviews" --cue split --run
+uv run --no-sync python -m experiments.post_training.instructions233.representation \
+    "$model" "$endpoint" "$endpoint" "$writer" "$reviews" --cue split \
+    --baseline "$control" "$prior" "$prior" "$control_writer" "$control_reviews"
+```

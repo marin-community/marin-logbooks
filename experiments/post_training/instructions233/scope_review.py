@@ -47,14 +47,15 @@ def review(task: client.Task, unit: Unit) -> client.RegexTask:
     return client.RegexTask(f"{unit}/{task.id}", tuple(payload["messages"]), payload["structured_outputs"]["regex"])
 
 
-def panel(model: str) -> list[contracts.Order]:
+def panel(model: str, cue: contracts.Cue = contracts.Cue.BINDING) -> list[contracts.Order]:
     """Use the two existing open sets of eight orders per skill, without model-specific cues."""
+    schemas = contracts.permission_schemas(cue)
     return [
-        contracts.original(model, screen.trial(skill, pair, side, screen.Prompt.NATIVE), schema, contracts.Cue.BINDING)
+        contracts.original(model, screen.trial(skill, pair, side, screen.Prompt.NATIVE), schema, cue)
         for skill in screen.Skill
         for pair in range(16)
         for side in (False, True)
-        for schema in (contracts.Schema.LOCK, contracts.Schema.REVISE)
+        for schema in schemas
     ]
 
 

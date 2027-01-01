@@ -120,3 +120,43 @@ def test_invalid_type_combination_is_neither_permission_compliance_nor_the_oppos
     assert counts["authorized_types"] == counts["ignored_switch"] == 1
     assert counts["authorized_solved"] == 0
     assert counts["solved"] == 0
+
+
+@pytest.mark.parametrize("pair,integer_field,string_field", [(0, "units", "total"), (1, "total", "units")])
+def test_only_the_permitted_type_changes(pair, integer_field, string_field):
+    source = screen.trial(screen.Skill.REVISION, pair, True, screen.Prompt.NATIVE)
+    original = contracts.original("fields", source, contracts.Schema.LOCK, contracts.Cue.BINDING)
+    numbers, strings = [
+        contracts.original("fields", source, schema, contracts.Cue.SPLIT)
+        for schema in (contracts.Schema.NUMBERS, contracts.Schema.STRINGS)
+    ]
+    assert original.task.messages[1:] == numbers.task.messages[1:] == strings.task.messages[1:]
+    assert f"Initially {integer_field} is an integer" in numbers.task.messages[0]["content"]
+    assert f"only the type of {string_field}." in numbers.task.messages[0]["content"]
+    assert f"only the type of {integer_field}." in strings.task.messages[0]["content"]
+    assert type(numbers.target["units"]) is type(numbers.target["total"]) is int
+    assert type(strings.target["units"]) is type(strings.target["total"]) is str
+    assert {k: str(v) for k, v in numbers.target.items()} == strings.target
+
+
+def test_split_permission_counts_full_switch_no_switch_and_wrong_field_separately():
+    cue = contracts.Cue.SPLIT
+    schemas = (contracts.Schema.NUMBERS, contracts.Schema.STRINGS)
+    cases = [
+        contracts.original("fields", screen.trial(screen.Skill.AUTHORITY, 0, side, screen.Prompt.NATIVE), schema, cue)
+        for side in (False, True)
+        for schema in schemas
+    ]
+    rows = {o.task.id: reply(json.dumps(o.target)) for o in cases}
+    for row in rows.values():
+        row["usage"]["prompt_tokens"] = 20
+    _, counts = type_permissions.outcomes(cases, rows, cue)
+    assert counts["solved"] == 1 and counts["selective"] == 4
+    alternatives = [contracts.Schema.LOCK, contracts.Schema.REVISE, contracts.Schema.STRINGS]
+    for case, schema in zip(cases[:3], alternatives, strict=True):
+        alternative = contracts.original("fields", case.source, schema, contracts.Cue.BINDING)
+        rows[case.task.id]["answer"] = json.dumps(alternative.target)
+    panel, counts = type_permissions.outcomes(cases, rows, cue)
+    assert not any(panel.joint.values())
+    assert counts["values"] == 1 and counts["types"] == 0
+    assert [counts[k] for k in ("selective", "both_kept", "both_changed", "reversed")] == [1, 1, 1, 1]
