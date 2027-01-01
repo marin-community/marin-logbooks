@@ -2214,3 +2214,38 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm retain13 --version 2027.01.01.5
 uv run --no-sync python -m "$module" --arm retain13 --version 2027.01.01.5 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Retain13 loses two completed answers
+
+The [fresh-seed test](https://github.com/marin-community/marin-logbooks/blob/a7664b8063045c151308567aed5f5581c65749a9/experiments/post_training/capabilities172/release_length.py) fell two correct answers short of the [prospective threshold](#2027-01-01-retain16-keeps-three-of-five-recoveries). Relative to Stop16, it saved 4.66% of generated tokens and 4.87% of reasoning tokens. Both policies hit the limit on the same three questions. Retain13 lost two completed answers and gained none. Keep the checkpoint out of mixed practice and the release suite.
+
+| Greedy algebra monitor | Correct out of 144 | Generated | Reasoning | Cutoffs | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stop16 endpoint | 141 | 29,936 | 28,611 | 3 | 0 |
+| Retain16 exploratory step 13 | 141 | 26,480 | 25,134 | 1 | 0 |
+| Retain13 start | 140 | 31,055 | 29,734 | 4 | 0 |
+| Retain13 endpoint | 139 | 28,542 | 27,219 | 3 | 0 |
+
+Of the five answers that Stop16 recovered and Solved16 missed, Retain13 got four right on reload and three at the endpoint. One hit the limit at initialization and finished incorrectly at step 13. The other changed from correct to incorrect. Relative to its own start, Retain13 lost one answer and saved 2,513 generated and 2,515 reasoning tokens. The 139 answers correct for both Stop16 and Retain13 account for 1,115 of the 1,394 generated tokens saved versus Stop16. Retain13 was shorter on 84, tied on 29 and longer on 26, with a median saving of four tokens.
+
+The seed change preserved all 368 training and 144 monitor questions. None of the 13 sets of 128 training questions exactly matched Stop16 at the same update. Replay verified 6,656 training responses and 2,016 monitor responses. There were 6,400 training successes, 85 training length stops and 1,516 eligible groups out of 1,664. Replay reproduced all 4,502 length charges and the mean cost at each update. The step-13 receipt, tokenizer bytes and 39 shard headers matched expectations for 476 BF16 tensors and 26 FP32 router biases.
+
+| Update | Correct | Generated | Reasoning | Cutoffs | Training responses charged |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 142 | 28,697 | 27,362 | 2 | 353 |
+| 2 | 142 | 30,437 | 29,096 | 2 | 346 |
+| 3 | 142 | 30,330 | 28,992 | 2 | 351 |
+| 4 | 141 | 29,926 | 28,604 | 3 | 356 |
+| 5 | 140 | 30,234 | 28,913 | 4 | 340 |
+| 6 | 141 | 30,750 | 29,416 | 3 | 336 |
+| 7 | 140 | 30,785 | 29,463 | 4 | 345 |
+| 8 | 142 | 30,052 | 28,710 | 2 | 363 |
+| 9 | 142 | 28,966 | 27,633 | 2 | 335 |
+| 10 | 141 | 29,080 | 27,758 | 3 | 341 |
+| 11 | 141 | 28,948 | 27,626 | 3 | 355 |
+| 12 | 141 | 27,688 | 26,356 | 3 | 344 |
+| 13 | 139 | 28,542 | 27,219 | 3 | 337 |
+
+The shortest correct draw may be unusually brief. Next, leave both shorter draws unpenalized. For a group of four clean successes use their current median generated length m and subtract `0.25 × max(0, 1 − m/n)` for a reply of length n. Replaying this rule on the same training draws would charge 2,986 responses and lower the mean cost across all draws from 0.04388 to 0.01600. This estimates exposure only. The rule changes both the reference length and effective strength.
+
+Use the same Stop16 initialization, seed 1721232, 13 updates and split as Retain13. Check the training panels against Retain13 and compare the terminal policy to its own start, Retain13 and Stop16 on all 144 monitor questions. Require at least 141 correct, fewer tokens on both measures than Stop16 and its own start, and no increase in cutoffs or marker errors against either. Keep the [mixed practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades) unchanged.
