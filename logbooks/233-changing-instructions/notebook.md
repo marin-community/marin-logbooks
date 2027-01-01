@@ -5086,3 +5086,43 @@ uv run --no-sync python -m "$mod" "$KEY" --commitment "$digest" \
     --baseline "$RELEASE_ENDPOINT" "$PRIVATE/snowball.jsonl" \
     --candidate "$MODEL" "$ENDPOINT" "$PRIVATE/$MODEL.jsonl"
 ```
+
+### 2027-01-01 07:57 UTC — Freeze independent text and plain controls for Variety
+
+Use a fresh seed and new domains. In each of orchard planning,
+stencil production, ballot counting and pagination, draw 50 jobs
+for each of the original six skills. Match two histories with one
+direct execution control. Every problem requires a derived result
+and four other fields. Score 1,200 pairs plus 1,200 plain controls.
+Half use a specified column order and half use JSON. The original
+scorer, paired bootstrap and decision thresholds apply. Enumerate
+these four new domains explicitly for stratification.
+
+The histories test bundle selection, delegated sign-off, undoing
+a reversal, keeping an update across temporary changes, choosing
+between quoted sources and reevaluating a condition after a fact
+changes. These are generated tasks. The intervals quantify uncertainty
+over base problems within these templates.
+
+Keep the development choices fixed. Use Decide with Meaning on
+v0.25 and Native with Binding on Variety and its two replications.
+The direct controls receive the same system treatment as their
+matched histories. Keep all records out of training and selection.
+Commit before collecting responses or scoring Fieldwork.
+
+| Ordered records | SHA-256 |
+| --- | --- |
+| Original | `4b0a1b5a73d0095f71d3ea083f9bcc7ff2ab84f280680d0f40cb332d5762d454` |
+| Release | `946b8c810e2328c6b0ab3929a2daac07f4a202f300b4902391976010c7727cbd` |
+| Variety | `47aa0b392288609538e966edaa99d4b5dd117b4bc55c5cc4980c6b8bd95b1f21` |
+
+```bash
+mod=experiments.post_training.instructions233.amendments
+digest=4b0a1b5a73d0095f71d3ea083f9bcc7ff2ab84f280680d0f40cb332d5762d454
+uv run --no-sync python -m "$mod" "$TEXT_KEY"
+uv run --no-sync python -m "$mod" "$TEXT_KEY" --commitment "$digest" \
+    --run "$MODEL" "$ENDPOINT" "$PRIVATE/amendments-$MODEL.jsonl"
+uv run --no-sync python -m "$mod" "$TEXT_KEY" --commitment "$digest" \
+    --baseline "$RELEASE_ENDPOINT" "$PRIVATE/amendments-snowball.jsonl" \
+    --candidate "$MODEL" "$ENDPOINT" "$PRIVATE/amendments-$MODEL.jsonl"
+```

@@ -34,7 +34,7 @@ class Job:
 @dataclass(frozen=True)
 class Case:
     task: client.Task
-    domain: Domain
+    domain: str
     skill: screen.Skill
     index: int
     selected: bool

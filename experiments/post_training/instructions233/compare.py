@@ -57,7 +57,7 @@ def problems(cases: list[confirmation.Case], rows: dict) -> dict[tuple, Problem]
     return {key: Problem(**cell) for key, cell in cells.items()}
 
 
-def summary(panel: dict[tuple, Problem]) -> dict:
+def summary(panel: dict[tuple, Problem], domains: tuple[str, ...] = tuple(confirmation.Domain)) -> dict:
     records = list(panel.values())
     attempts = [attempt for p in records for attempt in (p.accept, p.keep)]
     return {
@@ -69,21 +69,26 @@ def summary(panel: dict[tuple, Problem]) -> dict:
         "unfinished": sum(a.stopped for a in attempts),
         "mean_tokens": mean(a.tokens for a in attempts),
         "by_skill": {s: mean(int(p.joint) for (_, skill, _), p in panel.items() if s == skill) for s in screen.Skill},
-        "by_domain": {
-            d: mean(int(p.joint) for (domain, _, _), p in panel.items() if d == domain) for d in confirmation.Domain
-        },
+        "by_domain": {d: mean(int(p.joint) for (domain, _, _), p in panel.items() if d == domain) for d in domains},
     }
 
 
-def comparison(baseline: dict[tuple, Problem], candidate: dict[tuple, Problem]) -> dict:
+def comparison(
+    baseline: dict[tuple, Problem],
+    candidate: dict[tuple, Problem],
+    *,
+    domains: tuple[str, ...] = tuple(confirmation.Domain),
+) -> dict:
     """Resample entire problems within each domain and skill, maintaining model pairing."""
     if baseline.keys() != candidate.keys():
         raise ValueError("Panel identities differ")
-    before, after = summary(baseline), summary(candidate)
+    if {k[0] for k in baseline} != set(domains) or len(domains) != len(set(domains)):
+        raise ValueError("Unexpected or duplicate domain")
+    before, after = summary(baseline, domains), summary(candidate, domains)
     rng = np.random.default_rng(23331)
     estimates = np.zeros((10000, 2))
     wins = losses = 0
-    for domain in confirmation.Domain:
+    for domain in domains:
         for skill in screen.Skill:
             keys = [key for key in sorted(baseline) if key[:2] == (domain, skill)]
             diffs = np.array(
