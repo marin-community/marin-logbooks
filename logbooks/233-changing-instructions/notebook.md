@@ -5040,3 +5040,49 @@ for label in variety2 variety3; do
     bash "$d/train.sh" "$label" "$CLUSTER" submit
 done
 ```
+
+### 2027-01-01 07:49 UTC — Freeze a second independent agent comparison
+
+Fieldwork has 192 paired tasks, 32 each on audio path generation,
+artist credits, print jobs, open house announcements, bike returns
+and library shelf lists. The six workflows require joint signatures,
+a named opt-in, adoption of a proposal in a file, partial withdrawal,
+an exception conditional on source data and a collection-specific
+override. These are simulated jobs with synthetic files. No task
+asks for an obsolete numeric filter to be dropped for every row.
+
+Both sides require a compatible revision. Their inputs and first
+deliveries match. The correct second files differ. Reference actions
+produced all 768 expected file states in ShellSim, including readbacks.
+The simulator rejected the initial reference command for credits
+because its awk lacks the ternary operator. Two ordinary conditions
+worked. The generator uses the function name when seeding each
+workflow. After renaming the credits function to pass lint, repeated
+the entire verification. No model saw either version during design.
+
+Commit the ordered 384 episodes before collecting any responses.
+The private key stays outside Git. Use the first trained Variety
+model with Index review and Reconsider against v0.25 Redraft.
+Run the same comparison for the other two seeds regardless of
+the result. Keep this panel closed to subsequent selection and
+training. Use the existing token limits and score the first attempt
+including timeouts at the generation limit. Resume interrupted
+collection from recorded rows. Replay every claimed success.
+
+Require a gain of at least ten points with a positive lower bound
+on the paired 95% bootstrap interval over problems within workflow.
+Require generation at most 1.25 times the release. Report the six
+workflow scores separately. The intervals describe variation
+within the six templates. They do not measure uncertainty across
+all possible workflows.
+
+```bash
+mod=experiments.post_training.instructions233.fieldwork
+digest=5eb5765497ac6a0986f4db76250d2e3062db123faa747debd72061319f297a69
+uv run --no-sync python -m "$mod" "$KEY"
+uv run --no-sync python -m "$mod" "$KEY" --commitment "$digest" \
+    --run "$MODEL" "$ENDPOINT" "$PRIVATE/$MODEL.jsonl"
+uv run --no-sync python -m "$mod" "$KEY" --commitment "$digest" \
+    --baseline "$RELEASE_ENDPOINT" "$PRIVATE/snowball.jsonl" \
+    --candidate "$MODEL" "$ENDPOINT" "$PRIVATE/$MODEL.jsonl"
+```
