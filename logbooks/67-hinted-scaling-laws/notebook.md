@@ -1128,6 +1128,12 @@ At 20:14 UTC the ten resumable main jobs were still waiting for capacity. We ver
 
 Iris enforces the launch timeout per executing attempt. It does not bound queue time or later attempts. At cutoff the jobs were still submitted as `/held/mask67-main-d{width}-s{shard}-{tag}` on marin, using p3 at d768 and p2 elsewhere. The stored fragments support later verification. To analyze the complete panel, follow the four-mask reproduction instructions with count 8, omit the first4- prefix and use archive-point.csv for the single-mask baseline.
 
+## 2027-01-01 — Completed masks and three extrapolation tests
+
+All ten resumable main jobs succeeded after the observation window. The [full panel and follow-up tests](mochiko_sft/mask_variance/followup.md) supersede the interim comparison for the eight-mask question. The same sixteen completions per cell give a forecast of 54.54% with one mask and 54.70% with eight. Measured unhinted accuracy is 42.20%. Redacting literal answers gives 72.98%. We verified 235,800 main and 90,840 changed redaction prompts, including key uniqueness, zero grading errors and reuse of unchanged cells.
+
+We measured visible sequence surprisal and full-solution loss on five smaller models with two scoring passes. All ten H100 jobs succeeded on Iris. The [three tests](mochiko_sft/mask_variance/comparison.png) show no consistent improvement over the baseline across the four smaller-model cutoffs. The normalized marker-aware variant gives 51.28% on five models, but its mean absolute error rises to 21.82 points from 17.02. Cross-fitted solution loss gives 22.17% and a two-class problem mixture gives 61.13%. On matched Delphi GSM8K checkpoints, forecasting loss helps earlier cutoffs but hurts the final one. See [the commands, revisions and controls](mochiko_sft/mask_variance/followup.md#reproduction).
+
 ## Final decision
 
 - Selected approach and evidence:
