@@ -230,6 +230,18 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "Run the canonical solution on each sample to generate its output and include the identical pair in "
             "the verifier cases. Keep the canonical solution and derivation in the private oracle resources."
         )
+    if family == "mrcr":
+        instructions += (
+            " Copy the screened transcript from /seed/evidence.json into task.json context.events, "
+            " preserving every role, reply and final user request verbatim. Use PlainText. "
+            " The earlier user turns start with Write a, Write an, or Write one, followed by the format, "
+            " about, the topic and a period. Keep at least two distinct replies to the same format and "
+            " topic, and another request that shares only one of those two attributes. The last user "
+            " request selects a valid ordinal among matching requests. Set grader.parameters.expected to "
+            " a one-element list containing the recorded answer and grader.parameters.required_prefix to "
+            " the recorded nonce. The nonce goes directly before the selected reply without a separator. "
+            " Use the other matching reply and the selected reply without the nonce as zero-credit controls."
+        )
     if "ifeval" in allowed:
         instructions += (
             " Give constraints as an array of objects. Each object has a registered constraint name in the name "

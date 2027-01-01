@@ -87,6 +87,14 @@ def test_research_author_brief_renders_the_required_private_control_path():
     assert RESEARCH_PROMPT_ONLY_FILE in rendered
 
 
+def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():
+    rendered = Prompt(verifier_prompt_template("mrcr", ("exact",))).render()
+
+    assert "context.events" in rendered
+    assert "preserving every role, reply and final user request verbatim" in rendered
+    assert "grader.parameters.required_prefix" in rendered
+
+
 def test_choice_placement_and_source_copy_check():
     choices, key = balanced_choices(
         "45 meters", ["42 meters", "49 meters", "51 meters"], excerpt="", rng=Random(1), key_index=2

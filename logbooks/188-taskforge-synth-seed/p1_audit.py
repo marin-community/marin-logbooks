@@ -13,6 +13,7 @@ from io import StringIO
 from pathlib import Path
 
 from p1_monitor import snapshot
+from p1_screened_status import screened_slots
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.driver import input_key
 from taskforge.model.workpiece import WORKPIECE, Terminal
@@ -141,6 +142,7 @@ def main():
     original = {}
     terminals = {}
     snapshot(root, args.phase, terminals, runs=runs, target=args.expected)
+    replacements = screened_slots(runs)
     for index in sorted((root / f"p1/driver-inputs/{args.phase}/*/sample.json").glob(), key=str):
         cohort = index.parent.name
         if args.cohort_prefix and not cohort.startswith(args.cohort_prefix + "-"):
@@ -167,12 +169,17 @@ def main():
             if terminal[0] != Terminal.ACCEPTED:
                 continue
             accepted_difficulty[family][terminal[1]] += 1
-            path = folder / "workpiece.json"
+            replacement = replacements.get(str(folder / "status.json"))
+            path = StoragePath(replacement["replacement_workpiece"]) if replacement else folder / "workpiece.json"
             workpiece = WORKPIECE.validate_json(path.read_bytes())
             if workpiece.terminal is not Terminal.ACCEPTED:
                 continue
             if workpiece.submission is None:
                 raise ValueError(f"Accepted task has no final submission: {path}")
+            if replacement:
+                checked = json.loads(StoragePath(replacement["replacement_status"]).read_text())
+                if checked["final_digest"] != workpiece.submission.digest:
+                    raise ValueError(f"Screened acceptance receipt differs from its workpiece: {path}")
             before = workpiece.pre_hardening_difficulty or workpiece.difficulty
             before_hardening[family][before.band.name if before else "UNMEASURED"] += 1
             hardening_rounds[family] += workpiece.hardening_rounds
@@ -184,8 +191,9 @@ def main():
                         "workpiece": str(path),
                         "final_digest": workpiece.submission.digest,
                         "family": family,
-                        "proposal": uri,
+                        "proposal": replacement["replacement_proposal"] if replacement else uri,
                         "author_role": role,
+                        **({"original_proposal": uri} if replacement else {}),
                     },
                 )
             )

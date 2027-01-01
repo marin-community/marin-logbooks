@@ -233,7 +233,7 @@ async def drive(
     selected = [
         (index, key, proposals)
         for index, (key, proposals) in enumerate(groups.items(), 1)
-        if cohort_name is None or cohort_name == f"{key[0]}-{key[1]}-{index:02d}"
+        if proposals and (cohort_name is None or cohort_name == f"{key[0]}-{key[1]}-{index:02d}")
     ]
     if not selected:
         raise ValueError(f"No cohort named {cohort_name!r}")

@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from families import ADVERSARY_BYPASS_FAMILIES, ALL_FAMILIES, CHAT_FAMILIES
 from p0_driver import drive, setup_pi
+from p1_screened_status import screened_slots
 from p1_seeds import family_quality_inputs
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TaskSpec
@@ -158,6 +159,21 @@ def groups(
     return cohorts, tuple(quality_policies)
 
 
+def active_cohorts(output, wave, cohorts):
+    """Keep cohort numbering when a screened replacement owns the original slots."""
+    quarantine = screened_slots(output)
+    if not quarantine:
+        return cohorts
+    active = {}
+    for index, ((family, role, image), proposals) in enumerate(cohorts.items(), 1):
+        base = output / f"{wave}-{family}-{role}-{index:02d}"
+        replaced = [str(base / str(input_key(uri)) / "status.json") in quarantine for uri in proposals]
+        if any(replaced) and not all(replaced):
+            raise ValueError("Screened replacement must cover the complete original cohort")
+        active[family, role, image] = [] if all(replaced) else proposals
+    return active
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", required=True)
@@ -221,6 +237,8 @@ def main():
         print("P1_REPAIR_ALREADY_ACCEPTED", ",".join(families), flush=True)
         return
     output = StoragePath(args.output)
+    if args.resume_held:
+        cohorts = active_cohorts(output, args.wave, cohorts)
     manifest = output / f"quality/{args.wave}/seed-manifest.json" if policies else None
     if manifest is not None:
         manifest.write_bytes(FAMILY_POLICIES.dump_json(policies, indent=2))

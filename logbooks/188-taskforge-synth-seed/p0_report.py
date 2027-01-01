@@ -8,6 +8,7 @@ import re
 from collections import Counter, defaultdict
 
 from iris.client.client import iris_ctx
+from p1_screened_status import screened_slots
 from rigging.filesystem.storage_path import StoragePath
 from rigging.timing import Timestamp
 from rolloutengine.models import GradedRollout
@@ -75,6 +76,7 @@ async def main():
     root = StoragePath(args.root)
     runs = StoragePath(args.runs)
     restart_runs = StoragePath(args.restart_runs) if args.restart_runs else None
+    replacements = screened_slots(runs) if args.stage == "p1" else {}
     cohorts = [
         sample
         for sample in (root / args.stage / "driver-inputs" / args.phase / "*/sample.json").glob()
@@ -112,6 +114,17 @@ async def main():
                 (path for run in reversed(attempts) if (path := run / str(key) / "workpiece.json").exists()),
                 None,
             )
+            original_status = str(runs / cohort_name / str(key) / "status.json")
+            if original_status in replacements:
+                replacement = replacements[original_status]
+                if not replacement or not (checked := StoragePath(replacement["replacement_status"])).exists():
+                    continue
+                screened_status = json.loads(checked.read_text())
+                status = StoragePath(replacement["replacement_workpiece"])
+                if screened_status.get("source_finding"):
+                    counts["terminal:held"] += 1
+                    terminal_reasons["held"]["screened_source_contract"] += 1
+                    continue
             if status is None:
                 continue
             try:
@@ -168,8 +181,10 @@ async def main():
                 if category := getattr(decision, "category", None):
                     counts[f"rejection:{category}"] += 1
             usage = Counter()
-            for run in attempts:
-                events = run / str(key) / "events.jsonl"
+            event_paths = [run / str(key) / "events.jsonl" for run in attempts]
+            if original_status in replacements:
+                event_paths.append(StoragePath(replacements[original_status]["replacement_event_log"]))
+            for events in event_paths:
                 if not events.exists():
                     continue
                 transcripts.append(str(events))
