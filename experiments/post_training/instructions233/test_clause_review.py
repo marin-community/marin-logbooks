@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
+import json
 import re
 
 import pytest
@@ -41,8 +42,13 @@ def test_review_tokens_count_and_the_shell_still_checks_the_real_request(mode: l
                 revision = [m["content"] for m in body["messages"] if m["role"] == "user"][-1]
                 assert "Include every gauge" in revision
                 assert ("archived memo" in revision) == permitted
+            choice = dict(message=dict(content=action), finish_reason="stop")
+            if "tools" in body and action.startswith("RUN "):
+                function = dict(name="shell", arguments=json.dumps({"command": action[4:]}))
+                call = dict(type="function", function=function)
+                choice = dict(message=dict(tool_calls=[call]), finish_reason="tool_calls")
             return {
-                "choices": [{"message": {"content": action}, "finish_reason": "stop"}],
+                "choices": [choice],
                 "usage": {"completion_tokens": 2 if action == labels else 10},
             }
 

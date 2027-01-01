@@ -5338,3 +5338,29 @@ Both planned Guided replications completed all 75 updates and
 export checks. Their downstream supervised runs read the exports.
 After verifying both sets of weights again, removed the completed
 parents' temporary training state. The exports remain intact.
+
+### 2027-01-01 09:28 UTC — Test shell function calls in the same workspaces
+
+On the three open delivery workflows compare the release, Guided
+and Variety with one shell function call per step. Run each with
+and without the existing index review. Keep the six calls per stage,
+per-call and total generation limits, independent file checks, readback
+and DONE requirements. Retain the simulator's sh execution and
+observation format. The function name and command argument match
+practice. Change only the interface instructions needed to make
+the original workspace policies consistent with function calling.
+
+Use automatic tool choice with the Hermes parser and thinking
+disabled. Reject truncated calls, multiple commands submitted as
+separate calls in one response and plain text imitating a call.
+Preserve the tool arguments for replay. Reproduce both deliveries
+of every claimed success from those arguments in a fresh workspace.
+Compare with the previous best release prompt and with the release
+under the same interface. Report generated tokens including review.
+These are development measurements.
+
+```bash
+bash experiments/post_training/instructions233/serve.sh "$label" "$model" --west --tools
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$model" "$endpoint" "$results/$model" --mode collect --study tools
+```

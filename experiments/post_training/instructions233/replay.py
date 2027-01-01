@@ -38,10 +38,14 @@ async def replay(factory: ShellSimMachineFactory, case: live.Assignment, row: di
 
     async def send(route, body):
         action = next(actions)
-        if action["finish"] != "stop" or not 0 < action["tokens"] <= body["max_tokens"]:
+        finish = "tool_calls" if "calls" in action else "stop"
+        if action["finish"] != finish or not 0 < action["tokens"] <= body["max_tokens"]:
             raise ValueError("Invalid successful completion")
+        choice = {"message": {"content": action["action"]}, "finish_reason": action["finish"]}
+        if "calls" in action:
+            choice = {"message": {"tool_calls": action["calls"]}, "finish_reason": "tool_calls"}
         return {
-            "choices": [{"message": {"content": action["action"]}, "finish_reason": action["finish"]}],
+            "choices": [choice],
             "usage": {"completion_tokens": action["tokens"]},
         }
 

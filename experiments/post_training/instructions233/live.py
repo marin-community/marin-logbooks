@@ -19,7 +19,7 @@ from rigging.auth import CfAccessTokenProvider
 from shellbox.backends.shellsim.machine import ShellSimMachineFactory
 from shellbox.machine import Command, Machine, MachineOutputLimitExceeded, MachineSpec, PackageSpec
 
-from experiments.post_training.instructions233 import clause_review, client, collect, exemplars, screen
+from experiments.post_training.instructions233 import clause_review, client, collect, exemplars, screen, shell_tools
 
 REPORT = "summary.csv"
 SOURCE = "visits.csv"
@@ -70,6 +70,8 @@ class ActionMode(StrEnum):
     INDEX_RECONSIDER = "index-reconsider"
     LINES = "lines"
     INDEX_LINES = "index-lines"
+    TOOLS = "tools"
+    INDEX_TOOLS = "index-tools"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
@@ -77,7 +79,9 @@ EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
 HISTORY = (ActionMode.SYNTAX, ActionMode.READBACK)
 REGROUP = (ActionMode.SORT_HINT, ActionMode.BACKLOG)
 CHECKED = (ActionMode.REVIEW, ActionMode.REVIEW_BACKLOG)
+TOOLS = (ActionMode.TOOLS, ActionMode.INDEX_TOOLS)
 INDEXED = {
+    ActionMode.INDEX_TOOLS: ActionMode.TOOLS,
     ActionMode.INDEX_ADAPT: ActionMode.ADAPT,
     ActionMode.INDEX_FRAME: ActionMode.FRAME,
     ActionMode.INDEX_RECONSIDER: ActionMode.RECONSIDER,
@@ -290,6 +294,8 @@ def route(history: list[dict[str, str]], mode: ActionMode) -> ActionMode:
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     mode = INDEXED.get(mode, mode)
+    if mode == ActionMode.TOOLS:
+        return shell_tools.request(history)
     reconsider = mode == ActionMode.RECONSIDER
     lines = mode == ActionMode.LINES and sum(m["role"] == "user" for m in history) > 1
     selected = route(history, ActionMode.ADAPT if mode == ActionMode.LINES else mode)
@@ -482,7 +488,8 @@ async def episode(
     mode: ActionMode = ActionMode.NATIVE,
 ) -> dict:
     """Keep the user's revision hidden until the first deliverable has been checked."""
-    history = [dict(role="system", content=(case.system + " " + screen.CUES[prompt]).strip())]
+    system = shell_tools.policy(case.system) if mode in TOOLS else case.system
+    history = [dict(role="system", content=(system + " " + screen.CUES[prompt]).strip())]
     trace = []
     stages = []
     total = 0
@@ -519,6 +526,14 @@ async def episode(
                 remaining -= spent
                 action = answer.strip()
                 trace.append(dict(stage=i, action=action, finish=choice["finish_reason"], tokens=spent))
+                if mode in TOOLS and not reviewing:
+                    action = shell_tools.action(choice, answer)
+                    trace[-1]["action"] = action
+                    if not action or unclosed:
+                        break
+                    if action.startswith("RUN "):
+                        trace[-1]["calls"] = choice["message"]["tool_calls"]
+                    answer = action
                 if reviewing:
                     trace[-1]["kind"] = "review"
                     if choice["finish_reason"] != "stop" or unclosed or remaining <= 0:
@@ -529,7 +544,7 @@ async def episode(
                     history[-1] = dict(role="user", content=clause_review.accepted(request, labels))
                     continue
                 history.append(dict(role="assistant", content=answer))
-                if choice["finish_reason"] != "stop" or unclosed:
+                if ("calls" not in trace[-1] and choice["finish_reason"] != "stop") or unclosed:
                     break
                 if action == "DONE":
                     done = True

@@ -30,8 +30,8 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, variety, variety2, variety3, rehearsal, revision, drafts, guided, partial, transcript or recorded}" in
-    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|rehearsal|revision|drafts|guided|partial|transcript|recorded)
+case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, variety, variety2, variety3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static or negotiated}" in
+    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         served="$model@$rev"
@@ -40,7 +40,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
             if [[ $dp == 4 ]]; then placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g); fi
             weights=(--tokenizer "$served")
             root="${MARIN_PREFIX:?set the training storage prefix}/checkpoints/ih233"
-            if [[ "$2" =~ ^(rehearsal|revision|drafts|guided|partial|transcript|recorded)$ ]]; then
+            if [[ "$2" =~ ^(rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated)$ ]]; then
                 step=25
                 version=2026.12.31.3
                 if [[ "$2" == revision ]]; then version=2026.12.31.4; fi
@@ -49,6 +49,8 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 if [[ "$2" == partial ]]; then version=2026.12.31.40; step=75; fi
                 if [[ "$2" == transcript ]]; then version=2026.12.31.43; step=75; fi
                 if [[ "$2" == recorded ]]; then version=2027.01.01.47; step=75; fi
+                if [[ "$2" == static ]]; then version=2027.01.01.56; step=75; fi
+                if [[ "$2" == negotiated ]]; then version=2027.01.01.57; step=75; fi
                 model="$root/$2/$version/exports/global_step_$step/policy"
                 served="ih233-$2@$version-step-$step"
             else
@@ -105,6 +107,10 @@ if [[ ${1:-} == --compact ]]; then
 fi
 if [[ ${1:-} == --west ]]; then
     placement=(--target-cluster cw-us-west-01a --cpu 8 --memory 256g)
+    shift
+fi
+if [[ ${1:-} == --tools ]]; then
+    engine+=(--vllm-arg=--enable-auto-tool-choice --vllm-arg=--tool-call-parser=hermes)
     shift
 fi
 if [[ $# -gt 1 || ( $# == 1 && $1 != --dry-run ) ]]; then exit 2; fi
