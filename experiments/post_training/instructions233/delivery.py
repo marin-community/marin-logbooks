@@ -73,35 +73,7 @@ async def attempts(
 
 
 @click.command()
-@click.argument(
-    "model",
-    type=click.Choice(
-        [
-            "snowball",
-            "revision",
-            "guided",
-            "actions",
-            "partial",
-            "short",
-            "broad",
-            "permissions",
-            "prompted",
-            "grades",
-            "dropless",
-            "repeat",
-            "variety",
-            "variety2",
-            "variety3",
-            "intact",
-            "retained",
-            "index",
-            "transcript",
-            "recorded",
-            "static",
-            "negotiated",
-        ]
-    ),
-)
+@click.argument("model", type=click.Choice(["snowball", *collect.CHECKPOINTS]))
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path))
 @click.option("--mode", type=click.Choice(["collect", "report"]), required=True)

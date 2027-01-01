@@ -6246,3 +6246,32 @@ Report total tokens and first-save performance as well. A pass
 would support transfer to new tasks with the same tool interface.
 It would leave cross-tool transfer and the previous failures on
 the independent text tests unresolved.
+
+### 2027-01-01 14:47 UTC — Commit the private Intake panel
+
+[Generator and public calibration tests](https://github.com/marin-community/marin-logbooks/commit/abffcc891080d55ff4dd65e6f8bcd0cac90ca3f0)
+cover museum loans, planting plans, broadcast scheduling, repair
+routing, archive files and market stalls. During calibration the
+loan generator varied the signature list in the user message
+between permission conditions. Moved the variation to the policy
+before generating private data. The four versions now share
+the record and first request, and each permission contrast
+keeps both user messages fixed. The check requires four distinct
+final states and verifies that each is reachable by a legal patch.
+
+The private panel has 768 episodes and 192 groups. Its digest is
+`e0c912736d1de1ab56bb15e78f127de07864a267112b0ede6d09252e7a09a41e`.
+Use the [frozen comparison](https://github.com/marin-community/marin-logbooks/commit/8bdae1134dcbcefb1afb0a45743fc166b3dc3320).
+Do not inspect individual private responses during collection.
+
+```bash
+mod=experiments.post_training.instructions233.intake
+uv run --no-sync python -m "$mod" "$key" --digest "$digest" --run "$model" "$endpoint" "$prefix"
+uv run --no-sync python -m "$mod" "$key" --digest "$digest" \
+    --baseline "$release_endpoint" "$release_prefix" --candidate "$model" "$endpoint" "$prefix"
+```
+
+Separately, the shell delivery command rejected Crossed as an
+unknown model before the first request. Switched its model list
+to the existing checkpoint registry and resumed that panel on
+the original server.
