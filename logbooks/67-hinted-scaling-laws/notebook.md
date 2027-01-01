@@ -1105,6 +1105,23 @@ uv run --frozen python "$BOOK/forecast/plot_forecast.py" out/forecasts_h0_mochik
 
 For three and four rungs use `mochiko_sft.json` instead, deleting d1536 from both labels and FLOPs for the three-rung fit. For the intermediate d2048 prediction, evaluate the four-rung fit with `fit_ladder(ladder).forecasts(np.log10(9.20131e21 * 1.3577))`. [Five-rung estimates](forecast/forecasts_h0_mochiko_sft_five.csv).
 
+## 2027-01-01 — Does resampling solution masks improve unhinted extrapolation?
+
+The [four complete masks](mochiko_sft/mask_variance/results.md) give a five-model forecast of 54.99% on OlympiadBench. Mochi-SFT scored 42.20%. With the same eight decodes, subsets from the archived single mask give 54.55%. Four masks with literal answer redaction give 73.11%. The [endpoint comparison](mochiko_sft/mask_variance/first4-endpoint.png) locates the miss in the conversion from compute to hint. The [measured contours](mochiko_sft/mask_variance/first4-geometry.png) flatten across the 227-fold gap. Two retrospective corrections did not improve largest-target error across the ten benchmark and family pairs.
+
+We froze [the protocol](mochiko_sft/mask_variance/protocol.md) and launched main and redact at a26d6fc11ca917db1e43c8ef8aefce9347cea2be. Each arm used two unpinned batch jobs per model. Run the launch commands in that protocol. The original main workers restarted at the first mask after each preemption. After confirming stalled progress, we stopped those ten jobs, kept the longest verified attempt per mask and resumed with 120,736 of 235,800 prompt pairs. Redaction completed in ten jobs. At the four-mask analysis, 181,449 main pairs were saved. Only complete matched replicates entered the fit.
+
+To reproduce recovery on the original saved snapshots, use 409f54d34e3d69cf360aef072fe121a54a450f5b, run the prepare command again, then run the following in the prepared checkout. For analysis from the stored CSVs skip recovery. The resume driver reads base and prior attempt fragments and gives each attempt a unique name. The two stalled d768 p2 jobs were later replaced with p3 using the same command and no placement restriction.
+
+```bash
+python "$DIR/resume.py" "$SCORES" publish 2048s0 2048s1 1536s0 1536s1 1024s0 1024s1 768s0 768s1 512s0 512s1
+for width in 2048 1536 1024 768 512; do
+  for shard in 0 1; do bash "$DIR/launch.sh" main "$width" "$shard" p2; done
+done
+```
+
+The frozen fitter check at c9dcae80fe54869aaa5723f0415c936781554304 reproduced the original masking forecasts. Interim checks at 14fa3d138, e4008cc12 and a75c6eaaa used replicates 0, 1 and 3, the first three to complete, and gave 54.96% ordinary and 73.23% redacted. The four-mask analysis used b065017032a65e9d15379db0964ecd4b5b0211a4. The additional contour, leverage, endpoint, curvature, interaction and equal-budget checks used a173261c0, 74f6561a1, 1b2b634c1, d6c68d6de, 4a435b0d8 and ddd620418 respectively. See [reproduction instructions and evidence](mochiko_sft/mask_variance/results.md#reproduction).
+
 ## Final decision
 
 - Selected approach and evidence:
