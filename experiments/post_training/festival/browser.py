@@ -41,7 +41,8 @@ DESK_PAIRS = {DESK_DIGEST: GUIDED_DIGEST, REVIEWED_DIGEST: REVIEWED_GUIDED_DIGES
 BRIEF_DIGEST = "7f15533797ca9a4624221dca62c41ec9e6129ed09c91af5ea172dc6f9daf83e9"
 FRESH_DIGEST = "0403a6d21e2377e89d03e594dc7862298ef79db8807326edf0b3fdfa9ed4b31e"
 ATOMIC_DIGEST = "f5633f9ef652fd506ad3050af0584c277908d08edbdaa13ebebdab728ccdbcdc"
-FRESH_RELEASES = {FRESH_DIGEST, ATOMIC_DIGEST}
+SCALE_DIGEST = "7a4c4b3d6458e0e872397c012d862a3104570f25deb0c5f213e64a38d56f33f4"
+FRESH_RELEASES = {FRESH_DIGEST, ATOMIC_DIGEST, SCALE_DIGEST}
 WEB = Path(__file__).with_name("web")
 
 
@@ -373,6 +374,7 @@ def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: di
                 {
                     "name": tool.name,
                     "parameters": tool.parameters,
+                    "description": tool.description,
                     **(
                         {"app": OPERATIONS[tool.name][0]}
                         if tool.name in OPERATIONS and task.source.dataset == "office"

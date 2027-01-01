@@ -48,6 +48,8 @@ async def analyze(root: Path, digest: str) -> None:
             *[(sum(out[k].passes for k in keys), sum(out[k].passes > 0 for k in keys)) for out in outcomes.values()],
         )
     compare(ids, groups, release, step, ("release", "step32"), DRAWS, SIZE)
+    scores = {key: {label: data[key].passes for label, data in outcomes.items()} for key in ids}
+    (root / "verified_scores.json").write_text(json.dumps(dict(archive=digest, scores=scores)))
     print(
         "task gains", Counter((step[k].passes > release[k].passes) - (step[k].passes < release[k].passes) for k in ids)
     )

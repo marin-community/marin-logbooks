@@ -1,0 +1,199 @@
+// Copyright The Marin Authors
+// SPDX-License-Identifier: Apache-2.0
+const $ = (id) => document.getElementById(id);
+const names = {
+  github: "GitHub Issues",
+  woocommerce: "WooCommerce",
+  dropbox: "Dropbox",
+  slack: "Slack",
+  todoist: "Todoist",
+  spotify: "Spotify",
+};
+const { workflows, scores } = await (await fetch("/api/catalog")).json();
+let task,
+  active,
+  actions = [],
+  outputs = [],
+  busy = false;
+function el(tag, text) {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  return n;
+}
+function status(text, passed = null) {
+  $("status").textContent = text;
+  $("status").dataset.pass = String(passed);
+}
+function drawList() {
+  const list = workflows.filter(
+    (w) =>
+      (!$("app").value || w.service === $("app").value) &&
+      w.request.toLowerCase().includes($("query").value.toLowerCase()),
+  );
+  $("count").textContent = list.length;
+  $("list").replaceChildren(
+    ...list.map((w) => {
+      const b = el("button", "");
+      b.append(el("small", names[w.service]), el("span", w.request));
+      b.setAttribute("aria-current", w.id === active);
+      b.onclick = () => openTask(w);
+      return b;
+    }),
+  );
+  if (!list.length) $("list").textContent = "No matching workflows";
+  if (list.length && scores[list[0].id]) {
+    const rate = (arm) =>
+      (
+        (100 * list.reduce((n, w) => n + scores[w.id][arm], 0)) /
+        (4 * list.length)
+      ).toFixed(1) + "%";
+    $("score").textContent =
+      "Release " + rate("release") + "  ·  Step 32 " + rate("step32");
+  } else $("score").textContent = "";
+  return list;
+}
+function operation() {
+  return task.tools[Number($("tool").value)];
+}
+function fields() {
+  const t = operation(),
+    schema = t.parameters;
+  $("doc").textContent = t.description;
+  $("schema").textContent = JSON.stringify(schema, null, 2);
+  $("fields").replaceChildren();
+  for (const [key, definition] of Object.entries(schema.properties)) {
+    const rule = definition.anyOf?.find((x) => x.type !== "null") ?? definition;
+    const opts = rule.enum ?? (rule.type === "boolean" ? [true, false] : null);
+    const node = el(
+      opts ? "select" : rule.type === "array" ? "textarea" : "input",
+      "",
+    );
+    const required = schema.required?.includes(key);
+    if (opts)
+      node.append(
+        new Option("Choose…", ""),
+        ...opts.map((o) => new Option(o, String(o))),
+      );
+    node.name = key;
+    node.id = "param-" + key;
+    node.dataset.type = rule.type;
+    node.required = !!required;
+    node.placeholder = rule.type === "array" ? "JSON array" : rule.type;
+    if (rule.type === "integer") node.type = "number";
+    const label = el("label", key + (required ? " *" : ""));
+    label.htmlFor = node.id;
+    $("fields").append(label, node);
+  }
+}
+function redraw() {
+  $("used").textContent = actions.length + " / " + task.limit;
+  $("undo").disabled = $("reset").disabled = !actions.length;
+  $("run").disabled = actions.length >= task.limit;
+  $("calls").replaceChildren();
+  actions.forEach((call, i) => {
+    const d = el("details", "");
+    d.open = i === actions.length - 1;
+    d.append(
+      el(
+        "summary",
+        i + 1 + "  ·  " + call.name + (outputs[i]?.error ? "  ·  Error" : ""),
+      ),
+      el("pre", JSON.stringify(call.arguments, null, 2)),
+      el("pre", JSON.stringify(outputs[i], null, 2)),
+    );
+    $("calls").prepend(d);
+  });
+  if (!actions.length)
+    $("calls").append(
+      el("p", "Use a list operation to find the records you need."),
+    );
+}
+async function interact(fn) {
+  if (busy) return;
+  busy = true;
+  document.querySelector("main").inert = true;
+  try {
+    await fn();
+  } catch (error) {
+    status(error.message, false);
+  } finally {
+    busy = false;
+    document.querySelector("main").inert = false;
+  }
+}
+function openTask(w) {
+  return interact(async () => {
+    const response = await fetch("/api/tasks/" + w.id);
+    if (!response.ok) throw Error("Could not load workflow");
+    task = await response.json();
+    active = w.id;
+    actions = [];
+    outputs = [];
+    $("request").textContent = task.instruction;
+    $("service").textContent = names[w.service];
+    const pair = scores[w.id];
+    $("pair").textContent = pair
+      ? "Release " + pair.release + "/4  ·  Step 32 " + pair.step32 + "/4"
+      : "";
+    $("tool").replaceChildren(
+      ...task.tools.map((t, i) => new Option(t.name, String(i))),
+    );
+    status("");
+    drawList();
+    redraw();
+    fields();
+    history.replaceState(null, "", "#" + active);
+  });
+}
+async function replay(next, check = false) {
+  const response = await fetch("/api/tasks/" + active, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actions: next, check }),
+  });
+  if (!response.ok) throw Error("Request failed (" + response.status + ")");
+  const result = await response.json();
+  actions = next;
+  outputs = result.results;
+  redraw();
+  status(
+    check ? (result.passed ? "Solved" : "Not solved yet") : "",
+    result.passed,
+  );
+}
+$("app").onchange = () => {
+  const list = drawList();
+  if (list.length) openTask(list[0]);
+};
+$("query").oninput = drawList;
+$("tool").onchange = fields;
+$("undo").onclick = () => interact(() => replay(actions.slice(0, -1)));
+$("reset").onclick = () =>
+  interact(async () => {
+    await replay([]);
+    fields();
+  });
+$("check").onclick = () => interact(() => replay(actions, true));
+$("fields").onsubmit = (e) => {
+  e.preventDefault();
+  $("run").click();
+};
+$("run").onclick = () =>
+  interact(async () => {
+    const args = {};
+    for (const node of $("fields").elements) {
+      if (!node.value && !node.required) continue;
+      if (!node.value && node.name !== "path")
+        throw Error("Enter " + node.name);
+      args[node.name] =
+        node.dataset.type === "string" ? node.value : JSON.parse(node.value);
+    }
+    await replay([...actions, { name: operation().name, arguments: args }]);
+  });
+$("app").append(
+  new Option("All services", ""),
+  ...Object.entries(names).map(([key, title]) => new Option(title, key)),
+);
+await openTask(
+  workflows.find((w) => w.id === location.hash.slice(1)) ?? workflows[0],
+);

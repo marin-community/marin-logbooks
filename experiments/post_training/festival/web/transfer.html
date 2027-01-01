@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>API transfer · Marin</title>
+    <link rel="stylesheet" href="transfer.css" />
+    <script type="module" src="transfer.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>Marin &nbsp; / &nbsp; API transfer</strong
+      ><span id="score"></span>
+    </header>
+    <main>
+      <nav>
+        <h1>Workflows <small id="count"></small></h1>
+        <label for="app">Service</label
+        ><select id="app"></select>
+        <label for="query">Search requests</label
+        ><input
+          id="query"
+          type="search"
+          placeholder="Search names or actions"
+        />
+        <div id="list"></div>
+      </nav>
+      <article>
+        <section class="request">
+          <div class="row">
+            <small id="service"></small><span id="pair"></span>
+          </div>
+          <p id="request"></p>
+        </section>
+        <div class="row">
+          <h2>Activity <small id="used"></small></h2>
+          <div>
+            <button id="undo">Undo</button> <button id="reset">Reset</button>
+            <button class="action" id="check">Check</button>
+          </div>
+        </div>
+        <p id="status" role="status"></p>
+        <div id="calls"></div>
+      </article>
+      <aside>
+        <h2>Try an API call</h2>
+        <label for="tool">Operation</label
+        ><select id="tool"></select>
+        <p class="hint" id="doc"></p>
+        <form id="fields"></form>
+        <button class="action" id="run">Run call</button>
+        <details>
+          <summary>Parameter schema</summary>
+          <pre id="schema"></pre>
+        </details>
+        <p class="hint">
+          Changes stay in this local attempt. Selecting another workflow starts
+          a new session.
+        </p>
+      </aside>
+    </main>
+  </body>
+</html>
