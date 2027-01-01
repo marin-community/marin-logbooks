@@ -9,6 +9,7 @@ import pytest
 from p1_driver import active_cohorts
 from p1_monitor import snapshot
 from p1_screened_source_audit import finding
+from p1_screened_source_recovery import pin_recovery
 from rigging.filesystem.storage_path import StoragePath
 
 
@@ -68,3 +69,19 @@ def test_ifbench_source_names_must_be_registered_in_the_assigned_namespace():
     assert finding("ifbench", evidence, None) == "invalid_assigned_namespace_evidence"
     evidence["registered_constraints"] = ["count:lowercase_counting"]
     assert finding("ifbench", evidence, None) is None
+
+
+def test_runtime_fix_keeps_the_original_slot_binding(tmp_path):
+    output = StoragePath(str(tmp_path))
+    manifest = output / "plan.json"
+    original = {"runtime_in_use": "initial", "slots": [{"key": "ifbench/104"}]}
+    pin_recovery(manifest, output, original, resume=False)
+    patched = {**original, "runtime_in_use": "fixed"}
+    with pytest.raises(ValueError, match="original screened checkpoints"):
+        pin_recovery(manifest, output, patched, resume=False)
+    pin_recovery(manifest, output, patched, resume=True)
+    assert json.loads(manifest.read_text()) == original
+    applied = json.loads((output / "runtime-recovery/fixed.json").read_text())
+    assert applied["runtime_in_use"] == "fixed" and applied["initial_runtime"] == "initial"
+    with pytest.raises(ValueError, match="Cannot change a screened replacement slot"):
+        pin_recovery(manifest, output, {**patched, "slots": []}, resume=True)

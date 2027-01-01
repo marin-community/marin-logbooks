@@ -155,17 +155,36 @@ def publish_checked_outputs(slots: list[dict]) -> Counter[str]:
     return counts
 
 
+def pin_recovery(manifest: StoragePath, output: StoragePath, plan: dict, *, resume: bool) -> None:
+    """Keep the original source-to-slot mapping when applying a runtime fix."""
+    runtime = plan["runtime_in_use"]
+    if manifest.exists():
+        existing = read(manifest)
+        original_runtime = existing.pop("runtime_in_use")
+        if existing != {key: value for key, value in plan.items() if key != "runtime_in_use"}:
+            raise ValueError("Cannot change a screened replacement slot after staging")
+        if runtime != original_runtime:
+            if not resume:
+                raise ValueError("Runtime recovery requires the original screened checkpoints")
+            write(
+                output / "runtime-recovery" / f"{runtime}.json",
+                {
+                    "packet_sha256": FINAL_PACKET_SHA,
+                    "initial_runtime": original_runtime,
+                    "runtime_in_use": runtime,
+                    "slot_plan": str(manifest),
+                },
+            )
+    else:
+        write(manifest, plan)
+
+
 async def run(root: StoragePath, runtime: str, *, prepare: bool, resume: bool):
     cohorts, output, plan = stage(root, runtime, write_inputs=not prepare)
     if prepare:
         print("P1_SCREENED_PLAN", json.dumps(dict(Counter(row["family"] for row in plan["slots"]))), flush=True)
         return
-    manifest = root / FRESH / PROTOCOL
-    if manifest.exists():
-        if read(manifest) != plan:
-            raise ValueError("Cannot change a screened replacement slot after staging")
-    else:
-        write(manifest, plan)
+    pin_recovery(root / FRESH / PROTOCOL, output, plan, resume=resume)
     with TemporaryDirectory(prefix="taskforge-188-screened-") as directory:
         validation = asyncio.create_task(
             drive(

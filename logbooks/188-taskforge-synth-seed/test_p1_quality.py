@@ -95,6 +95,14 @@ def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():
     assert "grader.parameters.required_prefix" in rendered
 
 
+def test_ifbench_brief_uses_reply_only_grading_and_constraint_feedback():
+    rendered = Prompt(verifier_prompt_template("ifbench", ("ifeval",))).render()
+
+    assert "plain_text" in rendered
+    assert "no solver tools" in rendered
+    assert "constraint_verdicts" in rendered
+
+
 def test_choice_placement_and_source_copy_check():
     choices, key = balanced_choices(
         "45 meters", ["42 meters", "49 meters", "51 meters"], excerpt="", rng=Random(1), key_index=2
