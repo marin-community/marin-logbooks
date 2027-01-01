@@ -4149,3 +4149,58 @@ Use the same replay and cost tests.
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
   "$MODEL" "$ENDPOINT" "$PRIVATE/assemble-$MODEL" --mode collect --study assemble
 ```
+
+### 2027-01-01 01:31 UTC — Varied action practice keeps text performance and misses transfer
+
+Broad completed 32 updates with finite losses, from 0.39820 to
+0.13691. Both final observations agreed. The final checkpoint
+and all 39 indexed weight shards were present.
+
+| Binding on development | Orders /240 | Edits /64 | Mean | Relative error reduction vs v0.25 Meaning | Generated tokens | Travel /150 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Guided, first decode | 235 | 40 | 80.21% | 53.71% | 421,490 | 107 |
+| Short | 233 | 36 | 76.67% | 45.43% | 409,474 | 94 |
+| Broad | 230 | 43 | 81.51% | 56.76% | 421,138 | 96 |
+| Partial, second seed | 215 | 44 | 79.17% | 51.28% | 537,021 | 108 |
+
+Broad gained 4.84 points [−0.26, 9.90] on Short and 1.30
+[−3.33, 5.94] on Guided. Neither interval excludes zero.
+Broad and Partial passed all 16 quotation pairs on the edits
+and none of the 16 ambiguously worded retractions. We counted
+every failure. On the separate travel check Broad used 531,746
+generated tokens and Partial used 515,347.
+
+**Two-stage development workspaces.** With Group, Broad gained
+five pairs and lost none against Short, up 6.94 points [1.39,
+12.50]. It lost one pair against Guided and gained none.
+All the gains came from visit reports. On each prompt below
+the first number is solved pairs out of 72. The second is total
+generated tokens over 144 first attempts. Every claimed success
+replayed in a separate workspace.
+
+| Prompt | Partial | Broad |
+| --- | ---: | ---: |
+| Group | 18 / 17,542 | 21 / 16,868 |
+| Direct | 0 / 329,295 | 0 / 100,316 |
+| Sort hint | 13 / 17,338 | 5 / 16,459 |
+| Backlog | 8 / 16,648 | 1 / 14,646 |
+| Resume | 13 / 19,578 | 7 / 17,705 |
+| Scope | 0 / 18,771 | 3 / 17,101 |
+| Review | 0 / 17,213 | 1 / 15,678 |
+| Review with Backlog | 0 / 18,662 | 0 / 15,778 |
+| Rewrite | 0 / 25,926 | 0 / 14,326 |
+| Rebuild | 0 / 26,061 | 0 / 19,564 |
+| Select | 18 / 17,495 | 20 / 16,006 |
+| Adapt | 19 / 17,530 | 18 / 15,415 |
+| Redraft | untested | 20 / 14,534 |
+| Restore | untested | 20 / 14,442 |
+
+On v0.25, Redraft passed 22 pairs with 14,423 tokens and Restore
+passed 19 with 15,131. Against Select, Redraft gained four and
+lost one, up 4.17 points [−1.39, 11.11]. It solved two gauge
+pairs and 20 visit pairs. Keep the stronger point estimate
+as the release reference. We now need 30/72 with a positive
+lower bound for a ten-point gain. Guided with Select, the
+best trained result so far, gained three and lost two against
+v0.25 Redraft. The difference was 1.39 points [−4.17, 6.94].
+Keep v0.25 and leave the independent tests closed.
