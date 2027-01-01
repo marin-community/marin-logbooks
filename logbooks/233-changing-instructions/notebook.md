@@ -6766,3 +6766,38 @@ interrupted Contrast save. It contained 676,914,856,639 bytes
 across 468 objects without completion metadata. That run remains
 excluded. The two working prefixes totalled 5.96 TB during the
 training comparison, including that interrupted save.
+
+### 2027-01-01 16:15 UTC — Ask about field types without rewriting any values
+
+In the open follow-up experiment all three Variety seeds produced
+correct values across all four histories on at least 72/96 orders.
+Only zero or one order per seed also had all four type decisions
+right. Test a second call to the same checkpoint on each original
+Binding response. Preserve the 4,096 generated token limit per
+history, reserving 16 tokens for review if they remain. Count all
+responses, including incomplete ones, and leave ineligible answers
+unchanged. Use release, Linked and all three Variety seeds.
+
+Give the reviewer only the names of fields with canonical integer
+literals or digit strings, in writer order. It cannot see the
+writer's values, quotes, grading rules or expected answer.
+Compare two views.
+
+- Policy sees only the original system rule and names. Enforce
+  fixed types and leave user-editable fields alone.
+- History also sees the conversation. Infer final types after
+  authorized revisions.
+
+Both choose integer, string or leave unchanged for each name.
+Only add or remove surrounding quotes. Preserve other characters,
+including whitespace. Count full groups and prohibited switches,
+and charge all input and generated tokens separately. The primary
+contrast is Policy against the same seed's unmodified response on
+each Variety seed. Report History as an alternative and check both
+on Linked and release. Release here uses the same Binding prompt
+for this diagnostic. Do not use any independent panels.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.representation \
+    "$model" "$endpoint" "$writer_endpoint" "$binding_rows" "$reviews" --run
+```
