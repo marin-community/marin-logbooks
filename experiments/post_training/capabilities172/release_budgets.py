@@ -21,6 +21,7 @@ BUDGET_SHA = "50d7dff85982ed75c21cbf5f5cfa346c82afc54343aaf973676a18b0599534a3"
 BUDGET_LABEL = "ih172_median_generated"
 SOLVED_LABEL = "ih172_shortest_clean"
 MEDIAN_LABEL = "ih172_group_median_clean"
+TAIL_LABEL = "ih172_longer_clean"
 DRAWS = 4
 GROUPS_PER_STEP = 128
 
@@ -113,9 +114,9 @@ def stage(*, source: str, exports: str, output: str) -> None:
 
 def label_solved(task: TaskSpec, reference: str) -> TaskSpec:
     """Enable within-group comparison without adding a target length to the prompt."""
-    if reference not in (SOLVED_LABEL, MEDIAN_LABEL):
+    if reference not in (SOLVED_LABEL, MEDIAN_LABEL, TAIL_LABEL):
         raise ValueError("Unknown solved group reference")
-    if {SOLVED_LABEL, MEDIAN_LABEL, BUDGET_LABEL}.intersection(task.labels):
+    if {SOLVED_LABEL, MEDIAN_LABEL, TAIL_LABEL, BUDGET_LABEL}.intersection(task.labels):
         raise ValueError("Training task already has a length rule")
     return task.model_copy(update={"labels": {**task.labels, reference: "1"}})
 

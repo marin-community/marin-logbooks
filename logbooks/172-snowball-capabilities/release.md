@@ -2515,3 +2515,13 @@ Start Dualtail from Dualshort with the same 16 updates, seed, questions, verifie
 The 256-token floor exempts about three quarters of the algebra draws. Applying the proposed rule to the archived Dualmedian draws would charge 850 responses including 107 above 1,024 tokens. On Dualmore it would charge 875 including 108 above 1,024. This measures which replies receive a penalty on fixed draws. It does not predict the accuracy or length of the new policy.
 
 Use only step 16 under the [same promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial), including the comparisons with step zero and Dualshort. Replay the new costs, verify the training panels against Dualmore and report paired grade changes, long responses and sampled direct faults. Preserve the mixed practice and release requirements.
+
+[Dualtail](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer from Dualshort step 16. It uses the same 16-update SkyRL configuration, seed 1721231 and mixed split. Verify actual training groups and charges against the archived draws. Reuse the monitor unchanged. Compare step 16 against this run’s step zero and the prior Dualshort endpoint.
+
+The data round trip verified all 560 training and 208 monitor rows. Only the 368 algebra training rows carry a length rule. The direct rows retain their mode label and have no length charge. All 38 targeted tests passed. The native [length penalty](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) test checks the floor, mixed grades, cutoffs, malformed spans and unchanged evaluation rewards. Comparing the staged tasks with Dualmore found only the 368 intended reference label changes. Preflight verified the parent inventory, launcher bundle and interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm dualtail --version 2027.01.01.12
+uv run --no-sync python -m "$module" --arm dualtail --version 2027.01.01.12 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

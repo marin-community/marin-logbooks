@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from experiments.post_training.capabilities172 import release_budgets, release_rl
+from experiments.post_training.capabilities172 import release_budgets, release_dual, release_length, release_rl
 from experiments.post_training.capabilities172.release_meter import END_THINK, START_THINK
 from experiments.post_training.skyrl_test_support import run_native_test
 
@@ -89,3 +89,25 @@ def test_length_rules_require_four_clean_training_successes(tmp_path, reference,
         assert result[key]["incidence"] == 0
         assert result[key]["shaped"][0] == 1
     assert result["failed"]["shaped"] == [1, 1, 0, 1]
+
+
+def test_tail_penalty_uses_only_clean_peers_and_protects_short_replies(tmp_path):
+    task = release_rl.algebra_task(0, "First question", "1")
+    algebra = task.model_copy(update={"labels": {release_dual.MODE: "algebra"}})
+    labelled = release_length.label_dual_training(algebra, release_budgets.TAIL_LABEL)
+    path = tmp_path / "tail.json"
+    path.write_text(
+        json.dumps(
+            {
+                "generator": release_rl.stopping_recipe(release_rl.stopping_preset()).to_skyrl()["generator"],
+                "ids": [[START_THINK, *range(20, n + 17), END_THINK, 9] for n in (512, 384, 128, 320)],
+                "solved": labelled.model_dump(mode="json"),
+            }
+        )
+    )
+    result = run_native_test("cloud.iris.tests.ih172_budget_probe", [str(path)])
+    assert result["clean"]["shaped"] == pytest.approx([0.875, 11 / 12, 1, 0.95])
+    assert result["failed"]["shaped"] == pytest.approx([0.90625, 23 / 24, 0, 1])
+    assert result["cutoff"]["shaped"] == pytest.approx([0.90625, 23 / 24, 1, 1])
+    assert result["nested"]["shaped"] == pytest.approx([0.875, 11 / 12, 1, 0.75])
+    assert result["eval"]["shaped"] == [1, 1, 1, 1]

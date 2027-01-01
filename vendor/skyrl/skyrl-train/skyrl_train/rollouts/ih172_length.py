@@ -12,10 +12,12 @@ from skyrl_train.trajectory_runners.types import TaskRequestBatch, TrajectoryBat
 BUDGET_LABEL = "ih172_median_generated"
 SOLVED_LABEL = "ih172_shortest_clean"
 MEDIAN_LABEL = "ih172_group_median_clean"
+TAIL_LABEL = "ih172_longer_clean"
 DRAWS = 4
 START_THINK = 128002
 END_THINK = 128003
 MAX_COST = 0.25
+TAIL_FLOOR = 256
 
 
 def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> None:
@@ -23,16 +25,16 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
     metadata = request.batch_metadata
     if metadata is None or metadata.training_phase != "train":
         return
-    keys = (BUDGET_LABEL, SOLVED_LABEL, MEDIAN_LABEL)
+    keys = (BUDGET_LABEL, SOLVED_LABEL, MEDIAN_LABEL, TAIL_LABEL)
     labels = [tuple(row.spec.task.labels.get(key) for key in keys) for row in request.rows]
-    if all(values == (None, None, None) for values in labels):
+    if all(value is None for values in labels for value in values):
         return
     if metadata.global_step is None or metadata.global_step < 1:
         raise ValueError("Expected a one-based training step")
     if len({row.spec.task.id for row in request.rows}) != 1 or len(set(labels)) != 1:
         raise ValueError("Length shaping requires a single prompt group with a shared rule")
-    frozen, shortest, middle = labels[0]
-    if sum(value is not None for value in labels[0]) != 1 or (frozen is None and "1" not in (shortest, middle)):
+    frozen, shortest, middle, tail = labels[0]
+    if sum(value is not None for value in labels[0]) != 1 or (frozen is None and "1" not in (shortest, middle, tail)):
         raise ValueError("Expected exactly one recognized length rule")
     if frozen is not None and metadata.global_step % 2 == 0:
         return
@@ -61,7 +63,11 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
         )
         lengths.append(len(tokens) if eligible else 0)
 
-    if frozen is None:
+    if tail is not None:
+        # Zero denotes an ineligible reply. Only a clean success can anchor another reply.
+        reference = max(TAIL_FLOOR, min(filter(None, lengths), default=0))
+        costs = [MAX_COST * (1.0 - reference / n) if n > reference else 0.0 for n in lengths]
+    elif frozen is None:
         if not all(lengths):
             return
         reference = median(lengths) if middle is not None else min(lengths)

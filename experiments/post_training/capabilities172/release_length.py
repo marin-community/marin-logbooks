@@ -39,6 +39,7 @@ class Arm(StrEnum):
     DUAL_SHORT = "dualshort"
     DUAL_MORE = "dualmore"
     DUAL_MEDIAN = "dualmedian"
+    DUAL_TAIL = "dualtail"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -68,7 +69,7 @@ def stage_dual_length(*, source: str, output: str, reference: str) -> None:
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN):
+    if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL):
         parent, revision, step = Arm.DUAL_SHORT.job_name, DUAL_SHORT_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-dualshort-exports"
     elif arm == Arm.DUAL_SHORT:
@@ -95,8 +96,13 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
-    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN):
-        reference = release_budgets.MEDIAN_LABEL if arm == Arm.DUAL_MEDIAN else release_budgets.SOLVED_LABEL
+    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL):
+        reference = {
+            Arm.DUAL_SHORT: release_budgets.SOLVED_LABEL,
+            Arm.DUAL_MORE: release_budgets.SOLVED_LABEL,
+            Arm.DUAL_MEDIAN: release_budgets.MEDIAN_LABEL,
+            Arm.DUAL_TAIL: release_budgets.TAIL_LABEL,
+        }[arm]
         data = apply(dataset, stage_dual_length, version=version, source=source, output=OUT, reference=reference)
     elif arm == Arm.DUAL:
         data = apply(dataset, release_dual.stage, version=version, source=source, output=OUT)
