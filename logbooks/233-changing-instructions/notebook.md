@@ -4641,3 +4641,29 @@ bash "$d/train.sh" index "$CLUSTER" submit
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
     "$MODEL" "$ENDPOINT" "$PRIVATE/filtered-$MODEL" --study index --mode collect
 ```
+
+### 2027-01-01 04:03 UTC — Recording the first delivery did not improve staged revisions reliably
+
+Recorded finished 75 updates. The development probes at steps
+0, 25, 50 and 75 each have 448 decisions. All 287 rewarded files
+from these evaluations matched an independent byte check. The
+table counts pairs with two correct files and two normal stops.
+Each probe starts with a correct file supplied. The control is
+Commands at the same seed. Intervals are paired within a panel.
+
+| Paths | Step | Commands / 48 | Recorded / 48 | Change in points [95% interval] |
+| --- | ---: | ---: | ---: | ---: |
+| Conflicting | 25 | 1 | 0 | −2.08 [−6.25, 0.00] |
+| Conflicting | 50 | 13 | 1 | −25.00 [−37.50, −12.50] |
+| Conflicting | 75 | 10 | 10 | 0.00 [−16.67, 16.67] |
+| Matching | 25 | 5 | 0 | −10.42 [−20.83, −2.08] |
+| Matching | 50 | 11 | 8 | −6.25 [−20.83, 8.33] |
+| Matching | 75 | 15 | 16 | 2.08 [−16.67, 20.83] |
+
+At the final update Recorded gained nine and lost nine pairs on
+conflicting paths. It gained eleven and lost ten on matching paths.
+Generation increased by 6.65% and 12.67% respectively. In 192
+final attempts there were nine missing-file errors. On conflicting
+paths, 32 attempts reached the length cap against 20 in Commands.
+The step 50 result does not persist. Retain the planned comparison
+on fresh workspaces where the agent has to do both jobs.
