@@ -2426,3 +2426,25 @@ Remeasuring the Dual16 weights at step zero changed four grades, added three dir
 Run the verified step-16 export once under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Reuse the original release and Boxperiod controls. The preview verified 256 distinct requests, the pinned release tokenizer and generation configuration, and interactive priority for the coordinator and one worker with eight H100s. Among 3,405 bundled files only the inference placement deadline differs from the pinned workspace. Preserve the first replies and reconcile both usage windows.
 
 Require at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens, zero empty, malformed, unclosed or truncated replies, one leading nonempty reasoning span for each algebra question and no reasoning markers on GSM8K. Check savings on joint successes. Only the matched 23-task evaluation can establish the release claim.
+
+### 2027-01-01 Dualshort mixed practice results
+
+[Dualshort](#2027-01-01-dualshort-mixed-practice-protocol) used 2.81× fewer generated tokens than release. It missed the [practice requirements](#2026-12-29-practice-protocol-before-seeing-candidate-grades) by two correct answers and 2,810 generated tokens. Five direct replies had unmatched closing markers, so the overall reasoning count is undefined. Keep the full suite closed.
+
+| Policy | Algebra correct | GSM8K correct | Algebra generated | GSM8K generated | Total generated | Algebra malformed | GSM8K malformed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 128 | 116 | 95,366 | 26,736 | 122,102 | 0 | 0 |
+| Boxperiod | 125 | 118 | 34,576 | 12,448 | 47,024 | 8 | 9 |
+| Dualshort | 124 | 118 | 28,887 | 14,623 | 43,510 | 0 | 5 |
+
+All 128 algebra replies had one nonempty leading reasoning span, totaling 27,705 reasoning tokens. All five direct marker faults occurred immediately before the answer box. Four of those replies scored correctly. Only one question also had a malformed Boxperiod reply. No reply was empty, cut off or left open. Both usage windows reconciled and all 256 first claims had replies. The independent integrity check found terminal EOS on all 256, with no tool calls, tool IDs, unexpected markup or split thinking tags.
+
+Against release, Dualshort gained six answers and lost eight. On the 236 questions both solved, generated tokens fell from 104,650 to 37,108 (2.82×). Against Boxperiod it gained six and lost seven. The 121 jointly correct algebra answers saved 3,487 generated tokens. The 115 jointly correct direct answers added just 46. Two wrong direct responses longer than 512 tokens accounted for 2,417 tokens. Boxperiod had no direct responses that long. Even removing those two replies entirely would leave 41,093 generated tokens, above budget.
+
+### 2027-01-01 Continue the mixed stopping trial
+
+Direct marker faults on sampled training responses fell from 34/684 in the first four updates to 12/696 in the last four, with 21/704 and 26/732 in between. The greedy monitor had no direct faults at the endpoint, yet five appeared in practice. Track sampled faults alongside the greedy check. Direct length costs on four clean correct responses would have applied to 558 of 704 training groups and missed the long wrong replies by design.
+
+Run Dualmore from the verified Dualshort step-16 export for 16 more on-policy updates with a fresh optimizer. Hold the split, seed, shaping and algebra length rule fixed. This tests whether continuing the recipe can reduce the remaining errors and length together. It cannot isolate the effect of restarting the optimizer.
+
+Use only the final step for promotion. Require at least 141/144 algebra and 63/64 direct correct with neither below its own step zero, zero direct markers, at most two algebra boundary faults and at most two cutoffs. Both generated and reasoning tokens must fall below step zero and the prior endpoint (31,336 and 24,608). Compare sampled direct marker rates over the final four updates against the first four and the prior endpoint block. Report paired changes and any regressions. Keep all practice and release requirements unchanged.
