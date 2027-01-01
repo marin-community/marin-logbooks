@@ -124,4 +124,4 @@ def test_launch_declares_daytona_and_remote_judge_hosts(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher, "submission_client", submission_client)
     monkeypatch.setattr(launcher, "find_project_root", lambda _path: tmp_path)
     assert launcher.IrisBackend().launch(config_path).job_state == "submitted"
-    assert set(submitted["egress_allow"]) == {*DAYTONA_EGRESS, "api.together.ai"}
+    assert set(submitted["egress_allow"]) == {*DAYTONA_EGRESS, "api.together.ai:443"}
