@@ -46,6 +46,7 @@ def validate_prebuilt_inputs(
     resume_held: bool = False,
     hosted_teachers: bool = False,
     shared_teacher_routes: tuple[str, str] | None = None,
+    shared_phase_slots: int | None = None,
 ) -> tuple[list[tuple[dict, TaskSpec]], Counter[str]]:
     """Run normal P1 validation and retain the original proposal for each built task."""
     by_input = {entry["input"]: entry for entry in inputs}
@@ -54,7 +55,11 @@ def validate_prebuilt_inputs(
     cohorts = defaultdict(list)
     for row in inputs:
         cohorts[family, row["author_role"], row["solver_image"]].append(row["input"])
-    os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
+    together = shared_phase_slots is not None
+    if together and (hosted_teachers or shared_teacher_routes is not None):
+        raise ValueError("An isolated prebuilt run uses only the pinned Together route")
+    if not together:
+        os.environ["GLM_RELAY_JOB"] = "/serve/teacher-deepseek-west-188"
     with TemporaryDirectory(prefix=f"taskforge-188-{family}-") as directory:
         work = Path(directory)
         if any(image for _, _, image in cohorts):
@@ -69,7 +74,7 @@ def validate_prebuilt_inputs(
                 False,
                 resume_held,
                 None,
-                False,
+                together,
                 stage="p1",
                 wave=wave,
                 chat_concurrency=chat_concurrency,
@@ -79,6 +84,9 @@ def validate_prebuilt_inputs(
                 max_modify_rounds=0,
                 hosted_teachers=hosted_teachers,
                 shared_teacher_routes=shared_teacher_routes,
+                packet_judge=together,
+                together_teachers=together,
+                shared_phase_slots=shared_phase_slots,
             )
         )
     entries, outcomes = [], Counter()
