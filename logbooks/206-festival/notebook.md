@@ -670,3 +670,20 @@ python -m logbooks.206-festival.desk_sample step8 "$ATOMIC" "$POLICY" "$STEP8_RE
 ```bash
 python -m logbooks.206-festival.desk_matched outputs/office outputs/office/desk-rl/matched
 ```
+
+### Matched sampling results
+
+2027-01-01 UTC. The eight-update policy improved sampled success on held-out operations by **10.6 percentage points**. The [CPU check](desk_matched.py) verified all 960 attempts against the atomic tasks. Both [evaluation jobs](desk_sample.py) finished after one scheduler preemption each. Their successful attempts used approximately 2.1 H100-hours combined, excluding queue time. No further training ran.
+
+| Split | Metric | Release | Step 8 | Paired change in points (95% family bootstrap) |
+|---|---|---:|---:|---:|
+| Held out | Single attempt | 8/160 (5.0%) | 25/160 (15.6%) | +10.6 (+3.8 to +18.1) |
+| Held out | Pass@4 | 18.9% | 39.2% | +20.3 (+6.8 to +35.7) |
+| Training | Single attempt | 25/320 (7.8%) | 43/320 (13.4%) | +5.6 (+1.3 to +10.6) |
+| Training | Pass@4 | 26.3% | 38.4% | +12.1 (+1.4 to +22.9) |
+
+Five of the ten held-out families improved and five tied. Across their twenty tasks, eight improved, eleven tied and one declined. Omitting any one family left a gain of 8.3 to 11.8 points. The number of held-out tasks solved at least once in eight attempts increased from seven to ten. Eleven of the twenty training families improved, five tied and four declined.
+
+Mean held-out completion tokens rose from 6,195 to 9,035 per attempt. Length stops rose from 9 to 18 and turn-limit stops from 36 to 40. A post hoc check counted a pass only when the sum of completion tokens over the entire recorded episode was at most 8,192, keeping all 160 trials per policy in the denominator. The release retained all eight passes and step eight retained 22 of 25. This measures the cost of completed trajectories. It cannot predict how a model would respond to a tighter generation limit. Held-out passes per million completion tokens increased from 8.1 to 17.3.
+
+The gain is encouraging for this particular pair of checkpoints and these ten held-out families on familiar APIs. This panel has been inspected before. Intervals reflect family variation within this run and exclude training-seed uncertainty. Pass@4 measures whether any of four independent attempts succeeds on a reset task. It assumes an oracle can identify success. Training-time reward remains much higher than matched evaluation, even at temperature 0.7. Compare the training and evaluation serving paths on identical requests before extrapolating from the training curve or increasing the training budget.
