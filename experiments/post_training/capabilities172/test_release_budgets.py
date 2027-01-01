@@ -1,10 +1,13 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import json
+
 import pytest
 
 from experiments.post_training.capabilities172 import release_budgets, release_rl
 from experiments.post_training.capabilities172.release_meter import END_THINK, START_THINK
+from experiments.post_training.skyrl_test_support import run_native_test
 
 
 def test_budget_counts_final_tokens_and_rejects_incomplete_or_failed_draws():
@@ -26,3 +29,30 @@ def test_budget_is_private_to_training_metadata_and_never_imputed():
     assert missing == second
     with pytest.raises(ValueError, match="outside the training split"):
         release_budgets.label_training([first], {second.id: 11})
+
+
+def test_current_group_pass_rate_scales_only_clean_overruns_in_constrained_updates(tmp_path):
+    task = release_rl.algebra_task(0, "Find the next prime after six.", "7")
+    (labelled,) = release_budgets.label_training([task], {task.id: 5})
+    short = [START_THINK, 42, END_THINK, 9, 10]
+    long = short + [42] * 3
+    malformed = [START_THINK, *long]
+    path = tmp_path / "probe.json"
+    path.write_text(
+        json.dumps(
+            {
+                "generator": release_rl.stopping_recipe(release_rl.stopping_preset()).to_skyrl()["generator"],
+                "ids": [short, long, long, malformed],
+                "task": labelled.model_dump(mode="json"),
+                "unlabelled": task.model_dump(mode="json"),
+            }
+        )
+    )
+    result = run_native_test("cloud.iris.tests.ih172_budget_probe", [str(path)])
+    for batch in result.values():
+        assert batch["raw"] == [1, 1, 0, 1]
+    assert result["constrained"]["shaped"] == pytest.approx([1, 0.8875, 0, 0.75])
+    assert result["constrained"]["incidence"] == 0.25
+    for key in ["monitor", "free", "unlabelled"]:
+        assert result[key]["shaped"] == [1, 1, 0, 0.75]
+        assert result[key]["incidence"] == 0

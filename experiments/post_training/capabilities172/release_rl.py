@@ -149,13 +149,20 @@ def check_prompt_pool(batch_size: int, buffer: sections.RolloutBuffer, available
         raise ValueError(f"Stopping smoke needs {required} distinct training prompts, found {available}")
 
 
-def experiment(version: str) -> ArtifactStep:
-    """Train a two-update stopping pilot and export the terminal checkpoint."""
-    source = ArtifactStep.adopt(
+def worked_source() -> ArtifactStep:
+    return ArtifactStep.adopt(
         "inputs/ih172-rl-worked", release_worked.VERSION, source=f"worked/{release_practice.TRAIN_SHA}", read_only=True
     )
-    data = apply(f"datasets/{ARM}", stage, version=version, source=source, output=OUT)
-    preset = stopping_preset()
+
+
+def experiment(version: str) -> ArtifactStep:
+    """Train a two-update stopping pilot and export the terminal checkpoint."""
+    data = apply(f"datasets/{ARM}", stage, version=version, source=worked_source(), output=OUT)
+    return training_step(ARM, version, stopping_preset(), data)
+
+
+def training_step(name: str, version: str, preset: Preset, data: ArtifactStep) -> ArtifactStep:
+    """Use the same synchronous training and evaluation settings for both stages."""
     layout = preset.recipe.layout
     workload = layout.workload
     if not isinstance(workload, Training) or layout.priority != "interactive":
@@ -168,7 +175,7 @@ def experiment(version: str) -> ArtifactStep:
         release_practice.TRAIN_COUNTS["algebra"] - materialize.SMOKE_ROWS,
     )
     spec = SkyRLSpec(
-        name=ARM,
+        name=name,
         version=version,
         model=preset.model,
         config_yaml=yaml.safe_dump(recipe.to_skyrl(), sort_keys=False),

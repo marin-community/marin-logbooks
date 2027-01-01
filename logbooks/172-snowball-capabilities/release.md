@@ -1991,3 +1991,17 @@ The builder reproduced the frozen medians from both the private archive and the 
 For a constrained update, test a cost of `0.25 × group pass fraction × clip(generated / budget − 1, 0, 1)` on clean successes only. Use the raw verifier pass fraction from the four current draws. Preserve the stopping rewards. Alternate with an update that carries no length cost. The historical budgets stay fixed, and questions without a budget incur no length cost.
 
 Replaying this rule on the same draws used to estimate the medians would charge 457 of 1,024 responses. Of those, 435 were in groups with four correct answers. Multiplying the median by 0.85 would charge 797 responses, including both lone successes in groups with one correct answer. Keep the full median for the first experiment. This replay checks where the rule would apply. It gives no estimate of performance after training.
+
+### 2027-01-01 Test alternating length costs
+
+Start [LengthRL](../../experiments/post_training/capabilities172/release_length.py) from the verified step-2 stopping export. Use the same 368 training questions, four draws per group, 128 groups per update and synchronous training. Keep the existing verifier, marker and failed-termination costs. The [training hook](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) reads the [frozen median](#2027-01-01-freeze-training-budgets) from private task metadata. Update one charges excess length in proportion to the current group pass fraction. Update two removes that cost. A group with any excluded draw skips the extra cost. Evaluation never uses the budget.
+
+Treat this pair as an integration check. Confirm that update one records successful length charges, update two records none, raw grades remain unchanged by shaping, and all 144 monitor questions are scored at steps 0, 1 and 2. Record paired correctness changes, token counts, stops and malformed spans. Two sequential updates cannot isolate the effect of training duration or establish convergence. A longer comparison would need an otherwise identical run without the length cost. The practice and release gates stay fixed.
+
+The native probe, 31 targeted tests, lint, type checks and dry run passed. The private training records reproduced the frozen medians. The Iris workspace contains the training hook and its caller. The coordinator, training job and terminal export all request interactive priority. Version 2027.01.01.1 requests five eight-H100 nodes with a two-hour training timeout.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --version 2027.01.01.1
+uv run --no-sync python -m "$module" --version 2027.01.01.1 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```
