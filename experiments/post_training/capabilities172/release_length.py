@@ -1,9 +1,10 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Apply a constrained update followed by a free update to the stopping checkpoint."""
+"""Compare alternating length costs with a stopping-only control from the same pilot."""
 
 from dataclasses import replace
+from enum import StrEnum
 
 import click
 from marin.execution.build_context import resolve_version
@@ -13,11 +14,21 @@ from marin.rl.skyrl import ArtifactHfModel
 
 from experiments.post_training.capabilities172 import release_budgets, release_rl
 
-ARM = "ih172-release28-lengthrl"
+MATCHED_UPDATES = 16
 PILOT_VERSION = "2026.12.31.2"
 
 
-def experiment(version: str) -> ArtifactStep:
+class Arm(StrEnum):
+    PILOT = "lengthrl"
+    CONTROL = "stop16"
+    TREATMENT = "length16"
+
+    @property
+    def job_name(self) -> str:
+        return f"ih172-release28-{self.value}"
+
+
+def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Use the verified pilot export and its archived training groups without rerunning it."""
     exports = ArtifactStep.adopt(
         "inputs/ih172-stoprl-exports",
@@ -28,21 +39,25 @@ def experiment(version: str) -> ArtifactStep:
     model = ArtifactHfModel(
         exports, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path="global_step_2/policy"
     )
-    data = apply(
-        f"datasets/{ARM}",
-        release_budgets.stage,
-        version=version,
-        source=release_rl.worked_source(),
-        exports=exports,
-        output=OUT,
-    )
-    return release_rl.training_step(ARM, version, replace(release_rl.stopping_preset(), model=model), data)
+    preset = replace(release_rl.stopping_preset(), model=model)
+    if arm != Arm.PILOT:
+        preset = replace(preset.with_updates(MATCHED_UPDATES), checkpoint_every=MATCHED_UPDATES)
+
+    dataset = f"datasets/{arm.job_name}"
+    source = release_rl.worked_source()
+    if arm == Arm.CONTROL:
+        data = apply(dataset, release_rl.stage, version=version, source=source, output=OUT)
+    else:
+        data = apply(dataset, release_budgets.stage, version=version, source=source, exports=exports, output=OUT)
+    return release_rl.training_step(arm.job_name, version, preset, data)
 
 
 @click.command()
+@click.option("--arm", type=click.Choice(tuple(arm.value for arm in Arm)), default=Arm.PILOT.value, show_default=True)
 @rl_build_options
-def main() -> ArtifactStep:
-    return experiment(resolve_version(ARM, None))
+def main(arm: str) -> ArtifactStep:
+    selected = Arm(arm)
+    return experiment(resolve_version(selected.job_name, None), selected)
 
 
 if __name__ == "__main__":

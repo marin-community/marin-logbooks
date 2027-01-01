@@ -2032,3 +2032,15 @@ One previously correct answer went from 588 tokens to the 1,024-token limit. Tha
 Run a control and a treatment for 16 updates each from the same verified first-stage stopping export. Both use the same stopping costs, learning rate, seed 1721231, shuffled pool of 368 training questions, 128 groups per update and four responses per group. Allow reuse across updates. Check actual prompt pairing by update after training. Only the treatment receives frozen budget labels and charges eligible responses on odd updates. Keep the full median and the same 0.25 maximum cost.
 
 Record the same 144-question greedy monitor before training and after each update. Compare the two terminal checkpoints at step 16, including each arm's change from its own baseline. Report paired gains, losses, generated and reasoning tokens, cutoffs and marker faults. Keep all limit hits in the totals. Use earlier steps to show the trajectory without selecting a winner from them. This is a single-seed algebra diagnostic. The mixed practice gates and the matched 23-task release comparison remain unchanged.
+
+The [matched launcher](../../experiments/post_training/capabilities172/release_length.py) uses the unlabelled [stopping dataset](../../experiments/post_training/capabilities172/release_rl.py) for `stop16` and the same split with [training budgets](../../experiments/post_training/capabilities172/release_budgets.py) for `length16`. Both resolved recipes match, including the synchronous rollout settings, 5 × 10⁻⁷ learning rate, per-update evaluation and terminal checkpoint. The model reference matches the verified first-stage export. Separate output paths prevent checkpoint reuse between arms.
+
+Both dry runs, 31 targeted tests, lint and type checks passed. The workspace bundle includes the launcher, the length hook and its caller. The coordinator, five-node training job and four-node export all request interactive priority. Each node has eight H100s. Run the arms sequentially. The training timeout is two hours per arm.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm stop16 --version 2027.01.01.2
+uv run --no-sync python -m "$module" --arm length16 --version 2027.01.01.2
+```
+
+For submission, append `--tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run` to the selected command. Verify the control before submitting the treatment.

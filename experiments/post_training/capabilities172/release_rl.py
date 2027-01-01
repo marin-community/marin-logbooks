@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""On-policy stopping smoke on disjoint Snowball algebra training questions."""
+"""On-policy stopping trials on disjoint Snowball algebra training questions."""
 
 import json
 import random
@@ -135,6 +135,7 @@ def stopping_recipe(preset: Preset) -> SkyRLRecipe:
     )
     return base.merge(
         RecipePatch(
+            data=sections.Data(shuffle=preset.updates > UPDATES),
             trainer=sections.Trainer(rollout_buffer=sections.RolloutBuffer(max_staleness_steps=0)),
             generator=sections.Generator(trajectory_reward_shaping=shaping),
         )
@@ -142,11 +143,11 @@ def stopping_recipe(preset: Preset) -> SkyRLRecipe:
 
 
 def check_prompt_pool(batch_size: int, buffer: sections.RolloutBuffer, available: int) -> None:
-    """Require a full pass without reuse and the spare prompt SkyRL needs beyond open batches."""
+    """Cover the first two updates without reuse and keep one spare prompt beyond open batches."""
     window = buffer.dispatch_batches or buffer.max_staleness_steps + 1
     required = max(UPDATES * batch_size, window * batch_size + 1)
     if available < required:
-        raise ValueError(f"Stopping smoke needs {required} distinct training prompts, found {available}")
+        raise ValueError(f"Stopping trial needs {required} distinct training prompts, found {available}")
 
 
 def worked_source() -> ArtifactStep:
