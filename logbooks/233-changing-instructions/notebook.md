@@ -7813,3 +7813,43 @@ uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
     --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
     --description "Compare Guided learning on v0.2 against v0.25 with the same practice tasks and seed" --run
 ```
+
+### 2027-01-01 22:06 UTC — Verification and uncertainty for the matched runs
+
+Both supervised runs finished 256 updates and passed the export audit
+of 39 weight shards and 502 tensors. The training loss on the first
+16 updates averaged 0.301 for v0.2 and 0.468 for v0.25. From updates
+33–48 the means were 0.122 and 0.119. On the last 128 they were
+0.0243 and 0.0260. Average over unique steps. The second log entry
+for the last step had the same value. The evaluation of transfer
+uses separate prompts.
+
+For the public models, unset local HF_TOKEN and WANDB_API_KEY before
+submitting the RL command above. The first submission stopped locally
+at the credential guard. The second started with interactive priority
+on the coordinator and the five eight-GPU workers. The supervised
+runs and the new Guided curve share no optimizer state.
+
+Use `probe_report` on both Guided runs to check every update, evaluation
+and training receipt. Then run the comparison from the terminal manifests.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.guided_effect \
+    "$PARENT_TERMINAL" "$MERGE_TERMINAL"
+```
+
+Match all 1,792 evaluation task digests across the two runs. Bootstrap
+10,000 times within each rule with seed 23378. Keep the text and shell
+versions of a delivery together on every draw. Each family gets one
+quarter of the weight, including the smaller file set. Every one of the
+213 study tests passed. The original v0.25 report reproduced byte for
+byte under the same verifier. Its mean rose from 18.49% to 40.63%,
+a gain of 22.14 points [17.45, 26.82]. Replaying v0.25 seeds 20261021
+and 20261022 gave gains of 28.39 and 26.56 points. Only seed 20261020
+is matched to v0.2.
+
+On the separate general checks Clauses passed 438, 434 and 441 of 541
+IFEval tasks, 127, 120 and 133 of 300 IFBench tasks and 1,252, 1,254
+and 1,252 of 1,319 GSM8K tasks. The three runs generated 1,998,523,
+2,012,617 and 1,900,326 tokens. These controls held up despite the
+losses on permission and hierarchy tasks.
