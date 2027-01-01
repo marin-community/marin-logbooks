@@ -7423,3 +7423,35 @@ succeeded and their exported weights matched their indices. To accommodate
 the next three runs, removed only their 2,256 temporary restart objects
 (3,216,062,373,723 bytes). A fresh inventory confirmed that the four exports
 were unchanged and their temporary restart prefixes empty.
+
+### 2027-01-01 19:43 UTC — All three Records runs improved IHEval over release
+
+Rescored the cached 3,246 replies per checkpoint. Each entry in the middle
+columns gives passes out of 541, default wording followed by strong wording.
+The last column counts tasks passing all six conditions.
+
+| Checkpoint | Aligned | Earlier conflict | Both conflict | All three | Mean | All six |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 401 / 400 | 186 / 285 | 42 / 102 | 26 / 63 | 43.62% | 10 |
+| Variety 20261020 | 445 / 453 | 249 / 355 | 73 / 248 | 57 / 187 | 56.16% | 38 |
+| Records 20261020 | 434 / 452 | 261 / 372 | 85 / 286 | 58 / 212 | 58.23% | 43 |
+| Variety 20261021 | 447 / 447 | 249 / 326 | 78 / 249 | 56 / 180 | 55.33% | 41 |
+| Records 20261021 | 443 / 443 | 261 / 312 | 82 / 270 | 70 / 194 | 55.79% | 51 |
+| Variety 20261022 | 439 / 448 | 222 / 259 | 64 / 145 | 49 / 93 | 48.58% | 24 |
+| Records 20261022 | 448 / 445 | 231 / 269 | 62 / 180 | 48 / 127 | 50.37% | 34 |
+
+Records improved the mean over release by 14.60 points [12.69, 16.57],
+12.17 [10.14, 14.20] and 6.75 [4.74, 8.69]. Relative to the corresponding
+Variety checkpoints the differences were +2.06 [0.55, 3.60], +0.46
+[−1.11, 2.03] and +1.79 [0.28, 3.30]. All-six differences against Variety
+were +0.92 [−1.29, 3.14], +1.85 [−0.37, 4.07] and +1.85 [0.18, 3.51].
+All checkpoints used 1,232,889 input tokens. Generated tokens for Records
+were 3,693,748, 4,046,885 and 3,835,020 with 151, 169 and 162 unfinished.
+Variety used 3,910,145, 4,172,410 and 3,873,010 with 174, 163 and 157
+unfinished. Strong wording helps on repeated conflicts. Under default
+wording every checkpoint still misses over 80% of those requests.
+
+Clauses .73 and .74 started at interactive priority. The second coordinator
+had an incorrect date in its display name. Its preset and checkpoint version
+were correct. Fixed the launcher for subsequent runs and continued monitoring
+the original job.

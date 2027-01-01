@@ -42,7 +42,7 @@ if [[ "$1" == fields3 ]]; then name="ih233-$family-$1-20270101-68"; fi
 if [[ "$1" == records ]]; then name="ih233-$family-$1-20270101-69"; fi
 if [[ "$1" == clauses ]]; then name="ih233-$family-$1-20270101-73"; fi
 if [[ "$1" == records2 ]]; then name="ih233-$family-$1-20270101-70"; fi
-if [[ "$1" == clauses2 ]]; then name="ih233-$family-$1-20274101-74"; fi
+if [[ "$1" == clauses2 ]]; then name="ih233-$family-$1-20270101-74"; fi
 if [[ "$1" == records3 ]]; then name="ih233-$family-$1-20270101-71"; fi
 if [[ "$1" == clauses3 ]]; then name="ih233-$family-$1-20270101-75"; fi
 uv run --no-sync iris --cluster=marin job run --no-wait --job-name "$name" \
