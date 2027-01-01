@@ -1938,3 +1938,21 @@ uv run --no-sync python -m "$module" --version 2026.12.31.2 --tracking-gh-issue 
 The Calcsteps coordinator and all four training workers succeeded without preemption. The 17 training losses were finite, starting at 0.87356 and ending at 0.30244. The trainer saved the native checkpoint and finished exporting step 16. The configuration and weight index match Boxperiod byte for byte. All 79 weight shards have the expected names and sizes, totaling 268,315,593,568 bytes. These checks verify the export layout. The private manifest has SHA-256 `2824240535ba6bb1c569250404ce016f68a0c29e1950fae9599d29dd72d675be`.
 
 Use `ih172-release28-practice-calcsteps-e433717881` for the [planned comparison](#2026-12-31-replace-gsm8k-prose-with-checked-calculator-steps) against the frozen release and Boxperiod controls. The preview checked 256 distinct requests and interactive priority for the coordinator and inference worker. Of 3,405 bundled files, only the inference placement timeout differs from the pinned base. The 12-hour queue allowance leaves the generation and scoring settings unchanged. The training loss alone gives no evidence of shorter generation or preserved accuracy.
+
+### 2027-01-01 Stopping rewards alone
+
+Two synchronous updates from Boxperiod gained one correct answer and lost none on the 144-question internal algebra monitor. The final policy generated 637 more tokens (+2.38%). All of the increase was inside reasoning spans. The number of length stops stayed at two. This small pilot provides no evidence of compression. The greedy monitor uses training-source questions held out from RL, a 1,024-token limit and one response per question. It cannot establish release performance.
+
+| Policy | Correct / 144 | Gains / losses vs initial | Generated tokens | Reasoning tokens | Length stops | Complete single spans |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial | 138 | 0 / 0 | 26,750 | 25,410 | 2 | 142 |
+| Update 1 | 140 | 2 / 0 | 27,101 | 25,761 | 2 | 142 |
+| Update 2 | 139 | 1 / 0 | 27,387 | 26,047 | 2 | 142 |
+
+For each readout, the 144 unique task IDs and prompts matched the monitoring split. Each record contained one generation. Count every generated token and apply the [release meter](../../experiments/post_training/capabilities172/release_meter.py) to the token IDs, including unfinished reasoning. Each readout had two unclosed spans and no nested openings or orphan closing markers. The verifier totals, response counts and length stops agree with the trainer metrics.
+
+[Version 2026.12.31.2](https://github.com/marin-community/marin-logbooks/blob/fea181f8880031b96a29ecab5fcb01eba51a1f25/experiments/post_training/capabilities172/release_rl.py) ran after an initial setup preemption. Both updates had finite losses, 512 sampled responses each and zero measured policy staleness. Across 1,024 training responses, the reward charged 26 reasoning span penalties, three loop penalties and 11 nontermination penalties. These count charges, which can overlap. Twelve responses hit the training limit. Successful length carried no cost. The sparse loop signal and short run leave the effect of longer training unresolved.
+
+The coordinator, five training workers and four export workers succeeded. The native checkpoint marker and terminal receipt both specify step 2. The export has 39 shards and all 502 expected tensor names. Header offsets and sizes account for 134,157,778,944 payload bytes, matching the reference. The 26 router biases use float32 and the other 476 tensors use bfloat16. Tokenizer bytes match the pinned reference. The private manifest digest is `bbe98dac68c5619faf7f974a8d94cf53672bba378283482c98fa53c0d1adf4aa`.
+
+Keep the full suite closed. The next length experiment can use 254 of the 256 sampled training questions with at least one verified, complete, single-span success. Of those, 213 have four usable responses, 32 have three, seven have two and two have one. Freeze per-question medians before the next update, keep monitoring and practice replies out of the budgets, and leave questions without a budget unpenalized. Check whether excess-length charges preserve correctness on hard questions.
