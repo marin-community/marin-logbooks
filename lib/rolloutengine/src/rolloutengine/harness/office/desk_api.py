@@ -76,7 +76,7 @@ class Endpoint:
 ROUTES: dict[str, Endpoint] = {}
 
 
-def route(method: str, path: str, operation: str):
+def route(method: str, path: str, operation: str, *, table: dict[str, Endpoint] = ROUTES):
     """Build the model tool, validation and browser input contract from a single handler signature."""
 
     def decorate(function: Callable):
@@ -89,10 +89,10 @@ def route(method: str, path: str, operation: str):
         body = create_model(function.__name__, __base__=Body, **fields)
         schema = body.model_json_schema()
         schema.pop("title")
-        if function.__name__ in ROUTES:
+        if function.__name__ in table:
             raise ValueError(function.__name__)
         definition = FunctionDefinition(name=function.__name__, parameters=schema)
-        ROUTES[function.__name__] = Endpoint(method, path, operation, body, function, definition)
+        table[function.__name__] = Endpoint(method, path, operation, body, function, definition)
         return function
 
     return decorate

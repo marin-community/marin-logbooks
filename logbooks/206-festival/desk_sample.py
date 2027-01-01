@@ -102,7 +102,14 @@ async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint, history: Histo
 
 
 def score(
-    label: str, archive: StoragePath, weights: StoragePath, output: StoragePath, history: History, panel: Panel
+    label: str,
+    archive: StoragePath,
+    weights: StoragePath,
+    output: StoragePath,
+    history: History,
+    panel: Panel,
+    *,
+    chunk_size: int | None = None,
 ) -> None:
     """Grade every task with fresh state on each draw, saving actions for private CPU replay."""
     configure_coreweave_s3()
@@ -117,7 +124,24 @@ def score(
         tasks = list(desk_catalog(path, panel.archive).values())
     config = ServedModelConfig(weights=str(weights), api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT)
     with local_inference(config, SERVER, num_chips=CHIPS) as session:
-        rows = asyncio.run(sample(tasks, session.model.endpoint, history, panel.draws))
+        rows = []
+        if chunk_size is None:
+            rows = asyncio.run(sample(tasks, session.model.endpoint, history, panel.draws))
+        else:
+            # Keep completed, independently seeded groups through scheduler preemptions.
+            for start in range(0, len(tasks), chunk_size):
+                part = tasks[start : start + chunk_size]
+                key = sha256(str((panel, history, OPTIONS, [t.id for t in part])).encode()).hexdigest()
+                path = StoragePath(f"{output}.{key}.part")
+                if not path.exists():
+                    block = asyncio.run(sample(part, session.model.endpoint, history, panel.draws))
+                    path.write_text(json.dumps(block))
+                block = json.loads(path.read_text())
+                assert len(block) == len(part) * panel.draws
+                rows.extend(block)
+                logging.info("Graded %d of %d attempts for %s", len(rows), len(tasks) * panel.draws, label)
+            order = {task.id: i for i, task in enumerate(tasks)}
+            rows.sort(key=lambda row: (row["draw"], order[row["result"]["id"]]))
     report = dict(
         history=history,
         fingerprint=identity,
