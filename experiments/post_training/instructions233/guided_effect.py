@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare matched Guided learning curves after checking each run with probe_report."""
+"""Compare matched learning curves after checking each run with probe_report."""
 
 import json
 from collections import Counter, defaultdict
@@ -27,17 +27,21 @@ class Measurements:
     aligned: list[reminder.Panel]
 
 
-def measure(path: Path, start: str) -> Measurements:
+def measure(path: Path, start: str, mix: str, seed: int) -> Measurements:
     """Validate the matching seed, starting model and full 448-task panel at each step."""
     receipt = json.loads(path.read_text())
     config = receipt["config"]
     model = config["inputs"]["model"]
     if (
         receipt["result"]["state"] != "succeeded"
-        or config["run"]["seed"] != 20261020
-        or config["skyrl"]["trainer"]["seed"] != 20261020
+        or config["run"]["seed"] != seed
+        or config["skyrl"]["trainer"]["seed"] != seed
     ):
-        raise ValueError("Expected a successful Guided run at the primary seed")
+        raise ValueError(f"Expected a successful run with seed {seed}")
+    for name in ("train_data", "validation_data"):
+        (source,) = config["inputs"][name]
+        if source["identity"].split("@")[0] != f"datasets/ih233/{mix}":
+            raise ValueError(f"Expected {mix} for {name}")
     if (
         f'{model["tokenizer_uri"]}@{model["tokenizer_revision"]}' != collect.MODELS[start]
         or model["tokenizer_revision"] not in model["identity"]
@@ -59,7 +63,7 @@ def measure(path: Path, start: str) -> Measurements:
     )
 
 
-def contrasts(before: list[reminder.Panel], after: list[reminder.Panel]) -> dict:
+def contrasts(before: list[reminder.Panel], after: list[reminder.Panel], names: tuple[str, str]) -> dict:
     """Resample by rule, keeping text and shell versions of a delivery together."""
     panels = (before[0], before[-1], after[0], after[-1])
     keys = panels[0].joint.keys()
@@ -84,8 +88,8 @@ def contrasts(before: list[reminder.Panel], after: list[reminder.Panel]) -> dict
         totals += rng.choice(values, (RESAMPLES, len(values)), axis=0).sum(axis=1)
     result = {}
     for label, coefficients in (
-        ("parent_gain", [-1, 1, 0, 0]),
-        ("merge_gain", [0, 0, -1, 1]),
+        (f"{names[0]}_gain", [-1, 1, 0, 0]),
+        (f"{names[1]}_gain", [0, 0, -1, 1]),
         ("gain_difference", [1, -1, -1, 1]),
         ("final_gap", [0, -1, 0, 1]),
     ):
@@ -109,24 +113,29 @@ def trajectory(run: Measurements) -> list[dict]:
 
 
 @click.command()
-@click.argument("parent", type=click.Path(path_type=Path, exists=True))
-@click.argument("merge", type=click.Path(path_type=Path, exists=True))
-def main(parent: Path, merge: Path):
-    """Read the two local terminal manifests and load their native evaluation records."""
+@click.argument("baseline", type=click.Path(path_type=Path, exists=True))
+@click.argument("candidate", type=click.Path(path_type=Path, exists=True))
+@click.option("--editions-seed", type=click.IntRange(20261020, 20261021))
+def main(baseline: Path, candidate: Path, editions_seed: int | None):
+    """Compare parent and merge on Guided, or Guided and Editions on v0.25 at the given seed."""
     configure_coreweave_s3()
-    a, b = measure(parent, "parent"), measure(merge, "snowball")
+    if editions_seed is None:
+        names = ("parent", "merge")
+        a = measure(baseline, "parent", "guided", 20261020)
+        b = measure(candidate, "snowball", "guided", 20261020)
+    else:
+        names = ("guided", "editions")
+        a = measure(baseline, "snowball", "guided", editions_seed)
+        b = measure(candidate, "snowball", "editions", editions_seed)
     if a.digests != b.digests:
-        raise ValueError("Evaluation tasks changed across releases")
-    click.echo(
-        json.dumps(
-            dict(
-                parent=trajectory(a),
-                merge=trajectory(b),
-                primary=contrasts(a.main, b.main),
-                aligned=contrasts(a.aligned, b.aligned),
-            )
-        )
-    )
+        raise ValueError("Evaluation tasks changed between runs")
+    result = {
+        names[0]: trajectory(a),
+        names[1]: trajectory(b),
+        "primary": contrasts(a.main, b.main, names),
+        "aligned": contrasts(a.aligned, b.aligned, names),
+    }
+    click.echo(json.dumps(result))
 
 
 if __name__ == "__main__":

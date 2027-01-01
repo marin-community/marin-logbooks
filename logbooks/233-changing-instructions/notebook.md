@@ -8186,3 +8186,25 @@ expiry, and `guided2` (.52) for all three groups. Reuse the .30
 IHEval and general outputs. Compare both paired differences. Task
 intervals describe uncertainty within a seed. With two seeds a
 difference between recipes can still reflect training variation.
+
+### 2027-01-01 23:23 UTC — Compare curves with the same resampling blocks
+
+Use the existing release comparison with a fixed v0.25 start and
+an explicit training seed. Check the mix in the training and
+validation manifests as well as matching all probe digests. Keep text
+and shell versions of each delivery in the same bootstrap draw.
+Replaying the original comparison with the revised code reproduced
+the −4.43 point difference in learning gains and its interval.
+
+```bash
+for trio in '30 79 20261020' '52 80 20261021'; do
+    read -r baseline candidate seed <<< "$trio"
+    uv run --no-sync python -m experiments.post_training.instructions233.guided_effect \
+        "curve-$baseline-terminal.json" "curve-$candidate-terminal.json" \
+        --editions-seed "$seed"
+done
+```
+
+Run `saved --compare` on the same pairs with `--paths` for the
+separate primary check of correct files and normal stops on both
+branches. Keep the development checkpoints fixed at update 75.
