@@ -2301,3 +2301,25 @@ Replay covered 6,656 training responses and 2,016 monitor responses. Of 1,664 gr
 Run the verified step-13 export once under the [frozen practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades). Reuse the original release and Boxperiod controls. The preview verified 256 distinct requests, the pinned release tokenizer and generation configuration, and interactive priority for the coordinator and one worker with eight H100s. Among 3,405 bundled files only the inference placement deadline differs from the pinned workspace. Preserve the first replies and reconcile both usage windows.
 
 Require at least 244 correct, at most 40,700 generated and 30,704 reasoning tokens, zero empty, malformed, unclosed or truncated replies, one leading nonempty reasoning span for each algebra question and no reasoning markers on GSM8K. Check savings on joint successes. Only the matched 23-task evaluation can establish the release claim.
+
+### 2027-01-01 Median13 mixed practice results
+
+[Median13](#2027-01-01-median13-mixed-practice-protocol) fails the [practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades). It scored 243/256, one below release, and used 54,645 generated tokens, 13,945 above budget. That is a 2.23× reduction relative to release. Algebra alone used 38,625 reasoning tokens, exceeding the total budget by 7,921. Malformed GSM8K replies prevent reporting an overall reasoning count. Keep the full suite closed.
+
+| Policy | Algebra correct | GSM8K correct | Algebra generated | GSM8K generated | Total generated | Algebra malformed | GSM8K malformed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 128 | 116 | 95,366 | 26,736 | 122,102 | 0 | 0 |
+| Boxperiod | 125 | 118 | 34,576 | 12,448 | 47,024 | 8 | 9 |
+| Median13 | 126 | 117 | 39,805 | 14,840 | 54,645 | 0 | 15 |
+
+All 128 Median13 algebra replies had one nonempty leading reasoning span. On GSM8K, 15 replies had an unmatched closing marker, 14 immediately before the box. All 15 scored correctly. Five of those questions also had malformed Boxperiod replies. No Median13 reply was empty, cut off or left open. The separate R1 scan found no structured tool calls, native tool IDs, unexpected role markers, tool markup or split thinking tags across these 256 replies. No tools were offered.
+
+Against release, Median13 gained five answers and lost six. On the 238 joint successes it used 48,642 generated tokens against 110,108. Against Boxperiod it gained four and lost four. On those 239 joint successes it used 48,727 tokens against 44,384. The nine algebra questions where Boxperiod exceeded 512 tokens cost 390 fewer tokens under Median13. The other 119 algebra questions cost 5,619 more and GSM8K cost 2,392 more. Under Median13, 16 algebra responses exceeded 512 tokens and accounted for 20,766 generated tokens, including 14 correct responses.
+
+The interactive coordinator succeeded. Iris reported the inference child killed with one preemption. The private capture verified the start record, 256 claims, 256 first replies and both server counter windows. The paired checks matched prompt token IDs across all three policies and verified request hashes. No replacement replies were needed.
+
+### 2027-01-01 Plan a two-mode stopping test
+
+The algebra-only continuation improved span integrity on the thinking task while the direct task still produced closing markers. Test whether a single policy can learn both boundaries. Start from Boxperiod to avoid inheriting the added length of the algebra-only continuation. Preserve the 368 training and 144 monitor algebra questions. The pinned worked split also has 256 distinct GSM8K questions, all with passing reference grades. None of the 768 training-source questions exactly matches a practice question. Shuffle the GSM8K questions with seed 1721231 and reserve 64 for internal monitoring. Keep the other 192 for training.
+
+First verify the native prompt tokens, grader and penalty on both modes. Algebra needs one nonempty leading span. Direct replies must contain neither reasoning marker, including on otherwise correct answers. Keep the original grader outcomes separate. Use a short on-policy smoke to verify both modes before testing any length preference. Check disjointness, per-mode accuracy, strict marker counts, stops and token costs. This development monitor cannot estimate Figure 2 rank. Preserve the mixed practice and release gates.
