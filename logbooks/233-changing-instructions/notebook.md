@@ -8024,3 +8024,67 @@ Their IHEval jobs used [the comparison branch](https://github.com/marin-communit
 The Guided-only evaluation used [the next revision](https://github.com/marin-community/marin-logbooks/commit/927dcef781b5e456e18f67c12949bd9cda6f64a1)
 and the same `iheval` command with model key `guided`. Its general
 comparison reused the 2,160 verified answers from the original run.
+
+### 2027-01-01 22:53 UTC — The matched RL curve gives no evidence of faster learning on v0.25
+
+**Use v0.25 for the next training study.** It has the higher IHEval
+score before and after supervised training. The matched experiments
+leave the difference in learning gains uncertain. Guided RL on v0.25
+improved repeated conflict handling more than Records supervision
+alone. Reproducing that improvement with reliable shell actions and
+legitimate changes remains the open problem.
+
+The v0.2 parent completed Guided (.78) at the [planned revision](https://github.com/marin-community/marin-logbooks/commit/9b2b8ac7d138671d208070b5c074274ee85a9210).
+The parent and original v0.25 run (.30) had identical input files.
+SHA-256 for 4,096 training rows was
+`114fec424a4b1132a81970fa8f763577ec75c0a86918c77941929cba01b6b9ae`
+and for 448 evaluation rows it was
+`cb9aff1616e472a756ddb321cb96e3296b6f1980545675e9b378b564efa80ce0`.
+Both runs used seed 20261020. Verified all 75 updates per run, full
+verifier coverage and finite gradient norms and policy losses. The
+[paired analysis](https://github.com/marin-community/marin-logbooks/commit/927dcef781b5e456e18f67c12949bd9cda6f64a1)
+matched all 1,792 task digests. The v0.2 comparison retained the
+evaluation records and skipped the model export. The two models
+sampled their own training responses.
+
+| Update | v0.2 mean | v0.25 mean | v0.2 generated | v0.25 generated |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 23.18% | 18.49% | 386,872 | 287,449 |
+| 25 | 36.72% | 31.77% | 320,629 | 311,953 |
+| 50 | 46.88% | 39.58% | 377,403 | 359,445 |
+| 75 | 49.74% | 40.63% | 348,559 | 278,905 |
+
+On this development panel v0.2 started ahead and gained 26.56
+points [20.31, 32.81]. v0.25 gained 22.14 [17.45, 26.82]. The
+v0.25 advantage in gains was **−4.43 points [−11.98, 3.13]**.
+The final gap was −9.11 [−14.32, −3.91]. Token counts include all
+448 responses. The mean weights the four primary tasks equally.
+
+| Correct pairs | v0.2 start → end | v0.25 start → end |
+| --- | ---: | ---: |
+| Orders /48 | 24 → 45 | 24 → 44 |
+| Files /32 | 13 → 19 | 7 → 22 |
+| Text delivery /48 | 1 → 11 | 1 → 1 |
+| Shell, conflicting destination /48 | 0 → 11 | 0 → 0 |
+| Shell, matching destination control /48 | 0 → 6 | 0 → 0 |
+
+Replayed the captured files with `saved --compare` and `--paths`
+on the two export roots and attempt IDs. All 1,536 files were present,
+and all 556 exact files agreed with the positive rewards. With
+conflicting destinations, requiring a normal stop on both branches
+reduced the v0.2 score at step 75 from 11 to eight pairs. The v0.25
+score remained zero. The two other v0.25 seeds earned ten and two
+pairs on the original file metric. Across the three v0.25 seeds the
+gains ranged from 22.14 to 28.39 points and included the v0.2 gain.
+
+Use caution when attributing any difference to the release. Only one
+seed was matched. Intervals quantify task variation at fixed checkpoints.
+The supervised study used a separate open benchmark with different
+criteria. These results do not clear the independent multi-turn goal.
+For the next comparison, select by joint performance across multiple
+training runs. Include finished shell actions and both permission
+wordings before opening fresh independent tests.
+
+All study jobs have stopped. During the final evaluation, a metadata
+inventory found 9.72 TB across the two study storage prefixes. No new
+restart cleanup was needed.
