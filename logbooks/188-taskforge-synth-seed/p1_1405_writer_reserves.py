@@ -64,6 +64,10 @@ def main():
     resume = "--resume-held" in options
     scale = "--scale" in options
     modes = ("math", "numeric") if "--numeric-verifiers" in options else None
+    if "--math-only" in options:
+        if family != "imo-answerbench" or modes is not None:
+            raise ValueError("The strict math-only refill applies to AnswerBench")
+        modes = ("math",)
     physics_tuple = "--physics-tuple" in options
     if physics_tuple:
         if family != "physics-verified" or modes is not None:
@@ -124,6 +128,13 @@ def main():
     instruction, candidates = family_records(family, available)
     if physics_tuple:
         instruction = PHYSICS_TUPLE
+    if family == "imo-answerbench" and modes == ("math",):
+        instruction += (
+            " State a new exact-integer problem with at least two interacting instance-specific constraints. "
+            "Confirm the published input and answer against the full worked derivation. Keep the exact integer "
+            "in the canonical reply and positive control. Grade that reply with the finished specification. "
+            "When it and the wrong-answer control pass, submit the same specification and controls."
+        )
     if family == "facts-grounding-v2":
         longbench = root / "p1/tf188-seeds/manifests/longbench-v2/seeds.json"
         allowed = document_assignments(
