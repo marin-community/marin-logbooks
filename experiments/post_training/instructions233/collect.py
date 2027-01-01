@@ -16,6 +16,9 @@ from rigging.auth import CfAccessTokenProvider
 from experiments.post_training.instructions233 import client, screen
 
 MODELS = {
+    "parent": "open-athena/Marin-Snowball-67B-A2B-v0.2@b6bec6aa5681a117ac511ed92538df652684c877",
+    "coldparent": "ih233-workshop-coldparent@2027.01.01.76-step-255",
+    "coldmerge": "ih233-workshop-coldmerge@2027.01.01.77-step-255",
     "snowball": "open-athena/Marin-Snowball-67B-A2B-v0.25@e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2",
     "contrast": "ih233-events-contrast@2026.12.31.1-step-23",
     "direct": "ih233-events-direct@2026.12.31.1-step-23",
@@ -62,7 +65,7 @@ MODELS = {
     "spaced": "ih233-spaced@2027.01.01.65-step-75",
     "qwen": "Qwen/Qwen3.6-35B-A3B@995ad96eacd98c81ed38be0c5b274b04031597b0",
 }
-CHECKPOINTS = [model for model in MODELS if model not in {"snowball", "qwen"}]
+CHECKPOINTS = [model for model in MODELS if model not in {"snowball", "parent", "qwen"}]
 BUDGET = client.Budget(4096, 12288, 16384)
 MAX_PROXY_CONNECTIONS = 40
 

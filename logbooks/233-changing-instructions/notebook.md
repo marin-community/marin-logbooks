@@ -7481,3 +7481,37 @@ gave these changes in percentage points with 95% intervals.
 
 The third Clauses coordinator started after the final Records general
 evaluation stopped. All three training runs use interactive priority.
+
+### 2027-01-01 20:12 UTC — Compare the M1-d merge with its v0.2 parent
+
+The [v0.25 BF16 release](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.25/tree/e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2)
+is the starting point already pinned by this study. The current release
+and study pin have the same 39 weight objects. The [v0.2 parent](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.2/tree/b6bec6aa5681a117ac511ed92538df652684c877)
+differs in all 39 shard objects but matches the tokenizer, template,
+model config, generation config and weight index. See #191 for the merge.
+
+Does the merge improve how much Snowball learns from the same demonstrations?
+Run `train.sh coldparent cw-us-east-02a submit` and repeat with
+`coldmerge` (.76 and .77). Both initialize directly from their respective
+releases. Omit Guided RL in both to isolate supervised adaptation.
+Use exactly the Records input digest, including the same 8,192 rows,
+last-answer loss, batch 32, 512 tokens, dropless routing, optimizer
+at 3e-7 and 256 steps. Both use the same training seed. Serve `parent`,
+`snowball`, `coldparent` and `coldmerge` with the existing four-GPU
+recipe. Reuse verified v0.25 responses where available.
+
+Primary contrast on open IHEval is the change in the six-condition mean
+on v0.25 minus the change on v0.2. Bootstrap the four observations
+together on 10,000 resamples of the 541 original task IDs. Report the
+final score gap separately. Inspect both-turn conflict, all-six success,
+Binding, saved service work, policy paraphrases, general scores and token
+counts. A single matched optimization run tests this recipe only.
+Keep fresh confirmation data closed. Both training plans and all ten
+additional serving plans passed dry runs. All 208 study tests passed.
+
+Average (.72) also finished. It solved 34/541 in all six conditions,
+with mean 52.99% versus 53.36% across the three Variety parents.
+It generated 4,026,664 tokens with 191 unfinished. On the general
+checks it passed 442/541 IFEval, 128/300 IFBench and 1,248/1,319 GSM8K
+with 2,098,382 generated tokens and 184 unfinished. Averaging did
+little to improve consistent conflict resolution.

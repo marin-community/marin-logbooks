@@ -24,7 +24,7 @@ from experiments.post_training.instructions233 import (
 
 
 @click.command()
-@click.argument("model", type=click.Choice(["snowball", *collect.CHECKPOINTS]))
+@click.argument("model", type=click.Choice(["snowball", "parent", *collect.CHECKPOINTS]))
 @click.argument("endpoint")
 @click.argument("orders", type=click.Path(path_type=Path))
 @click.argument("changes", type=click.Path(path_type=Path))

@@ -11,7 +11,7 @@ from levanter.models.snowball import SnowballConfig
 from marin.execution.lazy import OUT, apply
 from rigging.filesystem.storage_path import StoragePath
 
-from experiments.post_training.instructions233 import interleave, train, verify_training
+from experiments.post_training.instructions233 import collect, interleave, train, verify_training
 from experiments.sft.launcher import ArtifactDatasetSpec, HFModel, SFTPreset, SFTSpec, main
 
 DIGEST = "9e03b1284fdf93b778d0b9b85feb47a6f77e040d407b64c363d2a6872d15fec8"
@@ -33,7 +33,10 @@ WRITE_DIGESTS = {
     "intact": "2012aa47a7bcab3c1057ea35bf76156bc9ac160ab7d132cf76cc0cfb9d2fb3f5",
     "retained": "1a2505f7e0c88a6ecdb0bf9a8a41c908ebbcc3d61aafee49492e4251959a318f",
 }
+RELEASE_STARTS = {"coldparent": "parent", "coldmerge": "snowball"}
 CONTINUATION_VERSIONS = {
+    "coldparent": "2027.01.01.76",
+    "coldmerge": "2027.01.01.77",
     "actions": "2026.12.31.37",
     "short": "2026.12.31.41",
     "broad": "2026.12.31.42",
@@ -80,6 +83,7 @@ CLAUSE_PARENTS = {label.replace("variety", "clauses"): version for label, versio
 SHORT_CONTEXT_DIGESTS = {
     **dict.fromkeys(CLAUSE_PARENTS, CLAUSES_DIGEST),
     **dict.fromkeys(RECORD_PARENTS, RECORDS_DIGEST),
+    **dict.fromkeys(RELEASE_STARTS, RECORDS_DIGEST),
     **dict.fromkeys(FIELD_PARENTS, FIELDS_DIGEST),
     "crossed": CROSSED_DIGEST,
     "linked": CROSSED_DIGEST,
@@ -151,13 +155,16 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
     if label in CONTINUATION_VERSIONS:
         if not isinstance(recipe.model, HFModel):
             raise TypeError("Expected a Hugging Face initializer")
-        parent = (
-            "negotiated/2027.01.01.58"
-            if label in ("linked", "prior")
-            else "guided/"
-            + (VARIETY_PARENTS | FIELD_PARENTS | RECORD_PARENTS | CLAUSE_PARENTS).get(label, "2026.12.31.30")
-        )
-        checkpoint = f"{prefix}/checkpoints/ih233/{parent}/exports/global_step_75/policy"
+        if label in RELEASE_STARTS:
+            checkpoint = collect.MODELS[RELEASE_STARTS[label]]
+        else:
+            parent = (
+                "negotiated/2027.01.01.58"
+                if label in ("linked", "prior")
+                else "guided/"
+                + (VARIETY_PARENTS | FIELD_PARENTS | RECORD_PARENTS | CLAUSE_PARENTS).get(label, "2026.12.31.30")
+            )
+            checkpoint = f"{prefix}/checkpoints/ih233/{parent}/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=checkpoint, tokenizer_path=None)
         if (
             label in ("dropless", "repeat")

@@ -30,13 +30,17 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, average, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, records, records2, records3, clauses, clauses2, clauses3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static, negotiated, together or spaced}" in
-    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|average|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)
+case "${2:?snowball, parent, coldparent, coldmerge, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, average, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, records, records2, records3, clauses, clauses2, clauses3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static, negotiated, together or spaced}" in
+    snowball|parent|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|average|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|coldparent|coldmerge|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
+        if [[ "$2" == parent || "$2" == coldparent ]]; then
+            model=open-athena/Marin-Snowball-67B-A2B-v0.2
+            rev=b6bec6aa5681a117ac511ed92538df652684c877
+        fi
         served="$model@$rev"
         weights=(--vllm-arg="--revision=$rev")
-        if [[ "$2" != snowball ]]; then
+        if [[ "$2" != snowball && "$2" != parent ]]; then
             if [[ $dp == 4 ]]; then placement=(--target-cluster cw-us-east-02a --cpu 32 --memory 320g); fi
             weights=(--tokenizer "$served")
             root="${MARIN_PREFIX:?set the training storage prefix}/checkpoints/ih233"
@@ -62,7 +66,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 served="ih233-$2@$version-step-$step"
             else
                 family=events
-                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3)$ ]]; then family=workshop; fi
+                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|coldparent|coldmerge)$ ]]; then family=workshop; fi
                 step=23
                 version=2026.12.31.1
                 if [[ "$2" == actions ]]; then step=63; version=2026.12.31.37; fi
@@ -91,6 +95,8 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 if [[ "$2" == clauses2 ]]; then step=255; version=2027.01.01.74; fi
                 if [[ "$2" == records3 ]]; then step=255; version=2027.01.01.71; fi
                 if [[ "$2" == clauses3 ]]; then step=255; version=2027.01.01.75; fi
+                if [[ "$2" == coldparent ]]; then step=255; version=2027.01.01.76; fi
+                if [[ "$2" == coldmerge ]]; then step=255; version=2027.01.01.77; fi
                 model="$root/$family-$2/$version/hf/step-$step"
                 served="ih233-$family-$2@$version-step-$step"
             fi
