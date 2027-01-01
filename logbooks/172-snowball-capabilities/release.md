@@ -2458,3 +2458,25 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm dualmore --version 2027.01.01.10
 uv run --no-sync python -m "$module" --arm dualmore --version 2027.01.01.10 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Dualmore loses two completed algebra answers
+
+[Dualmore](https://github.com/marin-community/marin-logbooks/blob/02ec5dfc61356ed56e22f5c3ac2344a4c6359df9/experiments/post_training/capabilities172/release_length.py) missed the [step-16 requirements](#2027-01-01-continue-the-mixed-stopping-trial). It finished at 138/144 algebra and 63/64 direct with three cutoffs. It needed at least 141 algebra successes and at most two cutoffs. Skip practice and the full suite. Earlier steps were diagnostic only.
+
+| Greedy monitor | Algebra correct | Direct correct | Generated | Reasoning | Algebra cutoffs | Direct marker faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dualshort step 16 | 141 | 63 | 31,336 | 24,608 | 2 | 0 |
+| Dualmore step 0 | 140 | 63 | 31,974 | 25,185 | 3 | 0 |
+| Dualmore step 16 | 138 | 63 | 31,169 | 24,509 | 3 | 0 |
+
+The same three algebra questions hit the 1,024-token cap at both Dualmore endpoints. Two other answers went from correct to wrong despite completing both times. Together those two grew from 797 to 1,000 tokens. The 138 jointly correct algebra replies fell from 22,536 to 21,658 generated tokens. All direct grades held, with 10 more tokens on the 63 jointly correct replies. Remeasuring Dualshort changed three algebra grades and added 638 generated tokens. The 167 generated and 99 reasoning tokens saved against the previous endpoint are small compared with that variation.
+
+The export contained 502 tensors across 39 shards with matching tokenizer bytes. Replay checked all 8,192 training and 3,536 monitor records. All 16 training panels matched Dualshort by question ID. The verifier accepted 5,129/5,376 algebra and 2,702/2,816 direct responses. Training logged 3,505 length charges, 95 boundary charges, 41 termination charges and 15 loop charges.
+
+Sampled direct marker faults fell from 93/2,816 in Dualshort to 43/2,816 in Dualmore. Across four successive blocks Dualmore had 10/684, 13/704, 10/732 and 10/696. The final block was close to Dualshort’s 12/696. Of the 43 malformed direct replies, 42 passed the answer verifier. The greedy direct monitor saw no faults at any of the 17 checks. It gives limited evidence about sampled formatting.
+
+### 2027-01-01 Compare median and shortest references in mixed training
+
+Run Dualmedian from the same Dualshort export as Dualmore. Keep the 16 updates, optimizer initialization, split, seed, boundary costs and direct training unchanged. For algebra groups with four clean correct completions, charge 0.25 times the fraction of each reply above the group median, floored at zero. On the archived Dualmore draws this would have charged 2,335 replies across 1,189 eligible groups, compared with 3,505 under the shortest rule. This counts exposure on fixed draws. Only a new on-policy run can measure the training effect.
+
+Use the same [step-16 promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial), including comparison against Dualshort and the new step zero. Check all 16 training panels against Dualmore, replay grades and costs, compare paired gains and losses and track sampled direct faults by block. Preserve the mixed practice and release gates.
