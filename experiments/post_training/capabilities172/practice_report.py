@@ -5,6 +5,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,7 +37,13 @@ def grade(row: dict, index: int, answer: str) -> bool:
     return bool(gsm_transfer.grade(case, answer, "stop")["native_flexible_correct"])
 
 
-def read_arm(root: Path, panel: list[dict], tokenizer: Tokenizer) -> list[Result]:
+def read_arm(
+    root: Path,
+    panel: list[dict],
+    tokenizer: Tokenizer,
+    *,
+    request_options: Callable[[dict, int], dict] = release_practice.request_options,
+) -> list[Result]:
     """Verify request identities, counters and completion records before comparison."""
     meta = json.loads((root / "started.json").read_bytes())
     results = []
@@ -44,7 +51,7 @@ def read_arm(root: Path, panel: list[dict], tokenizer: Tokenizer) -> list[Result
     for index, row in enumerate(panel):
         record = json.loads((root / f"{index}.json").read_bytes())
         claim = json.loads((root / f"{index}.claim").read_bytes())
-        options = release_practice.request_options(row, index)
+        options = request_options(row, index)
         identity = {"index": index, "model": meta["model"], "request": release_practice.request_hash(options)}
         response = record.pop("response")
         if record != identity or claim != identity or response["model"] != meta["model"]:
