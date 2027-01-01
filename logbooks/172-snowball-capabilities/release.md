@@ -2044,3 +2044,47 @@ uv run --no-sync python -m "$module" --arm length16 --version 2027.01.01.2
 ```
 
 For submission, append `--tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run` to the selected command. Verify the control before submitting the treatment.
+
+### 2027-01-01 Matched 16-update results
+
+The alternating length cost slowed the growth of answers on the internal algebra monitor. It did not shorten answers relative to the treatment's own starting point. At the [prespecified endpoint](#2027-01-01-matched-stopping-comparison), the treatment used 5.05% fewer generated tokens and 5.30% fewer reasoning tokens than the stopping control. It answered three fewer questions correctly. Neither checkpoint advances to mixed practice or the release suite.
+
+Both runs used the [archived launcher](https://github.com/marin-community/marin-logbooks/blob/09f4be56cf3551af7fcab9fa77c7fd31fb0177c9/experiments/post_training/capabilities172/release_length.py) at version `2027.01.01.2`. Each terminal receipt matched the expected attempt and checkpoint. Both tokenizers matched the reference bytes. Each export contained 39 shards with 476 BF16 tensors and 26 FP32 router biases, verified from the index and headers. Both runs finished without preemptions. Each private archive contained 8,192 training responses and 2,448 greedy monitor responses. All 16 sets of 128 training questions matched by update, covering 368 distinct questions. Both arms scored the same 144 monitor questions at all 17 measurements.
+
+| Arm | Step | Correct | Generated | Reasoning | Cutoffs | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stopping control | 0 | 137 | 27,348 | 26,015 | 3 | 0 |
+| Stopping control | 16 | 141 | 29,936 | 28,611 | 3 | 0 |
+| Alternating cost | 0 | 138 | 27,776 | 26,445* | 3 | 1 |
+| Alternating cost | 16 | 138 | 28,425 | 27,095 | 3 | 0 |
+
+The meter counts tokens inside reasoning spans through the cutoff. All three cutoffs in each row left an open span. The starred count is provisional because one additional response had a malformed marker. Excluding that question from all four measurements gives 25,815 to 28,373 reasoning tokens for the control and 26,238 to 26,865 for the treatment. The primary comparison includes every question.
+
+The starting scores differed despite the common checkpoint. The control gained five correct answers and lost one, adding 2,588 generated tokens. The treatment gained two and lost two, adding 649. The treatment's change relative to the control was four fewer correct answers and 1,939 fewer additional generated tokens. This single-seed monitor cannot establish a reproducible accuracy difference.
+
+At step 16, the treatment gained one answer and lost four against the control. On the 140 questions that finished in both runs it gained none, lost three and saved 1,909 generated tokens. On the 137 questions both answered correctly, generation fell from 25,488 to 24,239 tokens. The treatment was shorter on 75, tied on 22 and longer on 40. The median saving was three tokens. These subsets help explain the difference and do not replace the full totals.
+
+| Update | Control correct | Cost correct | Control generated | Cost generated | Training responses charged |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 137 | 139 | 27,162 | 27,442 | 159 |
+| 2 | 140 | 140 | 27,175 | 27,225 | 0 |
+| 3 | 138 | 137 | 27,778 | 27,934 | 162 |
+| 4 | 139 | 138 | 27,554 | 28,002 | 0 |
+| 5 | 139 | 137 | 27,929 | 27,800 | 155 |
+| 6 | 138 | 139 | 27,385 | 27,493 | 0 |
+| 7 | 139 | 138 | 28,064 | 28,214 | 158 |
+| 8 | 137 | 138 | 27,521 | 27,749 | 0 |
+| 9 | 140 | 137 | 28,112 | 28,471 | 163 |
+| 10 | 141 | 137 | 29,375 | 28,467 | 0 |
+| 11 | 139 | 138 | 29,462 | 27,738 | 152 |
+| 12 | 141 | 138 | 29,824 | 28,081 | 0 |
+| 13 | 140 | 138 | 30,464 | 27,777 | 151 |
+| 14 | 140 | 139 | 29,546 | 27,692 | 0 |
+| 15 | 141 | 139 | 30,018 | 28,262 | 167 |
+| 16 | 141 | 138 | 29,936 | 28,425 | 0 |
+
+Replaying the frozen medians, archived grades, stop reasons and token counts reproduced the number and mean cost of the length charges at every update. The control incurred none. The treatment charged 1,267 of 4,096 responses on odd updates and none on even updates. The verifier accepted 7,825 training responses in the control and 7,794 in the treatment. Training length stops fell from 107 to 98 while reasoning marker penalties rose from 88 to 121. These are training counts.
+
+On odd updates, 849 of the 1,024 treatment groups had four clean, correct responses. Every one of those 849 groups contained lengths that differed, but the frozen cost distinguished responses in only 513. Of the 1,267 charges, 101 fell on successes in groups with at least one failure. The remaining 37 outside the fully clean groups fell in groups with all four grades correct and at least one ineligible response.
+
+The next hypothesis is to compare lengths within each group only when all four answers are clean and correct. Preserve the stopping and correctness rewards on every other group. This would give a length signal on more fully solved questions and leave partial successes alone. The replay measures eligibility only. A new trial must measure the effect on accuracy, cutoffs and both token totals.
