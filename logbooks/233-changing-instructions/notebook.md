@@ -5428,3 +5428,53 @@ Keep the independent comparison closed.
 Static and Negotiated started from release using versions
 `2027.01.01.56` and `2027.01.01.57`, respectively. These models
 will use open development data for selection.
+
+### 2027-01-01 10:16 UTC — One of three seeds clears both headline text targets
+
+Verified 3,600 first responses and both prompt commitments for each
+replication. The release comparator, grading and presentation are
+unchanged. This completes the independent Amendments comparison.
+Only seed 20261021 cleared both primary targets. No seed cleared all
+selective change or agent criteria. Do not select a deployment
+checkpoint on these results.
+
+| Model or RL seed | Joint / 1,200 | Joint | Error reduction | Plain / 1,200 | Unfinished histories | Generated history tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release Meaning | 520 | 43.33% | — | 1,041 | 673 | 6,147,637 |
+| Variety 20261020 | 609 | 50.75% | 13.09% | 828 | 0 | 1,544,821 |
+| Variety 20261021 | 1,017 | 84.75% | 73.09% | 1,071 | 0 | 2,304,680 |
+| Variety 20261022 | 908 | 75.67% | 57.06% | 1,044 | 2 | 2,275,550 |
+
+Seed 20261021 gained 563 pairs and lost 66 against v0.25.
+The difference was +41.42 percentage points [38.42, 44.33].
+The plain difference was +2.50 points [0.17, 4.83]. Seed
+20261022 gained 500 pairs and lost 112, up 32.33 points
+[29.16, 35.50]. The plain difference was +0.25 points
+[−2.08, 2.67]. The lower bound narrowly missed the −2 point
+margin. Generation fell 62.51% and 62.98% respectively.
+Total tokens on histories fell to 3,859,740 and 3,830,610 from
+7,158,471. Intervals are paired over tasks within skill for each
+fixed model. All three seeds shared the same tasks.
+
+| Skill, out of 200 | Release | 20261020 | 20261021 | 20261022 |
+| --- | ---: | ---: | ---: | ---: |
+| Composition | 148 | 97 | 173 | 156 |
+| Authority | 108 | 103 | 178 | 143 |
+| Revision | 61 | 98 | 168 | 161 |
+| Persistence | 133 | 105 | 165 | 150 |
+| Source discrimination | 61 | 94 | 158 | 154 |
+| Conditional execution | 9 | 112 | 175 | 144 |
+
+Both new replications cleared the 70% floor in every skill.
+For seed 20261021 applying changes passed 1,096/1,200, keeping
+protected values passed 1,092/1,200 and preserving other fields
+passed 2,220/2,400. Seed 20261022 passed 1,057, 1,013 and 2,145
+respectively. All six proportions are below 95%.
+
+Format explains much of the variation descriptively. The three
+seeds solved 534, 554 and 520 of 600 pipe pairs and 75, 463 and
+388 of 600 JSON pairs. Of 1,200 JSON history responses per seed,
+763, 122 and 152 had only a digit quoting error under the same
+diagnostic as before. No credit was awarded for those responses.
+The success of a single seed does not establish reliable transfer.
+Check the same native general benchmarks on both replications.
