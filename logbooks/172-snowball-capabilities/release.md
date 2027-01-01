@@ -2652,3 +2652,9 @@ uv run --no-sync python -m "$module" train --initializer "$initializer" --run
 ```
 
 Require four successful training tasks, four finite losses in one execution and a verified step-3 export. Then compare the 256 first replies to Dualshort and the release under original decoding. Report direct marker faults, paired accuracy and token costs on shared successes. Keep all practice and release thresholds unchanged.
+
+### Dualshort repair checkpoint verification
+
+All four workers completed training. The four losses were finite and came from one execution. Training loss moved from 0.4473 on the first batch to 0.3815 on the last. The step-3 export contained all 79 weight shards and the expected parameter names. The practice preview verified 256 distinct request hashes and confirmed interactive priority for the coordinator and inference worker.
+
+Use the same 256 prompts, generation settings, seeds and scoring as the original release. Compare the repair with its Dualshort starting point to measure the effect of four updates. Count unmatched reasoning markers on direct prompts separately from correctness. Compare token totals with the release and check savings on the questions both models answered correctly.
