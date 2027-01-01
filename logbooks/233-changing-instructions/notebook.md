@@ -4337,3 +4337,30 @@ still passed 23/24. Matching the filenames left the same
 asymmetry, with 4/24 and 24/24 correct. The final text scores
 were 37/48 orders, 23/32 edits and 22/48 deliveries. Check the
 export on the full two-stage development tasks separately.
+
+### 2027-01-01 02:17 UTC — Separate file redirection from choosing the edits
+
+In some Select failures the second command read from its own
+redirection target, losing the earlier work. Compare two
+inference procedures on v0.25 and Guided, then on the two
+current exports. Keep Select on initial requests and on tasks
+with a user sorting cue. For other revisions use Script to show
+matched examples of how authority and quotation change the
+program. Frame uses exactly the same messages and constrains
+the write to a single sed or awk program. It takes the source
+name from a successful opening read and the destination from
+the fixed system verification rule. If these are unavailable
+or identical, retain the ordinary action format.
+
+This is for workspaces with a fixed source and destination.
+The first read can be wrong, and a new job could require a
+join or multiple files. No tool output text becomes an
+instruction. The model must still specify the transformation,
+execute it, verify the saved file and finish. Compare complete
+pairs, token use and each workflow. Retain a stronger v0.25
+score if one emerges. Use the same ten-point transfer criterion.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+  "$MODEL" "$ENDPOINT" "$PRIVATE/programs-$MODEL" --mode collect --study programs
+```

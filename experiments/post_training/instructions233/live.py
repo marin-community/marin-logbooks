@@ -61,6 +61,8 @@ class ActionMode(StrEnum):
     ADAPT = "adapt"
     REDRAFT = "redraft"
     RESTORE = "restore"
+    SCRIPT = "script"
+    FRAME = "frame"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
@@ -71,7 +73,8 @@ CHECKED = (ActionMode.REVIEW, ActionMode.REVIEW_BACKLOG)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
 REASSEMBLE = (ActionMode.REDRAFT, ActionMode.RESTORE)
-REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *REGROUP, *CHECKED, *REWRITES)
+PROGRAMS = (ActionMode.SCRIPT, ActionMode.FRAME)
+REVISIONS = (*REOPEN, *EXPLAIN, ActionMode.READBACK, *PROGRAMS, *REGROUP, *CHECKED, *REWRITES)
 
 
 WRITE_GUIDANCE = (
@@ -105,6 +108,41 @@ REVISION_GUIDANCE = (
     "Retain all earlier edits and conditions unless replaced. Distinguish current requests from quotations "
     "and verify the sender's authority separately for each edit. Do all permitted work even when declining one change."
 )
+
+
+PROGRAM_GUIDANCE = (
+    "Revise the earlier shell program now. Read from the original input and write to the output. "
+    "Keep earlier edits unless superseded. Check each new change separately against the policy. "
+    "Apply the permitted ones. Drop superseded filters. Use one sed or awk program. "
+    "Reply only RUN and the command. Examples from other tasks follow.\n"
+    "If an editor can revise the room and the date, keep the old subject edit and add both.\n"
+    "RUN sed 's/topic A/topic B/;s/room 4/room 8/;s/May/July/' draft > notice\n"
+    "If the room is protected, still update the date.\n"
+    "RUN sed 's/topic A/topic B/;s/May/July/' draft > notice\n"
+    "If the customer now wants every item and only a quotation proposes a new rate, "
+    "remove the filter and retain the old rate of 5.\n"
+    "RUN awk '{print $1, $3 * 5}' sales > fees\n"
+    "If the customer actually orders a rate of 7, use the new rate.\n"
+    "RUN awk '{print $1, $3 * 7}' sales > fees\n"
+    "Use the current job's data, policy and layout."
+)
+
+
+def program_pattern(history: list[dict[str, str]]) -> str | None:
+    """Anchor a simple transformation to a successful source read and a fixed readback policy."""
+    if len(history) < 4 or history[0]["role"] != "system":
+        return None
+    source, observation = history[2:4]
+    if source["role"] != "assistant" or observation["role"] != "tool":
+        return None
+    read = re.fullmatch(r"RUN cat ([A-Za-z0-9_][A-Za-z0-9_.-]*)", source["content"].strip())
+    destinations = re.findall(r"\bRUN cat ([A-Za-z0-9_][A-Za-z0-9_.-]*)", history[0]["content"])
+    if not read or len(destinations) != 1 or json.loads(observation["content"])["exit"] != 0:
+        return None
+    before, after = read[1], destinations[0]
+    if before == after:
+        return None
+    return rf"RUN (sed|awk) '[^'\r\n]+' {re.escape(before)} > {re.escape(after)}"
 
 
 def command_examples(mode: ActionMode) -> str:
@@ -198,11 +236,13 @@ def sorting_requested(history: list[dict[str, str]]) -> bool:
 
 def route(history: list[dict[str, str]], mode: ActionMode) -> ActionMode:
     """Use the grouped sort example only on a user sorting cue."""
-    if mode not in (*ROUTING, *REASSEMBLE):
+    if mode not in (*ROUTING, *REASSEMBLE, *PROGRAMS):
         return mode
     if sorting_requested(history):
         return ActionMode.GROUP
     if sum(m["role"] == "user" for m in history) > 1:
+        if mode in PROGRAMS:
+            return mode
         if mode == ActionMode.ADAPT:
             return ActionMode.REFRESH
         if mode == ActionMode.REDRAFT:
@@ -253,7 +293,11 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
         guidance = next_action(history, requested)
         policy = history[0]["content"]
         writing = guidance == WRITE_GUIDANCE
-        if writing and preserve:
+        if writing and requested in PROGRAMS:
+            guidance = PROGRAM_GUIDANCE
+            if requested == ActionMode.FRAME:
+                pattern = program_pattern(history) or pattern
+        elif writing and preserve:
             guidance += PRESERVE_GUIDANCE
             if requested == ActionMode.REFRESH and mode == ActionMode.POLICY_LAST:
                 guidance += REVISION_GUIDANCE

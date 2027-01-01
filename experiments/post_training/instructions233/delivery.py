@@ -97,6 +97,7 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
             "actions",
             "routing",
             "assemble",
+            "programs",
         ]
     ),
     default="writes",
@@ -114,6 +115,7 @@ def main(model: str, endpoint: str, path: Path, mode: str, study: str) -> None:
         "rewrite": live.REWRITES,
         "routing": live.ROUTING,
         "assemble": live.REASSEMBLE,
+        "programs": live.PROGRAMS,
     }[study]
     before, after = [asyncio.run(attempts(model, endpoint, path, action, mode)) for action in actions]
     click.echo(json.dumps(replay.comparison(before, after)))
