@@ -419,6 +419,7 @@ class SkyRLRetentionPolicy:
     resume_checkpoint_count: int = 2
     temporary_storage_ttl_days: int = SKYRL_TEMPORARY_STORAGE_TTL_DAYS
     checkpoints_in_run_output: bool = False
+    temporary_in_run_output: bool = False
 
     def __post_init__(self) -> None:
         if not 1 <= self.resume_checkpoint_count <= 10:
@@ -1151,6 +1152,8 @@ def skyrl_step(
         attempt_id = "<attempt_id>" if ctx.is_fingerprint else f"a{uuid.uuid4().hex[:11]}"
         if ctx.is_fingerprint:
             temporary_root = "<temporary_output_path>"
+        elif spec.retention.temporary_in_run_output:
+            temporary_root = prefix_join(ctx.output_path, "temporary")
         else:
             temporary_root = skyrl_temporary_run_path(
                 ctx.output_path,

@@ -438,6 +438,7 @@ class Preset:
     wandb_entity: str
     retention: SkyRLRetentionPolicy
     temporary_output: bool = False
+    output_root: str | None = None
     export: CheckpointPolicy = "none"
     batch_mix: BatchMix | None = None
     held_out_tasks: str | None = None

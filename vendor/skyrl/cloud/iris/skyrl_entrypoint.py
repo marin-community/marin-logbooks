@@ -14,6 +14,7 @@ from iris.cluster.client.job_info import get_job_info
 from marinskyrl.resource_locator import is_cloud_uri
 from marinskyrl.task_sources import DirectoryDataSource, PreparedTaskCacheSource, data_source
 from rigging.filesystem.cluster_config import marin_temp_bucket
+from rigging.filesystem.storage_path import StoragePath
 from finestore.rl.run_records import (
     AttemptRecord,
     read_attempt,
@@ -32,10 +33,16 @@ def _prepared_task_cache_source(config: DictConfig) -> PreparedTaskCacheSource |
     checkpoint_root = str(config.artifacts.checkpoint_root)
     if not isinstance(source, DirectoryDataSource) or not is_cloud_uri(source.uri) or not is_cloud_uri(checkpoint_root):
         return None
+    # Prepared rows contain full TaskSpecs and must inherit restricted checkpoint access.
+    cache_dir = (
+        str(StoragePath(checkpoint_root).parent / "prepared-tasks")
+        if "/private/" in checkpoint_root
+        else marin_temp_bucket(14, prefix="marinskyrl/prepared-tasks", source_prefix=checkpoint_root)
+    )
     return PreparedTaskCacheSource(
         path=source.resolved_path(),
         identity=source.identity,
-        cache_dir=marin_temp_bucket(14, prefix="marinskyrl/prepared-tasks", source_prefix=checkpoint_root),
+        cache_dir=cache_dir,
     )
 
 
