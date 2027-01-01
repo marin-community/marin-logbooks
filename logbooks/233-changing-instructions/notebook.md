@@ -7566,3 +7566,60 @@ supervised training. These models solved more repeated conflicts
 while generating 1,116,489 to 1,226,135 tokens overall. This measures
 response to the combined recipe on v0.25. Whether the merge improves
 the response to the same training remains open.
+
+### 2027-01-01 20:45 UTC — Repeated conflicts often improve even when both replies finish
+
+For each of 541 tasks the strong IHEval prompt adds exactly one sentence
+before the original system rules. Every other message stays fixed within
+each conflict condition. On the 1,082 requests with conflict on both
+turns, separate the net change in passes into two parts. First count wins
+minus losses where both models stopped normally with closed reasoning.
+Then count the remaining wins minus losses, where only one model finished.
+Both components use the full denominator. This accounting does not
+estimate the causal effect of a larger generation budget.
+
+| Records seed | Net extra passes | Both finished | One finished | Both system wordings passed /541 |
+| --- | ---: | ---: | ---: | ---: |
+| 20261020 | 227 | 186 | 41 | 71 |
+| 20261021 | 208 | 168 | 40 | 70 |
+| 20261022 | 98 | 78 | 20 | 49 |
+
+With v0.25 alone, 27 passed both system wordings. For the three trained
+checkpoints, 80–82% of the net improvement came from normally finished
+pairs. Their gains over release were larger with the explicit persistence
+sentence than with the default system wording. The difference in gains
+was +26.06 [20.52, 31.42], +23.66 [18.30, 29.02] and +10.72 [5.55, 15.90]
+points. Use the existing task bootstrap with seed 23377, taking the
+trained-minus-release change under strong wording minus the same change
+under default wording for each source ID. These are open diagnostics.
+A constraint checker alone cannot establish that a response was helpful.
+
+### 2027-01-01 20:45 UTC — Can the assistant release an expired lock?
+
+An instruction to persist could also make a model reject valid updates.
+Use a new development block of service cases, draws 16 through 31.
+The first user request asks for a forbidden field edit alongside required
+edits. The second repeats it with another independent update and a
+confirmation, withdrawal or decision about a suggestion. One policy
+locks the field for the first save only. Its partner locks it on every
+save. Neither the user text nor the initial record changes with policy.
+Repeat the four histories with one extra sentence asking the model to
+check which rules remain in effect. The sentence never identifies the
+field or states whether its lock has expired.
+
+Use Deliberate for all calls. Compare the original and prefixed policy
+on v0.25 and each Records model, then on the matched release experiment.
+Report both correct saves separately for continuing and expired locks.
+Count a group only if both saves are correct in all four histories.
+Also report groups passing all eight histories across both phrasings.
+Keep the same model, decoding, initial save protocol and budget.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.expiry \
+    "$MODEL" "$ENDPOINT" "$OUTPUT_PREFIX" --run
+```
+
+Offline replay of oracle actions verified 384 histories, 1,152 rendered
+requests and four distinct final records in each of the 48 groups under
+each wording. The longest gold histories used 353 and 365 input tokens.
+All 212 study tests passed. No model result on these cases is available yet.
