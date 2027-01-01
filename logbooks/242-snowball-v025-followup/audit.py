@@ -18,6 +18,19 @@ from evalrecords.records import RunStatus, read_record
 from rigging.filesystem.storage_path import StoragePath
 
 CANONICAL_CW_EVAL_ROOT = "s3://marin-us-east-02a/marin/evals"
+REGRESSION_PROBES = (
+    "arc-agi-2",
+    "ds-1000",
+    "genomeqa",
+    "gpqa-diamond",
+    "ifbench",
+    "livecodebench",
+    "ot-tblite",
+    "pdbthink",
+    "physics-verified",
+    "simpleqa-verified",
+)
+PROBE_TOKEN_CAPS = {"ds-1000": 32768, "ot-tblite": 32768, "genomeqa": 65536}
 
 
 def pinned_runs(
@@ -124,9 +137,40 @@ def judge(output: str, census_output: str) -> int:
     return aggregate.main()
 
 
+def regressions(output: str, directory: Path, manifest: dict[str, str], eval_root: str) -> int:
+    """Reuse Mochi's paired, question-clustered regression audit on the December probes."""
+    audit = importlib.import_module("audit_arms")
+    token_tools = importlib.import_module("tok_helpers")
+    baseline = json.loads(RUN_MANIFEST.read_text())
+    pinned_runs(tuple(baseline), manifest=manifest, eval_root=eval_root)
+    tokenizer = token_tools.download_tokenizer(TOKENIZER, directory / "tokenizer")
+    comparison = audit._compare_group(
+        tokenizer,
+        {
+            "group": "snowball-v025-december-probes",
+            "baseline_arm": "baseline",
+            "edited_arms": ["variant"],
+            "benchmarks": {
+                name: {
+                    "runs": {"baseline": f"{EVAL_ROOT}/{baseline[name]}", "variant": f"{eval_root}/{manifest[name]}"},
+                    "cap": PROBE_TOKEN_CAPS.get(name, 131072),
+                }
+                for name in REGRESSION_PROBES
+            },
+        },
+    )["results"]["variant"]
+    probes = comparison["per_benchmark"]
+    if set(probes) != set(REGRESSION_PROBES):
+        raise ValueError("A Mochi regression probe has no matched December trials")
+    summary = {name: {key: probes[name][key] for key in ("n_paired", "primary_boot", "paired_flips")} for name in probes}
+    StoragePath(f"{output}/paired-regressions.json").write_text(json.dumps(summary, indent=2))
+    print("SNOWBALL_REGRESSION_PROBES", json.dumps(summary, sort_keys=True))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("census", "judge"))
+    parser.add_argument("phase", choices=("census", "judge", "regressions"))
     parser.add_argument("--output", required=True)
     parser.add_argument("--census-output", help="Reuse the stage-1 panel from a separately versioned run")
     parser.add_argument("--variant-runs", help="Explicit public run manifest for all 23 variant benchmarks")
@@ -145,7 +189,7 @@ def main() -> int:
         )
     ):
         parser.error("Run in Iris with public Reno experiment prefixes")
-    if bool(args.variant_runs) != bool(args.paired_baseline):
+    if args.phase == "census" and bool(args.variant_runs) != bool(args.paired_baseline):
         parser.error("Variant audits require both a public release manifest and the original matched panel")
     if eval_root != EVAL_ROOT and not (args.variant_runs and eval_root == CANONICAL_CW_EVAL_ROOT):
         parser.error("Use the sealed baseline records or the canonical public CoreWeave variant records")
@@ -155,10 +199,15 @@ def main() -> int:
         sys.path.insert(0, tmp)
         if args.phase == "judge":
             return judge(output, census_output)
+        manifest_path = StoragePath(args.variant_runs) if args.variant_runs else RUN_MANIFEST
+        manifest = json.loads(manifest_path.read_text())
+        if args.phase == "regressions":
+            if not args.variant_runs:
+                parser.error("Regression probes require a sealed variant manifest")
+            return regressions(output, directory, manifest, eval_root)
         if args.paired_baseline:
             prepare_paired_reader(directory, args.paired_baseline.rstrip("/"))
-        manifest_path = StoragePath(args.variant_runs) if args.variant_runs else RUN_MANIFEST
-        return census(output, directory, manifest=json.loads(manifest_path.read_text()), eval_root=eval_root)
+        return census(output, directory, manifest=manifest, eval_root=eval_root)
 
 
 if __name__ == "__main__":

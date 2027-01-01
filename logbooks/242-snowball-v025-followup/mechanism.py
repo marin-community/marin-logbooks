@@ -49,6 +49,12 @@ def traces(tool_dir: Path, output: str, audit_output: str, *, exact_only: bool) 
     elif not StoragePath(f"{audit_output}/stage3/final_report_v2.json").exists():
         raise FileNotFoundError("The frozen judge must finish before using its labels in mechanism traces")
     fetch_audit_sources(tool_dir, TRACE_SOURCES)
+    source_file = tool_dir / "step1_build_trace_set.py"
+    source = source_file.read_text()
+    legacy_uid = 'f"mochi_sft2|'
+    if source.count(legacy_uid) != 2:
+        raise ValueError("The archived trace builder's candidate and verdict key format changed")
+    source_file.write_text(source.replace(legacy_uid, f'f"{CHECKPOINT}|'))
     builder = importlib.import_module("step1_build_trace_set")
     run_ids = json.loads(RUN_MANIFEST.read_text())
     builder.SFT2_CHAT_RUNS = {family: run_ids[family] for family in builder.SFT2_CHAT_RUNS}
