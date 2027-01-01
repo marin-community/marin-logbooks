@@ -247,6 +247,13 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "key, put the same name and one reporting precision on its own line in the solver prompt, for example "
             "spatial_rate: give the value in m/s to 3 decimal places. Put the expected bare scalar and tolerance "
             "only in the private judge field. A qualitative field's name and polarity belong in its rubric. "
+            "Construct the private canonical answer as one object, for example "
+            '{"spatial_rate": 2.375, "trend": "The mode shifts upward."}. '
+            "Use your own field names and values. Round numeric output to the stated precision and omit its units "
+            "from JSON values. Serialize the complete object once with json.dumps(answer, allow_nan=False). "
+            "Use that string as the grade tool reply, solution/answer.txt and positive control. A single component "
+            "cannot be tested as a full candidate. Before submitting, check that the complete object scores 1 "
+            "and a variant with one field or both values changed scores 0. "
             "State the question without giving away the expected result or repeating any worked reference field. "
             "Keep the expected values distinct. Grade a field swap, a list of guesses, and a negated claim at zero."
         )

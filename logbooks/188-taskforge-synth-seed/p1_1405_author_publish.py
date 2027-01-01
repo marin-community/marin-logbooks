@@ -79,7 +79,7 @@ async def longbench_control(task, source, digest):
         return await task_control(client, task, source, digest)
 
 
-def run_screen(stage, output, index, references, rows, l1_shards):
+def run_screen(stage, output, index, references, rows, l1_shards, verification_model=None):
     """Run final screening together or through existing independent L1 and L2 jobs."""
     if stage in {"all", "prepare"}:
         if index.exists() and read(index) != rows:
@@ -91,7 +91,7 @@ def run_screen(stage, output, index, references, rows, l1_shards):
     if stage in {"all", "l1"}:
         score_l1(output, str(references), None)
     if stage in {"all", "l2"}:
-        asyncio.run(compare(output, output / "pair-receipts", hosted=True))
+        asyncio.run(compare(output, output / "pair-receipts", hosted=True, verification_model=verification_model))
     if l1_shards is not None:
         merge_l1(output, str(references), l1_shards, None)
     return stage in {"all", "publish"}
@@ -106,9 +106,12 @@ def main():
     parser.add_argument("writers", nargs="*")
     parser.add_argument("--stage", choices=("all", "prepare", "l1", "l2", "publish"), default="all")
     parser.add_argument("--l1-shards", type=int)
+    parser.add_argument("--l2-verification-model")
     args = parser.parse_args()
     if args.l1_shards is not None and (args.stage != "publish" or args.l1_shards < 2):
         parser.error("--l1-shards requires publish and at least two completed L1 partitions")
+    if args.l2_verification_model is not None and args.stage not in {"all", "l2"}:
+        parser.error("--l2-verification-model requires a new L2 comparison")
     root, run, family, runtime = args.root, args.run, args.family, args.runtime
     for writer in args.writers:
         wait_for_writer(writer)
@@ -122,7 +125,7 @@ def main():
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
         return
     references = root / "t6/writer-references-v1"
-    if not run_screen(args.stage, output, index, references, rows, args.l1_shards):
+    if not run_screen(args.stage, output, index, references, rows, args.l1_shards, args.l2_verification_model):
         return
     paired = read(output / "l2-receipt.json")
     if any(
@@ -205,6 +208,7 @@ def main():
             "family": family,
             "runtime": runtime,
             "packet_sha256": FINAL_PACKET_SHA,
+            "l2_models": read(output / "l2-models.json"),
             "items": items,
             "bands": bands,
             "outcomes": outcomes,

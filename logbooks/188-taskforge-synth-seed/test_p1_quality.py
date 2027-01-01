@@ -104,6 +104,14 @@ def test_numeric_olympiad_brief_does_not_offer_a_judge_fallback():
     assert "JudgeSpec fallback" in general
 
 
+def test_physics_brief_models_a_complete_named_reply():
+    rendered = Prompt(verifier_prompt_template("physics-verified", ("judge",))).render()
+    sample = re.search(r"canonical answer as one object, for example (\{[^}]+\})", rendered)
+
+    assert json.loads(sample[1]) == {"spatial_rate": 2.375, "trend": "The mode shifts upward."}
+    assert "grade tool reply, solution/answer.txt and positive control" in rendered
+
+
 def test_livecodebench_brief_example_matches_its_fresh_stdio_contract(tmp_path, monkeypatch):
     rendered = Prompt(verifier_prompt_template("livecodebench", ("stdio",))).render()
     grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])

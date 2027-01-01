@@ -3,6 +3,7 @@
 
 import asyncio
 
+import pytest
 from p1_decon import CONCURRENCY, comparison_models, score_l2_pairs
 
 
@@ -31,3 +32,14 @@ def test_hosted_screen_keeps_the_pair_and_uses_distinct_receipt_models() -> None
     served = comparison_models(hosted=False)
     assert hosted == {"deepseek": "deepseek/deepseek-v4.1-flash-1214", "mistral": "mistralai/mistral-5-flash"}
     assert all(hosted[role] != served[role] for role in hosted)
+
+
+def test_l2_quota_recovery_keeps_the_screen_and_records_the_new_mistral_model() -> None:
+    default = comparison_models(hosted=True)
+    alternative = "mistralai/mistral-medium-3-5"
+    assert comparison_models(hosted=True, verification_model=alternative) == {**default, "mistral": alternative}
+
+    with pytest.raises(ValueError, match="hosted Mistral"):
+        comparison_models(hosted=False, verification_model=alternative)
+    with pytest.raises(ValueError, match="hosted Mistral"):
+        comparison_models(hosted=True, verification_model=default["deepseek"])
