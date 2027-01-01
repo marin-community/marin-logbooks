@@ -9,6 +9,7 @@ from skyrl_train.trajectory_runners.trajectory_reward_shaping import (
 from skyrl_train.trajectory_runners.types import TaskRequestBatch, TrajectoryBatch
 
 BUDGET_LABEL = "ih172_median_generated"
+SOLVED_LABEL = "ih172_shortest_clean"
 DRAWS = 4
 START_THINK = 128002
 END_THINK = 128003
@@ -16,22 +17,22 @@ MAX_COST = 0.25
 
 
 def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> None:
-    """Charge excess generated tokens on clean successes only during odd training steps."""
+    """Apply the selected training cost after verifier and boundary checks."""
     metadata = request.batch_metadata
     if metadata is None or metadata.training_phase != "train":
         return
-    labels = [row.spec.task.labels.get(BUDGET_LABEL) for row in request.rows]
-    if not any(value is not None for value in labels):
+    labels = [(row.spec.task.labels.get(BUDGET_LABEL), row.spec.task.labels.get(SOLVED_LABEL)) for row in request.rows]
+    if all(pair == (None, None) for pair in labels):
         return
     if metadata.global_step is None or metadata.global_step < 1:
         raise ValueError("Expected a one-based training step")
-    if metadata.global_step % 2 == 0:
+    if len({row.spec.task.id for row in request.rows}) != 1 or len(set(labels)) != 1:
+        raise ValueError("Length shaping requires a single prompt group with a shared rule")
+    frozen, solved = labels[0]
+    if solved is not None and (solved != "1" or frozen is not None):
+        raise ValueError("Expected exactly one recognized length rule")
+    if frozen is not None and metadata.global_step % 2 == 0:
         return
-    if len({row.spec.task.id for row in request.rows}) != 1 or len(set(labels)) != 1 or labels[0] is None:
-        raise ValueError("Length shaping requires a single prompt group with a shared budget")
-    budget = float(labels[0])
-    if not math.isfinite(budget) or budget <= 0:
-        raise ValueError("Expected a finite positive length budget")
     outcomes = batch.get("unshaped_rewards")
     parts = batch.get("reward_shaping_components")
     stops = batch.get("stop_reasons")
@@ -41,18 +42,37 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
         raise ValueError("Expected four single-turn responses")
     if any(batch.get("exclude_from_baseline") or []):
         return
-    scale = MAX_COST * sum(score > 0 for score in outcomes) / DRAWS
+    lengths = []
     for i, ids in enumerate(batch["response_ids"]):
         if parts[i]["successful_length"] != 0:
-            raise ValueError("Cannot combine a frozen question budget with a constant length charge")
-        if outcomes[i] <= 0 or stops[i] != "stop" or parts[i]["reasoning_span"] != 0:
-            continue
+            raise ValueError("Cannot combine length costs")
         tokens = list(ids)
-        if tokens[:1] != [START_THINK] or tokens.count(START_THINK) != 1 or tokens.count(END_THINK) != 1:
+        eligible = (
+            (outcomes[i] == 1 if solved else outcomes[i] > 0)
+            and stops[i] == "stop"
+            and parts[i]["reasoning_span"] == 0
+            and tokens[:1] == [START_THINK]
+            and tokens.count(START_THINK) == 1
+            and tokens.count(END_THINK) == 1
+            and tokens.index(END_THINK) > 1
+        )
+        lengths.append(len(tokens) if eligible else 0)
+
+    if frozen is None:
+        if not all(lengths):
+            return
+        shortest = min(lengths)
+        costs = [MAX_COST * (1.0 - shortest / n) for n in lengths]
+    else:
+        budget = float(frozen)
+        if not math.isfinite(budget) or budget <= 0:
+            raise ValueError("Expected a finite positive length budget")
+        scale = MAX_COST * sum(score > 0 for score in outcomes) / DRAWS
+        costs = [scale * min(1.0, max(0.0, n / budget - 1.0)) for n in lengths]
+
+    for i, cost in enumerate(costs):
+        if not cost:
             continue
-        if tokens.index(END_THINK) <= 1 or len(tokens) <= budget:
-            continue
-        cost = scale * min(1.0, len(tokens) / budget - 1.0)
         parts[i]["successful_length"] = -cost
         reward = NormalizedReward.from_output(batch["rewards"][i])
         batch["rewards"][i] = reward.with_penalty(batch["loss_masks"][i], -cost)

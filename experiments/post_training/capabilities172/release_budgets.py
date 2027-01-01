@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Freeze question-specific generation budgets from the synchronous stopping pilot."""
+"""Stage training-only length preferences for the Snowball stopping trials."""
 
 import hashlib
 import json
@@ -19,6 +19,7 @@ from experiments.post_training.capabilities172 import compact_sft, materialize, 
 PILOT_ATTEMPT = "a487809b623a"
 BUDGET_SHA = "50d7dff85982ed75c21cbf5f5cfa346c82afc54343aaf973676a18b0599534a3"
 BUDGET_LABEL = "ih172_median_generated"
+SOLVED_LABEL = "ih172_shortest_clean"
 DRAWS = 4
 GROUPS_PER_STEP = 128
 
@@ -106,4 +107,18 @@ def stage(*, source: str, exports: str, output: str) -> None:
     if hashlib.sha256(payload).hexdigest() != BUDGET_SHA:
         raise ValueError("Stopping pilot medians differ from the frozen training budgets")
     materialize.write_panel(output, "train.parquet", label_training(train, budgets))
+    materialize.write_panel(output, "validation.parquet", monitor)
+
+
+def label_solved(task: TaskSpec) -> TaskSpec:
+    """Enable within-group comparison without adding a target length to the prompt."""
+    if SOLVED_LABEL in task.labels or BUDGET_LABEL in task.labels:
+        raise ValueError("Training task already has a length rule")
+    return task.model_copy(update={"labels": {**task.labels, SOLVED_LABEL: "1"}})
+
+
+def stage_solved(*, source: str, output: str) -> None:
+    """Label training questions only, leaving the greedy monitor unchanged."""
+    train, monitor = release_rl.panels((StoragePath(source) / compact_sft.TRAIN_FILE).read_bytes())
+    materialize.write_panel(output, "train.parquet", [label_solved(task) for task in train])
     materialize.write_panel(output, "validation.parquet", monitor)

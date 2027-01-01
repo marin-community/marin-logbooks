@@ -56,3 +56,28 @@ def test_current_group_pass_rate_scales_only_clean_overruns_in_constrained_updat
     for key in ["monitor", "free", "unlabelled"]:
         assert result[key]["shaped"] == [1, 1, 0, 0.75]
         assert result[key]["incidence"] == 0
+
+
+def test_solved_length_cost_requires_four_clean_successes_on_either_step(tmp_path):
+    task = release_rl.algebra_task(0, "First question", "1")
+    short = [START_THINK, 42, END_THINK, 9]
+    long = short + [42] * 4
+    path = tmp_path / "solved.json"
+    path.write_text(
+        json.dumps(
+            {
+                "generator": release_rl.stopping_recipe(release_rl.stopping_preset()).to_skyrl()["generator"],
+                "ids": [long, short, short, [*short, 42]],
+                "solved": release_budgets.label_solved(task).model_dump(mode="json"),
+            }
+        )
+    )
+    result = run_native_test("cloud.iris.tests.ih172_budget_probe", [str(path)])
+    for key in ("clean", "odd"):
+        assert result[key]["raw"] == [1, 1, 1, 1]
+        assert result[key]["shaped"] == pytest.approx([0.875, 1, 1, 0.95])
+        assert result[key]["incidence"] == 0.5
+    for key in ("failed", "cutoff", "nested", "eval"):
+        assert result[key]["incidence"] == 0
+        assert result[key]["shaped"][0] == 1
+    assert result["failed"]["shaped"] == [1, 1, 0, 1]

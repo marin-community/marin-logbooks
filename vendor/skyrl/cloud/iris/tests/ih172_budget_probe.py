@@ -16,15 +16,21 @@ verify_checkout(Path(sys.argv[1]), launch_config)
 data = json.loads(Path(sys.argv[2]).read_text())
 
 
-def probe(phase, step, task):
+def probe(phase, step, task, case="original"):
     spec = TaskRolloutSpec(
         task=TaskSpec.model_validate(task),
         harness="single_turn",
         task_machine=None,
         verifier_machine=None,
         limits=RolloutLimits(
-            max_turns=1, max_total_tokens=1024, model_turn_timeout=None, tool_turn_timeout=None,
-            total_turn_timeout=None, attempt_timeout=None, verifier_timeout=None, cleanup_timeout=10,
+            max_turns=1,
+            max_total_tokens=1024,
+            model_turn_timeout=None,
+            tool_turn_timeout=None,
+            total_turn_timeout=None,
+            attempt_timeout=None,
+            verifier_timeout=None,
+            cleanup_timeout=10,
         ),
     )
     row = TaskInput(spec, TrajectoryMetadata(uid="budget", metric_class="algebra"))
@@ -45,6 +51,17 @@ def probe(phase, step, task):
         "reasoning_span_violations": [0, 0, 0, 1],
         "reasoning_span_violation_tokens": [[], [], [], [1]],
     }
+    if case != "original":
+        output["rewards"] = [1.0] * 4
+        output["reasoning_span_violations"] = [0] * 4
+        output["reasoning_span_violation_tokens"] = [[] for _ in responses]
+        if case == "failed":
+            output["rewards"][2] = 0.0
+        elif case == "cutoff":
+            output["stop_reasons"][2] = "length"
+        elif case == "nested":
+            output["response_ids"] = [*responses[:3], [responses[3][0], *responses[3]]]
+            output["loss_masks"][3].append(1)
     batch = finalize_trajectory_batch(request, output, data["generator"])
     return {
         "raw": batch["unshaped_rewards"],
@@ -53,9 +70,20 @@ def probe(phase, step, task):
     }
 
 
-print(json.dumps({
-    "constrained": probe("train", 1, data["task"]),
-    "free": probe("train", 2, data["task"]),
-    "monitor": probe("eval", 1, data["task"]),
-    "unlabelled": probe("train", 1, data["unlabelled"]),
-}))
+if "solved" in data:
+    results = {case: probe("train", 2, data["solved"], case) for case in ("clean", "failed", "cutoff", "nested")}
+    results["odd"] = probe("train", 1, data["solved"], "clean")
+    results["eval"] = probe("eval", 2, data["solved"], "clean")
+    print(json.dumps(results))
+    sys.exit(0)
+
+print(
+    json.dumps(
+        {
+            "constrained": probe("train", 1, data["task"]),
+            "free": probe("train", 2, data["task"]),
+            "monitor": probe("eval", 1, data["task"]),
+            "unlabelled": probe("train", 1, data["unlabelled"]),
+        }
+    )
+)

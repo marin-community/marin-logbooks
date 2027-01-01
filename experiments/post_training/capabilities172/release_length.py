@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Compare alternating length costs with a stopping-only control from the same pilot."""
+"""Compare length costs with a stopping-only control from the same pilot."""
 
 from dataclasses import replace
 from enum import StrEnum
@@ -22,6 +22,7 @@ class Arm(StrEnum):
     PILOT = "lengthrl"
     CONTROL = "stop16"
     TREATMENT = "length16"
+    SOLVED = "solved16"
 
     @property
     def job_name(self) -> str:
@@ -47,6 +48,8 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
     source = release_rl.worked_source()
     if arm == Arm.CONTROL:
         data = apply(dataset, release_rl.stage, version=version, source=source, output=OUT)
+    elif arm == Arm.SOLVED:
+        data = apply(dataset, release_budgets.stage_solved, version=version, source=source, output=OUT)
     else:
         data = apply(dataset, release_budgets.stage, version=version, source=source, exports=exports, output=OUT)
     return release_rl.training_step(arm.job_name, version, preset, data)

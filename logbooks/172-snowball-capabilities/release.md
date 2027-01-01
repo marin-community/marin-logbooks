@@ -2088,3 +2088,19 @@ Replaying the frozen medians, archived grades, stop reasons and token counts rep
 On odd updates, 849 of the 1,024 treatment groups had four clean, correct responses. Every one of those 849 groups contained lengths that differed, but the frozen cost distinguished responses in only 513. Of the 1,267 charges, 101 fell on successes in groups with at least one failure. The remaining 37 outside the fully clean groups fell in groups with all four grades correct and at least one ineligible response.
 
 The next hypothesis is to compare lengths within each group only when all four answers are clean and correct. Preserve the stopping and correctness rewards on every other group. This would give a length signal on more fully solved questions and leave partial successes alone. The replay measures eligibility only. A new trial must measure the effect on accuracy, cutoffs and both token totals.
+
+### 2027-01-01 Prefer shorter replies on fully solved groups
+
+Test whether the policy can learn concision on questions it already solves consistently. Use the [matched launcher](../../experiments/post_training/capabilities172/release_length.py) with the same starting export, seed, 16 updates, shuffled algebra split and greedy monitor as the [stopping control](#2027-01-01-matched-16-update-results). Reuse that control. Only training tasks carry the [group rule](../../experiments/post_training/capabilities172/release_budgets.py) in metadata.
+
+On every update, require all four draws to pass the verifier, stop normally and contain a single nonempty leading reasoning span without a boundary penalty. Skip any group with an excluded draw. Let `m` be the shortest generated reply in the group and `n` the current reply's generated length, including the final answer. Subtract `0.25 × (1 − m/n)` from the reward of each eligible response. Shortest replies retain their full reward, including ties. All other groups keep their original stopping rewards. This changes both eligibility and frequency relative to the alternating cost, so compare the entire rule against the stopping control.
+
+An offline replay on the control's private training grades, stops and tokens found 1,778 eligible groups out of 2,048. It would charge 5,293 of 8,192 responses, averaging 0.04166 across all responses. This measures exposure only. The primary comparison is the terminal checkpoint at step 16 on all 144 monitor questions. Check training panel overlap by update. Report changes from each starting point, paired gains and losses, both token totals, cutoffs and malformed spans. Keep the same mixed practice and release gates.
+
+The data round trip verified the 368 labelled training tasks and the unchanged validation split. All 32 targeted tests passed, including the native probe for clean groups, ties, failures, cutoffs, nested markers and evaluation. Both recipes resolve to the same training settings and starting model. The runtime bundle includes the [cost implementation](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) and its caller. The coordinator, five-node trainer and four-node export request interactive priority. Each node uses eight H100s. Training has a two-hour timeout.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm solved16 --version 2027.01.01.3
+uv run --no-sync python -m "$module" --arm solved16 --version 2027.01.01.3 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```
