@@ -135,7 +135,9 @@ async def drafts(model: str, source: str, path: Path, collect_writer: bool) -> t
     return cases, {c.task.id: rows[t.id] for c, t in zip(cases, tasks, strict=True)}
 
 
-async def evaluate(model: str, endpoint: str, source: str, path: Path, output: Path, run: bool) -> None:
+async def evaluate(
+    model: str, endpoint: str, source: str, path: Path, output: Path, run: bool
+) -> dict[str, reminder.Panel]:
     """Reuse the exact Binding responses and charge each review arm for all its calls."""
     cases, original = await drafts(model, source, path, collect_writer=run and endpoint == source)
     before, counts = type_permissions.outcomes(cases, original, contracts.Cue.BINDING)
@@ -153,6 +155,7 @@ async def evaluate(model: str, endpoint: str, source: str, path: Path, output: P
     if run:
         await collect.collect(tasks, binding, endpoint, output, 32, budget=BUDGET)
     reviews = rank.answers(tasks, output, binding, endpoint, budget=BUDGET)
+    panels = {"writer": before}
     for view in View:
         rows = original.copy()
         context = generated = changed = unfinished = 0
@@ -168,6 +171,7 @@ async def evaluate(model: str, endpoint: str, source: str, path: Path, output: P
         if after["values"] != counts["values"]:
             raise ValueError("A type edit changed the content score")
         charged = reminder.Panel(scores.joint, scores.context + context, scores.generated + generated)
+        panels[view.value] = charged
         click.echo(
             json.dumps(
                 dict(
@@ -182,6 +186,7 @@ async def evaluate(model: str, endpoint: str, source: str, path: Path, output: P
                 )
             )
         )
+    return panels
 
 
 @click.command()
@@ -191,8 +196,27 @@ async def evaluate(model: str, endpoint: str, source: str, path: Path, output: P
 @click.argument("path", type=click.Path(path_type=Path))
 @click.argument("output", type=click.Path(path_type=Path))
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, source: str, path: Path, output: Path, run: bool) -> None:
-    asyncio.run(evaluate(model, endpoint, source, path, output, run))
+@click.option(
+    "--baseline",
+    type=(click.Choice(list(collect.MODELS)), str, str, Path, Path),
+    help="Compare each protocol against cached model, review endpoint, writer endpoint, writer file and reviews.",
+)
+def main(
+    model: str,
+    endpoint: str,
+    source: str,
+    path: Path,
+    output: Path,
+    run: bool,
+    baseline: tuple[str, str, str, Path, Path] | None,
+) -> None:
+    if baseline is None:
+        asyncio.run(evaluate(model, endpoint, source, path, output, run))
+        return
+    previous = asyncio.run(evaluate(*baseline, run=False))
+    current = asyncio.run(evaluate(model, endpoint, source, path, output, run))
+    comparisons = {key: paired.comparison(previous[key], panel) for key, panel in current.items()}
+    click.echo(json.dumps(dict(baseline=baseline[0], model=model, paired=comparisons)))
 
 
 if __name__ == "__main__":
