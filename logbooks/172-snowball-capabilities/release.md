@@ -2525,3 +2525,29 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm dualtail --version 2027.01.01.12
 uv run --no-sync python -m "$module" --arm dualtail --version 2027.01.01.12 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Dualtail misses the length and algebra thresholds
+
+[Dualtail](https://github.com/marin-community/marin-logbooks/blob/d820d7b3520758da17aa530985223c7d2833ff2f/vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) increased generated tokens by 1,111 and reasoning tokens by 453 from step zero. The final checkpoint failed the [promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial). Skip mixed practice and the release suite. The export check verified 502 tensors across 39 shards and matching tokenizer bytes. All 11,728 archived records passed replay. All 16 training panels matched Dualmore by question ID.
+
+| Greedy monitor | Algebra correct /144 | Direct correct /64 | Generated | Reasoning | Cutoffs | Direct marker faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dualshort step 16 | 141 | 63 | 31,336 | 24,608 | 2 | 0 |
+| Dualmore step 16 | 138 | 63 | 31,169 | 24,509 | 3 | 0 |
+| Dualmedian step 16 | 140 | 62 | 30,799 | 23,830 | 3 | 0 |
+| Dualtail step 0 | 138 | 63 | 31,332 | 24,588 | 3 | 0 |
+| Dualtail step 16 | 137 | 64 | 32,443 | 25,041 | 4 | 0 |
+
+Remeasuring the Dualshort parent at step zero changed three algebra grades. During Dualtail training, one algebra answer recovered and two regressed, including a 517-token success that hit the 1,024-token cap. The same three other questions hit the cap at both endpoints. The 136 jointly correct algebra answers used 21,287 then 21,358 tokens. One direct answer recovered and none regressed. The 63 jointly correct direct answers used 5,261 then 5,590 tokens.
+
+The verifier accepted 5,138/5,376 algebra and 2,686/2,816 direct training replies. Replay confirmed 888 length charges, 107 boundary charges, 49 termination charges and nine loop charges. Algebra replies over 1,024 tokens consumed 571,988 of 1,541,239 algebra tokens. Of those 239 replies, 141 scored correctly and 114 incurred a length charge. The rule reached more long replies than Dualmore (68/213) or Dualmedian (66/226). This did not translate to a shorter endpoint.
+
+Direct marker faults in successive four-update blocks were 13/684, 11/704, 10/732 and 8/696. Dualmore had 10, 13, 10 and 10 on those panels. The verifier accepted 40 of the 42 faulty direct replies.
+
+### 2027-01-01 Test a length cost on direct answers
+
+[Dualshort practice](#2027-01-01-dualshort-mixed-practice-results) missed the total budget even after excluding the two longest direct errors. The three continuations only applied length costs to algebra. In the archived Dualmore draws, 604/704 direct groups had four correct, terminated replies without reasoning markers. Applying the shortest clean reply rule would charge 1,747 direct replies in those groups. Their 2,416 replies used 215,603 tokens in total. Replacing every length with its group minimum gives 178,868 tokens. This measures variation within solved groups and does not predict a training gain.
+
+Start Dualboth from the same Dualshort export as Dualmore. Hold the optimizer restart, seed, training panels, 16 updates, monitor, algebra rule and boundary costs fixed. Add the same shortest-reply length cost to direct training groups only when all four replies are correct, terminate normally and contain no reasoning markers. Keep the original rewards for faulty or unsolved groups. The length cost cannot directly shorten wrong replies. Track the incidence and token share of direct replies above 512 tokens, sampled marker faults by block and paired correct-answer lengths by mode against Dualmore.
+
+Use only step 16 with the [unchanged promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial). Replay both modes and verify the training panels against Dualmore. Keep the mixed practice and release gates unchanged.
