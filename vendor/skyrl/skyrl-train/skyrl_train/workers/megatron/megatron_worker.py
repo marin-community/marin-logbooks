@@ -406,12 +406,14 @@ class MegatronWorker:
         )
 
     def save_hf_model(self, export_dir: str, tokenizer):
-        # Save model in HuggingFace safetensors format
+        policy = self.cfg.trainer.policy
+        h3_source = policy.model.path if policy.megatron_config.transformer_config_kwargs.get("grug_h3_orth") else None
         self.strategy.save_hf_model(
             self.bridge,
             self.model,
             export_dir,
             tokenizer=tokenizer,
+            h3_orth_source=h3_source,
         )
 
 
