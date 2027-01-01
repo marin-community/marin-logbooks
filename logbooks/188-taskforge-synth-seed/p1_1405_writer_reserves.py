@@ -63,6 +63,7 @@ def main():
     options = sys.argv[3:]
     resume = "--resume-held" in options
     scale = "--scale" in options
+    modes = ("math", "numeric") if "--numeric-verifiers" in options else None
     iteration = next((int(value) for value in options if value.isdigit()), 1)
     pilot = root / "p1/fresh-v11"
     earlier = pilot / "reauthor/refill-1405" / family
@@ -71,7 +72,7 @@ def main():
     writer = run / "writer" / family
     if resume:
         rendered = read(writer / "sample.json")["sample"]
-        validate(root, family, run, rendered, resume=True)
+        validate(root, family, run, rendered, resume=True, modes=modes)
         return
     source = root / "p1/tf188-seeds/manifests" / family
     manifest = source / ("seeds-v2.json" if family == "physics-verified" else "seeds.json")
@@ -117,16 +118,18 @@ def main():
         "source": str(manifest),
     }
     print("P1_1405_WRITER_SUPPLY", family, json.dumps(plan, sort_keys=True), flush=True)
+    if "--inventory-only" in options:
+        return
     write(run / "source-inventory.json", plan)
     if not open_slots or not candidates:
         return
     selections = candidates[: min(12 if scale else 2, len(open_slots))]
     rendered, seeds = render_proposals(family, selections, instruction, output=run / "writer")
     seal_proposals(family, writer, rendered, seeds, set(), primary_count=len(selections))
-    validate(root, family, run, rendered, resume=False)
+    validate(root, family, run, rendered, resume=False, modes=modes)
 
 
-def validate(root, family, run, rendered, *, resume):
+def validate(root, family, run, rendered, *, resume, modes):
     groups = {
         (family, role, None): [row["proposal"] for row in rendered[position::2]]
         for position, role in enumerate(("deepseek", "mistral"))
@@ -154,6 +157,7 @@ def validate(root, family, run, rendered, *, resume):
                 shared_phase_slots=permits,
                 chat_concurrency=permits,
                 preserve_driver_index=resume,
+                allowed_verifier_modes=modes,
             )
         )
     outcomes, bands = Counter(), Counter()

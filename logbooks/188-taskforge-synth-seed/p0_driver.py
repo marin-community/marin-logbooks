@@ -231,6 +231,7 @@ async def drive(
     shared_phase_slots: int | None = None,
     daytona_api_key_env: str | None = None,
     shared_teacher_tasks: tuple[str, str] | None = None,
+    allowed_verifier_modes: tuple[str, ...] | None = None,
 ):
     shared_rno = shared_phase_slots is not None and shared_teacher_routes is not None
     if shared_phase_slots is not None and (stage != "p1" or prepare or not (together_teachers or shared_rno)):
@@ -373,6 +374,10 @@ async def drive(
                 )
         if stage == "p1":
             modes = pilot_verifyit_modes(family, image)
+            if allowed_verifier_modes is not None:
+                if not allowed_verifier_modes or not set(allowed_verifier_modes).issubset(modes):
+                    raise ValueError(f"Requested verifier modes are outside the pinned contract for {family}")
+                modes = allowed_verifier_modes
             policy["quality.verifyit_modes"] = modes
             templates = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
             instructions = verifier_prompt_template(family, modes)

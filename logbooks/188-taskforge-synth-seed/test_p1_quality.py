@@ -89,6 +89,16 @@ def test_research_author_brief_renders_the_required_private_control_path():
     assert RESEARCH_PROMPT_ONLY_FILE in rendered
 
 
+def test_numeric_olympiad_brief_does_not_offer_a_judge_fallback():
+    numeric = Prompt(verifier_prompt_template("frontierscience-olympiad", ("math", "numeric"))).render()
+    general = Prompt(verifier_prompt_template("frontierscience-olympiad", ("math", "numeric", "judge"))).render()
+
+    assert "one final scalar" in numeric
+    assert "Leave grader.placement unset" in numeric
+    assert "JudgeSpec fallback" not in numeric
+    assert "JudgeSpec fallback" in general
+
+
 def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():
     rendered = Prompt(verifier_prompt_template("mrcr", ("exact",))).render()
 
