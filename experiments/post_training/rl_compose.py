@@ -72,6 +72,7 @@ from experiments.post_training.rl_checkpoint_eval import (
 from experiments.post_training.rl_presets import Evaluation, HfInitializer, PolicyInitializer, Preset, StoredInitializer
 from experiments.post_training.task_curation import CANONICAL_ARTIFACT_ROOT
 from experiments.post_training.task_curation.selection import (
+    REMOTE_JUDGE_MODEL_COUNTS,
     SELECTION_PREFIX,
     SUMMARY_FILENAME,
     TASK_MANIFEST_FILENAME,
@@ -81,6 +82,7 @@ from experiments.post_training.task_curation.selection import (
 )
 from experiments.post_training.task_curation.swesmith_training import SWESMITH_DATASET, native_swesmith_selection
 from experiments.post_training.task_sets import check_content
+from vendor.skyrl.marinskyrl.runtime_options import RemoteJudgeSettings
 
 REPO_ROOT = find_project_root(Path(__file__))
 SELECTION_ROOT = str(StoragePath(CANONICAL_ARTIFACT_ROOT) / SELECTION_PREFIX)
@@ -280,6 +282,8 @@ def artifact_prefix(cluster: str) -> str:
 
 
 def run_prefix(preset: Preset) -> str:
+    if preset.output_root is not None:
+        return preset.output_root
     cluster = preset.recipe.layout.cluster
     prefix = artifact_prefix(cluster)
     if preset.output_ttl_days is None:
@@ -542,9 +546,19 @@ def _training_config(
     return config
 
 
-def _refuse_judged(summary: dict, filename: str) -> None:
-    if summary["grader_kind_counts"][filename].get(GraderKind.REMOTE_JUDGE, 0):
+def _check_judge_bindings(summary: dict, filename: str, remote_judge: object) -> None:
+    count = summary["grader_kind_counts"][filename].get(GraderKind.REMOTE_JUDGE, 0)
+    if not count:
+        return
+    if not isinstance(remote_judge, dict):
         raise click.BadParameter("task selections must contain no AI-judge-graded tasks")
+    try:
+        settings = RemoteJudgeSettings(**remote_judge)
+    except (TypeError, ValueError) as error:
+        raise click.BadParameter(f"invalid task_sessions.remote_judge: {error}") from error
+    models = summary.get(REMOTE_JUDGE_MODEL_COUNTS, {}).get(filename, {})
+    if sum(models.values()) != count or any(not model or model not in settings.models for model in models):
+        raise click.BadParameter("Every selected remote judge must declare a model in task_sessions.remote_judge.models")
 
 
 def _training_selection(selection: ArtifactStep, summary: dict, authored: dict) -> ArtifactStep:
@@ -630,7 +644,8 @@ def run_spec(
     config = config.merge(RecipePatch.from_document({"trainer": derived}))
     default, selection = task_selections(preset, tasks)
     summary = selection_summary(selection)
-    _refuse_judged(summary, "train")
+    remote_judge = get_path(authored, "environment.task_sessions.remote_judge")
+    _check_judge_bindings(summary, "train", remote_judge)
     training_selection = _training_selection(selection, summary, authored)
     holdout = preset.training_holdout
     if holdout is not None:
@@ -661,9 +676,9 @@ def run_spec(
         evaluation_tasks = evaluation_source(
             evaluation, selection if holdout is None else training_selection, default, preset.held_out_tasks
         )
-        # A holdout publishes at run time from the training rows refused above; its summary does not exist yet.
+        # A holdout publishes at run time from the training rows checked above; its summary does not exist yet.
         if holdout is None:
-            _refuse_judged(selection_summary(evaluation_tasks), evaluation.file)
+            _check_judge_bindings(selection_summary(evaluation_tasks), evaluation.file, remote_judge)
         tasks_for_evaluation = evaluation_tasks
         if evaluation.sample is not None:
             tasks_for_evaluation = sampled_tasks_step(
@@ -673,6 +688,8 @@ def run_spec(
                 preset.seed,
                 namespace=preset.sample_namespace,
             )
+        if evaluation.sample is not None and preset.output_root is not None:
+            tasks_for_evaluation = replace(tasks_for_evaluation, output_path_prefix=preset.output_root)
         sources = (ArtifactDataSource(tasks_for_evaluation, relative_path=f"{evaluation.file}.parquet"),)
         sampling = evaluation.profile.sampling_params
         if index == 0:
@@ -768,7 +785,9 @@ def run_step(
     """Bind an RL specification to its declared execution resources."""
     layout = preset.recipe.layout
     config = yaml.safe_load(spec.config_yaml)
-    required_env = ("WANDB_API_KEY", "WANDB_ENTITY") if wandb_entity else ("WANDB_API_KEY",)
+    required_env: tuple[str, ...] = ()
+    if "wandb" in config.get("trainer", {}).get("logger", ("wandb",)):
+        required_env = ("WANDB_API_KEY", "WANDB_ENTITY") if wandb_entity else ("WANDB_API_KEY",)
     if preset.output_ttl_days is not None:
         required_env += ("MARIN_PREFIX",)
     task_sessions = config.get("environment", {}).get("task_sessions", {})
@@ -777,7 +796,7 @@ def run_step(
     for name in (*Backend, "evaluation_backend_options"):
         task_sessions.pop(name, None)
     required_env += tuple(_recipe_env(config))
-    return skyrl_step(
+    step = skyrl_step(
         spec,
         IrisSkyRLExecution(
             cluster=layout.cluster,
@@ -798,6 +817,7 @@ def run_step(
         ),
         export_hf=preset.export != "none",
     )
+    return replace(step, output_path_prefix=preset.output_root) if preset.output_root is not None else step
 
 
 def evaluation_source(
