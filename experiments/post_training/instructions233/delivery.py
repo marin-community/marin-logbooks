@@ -25,6 +25,15 @@ def explicit_check(case: live.Assignment) -> live.Assignment:
     return replace(case, system=policy)
 
 
+SEPARATE = (
+    " For each delivery, first inspect the input. Write the requested file in a shell call. "
+    "Do not include readback in that call, even after && or a newline. "
+    "Then call the shell again with just cat and the output filename. "
+    "After verifying the contents, respond with the single word DONE and no tool calls. "
+    "Repeat this procedure for any revision."
+)
+
+
 def panel() -> list[live.Assignment]:
     """Use new data draws for concert programs, gauge calibration and visit totals."""
     cases = []
@@ -47,9 +56,11 @@ def workflow(filename: str) -> str:
     raise ValueError(filename)
 
 
-async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode, command: str) -> dict:
+async def attempts(
+    model: str, endpoint: str, path: Path, mode: live.ActionMode, command: str, reminder: str = ""
+) -> dict:
     """Re-execute successful commands, then pair by workflow and source index."""
-    cases = panel()
+    cases = [replace(c, system=c.system + reminder) for c in panel()]
     file = path.with_name(f"{path.name}-{mode.value}.jsonl")
     prompt = screen.Prompt.NATIVE
     if command == "collect":
@@ -111,6 +122,7 @@ async def attempts(model: str, endpoint: str, path: Path, mode: live.ActionMode,
             "reconsider",
             "lines",
             "tools",
+            "separate",
             "index",
         ]
     ),
@@ -134,8 +146,10 @@ def main(model: str, endpoint: str, path: Path, mode: str, study: str) -> None:
         "reconsider": live.RECONSIDER,
         "lines": live.LINES,
         "tools": live.TOOLS,
+        "separate": live.TOOLS,
     }[study]
-    before, after = [asyncio.run(attempts(model, endpoint, path, action, mode)) for action in actions]
+    reminder = SEPARATE if study == "separate" else ""
+    before, after = [asyncio.run(attempts(model, endpoint, path, action, mode, reminder)) for action in actions]
     click.echo(json.dumps(replay.comparison(before, after)))
 
 

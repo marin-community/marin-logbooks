@@ -5364,3 +5364,35 @@ bash experiments/post_training/instructions233/serve.sh "$label" "$model" --west
 uv run --no-sync python -m experiments.post_training.instructions233.delivery \
     "$model" "$endpoint" "$results/$model" --mode collect --study tools
 ```
+
+### 2027-01-01 09:39 UTC — Shell function calls lost every pair
+
+Across 1,728 open delivery episodes no method passed both sides
+of any pair. The previous release Redraft prompt passed 22/72.
+Each entry below is without / with index review. The first stage
+and both stages count episodes out of 144 per condition. Every
+episode judged successful also passed command replay.
+
+| Model | Instructions | First stage | Both stages | Generated tokens |
+| --- | --- | ---: | ---: | ---: |
+| Release | Original | 34 / 34 | 8 / 0 | 40,445 / 37,493 |
+| Guided | Original | 7 / 5 | 3 / 0 | 28,024 / 27,877 |
+| Variety | Original | 0 / 0 | 0 / 0 | 25,457 / 23,857 |
+| Release | Separate | 85 / 83 | 30 / 0 | 39,227 / 35,267 |
+| Guided | Separate | 45 / 48 | 18 / 0 | 30,128 / 26,734 |
+| Variety | Separate | 0 / 0 | 0 / 0 | 24,542 / 24,171 |
+
+In the first run without review, Variety produced correct first
+files on 88 episodes but never verified them separately. Its
+commands often combined writing and reading. Added a reminder
+to inspect, write, read in a separate call and reply DONE after
+each delivery. Reproduce with the same command and
+`--study separate` on a different output path.
+
+The reminder helped release and Guided finish. Every complete
+episode on those two models with the reminder came from the
+branch permitting the edit. In the review condition both removed
+every fragment of every revision they reached. Variety still
+never passed the separate readback check. The cheapest condition
+used 1.65 times the generated tokens of release Redraft. Keep
+the verification requirement and retire this interface for now.
