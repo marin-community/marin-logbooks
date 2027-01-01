@@ -65,7 +65,10 @@ def main() -> None:
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("runtime")
     parser.add_argument("--scale", action="store_true")
+    parser.add_argument("--draw", type=int, default=1)
     args = parser.parse_args()
+    if args.draw < 1 or (args.draw != 1 and not args.scale):
+        parser.error("Additional draws apply to the measured scale wave")
     pilot = args.root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("IFBench archive canary requires the approved packet")
@@ -84,11 +87,18 @@ def main() -> None:
         raise ValueError("IFBench archive proposals lost their manifest pin")
     canary = base / "canary/receipt.json"
     prior = read(canary) if args.scale else {"items": []}
-    selection = select_inputs(candidates, available_slots(pilot, prior), prior, scale=args.scale)
+    earlier_draws = [
+        read(base / ("scale" if draw == 1 else f"scale-r{draw}") / "receipt.json")
+        for draw in range(1, args.draw)
+    ]
+    history = {"items": [*prior["items"], *(row for result in earlier_draws for row in result["items"])]}
+    selection = select_inputs(candidates, available_slots(pilot, prior), history, scale=args.scale)
     if not selection:
         print("P1_IFBENCH_ARCHIVE_NO_OPEN_SLOTS", flush=True)
         return
     output = base / ("scale" if args.scale else "canary")
+    if args.draw > 1:
+        output = base / f"scale-r{args.draw}"
     run_materialization(
         args.root, output, args.runtime, FAMILY, spare_slots=min(4, len(selection)),
         canary_receipt=canary if args.scale else None, refill_inputs=selection,

@@ -6,9 +6,10 @@
 import json
 
 import pytest
-from p1_1405_author_publish import run_screen
+from p1_1405_author_publish import longbench_screen_rows, run_screen
 from p1_1425_digest_roster import accepted_record, roster_workpiece
 from p1_1500_rl_export import project
+from p1_grader_probes import PACKET_JUDGE_MODEL
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
 from taskcompendium.models import (
@@ -76,3 +77,25 @@ def test_split_screen_preserves_the_accepted_digest_snapshot(tmp_path, stage):
         run_screen(stage, output, index, output / "references", replacement, None)
 
     assert json.loads(index.read_text()) == accepted
+
+
+def test_longbench_early_screen_drops_an_answer_found_without_the_document(tmp_path):
+    root = StoragePath(str(tmp_path))
+    rows = [{"final_digest": "needs-document"}, {"final_digest": "blind-solve"}]
+    for row, guesses in zip(rows, ("ABBCD", "AAAAA"), strict=True):
+        digest = row["final_digest"]
+        path = root / "no-document" / f"{digest}.json"
+        path.write_text(json.dumps({
+            "submission_sha256": digest,
+            "model": PACKET_JUDGE_MODEL,
+            "provider": "Together",
+            "status": "graded",
+            "trials": 5,
+            "choices": list(guesses),
+            "correct": guesses.count("A"),
+        }))
+
+    [retained] = longbench_screen_rows(root, rows, measure=False)
+
+    assert retained["final_digest"] == "needs-document"
+    assert StoragePath(retained["no_document_control"]).name == "needs-document.json"

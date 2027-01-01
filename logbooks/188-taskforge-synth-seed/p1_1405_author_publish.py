@@ -13,7 +13,7 @@ from openai import AsyncOpenAI
 from p1_decon import CONTROL_COUNT, compare, merge_l1, prepare, read, write
 from p1_direct_materialization import abandoned_slots, publish_acceptances, stage_native_input
 from p1_grader_audit import packet_judge_connection, packet_judge_grade
-from p1_grader_probes import PACKET_JUDGE_URL
+from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from p1_longbench_blind import task_control
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_reviewed_native import solver_identity
@@ -79,6 +79,33 @@ async def longbench_control(task, source, digest):
         return await task_control(client, task, source, digest)
 
 
+def longbench_screen_rows(output: StoragePath, rows: list[dict], *, measure: bool) -> list[dict]:
+    """Keep only resolved, document-dependent digests before scoring the holdouts."""
+    retained = []
+    for row in rows:
+        digest = row["final_digest"]
+        path = output / "no-document" / f"{digest}.json"
+        receipt = read(path) if path.exists() else None
+        if receipt is None or (measure and receipt["status"] == "incomplete"):
+            if not measure:
+                raise ValueError("LongBench digest is missing its document-free screening receipt")
+            piece = WORKPIECE.validate_json(StoragePath(row["workpiece"]).read_bytes())
+            if piece.submission is None or piece.submission.digest != digest:
+                raise ValueError("Cannot replay a different LongBench digest")
+            source = read(StoragePath(row["seed_evidence"]))["document"]
+            receipt = asyncio.run(longbench_control(piece.submission.task, source, digest))
+            write(path, receipt)
+        if (
+            receipt["submission_sha256"] != digest
+            or receipt["model"] != PACKET_JUDGE_MODEL
+            or receipt["provider"] != "Together"
+        ):
+            raise ValueError("Document-free evidence differs from its digest or pinned model")
+        if blind_admitted(receipt):
+            retained.append({**row, "no_document_control": str(path)})
+    return retained
+
+
 def run_screen(stage, output, index, references, rows, l1_shards, verification_model=None):
     """Run final screening together or through existing independent L1 and L2 jobs."""
     if stage in {"all", "prepare"}:
@@ -124,6 +151,21 @@ def main():
     if not rows:
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
         return
+    outcomes, bands, items = Counter(), Counter(), []
+    if family == "longbench-v2":
+        authored_count = len(rows)
+        measure = args.stage in {"all", "prepare"} and not index.exists()
+        rows = longbench_screen_rows(output, rows, measure=measure)
+        blocked = authored_count - len(rows)
+        if blocked:
+            outcomes["blocked_no_document_control"] = blocked
+        print("P1_LONGBENCH_DOCUMENT_CONTROL", len(rows), blocked, flush=True)
+        if not rows:
+            write(output / "receipt.json", {
+                "family": family, "runtime": runtime, "packet_sha256": FINAL_PACKET_SHA,
+                "items": [], "bands": bands, "outcomes": outcomes,
+            })
+            return
     references = root / "t6/writer-references-v1"
     if not run_screen(args.stage, output, index, references, rows, args.l1_shards, args.l2_verification_model):
         return
@@ -148,7 +190,6 @@ def main():
         piece = WORKPIECE.validate_json(path.read_bytes())
         identities.add(solver_identity(piece.submission.task))
     slots = iter((key, path) for key, path in abandoned_slots(root, family) if path not in prior)
-    outcomes, bands, items = Counter(), Counter(), []
     for row in rows:
         if verdicts[row["workpiece"]]["verdict"] != "INDEPENDENT":
             outcomes["holdout"] += 1
@@ -161,16 +202,6 @@ def main():
         if identity in identities:
             outcomes["duplicate_solver_input"] += 1
             continue
-        evidence = {}
-        if family == "longbench-v2":
-            source = read(StoragePath(row["seed_evidence"]))["document"]
-            control = asyncio.run(longbench_control(submission.task, source, submission.digest))
-            path = output / "no-document" / f"{submission.digest}.json"
-            write(path, control)
-            if not blind_admitted(control):
-                outcomes["blocked_no_document_control"] += 1
-                continue
-            evidence["no_document_control"] = str(path)
         replays = asyncio.run(judge_reference(submission.task))
         if replays:
             write(output / "oracle-replays" / f"{submission.digest}.json", replays)
@@ -189,7 +220,6 @@ def main():
         items.append(
             {
                 **row,
-                **evidence,
                 "key": key,
                 "original_status": original,
                 "prior_status": original,

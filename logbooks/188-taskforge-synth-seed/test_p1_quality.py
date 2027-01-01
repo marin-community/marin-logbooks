@@ -36,6 +36,7 @@ from taskforge.stages.quality import read_choices
 from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE
 from taskforge.stages.stdio_samples import samples_in_prompt, samples_match_cases
 from taskforge.stages.workspace_contract import workspace_contract_findings
+from verifyit.candidate import grade_candidate
 from verifyit.modes.grade_workspace_state import read_assertions
 from verifyit.spec import ExactSpec, McqSpec, StdioSpec
 
@@ -110,6 +111,17 @@ def test_physics_brief_models_a_complete_named_reply():
 
     assert json.loads(sample[1]) == {"spatial_rate": 2.375, "trend": "The mode shifts upward."}
     assert "grade tool reply, solution/answer.txt and positive control" in rendered
+
+
+@pytest.mark.parametrize(("family", "option_count"), [("gpqa-diamond", 4), ("supergpqa-2500", 8)])
+def test_mcq_author_grader_example_accepts_one_committed_key(family, option_count):
+    rendered = Prompt(verifier_prompt_template(family, ("mcq",))).render()
+    grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
+    spec = verifyit_spec(grader)
+
+    assert spec.options == option_count
+    assert grade_candidate(spec, r"\boxed{D}", {}).reward == 1
+    assert grade_candidate(spec, r"\boxed{A} or \boxed{D}", {}).reward == 0
 
 
 def test_livecodebench_brief_example_matches_its_fresh_stdio_contract(tmp_path, monkeypatch):

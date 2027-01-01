@@ -188,6 +188,10 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "the options without reading the document. Keep the entire unmodified source in an earlier user "
             "message. Keep the final user message for the question and exactly four choices, one per line in this "
             "format:\nA. First option\nB. Second option\nC. Third option\nD. Fourth option\n"
+            "Ask about a comparison or relationship that requires two separated passages in this particular source. "
+            "Ground the reference in those two passages and identify which observation rules out each wrong choice. "
+            "Make each choice plausible to a reader who sees only the question. Avoid questions whose answer follows "
+            "from general knowledge, a familiar study result, or the wording of the options. "
             "Use the assigned key position. Leave grader.placement unset. VerifyIt MCQ grades the answer in process."
         )
     if family in {"imo-answerbench", "frontierscience-olympiad"}:
@@ -330,6 +334,20 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         )
     if "numeric" in allowed or "mcq" in allowed:
         instructions += " For numeric and mcq, set require_single_answer to true in the verifier parameters."
+    if "mcq" in allowed:
+        option_count = 8 if family == "supergpqa-2500" else 4
+        grader = verifyit_package(
+            McqSpec(
+                expected="D", options=option_count, extraction=McqExtraction.FINAL_CHOICE, require_single_answer=True,
+            )
+        ).grader
+        instructions += (
+            " Start from this valid in-process grader object in task.json. Set expected to the assigned final "
+            "key letter. Do not include option_texts unless it has one entry per visible option in order.\n"
+            f"```json\n{grader.model_dump_json(exclude_none=True)}\n```\n"
+            "Use final_choice extraction and grade the single answer letter. Submit after testing the exact key, "
+            "a wrong letter, and an answer that commits to two different options."
+        )
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
     if set(allowed) & {"math", "numeric", "mcq"}:

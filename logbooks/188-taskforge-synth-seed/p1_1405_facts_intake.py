@@ -70,9 +70,12 @@ def main():
     parser.add_argument("--max-seeds", type=int, default=24)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--completed-shards", nargs="+", type=int)
+    parser.add_argument("--l2-verification-model")
     args = parser.parse_args()
     if args.max_seeds < 1 or (args.writer and args.completed_shards):
         parser.error("Use a positive draw size and one way to select a completed lexical screen")
+    if args.l2_verification_model is not None and not (args.writer or args.completed_shards):
+        parser.error("--l2-verification-model applies to a completed lexical screen")
     root = args.root
     source = root / "p1/tf188-seeds/manifests"
     output = args.output or root / "p1/refill-1405" / FAMILY
@@ -89,7 +92,9 @@ def main():
             wait_for_writer(args.writer)
         rows = read(output / "seed-screen-input.json")
         prepare_pairs(rows, read(output / "seed-retrieval-tfidf.json"), output, references)
-        asyncio.run(compare(output, output / "pair-receipts", hosted=True))
+        asyncio.run(
+            compare(output, output / "pair-receipts", hosted=True, verification_model=args.l2_verification_model)
+        )
         result = read(output / "l2-receipt.json")
         print("P1_1405_FACTS_L2", result, flush=True)
         if any(
@@ -108,6 +113,7 @@ def main():
                     **read(source / FAMILY / "seeds.json")["qualification"],
                     "category_quotas": Counter(row["category"] for row in selected),
                     "eval_decontamination_receipt": str(output / "l2-receipt.json"),
+                    "l2_models": read(output / "l2-models.json"),
                 },
                 "rows": selected,
             },

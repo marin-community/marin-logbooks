@@ -65,6 +65,12 @@ def main():
     scale = "--scale" in options
     modes = ("math", "numeric") if "--numeric-verifiers" in options else None
     iteration = next((int(value) for value in options if value.isdigit()), 1)
+    canary_iteration = next(
+        (int(option.removeprefix("--canary=")) for option in options if option.startswith("--canary=")),
+        iteration,
+    )
+    if not 1 <= canary_iteration <= iteration:
+        raise ValueError("Scale requires a canary from its own or an earlier iteration")
     pilot = root / "p1/fresh-v11"
     earlier = pilot / "reauthor/refill-1405" / family
     sampled = earlier if iteration == 1 else earlier.parent / f"{family}-r{iteration}"
@@ -81,9 +87,14 @@ def main():
             manifest = StoragePath(option.removeprefix("--source="))
     used = used_sources(root, family)
     if scale:
-        measured = read(sampled / "canary-receipt.json")
+        canary = earlier if canary_iteration == 1 else earlier.parent / f"{family}-r{canary_iteration}"
+        measured = read(canary / "canary-receipt.json")
         if not measured["outcomes"].get("accepted"):
             raise ValueError("Scale requires a verified canary acceptance")
+        if canary_iteration != iteration:
+            published = read(canary / "final-digest-screen/receipt.json")
+            if not published["items"] or published["family"] != family:
+                raise ValueError("A later scale wave requires a published canary digest")
     canary_runs = [earlier if i == 1 else earlier.parent / f"{family}-r{i}" for i in range(1, iteration + int(scale))]
     scale_runs = [earlier.parent / f"{family}-scale-r{i}" for i in range(1, iteration)]
     for previous in (*canary_runs, *scale_runs):
