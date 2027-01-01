@@ -24,7 +24,7 @@ def snapshot(folder, model, rep, size):
 def interim(root, reps, arm):
     log = []
     source, ids, index, old = original(root, log)
-    table = np.zeros((5, 9, len(ids), len(reps)))
+    table = np.zeros((5, 9, len(ids), len(reps), 2), dtype=np.uint8)
     folder = root / "masks/snapshots/main"
     for r, rep in enumerate(reps):
         batch = requests(source, rep, "main")
@@ -35,7 +35,7 @@ def interim(root, reps, arm):
             values = read([path], model, keys, log)
             log[-1]["file"] = path.parent.name
             for (pid, h), v in values.items():
-                table[m, h - 1, index[pid], r] = np.mean(v)
+                table[m, h - 1, index[pid], r] = v
     end = old[:5, -1].copy()
     for rep in ([*reps, 8] if arm == "redact" else []):
         batch = requests(source, rep, "redact")
@@ -48,7 +48,9 @@ def interim(root, reps, arm):
                 if rep == 8:
                     end[m, index[pid]] = np.mean(v)
                 else:
-                    table[m, h - 1, index[pid], reps.index(rep)] = np.mean(v)
+                    table[m, h - 1, index[pid], reps.index(rep)] = v
+    np.savez_compressed(root / "masks" / f"interim-{arm}.npz", table=table, old=old, endpoint=end, reps=reps)
+    table = table.mean(-1)
     old = old.mean(-1)
     rows = []
     with ProcessPoolExecutor(4) as pool:

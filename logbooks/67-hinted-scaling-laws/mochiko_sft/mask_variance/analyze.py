@@ -32,6 +32,12 @@ def cells(old, hints, endpoint):
     return np.column_stack((old[:5, 0], hints, endpoint))
 
 
+def counts(size, decodes):
+    if decodes == 1:
+        return [n for n in [2, 4, 8] if n <= size]
+    return [n for n in [1, 2, 4] if n < size]
+
+
 def subsets(table, old, endpoint):
     """Draw shared permutations, nested within draw, independently by problem and level."""
     rng = np.random.default_rng(6701)
@@ -42,7 +48,7 @@ def subsets(table, old, endpoint):
         single = np.take_along_axis(table, bit[None, ..., None], axis=-1)[..., 0]
         for decodes, values in [(1, single), (2, pairs)]:
             ordered = np.take_along_axis(values, order[None], axis=-1).mean(2).cumsum(-1)
-            for k in ([2, 4, 8] if decodes == 1 else [1, 2, 4]):
+            for k in counts(table.shape[3], decodes):
                 a = cells(old, ordered[..., k - 1] / k, endpoint)
                 for n in range(2, 6):
                     yield draw, k, decodes, n, a[:n]
@@ -85,7 +91,7 @@ def analyze(root, arm):
         endpoint = data["endpoint"].mean(1)
         table = data["table"]
         a = components(table, old, endpoint, arm)
-        k, d = 8, 2
+        k, d = table.shape[3], 2
     with ProcessPoolExecutor(4) as pool:
         point = [r for group in pool.map(fit, [(-1, k, d, n, a[:n]) for n in range(2, 6)]) for r in group]
         frame = scored(point, old)
@@ -96,11 +102,12 @@ def analyze(root, arm):
                 frame.forecast.iloc[[3, 6, 8, 9]], [0.140845522, 0.150511044, 0.433124279, 0.545418920], atol=0.00001
             )
             return
+        total = 4 * DRAWS * (len(counts(k, 1)) + len(counts(k, 2)))
         rows = point.copy()
         for i, group in enumerate(pool.map(fit, subsets(table, old, endpoint), chunksize=4), 1):
             rows.extend(group)
             if i % 96 == 0:
-                print(arm, i, "/", 24 * DRAWS, flush=True)
+                print(arm, i, "/", total, flush=True)
     samples = scored(rows, old)
     samples.to_csv(HERE / f"{arm}-draws.csv.gz", index=False)
     summary = samples.groupby(["n", "target", "masks", "decodes", "actual"]).agg(
