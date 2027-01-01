@@ -6709,3 +6709,60 @@ but cannot establish independent transfer.
 uv run python -m experiments.post_training.instructions233.branches \
     "$model" "$endpoint" "$prefix" --run
 ```
+
+### 2027-01-01 16:10 UTC — Reviewing permissions and copying the saved file helped Linked
+
+[The shared first delivery test](https://github.com/marin-community/marin-logbooks/blob/6bfdf212ee2ba19f6ef6b6cc0590d3da0c8124bf/experiments/post_training/instructions233/branches.py)
+gave Linked 18/48 complete groups with review and copying. It
+passed 13/24 JSON groups and 5/24 CSS groups. Review with a
+fresh command from the source passed none. The paired improvement
+was 37.5 percentage points [25, 50] over either that method or
+the best release result. Use 10,000 bootstrap draws over problems
+within workflow. These are open development cases.
+
+| Model and method | Preserve /72 | Replace /48 | Both /48 | Generated | Calls | Truncated calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release redraft | 0 | 0 | 0 | 23369 | 2131 | 0 |
+| Release review | 0 | 0 | 0 | 25091 | 1822 | 0 |
+| Release copy | 0 | 0 | 0 | 26406 | 1629 | 1 |
+| Release review and copy | 0 | 0 | 0 | 27803 | 1822 | 0 |
+| Linked redraft | 0 | 0 | 0 | 26366 | 2139 | 0 |
+| Linked review | 3 | 0 | 0 | 26168 | 1838 | 0 |
+| Linked copy | 3 | 5 | 2 | 25160 | 1613 | 12 |
+| Linked review and copy | 38 | 22 | 18 | 25613 | 1810 | 13 |
+| Prior redraft | 0 | 0 | 0 | 29402 | 2046 | 0 |
+| Prior review | 1 | 0 | 0 | 26908 | 1853 | 0 |
+| Prior copy | 4 | 1 | 1 | 27933 | 1561 | 42 |
+| Prior review and copy | 13 | 1 | 1 | 27396 | 1792 | 29 |
+| Variety 20261021 redraft | 0 | 0 | 0 | 27748 | 1970 | 0 |
+| Variety 20261021 review | 0 | 0 | 0 | 30452 | 1839 | 0 |
+| Variety 20261021 copy | 0 | 0 | 0 | 27752 | 1636 | 6 |
+| Variety 20261021 review and copy | 3 | 0 | 0 | 27831 | 1832 | 1 |
+
+All methods used the 128-token call limit. Linked with both
+interventions used 1.096 times the generated tokens of release
+redraft, the cheapest release tie. Count the common start on
+each branch. Costs exclude input tokens. The advantage did
+not carry over to the other two trained checkpoints.
+
+First deliveries matched exactly across methods. Only the first
+delivery was shared. Despite greedy decoding, the two Linked
+review methods gave different labels on six preservation and
+14 replacement histories out of 96 each for CSS and JSON.
+In the 29 groups where all four reviews matched and were present,
+Linked with copying passed 15 against zero without copying.
+This subset is descriptive because it conditions on model behavior.
+
+Linked started with 48 correct CSS files, 45 JSON files and
+13 inventory reports out of 48 each. With both interventions,
+33 CSS replacements began with the correct file and review.
+Of those, 23 passed, nine reached the token limit and one lacked
+a final readback. All 13 truncations occurred on CSS replacements.
+The low inventory score and sensitivity to the update make this
+insufficient evidence of general workspace transfer.
+
+A fresh inventory also corrects the early estimate of the first
+interrupted Contrast save. It contained 676,914,856,639 bytes
+across 468 objects without completion metadata. That run remains
+excluded. The two working prefixes totalled 5.96 TB during the
+training comparison, including that interrupted save.
