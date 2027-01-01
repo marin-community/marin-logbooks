@@ -30,8 +30,8 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, parent, coldparent, coldmerge, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, average, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, records, records2, records3, clauses, clauses2, clauses3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static, negotiated, together, spaced, editions or editions2}" in
-    snowball|parent|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|average|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|coldparent|coldmerge|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced|editions|editions2)
+case "${2:?snowball, parent, coldparent, coldmerge, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, average, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, records, records2, records3, clauses, clauses2, clauses3, rehearsal, revision, drafts, guided, guided2, partial, transcript, recorded, static, negotiated, together, spaced, editions or editions2}" in
+    snowball|parent|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|average|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|coldparent|coldmerge|rehearsal|revision|drafts|guided|guided2|partial|transcript|recorded|static|negotiated|together|spaced|editions|editions2)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         if [[ "$2" == parent || "$2" == coldparent ]]; then
@@ -49,7 +49,7 @@ case "${2:?snowball, parent, coldparent, coldmerge, qwen, contrast, direct, gent
                 served="ih233-average@2027.01.01.72"
                 uv run --no-sync fsutil cat --raw "$model/merge-manifest.json" | \
                     jq -e '.tensor_count == 502 and .total_size == 134157765632' >/dev/null
-            elif [[ "$2" =~ ^(rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced|editions|editions2)$ ]]; then
+            elif [[ "$2" =~ ^(rehearsal|revision|drafts|guided|guided2|partial|transcript|recorded|static|negotiated|together|spaced|editions|editions2)$ ]]; then
                 step=25
                 version=2026.12.31.3
                 if [[ "$2" == revision ]]; then version=2026.12.31.4; fi
@@ -63,6 +63,7 @@ case "${2:?snowball, parent, coldparent, coldmerge, qwen, contrast, direct, gent
                 if [[ "$2" == together ]]; then version=2027.01.01.64; step=75; fi
                 if [[ "$2" == spaced ]]; then version=2027.01.01.65; step=75; fi
                 family=$2
+                if [[ "$2" == guided2 ]]; then family=guided; version=2027.01.01.52; step=75; fi
                 if [[ "$2" == editions ]]; then version=2027.01.01.79; step=75; fi
                 if [[ "$2" == editions2 ]]; then family=editions; version=2027.01.01.80; step=75; fi
                 model="$root/$family/$version/exports/global_step_$step/policy"

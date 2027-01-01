@@ -56,6 +56,7 @@ MODELS = {
     "revision": "ih233-revision@2026.12.31.4-step-25",
     "drafts": "ih233-drafts@2026.12.31.6-step-25",
     "guided": "ih233-guided@2026.12.31.30-step-75",
+    "guided2": "ih233-guided@2027.01.01.52-step-75",
     "partial": "ih233-partial@2026.12.31.40-step-75",
     "transcript": "ih233-transcript@2026.12.31.43-step-75",
     "recorded": "ih233-recorded@2027.01.01.47-step-75",

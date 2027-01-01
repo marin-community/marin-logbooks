@@ -8172,3 +8172,17 @@ client evaluates permissions, Binding and the service desk. The ihe
 client measures IHEval and the general controls. The expiry client
 checks temporary and standing locks with both wordings. These are
 development comparisons. Each endpoint requests four H100s.
+
+### 2027-01-01 23:16 UTC — Match the Guided controls by seed
+
+Earlier Guided comparisons included IHEval and the general checks
+for .30. To separate effects of changing the training mix from
+variation across seeds, run those checks on .52 and collect the
+service and permission checks on both. Verified the hash of both
+data files, pinned release, seed, 39 shards, tensor offsets and all
+502 entries in each export index. Both policies include 75 updates.
+Use the same commands as Editions with `guided` (.30) for rep and
+expiry, and `guided2` (.52) for all three groups. Reuse the .30
+IHEval and general outputs. Compare both paired differences. Task
+intervals describe uncertainty within a seed. With two seeds a
+difference between recipes can still reflect training variation.
