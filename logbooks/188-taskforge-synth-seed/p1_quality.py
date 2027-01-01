@@ -150,7 +150,8 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "rewards. Expect 1 for a correct workspace and 0 for an incorrect workspace. Replay each negative "
             "control against a clean initial tree and check its actual reward. Correct missing inputs and the oracle "
             "in task.json before retrying the same draft. When grade reports Cannot grade draft, change the "
-            "invalid draft or candidate files before asking for another grade. "
+            "invalid draft or candidate files before asking for another grade. Use grader_checks to identify each "
+            "failing workspace path. When the oracle and negative controls earn their expected rewards, call submit. "
             "Keep the original solver image and use an offline worker and grader."
         )
     if "script" in allowed:

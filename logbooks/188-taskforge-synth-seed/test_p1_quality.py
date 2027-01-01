@@ -95,6 +95,13 @@ def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():
     assert "grader.parameters.required_prefix" in rendered
 
 
+def test_workspace_brief_uses_assertion_feedback_and_finishes_controls():
+    rendered = Prompt(verifier_prompt_template("tb2", ("workspace_state",))).render()
+
+    assert "grader_checks" in rendered
+    assert "oracle and negative controls earn their expected rewards, call submit" in rendered
+
+
 def test_ifbench_brief_uses_reply_only_grading_and_constraint_feedback():
     rendered = Prompt(verifier_prompt_template("ifbench", ("ifeval",))).render()
 
