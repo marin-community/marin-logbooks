@@ -227,6 +227,7 @@ async def drive(
     packet_judge: bool = False,
     together_teachers: bool = False,
     shared_phase_slots: int | None = None,
+    daytona_api_key_env: str | None = None,
 ):
     shared_rno = shared_phase_slots is not None and shared_teacher_routes is not None
     if shared_phase_slots is not None and (stage != "p1" or prepare or not (together_teachers or shared_rno)):
@@ -236,6 +237,9 @@ async def drive(
         or shared_teacher_routes != ("/serve/teacher-deepseek-rno2a-188-scale", "/serve/teacher-mistral-rno2a-188-scale")
     ):
         raise ValueError("Shared RNO permits require the two separately smoke-checked non-GLM teacher aliases")
+    if daytona_api_key_env and not shared_rno:
+        raise ValueError("The Daytona RL deployment is scoped to the shared RNO work roots")
+    sandbox_policy = {"sandbox.daytona_api_key_env": daytona_api_key_env} if daytona_api_key_env else {}
     if hosted_teachers and (stage != "p1" or any(image for _, _, image in groups)):
         raise ValueError("Hosted fallback is enabled for machine-free P1 work only")
     if stage == "p0" and phase == "agentic" and not prepare and not resume_held:
@@ -264,6 +268,7 @@ async def drive(
     async def cohort(index, key, proposals, shared: SharedDriverPool | None = None):
         family, role, image = key
         policy = json.loads((HERE / "overlays" / f"{role}-author.json").read_text())
+        policy.update(sandbox_policy)
         if shared_teacher_routes is not None:
             deepseek, mistral = shared_teacher_routes
             author, counterpart = (deepseek, mistral) if role == "deepseek" else (mistral, deepseek)
@@ -524,7 +529,7 @@ async def drive(
             if not 0 < shared_phase_slots <= max_slots:
                 raise ValueError(f"Shared {phase} workpiece slots must be within the existing {max_slots}-slot cap")
             configure_coreweave_s3()
-            policy = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults"))
+            policy = load_policy(Path("lib/taskforge/src/taskforge/policy/defaults")).overlaid(sandbox_policy)
             capacity = SANDBOXES_PER_WORKPIECE * shared_phase_slots
             job = get_job_info()
             if job is None:

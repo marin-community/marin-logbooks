@@ -22,6 +22,8 @@ def main() -> None:
     parser.add_argument("slots", type=int)
     parser.add_argument("deepseek_root")
     parser.add_argument("mistral_root")
+    parser.add_argument("--daytona-rl", action="store_true")
+    parser.add_argument("--canary-runtime")
     args = parser.parse_args()
     client = iris_ctx().client
     expected = (args.deepseek_root + "/0", args.mistral_root + "/0")
@@ -37,6 +39,8 @@ def main() -> None:
     run_materialization(
         args.root, output, args.runtime, args.family,
         canary_receipt=args.canary, spare_slots=args.slots, teacher_routes=ROUTES,
+        daytona_api_key_env="DAYTONA_RL_API_KEY" if args.daytona_rl else None,
+        canary_runtime=args.canary_runtime,
     )
     print("P1_DIRECT_PUBLISHED", args.family,
           publish_acceptances(pilot, output / "receipt.json", args.runtime), flush=True)

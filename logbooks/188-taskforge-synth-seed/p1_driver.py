@@ -48,6 +48,7 @@ def validate_prebuilt_inputs(
     shared_teacher_routes: tuple[str, str] | None = None,
     shared_phase_slots: int | None = None,
     phase: str = "chat",
+    daytona_api_key_env: str | None = None,
 ) -> tuple[list[tuple[dict, TaskSpec]], Counter[str]]:
     """Run normal P1 validation and retain the original proposal for each built task."""
     by_input = {entry["input"]: entry for entry in inputs}
@@ -89,6 +90,7 @@ def validate_prebuilt_inputs(
                 packet_judge=isolated,
                 together_teachers=together,
                 shared_phase_slots=shared_phase_slots,
+                daytona_api_key_env=daytona_api_key_env,
             )
         )
     entries, outcomes = [], Counter()

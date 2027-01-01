@@ -309,6 +309,8 @@ def run_materialization(
     canary_receipt: StoragePath | None = None,
     spare_slots: int = CANARY_SLOTS,
     teacher_routes: tuple[str, str] | None = None,
+    daytona_api_key_env: str | None = None,
+    canary_runtime: str | None = None,
 ) -> None:
     """Run normal P1 controls and measure yield without touching production checkpoints."""
     start = time.monotonic()
@@ -321,12 +323,13 @@ def run_materialization(
     if canary_receipt:
         measured = read(canary_receipt)
         if (
-            measured["family"] != family or measured["runtime"] != runtime
+            measured["family"] != family or measured["runtime"] != (canary_runtime or runtime)
             or measured["packet_sha256"] != FINAL_PACKET_SHA or not measured["accepted"]
         ):
             raise ValueError("Scale requires an accepted canary on identical pins")
         attempted = measured["items"]
-        retained = [row for row in attempted if row["digest"]]
+        if measured["runtime"] == runtime:
+            retained = [row for row in attempted if row["digest"]]
     exclude = {row["original_status"] for row in attempted}
     used = {row["proposal"] for row in attempted}
     match family:
@@ -359,6 +362,7 @@ def run_materialization(
     accepted, outcomes = validate_prebuilt_inputs(
         root, output, wave, family, inputs, chat_concurrency=slots, shared_phase_slots=slots, phase=phase,
         shared_teacher_routes=teacher_routes,
+        daytona_api_key_env=daytona_api_key_env,
     )
     submissions = {entry["proposal"]: (entry, task) for entry, task in accepted}
     bands: Counter[str] = Counter()
@@ -401,6 +405,8 @@ def run_materialization(
         "attempted": len(selection), "accepted": len(submissions), "outcomes": dict(outcomes),
         "bands": dict(bands), "seconds": round(time.monotonic() - start, 2),
         "mode": "canary" if canary else "scale", "canary_accepts_reused": len(retained),
+        "canary_runtime": measured["runtime"] if canary_receipt else runtime,
+        "sandbox_provider": "daytona_rl_declarative" if daytona_api_key_env else "iris",
         "teacher_routes": list(teacher_routes or ()), "workpiece_permits": slots,
     }
     write(output / "receipt.json", {**summary, "items": evidence, "retained_canary": retained})
@@ -425,8 +431,11 @@ def publish_acceptances(pilot: StoragePath, receipt_path: StoragePath, runtime: 
         raise ValueError("Several direct tasks target the same pilot slot")
 
     previous = effective_slots(runs)
-    published = read(destination)["slots"] if destination.exists() else []
-    indexed = {row["original_status"]: row for row in published}
+    published = read(destination) if destination.exists() else {"slots": []}
+    indexed = {
+        row["original_status"]: {"runtime": published["runtime"], "receipt": published["receipt"], **row}
+        for row in published["slots"]
+    }
     for row in accepted:
         original = row["original_status"]
         if not original.startswith(str(runs) + f"/v11-fresh-{family}-"):
@@ -480,6 +489,8 @@ def publish_acceptances(pilot: StoragePath, receipt_path: StoragePath, runtime: 
             "replacement_seed_sha256": row["seed_sha256"],
             "final_digest": row["digest"],
             "family": family,
+            "runtime": runtime,
+            "receipt": str(receipt_path),
         }
     write(
         destination,
