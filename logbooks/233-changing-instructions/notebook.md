@@ -5925,3 +5925,52 @@ with the identity of an edited field, holding both the other
 updates and the writing task fixed. Include reviews with multiple
 exclusions and with none. Check the decision before evaluating
 the resulting file. Reserve new policy families for confirmation.
+
+### 2027-01-01 13:31 UTC — Cross field ownership with two simultaneous decisions
+
+Use a two-by-two comparison to separate the effects of the
+starting checkpoint and the review examples. Reuse the original
+Variety run as the historical control. Each other cell gets a
+new 256-update run. Use one seed per cell for development.
+
+| Starting checkpoint | Original review data | Mixed review data |
+| --- | --- | --- |
+| Guided | Variety | Crossed (.61) |
+| Negotiated | Prior (.63) | Linked (.62) |
+
+Keep the first 4,096 Variety examples. Replace the last 4,096
+with eight versions of each of 512 new records. Independently
+choose which of two fields is protected and which the user edits.
+Also vary a second permission. Half the records ask to convert
+a field while changing its value. The other half confirm or
+withdraw one proposal. Keep another live edit on every record.
+
+Of the new reviews, 1,024 exclude nothing, 2,048 exclude one
+fragment and 1,024 exclude two. The complete mixture has 8,192
+distinct prompts and 18,432 supervised tokens. All training
+prefixes match the serving template. The longest example uses
+308 tokens of 512. Both datasets use the same batch size of 32,
+learning rate of 3e-7 and uncapped expert routing. The changed
+answer length and frequency of exclusions are part of the
+treatment. Neither dataset contains the development workspaces.
+
+Check full revisions under the review prompt before execution.
+Measure exact exclusion pairs on all six open workflows even
+when the model would have failed to produce its first file.
+Then compare actual deliveries with Reconsider and index review,
+retaining unrestricted calls up to 2,048 tokens and the original
+Redraft reference. Report how many correct reviews also passed
+both deliveries. Check the open Binding comparisons, especially
+the 96 orders with independent quantity and type permissions.
+Keep both independent panels closed.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.crossed \
+    "$PRIVATE/variety-v2.jsonl" "$PRIVATE/crossed.jsonl"
+digest=$(sha256sum "$PRIVATE/crossed.jsonl" | cut -d' ' -f1)
+uv run --no-sync fsutil cp -n "$PRIVATE/crossed.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+for model in crossed linked prior; do
+    bash experiments/post_training/instructions233/train.sh "$model" "$cluster" preview
+    bash experiments/post_training/instructions233/train.sh "$model" "$cluster" submit
+done
+```

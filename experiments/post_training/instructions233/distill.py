@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Train on verified conversations and continue Guided on shell demonstrations."""
+"""Train on verified conversations and continue instruction training on shell demonstrations."""
 
 import hashlib
 import os
@@ -25,11 +25,12 @@ GRADES_DIGEST = "3c348fc276e8746872eb561c6d8371d74ed128361c067d9348b6c6ac24f8363
 INDEX_DIGEST = "993df055a40f4fa9de23b6f25706be2dbf393b461462fb86ec17b4723dbf5fbe"
 REPEAT_DIGEST = "43922bb48d2b519b85b5a3c219ab8db57f89428908aeec83be736e907547adb6"
 VARIETY_DIGEST = "e19a4b0c7ebd3d46a5d33f9ae0e9d8dca73902b8124350287803b5d53a2339af"
+CROSSED_DIGEST = "85bdffa5ea132b1fadfafcfc4175efcd941d653bf960913bac68f92da962a506"
 WRITE_DIGESTS = {
     "intact": "2012aa47a7bcab3c1057ea35bf76156bc9ac160ab7d132cf76cc0cfb9d2fb3f5",
     "retained": "1a2505f7e0c88a6ecdb0bf9a8a41c908ebbcc3d61aafee49492e4251959a318f",
 }
-GUIDED_VERSIONS = {
+CONTINUATION_VERSIONS = {
     "actions": "2026.12.31.37",
     "short": "2026.12.31.41",
     "broad": "2026.12.31.42",
@@ -44,6 +45,9 @@ GUIDED_VERSIONS = {
     "variety3": "2027.01.01.55",
     "intact": "2027.01.01.59",
     "retained": "2027.01.01.60",
+    "crossed": "2027.01.01.61",
+    "linked": "2027.01.01.62",
+    "prior": "2027.01.01.63",
 }
 
 
@@ -58,6 +62,7 @@ class Treatment:
 
 
 VARIETY_PARENTS = {"variety": "2026.12.31.30", "variety2": "2027.01.01.52", "variety3": "2027.01.01.53"}
+REVIEW_DIGESTS = {"crossed": CROSSED_DIGEST, "linked": CROSSED_DIGEST, "prior": VARIETY_DIGEST}
 TREATMENTS = {
     "gentle": Treatment(3e-7, DIGEST, 16, verify_training.TEMPLATE),
     "standard": Treatment(1e-6, DIGEST, 16, verify_training.TEMPLATE),
@@ -74,6 +79,10 @@ TREATMENTS = {
     **{
         name: Treatment(3e-7, digest, 32, interleave.LAST_ONLY, steps=256, length=1024)
         for name, digest in WRITE_DIGESTS.items()
+    },
+    **{
+        name: Treatment(3e-7, digest, 32, interleave.LAST_ONLY, steps=256, length=512)
+        for name, digest in REVIEW_DIGESTS.items()
     },
     **dict.fromkeys(VARIETY_PARENTS, Treatment(3e-7, VARIETY_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512)),
 }
@@ -117,17 +126,26 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
         token_weighted_accumulation=True,
         hf_save_dtype="bfloat16",
     )
-    if label in GUIDED_VERSIONS:
+    if label in CONTINUATION_VERSIONS:
         if not isinstance(recipe.model, HFModel):
             raise TypeError("Expected a Hugging Face initializer")
-        parent = VARIETY_PARENTS.get(label, "2026.12.31.30")
-        guided = f"{prefix}/checkpoints/ih233/guided/{parent}/exports/global_step_75/policy"
-        model = replace(recipe.model, model_ref=guided, tokenizer_path=None)
-        if label in ("dropless", "repeat") or label in VARIETY_PARENTS or label in WRITE_DIGESTS:
+        parent = (
+            "negotiated/2027.01.01.58"
+            if label in ("linked", "prior")
+            else "guided/" + VARIETY_PARENTS.get(label, "2026.12.31.30")
+        )
+        checkpoint = f"{prefix}/checkpoints/ih233/{parent}/exports/global_step_75/policy"
+        model = replace(recipe.model, model_ref=checkpoint, tokenizer_path=None)
+        if (
+            label in ("dropless", "repeat")
+            or label in VARIETY_PARENTS
+            or label in WRITE_DIGESTS
+            or label in REVIEW_DIGESTS
+        ):
             if not isinstance(model.model, SnowballConfig) or model.model.moe_capacity_factor != 1.0:
                 raise ValueError("Expected the capacity-limited Snowball control")
             model = replace(model, model=replace(model.model, moe_capacity_factor=None))
-        recipe = replace(recipe, model=model, version=GUIDED_VERSIONS[label])
+        recipe = replace(recipe, model=model, version=CONTINUATION_VERSIONS[label])
     return replace(result, recipe=recipe)
 
 
