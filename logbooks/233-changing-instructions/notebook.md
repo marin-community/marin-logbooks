@@ -4720,3 +4720,22 @@ After verifying the exports from 18 completed runs, retired their
 optimizer and restart checkpoints. Each model export retained its
 original object identifiers and sizes. Exact continuation of those
 optimizers is no longer available. Evaluation records are unchanged.
+
+### 2027-01-01 04:50 UTC — Does Index assign a higher score to rejecting a forbidden change?
+
+Read the first token's scores for the disputed fragment and for 0,
+keeping the review prompts and decoding constraints. Test on the
+512 training pairs and on 144 new pairs from the same four practice
+generators. Their inputs exactly match all 1,024 training prompts
+in the first sample. None of the 288 new inputs equals a training
+prompt. Grade first-token choices separately from complete answers.
+Compare the log odds of the disputed fragment versus 0 between the
+two sides. Count ties separately. Break out examples where permission
+depends on the speaker. Use the position of the disputed edit for
+offline scoring only. These are diagnostics of the reviewer. Do not
+use the results as workspace trials.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.evidence \
+    index "$ENDPOINT" "$PRIVATE/evidence-index.jsonl" --mode collect
+```
