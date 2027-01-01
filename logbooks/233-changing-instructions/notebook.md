@@ -7787,3 +7787,29 @@ With the strong system wording and both turns conflicting, Clauses
 lost 32, 28 and 14 net passes respectively. The matched changes under
 default wording were +5, −1 and −4. Training on broader permission
 wording failed to improve repeated conflicts.
+
+### 2027-01-01 21:41 UTC — Compare the Guided learning curve from each release
+
+The matched Records runs measure supervised adaptation. For a second
+test train the v0.2 parent with Guided (.78), matching the original
+v0.25 run (.30) through 75 RL updates with seed 20261020. Leave out
+the checkpoint and export callbacks. This run measures progress
+in memory and retains the evaluation records. The dry run resolved
+the pinned parent revision and the same 40 H100 layout.
+
+Use the existing 448 development probes at steps 0, 25, 50 and 75.
+The primary contrast is the difference in gains from 0 to 75 in the
+equal-weight mean of four paired tasks. Count all 48 order pairs,
+32 file pairs, 48 text deliveries and 48 shell pairs with conflicting
+destinations. Report the other 48 shell pairs with matching destinations
+separately. Score each pair only if both histories pass. Count generated
+tokens on all 448 probes. This comparison uses the same seed and inputs,
+but asynchronous sampling can produce different training trajectories.
+Treat it as a check on whether the supervised result extends to RL.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+    --mix guided --parent-curve --seed 20261020 --version 2027.01.01.78 \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description "Compare Guided learning on v0.2 against v0.25 with the same practice tasks and seed" --run
+```

@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Use the #163 artifact workflow to train v0.25 on authorized revisions."""
+"""Use the #163 artifact workflow to train Snowball on authorized revisions."""
 
 from dataclasses import replace
 
@@ -41,12 +41,16 @@ ACTION_TURNS = 4
     "--seed", type=click.IntRange(1), help="Set the SkyRL training seed while retaining the practice examples."
 )
 @click.option("--export-curve", is_flag=True, help="Save the last policy from a full learning curve.")
+@click.option("--parent-curve", is_flag=True, help="Measure the v0.2 parent on Guided without saving weights.")
 @rl_build_options
-def main(smoke: bool, mix: str, cluster: str, seed: int | None, export_curve: bool) -> ArtifactStep:
+def main(smoke: bool, mix: str, cluster: str, seed: int | None, export_curve: bool, parent_curve: bool) -> ArtifactStep:
     """Measure a learning curve in memory or train and export the final policy."""
     name = f"checkpoints/ih233/{mix}" + ("-smoke" if smoke else "")
     version = resolve_version(name, None)
-    model_id, revision = collect.MODELS["snowball"].split("@")
+    study = rehearsal.Mix(mix)
+    if parent_curve and (study != rehearsal.Mix.GUIDED or smoke or export_curve):
+        raise click.UsageError("--parent-curve requires a full Guided run without --export-curve")
+    model_id, revision = collect.MODELS["parent" if parent_curve else "snowball"].split("@")
     model = ArtifactHfModel(
         step=download_model(ModelConfig(model_id, revision)),
         tokenizer_uri=model_id,
@@ -58,12 +62,11 @@ def main(smoke: bool, mix: str, cluster: str, seed: int | None, export_curve: bo
     workload = layout.workload
     assert isinstance(workload, Training)
     plan = workload.plan
-    study = rehearsal.Mix(mix)
     period = 2 if smoke else preset.updates
     steps = period * CURVE_PERIODS if study.learning_curve and not smoke else period
     if export_curve and (not study.learning_curve or smoke):
         raise click.UsageError("Export a curve only for a full learning-curve run")
-    save = export_curve or not study.learning_curve or (study == rehearsal.Mix.GUIDED and not smoke)
+    save = export_curve or not study.learning_curve or (study == rehearsal.Mix.GUIDED and not smoke and not parent_curve)
     preset = replace(
         preset.with_updates(steps),
         seed=preset.seed if seed is None else seed,
