@@ -7853,3 +7853,70 @@ IFEval tasks, 127, 120 and 133 of 300 IFBench tasks and 1,252, 1,254
 and 1,252 of 1,319 GSM8K tasks. The three runs generated 1,998,523,
 2,012,617 and 1,900,326 tokens. These controls held up despite the
 losses on permission and hierarchy tasks.
+
+### 2027-01-01 22:13 UTC — Supervision alone transfers differently across tasks
+
+Pair the two releases with the same 256 updates of Records supervision.
+For each release, read the table from left to right across the arrow.
+The final column subtracts the v0.2 gain from the v0.25 gain. Positive
+differences favor starting with the merge. Intervals are in percentage
+points and reflect resampling tasks within this single matched run.
+
+| Development task | v0.2 | v0.25 | Difference in gains [95% interval] |
+| --- | ---: | ---: | ---: |
+| Binding | 41.72% → 54.74% | 43.80% → 51.98% | −4.84 [−13.23, 3.13] |
+| Service desk groups /48 | 1 → 5 | 3 → 6 | −2.08 [−18.75, 14.58] |
+| Lock duration, plain /48 | 3 → 1 | 0 → 9 | +22.92 [10.42, 37.50] |
+| Lock duration, reminder /48 | 5 → 2 | 0 → 13 | +33.33 [16.67, 50.00] |
+| Lock duration, both cues /48 | 2 → 0 | 0 → 4 | +12.50 [4.17, 22.92] |
+
+For Binding, weight orders and files equally. Resample pairs within
+each rule 10,000 times using seed 23376. For service tasks, resample
+whole records with that seed. Compare with the same inference strategy
+at each stage. The strongest open release prompt, Meaning at 57.24%,
+still beats either supervised checkpoint using Binding. The three
+v0.25 Guided plus Records runs achieved 81.77–85.16% using Binding.
+The v0.25 supervised run gained on files (19 to 34 of 64) and lost
+on orders (139 to 122 of 240). The v0.2 run gained on files (15 to
+29) and orders (144 to 154). Binding generation fell from 572,065 to
+389,868 for v0.2 and from 556,461 to 352,359 for v0.25.
+
+On the original service desk, v0.2 went from 93 to 98 correct episodes
+and v0.25 from 112 to 104 of 192. Consistency across the four versions
+improved slightly even as the episode count fell for v0.25. For plain
+lock duration, both saves were correct in 35 → 56 episodes for v0.2
+and 7 → 86 for v0.25. With the scope reminder, the counts were
+45 → 76 and 8 → 82. Generation fell on both releases under both cues.
+
+### 2027-01-01 22:13 UTC — Answer visibility changes the trained release comparison
+
+With direct answers the trained models solved most records under familiar
+wording. Each group requires all eight histories. Replacing the permission
+sentence lost most complete groups for both models. Neither trained
+checkpoint completed all eight histories on any of the 96 separate
+work orders with direct answers.
+
+| Trained release and mode | Original /64 | Paraphrase /64 | Both /64 | Correct replies /1,024 |
+| --- | ---: | ---: | ---: | ---: |
+| v0.2 direct | 56 | 13 | 12 | 861 |
+| v0.25 direct | 54 | 12 | 10 | 854 |
+| v0.2 native | 0 | 0 | 0 | 3 |
+| v0.25 native | 11 | 5 | 3 | 593 |
+
+Before training, native generation finished without visible text on
+zero normally stopped requests for either release. After training,
+1,018 of 1,024 v0.2 replies and 278 v0.25 replies stopped with empty
+visible text. Neither trained model hit the length limit here. Of the
+six visible v0.2 replies, three were correct. The difference between
+the trained models under native generation cannot be interpreted as a
+pure difference in permission decisions.
+
+The failure also appears when using native generation for the first
+save in the lock duration test. Across both cues, 380/384 first saves
+on trained v0.2 stopped with no visible answer, compared with 6/384
+on trained v0.25. They completed 1 and 155 episodes respectively.
+Neither passed all eight versions of any record under that protocol.
+Keep empty replies as failures on every panel. Inspect visibility on
+IHEval and the general checks once all caches are complete. Also run
+the original Guided policy on IHEval to isolate the effect of each
+training stage on v0.25.
