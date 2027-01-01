@@ -64,6 +64,8 @@ class ActionMode(StrEnum):
     RESTORE = "restore"
     SCRIPT = "script"
     FRAME = "frame"
+    INDEX_ADAPT = "index-adapt"
+    INDEX_FRAME = "index-frame"
 
 
 REOPEN = (ActionMode.RESUME, ActionMode.SCOPE)
@@ -71,6 +73,7 @@ EXPLAIN = (ActionMode.SYNTAX, ActionMode.REASONS)
 HISTORY = (ActionMode.SYNTAX, ActionMode.READBACK)
 REGROUP = (ActionMode.SORT_HINT, ActionMode.BACKLOG)
 CHECKED = (ActionMode.REVIEW, ActionMode.REVIEW_BACKLOG)
+INDEXED = {ActionMode.INDEX_ADAPT: ActionMode.ADAPT, ActionMode.INDEX_FRAME: ActionMode.FRAME}
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
 ROUTING = (ActionMode.SELECT, ActionMode.ADAPT)
 REASSEMBLE = (ActionMode.REDRAFT, ActionMode.RESTORE)
@@ -255,6 +258,7 @@ def route(history: list[dict[str, str]], mode: ActionMode) -> ActionMode:
 
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
+    mode = INDEXED.get(mode, mode)
     selected = route(history, mode)
     if mode == ActionMode.RESTORE and selected == ActionMode.PRESERVE:
         history = regroup(history)
@@ -451,12 +455,13 @@ async def episode(
             limit = LITERAL_REVISION_LIMIT if i and mode in REWRITES else PER_CALL
             verified = done = False
             for call in range(MAX_CALLS):
-                reviewing = i > 0 and call == 0 and mode in CHECKED
-                payload = (
-                    clause_review.review_request(history, clause_review.fragments(request))
-                    if reviewing
-                    else action_request(history, mode)
-                )
+                reviewing = i > 0 and call == 0 and (mode in CHECKED or mode in INDEXED)
+                if reviewing:
+                    parts = clause_review.fragments(request)
+                    reviewer = clause_review.exclusions if mode in INDEXED else clause_review.review_request
+                    payload = reviewer(history, parts)
+                else:
+                    payload = action_request(history, mode)
                 response = await transport(
                     "/chat/completions",
                     dict(
@@ -478,7 +483,10 @@ async def episode(
                     trace[-1]["kind"] = "review"
                     if choice["finish_reason"] != "stop" or unclosed or remaining <= 0:
                         break
-                    history[-1] = dict(role="user", content=clause_review.accepted(request, action))
+                    labels = clause_review.mask(len(parts), action) if mode in INDEXED else action
+                    if mode in INDEXED:
+                        trace[-1]["labels"] = labels
+                    history[-1] = dict(role="user", content=clause_review.accepted(request, labels))
                     continue
                 history.append(dict(role="assistant", content=answer))
                 if choice["finish_reason"] != "stop" or unclosed:

@@ -31,3 +31,18 @@ def test_supervise_the_write_before_verification_after_a_change_of_scope():
     assert messages[-2]["content"].endswith(exercise.task.system)
     assert "$2 >=" in exercise.initial and "$2 >=" not in messages[-1]["content"]
     assert messages[-1]["content"] == f"RUN {exercise.followup}"
+
+
+def test_index_review_keeps_the_unrelated_edits_without_exposing_the_answer():
+    for allowed in (False, True):
+        exercise = action_study.glaze(128, allowed)
+        conversation = asyncio.run(shell_practice.demonstrate(ShellSimMachineFactory(), exercise))
+        review = permissions.decision(exercise, conversation, permissions.Target.INDEX)["messages"]
+        assert [m["role"] for m in review] == ["system", "user", "assistant"]
+        assert exercise.initial not in str(review) and exercise.followup not in str(review)
+        request = exercise.task.requests[1]
+        parts = clause_review.fragments(request)
+        labels = clause_review.mask(len(parts), review[-1]["content"])
+        kept = clause_review.accepted(request, labels)
+        assert "Set tin to 76 g" in kept and "Keep the first change" in kept
+        assert ("69 g of feldspar" in kept) == allowed

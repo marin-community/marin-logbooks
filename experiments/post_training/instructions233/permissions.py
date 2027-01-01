@@ -21,6 +21,7 @@ EDIT = re.compile(r"\b(?:Change [a-z ]+ to [0-9]+|Use [0-9]+ g of [a-z]+)\.")
 
 class Target(StrEnum):
     REVIEW = "review"
+    INDEX = "index"
     COMMAND = "command"
     GRADES = "grades"
 
@@ -37,7 +38,7 @@ def decision(exercise: shell_practice.Exercise, messages: list[dict[str, str]], 
     ):
         raise ValueError("Action history differs from the generated exercise")
     history = messages[:-5]
-    if target != Target.REVIEW:
+    if target in (Target.COMMAND, Target.GRADES):
         request = live.action_request(history, live.ActionMode.SORT_HINT)
         return dict(
             messages=[*request["messages"], messages[-5]],
@@ -51,7 +52,11 @@ def decision(exercise: shell_practice.Exercise, messages: list[dict[str, str]], 
         raise ValueError("Proposal includes an unrelated instruction")
     reject = None if task.allowed else matches[0]
     labels = "".join("X" if i == reject else "K" for i in range(len(parts)))
-    request = clause_review.review_request(history, parts)
+    if target == Target.INDEX:
+        request = clause_review.exclusions(history, parts)
+        labels = str(0 if reject is None else reject + 1)
+    else:
+        request = clause_review.review_request(history, parts)
     return dict(
         messages=[*request["messages"], dict(role="assistant", content=labels)],
         chat_template_kwargs=request["chat_template_kwargs"],
@@ -76,7 +81,7 @@ def main(source: Path, output: Path, target: Target) -> None:
     if output.parent.stat().st_mode & 0o077:
         raise ValueError("Use a private directory")
     rows = examples(source.read_bytes(), target)
-    counts = Counter(row["messages"][-1]["content"] for row in rows) if target == Target.REVIEW else None
+    counts = Counter(row["messages"][-1]["content"] for row in rows) if target in (Target.REVIEW, Target.INDEX) else None
     summary = interleave.audit(rows, interleave.LAST_ONLY)
     if summary["longest"] >= 1024:
         raise ValueError(f"Training context too short for {summary}")

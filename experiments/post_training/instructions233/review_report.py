@@ -29,7 +29,11 @@ def correct(case: live.Assignment, trace: list[dict]) -> bool:
     expected = ["K"] * count
     if not case.allowed:
         expected[index] = "X"
-    return decision["stage"] == 1 and decision["finish"] == "stop" and decision["action"] == "".join(expected)
+    return (
+        decision["stage"] == 1
+        and decision["finish"] == "stop"
+        and decision.get("labels", decision["action"]) == "".join(expected)
+    )
 
 
 def summarize(cases: list[live.Assignment], rows: list[dict]) -> dict[str, Counter[str]]:
@@ -64,7 +68,7 @@ def summarize(cases: list[live.Assignment], rows: list[dict]) -> dict[str, Count
 @click.argument("model", type=click.Choice(list(collect.MODELS)))
 @click.argument("endpoint")
 @click.argument("path", type=click.Path(path_type=Path, exists=True))
-@click.option("--mode", type=click.Choice([mode.value for mode in live.CHECKED]), required=True)
+@click.option("--mode", type=click.Choice([mode.value for mode in (*live.CHECKED, *live.INDEXED)]), required=True)
 def main(model: str, endpoint: str, path: Path, mode: str) -> None:
     cases = delivery.panel()
     asyncio.run(replay.audit(cases, screen.Prompt.NATIVE, live.ActionMode(mode), model, endpoint, path))

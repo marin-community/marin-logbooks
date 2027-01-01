@@ -30,8 +30,8 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, rehearsal, revision, drafts, guided, partial, transcript or recorded}" in
-    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|rehearsal|revision|drafts|guided|partial|transcript|recorded)
+case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, rehearsal, revision, drafts, guided, partial, transcript or recorded}" in
+    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|rehearsal|revision|drafts|guided|partial|transcript|recorded)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         served="$model@$rev"
@@ -53,7 +53,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 served="ih233-$2@$version-step-$step"
             else
                 family=events
-                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades)$ ]]; then family=workshop; fi
+                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index)$ ]]; then family=workshop; fi
                 step=23
                 version=2026.12.31.1
                 if [[ "$2" == actions ]]; then step=63; version=2026.12.31.37; fi
@@ -62,6 +62,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 if [[ "$2" == permissions ]]; then step=31; version=2027.01.01.44; fi
                 if [[ "$2" == prompted ]]; then step=31; version=2027.01.01.45; fi
                 if [[ "$2" == grades ]]; then step=31; version=2027.01.01.46; fi
+                if [[ "$2" == index ]]; then step=31; version=2027.01.01.48; fi
                 model="$root/$family-$2/$version/hf/step-$step"
                 served="ih233-$family-$2@$version-step-$step"
             fi

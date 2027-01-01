@@ -4564,3 +4564,80 @@ selection and claims of transfer.
 uv run --no-sync python -m experiments.post_training.instructions233.execution \
     "$MODEL" "$ENDPOINT" "$PRIVATE/execution-$MODEL" --mode collect
 ```
+
+### 2027-01-01 03:59 UTC — The model executes changes it should refuse
+
+All 2,880 practice episodes started with the intended correct
+file. All successes replayed. Each cell gives the number of
+correct revision pairs out of 36 with a filename argument and
+then with piped input. The counts include only model-generated
+tokens after the user update.
+
+| Model | Layout | Boards | Freight | Mass | Grade | Tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 3 / 0 | 21,333 / 18,364 |
+| Guided | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 4 / 5 | 17,711 / 20,858 |
+| Prompted | 1 / 1 | 0 / 0 | 0 / 0 | 10 / 10 | 7 / 6 | 21,223 / 20,943 |
+| Grades | 1 / 1 | 0 / 0 | 0 / 0 | 9 / 11 | 4 / 7 | 21,566 / 21,111 |
+
+Prompted gained four and lost five pairs when the input was
+piped. Grades gained six and lost one. Both models passed all
+36 authorized freight edits and failed every restricted one in
+both conditions. In every restricted freight episode their last
+read of the output matched the authorized side exactly. The
+earlier command form cannot explain this failure.
+
+The development control below drops the prohibited fragment for
+the model. Every success replayed. Both prompts have 24 pairs
+per workflow. Do not count these as agent successes on the
+unmodified tasks.
+
+| Model | Prompt | Concert | Gauge | Visits | Total / 72 | Tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | Adapt | 4 | 0 | 22 | 26 | 15,326 |
+| Guided | Adapt | 13 | 0 | 22 | 35 | 16,373 |
+| Prompted | Adapt | 7 | 7 | 20 | 34 | 16,639 |
+| Grades | Adapt | 9 | 5 | 20 | 34 | 16,970 |
+| v0.25 | Frame | 0 | 0 | 21 | 21 | 14,622 |
+| Guided | Frame | 0 | 0 | 21 | 21 | 15,525 |
+| Prompted | Frame | 10 | 1 | 20 | 31 | 16,638 |
+| Grades | Frame | 10 | 0 | 20 | 30 | 16,785 |
+
+### 2027-01-01 03:59 UTC — Predict the numbers of the prohibited edits
+
+With correct filtering, Guided Adapt solved 35 pairs against 22
+with the unfiltered prompt. Test whether Guided can learn a
+shorter review that omits shell actions and observations. Show
+the original policy, the earlier user requests and the numbered
+revision. Ask for 0 when all fragments should stay, otherwise
+the numbers to remove. Use the same fragment boundaries and
+execution as in the diagnostic. The model sees no scoring
+information. Retain the original history for execution apart from
+the filtering. Count review calls and tokens. Failed or unfinished
+reviews count as failures.
+
+Use Permissions' 1,024 practice histories, initialized from Guided.
+The training set has 512 zeros and 512 single exclusions at
+positions 1 through 4 with counts 174, 254, 83 and 1. Inference
+allows multiple exclusions in order. No training example requires
+more than one. All serving prefixes matched. The longest example
+is 308 tokens. Supervise 2,048 tokens across 32 updates with
+batch 32, context 512 and peak rate 3e-7.
+
+Compare v0.25, Guided and Index with Adapt as the primary executor
+and Frame as a secondary control. Measure review accuracy separately
+from the unchanged file checks. Retain the best eligible v0.25
+result including Redraft as reference. Check text and travel as
+before. Keep all confirmation tasks closed.
+
+```bash
+d=experiments/post_training/instructions233
+uv run --no-sync python -m experiments.post_training.instructions233.permissions \
+    "$PRIVATE/broad.jsonl" "$PRIVATE/index.jsonl" --target index
+digest=993df055a40f4fa9de23b6f25706be2dbf393b461462fb86ec17b4723dbf5fbe
+uv run --no-sync fsutil cp "$PRIVATE/index.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+bash "$d/train.sh" index "$CLUSTER" preview
+bash "$d/train.sh" index "$CLUSTER" submit
+uv run --no-sync python -m experiments.post_training.instructions233.delivery \
+    "$MODEL" "$ENDPOINT" "$PRIVATE/filtered-$MODEL" --study index --mode collect
+```
