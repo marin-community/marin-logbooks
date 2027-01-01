@@ -5,6 +5,7 @@ import argparse
 import contextlib
 import dataclasses
 import functools
+import hashlib
 import json
 import logging
 import os
@@ -28,6 +29,7 @@ from iris.cluster.runtime.env import SCRATCH_CACHE_PATH
 from iris.runtime import telemetry as runtime_telemetry
 from prometheus_client.core import Metric as PrometheusMetric
 from rigging import telemetry
+from rigging.config_discovery import find_project_root
 from rigging.filesystem.cluster_config import marin_prefix
 from rigging.filesystem.storage_path import StoragePath
 from rigging.telemetry.metrics import MetricPublishResult, MetricSnapshot, MetricSnapshotPublisher
@@ -1407,8 +1409,8 @@ def _guard_vllm_eager_args(extra_cli_args: list[str] | None) -> list[str]:
     return args
 
 
-def _stage_snowball_eval_hook(arguments: list[str], log_dir: str) -> Path | None:
-    """Stage the frozen hook for the Snowball v0.25 eval-only variant."""
+def _stage_snowball_eval_hook(arguments: list[str], log_dir: str) -> tuple[Path, Path] | None:
+    """Stage the companion and the shared SkyRL worker's isolated Python modules."""
     served_name = None
     for index, argument in enumerate(arguments):
         if argument.startswith("--served-model-name="):
@@ -1417,14 +1419,41 @@ def _stage_snowball_eval_hook(arguments: list[str], log_dir: str) -> Path | None
         if argument == "--served-model-name" and index + 1 < len(arguments):
             served_name = arguments[index + 1]
             break
-    if served_name != "snowball-v025-snappy":
+    if served_name == "snowball-v025-snappy":
+        source = StoragePath("s3://marin-rno2a/marin/experiments/snowball-v025-followup/variants/snappy/2027.01.01.2")
+    elif served_name in {"snowball-v025-rl-best", "snowball-v025-rl-final"}:
+        source = StoragePath(
+            "s3://marin-us-east-08a/marin/experiments/snowball-v025-followup/variants/snappy/2027.01.01.2/hf"
+        )
+    else:
         return None
-    source = StoragePath(
-        "s3://marin-rno2a/marin/experiments/snowball-v025-followup/variants/snappy/2027.01.01.1/hook.npz"
-    )
-    target = Path(log_dir) / "snowball-hook.npz"
-    source.download_to(str(target))
-    return target
+    manifest_name = "h3_orth_export_manifest.json"
+    sidecar_name = "h3_orth_runtime_hook.npz"
+    manifest = (source / manifest_name).read_bytes()
+    contents = (source / sidecar_name).read_bytes()
+    checksum = {"filename": sidecar_name, "sha256": hashlib.sha256(contents).hexdigest()}
+    if json.loads(manifest)["companion_runtime_hook"] != checksum:
+        raise ValueError("Snowball H3-orth eval companion failed its pinned digest")
+    metadata = Path(log_dir) / "h3-orth-metadata"
+    metadata.mkdir()
+    (metadata / manifest_name).write_bytes(manifest)
+    (metadata / sidecar_name).write_bytes(contents)
+
+    project = find_project_root()
+    if project is None:
+        raise FileNotFoundError("The shared H3-orth worker requires the Marin workspace")
+    packages = Path(log_dir) / "h3-orth-python"
+    vendor = project / "vendor/skyrl"
+    modules = {
+        "marinskyrl/h3_orth_contract.py": vendor,
+        "skyrl_train/models/grug_h3_orth.py": vendor / "skyrl-train",
+        "skyrl_train/inference_engines/vllm/grug_h3_worker.py": vendor / "skyrl-train",
+    }
+    for filename, root in modules.items():
+        target = packages / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / filename, target)
+    return metadata, packages
 
 
 def _start_vllm_native_process(
@@ -1440,6 +1469,18 @@ def _start_vllm_native_process(
 ) -> tuple[VllmServerHandle, list[str]]:
     """Start ``vllm serve`` without imposing an HTTP readiness policy."""
     extra_cli_args = _guard_vllm_eager_args(extra_cli_args)
+    log_dir = tempfile.mkdtemp(prefix=log_prefix)
+    hook = _stage_snowball_eval_hook(extra_cli_args, log_dir)
+    if hook is not None:
+        metadata, _ = hook
+        extra_cli_args.extend(
+            (
+                "--worker-cls",
+                "skyrl_train.inference_engines.vllm.grug_h3_worker.H3OrthWorker",
+                "--additional-config",
+                json.dumps({"h3_orth_metadata_path": str(metadata)}),
+            )
+        )
     command = _vllm_serve_command(
         launcher=launcher,
         model_name_or_path=model_name_or_path,
@@ -1448,8 +1489,6 @@ def _start_vllm_native_process(
         extra_cli_args=extra_cli_args,
     )
     logger.info("vLLM runtime: %s", launcher.cache_identity())
-    log_dir = tempfile.mkdtemp(prefix=log_prefix)
-    hook = _stage_snowball_eval_hook(extra_cli_args, log_dir)
     cache, native_env = _prepare_vllm_compilation_cache(
         model_name_or_path=model_name_or_path,
         extra_cli_args=extra_cli_args,
@@ -1457,7 +1496,9 @@ def _start_vllm_native_process(
         mode=VllmCompilationCacheMode.CALLER_MANAGED if hook is not None else compilation_cache_mode,
     )
     if hook is not None:
-        native_env["MOCHI_LOOP_HOOK_FILE"] = str(hook)
+        _, packages = hook
+        inherited = native_env.get("PYTHONPATH")
+        native_env["PYTHONPATH"] = os.pathsep.join([str(packages), inherited] if inherited else [str(packages)])
         native_env["VLLM_CACHE_ROOT"] = str(Path(log_dir) / "hook-compile-cache")
     try:
         if on_compilation_cache_ready is not None:

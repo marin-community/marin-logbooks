@@ -137,6 +137,10 @@ def assemble(directory: Path, calibration: StoragePath, output: StoragePath) -> 
     np.savez(buffer, **payload)
     contents = buffer.getvalue()
     output.write_bytes(contents)
+    digest = hashlib.sha256(contents).hexdigest()
+    (output.parent / "h3_orth_export_manifest.json").write_text(
+        json.dumps({"companion_runtime_hook": {"filename": output.name, "sha256": digest}}, sort_keys=True)
+    )
     print(
         "SNAPPY_HOOK",
         json.dumps(
@@ -144,7 +148,7 @@ def assemble(directory: Path, calibration: StoragePath, output: StoragePath) -> 
                 "gated_layers": gate_layers,
                 "orthogonal_layers": [22, 23],
                 "bytes": len(contents),
-                "sha256": hashlib.sha256(contents).hexdigest(),
+                "sha256": digest,
             }
         ),
     )
