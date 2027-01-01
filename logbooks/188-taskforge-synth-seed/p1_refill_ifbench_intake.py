@@ -118,12 +118,22 @@ def screen_pairs(root, output, verification_model, source=None):
     asyncio.run(compare(output, output / "pair-receipts", hosted=True, verification_model=verification_model))
 
 
-def seal(root, original, output, lexical=None):
+def seal(root, original, output, lexical=None, earlier_comparisons=()):
     references = root / "t6/writer-references-v1"
     lexical = lexical or output
     rows = read(output / "seed-screen-input.json")
     eligible = source_screen_hashes(references, [(lexical, output)])
-    independent = [row for row in rows if row["text_sha256"] in eligible]
+    previously_flagged = set()
+    for comparison in earlier_comparisons:
+        if read(comparison / "seed-screen-input.json") != rows:
+            raise ValueError("Cannot carry over exclusions for a different seed draw")
+        verdicts = read(comparison / "l2-verdicts.json")
+        previously_flagged.update(
+            key for key, value in verdicts.items() if value["verdict"] in {"REUSE", "VARIANT"}
+        )
+    independent = [
+        row for row in rows if row["text_sha256"] in eligible and row["id"] not in previously_flagged
+    ]
     manifest = output / "qualified-seeds.json"
     if not independent:
         raise ValueError("No IFBench seeds passed the complete source screen")
@@ -139,6 +149,10 @@ def seal(root, original, output, lexical=None):
             "l2_models": read(output / "l2-models.json"),
             "l2_verdicts_receipt": str(output / "l2-verdicts.json"),
             "l2_summary": read(output / "l2-receipt.json"),
+            "earlier_verified_overlap": {
+                "receipts": [str(comparison / "l2-verdicts.json") for comparison in earlier_comparisons],
+                "excluded_seed_ids": sorted(previously_flagged),
+            },
         },
         "rows": independent,
     })
@@ -155,6 +169,7 @@ def main() -> None:
     parser.add_argument("--prior-draw", type=StoragePath, action="append", default=[])
     parser.add_argument("--l2-verification-model")
     parser.add_argument("--screen-input", type=StoragePath)
+    parser.add_argument("--earlier-comparison", type=StoragePath, action="append", default=[])
     args = parser.parse_args()
     manifest = args.root / "p1/tf188-seeds/manifests/ifbench/seeds.json"
     original = read(manifest)
@@ -177,7 +192,7 @@ def main() -> None:
     elif args.stage == "l2":
         screen_pairs(args.root, args.output, args.l2_verification_model, args.screen_input)
     else:
-        seal(args.root, original, args.output, args.screen_input)
+        seal(args.root, original, args.output, args.screen_input, args.earlier_comparison)
 
 
 if __name__ == "__main__":
