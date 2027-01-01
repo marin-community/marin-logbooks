@@ -8,7 +8,7 @@ from random import Random
 
 import pytest
 from export import with_oracle_answer
-from p1_quality import balanced_choices, prompt_findings, verifier_prompt_template
+from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
 from shellbox.machine import NetworkPolicy
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import GradeResult, Outcome
@@ -55,7 +55,11 @@ def test_only_grounding_families_may_restrict_prior_knowledge():
 
 
 def test_author_workspace_grader_example_passes_the_workspace_preflight():
-    rendered = Prompt(verifier_prompt_template("ot-tblite")).render()
+    image = "registry.test/worker@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
+    modes = pilot_verifyit_modes("ot-tblite", image)
+    assert modes == ("workspace_state", "script")
+    assert "pytest" in pilot_verifyit_modes("ds-1000", image)
+    rendered = Prompt(verifier_prompt_template("ot-tblite", modes)).render()
     grader_json = rendered.split("```json\n", 1)[1].split("\n```", 1)[0]
     task = task_with("Create the result file at /workspace/result.", ExactSpec(expected=("done",)))
     task = task.model_copy(

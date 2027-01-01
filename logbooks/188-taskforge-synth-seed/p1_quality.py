@@ -71,17 +71,36 @@ VERIFYIT_MODES = {
     "supergpqa-2500": ("mcq",),
 }
 
+# Workspace pilot images checked by taskforge-188-p1-native-grader-image-probe.
+PYTEST_UNAVAILABLE_ON = frozenset({
+    "sha256:88200866dfff7ea7f5cbcb6ec7c8a701889efe6fe859fe64d6990e4b07ea4171",
+    "sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
+    "sha256:167053a2bb901972bf2c1611f8f52c44d5fe7e762e5cab213708d82c421614db",
+    "sha256:097e45046a74ee1dae3e6135df0c42723ba55092d246e7c9932f3bfa1e89b7b2",
+    "sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254",
+    "sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d",
+    "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+    "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+})
 
-def verifier_prompt_template(family: str) -> str:
+
+def pilot_verifyit_modes(family: str, image: str | None) -> tuple[str, ...]:
+    """Select grader modes that the pinned P1 workspace image can execute."""
+    modes = VERIFYIT_MODES[family]
+    if family in {"tb2", "ot-tblite"} and image and image.rpartition("@")[2] in PYTEST_UNAVAILABLE_ON:
+        return tuple(mode for mode in modes if mode != "pytest")
+    return modes
+
+
+def verifier_prompt_template(family: str, modes: tuple[str, ...]) -> str:
     """Prepare literal verifier instructions for the policy formatter."""
-    return verifier_instructions(family).replace("{", "{{").replace("}", "}}")
+    return verifier_instructions(family, modes=modes).replace("{", "{{").replace("}", "}}")
 
 
-def verifier_instructions(family: str) -> str:
-    allowed = VERIFYIT_MODES[family]
-    modes = ", ".join(allowed)
+def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) -> str:
+    allowed = VERIFYIT_MODES[family] if modes is None else modes
     instructions = (
-        f"Use a grader with kind verifyit and one of these registered modes: {modes}. "
+        f"Use a grader with kind verifyit and one of these registered modes: {', '.join(allowed)}. "
         "Supply its parameters, expected answer or private reference, and placement if required. "
         "Use only registered scoring contracts and tools. For native test modes, "
         "use an existing pinned test suite. Keep tests, grading criteria and reference answers private."
