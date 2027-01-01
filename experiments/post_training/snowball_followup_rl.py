@@ -306,8 +306,7 @@ def main(
     spec = replace(spec, version=resolve_version(name, None))
     if parity:
         spec = replace(spec, train_data=spec.validation_data)
-        return rl_compose.run_step(preset, spec, container_profile=None)
-    return rl_compose.run_step(preset, spec)
+    return rl_compose.run_step(preset, spec, container_profile=None)
 
 
 if __name__ == "__main__":

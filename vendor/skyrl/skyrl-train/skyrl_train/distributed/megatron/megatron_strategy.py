@@ -1,11 +1,12 @@
 import os
 import math
 import random
+import shutil
 from concurrent.futures import Future
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import timedelta
-from functools import partial
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import List, Union, Optional
 from loguru import logger
@@ -19,6 +20,7 @@ from torch.distributed.checkpoint import CheckpointException
 from torch.distributed.checkpoint.metadata import Metadata
 
 from skyrl_train.distributed.strategy import DistributedStrategy
+from skyrl_train.models.grug_h3_orth import load_sidecar
 from skyrl_train.distributed.utils import ModelOrModelOptimPair
 from skyrl_train.io import io
 from skyrl_train.workers.megatron.megatron_model_wrapper import MegatronModelWrapper
@@ -44,6 +46,7 @@ from skyrl_train.distributed.megatron.checkpoint_restore import (
     defer_model_weights_to_optimizer,
     restore_model_weights_from_optimizer,
 )
+from marinskyrl.h3_orth_contract import H3_ORTH_EXPORT_MANIFEST, H3_ORTH_SIDECAR
 from marinskyrl.remote_io import abort_multipart_uploads
 from marinskyrl.resource_locator import join_resource_path
 
@@ -619,13 +622,22 @@ class MegatronStrategy(DistributedStrategy):
             io.makedirs(output_dir, exist_ok=True)
         dist.barrier()
 
+        hook_source = kwargs.get("h3_orth_source")
+
+        def save_configs(local_directory: str) -> None:
+            self.save_hf_configs(self.hf_config, local_directory, tokenizer=tokenizer)
+            if hook_source is not None:
+                load_sidecar(hook_source)
+                for filename in (H3_ORTH_EXPORT_MANIFEST, H3_ORTH_SIDECAR):
+                    shutil.copyfile(Path(hook_source) / filename, Path(local_directory) / filename)
+
         hf_model_io.save_megatron_hf_model(
             bridge,
             model.actor_module,
             output_dir,
             rank_zero=rank_zero,
             local_state_source_type=SafeTensorsStateSource,
-            save_configs=partial(self.save_hf_configs, self.hf_config, tokenizer=tokenizer),
+            save_configs=save_configs,
         )
         if rank_zero:
             self.log(f"Successfully saved HF model and tokenizer to {output_dir}")
