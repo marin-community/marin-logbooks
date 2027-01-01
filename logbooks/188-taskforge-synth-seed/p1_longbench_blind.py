@@ -52,10 +52,13 @@ def question_only(prompt: str, source: str) -> str:
         candidates.append(paragraphs[-1])
         candidates.append(paragraphs[-1].splitlines()[-1].strip())
     source_shingles = set(ngrams(source))
+    choices = [match[3].strip() for match in options]
+    if any(source_shingles.intersection(ngrams(choice)) for choice in choices):
+        raise ValueError("Cannot run a document-free control on options that reproduce the source")
     for stem in dict.fromkeys(candidates):
         if len(stem) <= 3500 and QUESTION.search(stem) and not source_shingles.intersection(ngrams(stem)):
             return "\n".join(
-                [stem, "", *(f"{letter}. {match[3].strip()}" for letter, match in zip("ABCD", options, strict=True))]
+                [stem, "", *(f"{letter}. {choice}" for letter, choice in zip("ABCD", choices, strict=True))]
             )
     raise ValueError("Cannot isolate the final question without its source")
 

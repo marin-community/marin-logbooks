@@ -15,6 +15,8 @@ def test_blind_extractor_keeps_the_stem_and_options_without_the_document():
     assert question_only(f"Document\n\n{source}\n\n{stem}\n\n{options}", source) == f"{stem}\n\n{options}"
     with pytest.raises(ValueError, match="Cannot isolate"):
         question_only(f"Which time? {source}\n\n{options}", source)
+    with pytest.raises(ValueError, match="options that reproduce the source"):
+        question_only(f"{source}\n\n{stem}\n\n{options.replace('Monday', source)}", source)
 
 
 def test_blind_admission_requires_five_valid_answers_and_at_most_two_correct():

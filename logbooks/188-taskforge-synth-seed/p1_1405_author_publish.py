@@ -1,0 +1,183 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Screen final authored digests and bind passing chat tasks to open pilot slots."""
+
+import asyncio
+import json
+import sys
+from collections import Counter
+from hashlib import sha256
+
+from p1_decon import CONTROL_COUNT, compare, prepare, read, write
+from p1_direct_materialization import abandoned_slots, publish_acceptances, stage_native_input
+from p1_grader_audit import packet_judge_connection, packet_judge_grade
+from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from p1_reviewed_native import solver_identity
+from p1_rno_resize import wait_for_writer
+from p1_screened_status import effective_slots, slot_status_paths
+from p1_seed_l1 import score_l1
+from p1_seeds import qualified_seed_rows
+from rigging.filesystem.storage_path import StoragePath
+from taskcompendium.models import judge_spec
+from taskforge.driver import WORKPIECE, difficulty_receipt, input_key
+from taskforge.model.workpiece import Terminal
+from taskforge.stages.quality import canonical_reply
+
+
+def authored_rows(run, family):
+    rows = []
+    manifests = {}
+    for sample in (run / "driver-inputs/*/sample.json").glob():
+        for row in read(sample)["sample"]:
+            proposal = row["proposal"]
+            path = run / sample.parent.name / str(input_key(proposal)) / "workpiece.json"
+            piece = WORKPIECE.validate_json(path.read_bytes())
+            if piece.terminal != Terminal.ACCEPTED or piece.submission is None:
+                continue
+            evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+            payload = evidence.read_bytes()
+            seed = json.loads(payload)
+            pin = seed["seed_qualification"]
+            if pin["manifest"] not in manifests:
+                manifests[pin["manifest"]] = {
+                    item["seed_id"]: item for item in qualified_seed_rows(StoragePath(pin["manifest"]), family)
+                }
+            if manifests[pin["manifest"]][seed["seed_id"]]["seed_qualification"] != pin:
+                raise ValueError("An authored task has changed source qualification")
+            rows.append(
+                {
+                    "family": family,
+                    "proposal": proposal,
+                    "workpiece": str(path),
+                    "final_digest": piece.submission.digest,
+                    "seed_evidence": str(evidence),
+                    "seed_sha256": sha256(payload).hexdigest(),
+                }
+            )
+    return rows
+
+
+async def judge_reference(task):
+    if judge_spec(task.grader) is None:
+        return []
+    answer = canonical_reply(task)
+    if answer is None:
+        raise ValueError("An accepted judge task needs its exact canonical reply")
+    connection = packet_judge_connection()
+    grades = await asyncio.gather(*(packet_judge_grade(task, answer, connection) for _ in range(5)))
+    return [{"status": grade.status.value, "reward": grade.reward} for grade in grades]
+
+
+def main():
+    root, run, family, runtime = StoragePath(sys.argv[1]), StoragePath(sys.argv[2]), sys.argv[3], sys.argv[4]
+    for writer in sys.argv[5:]:
+        wait_for_writer(writer)
+    pilot = root / "p1/fresh-v11"
+    if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
+        raise ValueError("Cannot publish against a different pilot packet")
+    output = run / "final-digest-screen"
+    index = output / "accepted-index.json"
+    rows = authored_rows(run, family)
+    if not rows:
+        print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
+        return
+    write(index, rows)
+    references = root / "t6/writer-references-v1"
+    prepare(index, output, references)
+    score_l1(output, str(references), None)
+    asyncio.run(compare(output, output / "pair-receipts", hosted=True))
+    paired = read(output / "l2-receipt.json")
+    if any(
+        paired[key] != CONTROL_COUNT for key in ("known_positives", "screen_positive_hits", "verified_positive_hits")
+    ):
+        raise ValueError("Final digest paired review failed calibration")
+    verdicts = read(output / "l2-verdicts.json")
+    flags = set(read(output / "seed-decon-encoder-cpu.json")["flagged_seed_ids"])
+    runs = pilot / "chat"
+    prior = effective_slots(runs)
+    identities = set()
+    for original, status in slot_status_paths(runs, prior):
+        if StoragePath(original).parent.parent.name != family or read(status)["terminal"] != Terminal.ACCEPTED:
+            continue
+        path = (
+            StoragePath(prior[original]["replacement_workpiece"])
+            if original in prior
+            else status.parent / "workpiece.json"
+        )
+        piece = WORKPIECE.validate_json(path.read_bytes())
+        identities.add(solver_identity(piece.submission.task))
+    slots = iter((key, path) for key, path in abandoned_slots(root, family) if path not in prior)
+    outcomes, bands, items = Counter(), Counter(), []
+    for row in rows:
+        if verdicts[row["workpiece"]]["verdict"] != "INDEPENDENT":
+            outcomes["holdout"] += 1
+            continue
+        piece = WORKPIECE.validate_json(StoragePath(row["workpiece"]).read_bytes())
+        submission = piece.submission
+        if submission is None or submission.digest != row["final_digest"]:
+            raise ValueError("A final workpiece changed during screening")
+        identity = solver_identity(submission.task)
+        if identity in identities:
+            outcomes["duplicate_solver_input"] += 1
+            continue
+        replays = asyncio.run(judge_reference(submission.task))
+        if replays:
+            write(output / "oracle-replays" / f"{submission.digest}.json", replays)
+            if sum(item["status"] == "graded" and item["reward"] == 1 for item in replays) < 4:
+                outcomes["insufficient_reference_replay"] += 1
+                continue
+        slot = next(slots, None)
+        if slot is None:
+            break
+        key, original = slot
+        inputs = stage_native_input(output / "exact-inputs", submission.task, submission.controls)
+        difficulty = difficulty_receipt(piece.difficulty)
+        if difficulty is None:
+            raise ValueError("Accepted task lost its measured difficulty")
+        bands[difficulty["band"]] += 1
+        items.append(
+            {
+                **row,
+                "key": key,
+                "original_status": original,
+                "prior_status": original,
+                "digest": submission.digest,
+                "input": str(inputs),
+                "difficulty": difficulty,
+                "l1_flag": row["workpiece"] in flags,
+                "l2_verdict": "INDEPENDENT",
+            }
+        )
+        identities.add(identity)
+    receipt = output / "receipt.json"
+    write(
+        receipt,
+        {
+            "family": family,
+            "runtime": runtime,
+            "packet_sha256": FINAL_PACKET_SHA,
+            "items": items,
+            "bands": bands,
+            "outcomes": outcomes,
+        },
+    )
+    total = publish_acceptances(pilot, receipt, runtime)
+    print(
+        "P1_1405_AUTHOR_PUBLISH",
+        family,
+        json.dumps(
+            {
+                "published_family_index": total,
+                "introduced": len(items),
+                "declines": outcomes,
+                "bands": bands,
+            },
+            sort_keys=True,
+        ),
+        flush=True,
+    )
+
+
+if __name__ == "__main__":
+    main()

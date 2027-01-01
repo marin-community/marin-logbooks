@@ -403,6 +403,8 @@ def run_materialization(
     include_instruction_reserves: bool = False,
     structure_refill_receipt: StoragePath | None = None,
     preserve_driver_index: bool = False,
+    resume_held: bool = False,
+    refill_inputs: tuple[DirectInput, ...] = (),
 ) -> None:
     """Run normal P1 controls and measure yield without touching production checkpoints."""
     start = time.monotonic()
@@ -425,6 +427,11 @@ def run_materialization(
     exclude = set(excluded_slots) | {row["original_status"] for row in attempted}
     used = set(attempted_proposals) | {row["proposal"] for row in attempted}
     match family:
+        case "ifbench" | "simpleqa-verified" if refill_inputs:
+            selection = [
+                item for item in refill_inputs
+                if item.original_status not in exclude and item.proposal not in used
+            ]
         case "ifbench":
             selection = (
                 instruction_reserve_inputs(root, exclude=exclude, used=used)
@@ -464,6 +471,7 @@ def run_materialization(
         daytona_api_key_env=daytona_api_key_env,
         shared_teacher_tasks=teacher_tasks,
         preserve_driver_index=preserve_driver_index,
+        resume_held=resume_held,
     )
     submissions = {entry["proposal"]: (entry, task) for entry, task in accepted}
     bands: Counter[str] = Counter()

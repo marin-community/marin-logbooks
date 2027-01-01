@@ -1,0 +1,171 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Canary fresh authoring from screened chat seeds that the pilot did not use."""
+
+import asyncio
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from p0_driver import drive
+from p1_chat_seeds import AUTHOR_REQUESTS, records
+from p1_decon import read, write
+from p1_direct_materialization import abandoned_slots
+from p1_document_registry import document_assignments
+from p1_documents import DOCUMENT_INSTRUCTIONS, document_records
+from p1_rno_native_remaining import archived_receipts
+from p1_science import SPECS
+from p1_screened_status import effective_slots
+from p1_seeds import authoring_record, qualified_seed_rows
+from p1_specialized import render_proposals, seal_proposals
+from rigging.filesystem.storage_path import StoragePath
+from taskforge.driver import WORKPIECE, difficulty_receipt
+
+
+def used_sources(root, family):
+    pilot = root / "p1/fresh-v11"
+    direct = pilot / "direct-materialization" / family
+    initial = (
+        root / f"p1/driver-inputs/chat/v11-fresh-{family}-*/sample.json",
+        pilot / f"chat/driver-inputs/v11-fresh-{family}-*/sample.json",
+        pilot / f"driver-inputs/v11-fresh-{family}-*/sample.json",
+    )
+    proposals = {row["proposal"] for pattern in initial for sample in pattern.glob() for row in read(sample)["sample"]}
+    proposals.update(
+        item["proposal"]
+        for _, receipt in archived_receipts(direct)
+        for item in receipt.get("items", ())
+        if "proposal" in item
+    )
+    seeds = set()
+    for proposal in proposals:
+        path = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+        if path.exists():
+            row = read(path)
+            if row.get("seed_id"):
+                seeds.add(row["seed_id"])
+    return seeds
+
+
+def family_records(family, rows):
+    if family in SPECS:
+        return SPECS[family], [{**authoring_record(row), "excerpt": row["text"]} for row in rows]
+    if family in DOCUMENT_INSTRUCTIONS:
+        return DOCUMENT_INSTRUCTIONS[family], list(document_records(rows, family))
+    return AUTHOR_REQUESTS[family], list(records(rows, family))
+
+
+def main():
+    root, family = StoragePath(sys.argv[1]), sys.argv[2]
+    options = sys.argv[3:]
+    resume = "--resume-held" in options
+    scale = "--scale" in options
+    iteration = next((int(value) for value in options if value.isdigit()), 1)
+    pilot = root / "p1/fresh-v11"
+    earlier = pilot / "reauthor/refill-1405" / family
+    sampled = earlier if iteration == 1 else earlier.parent / f"{family}-r{iteration}"
+    run = earlier.parent / f"{family}-scale-r{iteration}" if scale else sampled
+    writer = run / "writer" / family
+    if resume:
+        rendered = read(writer / "sample.json")["sample"]
+        validate(root, family, run, rendered, resume=True)
+        return
+    source = root / "p1/tf188-seeds/manifests" / family
+    manifest = source / ("seeds-v2.json" if family == "physics-verified" else "seeds.json")
+    for option in options:
+        if option.startswith("--source="):
+            manifest = StoragePath(option.removeprefix("--source="))
+    used = used_sources(root, family)
+    if scale:
+        measured = read(sampled / "canary-receipt.json")
+        if not measured["outcomes"].get("accepted"):
+            raise ValueError("Scale requires a verified canary acceptance")
+    canary_runs = [earlier if i == 1 else earlier.parent / f"{family}-r{i}" for i in range(1, iteration + int(scale))]
+    scale_runs = [earlier.parent / f"{family}-scale-r{i}" for i in range(1, iteration)]
+    for previous in (*canary_runs, *scale_runs):
+        previous_inputs = previous / "writer" / family / "rendered-sample.json"
+        if previous_inputs.exists():
+            used.update(row["seed_id"] for row in read(previous_inputs))
+    occupied = effective_slots(pilot / "chat")
+    open_slots = [status for _, status in abandoned_slots(root, family) if status not in occupied]
+    available = [row for row in qualified_seed_rows(manifest, family) if row["seed_id"] not in used]
+    if family == "simpleqa-verified":
+        available = [
+            row
+            for row in available
+            if row.get("same_label_candidates") == row.get("relation_candidates") == 1 and row.get("reference_urls")
+        ]
+    instruction, candidates = family_records(family, available)
+    if family == "facts-grounding-v2":
+        longbench = root / "p1/tf188-seeds/manifests/longbench-v2/seeds.json"
+        allowed = document_assignments(
+            {
+                family: available,
+                "longbench-v2": qualified_seed_rows(longbench, "longbench-v2"),
+            }
+        ).get(family, [])
+        allowed_ids = {row["seed_id"] for row in allowed}
+        candidates = [row for row in candidates if row["seed_id"] in allowed_ids]
+    plan = {
+        "used_seeds": len(used),
+        "unused_qualified_seeds": len(available),
+        "ready_source_rows": len(candidates),
+        "open_slots": len(open_slots),
+        "source": str(manifest),
+    }
+    print("P1_1405_WRITER_SUPPLY", family, json.dumps(plan, sort_keys=True), flush=True)
+    write(run / "source-inventory.json", plan)
+    if not open_slots or not candidates:
+        return
+    selections = candidates[: min(12 if scale else 2, len(open_slots))]
+    rendered, seeds = render_proposals(family, selections, instruction, output=run / "writer")
+    seal_proposals(family, writer, rendered, seeds, set(), primary_count=len(selections))
+    validate(root, family, run, rendered, resume=False)
+
+
+def validate(root, family, run, rendered, *, resume):
+    groups = {
+        (family, role, None): [row["proposal"] for row in rendered[position::2]]
+        for position, role in enumerate(("deepseek", "mistral"))
+        if rendered[position::2]
+    }
+    permits = min(4, len(rendered))
+    print("P1_1405_WRITER_CANARY_START", family, len(rendered), flush=True)
+    with TemporaryDirectory(prefix="chat-refill-") as directory:
+        asyncio.run(
+            drive(
+                root,
+                run,
+                groups,
+                Path(directory),
+                "chat",
+                False,
+                resume,
+                None,
+                True,
+                stage="p1",
+                wave="v11-refill-1405",
+                quality_checks=True,
+                packet_judge=True,
+                together_teachers=True,
+                shared_phase_slots=permits,
+                chat_concurrency=permits,
+                preserve_driver_index=resume,
+            )
+        )
+    outcomes, bands = Counter(), Counter()
+    for path in (run / "v11-*/*/*/workpiece.json").glob():
+        piece = WORKPIECE.validate_json(path.read_bytes())
+        outcomes[str(piece.terminal)] += 1
+        if str(piece.terminal) == "accepted":
+            bands[difficulty_receipt(piece.difficulty)["band"]] += 1
+    terminal = {"outcomes": outcomes, "bands": bands}
+    write(run / "canary-receipt.json", terminal)
+    print("P1_1405_WRITER_CANARY", family, json.dumps(terminal, sort_keys=True), flush=True)
+
+
+if __name__ == "__main__":
+    main()

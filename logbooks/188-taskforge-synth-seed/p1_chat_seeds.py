@@ -41,7 +41,9 @@ AUTHOR_REQUESTS = {
     "multichallenge": (
         "Use the attached real dialogue to identify a recurring decision or constraint. Build a fresh "
         "multi-turn exchange with competing requirements and a later revision or follow-up. The final "
-        "turn must not restate the earlier rules. Grade specific requirements with a substantive JudgeSpec rubric."
+        "turn must not restate the earlier rules. The earlier assistant turns may confirm constraints, but "
+        "must never contain the requested final deliverable or an earlier copy of the reference. Before "
+        "submitting, replay the single complete reference and a reply that omits one retained requirement."
     ),
     "ifbench": (
         "Use the attached source procedure for a realistic deliverable combining several interacting "
@@ -56,7 +58,9 @@ AUTHOR_REQUESTS = {
     "livecodebench": (
         "Use the attached real algorithmic task or upstream problem as seed evidence. Change the specification "
         "and relevant edge cases without copying the original prompt. Design stdin/stdout semantics and use a "
-        "worked reference reply with varied cases that exercise the edge cases."
+        "worked reference reply with varied cases that exercise the edge cases. Before submitting, run the "
+        "reference directly as the requested program with each sample and each private case. Copy each "
+        "complete sample input and output from those verified cases, including its terminal newline."
     ),
 }
 

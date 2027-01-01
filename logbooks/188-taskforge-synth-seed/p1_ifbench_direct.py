@@ -65,7 +65,8 @@ def native_reply(namespace: str, words: tuple[str, ...]) -> tuple[str, str, str,
             reply = f"{first} {second} {third}"
             letters = sum(len(word) for word in (first, second, third))
             return (
-                f"Use exactly {letters} letters total. Only alphabetic characters count toward that total.",
+                f"Write a label for a form field that requires exactly {letters} letters. "
+                "Only alphabetic characters count toward that total.",
                 reply,
                 reply + "s",
                 Constraint("letters:letter_counting", {"N": letters, "relation": "equal"}),
@@ -100,7 +101,8 @@ def native_reply(namespace: str, words: tuple[str, ...]) -> tuple[str, str, str,
             start = len(first) + 1
             end = start + len(second) + len(third)
             return (
-                f"Copy only characters {start} through {end} inclusive from the line below. "
+                "A record import needs one fixed-width field from the line below. "
+                f"Copy only characters {start} through {end} inclusive. "
                 f"The first character is at index 0.\n\n{excerpt}",
                 f"{second} {third}",
                 f"{second} {fourth}",

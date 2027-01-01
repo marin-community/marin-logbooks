@@ -36,7 +36,8 @@ SPECS = {
         "The VerifyIt expected value, canonical reply and positive control must use the same bare number. "
         "Use an exact unit-free constant for MathSpec. Save the bare numeric canonical reply separately from "
         "the worked derivation. Confirm the exact runtime credits that canonical reply and its boxed form "
-        "before submitting. Test a wrong value and a malformed reply."
+        "and rejects a wrong value and a malformed reply. Once those checks pass, retain that draft and "
+        "submit it with the worked derivation and controls."
     ),
     "supergpqa-2500": (
         "Write a graduate-level question in the discipline named in the evidence packet. Require an inference "
