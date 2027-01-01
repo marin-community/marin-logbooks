@@ -50,7 +50,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 if [[ "$2" == transcript ]]; then version=2026.12.31.43; step=75; fi
                 if [[ "$2" == recorded ]]; then version=2027.01.01.47; step=75; fi
                 if [[ "$2" == static ]]; then version=2027.01.01.56; step=75; fi
-                if [[ "$2" == negotiated ]]; then version=2027.01.01.57; step=75; fi
+                if [[ "$2" == negotiated ]]; then version=2027.01.01.58; step=75; fi
                 model="$root/$2/$version/exports/global_step_$step/policy"
                 served="ih233-$2@$version-step-$step"
             else

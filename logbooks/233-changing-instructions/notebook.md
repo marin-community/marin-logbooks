@@ -5478,3 +5478,66 @@ seeds solved 534, 554 and 520 of 600 pipe pairs and 75, 463 and
 diagnostic as before. No credit was awarded for those responses.
 The success of a single seed does not establish reliable transfer.
 Check the same native general benchmarks on both replications.
+
+### 2027-01-01 10:21 UTC — Development transfer varies by training seed
+
+The two additional Binding evaluations each have 608 complete
+records. The combined score weights order pairs and TOML pairs
+equally. The three development means differ by 1.20 percentage
+points from lowest to highest. They give little warning of the
+34.00 point range on the independent text suite.
+
+| RL seed | Orders / 240 | TOML / 64 | Combined | Error reduction vs release | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20261020 | 219 | 45 | 80.78% | 55.05% | 330,248 |
+| 20261021 | 221 | 43 | 79.64% | 52.38% | 422,901 |
+| 20261022 | 223 | 44 | 80.83% | 55.18% | 591,109 |
+
+Reconsider with index review against release Redraft is the
+prespecified agent comparison. Each workflow contributes 24
+pairs. Replayed every claimed success in a fresh simulator.
+
+| RL seed | Concert | Gauge | Visits | Total / 72 | Gain in points [95% interval] | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| 20261020 | 4 | 22 | 21 | 47 | 34.72 [25.00, 44.44] | 15,111 |
+| 20261021 | 7 | 0 | 22 | 29 | 9.72 [1.39, 18.06] | 15,480 |
+| 20261022 | 1 | 3 | 21 | 25 | 4.17 [−4.17, 12.50] | 16,718 |
+
+Only the first seed exceeded the ten-point threshold. Without
+review the same three seeds solved 21, 22 and 21 pairs.
+The reviewers got both permission decisions right on 22, zero
+and one gauge pairs respectively. The second seed solved no
+gauge pairs despite getting all 48 first deliveries correct.
+Separate authority decisions from execution in the next studies.
+
+### 2027-01-01 10:33 UTC — General capabilities on the two replications
+
+Each model received the same 2,160 native first requests with
+167,825 input tokens. Verified the pinned sources, identities,
+generation budgets and grades. Intervals below resample the paired
+task differences 10,000 times within each benchmark.
+
+| System | IFEval / 541 | IFBench / 300 | GSM8K / 1,319 | Generated tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 379 | 102 | 1,241 | 2,827,062 |
+| Variety 20261020 | 431 | 126 | 1,253 | 2,124,839 |
+| Variety 20261021 | 441 | 117 | 1,251 | 2,077,408 |
+| Variety 20261022 | 452 | 137 | 1,257 | 1,922,222 |
+
+Seed 20261021 gained 11.46 points [7.58, 15.34] on IFEval,
+5.00 [0.33, 9.67] on IFBench and 0.76 [−0.30, 1.90] on GSM8K.
+Generation fell 26.52% and total tokens fell 25.03%. Seed 20261022
+gained 13.49 [9.80, 17.19], 11.67 [6.33, 17.00] and 1.21
+[0.15, 2.27] respectively. Generation fell 32.01% and total tokens
+fell 30.21%. Both replications cleared the general limits. This
+does not establish reliable selective changes or agent transfer.
+
+### 2027-01-01 10:33 UTC — Repeat Negotiated after incomplete grading
+
+Update 51 of Negotiated had 511/512 verifier scores. The rollout
+records show one ungraded response caused by exceeding the shell
+output limit. Retain this version for diagnosis. Repeat once with
+the original seed 20261020, the same tasks and the same limits
+at version `2027.01.01.58`. Make this decision before inspecting
+the model's development scores. Report the repeat even if the
+audit fails again. Require complete coverage for the comparison.
