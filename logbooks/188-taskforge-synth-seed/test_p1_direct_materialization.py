@@ -36,6 +36,28 @@ def test_direct_replacement_does_not_hide_other_cohort_status(tmp_path):
         effective_slots(runs)
 
 
+def test_validity_retry_publishes_only_its_original_abandoned_slot(tmp_path):
+    pilot = StoragePath(str(tmp_path))
+    runs = pilot / "agentic"
+    original = runs / "v11-fresh-ot-tblite-mistral-01/ot-tblite/101/status.json"
+    existing = original.parent.parent / "102/status.json"
+    retry = pilot / "reauthor/agentic-rno-v1/checked/a/status.json"
+    for path, terminal in ((original, "abandoned"), (existing, "accepted"), (retry, "accepted")):
+        path.write_text(json.dumps({"terminal": terminal}))
+    manifest = pilot / "protocol/slot-retries/accepted-agentic-agentic-rno-v1.json"
+    entry = {
+        "original_status": str(original), "previous_effective_status": str(original),
+        "replacement_status": str(retry), "final_digest": "accepted-retry",
+    }
+    manifest.write_text(json.dumps({"slots": [entry]}))
+    assert dict(slot_status_paths(runs, effective_slots(runs))) == {str(original): retry, str(existing): existing}
+
+    direct = pilot / "protocol/direct-materialization/accepted-agentic-ot-tblite.json"
+    direct.write_text(json.dumps({"slots": [{**entry, "replacement_status": str(existing)}]}))
+    with pytest.raises(ValueError, match="unaccepted pilot checkpoint"):
+        effective_slots(runs)
+
+
 @pytest.mark.parametrize(
     "value,question_wording,aliases",
     (

@@ -86,12 +86,14 @@ def instructions_canary(pilot: StoragePath) -> list[tuple[dict, dict]]:
     return [selected[name] for name in IFBENCH_NAMESPACES]
 
 
-def instruction_inputs(pilot: StoragePath, *, canary: bool, exclude: set[str]) -> list[DirectInput]:
+def instruction_inputs(
+    pilot: StoragePath, *, canary: bool, exclude: set[str], used: set[str] | None = None
+) -> list[DirectInput]:
     """Materialize one qualified slot in each of the eight instruction namespaces."""
     rows = []
     selected = instructions_canary(pilot) if canary else available_instructions(pilot)
     for slot, seed in selected:
-        if slot["original_status"] in exclude:
+        if slot["original_status"] in exclude or slot["replacement_proposal"] in (used or ()):
             continue
         proposal = slot["replacement_proposal"]
         task, controls = verified_instruction_task(input_key(proposal).name, seed)
@@ -163,7 +165,9 @@ def structure_inputs(root: StoragePath, *, canary: bool = True, exclude: set[str
     return selected
 
 
-def grid_inputs(root: StoragePath, *, canary: bool, exclude: set[str]) -> list[DirectInput]:
+def grid_inputs(
+    root: StoragePath, *, canary: bool, exclude: set[str], used: set[str] | None = None
+) -> list[DirectInput]:
     """Use only unaccepted ARC slots with a matching, unambiguous certified witness."""
     audit = root / "p1/human-audit"
     payload = (audit / "review-bundle-v11.json").read_bytes()
@@ -177,7 +181,7 @@ def grid_inputs(root: StoragePath, *, canary: bool, exclude: set[str]) -> list[D
     counts: Counter[str] = Counter()
     for key, status in abandoned_slots(root, ARC):
         proposal = by_key.get(key)
-        if not proposal or proposal == withdrawn or status in exclude:
+        if not proposal or proposal == withdrawn or status in exclude or proposal in (used or ()):
             continue
         evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
         payload = evidence.read_bytes()
@@ -312,6 +316,8 @@ def run_materialization(
     daytona_api_key_env: str | None = None,
     canary_runtime: str | None = None,
     teacher_tasks: tuple[str, str] | None = None,
+    excluded_slots: frozenset[str] = frozenset(),
+    attempted_proposals: frozenset[str] = frozenset(),
 ) -> None:
     """Run normal P1 controls and measure yield without touching production checkpoints."""
     start = time.monotonic()
@@ -331,15 +337,15 @@ def run_materialization(
         attempted = measured["items"]
         if measured["runtime"] == runtime:
             retained = [row for row in attempted if row["digest"]]
-    exclude = {row["original_status"] for row in attempted}
-    used = {row["proposal"] for row in attempted}
+    exclude = set(excluded_slots) | {row["original_status"] for row in attempted}
+    used = set(attempted_proposals) | {row["proposal"] for row in attempted}
     match family:
         case "ifbench":
-            selection = instruction_inputs(pilot, canary=canary, exclude=exclude)
+            selection = instruction_inputs(pilot, canary=canary, exclude=exclude, used=used)
         case "pdbthink":
             selection = structure_inputs(root, canary=canary, exclude=exclude, used=used)
         case "arc-agi-2":
-            selection = grid_inputs(root, canary=canary, exclude=exclude)
+            selection = grid_inputs(root, canary=canary, exclude=exclude, used=used)
         case "simpleqa-verified":
             selection = factual_inputs(root, canary=canary, exclude=exclude, used=used)
         case _:

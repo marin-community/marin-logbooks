@@ -32,8 +32,11 @@ def effective_slots(runs: StoragePath) -> dict[str, dict]:
     replacements = screened_slots(runs)
     if runs.name not in {"agentic", "chat"}:
         return replacements
-    pattern = runs.parent / f"protocol/direct-materialization/accepted-{runs.name}-*.json"
-    for manifest in sorted(pattern.glob(), key=str):
+    protocol = runs.parent / "protocol"
+    direct = protocol / f"direct-materialization/accepted-{runs.name}-*.json"
+    reauthored = protocol / f"slot-retries/accepted-{runs.name}-*.json"
+    manifests = (*sorted(direct.glob(), key=str), *sorted(reauthored.glob(), key=str))
+    for manifest in manifests:
         for row in json.loads(manifest.read_text())["slots"]:
             original = row["original_status"]
             previous = replacements.get(original, {})
@@ -43,7 +46,7 @@ def effective_slots(runs: StoragePath) -> dict[str, dict]:
                 or row["previous_effective_status"] != expected_previous
                 or not row.get("final_digest")
             ):
-                raise ValueError("Direct materialization must replace one unaccepted pilot checkpoint")
+                raise ValueError("A recovery publication must replace one unaccepted pilot checkpoint")
             replacements[original] = row
     return replacements
 
