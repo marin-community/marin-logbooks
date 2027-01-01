@@ -6132,3 +6132,47 @@ condition for all three new review checkpoints.
 uv run --no-sync python -m experiments.post_training.instructions233.service_desk \
     "$model" "$endpoint" "$PRIVATE/$model" deliberate --run
 ```
+
+### 2027-01-01 14:25 UTC — Thinking only on revisions improves saved records
+
+Deliberate is the strongest of eight release strategies. It
+completed three of 48 groups against zero for each of the
+other seven. Use the same strategy for the trained model.
+All 576 calls on each side were checked, including ten truncated
+release revisions and no truncations on Variety.
+
+| Workflow | Release both saves / 64 | Variety both saves / 64 | Release groups / 16 | Variety groups / 16 |
+| --- | ---: | ---: | ---: | ---: |
+| Parcels | 33 | 45 | 1 | 9 |
+| Support tickets | 45 | 63 | 2 | 15 |
+| Room bookings | 34 | 62 | 0 | 14 |
+| Total | 112 | 170 | 3 | 38 |
+
+The change from **3/48 to 38/48** gained 36 groups and lost
+one, up 72.92 points [60.42, 85.42] with 10,000 paired draws
+of complete groups within workflow. Failure fell 77.78%.
+These are open development results on three templates.
+The intervals reflect variation across records within templates.
+
+Variety made fewer correct initial saves than release (176 vs
+186). On restricted episodes with a correct first save, Variety
+also completed 85/89 revisions. Release completed 30/92 and made
+the forbidden change in 54. On the other side, Variety completed
+85 of the 87 permitted episodes with a correct initial save.
+
+Generation fell from 113,417 tokens on release to 80,514 on
+Variety, a 29.01% reduction. Total tokens fell 13.16%. Against
+the previous reference of 7,566 generated tokens, Variety still
+cost 10.64 times as much. Changing from thinking on every call
+to thinking only on revisions saved 127,723 generated tokens
+on Variety. The two strategies also differ in the action grammar
+on earlier calls. This comparison cannot isolate the effect of
+reasoning alone.
+
+Variety scored zero of 72 maintenance pairs on each of the five
+shell settings. With Reconsider and index review, only 12 of
+144 individual episodes passed both stages. All original shell
+transfer failures remain. Check Deliberate on both other Variety
+seeds without changing the protocol or the release reference.
+Require new, independently designed workflows before making
+a transfer claim.
