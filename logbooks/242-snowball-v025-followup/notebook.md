@@ -116,3 +116,56 @@ Use a uniformly seeded 200-prompt holdout from the assembled cohort. Apply the
 same 1,800-second trial deadline across task families. Retain validation-best
 and final HF checkpoints and measure both on the complete December policy
 after the production-spec smoke and 50-step run.
+
+## January 1, 2027 — Seal the regional selection
+
+The corrected TaskForge delivery has SHA-256
+`4e38aaec9f149f42b6f3d4b434f39dcab6988bb1417c8b060565f91c729769c9`.
+The 650 deliveries have unique release IDs. The focused #188 runtime patch
+decoded all 650 in East 08A. The released TaskForge receipt binds the
+209 judge tasks to Together GLM-5.3-Flash. The RL launcher admits the
+declared judge model, and provider faults leave a trial without a score.
+
+Atlas revision 92 admitted 44,675 Cascade-2 IF-RL tasks using VerifyIt
+IFEval. Regional readback confirmed SHA-256
+`24abda14643d3ac0ca86c867c7085f52feca5595735ff35dab4f0d6027bd9dfc`.
+Each instruction-following source contributed 70 prompts before the holdout.
+The sealed RealIF pilot panel was excluded, and one qualified version per
+accepted task ID was retained. Private actors, verifiers and run artifacts
+stay in East 08A. The SWE-rebench wrapper tasks use the existing sealed
+package grader.
+
+The published selection contains 6,150 training rows and 200 validation
+prompts. The validation sample is random within each batch stratum, with
+33 RealIF, 33 Cascade IF, 67 ordinality and 67 TaskForge/SWE-rebench prompts.
+An additional 241 rows shared a held-out identity and were removed.
+The production preset schedules 8 RealIF, 8 Cascade IF, 16 ordinality and
+16 TaskForge/SWE-rebench groups per update. The [issue](https://github.com/marin-community/marin-logbooks/issues/242)
+lists the post-holdout family shares. The production and smoke preset
+compositions passed on the sealed data. The selected de-looped checkpoint
+remains a prerequisite for training.
+
+## January 1, 2027 — Retry the mechanism smoke
+
+The judged matched-trace build finished in Reno. The first activation
+smoke stayed gated at BATCH priority. The eight-H100 INTERACTIVE
+replacement reached the GPU runtime and failed while importing the
+evaluation-only record reader. The forward worker now imports only the
+shared source pins and checksum loader. The retry uses the same
+16-trace sample and a fresh output version. A four-H100 fallback was
+retired once the eight-H100 worker was admitted.
+
+The repaired smoke streamed the 26-layer Snowball checkpoint with 20 query
+heads and 256 experts. It recorded all 16 traces and wrote the attention,
+router and residual arrays. The full replay uses the same recorder and
+judged calibration set at BATCH priority.
+
+## January 1, 2027 — Revise the curriculum selection
+
+The first selection used equal-sized instruction-following pools. The
+revised specification uses the RealIF/Cascade ratio only for scheduled
+prompt groups. It admits a larger Cascade pool and keeps the latest
+accepted RealIF version for each task outside the sealed pilot panel.
+Validation remains a seeded random sample within the training population,
+with its membership recorded in curriculum metadata. The first selection
+is superseded for training.

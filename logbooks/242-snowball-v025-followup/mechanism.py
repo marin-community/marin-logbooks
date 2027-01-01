@@ -14,7 +14,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from audit import BUCKET, CHECKPOINT, EVAL_ROOT, RUN_MANIFEST, SNAPPY, TOKENIZER, fetch_audit_sources
+from artifact_sources import BUCKET, CHECKPOINT, EVAL_ROOT, RUN_MANIFEST, SNAPPY, TOKENIZER, fetch_audit_sources
 from rigging.filesystem.storage_path import StoragePath
 
 MOCHI = "168835b56f29fa4a8f1e51f12d88d8c8399a5d79/logbooks/198-mochi-loop-interp/scripts"
@@ -36,6 +36,7 @@ RANK_SOURCES = {
     },
 }
 HF_MODEL = TOKENIZER
+EAST_CHECKPOINT = HF_MODEL.replace("s3://marin-rno2a/", "s3://marin-us-east-08a/", 1)
 
 
 def traces(tool_dir: Path, output: str, audit_output: str, *, exact_only: bool) -> int:
@@ -58,14 +59,14 @@ def traces(tool_dir: Path, output: str, audit_output: str, *, exact_only: bool) 
     return builder.main()
 
 
-def forward(tool_dir: Path, output: str, trace_uri: str, gpus: int, max_traces: int) -> int:
+def forward(tool_dir: Path, output: str, trace_uri: str, checkpoint: str, gpus: int, max_traces: int) -> int:
     """Run the original head and residual recorder with Snowball tensor dimensions."""
     if not StoragePath(trace_uri).exists():
         raise FileNotFoundError("The matched trace set must exist before the Megatron forward pass")
     fetch_audit_sources(tool_dir, FORWARD_SOURCES)
     setup = importlib.import_module("step2_node_entry")
     metadata = tool_dir / "hf-metadata"
-    setup._stage_hf_metadata(HF_MODEL, metadata)
+    setup._stage_hf_metadata(checkpoint, metadata)
     geometry = json.loads((metadata / "config.json").read_text())
     if geometry["model_type"] != "grug_moe":
         raise ValueError("The published recorder requires a Grug MoE checkpoint")
@@ -92,7 +93,7 @@ def forward(tool_dir: Path, output: str, trace_uri: str, gpus: int, max_traces: 
             "--traces-s3",
             trace_uri,
             "--model-source-uri",
-            HF_MODEL,
+            checkpoint,
             "--local-metadata-dir",
             str(metadata),
             "--out-prefix",
@@ -105,7 +106,7 @@ def forward(tool_dir: Path, output: str, trace_uri: str, gpus: int, max_traces: 
     return 0
 
 
-def rank(tool_dir: Path, output: str) -> int:
+def rank(tool_dir: Path, output: str, checkpoint: str) -> int:
     """Rank activation probes and OV signs using the archived statistics."""
     fetch_audit_sources(tool_dir, RANK_SOURCES)
     analyze = importlib.import_module("step3_analyze")
@@ -121,7 +122,7 @@ def rank(tool_dir: Path, output: str) -> int:
         return result
 
     # Read the layer roles from the checkpoint geometry instead of using Mochi's last layer index.
-    geometry = json.loads(StoragePath(f"{HF_MODEL}/config.json").read_bytes())
+    geometry = json.loads(StoragePath(f"{checkpoint}/config.json").read_bytes())
     layer_count, global_every = int(geometry["num_hidden_layers"]), int(geometry["global_every"])
     scanner_path = tool_dir / "step4_scan_ov_24_47.py"
     source = scanner_path.read_text().replace(
@@ -131,7 +132,7 @@ def rank(tool_dir: Path, output: str) -> int:
     source = source.replace("L24..47", f"L0..{layer_count - 1}")
     scanner_path.write_text(source)
     ov = importlib.import_module("step4_scan_ov_24_47")
-    ov.SRC_S3, ov.ACT_S3, ov.LAYERS = HF_MODEL, activations, tuple(range(layer_count))
+    ov.SRC_S3, ov.ACT_S3, ov.LAYERS = checkpoint, activations, tuple(range(layer_count))
     log = tool_dir / "ov-scan.log"
     with log.open("w") as stream, redirect_stdout(stream):
         if result := ov.main():
@@ -150,22 +151,28 @@ def main() -> int:
     parser.add_argument("--output", required=True)
     parser.add_argument("--gpus", type=int, default=8)
     parser.add_argument("--max-traces", type=int, default=0)
+    parser.add_argument("--checkpoint", choices=(HF_MODEL, EAST_CHECKPOINT), default=HF_MODEL)
     parser.add_argument("--trace-set", help="Reuse a frozen trace set from a separately versioned regional run")
     parser.add_argument("--exact-only", action="store_true", help="Build an exact-loop calibration trace set")
     args = parser.parse_args()
     output, audit_output = args.output.rstrip("/"), args.audit_output.rstrip("/")
     trace_set = args.trace_set or f"{output}/traces/trace_set.jsonl.gz"
+    regional_bucket = "/".join(args.checkpoint.split("/")[:3])
+    if not audit_output.startswith(f"{BUCKET}/marin/experiments/"):
+        parser.error("Use the sealed Reno audit output")
     if "IRIS_OUTPUT_DIR" not in os.environ or any(
-        not prefix.startswith(f"{BUCKET}/marin/experiments/") for prefix in (output, audit_output, trace_set)
+        not prefix.startswith(f"{regional_bucket}/marin/experiments/") for prefix in (output, trace_set)
     ):
-        parser.error("Run in Iris with Reno experiment prefixes")
+        parser.error("Run in Iris with trace, model and activation paths in the same region")
+    if args.phase == "traces" and args.checkpoint != HF_MODEL:
+        parser.error("Build calibration traces in the sealed evaluation archive's Reno region")
     with TemporaryDirectory(prefix="snowball-loop-mechanism-") as tmp:
         sys.path.insert(0, tmp)
         if args.phase == "traces":
             return traces(Path(tmp), output, audit_output, exact_only=args.exact_only)
         if args.phase == "forward":
-            return forward(Path(tmp), output, trace_set, args.gpus, args.max_traces)
-        return rank(Path(tmp), output)
+            return forward(Path(tmp), output, trace_set, args.checkpoint, args.gpus, args.max_traces)
+        return rank(Path(tmp), output, args.checkpoint)
 
 
 if __name__ == "__main__":
