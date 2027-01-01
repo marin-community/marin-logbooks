@@ -74,6 +74,10 @@ class ActionMode(StrEnum):
     PORTABLE = "portable"
     PATCH = "patch"
     INDEX_PATCH = "index-patch"
+    CURRENT = "current"
+    INDEX_CURRENT = "index-current"
+    COPY = "copy"
+    INDEX_COPY = "index-copy"
     LINES = "lines"
     INDEX_LINES = "index-lines"
     TOOLS = "tools"
@@ -94,9 +98,12 @@ INDEXED = {
     ActionMode.SHORT_REVIEW: ActionMode.RECONSIDER,
     ActionMode.INDEX_LINES: ActionMode.LINES,
     ActionMode.INDEX_PATCH: ActionMode.PATCH,
+    ActionMode.INDEX_CURRENT: ActionMode.CURRENT,
+    ActionMode.INDEX_COPY: ActionMode.COPY,
 }
 RECONSIDER = (ActionMode.RECONSIDER, ActionMode.INDEX_RECONSIDER)
 PATCHES = (ActionMode.PATCH, ActionMode.INDEX_PATCH)
+CURRENT_FILES = (ActionMode.CURRENT, ActionMode.INDEX_CURRENT, ActionMode.COPY, ActionMode.INDEX_COPY)
 SHORT = (ActionMode.SHORT_REDRAFT, ActionMode.SHORT_REVIEW)
 LINES = (ActionMode.LINES, ActionMode.INDEX_LINES)
 REWRITES = (ActionMode.REWRITE, ActionMode.REBUILD)
@@ -339,12 +346,35 @@ def patch_target(history: list[dict[str, str]]) -> str | None:
     return names[1]
 
 
+def current_file(history: list[dict[str, str]], target: str) -> list[dict[str, str]] | None:
+    """Keep the prior delivery as tool data, omitting the obsolete source and commands."""
+    turns = [i for i, message in enumerate(history) if message["role"] == "user"]
+    if len(turns) != 2 or turns[0] != 1 or turns[1] < 5:
+        return None
+    start = turns[1] - 3
+    read, result, done = history[start : turns[1]]
+    if (
+        read["role"] != "assistant"
+        or read["content"].strip() != f"RUN cat {target}"
+        or result["role"] != "tool"
+        or json.loads(result["content"])["exit"] != 0
+        or done["role"] != "assistant"
+        or done["content"].strip() != "DONE"
+    ):
+        return None
+    return [*history[:2], *history[start:]]
+
+
 def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     """Optionally restate the workspace protocol without promoting tool observations."""
     mode = ActionMode.REDRAFT if mode == ActionMode.SHORT_REDRAFT else INDEXED.get(mode, mode)
     if mode == ActionMode.TOOLS:
         return shell_tools.request(history)
+    revision_format = mode
+    if mode in CURRENT_FILES:
+        mode = ActionMode.PATCH
     patch = patch_target(history) if mode == ActionMode.PATCH else None
+    view = current_file(history, patch) if patch and revision_format in CURRENT_FILES else None
     portable = mode in (ActionMode.PORTABLE, ActionMode.PATCH)
     if portable:
         mode = ActionMode.RECONSIDER
@@ -367,7 +397,7 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
     pattern = r"(DONE|RUN [^\r\n]+)"
     requested = mode
     literal_revision = mode in REWRITES and sum(m["role"] == "user" for m in history) > 1
-    messages = list(history)
+    messages = list(view if view is not None else history)
     if requested in (*REGROUP, *CHECKED, *REWRITES):
         if requested in (ActionMode.BACKLOG, ActionMode.REVIEW_BACKLOG, ActionMode.REBUILD):
             messages = regroup(messages)
@@ -395,7 +425,16 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
             if json.loads(history[-1]["content"])["exit"] == 0:
                 guidance = f"Check the saved file. Reply only RUN cat {patch}"
                 writing = False
-        if writing and patch:
+        if writing and patch and revision_format == ActionMode.COPY and view is not None:
+            guidance = (
+                f"Use the last displayed contents of {patch} as your starting point. "
+                "Apply every allowed change in the latest request. Copy everything else exactly, "
+                "including prior edits, whitespace and punctuation. Preserve earlier edits unless replaced. "
+                f"Write the complete revised file using RUN cat > {patch} <<'EOF' followed by a newline, "
+                "the file contents and a final line containing only EOF. Verify in a separate step."
+            )
+            pattern = rf"RUN cat > {re.escape(patch)} <<'EOF'\n[^\r]+\nEOF"
+        elif writing and patch:
             guidance = PATCH_GUIDANCE
             pattern = rf"RUN sed -i '[^'\r\n]+' {re.escape(patch)}"
         elif writing and lines:

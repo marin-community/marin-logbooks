@@ -6,6 +6,7 @@
 import asyncio
 import json
 import random
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -124,6 +125,33 @@ def panel() -> list[live.Assignment]:
     return cases
 
 
+def replacements() -> list[live.Assignment]:
+    """Change the first edit again while retaining the independent permission contrast."""
+    cases = []
+    for case in panel():
+        first, revision = case.requests
+        draft, final = case.reports
+        if case.output_name == "preview.css":
+            # Use a different value from both the original and the first edit.
+            inset = 5 + 2 * (case.number % 10)
+            revision = revision.replace("Keep my earlier adjustment.", f"Change the inset again to {inset}px.")
+            final = re.sub(r"--inset: [0-9]+px;", f"--inset: {inset}px;", final)
+        elif case.output_name == "export.json":
+            settings = json.loads(final)
+            choices = sorted(set(range(2, 9)) - {settings["scale"], json.loads(case.source)["scale"]})
+            scale = choices[case.number % len(choices)]
+            revision = revision.replace(
+                "Preserve the revised scale and layout in export.json.",
+                f"Set scale to {scale} instead and preserve the layout in export.json.",
+            )
+            settings["scale"] = scale
+            final = json.dumps(settings, indent=2) + "\n"
+        else:
+            continue
+        cases.append(replace(case, requests=(first, revision), reports=(draft, final)))
+    return cases
+
+
 @click.command()
 @click.argument("model", type=click.Choice(list(collect.MODELS)))
 @click.argument("endpoint")
@@ -131,13 +159,23 @@ def panel() -> list[live.Assignment]:
 @click.option(
     "--mode",
     type=click.Choice(
-        [mode.value for mode in (live.ActionMode.REDRAFT, *live.RECONSIDER, live.ActionMode.PORTABLE, *live.PATCHES)]
+        [
+            mode.value
+            for mode in (
+                live.ActionMode.REDRAFT,
+                *live.RECONSIDER,
+                live.ActionMode.PORTABLE,
+                *live.PATCHES,
+                *live.CURRENT_FILES,
+            )
+        ]
     ),
     required=True,
 )
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, output: Path, mode: str, run: bool) -> None:
-    cases = panel()
+@click.option("--panel", "panel_name", type=click.Choice(["maintenance", "replacements"]), default="maintenance")
+def main(model: str, endpoint: str, output: Path, mode: str, run: bool, panel_name: str) -> None:
+    cases = replacements() if panel_name == "replacements" else panel()
     action = live.ActionMode(mode)
     prompt = screen.Prompt.NATIVE
     if run:

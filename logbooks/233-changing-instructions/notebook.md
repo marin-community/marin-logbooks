@@ -6417,3 +6417,39 @@ The 34 completed runs accounted for 12,802 retired restart
 objects and 27.34 TB reclaimed cumulatively. The served exports
 and evaluation records remain available under their existing
 retention policies.
+
+### 2027-01-01 15:11 UTC — Hide the obsolete source during a text revision
+
+On open maintenance tasks compare Patch with two changes. Current
+keeps the same substitution guidance and syntax. When a previous
+sed edit ended with a successful read of the expected output
+and DONE, show the two user messages, policy and last readback
+without the earlier source or write command. Copy uses the same
+view and asks for the full revised file in a quoted here document.
+Keep the readback as a tool message. Neither method has access to
+expected answers or a signal for whether the first file passed.
+
+Compare all three strategies with and without index review on the
+same endpoints. Use release, Linked and Prior, and all three
+Variety seeds. The main contrast is Linked with index review
+against its own Patch with review. Count pairs requiring both
+saved states for both permission conditions. Include the
+inventory tasks, which require returning to the source. Use
+the same original Patch fallback for calculations. Report
+generated tokens and compare with the best release setting.
+
+As a control, repeat the CSS and JSON cases with the initial
+edit explicitly replaced by a third value. Report these 48 pairs
+separately. The control shares its first requests and files with
+the original 48 pairs. No independent data are opened for this
+comparison.
+
+```bash
+mod=experiments.post_training.instructions233.maintenance
+for panel in maintenance replacements; do
+    for mode in patch index-patch current index-current copy index-copy; do
+        uv run --no-sync python -m "$mod" "$model" "$endpoint" "$prefix-$panel-$mode.jsonl" \
+            --mode "$mode" --panel "$panel" --run
+    done
+done
+```
