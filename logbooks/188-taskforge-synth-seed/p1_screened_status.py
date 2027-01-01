@@ -4,7 +4,8 @@
 """Resolve the reported status for a slot with a quarantined original source."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from pathlib import PurePosixPath
 
 from rigging.filesystem.storage_path import StoragePath
 
@@ -36,3 +37,19 @@ def slot_status_paths(
     for key, row in replacements.items():
         if row:
             yield key, StoragePath(row["replacement_status"])
+
+
+def screened_cohort_runs(
+    cohort: StoragePath, keys: Sequence[PurePosixPath], replacements: dict[str, dict]
+) -> tuple[StoragePath, ...] | None:
+    """Find the actual run directories for a quarantined cohort, when staged."""
+    paths = [str(cohort / str(key) / "status.json") for key in keys]
+    slots = [replacements[path] for path in paths if path in replacements]
+    if not slots:
+        return None
+    if len(slots) != len(keys):
+        raise ValueError("Screened replacement must cover the complete original cohort")
+    if any(not row for row in slots):
+        return ()
+    unique = dict.fromkeys(str(StoragePath(row["replacement_workpiece"]).parent.parent.parent) for row in slots)
+    return tuple(StoragePath(path) for path in unique)

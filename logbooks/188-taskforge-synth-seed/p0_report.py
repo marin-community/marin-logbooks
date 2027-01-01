@@ -8,7 +8,7 @@ import re
 from collections import Counter, defaultdict
 
 from iris.client.client import iris_ctx
-from p1_screened_status import screened_slots
+from p1_screened_status import screened_cohort_runs, screened_slots
 from rigging.filesystem.storage_path import StoragePath
 from rigging.timing import Timestamp
 from rolloutengine.models import GradedRollout
@@ -92,6 +92,7 @@ async def main():
     terminal_reasons = defaultdict(Counter)
     receipt = []
     completed = 0
+    recorded_metrics = set()
     for sample in cohorts:
         cohort_name = sample.parent.name
         attempts = [runs / cohort_name]
@@ -99,14 +100,16 @@ async def main():
             restarted = restart_runs / cohort_name
             if restarted.exists():
                 attempts.append(restarted)
-        active = attempts[-1]
-        completed += (active / "cohort-metrics.json").exists()
-        for run in attempts:
+        keys = [input_key(row["proposal"]) for row in json.loads(sample.read_text())["sample"]]
+        screened = screened_cohort_runs(runs / cohort_name, keys, replacements)
+        active = (attempts[-1],) if screened is None else screened
+        completed += bool(active) and all((run / "cohort-metrics.json").exists() for run in active)
+        for run in (*attempts, *(screened or ())):
             metrics = run / "cohort-metrics.json"
-            if metrics.exists():
-                receipt.append({"cohort": cohort_name, **json.loads(metrics.read_text())})
-        for row in json.loads(sample.read_text())["sample"]:
-            key = input_key(row["proposal"])
+            if str(metrics) not in recorded_metrics and metrics.exists():
+                receipt.append({"cohort": run.name, **json.loads(metrics.read_text())})
+                recorded_metrics.add(str(metrics))
+        for key in keys:
             family = key.parts[0]
             counts = here[family]
             counts["scheduled"] += 1

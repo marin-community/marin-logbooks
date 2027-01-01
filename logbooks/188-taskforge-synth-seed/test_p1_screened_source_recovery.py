@@ -4,12 +4,14 @@
 """The P1 outcome index follows screened replacements without double-counting."""
 
 import json
+from pathlib import PurePosixPath
 
 import pytest
 from p1_driver import active_cohorts
 from p1_monitor import snapshot
 from p1_screened_source_audit import finding
 from p1_screened_source_recovery import pin_recovery
+from p1_screened_status import screened_cohort_runs
 from rigging.filesystem.storage_path import StoragePath
 
 
@@ -85,3 +87,19 @@ def test_runtime_fix_keeps_the_original_slot_binding(tmp_path):
     assert applied["runtime_in_use"] == "fixed" and applied["initial_runtime"] == "initial"
     with pytest.raises(ValueError, match="Cannot change a screened replacement slot"):
         pin_recovery(manifest, output, {**patched, "slots": []}, resume=True)
+
+
+def test_scoped_report_uses_each_screened_cohort_once(tmp_path):
+    root = StoragePath(str(tmp_path))
+    obsolete = root / "chat" / "v11-fresh-ifbench-deepseek-01"
+    replacement = root / "screened" / "v11-screened-ifbench-deepseek-01"
+    keys = [PurePosixPath(f"ifbench/{slot}") for slot in ("104", "105")]
+    original_status = [str(obsolete / str(key) / "status.json") for key in keys]
+    quarantine = dict.fromkeys(original_status, {})
+    assert screened_cohort_runs(obsolete, keys, {}) is None
+    assert screened_cohort_runs(obsolete, keys, quarantine) == ()
+    replacements = {
+        old_path: {"replacement_workpiece": str(replacement / str(key) / "workpiece.json")}
+        for old_path, key in zip(original_status, keys, strict=True)
+    }
+    assert screened_cohort_runs(obsolete, keys, replacements) == (replacement,)
