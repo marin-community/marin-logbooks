@@ -42,9 +42,9 @@ ARCHIVED_SCRIPTS = {
 }
 
 
-def fetch_audit_sources(directory: Path) -> None:
+def fetch_audit_sources(directory: Path, sources: dict[str, dict[str, str]] = ARCHIVED_SCRIPTS) -> None:
     """Fetch and verify the small, immutable upstream scripts."""
-    for root, scripts in ARCHIVED_SCRIPTS.items():
+    for root, scripts in sources.items():
         for script, digest in scripts.items():
             filename = f"{script}.py"
             with urlopen(f"{RAW_LOGBOOKS}/{root}/{filename}", timeout=30) as response:

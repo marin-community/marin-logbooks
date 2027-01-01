@@ -46,15 +46,45 @@ credential reference. The adapter verifies the upstream source checksums before
 executing the archived code. The exact-repeat and judge-defined strict-loop
 rates answer different questions and are reported separately.
 
+The first census processed 17,698 scored trials across all 23 benchmarks
+with no archive or processing errors. Length stops were 9.216% macro and
+15.386% micro. The deterministic #115 lexical screen flagged 5.828% macro.
+The 690-trial judge panel completed sampling. The standard evaluation
+credential bundle started the frozen two-pass judge after the dedicated
+credential reference failed during worker initialization.
+
+## January 1, 2027 — Adapt the mechanism replay to Snowball
+
+The released Snowball checkpoint is Grug MoE with 26 decoder layers, width
+2,560, 20 query heads and five KV heads. Reuse the matched trace builder and
+teacher-forced recorder on Snowball's own traces. Record residuals at all
+26 layers and rank signed OV contributions across the full model. Select
+brake heads only for the static variant.
+
+Fit the conditional intervention on the mechanism training split and freeze it
+before the held-out probes. Record any fit-item overlap with the December
+policy separately. Train the distillation variant from v0.25 on independently
+qualified prompts with verified, complete responses from the hooked teacher.
+Reuse paired evaluation inputs and regression probes across the three edited
+variants. Run the full hook with CUDA graphs enabled in eval serving.
+
 ## January 1, 2027 — Qualify the mixed RL sources
 
 Build thirds for instruction following, ordinal binding, and Taskforge plus
 SWE-rebench. Use equal RealIF and Cascade IF shares within the instruction-
 following third. Pin the qualified RealIF release, the admitted Cascade IF
 materialization, the training split of the 8,000-row ordinal-binding release,
-the final #188 accepted digest roster, and the latest qualified SWE-rebench
-source. The first #188 pilot report counts 100 agentic slots and 84 accepts.
-Use the final manifest to resolve the roster after repairs.
+the acceptance snapshot from #188, and the latest qualified SWE-rebench
+source. The digest-pinned #188 snapshot has 635 unique accepted versions:
+100 agentic and 535 chat. Keep its 50 MRCR and 12 IFBench rows in the
+Taskforge third and remove cross-third duplicates from the other sources.
+
+Atlas load `0a334de16e2320706bf0744166edfb79d7b868fb3c6831556bd3da319cbcb9c0`
+and East 02A parquet footers agree on 5,585 admitted ordinal-binding training
+rows and 7,207 SWE-rebench tasks. The exact Cascade-2 IF-RL source is being
+requalified. Use that repaired source if admitted. If the repair fails,
+inspect the qualified Cascade mixed releases for an existing executable IF
+slice, then use the admitted Nemotron IF alternatives if that slice is empty.
 
 Report effective family shares after deduplication and validation sampling.
 Use a uniformly seeded 200-prompt holdout from the assembled cohort. Apply the
