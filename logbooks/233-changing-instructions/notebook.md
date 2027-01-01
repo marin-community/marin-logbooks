@@ -6215,3 +6215,34 @@ and coordinators exited successfully without preemptions. Checked
 the success markers, checkpoint metadata, 39 nonempty shards and
 502 indexed tensors on each export. Evaluate all three with the
 same development protocols before drawing conclusions.
+
+### 2027-01-01 14:41 UTC — Freeze the service comparison before independent transfer
+
+Test whether the service desk improvement transfers across new
+workflows. Keep the existing record interface and scoring for
+two saved states. Use Deliberate for release and all three Variety
+seeds. This was the strongest release strategy by complete groups
+on development. Use the checkpoint and serving settings already
+evaluated. Do not tune on these cases, replace failed examples,
+or include the new review checkpoints in this comparison.
+
+The primary comparison uses seed 20261020, which was tested
+first on development. Report both other seeds regardless of
+outcome. Use six new workflows with 32 private input draws per
+workflow. Vary two decisions independently. Require all four
+versions to pass both saves, including every unaffected field.
+Use a fresh isolated record per episode. Keep all failed actions,
+truncations and early terminations in the denominators and costs.
+An incomplete collection must be resumed or reported as incomplete.
+
+Commit the generator, check its transitions with a public test
+key, then commit a digest of the shuffled private panel before
+collecting any model answers. Keep generated cases out of training
+and out of prompt design. Measure the paired change in complete
+groups, stratified by workflow with 10,000 bootstrap draws. Require
+a gain of at least ten percentage points with a positive lower
+95% bound and at most 1.25 times the generated tokens of release.
+Report total tokens and first-save performance as well. A pass
+would support transfer to new tasks with the same tool interface.
+It would leave cross-tool transfer and the previous failures on
+the independent text tests unresolved.
