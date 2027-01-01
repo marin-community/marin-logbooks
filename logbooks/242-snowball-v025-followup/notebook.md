@@ -219,3 +219,53 @@ token-level gates use the inputs to the three brake layers, and the
 two orthogonal SAE clamps target the adjacent late layers 22 and 23.
 The frozen variant judge uses the same trial keys and baseline stratum
 weights as the original 690-trial panel.
+
+## January 1, 2027 — Qualify the shared Snappy runtime
+
+The calibration join used Mochi's model key in the initial 132-trace replay.
+The corrected cohort used Snowball's judge key and contained 162 traces,
+including 65 exact loops, 65 nonloops and 32 paraphrased cases. Sixty
+traces had frozen judge labels. The new H100 replay also captured 200 copy
+controls. The frozen FP32 sidecar uses the F2 probes at layers 19, 22 and
+23, adjacent SAE clamps at layers 22 and 23, and a position gate that
+ramps from token 128 to 256. Its SHA-256 is
+`07a3f0c7ef2bbc07a26604bbd684259da7860629fa214f50cdc7260ae051335b`.
+
+Snowball reuses the frozen FP32 implementation from Mochi r14 and r15.
+The standalone worker passed its two-prompt GPQA smoke with full CUDA graph
+capture. [Shared runtime port](https://github.com/marin-community/marin-logbooks/commit/7edef9dc63c82b22e2296eb324b3b8f3d21ec033) ·
+[Standalone evaluation port](https://github.com/marin-community/marin-logbooks/commit/0f2f6222fae23c67cccbb8a66faa4c5809b2882e).
+
+On the 400
+held-out copy responses per arm, baseline, static and Snappy passed 99.0%,
+99.0% and 100.0% of copy requests, respectively. Their progress pass rates
+were 97.5%, 99.0% and 98.0%. Each intervention improved combined accuracy
+by 0.75 percentage points, with a paired 95% interval of −0.5 to 2.0
+percentage points.
+
+The update-zero qualification used four pinned Eval Lite prompts, two
+responses per prompt, seed 17, a 512-token reply limit and disabled prefix
+caching. The score-only probe preserved the prompts and recorded all
+sampled response tokens. It passed
+on 8 of 8 exact prompt and response token sequences and 4,096 scored
+response tokens. Native Megatron versus vLLM generation had mean absolute
+logprob error 0.022784, p99 0.239274 and max 0.570449. The mean gate was
+0.025 and Mochi r14 measured 0.021138. All 40 score rows sealed before a
+separate terminal Eval Lite callback hit an unsupported HostImage
+verifier. An East 08A CPU readback of the sealed archive issued the
+passing receipt. The parity preset now omits the terminal benchmark.
+[Score-only probe](https://github.com/marin-community/marin-logbooks/commit/1bb11bba87f2a0f387d39e928f3418cf732edd91).
+
+The December retries use mounted OpenRouter credentials and explicit
+curated-worker judge egress. Each paired audit is pinned to the 23 public benchmark records for its
+variant and checks all 690 original trial identities and stratum weights
+before sending requests to the frozen Together loop judge.
+[Curated worker routing fix](https://github.com/marin-community/marin-logbooks/commit/8b4264e05811e512a71fe34764e0af12aa085225).
+
+The production-spec smoke uses the parity-verified sidecar with 12 prompt
+groups, two responses per group and one update. The East 08A selection
+preflight confirmed 53 restricted RealIF tasks with registry-image
+verifiers on Iris and denied network egress. The admitted RealIF training
+rows use deterministic verifiers. The regional r12 judge remains reserved
+for PRIVATE_ALWAYS verdicts through RL and its evaluations. The full run
+requires the paired loop and regression results.
