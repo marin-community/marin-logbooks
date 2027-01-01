@@ -607,10 +607,13 @@ def config_task_settings(config: DictConfig) -> TaskSettings:
     if judge_config := task_sessions.get("remote_judge"):
         judge = RemoteJudgeSettings(**judge_config)
         credential_names += (judge.api_key_env,)
-        host = urlparse(judge.base_url).hostname
+        endpoint = urlparse(judge.base_url)
+        host = endpoint.hostname
         if host is None:
             raise ValueError("Remote judge base_url must contain a hostname")
-        domains.append(host)
+        port = endpoint.port or {"http": 80, "https": 443}.get(endpoint.scheme)
+        destination = f"[{host}]" if ":" in host else host
+        domains.append(f"{destination}:{port}" if port is not None else destination)
     secrets = {}
     for name in credential_names:
         value = get_secret(name)
