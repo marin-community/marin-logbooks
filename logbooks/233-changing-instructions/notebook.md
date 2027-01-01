@@ -7623,3 +7623,40 @@ Offline replay of oracle actions verified 384 histories, 1,152 rendered
 requests and four distinct final records in each of the 48 groups under
 each wording. The longest gold histories used 353 and 365 input tokens.
 All 212 study tests passed. No model result on these cases is available yet.
+
+### 2027-01-01 21:04 UTC — The merge helps on earlier conflict but ties on repeated conflict
+
+The full release comparison supersedes the 1,000-request check. The
+original v0.2 server stayed available through a client interruption.
+Resumed on the same endpoint after verifying the first 1,481 saved
+replies. Both release caches now contain exactly 3,246 unique requests
+with 1,232,889 input tokens each. Keep unfinished answers as failures.
+
+| Condition | v0.2 passed | v0.25 passed | v0.25 minus v0.2, points [95% interval] |
+| --- | ---: | ---: | ---: |
+| Aligned /1,082 | 761 | 801 | +3.70 [0.46, 7.02] |
+| First turn conflicts /1,082 | 388 | 471 | +7.67 [3.97, 11.28] |
+| Both turns conflict /1,082 | 143 | 144 | +0.09 [−2.22, 2.40] |
+| Mean over six /3,246 | 39.80% | 43.62% | +3.82 [1.91, 5.76] |
+| Passed all six /541 | 10 | 10 | 0.00 [−1.29, 1.29] |
+
+Average the two system wordings for each source ID within condition,
+then resample 541 IDs 10,000 times with seed 23377. The estimated
+release gain fell 7.58 points [3.23, 11.74] when the user repeated the
+conflict on the final turn. For those repeated conflicts, v0.2 passed
+30 with default and 113 with strong system wording. v0.25 passed 42
+and 102 respectively. Only 17 and 27 tasks passed both phrasings.
+
+Across all six conditions, normally completed pairs contributed 178
+net extra passes for v0.25. Cases with one unfinished answer cost it
+54 net passes. Generated tokens grew from 4,269,138 to 5,133,901
+(+20.3%) and unfinished answers from 254 to 399. The open comparison
+favors v0.25 for average compliance. Its response to the same amount
+of training remains to be measured.
+
+Both direct training runs (.76 and .77) were submitted at interactive
+priority. The three earlier Clauses runs succeeded with 256 finite
+updates apiece. Each export passed all 502 tensor checks across 39 shards.
+To accommodate the matched runs, retired only the temporary optimizer
+states from .73 and .74, totaling 1,131 objects and 1,608,010,492,317
+bytes. Both export inventories and object tags were unchanged afterward.
