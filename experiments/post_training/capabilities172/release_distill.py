@@ -10,6 +10,7 @@ import random
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from enum import StrEnum
 from fractions import Fraction
 from itertools import zip_longest
@@ -30,7 +31,7 @@ from experiments.post_training.capabilities172 import (
     release_practice,
     release_worked,
 )
-from experiments.sft.launcher import SFTPreset, SFTSpec
+from experiments.sft.launcher import HFModel, SFTPreset, SFTSpec
 
 VERSION = "2026.12.29.3"
 SIZE = sum(release_direct.MINIMUM.values()) + 2 * release_worked.GENERAL
@@ -43,6 +44,7 @@ TERSE_PAIRS_SHA = "7598821abca72d06ee862e7178589d0bb8536912331bc7bb6d47751f737cb
 FINAL_CUE = "\nReady to give the final answer."
 DIRECT_START = "Solution:\n"
 BOX_PERIOD_SHA = "885975a5d65c370d2e1b515373f94734f08f988f3e42086ff6b412474544db3b"
+SNOWBALL_025 = "open-athena/Marin-Snowball-67B-A2B-v0.25@e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2"
 SINGLE_SHA = "8074099e5e6fede19edccc7244d59477cacfac188c1296030dba295bcac360fc"
 SINGLE_COUNTS = {"algebra": 384, "gsm": 160}
 MODE_COUNTS = {"algebra": 256, "gsm": 128, "general": 64}
@@ -706,6 +708,20 @@ def preset(digest: str, arm: Arm) -> SFTPreset[SFTSpec]:
     )
 
 
+def box025_preset() -> SFTPreset[SFTSpec]:
+    """Use the frozen Boxperiod data and training settings with Snowball v0.25 weights."""
+    control = preset(BOX_PERIOD_SHA, Arm.BOX_PERIOD)
+    model = control.recipe.model
+    if not isinstance(model, HFModel):
+        raise TypeError("The Boxperiod comparison requires an HF initializer")
+    recipe = replace(
+        control.recipe,
+        name=f"checkpoints/ih172/release28-box025/{BOX_PERIOD_SHA}",
+        model=replace(model, model_ref=SNOWBALL_025),
+    )
+    return replace(control, name="box025", recipe=recipe)
+
+
 @click.group()
 def cli():
     """Build the verified private training file or preview and launch training."""
@@ -776,6 +792,13 @@ def prepare(directory: Path, output: Path, tokenizer: str, arm: str):
 @click.option("--arm", type=click.Choice([a.value for a in Arm]), default=Arm.DISTILL.value)
 def train(digest: str, run: bool, arm: str):
     StepRunner().run([preset(digest, Arm(arm)).model().step.lower()], dry_run=not run)
+
+
+@cli.command("train-box025")
+@click.option("--run", is_flag=True)
+def train_box025(run: bool):
+    """Compare initialization on v0.25 with the original Boxperiod run."""
+    StepRunner().run([box025_preset().model().step.lower()], dry_run=not run)
 
 
 if __name__ == "__main__":
