@@ -19,6 +19,7 @@ from p1_grader_probes import packet_judge_pin
 from p1_mrcr import verified_recall_task
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_screened_source_audit import FAMILIES, finding
+from p1_seeds import family_quality_inputs
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX, difficulty_receipt, input_key
 from taskforge.model.controls import CONTROLS
@@ -45,7 +46,7 @@ def screened_manifest(root: StoragePath, family: str, packet: list[dict], key: d
     return manifest, rows
 
 
-def stage(root: StoragePath, runtime: str):
+def stage(root: StoragePath, runtime: str, *, write_inputs: bool):
     """Bind each original pilot slot to an exact screened source and fresh output."""
     pilot = root / FRESH
     quarantine = read(pilot / "protocol/screened-source-quarantine.json")
@@ -62,6 +63,7 @@ def stage(root: StoragePath, runtime: str):
     manifests = {}
     for family in FAMILIES:
         manifest, rows = screened_manifest(root, family, packet, key)
+        family_quality_inputs(family, rows)
         manifests[family] = {"uri": str(manifest), "sha256": sha256(manifest.read_bytes()).hexdigest()}
         originals = sorted(
             (slot for slot in quarantine["slots"] if slot["family"] == family), key=lambda slot: slot["key"]
@@ -81,8 +83,9 @@ def stage(root: StoragePath, runtime: str):
                 task, controls = verified_recall_task(identity, evidence)
                 staged = output / "inputs" / family
                 uri = str(staged / f"{identity}{TASK_SUFFIX}")
-                StoragePath(uri).write_text(task.model_dump_json())
-                (staged / f"{identity}{CONTROLS_SUFFIX}").write_bytes(CONTROLS.dump_json(controls))
+                if write_inputs:
+                    StoragePath(uri).write_text(task.model_dump_json())
+                    (staged / f"{identity}{CONTROLS_SUFFIX}").write_bytes(CONTROLS.dump_json(controls))
             role = "deepseek" if index % 2 == 0 else "mistral"
             group = (family, role, None)
             cohorts[group].append(uri)
@@ -153,7 +156,7 @@ def publish_checked_outputs(slots: list[dict]) -> Counter[str]:
 
 
 async def run(root: StoragePath, runtime: str, *, prepare: bool, resume: bool):
-    cohorts, output, plan = stage(root, runtime)
+    cohorts, output, plan = stage(root, runtime, write_inputs=not prepare)
     if prepare:
         print("P1_SCREENED_PLAN", json.dumps(dict(Counter(row["family"] for row in plan["slots"]))), flush=True)
         return

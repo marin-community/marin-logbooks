@@ -15,6 +15,7 @@ from taskforge.driver import input_key
 from taskforge.model.quality import QualityProfile
 from taskforge.model.workpiece import WORKPIECE, Terminal
 from taskforge.stages.quality_contract import IFBENCH_NAMESPACES, grader_contract_findings
+from verifyit.modes.ifeval import CONSTRAINTS
 from verifyit.spec import IfevalSpec
 
 FAMILIES = ("ifbench", "mrcr")
@@ -29,6 +30,13 @@ def finding(family, source, task):
         names = source.get("registered_constraints")
         if namespace not in IFBENCH_NAMESPACES or not isinstance(names, list):
             return "invalid_assigned_namespace_evidence"
+        assigned = {
+            name
+            for name in names
+            if isinstance(name, str) and name.partition(":")[0] == namespace and name in CONSTRAINTS
+        }
+        if not assigned:
+            return "invalid_assigned_namespace_evidence"
         if task is None:
             return None
         if task.labels.get("capability_category") != namespace:
@@ -37,8 +45,7 @@ def finding(family, source, task):
             return "ifbench_task_contract"
         spec = verifyit_spec(task.grader)
         if not isinstance(spec, IfevalSpec) or not any(
-            constraint.name.partition(":")[0] == namespace and constraint.name in names
-            for constraint in spec.constraints
+            constraint.name in assigned for constraint in spec.constraints
         ):
             return "missing_assigned_constraint"
         if grader_contract_findings(task, QualityProfile.IFBENCH, verifyit_modes=("ifeval",)):

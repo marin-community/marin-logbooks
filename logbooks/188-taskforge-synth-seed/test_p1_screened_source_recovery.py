@@ -8,6 +8,7 @@ import json
 import pytest
 from p1_driver import active_cohorts
 from p1_monitor import snapshot
+from p1_screened_source_audit import finding
 from rigging.filesystem.storage_path import StoragePath
 
 
@@ -60,3 +61,10 @@ def test_resume_skips_quarantined_cohort_and_keeps_other_cohort_names(tmp_path):
     cohorts[ifbench].append(str(root / "ifbench/slot-105.proposal.json"))
     with pytest.raises(ValueError, match="complete original cohort"):
         active_cohorts(chat, "v11-fresh", cohorts)
+
+
+def test_ifbench_source_names_must_be_registered_in_the_assigned_namespace():
+    evidence = {"capability_category": "count", "registered_constraints": ["paragraphs:number_paragraphs"]}
+    assert finding("ifbench", evidence, None) == "invalid_assigned_namespace_evidence"
+    evidence["registered_constraints"] = ["count:lowercase_counting"]
+    assert finding("ifbench", evidence, None) is None
