@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from marin.scaling_laws.hinted_fit import fit_joint_law
+from masks import matrix, solution
 from panel import HERE, NAMES, C
 from scipy.optimize import least_squares
 
@@ -112,6 +113,11 @@ def tasks(root, delphi):
     words = load_words(root / "masks", data["ids"])
     full = words[:, 0, :, 10]
     bpb = full[:, :, 2].sum(1) / full[:, :, 0].sum(1) / np.log(2)
+    source = matrix((root / "requests.json.gz").read_bytes())
+    lengths = np.array([len(solution(source[p, 10]).split()) for p in data["ids"]])
+    # Equal inclusion probability for every word, even when their additive surprisal differs.
+    inclusion = np.ceil(lengths[:, None] * H) / lengths[:, None]
+    expected = (full[:, :, 2] @ inclusion) / len(lengths)
     measurements = []
     for arm, accuracy, k in [("archive", old, 0), ("sampled", new, 1), ("eight", multi, 1)]:
         totals = words[:, k].mean(1)
@@ -126,6 +132,7 @@ def tasks(root, delphi):
                         mean_bytes=size,
                         mean_tokens=tokens,
                         mean_nats=nats,
+                        additive_nats=expected[i, j],
                         bpb=bpb[i],
                         accuracy=accuracy[i, j].mean(),
                     )
@@ -134,6 +141,7 @@ def tasks(root, delphi):
             "mask": np.tile(H, (5, 1)),
             "tokens": totals[:, :, 1] / totals[0, -1, 1],
             "surprisal": totals[:, :, 2] / totals[0, -1, 2],
+            "additive": expected / expected[0, -1],
             "relative": totals[:, :, 2] / totals[:, [-1], 2],
         }
         for n in range(2, 6):
