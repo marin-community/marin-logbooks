@@ -3,6 +3,8 @@
 
 """Train the de-looped Snowball v0.25 checkpoint on the regional follow-up selection."""
 
+import hashlib
+import json
 import re
 from dataclasses import replace
 
@@ -12,10 +14,12 @@ from marin.execution.build_context import resolve_version
 from marin.execution.lazy import ArtifactStep
 from marin.rl.cli import rl_build_options
 from marin.rl.skyrl import ArtifactHfModel
-from skyrlrecipe import RecipePatch, sections
+from rigging.filesystem.storage_path import StoragePath
+from skyrlrecipe import ContextBudget, RecipePatch, sections
 from skyrlrecipe.locality import RoleTopologyMode
 
 from experiments.post_training import rl_compose
+from experiments.post_training.mismatch_probe.launch import ProbeSettings, probe_patch
 from experiments.post_training.rl_agentic_recipe import ROLLOUT_DEFAULT_LIMITS
 from experiments.post_training.rl_presets import BatchMix, Evaluation, Preset, Training
 from experiments.post_training.snowball_followup_data import (
@@ -29,6 +33,9 @@ from experiments.post_training.snowball_followup_data import (
     VALIDATION_QUOTAS,
 )
 from experiments.post_training.snowball_rl import _HELD_OUT_SAMPLING, _PACKED_TRAIN_LONG_RECIPE, _TRAIN_LONG
+from experiments.post_training.task_sets import task_set_ref
+from vendor.skyrl.marinskyrl.h3_orth_contract import H3_ORTH_EXPORT_MANIFEST, H3_ORTH_SIDECAR, H3_ORTH_VLLM_WORKER
+from vendor.skyrl.marinskyrl.model_files import MODEL_MANIFEST_FILENAME
 
 CLUSTER = "cw-us-east-08a"
 EVALUATE_EVERY = 5
@@ -87,10 +94,17 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                 rollout_spans=False,
                 policy_train_spans=False,
                 dump_grader_report=False,
+                policy=sections.Policy(
+                    megatron_config=sections.PolicyMegatronConfig(transformer_config_kwargs={"grug_h3_orth": True})
+                ),
+                ref=sections.Ref(
+                    megatron_config=sections.RefMegatronConfig(transformer_config_kwargs={"grug_h3_orth": True})
+                ),
                 rollout_buffer=sections.RolloutBuffer(max_in_flight=12 if smoke else PROMPT_GROUPS),
             ),
             generator=sections.Generator(
                 max_num_seqs=64,
+                engine_init_kwargs={"worker_cls": H3_ORTH_VLLM_WORKER},
                 chat_template_kwargs={"enable_thinking": True},
                 sampling_params=sections.SamplingParams(temperature=0.7),
             ),
@@ -144,6 +158,78 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
     )
 
 
+def parity_preset(preset: Preset, output_root: str) -> Preset:
+    """Apply the existing r14 frozen-token probe to the Snowball policy."""
+    layout = preset.recipe.layout
+    assert isinstance(layout.workload, Training)
+    plan = replace(
+        layout.workload.plan,
+        entrypoint="standard",
+        num_inference_engines=1,
+        train_batch_size=8,
+        policy_mini_batch_size=8,
+        n_samples_per_prompt=2,
+    )
+    probe = probe_patch(
+        ProbeSettings(
+            seed=17,
+            prompt_count=4,
+            samples_per_prompt=2,
+            updates=0,
+            keep_fraction=1.0,
+            cache_mode="off",
+            reuse_probe=None,
+            resume_path=None,
+            extra_trainer_modes=("router_replay",),
+        )
+    ).to_skyrl()
+    probe["trainer"]["mismatch_probe"]["archive_uri"] = f"{output_root}/parity-archive"
+    for key in ("ckpt_interval", "hf_save_interval"):
+        probe["trainer"].pop(key, None)
+    assert preset.recipe.config.context_budget is not None
+    config = preset.recipe.config.merge(
+        RecipePatch.from_document(probe),
+        RecipePatch(
+            context_budget=ContextBudget(
+                request_window_tokens=preset.recipe.config.context_budget.request_window_tokens,
+                max_new_tokens_per_turn=512,
+                max_turns=1,
+            ),
+            trainer=sections.Trainer(
+                eval_before_train=False,
+                rollout_buffer=sections.RolloutBuffer(
+                    max_staleness_steps=0, dispatch_batches=1, max_in_flight=64, batch_policy="full_batch"
+                ),
+            ),
+        ),
+    )
+    return replace(
+        preset,
+        name="snowball-v025-h3-parity",
+        seed=17,
+        recipe=replace(preset.recipe, layout=replace(layout, workload=Training(plan)), config=config),
+        held_out_tasks=task_set_ref("eval-lite", "eval_lite"),
+        evaluations=(Evaluation("eval_lite_100", "validation", _HELD_OUT_SAMPLING, source="held_out"),),
+        batch_mix=None,
+        checkpoints="none",
+        checkpoint_every=None,
+        keep_every=None,
+        export="none",
+    )
+
+
+def verify_hook(initializer: str, expected: str) -> str:
+    """Validate the exact exported companion before submitting accelerator work."""
+    export = StoragePath(initializer)
+    manifest = json.loads((export / H3_ORTH_EXPORT_MANIFEST).read_text())["companion_runtime_hook"]
+    filename = H3_ORTH_SIDECAR
+    if manifest != {"filename": filename, "sha256": expected}:
+        raise ValueError("Snowball initializer does not pin the requested H3-orth sidecar")
+    if hashlib.sha256((export / filename).read_bytes()).hexdigest() != expected:
+        raise ValueError("The Snowball H3-orth sidecar failed its pinned SHA-256")
+    return hashlib.sha256((export / MODEL_MANIFEST_FILENAME).read_bytes()).hexdigest()
+
+
 def regional_path(value: str, *, private: bool) -> str:
     if not value.startswith(REGION) or (private and "/private/" not in value):
         raise click.BadParameter("use an East 08A S3 artifact under its required access scope")
@@ -155,6 +241,9 @@ def regional_path(value: str, *, private: bool) -> str:
 @click.option("--selection-version", required=True)
 @click.option("--initializer", required=True)
 @click.option("--initializer-sha256", required=True)
+@click.option("--hook-sha256", required=True)
+@click.option("--parity", is_flag=True)
+@click.option("--parity-receipt")
 @click.option("--private-output-root", required=True)
 @click.option("--machine-slots", required=True, type=click.IntRange(min=1, max=500))
 @click.option("--smoke", is_flag=True)
@@ -164,18 +253,36 @@ def main(
     selection_version: str,
     initializer: str,
     initializer_sha256: str,
+    hook_sha256: str,
+    parity: bool,
+    parity_receipt: str | None,
     private_output_root: str,
     machine_slots: int,
     smoke: bool,
 ) -> ArtifactStep:
     if get_job_info() is None:
         raise click.UsageError("Run this launcher from the East 08A Iris coordinator")
-    if not re.fullmatch(r"[0-9a-f]{64}", initializer_sha256):
-        raise click.BadParameter("initializer SHA-256 must identify a verified HF export")
+    if not all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in (initializer_sha256, hook_sha256)):
+        raise click.BadParameter("The initializer and hook require verified SHA-256 digests")
+    if smoke and parity:
+        raise click.UsageError("Choose either parity or the production smoke")
+    initializer = regional_path(initializer, private=False)
+    if verify_hook(initializer, hook_sha256) != initializer_sha256:
+        raise click.BadParameter("The Snowball initializer manifest failed its SHA-256")
+    if not parity:
+        if parity_receipt is None:
+            raise click.UsageError("Supply a verified update-zero parity receipt before training")
+        receipt = json.loads(StoragePath(regional_path(parity_receipt, private=True)).read_text())
+        if (
+            receipt.get("passed") is not True
+            or receipt.get("hook_sha256") != hook_sha256
+            or receipt.get("model_sha256") != initializer_sha256
+        ):
+            raise click.BadParameter("Parity did not pass with this exact checkpoint and H3-orth sidecar")
     source = ArtifactStep.adopt(
         f"models/snowball-v025-delooped-{initializer_sha256}",
         "2027.01.01",
-        regional_path(initializer, private=False),
+        initializer,
         read_only=True,
     )
     model = ArtifactHfModel(source, relative_path="")
@@ -191,8 +298,13 @@ def main(
         machine_slots=machine_slots,
         output_root=regional_path(private_output_root, private=True),
     )
-    name = f"checkpoints/snowball-v025-followup/{'smoke' if smoke else 'train'}"
+    stage = "parity" if parity else "smoke" if smoke else "train"
+    name = f"checkpoints/snowball-v025-followup/{stage}"
+    if parity:
+        preset = parity_preset(preset, regional_path(private_output_root, private=True))
     spec = rl_compose.run_spec(preset, name=name, tasks=tasks, model_family="snowball")
+    if parity:
+        spec = replace(spec, train_data=spec.validation_data)
     return rl_compose.run_step(preset, replace(spec, version=resolve_version(name, None)))
 
 
