@@ -20,6 +20,7 @@ PILOT_ATTEMPT = "a487809b623a"
 BUDGET_SHA = "50d7dff85982ed75c21cbf5f5cfa346c82afc54343aaf973676a18b0599534a3"
 BUDGET_LABEL = "ih172_median_generated"
 SOLVED_LABEL = "ih172_shortest_clean"
+MEDIAN_LABEL = "ih172_group_median_clean"
 DRAWS = 4
 GROUPS_PER_STEP = 128
 
@@ -110,15 +111,17 @@ def stage(*, source: str, exports: str, output: str) -> None:
     materialize.write_panel(output, "validation.parquet", monitor)
 
 
-def label_solved(task: TaskSpec) -> TaskSpec:
+def label_solved(task: TaskSpec, reference: str) -> TaskSpec:
     """Enable within-group comparison without adding a target length to the prompt."""
-    if SOLVED_LABEL in task.labels or BUDGET_LABEL in task.labels:
+    if reference not in (SOLVED_LABEL, MEDIAN_LABEL):
+        raise ValueError("Unknown solved group reference")
+    if {SOLVED_LABEL, MEDIAN_LABEL, BUDGET_LABEL}.intersection(task.labels):
         raise ValueError("Training task already has a length rule")
-    return task.model_copy(update={"labels": {**task.labels, SOLVED_LABEL: "1"}})
+    return task.model_copy(update={"labels": {**task.labels, reference: "1"}})
 
 
-def stage_solved(*, source: str, output: str) -> None:
+def stage_solved(*, source: str, output: str, reference: str) -> None:
     """Label training questions only, leaving the greedy monitor unchanged."""
     train, monitor = release_rl.panels((StoragePath(source) / compact_sft.TRAIN_FILE).read_bytes())
-    materialize.write_panel(output, "train.parquet", [label_solved(task) for task in train])
+    materialize.write_panel(output, "train.parquet", [label_solved(task, reference) for task in train])
     materialize.write_panel(output, "validation.parquet", monitor)

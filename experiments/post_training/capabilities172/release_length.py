@@ -28,6 +28,7 @@ class Arm(StrEnum):
     SOLVED = "solved16"
     RETAIN = "retain16"
     EARLY = "retain13"
+    MEDIAN = "median13"
 
     @property
     def job_name(self) -> str:
@@ -36,7 +37,7 @@ class Arm(StrEnum):
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm in (Arm.RETAIN, Arm.EARLY):
+    if arm in (Arm.RETAIN, Arm.EARLY, Arm.MEDIAN):
         parent, revision, step = Arm.CONTROL.job_name, CONTROL_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-stop16-exports"
     else:
@@ -47,7 +48,7 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
         exports, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path=f"global_step_{step}/policy"
     )
     preset = replace(release_rl.stopping_preset(), model=model)
-    if arm == Arm.EARLY:
+    if arm in (Arm.EARLY, Arm.MEDIAN):
         preset = replace(preset.with_updates(EARLY_UPDATES), checkpoint_every=EARLY_UPDATES, seed=EARLY_SEED)
     elif arm != Arm.PILOT:
         preset = replace(preset.with_updates(MATCHED_UPDATES), checkpoint_every=MATCHED_UPDATES)
@@ -56,8 +57,11 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
     source = release_rl.worked_source()
     if arm == Arm.CONTROL:
         data = apply(dataset, release_rl.stage, version=version, source=source, output=OUT)
-    elif arm in (Arm.SOLVED, Arm.RETAIN, Arm.EARLY):
-        data = apply(dataset, release_budgets.stage_solved, version=version, source=source, output=OUT)
+    elif arm in (Arm.SOLVED, Arm.RETAIN, Arm.EARLY, Arm.MEDIAN):
+        reference = release_budgets.MEDIAN_LABEL if arm == Arm.MEDIAN else release_budgets.SOLVED_LABEL
+        data = apply(
+            dataset, release_budgets.stage_solved, version=version, source=source, output=OUT, reference=reference
+        )
     else:
         data = apply(dataset, release_budgets.stage, version=version, source=source, exports=exports, output=OUT)
     return release_rl.training_step(arm.job_name, version, preset, data)

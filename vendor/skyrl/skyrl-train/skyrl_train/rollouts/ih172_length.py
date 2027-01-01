@@ -1,6 +1,7 @@
 """The Snowball stopping study's constrained updates on labelled algebra training groups."""
 
 import math
+from statistics import median
 
 from skyrl_train.trajectory_runners.trajectory_reward_shaping import (
     NormalizedReward,
@@ -10,6 +11,7 @@ from skyrl_train.trajectory_runners.types import TaskRequestBatch, TrajectoryBat
 
 BUDGET_LABEL = "ih172_median_generated"
 SOLVED_LABEL = "ih172_shortest_clean"
+MEDIAN_LABEL = "ih172_group_median_clean"
 DRAWS = 4
 START_THINK = 128002
 END_THINK = 128003
@@ -21,15 +23,16 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
     metadata = request.batch_metadata
     if metadata is None or metadata.training_phase != "train":
         return
-    labels = [(row.spec.task.labels.get(BUDGET_LABEL), row.spec.task.labels.get(SOLVED_LABEL)) for row in request.rows]
-    if all(pair == (None, None) for pair in labels):
+    keys = (BUDGET_LABEL, SOLVED_LABEL, MEDIAN_LABEL)
+    labels = [tuple(row.spec.task.labels.get(key) for key in keys) for row in request.rows]
+    if all(values == (None, None, None) for values in labels):
         return
     if metadata.global_step is None or metadata.global_step < 1:
         raise ValueError("Expected a one-based training step")
     if len({row.spec.task.id for row in request.rows}) != 1 or len(set(labels)) != 1:
         raise ValueError("Length shaping requires a single prompt group with a shared rule")
-    frozen, solved = labels[0]
-    if solved is not None and (solved != "1" or frozen is not None):
+    frozen, shortest, middle = labels[0]
+    if sum(value is not None for value in labels[0]) != 1 or (frozen is None and "1" not in (shortest, middle)):
         raise ValueError("Expected exactly one recognized length rule")
     if frozen is not None and metadata.global_step % 2 == 0:
         return
@@ -48,7 +51,7 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
             raise ValueError("Cannot combine length costs")
         tokens = list(ids)
         eligible = (
-            (outcomes[i] == 1 if solved else outcomes[i] > 0)
+            (outcomes[i] == 1 if frozen is None else outcomes[i] > 0)
             and stops[i] == "stop"
             and parts[i]["reasoning_span"] == 0
             and tokens[:1] == [START_THINK]
@@ -61,8 +64,8 @@ def apply_length_budget(request: TaskRequestBatch, batch: TrajectoryBatch) -> No
     if frozen is None:
         if not all(lengths):
             return
-        shortest = min(lengths)
-        costs = [MAX_COST * (1.0 - shortest / n) for n in lengths]
+        reference = median(lengths) if middle is not None else min(lengths)
+        costs = [MAX_COST * max(0.0, 1.0 - reference / n) for n in lengths]
     else:
         budget = float(frozen)
         if not math.isfinite(budget) or budget <= 0:

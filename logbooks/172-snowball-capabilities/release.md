@@ -2249,3 +2249,15 @@ The seed change preserved all 368 training and 144 monitor questions. None of th
 The shortest correct draw may be unusually brief. Next, leave both shorter draws unpenalized. For a group of four clean successes use their current median generated length m and subtract `0.25 × max(0, 1 − m/n)` for a reply of length n. Replaying this rule on the same training draws would charge 2,986 responses and lower the mean cost across all draws from 0.04388 to 0.01600. This estimates exposure only. The rule changes both the reference length and effective strength.
 
 Use the same Stop16 initialization, seed 1721232, 13 updates and split as Retain13. Check the training panels against Retain13 and compare the terminal policy to its own start, Retain13 and Stop16 on all 144 monitor questions. Require at least 141 correct, fewer tokens on both measures than Stop16 and its own start, and no increase in cutoffs or marker errors against either. Keep the [mixed practice gates](#2026-12-29-practice-protocol-before-seeing-candidate-grades) unchanged.
+
+### 2027-01-01 Median13 training comparison
+
+[Median13](../../experiments/post_training/capabilities172/release_length.py) uses the same Stop16 policy, seed 1721232, fresh optimizer, 13 updates and greedy monitor as Retain13. The only training change is the [within-group length rule](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) specified in the [Retain13 results](#2027-01-01-retain13-loses-two-completed-answers). The median is the average of the middle two generated lengths. A reply at or below the median carries no length cost. Compare the two endpoints only after replaying the costs and checking which training panels match.
+
+The materialized training settings, starting weights and tokenizer match Retain13. The data round trip verified the training label on all 368 questions and the unchanged 144-question monitor. All 34 targeted tests passed, including native checks for fractional and tied medians, failures, cutoffs, nested spans and evaluation. The runtime bundle contains the launcher, dataset builder, reward hook and caller. The coordinator, five training nodes and four separate export nodes request interactive priority. Each GPU node uses eight H100s. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm median13 --version 2027.01.01.6
+uv run --no-sync python -m "$module" --arm median13 --version 2027.01.01.6 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```
