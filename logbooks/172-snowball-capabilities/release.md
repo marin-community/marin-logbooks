@@ -2561,3 +2561,28 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm dualboth --version 2027.01.01.13
 uv run --no-sync python -m "$module" --arm dualboth --version 2027.01.01.13 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Dualboth saves tokens but misses both accuracy thresholds
+
+[Dualboth](https://github.com/marin-community/marin-logbooks/blob/8c4cd6a04067c5bb5557e7e3ad8e5ad3a13068bf/experiments/post_training/capabilities172/release_length.py) finished one correct answer short in each mode. Skip mixed practice and the release suite. The export check verified 502 tensors across 39 shards and matching tokenizer bytes. Replay verified all 11,728 records, including the same 16 training panels as Dualmore.
+
+| Greedy monitor | Algebra correct /144 | Direct correct /64 | Generated | Reasoning | Cutoffs | Direct marker faults |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dualshort step 16 | 141 | 63 | 31,336 | 24,608 | 2 | 0 |
+| Dualmore step 16 | 138 | 63 | 31,169 | 24,509 | 3 | 0 |
+| Dualboth step 0 | 139 | 63 | 31,413 | 24,772 | 2 | 0 |
+| Dualboth step 16 | 140 | 62 | 29,055 | 22,994 | 2 | 0 |
+
+Remeasuring Dualshort at step zero changed four algebra grades. From step zero to step 16, Dualboth gained four algebra answers and lost three. One cutoff recovered, one correct answer became a cutoff and one cutoff persisted. The 136 jointly correct algebra answers used 21,156 then 20,366 tokens. Direct answers lost one grade without any gains. The 62 jointly correct direct answers used 5,128 then 4,540 tokens. Together these overlapping successes accounted for 1,378 of the 2,358 tokens saved.
+
+Compared with Dualmore step 16, Dualboth gained three algebra answers and lost one, with 91 more tokens on 137 shared successes. It lost one direct answer and used 596 fewer tokens on 62 shared direct successes. This comparison supports shorter correct direct answers. The small grade differences remain difficult to distinguish from variation when remeasuring the same parent.
+
+The training verifier accepted 5,136/5,376 algebra and 2,685/2,816 direct replies. Replay confirmed 3,546 algebra and 1,722 direct length charges, 102 boundary charges, 51 termination charges and seven loop charges. Direct marker faults by four-update block were 12/684, 15/704, 13/732 and 6/696 versus 10, 13, 10 and 10 on Dualmore. The verifier accepted 39/46 faulty direct replies. Direct replies above 512 tokens used 7,291/261,245 tokens (2.79%, ten replies) versus 6,221/271,841 (2.29%, seven replies) on Dualmore. Only two of those ten Dualboth replies incurred a length charge.
+
+### 2027-01-01 Test a fixed 13-update endpoint with another seed
+
+Dualboth step 13 scored 142/144 algebra and 63/64 direct with 28,547 generated tokens, 22,130 reasoning tokens, one cutoff and no direct marker faults. This was an exploratory observation on a repeatedly inspected monitor. The run committed to step 16 and cannot advance on step 13.
+
+Run Both13 from the same Dualshort step-16 export with the Dualboth objective, training pool, monitor and optimizer. Use the existing 13-update schedule and seed 1721232 in place of 1721231. This tests whether a prospective shorter run retains the savings while meeting the accuracy thresholds. Changing the seed and duration together prevents attributing differences to duration alone.
+
+Only the final step 13 qualifies for consideration. Apply the [same promotion criteria](#2027-01-01-continue-the-mixed-stopping-trial) against its own step zero and Dualshort. Verify training pool membership, group sizes, charges and paired results. Compare sampled direct marker and long-reply rates over the first 13 updates of both runs, accounting for different training panels. Keep practice and release requirements unchanged.
