@@ -46,12 +46,35 @@ credential reference. The adapter verifies the upstream source checksums before
 executing the archived code. The exact-repeat and judge-defined strict-loop
 rates answer different questions and are reported separately.
 
-The first census processed 17,698 scored trials across all 23 benchmarks
-with no archive or processing errors. Length stops were 9.216% macro and
-15.386% micro. The deterministic #115 lexical screen flagged 5.828% macro.
-The 690-trial judge panel completed sampling. The standard evaluation
-credential bundle started the frozen two-pass judge after the dedicated
-credential reference failed during worker initialization.
+## January 1, 2027 — Snowball v0.25 loop results
+
+Both deterministic passes scored the same 17,698 trials in all 23 benchmarks.
+The authorized frozen two-pass judge returned 671 valid judgments from 690
+sampled trials. First-pass parsing failed on 19 trials and second-pass
+parsing failed on zero. The earlier attempt failed to connect to the judge.
+The measured attempt used the same panel and a separate output version with
+job-scoped HTTPS access to the judge endpoint.
+
+| December audit metric | v0.2 | v0.25 |
+| --- | ---: | ---: |
+| Any loop, macro | 35.2% | 28.22% [24.90, 31.54] |
+| Judge-classified strict loop, macro | 11.7% | 7.70% [6.17, 9.23] |
+| Paraphrased rambling, macro | 23.5% | 20.52% [17.32, 23.72] |
+| Length stops, macro | 9.3% | 9.22% |
+| Length stops, micro | 16.6% | 15.39% |
+
+Intervals are 95% intervals from the frozen stratified reducer. Any-loop
+macro fell by 7.0 percentage points and paraphrased rambling fell by
+3.0 points. The comparisons use the published [v0.2 #115 audit](https://github.com/marin-community/marin-logbooks/issues/115#issuecomment-8164456973).
+
+The separate Snappy scorer flagged 1,788 exact periodic repeats, or 4.86%
+macro and 10.10% micro. Its runaway filter retained 1,621 trials, or 3.65%
+macro and 9.16% micro.
+
+The prior-work search found no comparable suite-wide v0.1 loop or rambling
+rate. It found the [MRCR-only census](https://github.com/marin-community/marin-logbooks/blob/48fc7ad13f83709519036ae43b6e787713f9e217/logbooks/195-lc-ordinality/notebook.md).
+MRCR length stops were 4/1,196 for v0.1, 38/1,196 for v0.2, and 29/1,196 for
+v0.25.
 
 ## January 1, 2027 — Adapt the mechanism replay to Snowball
 
@@ -75,9 +98,11 @@ SWE-rebench. Use equal RealIF and Cascade IF shares within the instruction-
 following third. Pin the qualified RealIF release, the admitted Cascade IF
 materialization, the training split of the 8,000-row ordinal-binding release,
 the acceptance snapshot from #188, and the latest qualified SWE-rebench
-source. The digest-pinned #188 snapshot has 635 unique accepted versions:
-100 agentic and 535 chat. Keep its 50 MRCR and 12 IFBench rows in the
-Taskforge third and remove cross-third duplicates from the other sources.
+source. The initial #188 snapshot had 635 unique accepted versions. The
+executable handoff superseded it with 650 versions, comprising 100 agentic
+and 550 chat tasks. Keep its MRCR and IFBench rows in the Taskforge third
+and remove cross-third duplicates from the other sources. The executable
+export carries both task and accepted-submission digests.
 
 Atlas load `0a334de16e2320706bf0744166edfb79d7b868fb3c6831556bd3da319cbcb9c0`
 and East 02A parquet footers agree on 5,585 admitted ordinal-binding training
