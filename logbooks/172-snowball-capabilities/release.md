@@ -2393,3 +2393,13 @@ Iris preempted the coordinator during startup. Its first training group stopped 
 Start from Dual16. Keep both modes in training, including the direct marker penalty. Use the [shortest clean rule](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) only on algebra groups with four correct, completed responses and valid boundaries. The penalty for each such response of length n is 0.25 times one minus the shortest length divided by n. All other groups have zero length charge. This targets the extra tokens on successful algebra questions. The earlier algebra-only trial lost correct answers with this rule, so check paired regressions explicitly.
 
 Use step 16 as the endpoint. For mixed practice require at least 139/144 algebra and 63/64 direct correct, no accuracy loss in either mode against the new step zero, zero direct markers, at most three algebra boundary faults and three cutoffs, and fewer generated and reasoning tokens than both step zero and Dual16. Report each gain and loss as aggregate counts. The frozen practice and release gates still apply.
+
+[Dualshort](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer from Dual16 step 16. It uses the same 16-update SkyRL configuration, seed 1721231 and mixed split. Verify actual training groups and charges against the archived draws. Reuse the monitor unchanged. The training comparison is within this run, since the starting policy differs from the previous continuation.
+
+The data round trip verified all 560 training and 208 monitor rows. Only the 368 algebra training rows gained a length rule. The direct rows retain their mode label and have no length charge. All 36 targeted tests passed, including a native check of boundary penalties together with the length rule. Preflight verified the parent inventory, launcher bundle and interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm dualshort --version 2027.01.01.9
+uv run --no-sync python -m "$module" --arm dualshort --version 2027.01.01.9 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

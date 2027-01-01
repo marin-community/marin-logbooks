@@ -11,8 +11,16 @@ from marin.execution.build_context import resolve_version
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from marin.rl.cli import rl_build_options
 from marin.rl.skyrl import ArtifactHfModel
+from rigging.filesystem.storage_path import StoragePath
+from taskcompendium.models import TaskSpec
 
-from experiments.post_training.capabilities172 import release_budgets, release_dual, release_rl
+from experiments.post_training.capabilities172 import (
+    compact_sft,
+    materialize,
+    release_budgets,
+    release_dual,
+    release_rl,
+)
 
 MATCHED_UPDATES = 16
 EARLY_UPDATES = 13
@@ -20,12 +28,14 @@ EARLY_SEED = 1721232
 PILOT_VERSION = "2026.12.31.2"
 CONTROL_VERSION = "2027.01.01.2"
 DUAL_VERSION = "2027.01.01.7"
+DUAL16_VERSION = "2027.01.01.8"
 
 
 class Arm(StrEnum):
     PILOT = "lengthrl"
     CONTROL = "stop16"
     DUAL = "dual16"
+    DUAL_SHORT = "dualshort"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -37,9 +47,28 @@ class Arm(StrEnum):
         return f"ih172-release28-{self.value}"
 
 
+def label_dual_training(task: TaskSpec) -> TaskSpec:
+    """Apply the shortest clean rule only to thinking-mode training groups."""
+    mode = task.labels[release_dual.MODE]
+    if mode == "gsm":
+        return task
+    if mode != "algebra":
+        raise ValueError("Unknown stopping mode")
+    return release_budgets.label_solved(task, release_budgets.SOLVED_LABEL)
+
+
+def stage_dual_short(*, source: str, output: str) -> None:
+    train, monitor = release_dual.panels((StoragePath(source) / compact_sft.TRAIN_FILE).read_bytes())
+    materialize.write_panel(output, "train.parquet", [label_dual_training(task) for task in train])
+    materialize.write_panel(output, "validation.parquet", monitor)
+
+
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm == Arm.DUAL:
+    if arm == Arm.DUAL_SHORT:
+        parent, revision, step = Arm.DUAL.job_name, DUAL16_VERSION, MATCHED_UPDATES
+        source_name = "inputs/ih172-dual16-exports"
+    elif arm == Arm.DUAL:
         parent, revision, step = release_dual.ARM, DUAL_VERSION, release_rl.UPDATES
         source_name = "inputs/ih172-dualstop-exports"
     elif arm in (Arm.RETAIN, Arm.EARLY, Arm.MEDIAN):
@@ -60,7 +89,9 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
-    if arm == Arm.DUAL:
+    if arm == Arm.DUAL_SHORT:
+        data = apply(dataset, stage_dual_short, version=version, source=source, output=OUT)
+    elif arm == Arm.DUAL:
         data = apply(dataset, release_dual.stage, version=version, source=source, output=OUT)
     elif arm == Arm.CONTROL:
         data = apply(dataset, release_rl.stage, version=version, source=source, output=OUT)
