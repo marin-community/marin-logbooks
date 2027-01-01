@@ -66,7 +66,9 @@ def components(table, old, endpoint, arm):
             row = dict(model=name, hint=j / 10, archive=old[i, j], accuracy=a[i, j])
             if 0 < j < 10:
                 v, b = pair_noise[i, j - 1], between[i, j - 1]
-                row.update(mask_var=b, pair_noise=v, se_1x16=np.sqrt((b + v / 8) / 655), se_8x2=np.sqrt((b + v) / 5240))
+                # A noisy moment estimate can be negative. Leave undefined standard errors blank.
+                se = np.sqrt((b + v / 8) / 655) if b + v / 8 >= 0 else np.nan
+                row.update(mask_var=b, pair_noise=v, se_1x16=se, se_8x2=np.sqrt((b + v) / 5240))
             rows.append(row)
     pd.DataFrame(rows).to_csv(HERE / f"{arm}-cells.csv", index=False)
     return a

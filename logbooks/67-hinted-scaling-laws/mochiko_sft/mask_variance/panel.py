@@ -58,15 +58,15 @@ def original(root, log):
     return source, ids, index, old
 
 
-def build(root, arm):
+def build(root, arm, count=8):
     log = []
     source, ids, index, old = original(root, log)
     k = len(ids)
-    table = np.empty((5, 9, k, 8, 2), dtype=np.uint8)
+    table = np.empty((5, 9, k, count, 2), dtype=np.uint8)
     endpoint = old[:-1, -1].copy()
     changes = np.zeros((9, 10, k), dtype=bool)
     for name in ["main", "redact"] if arm == "redact" else ["main"]:
-        for rep in range(8 + (name == "redact")):
+        for rep in ([*range(count), 8] if name == "redact" else range(count)):
             batch = requests(source, rep, name)
             keys = {(int(r["problem_id"]), round(r["hint"] * 10)): r["n"] for r in batch}
             assert len(keys) == len(batch)
@@ -84,6 +84,8 @@ def build(root, arm):
                         endpoint[m, index[pid]] = np.mean(v)
                     else:
                         table[m, h - 1, index[pid], rep] = v
+    if count < 8:
+        arm = f"first{count}-{arm}"
     data = root / "masks" / f"{arm}.npz"
     np.savez_compressed(data, ids=ids, old=old, table=table, endpoint=endpoint, changes=changes)
     frame = pd.DataFrame(log)
@@ -92,4 +94,4 @@ def build(root, arm):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]), sys.argv[2])
+    build(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 8)
