@@ -6583,3 +6583,37 @@ requests share the serving endpoints and may change batching.
 uv run --no-sync python -m experiments.post_training.instructions233.followups \
     "$model" "$endpoint" "$prefix" --study mixed --run
 ```
+
+### 2027-01-01 15:42 UTC — Compare two type changes together and across turns
+
+The reviewer often makes the right local decision yet discards
+a different edit. Test end-to-end reinforcement learning with
+two representation changes, independently of the change to the
+count. Vary when the model sees the first representation change.
+Use the same 4,096 tasks, system rules, target answers, sampling
+seed and ordering. Only 512 workshop histories differ.
+
+- Together places both type requests in the final turn.
+- Spaced presents the first with an earlier update and leaves the
+  second in the final turn. The requests can be separated by
+  calculation changes, a reassignment or unrelated history.
+
+In both arms, 120 cases allow both type edits, 278 allow one
+and 114 allow neither. A withdrawal explicitly names the count.
+For every modified case the same sentence moved between two user
+messages. Every target equals its Static counterpart. Verified
+4,096 distinct task IDs per arm and identical sets of 448 probes.
+Starting from v0.25, run 75 steps at seed 20261020. Save the
+last policy in each case. Record verification and loss coverage,
+then check Binding on the open orders and files. Compare the same
+96 orders requiring all four quantity and type decisions, before
+any review training or inference. Keep the held-out tests closed.
+
+```bash
+for spec in together:64 spaced:65; do
+    uv run --no-sync python -m experiments.post_training.instructions233.reinforce \
+        --mix "${spec%:*}" --seed 20261020 --export-curve --version "2027.01.01.${spec#*:}" \
+        --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+        --description "Compare simultaneous and separated field edits with matched targets" --run
+done
+```

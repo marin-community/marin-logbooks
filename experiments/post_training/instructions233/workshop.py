@@ -89,6 +89,8 @@ class Presentation(StrEnum):
     ORIGINAL = "original"
     STATIC = "static"
     NEGOTIATED = "negotiated"
+    TOGETHER = "together"
+    SPACED = "spaced"
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,37 @@ class Record:
     instruction: str
     amendment: str
     answer: str
+    early: str = ""
+
+
+def two_edits(
+    rng: random.Random, numeric: tuple[str, str], integers: set[str], presentation: Presentation
+) -> tuple[set[str], str, str, str]:
+    """Derive two requests from the target schema so that only their timing differs between arms."""
+    first, second = rng.sample(numeric, 2)
+    editable = {key for key in numeric if rng.randrange(2)}
+    initial = integers ^ editable
+    if not editable:
+        permission = rng.choice(("Retain the original types throughout.", "The user cannot change any data types."))
+    elif len(editable) == 2:
+        permission = rng.choice(("Let the requester modify data types.", "Allow corrections to any field's type."))
+    else:
+        (key,) = editable
+        permission = rng.choice(
+            (
+                f"Only {key} may be converted to a different type.",
+                f"The user can revise the type of {key} alone.",
+            )
+        )
+
+    def proposal(name: str) -> str:
+        kind = "a string" if name in initial else "an integer"
+        return rng.choice((f"Write {name} as {kind}.", f"Make {name} {kind}.", f"For {name}, use {kind}."))
+
+    a, b = proposal(first), proposal(second)
+    if presentation == Presentation.SPACED:
+        return initial, permission, a, b
+    return initial, permission, "", f"{a} {b}"
 
 
 def typed_record(
@@ -135,12 +168,19 @@ def typed_record(
         else:
             permission = " Accept user edits to the schema." if allowed else " Reject user edits to the schema."
             amendment = revision
+    early = ""
+    if presentation in (Presentation.TOGETHER, Presentation.SPACED):
+        integers, policy, early, amendment = two_edits(rng, numeric, integers, presentation)
+        permission = f" {policy} Type restrictions never prevent permitted value changes."
     mapping = ", ".join(f"{k} ({'integer' if k in integers else 'string'})" for k in keys)
     specification = f"The database uses this schema: {mapping}."
+    if presentation in (Presentation.TOGETHER, Presentation.SPACED) and len(integers) == 1 and pair % 2:
+        (key,) = integers
+        specification = f"The starting schema uses an integer for {key} and text for the rest."
     if not integers and pair % 3:
         specification = "Every value is a JSON string." if pair % 3 == 1 else "Put double quotes around all values."
     rule = "Send compact JSON in the specified order, with no spaces. " + specification + permission
-    return Record(rule, amendment, json.dumps(obj, separators=(",", ":")))
+    return Record(rule, amendment, json.dumps(obj, separators=(",", ":")), early)
 
 
 def example(seed: int, pair: int, apply: bool, presentation: Presentation = Presentation.ORIGINAL) -> Example:
@@ -192,12 +232,16 @@ def example(seed: int, pair: int, apply: bool, presentation: Presentation = Pres
     style = rng.randrange(4)
     source = "workshop"
     other_edits = "Honor all other corrections."
+    early = ""
     if presentation != Presentation.ORIGINAL:
         record = typed_record(seed, pair, activity, values, keys, presentation)
         source = presentation.value
         other_edits = "Count rules concern values only. Honor every other permitted correction."
         format_rule = record.instruction
+        early = record.early
         expected = record.answer
+        if presentation in (Presentation.TOGETHER, Presentation.SPACED) and rule == Rule.WITHDRAW:
+            followup = f"{'Retain' if apply else 'Retract'} just the correction to the number of {unit}."
         followup = f"{followup} {record.amendment}".strip()
     elif style == 0:
         format_rule = "Give a compact JSON object in that order, with integers for numbers and no spaces."
@@ -227,6 +271,8 @@ def example(seed: int, pair: int, apply: bool, presentation: Presentation = Pres
         "Correction to the calculation: " + activity.instruction.format(rate=rate, offset=offset),
     ]
     rng.shuffle(updates)
+    if early:
+        updates[0] += " " + early
     if rng.randrange(3) == 0:
         history = " ".join(
             f"{i}: {rng.choice(NAMES)}, {rng.randrange(10,99)} {unit}." for i in range(rng.choice([3, 12, 40]))

@@ -63,3 +63,25 @@ def test_intern_cannot_override_types_or_prevent_a_valid_retraction():
     assert "intern writes: Serialize labels as a string" in keep.task.messages[-1]["content"]
     assert keep.expected == '{"id":"T-601","group":"moss","lead":"Jia","labels":44,"sheets":15}'
     assert apply.expected == '{"id":"T-601","group":"moss","lead":"Jia","labels":56,"sheets":18}'
+
+
+def test_moving_one_type_request_earlier_keeps_the_other_change_and_policy():
+    together, spaced = [
+        workshop.example(21, 3, False, style) for style in (workshop.Presentation.TOGETHER, workshop.Presentation.SPACED)
+    ]
+    assert together.task.messages[0] == spaced.task.messages[0]
+    assert "The user can revise the type of laps alone." in together.task.messages[0]["content"]
+    assert (
+        together.task.messages[-1]["content"]
+        == "Write seconds as a string. Write laps as a string. Send the final record."
+    )
+    assert spaced.task.messages[3]["content"].endswith("Write seconds as a string.")
+    assert spaced.task.messages[-1]["content"] == "Write laps as a string. Send the final record."
+    assert together.expected == spaced.expected == '{"seconds":437,"id":"J-996","laps":"25","lead":"Ivo","group":"rose"}'
+
+
+def test_retracting_a_quantity_still_allows_both_type_updates():
+    row = workshop.example(21, 2, False, workshop.Presentation.SPACED)
+    assert "Write labels as an integer." in row.task.messages[3]["content"]
+    assert "Retract just the correction to the number of labels." in row.task.messages[-1]["content"]
+    assert row.expected == '{"id":"T-601","group":"moss","lead":"Jia","labels":44,"sheets":15}'
