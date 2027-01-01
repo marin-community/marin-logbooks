@@ -36,6 +36,8 @@ GUIDED_VERSIONS = {
     "dropless": "2027.01.01.49",
     "repeat": "2027.01.01.50",
     "variety": "2027.01.01.51",
+    "variety2": "2027.01.01.54",
+    "variety3": "2027.01.01.55",
 }
 
 
@@ -49,6 +51,7 @@ class Treatment:
     length: int = verify_training.CONTEXT
 
 
+VARIETY_PARENTS = {"variety": "2026.12.31.30", "variety2": "2027.01.01.52", "variety3": "2027.01.01.53"}
 TREATMENTS = {
     "gentle": Treatment(3e-7, DIGEST, 16, verify_training.TEMPLATE),
     "standard": Treatment(1e-6, DIGEST, 16, verify_training.TEMPLATE),
@@ -62,7 +65,7 @@ TREATMENTS = {
     "index": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
     "dropless": Treatment(3e-7, INDEX_DIGEST, 32, interleave.LAST_ONLY, steps=32, length=512),
     "repeat": Treatment(3e-7, REPEAT_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512),
-    "variety": Treatment(3e-7, VARIETY_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512),
+    **dict.fromkeys(VARIETY_PARENTS, Treatment(3e-7, VARIETY_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512)),
 }
 
 
@@ -107,9 +110,10 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
     if label in GUIDED_VERSIONS:
         if not isinstance(recipe.model, HFModel):
             raise TypeError("Expected a Hugging Face initializer")
-        guided = f"{prefix}/checkpoints/ih233/guided/2026.12.31.30/exports/global_step_75/policy"
+        parent = VARIETY_PARENTS.get(label, "2026.12.31.30")
+        guided = f"{prefix}/checkpoints/ih233/guided/{parent}/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=guided, tokenizer_path=None)
-        if label in ("dropless", "repeat", "variety"):
+        if label in ("dropless", "repeat") or label in VARIETY_PARENTS:
             if not isinstance(model.model, SnowballConfig) or model.model.moe_capacity_factor != 1.0:
                 raise ValueError("Expected the capacity-limited Snowball control")
             model = replace(model, model=replace(model.model, moe_capacity_factor=None))

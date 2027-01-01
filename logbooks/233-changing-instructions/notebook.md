@@ -5024,3 +5024,19 @@ tokens. Generation fell 24.84% and total tokens fell 23.45%.
 The point estimates clear all three general limits. The fresh
 plain controls and independent agent and text comparisons remain
 open. Both new Guided training coordinators started.
+
+### 2027-01-01 07:41 UTC — Check the supervised initializers
+
+The two follow-up presets use the same immutable Variety input,
+256 steps and full expert capacity. Checked the resolved source
+and destination versions separately. Each starts from step 75
+of its corresponding Guided seed. Only launch a supervised run
+after verifying its parent export.
+
+```bash
+d=experiments/post_training/instructions233
+for label in variety2 variety3; do
+    bash "$d/train.sh" "$label" "$CLUSTER" preview
+    bash "$d/train.sh" "$label" "$CLUSTER" submit
+done
+```
