@@ -6869,3 +6869,30 @@ done
 uv run --no-sync python -m experiments.post_training.instructions233.representation \
     "$model" "$endpoint" "$endpoint" "$binding_rows" "$reviews" --run
 ```
+
+### 2027-01-01 16:48 UTC — Workspace rewards matched saved files across both timing runs
+
+Both trainers completed 75 updates. All recorded training steps
+had full verifier coverage and finite policy losses and gradient
+norms. Each checkpoint had 448 practice cases at each of steps
+0, 25, 50 and 75. The final results below are practice measures.
+The exported policies still need separate development evaluation.
+
+| Training | Orders /48 | TOML /32 | Direct file /48 | Shell file /48 | Shell file and stop /48 | Matching path file and stop /48 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Together | 46 | 23 | 6 | 4 | 3 | 2 |
+| Spaced | 40 | 24 | 6 | 2 | 1 | 4 |
+
+The [saved file audit](https://github.com/marin-community/marin-logbooks/blob/f8784956f419321a73288ac9bc53ec9a9551516d/experiments/post_training/instructions233/saved.py)
+found all 1,536 shell artifacts across both runs, both filename
+conditions and all four steps. File equality agreed with reward
+in every case. Requiring normal completion removed one otherwise
+successful pair for each final model in the conflicting filename
+condition. On the 24 examples without adoption of a quoted change,
+Together wrote the opposite target 23 times and Spaced did so 18
+times. With matching paths those counts were 22 and 18.
+
+Retired 468 unusable checkpoint fragments from the interrupted
+first Contrast run after checking its terminal jobs and failed
+status. They occupied 676,914,856,639 bytes. Verified that the
+failed run's metadata and archived logs remained unchanged.
