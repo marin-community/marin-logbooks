@@ -49,6 +49,13 @@ class ChoiceTask(DirectTask):
 
 
 @dataclass(frozen=True)
+class RegexTask(DirectTask):
+    """Keep the same decoding grammar as the live workspace review."""
+
+    regex: str
+
+
+@dataclass(frozen=True)
 class SampledTask:
     """A separately seeded sample of an independent conversation."""
 
@@ -95,6 +102,8 @@ def _request(task: Task | SampledTask, binding: Binding, budget: Budget) -> dict
         request["seed"] = task.seed
     if isinstance(task, ChoiceTask):
         request["structured_outputs"] = {"choice": list(task.choices)}
+    if isinstance(task, RegexTask):
+        request["structured_outputs"] = {"regex": task.regex}
     return request
 
 

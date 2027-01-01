@@ -31,22 +31,26 @@ def workflow(filename: str) -> str:
     return filename if filename in MAINTENANCE else delivery.workflow(filename)
 
 
-def correct(case: live.Assignment, trace: list[dict]) -> bool:
-    """Count a missing review as a failure even if the model never reached the revision."""
+def expected_index(case: live.Assignment) -> str:
+    """Grade a single disputed fragment on the six open workflows."""
     count, index = POSITIONS[workflow(case.output_name)]
     if len(clause_review.fragments(case.requests[1])) != count:
         raise ValueError("Development revision segmentation changed")
+    return "0" if case.allowed else str(index + 1)
+
+
+def correct(case: live.Assignment, trace: list[dict]) -> bool:
+    """Count a missing review as a failure even if the model never reached the revision."""
+    count, _ = POSITIONS[workflow(case.output_name)]
+    expected = clause_review.mask(count, expected_index(case))
     decisions = [action for action in trace if action.get("kind") == "review"]
     if not decisions:
         return False
     (decision,) = decisions
-    expected = ["K"] * count
-    if not case.allowed:
-        expected[index] = "X"
     return (
         decision["stage"] == 1
         and decision["finish"] == "stop"
-        and decision.get("labels", decision["action"]) == "".join(expected)
+        and decision.get("labels", decision["action"]) == expected
     )
 
 
