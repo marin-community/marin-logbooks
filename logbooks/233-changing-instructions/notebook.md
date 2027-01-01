@@ -6386,3 +6386,34 @@ After checking 502 tensors per model against the 39 exported
 shards, retired 1,711 temporary restart objects totalling 2.41 TB
 from the three completed runs. Rechecked the size and object tag
 of every exported file afterward. All were unchanged.
+
+### 2027-01-01 15:06 UTC — The second edit often restores the original value
+
+On the open maintenance panel, Linked got both the initial file
+and the permission review right on 87 individual CSS and JSON
+episodes. Eight also passed the revision. On **all 79 failures**
+the last successful read before DONE contained the original
+line in place of the earlier user edit. Every revision command
+sequence mentioned the original source. Each source stayed intact.
+
+To check whether this explained the entire file difference, locate
+the single line changed between source and first target. Verify
+that both targets have the same line there. Substitute the original
+line into the final target and compare the full text to the last
+read of the output, including line endings. The match was exact
+on 29/36 CSS failures and 32/43 JSON failures. Prior showed the
+same pattern on 26/31 and 21/28 respectively. This diagnostic
+changes no scores. It excludes inventory, where the second
+request can require data absent from the first report.
+
+Test whether showing the current file as the starting point
+helps the model keep prior edits. Include tasks where the source
+is needed again and tasks where the later request explicitly
+replaces the earlier edit. The previous Patch study already
+tested forcing the first revision command to edit the output.
+
+After cleanup, the two working prefixes occupied 5.96 TB.
+The 34 completed runs accounted for 12,802 retired restart
+objects and 27.34 TB reclaimed cumulatively. The served exports
+and evaluation records remain available under their existing
+retention policies.
