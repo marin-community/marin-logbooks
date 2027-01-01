@@ -25,6 +25,7 @@ GRADES_DIGEST = "3c348fc276e8746872eb561c6d8371d74ed128361c067d9348b6c6ac24f8363
 INDEX_DIGEST = "993df055a40f4fa9de23b6f25706be2dbf393b461462fb86ec17b4723dbf5fbe"
 REPEAT_DIGEST = "43922bb48d2b519b85b5a3c219ab8db57f89428908aeec83be736e907547adb6"
 VARIETY_DIGEST = "e19a4b0c7ebd3d46a5d33f9ae0e9d8dca73902b8124350287803b5d53a2339af"
+RECORDS_DIGEST = "1e306c85dbcda17ddd09ac7f78031b47525f1ef3442b660a54c86960c732cdbf"
 FIELDS_DIGEST = "2e8f756e9801877f5d7deea8ad772dce6fac40440d7dc213b2906fcbfeb4112c"
 CROSSED_DIGEST = "85bdffa5ea132b1fadfafcfc4175efcd941d653bf960913bac68f92da962a506"
 WRITE_DIGESTS = {
@@ -52,6 +53,9 @@ CONTINUATION_VERSIONS = {
     "fields": "2027.01.01.66",
     "fields2": "2027.01.01.67",
     "fields3": "2027.01.01.68",
+    "records": "2027.01.01.69",
+    "records2": "2027.01.01.70",
+    "records3": "2027.01.01.71",
 }
 
 
@@ -67,7 +71,9 @@ class Treatment:
 
 VARIETY_PARENTS = {"variety": "2026.12.31.30", "variety2": "2027.01.01.52", "variety3": "2027.01.01.53"}
 FIELD_PARENTS = {label.replace("variety", "fields"): version for label, version in VARIETY_PARENTS.items()}
-REVIEW_DIGESTS = {
+RECORD_PARENTS = {label.replace("variety", "records"): version for label, version in VARIETY_PARENTS.items()}
+SHORT_CONTEXT_DIGESTS = {
+    **dict.fromkeys(RECORD_PARENTS, RECORDS_DIGEST),
     **dict.fromkeys(FIELD_PARENTS, FIELDS_DIGEST),
     "crossed": CROSSED_DIGEST,
     "linked": CROSSED_DIGEST,
@@ -92,7 +98,7 @@ TREATMENTS = {
     },
     **{
         name: Treatment(3e-7, digest, 32, interleave.LAST_ONLY, steps=256, length=512)
-        for name, digest in REVIEW_DIGESTS.items()
+        for name, digest in SHORT_CONTEXT_DIGESTS.items()
     },
     **dict.fromkeys(VARIETY_PARENTS, Treatment(3e-7, VARIETY_DIGEST, 32, interleave.LAST_ONLY, steps=256, length=512)),
 }
@@ -142,7 +148,7 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
         parent = (
             "negotiated/2027.01.01.58"
             if label in ("linked", "prior")
-            else "guided/" + (VARIETY_PARENTS | FIELD_PARENTS).get(label, "2026.12.31.30")
+            else "guided/" + (VARIETY_PARENTS | FIELD_PARENTS | RECORD_PARENTS).get(label, "2026.12.31.30")
         )
         checkpoint = f"{prefix}/checkpoints/ih233/{parent}/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=checkpoint, tokenizer_path=None)
@@ -150,7 +156,7 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
             label in ("dropless", "repeat")
             or label in VARIETY_PARENTS
             or label in WRITE_DIGESTS
-            or label in REVIEW_DIGESTS
+            or label in SHORT_CONTEXT_DIGESTS
         ):
             if not isinstance(model.model, SnowballConfig) or model.model.moe_capacity_factor != 1.0:
                 raise ValueError("Expected the capacity-limited Snowball control")

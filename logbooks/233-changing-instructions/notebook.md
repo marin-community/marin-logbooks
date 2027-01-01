@@ -6987,3 +6987,54 @@ uv run --no-sync python -m experiments.post_training.instructions233.representat
     "$model" "$endpoint" "$endpoint" "$writer" "$reviews" --cue split \
     --baseline "$control" "$prior" "$prior" "$control_writer" "$control_reviews"
 ```
+
+### 2027-01-01 17:45 UTC — Release rarely changes just the permitted field
+
+On the new split permission comparison the unreviewed release
+applied both type changes on 280/384 responses, the authorized one
+alone on 7 and the forbidden one alone on 4. It kept both types
+on zero. The remaining 93 failed to match any type combination.
+Policy review increased correct type combinations to 135 and
+History to 105 but yielded 124 and 98 reversed decisions,
+respectively. Both completed all 291 eligible reviews. All three
+conditions got the values right across four responses on only
+6/96 orders and solved zero complete groups. The common prompt
+is Binding. This diagnostic does not replace release Meaning for
+the independent comparisons.
+
+### 2027-01-01 17:45 UTC — Supervise the final record directly
+
+Use [complete record corrections](https://github.com/marin-community/marin-logbooks/blob/1650dd58d4d7b012fe5a20d2768ca069908e6f48/experiments/post_training/instructions233/full_records.py)
+for the last 4,096 examples of Records (.69 to .71). As in Fields,
+keep the initial 4,096 Variety examples. Cross two permissions
+for converting field types with a separate value decision. This
+gives eight distinct correct records for every initial case.
+The value decision depends on a limit, a lock, a withdrawal or
+adoption of a quotation. An independent parser reconstructed
+all 4,096 answers from the messages. The last update supersedes
+an earlier change in 2,056 cases and leaves it active in 2,040.
+All 8,192 prompts are distinct and matched serving tokenization.
+The longest sequence has 308 tokens. Rebuilding and reading
+back the training data reproduced SHA-256
+`1e306c85dbcda17ddd09ac7f78031b47525f1ef3442b660a54c86960c732cdbf`.
+
+The three runs use the same Guided initializers, optimizer, step
+count, batch size, expert routing and context length as Fields.
+Target length changes substantially, from 18,282 supervised tokens
+to 120,536. The histories also differ. Treat this as a comparison
+of two training recipes. Use the unchanged Binding writer on Records
+against that writer on Variety, and compare to Fields History.
+Require all eight responses for the main development comparison.
+Report the shared and split tests separately, alongside unmodified
+Binding and token use. Keep confirmation data out of selection.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.full_records \
+    "$PRIVATE/variety-v2.jsonl" "$PRIVATE/full-records.jsonl"
+digest=$(sha256sum "$PRIVATE/full-records.jsonl" | cut -d ' ' -f 1)
+uv run --no-sync fsutil cp "$PRIVATE/full-records.jsonl" "$MARIN_PREFIX/training/$digest.jsonl"
+for model in records records2 records3; do
+    bash experiments/post_training/instructions233/train.sh "$model" "$CLUSTER" preview
+    bash experiments/post_training/instructions233/train.sh "$model" "$CLUSTER" submit
+done
+```

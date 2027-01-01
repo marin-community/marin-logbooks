@@ -30,8 +30,8 @@ if [[ "${3:-}" == --pair && "$2" != qwen ]]; then
     placement=(--target-cluster cw-rno2a --cpu 4 --memory 160g)
     limits=(--vllm-arg=--gpu-memory-utilization=0.93 --vllm-arg=--max-num-seqs=32)
 fi
-case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static, negotiated, together or spaced}" in
-    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)
+case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, short, broad, permissions, prompted, grades, index, dropless, repeat, variety, variety2, variety3, intact, retained, crossed, linked, prior, fields, fields2, fields3, records, records2, records3, rehearsal, revision, drafts, guided, partial, transcript, recorded, static, negotiated, together or spaced}" in
+    snowball|contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|rehearsal|revision|drafts|guided|partial|transcript|recorded|static|negotiated|together|spaced)
         model=open-athena/Marin-Snowball-67B-A2B-v0.25
         rev=e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2
         served="$model@$rev"
@@ -57,7 +57,7 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 served="ih233-$2@$version-step-$step"
             else
                 family=events
-                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3)$ ]]; then family=workshop; fi
+                if [[ $2 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3)$ ]]; then family=workshop; fi
                 step=23
                 version=2026.12.31.1
                 if [[ "$2" == actions ]]; then step=63; version=2026.12.31.37; fi
@@ -80,6 +80,9 @@ case "${2:?snowball, qwen, contrast, direct, gentle, standard, mixed, actions, s
                 if [[ "$2" == fields ]]; then step=255; version=2027.01.01.66; fi
                 if [[ "$2" == fields2 ]]; then step=255; version=2027.01.01.67; fi
                 if [[ "$2" == fields3 ]]; then step=255; version=2027.01.01.68; fi
+                if [[ "$2" == records ]]; then step=255; version=2027.01.01.69; fi
+                if [[ "$2" == records2 ]]; then step=255; version=2027.01.01.70; fi
+                if [[ "$2" == records3 ]]; then step=255; version=2027.01.01.71; fi
                 model="$root/$family-$2/$version/hf/step-$step"
                 served="ih233-$family-$2@$version-step-$step"
             fi
