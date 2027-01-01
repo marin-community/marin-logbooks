@@ -7082,3 +7082,21 @@ preemption. Verified each export and retired 1,132 temporary
 restart objects totaling 1,608,093,058,808 bytes after both
 exports were serving. Verified the exports remained unchanged.
 The third Fields run also completed without preemption.
+
+### 2027-01-01 18:22 UTC — Check direct answers on the same Records prompts
+
+The Records examples supervise direct answers. Run a secondary
+comparison with that setting on both permission panels using the
+same Binding messages and the original generation budget. Check
+all eight histories per order. Keep the primary comparison with
+Variety and Fields on the unchanged writer. The additional direct
+check concerns inference settings within each Records model.
+An offline replay with a deliberately incorrect response on two
+different orders yielded the expected 95 and 95 complete groups
+on the two tests, 94 on their intersection and the sum of both
+token charges.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.answer_only \
+    "$model" "$endpoint" "$direct_shared" "$direct_split" --study permissions --mode collect
+```
