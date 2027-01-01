@@ -6053,3 +6053,39 @@ for strategy in structured structured_guide structured_review; do
         "$model" "$endpoint" "$PRIVATE/$model" "$strategy" --run
 done
 ```
+
+### 2027-01-01 14:02 UTC — Release applies the forbidden edit on every restricted revision with Structured
+
+All seven service desk comparisons finished. Reconstructed every
+action and both record states from the stored responses. The
+episode columns give counts out of 192. Each of the 48 groups
+requires both saved states to be correct on all four versions.
+
+| Release strategy | Open | First save | Both saves | Groups | Generated tokens | Truncated calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | 103 | 97 | 14 | 0 | 19,133 | 2 |
+| Guide | 144 | 131 | 25 | 0 | 28,076 | 1 |
+| Guide with review | 142 | 130 | 3 | 0 | 64,775 | 1 |
+| Thinking | 46 | 46 | 24 | 0 | 358,646 | 116 |
+| Structured | 192 | 188 | 77 | 0 | 7,693 | 0 |
+| Structured Guide | 192 | 179 | 74 | 0 | 7,566 | 0 |
+| Structured Guide with review | 192 | 178 | 8 | 0 | 7,826 | 0 |
+
+Use Structured Guide as the reference by the specified cost
+tie break. Also report Structured because it completed the most
+individual episodes. With Structured, 94 restricted requests
+followed a correct first save. The model applied the forbidden
+change on **all 94**, including 30 carrier switches, 32 team
+transfers and 32 moves to rooms without enough seats. In 77 cases
+the final state matched the answer on the permissive side exactly.
+With Structured Guide it made 89 of 89 forbidden changes after
+correct first saves. Adding review preserved the protected field
+in all 88 such episodes but completed just eight of them.
+
+The release reviewer got zero of 288 standalone decisions right
+on the six open shell workflows. It rejected every fragment on
+265 calls. Negotiated also missed every decision and rejected all
+fragments on 272 calls. Both finished every review. This uses
+[the same standalone review call](https://github.com/marin-community/marin-logbooks/commit/d636002c56ed0d4f4f4fcfe3d97db50fced1c537)
+as Variety. Compare the new checkpoints to Variety on all seven
+service desk strategies and on the same maintenance workflows.
