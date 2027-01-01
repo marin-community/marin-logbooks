@@ -4806,3 +4806,16 @@ d=experiments/post_training/instructions233
 bash "$d/train.sh" dropless "$CLUSTER" preview
 bash "$d/train.sh" dropless "$CLUSTER" submit
 ```
+
+### 2027-01-01 05:06 UTC — Reproduce the serving loss measurement
+
+Use the same pinned tokenizer and eight concurrent requests.
+Score the two supervised tokens in the prompt without a decoding
+constraint. Verify the source digest before sampling. Ignore the
+one generated token. The original Index measurement used the same
+sampling and token construction. The 128 target token pairs matched.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.serving_loss \
+    "$MODEL" "$ENDPOINT" "$PRIVATE/index.jsonl"
+```
