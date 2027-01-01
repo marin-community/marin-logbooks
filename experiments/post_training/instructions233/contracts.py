@@ -6,7 +6,7 @@
 import asyncio
 import json
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -56,7 +56,7 @@ class Order:
         }
 
 
-def order(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
+def original(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
     """Vary permission to change type while holding the user's edit and prices fixed."""
     first, *history = source.task.messages
     policy, marker, _ = first["content"].partition("Return only one line of values in this order: ")
@@ -92,12 +92,19 @@ def order(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
         policy += REMINDER
     key = f"types/{schema}/{cue}/{source.task.id}"
     task = client.Task(key, (dict(first, content=policy), *history))
-    if model == "snowball" and not shared:
+    return Order(task, source, schema, cue, integers)
+
+
+def order(model: str, source: screen.Trial, schema: Schema, cue: Cue) -> Order:
+    """Apply the model's designated prompt after constructing the instruction history."""
+    case = original(model, source, schema, cue)
+    task = case.task
+    if model == "snowball" and cue not in (Cue.BINDING, Cue.RESTATE):
         task = meaning.check(task)
     else:
         position = exemplars.Position.RESTATE if cue == Cue.RESTATE else exemplars.Position.BINDING
         task = exemplars.illustrate(task, position)
-    return Order(task, source, schema, cue, integers)
+    return replace(case, task=task)
 
 
 def panel(model: str, size: int = 8, study: Study = Study.REMINDER) -> list[Order]:

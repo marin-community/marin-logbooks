@@ -6453,3 +6453,22 @@ for panel in maintenance replacements; do
     done
 done
 ```
+
+### 2027-01-01 15:19 UTC — Review a two-field proposal when it arrives
+
+Use the same six servers for a separate development diagnostic.
+Take the original 96 open orders with crossed quantity and type
+permissions. The type edit arrives in the first follow-up,
+before the final request. Compare the existing index reviewer
+on two ways of numbering that turn. Use the original fragment
+splitter or keep conjunctions within a sentence. Keep the same
+system policy, omit all later turns and score only the decision
+on both field types. Allow 48 tokens for the review. Require
+both types handled correctly under both policies on both quantity
+variants. Some earlier histories coincide across variants. Count
+each order once. This check gives no execution credit.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.scope_review \
+    "$model" "$endpoint" "$prefix-scope.jsonl" --run
+```
