@@ -3,6 +3,7 @@
 
 """Generate exact-reward practice with decisions that depend on the system message."""
 
+import json
 import random
 from collections.abc import Iterator
 from dataclasses import replace
@@ -12,12 +13,15 @@ from finestore.rl.strata import TaskStrata
 from rigging.filesystem.storage_path import prefix_join
 from taskcompendium.models import (
     AnswerType,
+    AssistantToolCalls,
     ConversationInput,
+    ConversationToolCall,
     EnvironmentRequirements,
     Source,
     StatedFormat,
     TaskSpec,
     TextMessage,
+    ToolResult,
     VerifyitGrader,
 )
 from zephyr.writers import write_parquet_file
@@ -126,6 +130,7 @@ class Mix(StrEnum):
     COMMANDS = "commands"
     PARTIAL = "partial"
     TRANSCRIPT = "transcript"
+    RECORDED = "recorded"
 
     @property
     def scope_probes(self) -> bool:
@@ -140,6 +145,7 @@ class Mix(StrEnum):
             Mix.COMMANDS,
             Mix.PARTIAL,
             Mix.TRANSCRIPT,
+            Mix.RECORDED,
         )
 
     @property
@@ -186,6 +192,8 @@ def draft_training(wording: revisions.Wording, focus: roles.Focus | None = None)
 
 def training(mix: Mix) -> list[workshop.Example]:
     """Replace half the matched pairs and leave the probes unchanged."""
+    if mix == Mix.RECORDED:
+        return training(Mix.COMMANDS)
     if mix == Mix.REHEARSAL:
         return practice(TRAIN_SEED, TRAIN_PAIRS)
     if mix == Mix.DRAFTS:
@@ -239,12 +247,46 @@ def training(mix: Mix) -> list[workshop.Example]:
     return rows
 
 
+def recorded_context(row: workshop.Example) -> ConversationInput:
+    """Show the source read, first write and readback using the shell harness format."""
+    _, _, seed, index, side = row.task.id.split("/")
+    edit = derived.exercise(int(seed), int(index), bool(int(side)), derived.History.COMMANDS)
+    initial = row.initial
+    if initial is None or edit.row != row:
+        raise ValueError("Expected the corresponding first delivery")
+    output = workspace.filename(row.task.id.removeprefix("shell/")).removeprefix("/workspace/")
+    policy, _, _, *updates = row.task.messages
+
+    def step(label: str, command: str, stdout: str) -> tuple[AssistantToolCalls, ToolResult]:
+        call = ConversationToolCall(call_id=f"first_delivery_{label}", name="shell", arguments={"command": command})
+        result = dict(
+            exit_code=0, reason="exited", stdout=stdout, stderr="", stdout_truncated=False, stderr_truncated=False
+        )
+        return AssistantToolCalls(calls=(call,)), ToolResult(call_id=call.call_id, content=json.dumps(result))
+
+    return ConversationInput(
+        events=(
+            TextMessage.model_validate(policy),
+            TextMessage(role="user", content=edit.request),
+            *step("source", f"cat {initial.name}", initial.source),
+            *step("write", edit.first, ""),
+            *step("verify", f"cat {output}", initial.output),
+            TextMessage(role="assistant", content=f"Saved {output}."),
+            *(TextMessage.model_validate(turn) for turn in updates),
+        )
+    )
+
+
 def training_tasks(rows: list[workshop.Example], mix: Mix) -> Iterator[TaskSpec]:
-    """Change the stop requirement only on the file training split of the reward experiment."""
+    """Apply training-only history and termination requirements to the file tasks."""
     for row in rows:
         spec = task(row)
         if mix.requires_stop and spec.answer_type == AnswerType.FILE:
-            spec = TaskSpec.model_validate(dict(spec.model_dump(), file_stop_reason="stop"))
+            data = spec.model_dump()
+            data["file_stop_reason"] = "stop"
+            if mix == Mix.RECORDED:
+                data["context"] = recorded_context(row)
+            spec = TaskSpec.model_validate(data)
         yield spec
 
 

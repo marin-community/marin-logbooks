@@ -71,3 +71,22 @@ def test_revision_can_recover_a_transcript_only_source_without_overwriting_the_p
     assert "No such file" in first["stderr"]
     assert second["stdout"] == row.initial.output
     assert result.grade.reward == 1
+
+
+def test_historical_shell_results_match_the_live_files_and_do_not_consume_revision_turns():
+    edit = derived.exercise(23336, 2, False, derived.History.COMMANDS)
+    task = next(rehearsal.training_tasks([edit.row], rehearsal.Mix.RECORDED))
+    model = ReplayModel(
+        [
+            shell_call("cat raw.list copy.md", call_id="read"),
+            shell_call(edit.revised),
+            dict(role="assistant", content="Saved."),
+        ]
+    )
+    spec = rollout_spec(task, machine=machine_runtime(), max_turns=3)
+    result = asyncio.run(engine(model, {"shellsim": ShellSimMachineFactory()}).run_task(spec))
+    assert result.grade.reward == 1
+    source, write, verify, current, _ = tool_observations(result)
+    assert "margin = 2\n" in source["stdout"] and "margin = 19\n" in verify["stdout"]
+    assert write["stdout"] == "" and write["exit_code"] == 0
+    assert current["stdout"] == source["stdout"] + verify["stdout"]

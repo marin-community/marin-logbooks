@@ -4441,3 +4441,52 @@ uv run --no-sync fsutil cp "$PRIVATE/grades.jsonl" "$MARIN_PREFIX/training/$dige
 bash "$d/train.sh" grades "$CLUSTER" preview
 bash "$d/train.sh" grades "$CLUSTER" submit
 ```
+
+### 2027-01-01 03:00 UTC — Compare the observed history with its prose summary
+
+Prompted completed 32 updates with finite losses from 0.380 to
+0.122. All 39 shards were present. Binding solved 235/240 orders
+and 41/64 edits, averaging 80.99% with 419,726 generated tokens.
+Against release Meaning this reduced errors by 55.54%. Against
+Guided the difference was 0.78 points [−3.49, 5.10]. On travel
+Prompted solved 105/150, up eight points [−1.33, 16.67] against
+release with 559,744 generated tokens.
+
+On Sort hint, the prompt used in training, Prompted gained two
+pairs over Broad and lost one. The difference was 1.39 points
+[−2.78, 5.56] at 38.42% more generated tokens. It solved six
+pairs. The best results were Script and Frame, both 22/72 on
+visits alone, at 17,306 and 16,927 generated tokens. Neither
+beat release Redraft. Every claimed success replayed.
+
+Recorded changes only the training history in the Commands
+comparison. Keep 2,048 text tasks, 2,048 revision tasks, both
+files on disk, the entire revision sequence and 448 validation
+tasks. Replace the input pasted into the user message and the
+assistant's prose report with the actual shell protocol. Show
+a read, the original write, a readback and a brief confirmation.
+The staged output is still a correct first delivery. Evaluate
+in new workspaces from scratch after export.
+
+Verified all 1,024 distinct prefixes against real simulator
+observations. All 4,096 tokenized training prompts are distinct.
+The longest had 659 tokens before adding the tool definitions.
+During testing a prior call ID collided with the replay model's
+write ID. Give historical calls a separate prefix. Round-trip
+the tasks through Parquet. The rollout engine graded all 2,048
+correct revisions as one and all 2,048 paired alternatives as
+zero. The tests also check that the historical calls do not
+consume the current turn allowance.
+
+Use the same seed 20261020 and 75 updates as Commands. Compare
+finished pairs at step 75 on conflicting filenames first, then
+matching names, text and generation. Check verifier coverage
+and the export before using the final policy. Keep the same
+independent evaluation criteria.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.reinforce --mix recorded \
+    --version 2027.01.01.47 --export-curve \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+    --description "Compare recorded shell observations with prose summaries of first deliveries" --run
+```
