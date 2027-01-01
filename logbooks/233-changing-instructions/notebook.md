@@ -5623,3 +5623,36 @@ distinct inputs, 91,792 supervised tokens and a maximum length
 of 800 tokens within a 1,024-token context. Exactly 1,024 inputs
 differed across arms. Every target matched. Use versions
 `2027.01.01.59` for Intact and `2027.01.01.60` for Retained.
+
+### 2027-01-01 11:58 UTC — Add open maintenance workflows
+
+Test whether the agent can handle a new set of requests beyond
+the three heavily explored workflows. Each of the 72 pairs has
+two separate workspaces. Every workspace requires an initial
+file, a revision, independent readbacks and an intact source.
+Both sides of the pair must pass both stages.
+
+- Update CSS variables while honoring ownership of one color.
+- Change a JSON preset code and mode. The schema may prohibit
+  changing the type of the code while still requiring its new value.
+- Recompute an inventory report for a wider scope. The same
+  message confirms or withdraws a proposed target change.
+
+Used separate shell solutions derived from the requests and
+sources to check all 144 episodes. The simulator rejected a
+parenthesized arithmetic expression next to a string in awk.
+An intermediate variable worked for all inventory cases. No
+example solution is available to the model. Count simulator
+errors against the system and retain them in the traces.
+
+On release compare Redraft, Reconsider and Reconsider with
+index review. Use the highest pair count, breaking ties by fewer
+generated tokens. Test Intact and Retained with and without
+review, keeping instructions, limits and grading fixed. Replay
+every success. Treat all results as development evidence.
+These open tasks do not substitute for independent transfer.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.maintenance \
+    "$model" "$endpoint" "$PRIVATE/$model-$mode.jsonl" --mode "$mode" --run
+```
