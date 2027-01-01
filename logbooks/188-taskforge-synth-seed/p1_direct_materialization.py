@@ -158,7 +158,7 @@ def abandoned_slots(root: StoragePath, family: str, phase: str = "chat") -> Iter
 
 def structure_inputs(
     root: StoragePath, *, canary: bool = True, exclude: set[str] | None = None,
-    used: set[str] | None = None, include_primary: bool = False,
+    used: set[str] | None = None, include_primary: bool = False, refill_receipt: StoragePath | None = None,
 ) -> list[DirectInput]:
     """Choose checked reserve structures across all three PDBThink capabilities."""
     audit = root / "p1/human-audit"
@@ -166,8 +166,26 @@ def structure_inputs(
     if sha256(payload).hexdigest() != FINAL_PACKET_SHA:
         raise ValueError("Structure canary requires the V11 packet")
     key = read(audit / "review-unblinding-key-v11.json")
-    manifest, primary = screened_manifest(root, PDBTHINK, json.loads(payload), key)
-    reserve = read(manifest)["reserve"]
+    if refill_receipt is None:
+        manifest, primary = screened_manifest(root, PDBTHINK, json.loads(payload), key)
+        reserve = read(manifest)["reserve"]
+    else:
+        receipt = read(refill_receipt)
+        manifest = StoragePath(receipt["sample"])
+        manifest_bytes = manifest.read_bytes()
+        if (
+            receipt["packet_sha256"] != FINAL_PACKET_SHA
+            or sha256(manifest_bytes).hexdigest() != receipt["sample_sha256"]
+        ):
+            raise ValueError("Structure refill qualification does not bind the approved packet and proposals")
+        refill = json.loads(manifest_bytes)
+        primary, reserve = refill["sample"], refill["reserve"]
+        if any(
+            row["seed_qualification"]["sha256"] != receipt["qualified_seed_manifest_sha256"]
+            for row in (*primary, *reserve)
+        ):
+            raise ValueError("Structure refill contains a proposal outside its qualified seed manifest")
+        include_primary = True
     proposal_rows = [*primary, *reserve]
     family_quality_inputs(PDBTHINK, proposal_rows)
     staged_digests = set()
@@ -382,6 +400,7 @@ def run_materialization(
     attempted_proposals: frozenset[str] = frozenset(),
     include_primary_structures: bool = False,
     include_instruction_reserves: bool = False,
+    structure_refill_receipt: StoragePath | None = None,
 ) -> None:
     """Run normal P1 controls and measure yield without touching production checkpoints."""
     start = time.monotonic()
@@ -413,6 +432,7 @@ def run_materialization(
         case "pdbthink":
             selection = structure_inputs(
                 root, canary=canary, exclude=exclude, used=used, include_primary=include_primary_structures,
+                refill_receipt=structure_refill_receipt,
             )
         case "arc-agi-2":
             selection = grid_inputs(root, canary=canary, exclude=exclude, used=used)

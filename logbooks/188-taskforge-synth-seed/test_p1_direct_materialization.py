@@ -5,7 +5,7 @@ import json
 from hashlib import sha256
 
 import pytest
-from p1_direct_materialization import stage_native_input
+import p1_direct_materialization as direct
 from p1_ifbench_direct import verified_instruction_task
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_rno_native_remaining import archived_receipts
@@ -97,7 +97,7 @@ def test_original_task_id_with_directory_keeps_controls_next_to_the_input(tmp_pa
         },
     )
     task = task.model_copy(update={"id": "source/reviewed-task"})
-    path = stage_native_input(StoragePath(str(tmp_path)), task, controls)
+    path = direct.stage_native_input(StoragePath(str(tmp_path)), task, controls)
     assert source_controls(str(path), task) == controls
 
 
@@ -113,3 +113,25 @@ def test_native_archive_prefers_only_a_seal_bound_to_the_original_receipt(tmp_pa
 
     old.write_bytes(payload + b" ")
     assert [path for path, _ in archived_receipts(base)] == [old]
+
+
+def test_structure_refill_rejects_a_changed_sealed_sample(tmp_path, monkeypatch):
+    root = StoragePath(str(tmp_path))
+    audit = root / "p1/human-audit"
+    packet = b"[]"
+    (audit / "review-bundle-v11.json").write_bytes(packet)
+    (audit / "review-unblinding-key-v11.json").write_text("{}")
+    packet_sha = sha256(packet).hexdigest()
+    monkeypatch.setattr(direct, "FINAL_PACKET_SHA", packet_sha)
+    sample = root / "refill/pdbthink/sample.json"
+    original = b'{"sample": [], "reserve": []}'
+    sample.write_bytes(original + b" ")
+    receipt = root / "refill/receipt.json"
+    receipt.write_text(json.dumps({
+        "packet_sha256": packet_sha,
+        "sample": str(sample),
+        "sample_sha256": sha256(original).hexdigest(),
+    }))
+
+    with pytest.raises(ValueError, match="does not bind the approved packet and proposals"):
+        direct.structure_inputs(root, refill_receipt=receipt)
