@@ -7,7 +7,7 @@ import argparse
 import asyncio
 import json
 import logging
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from hashlib import sha256
 from pathlib import Path
@@ -36,6 +36,17 @@ CHECKPOINTS = {
 }
 
 
+@dataclass(frozen=True)
+class Panel:
+    archive: str
+    checkpoint: str
+    draws: int
+
+
+def pilot(label: str) -> Panel:
+    return Panel(ATOMIC_DIGEST, CHECKPOINTS[label], DRAWS)
+
+
 class History(StrEnum):
     MESSAGES = "messages"
     INTERLEAVED = "interleaved"
@@ -58,7 +69,7 @@ def seed_for(task_id: str, draw: int) -> int:
     return int.from_bytes(value[:6], "big") * 256
 
 
-async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint, history: History) -> list[dict]:
+async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint, history: History, draws: int) -> list[dict]:
     slots = asyncio.Semaphore(MAX_ACTIVE)
     completed = 0
     async with AsyncOpenAI(base_url=endpoint.base_url, api_key="local", max_retries=0) as client:
@@ -82,33 +93,35 @@ async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint, history: Histo
                 result = await attempt(task, policy)
                 completed += 1
                 if completed % len(tasks) == 0:
-                    logging.info("Graded %d of %d attempts", completed, DRAWS * len(tasks))
+                    logging.info("Graded %d of %d attempts", completed, draws * len(tasks))
                 return dict(draw=draw, seed=seed, result=result)
 
         async with asyncio.TaskGroup() as group:
-            runs = [group.create_task(run(task, draw)) for draw in range(DRAWS) for task in tasks]
+            runs = [group.create_task(run(task, draw)) for draw in range(draws) for task in tasks]
         return [run.result() for run in runs]
 
 
-def score(label: str, archive: StoragePath, weights: StoragePath, output: StoragePath, history: History) -> None:
+def score(
+    label: str, archive: StoragePath, weights: StoragePath, output: StoragePath, history: History, panel: Panel
+) -> None:
     """Grade every task with fresh state on each draw, saving actions for private CPU replay."""
     configure_coreweave_s3()
     if output.exists():
         raise FileExistsError(output)
     identity = fingerprint(weights)
-    if identity != CHECKPOINTS[label]:
+    if identity != panel.checkpoint:
         raise ValueError(f"Unexpected checkpoint for {label}")
     with TemporaryDirectory() as folder:
         path = Path(folder) / "tasks.parquet"
         path.write_bytes(archive.read_bytes())
-        tasks = list(desk_catalog(path, ATOMIC_DIGEST).values())
+        tasks = list(desk_catalog(path, panel.archive).values())
     config = ServedModelConfig(weights=str(weights), api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT)
     with local_inference(config, SERVER, num_chips=CHIPS) as session:
-        rows = asyncio.run(sample(tasks, session.model.endpoint, history))
+        rows = asyncio.run(sample(tasks, session.model.endpoint, history, panel.draws))
     report = dict(
         history=history,
         fingerprint=identity,
-        archive=ATOMIC_DIGEST,
+        archive=panel.archive,
         sampling=OPTIONS,
         context=CONTEXT,
         completion=COMPLETION,
@@ -127,4 +140,4 @@ if __name__ == "__main__":
     parser.add_argument("--history", type=History, choices=list(History), default=History.INTERLEAVED)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    score(args.label, args.archive, args.weights, args.output, args.history)
+    score(args.label, args.archive, args.weights, args.output, args.history, pilot(args.label))

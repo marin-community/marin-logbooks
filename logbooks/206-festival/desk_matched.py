@@ -20,7 +20,7 @@ from experiments.post_training.office.desk_eval import COMPLETION, CONTEXT, epis
 from experiments.post_training.office.desk_replay import replay
 
 from .desk_after import HELD, TRAIN, identifiers
-from .desk_sample import CHECKPOINTS, DRAWS, OPTIONS, History, seed_for
+from .desk_sample import CHECKPOINTS, DRAWS, OPTIONS, History, Panel, pilot, seed_for
 
 
 @dataclass(frozen=True)
@@ -32,13 +32,17 @@ class Outcome:
     turn_limit: int
 
 
-async def verify(tasks: dict[str, TaskSpec], report: dict, label: str, history: History) -> dict[str, Outcome]:
+async def verify(
+    tasks: dict[str, TaskSpec], report: dict, label: str, history: History, panel: Panel | None = None
+) -> dict[str, Outcome]:
+    panel = panel or pilot(label)
+    draws = panel.draws
     # The original control predates the history field and always used messages alone.
     assert report.get("history", History.MESSAGES) == history
-    assert report["fingerprint"] == CHECKPOINTS[label] and report["archive"] == ATOMIC_DIGEST
+    assert report["fingerprint"] == panel.checkpoint and report["archive"] == panel.archive
     assert report["sampling"] == OPTIONS and report["context"] == CONTEXT and report["completion"] == COMPLETION
     assert report["limits"] == episode(next(iter(tasks.values()))).limits.model_dump(mode="json")
-    expected = ((key, draw) for draw in range(DRAWS) for key in tasks)
+    expected = ((key, draw) for draw in range(draws) for key in tasks)
     grouped = defaultdict(list)
     for (key, draw), record in zip(expected, report["rows"], strict=True):
         assert record["draw"] == draw and record["seed"] == seed_for(key, draw)
@@ -53,7 +57,7 @@ async def verify(tasks: dict[str, TaskSpec], report: dict, label: str, history: 
         stops = Counter(row["stop"] for row in rows)
         tokens = sum(turn["usage"]["completion_tokens"] for row in rows for turn in row["turns"])
         outcomes[key] = Outcome(
-            passes, 1 - comb(DRAWS - passes, 4) / comb(DRAWS, 4), tokens / DRAWS, stops["length"], stops["max_turns"]
+            passes, 1 - comb(draws - passes, 4) / comb(draws, 4), tokens / draws, stops["length"], stops["max_turns"]
         )
     return outcomes
 
@@ -64,11 +68,13 @@ def compare(
     before: dict[str, Outcome],
     after: dict[str, Outcome],
     labels: tuple[str, str] = ("release", "step8"),
+    draws: int = DRAWS,
+    per_family: int = 2,
 ) -> None:
     changes = defaultdict(int)
     for key in keys:
         changes[families[key]] += after[key].passes - before[key].passes
-    assert set(Counter(families[key] for key in keys).values()) == {2}
+    assert set(Counter(families[key] for key in keys).values()) == {per_family}
     for label, outcomes in zip(labels, (before, after), strict=True):
         rows = [outcomes[k] for k in keys]
         print(
@@ -76,7 +82,7 @@ def compare(
             "passes",
             sum(r.passes for r in rows),
             "/",
-            len(rows) * DRAWS,
+            len(rows) * draws,
             "pass@4",
             mean(r.pass_four for r in rows),
             "mean_tokens",
@@ -92,7 +98,7 @@ def compare(
     def difference(indices: list[int]) -> dict[str, float | int]:
         pairs = [(before[keys[i]], after[keys[i]]) for i in indices]
         return {
-            "pass@1": sum(b.passes - a.passes for a, b in pairs) / (len(indices) * DRAWS),
+            "pass@1": sum(b.passes - a.passes for a, b in pairs) / (len(indices) * draws),
             "pass@4": sum(b.pass_four - a.pass_four for a, b in pairs) / len(indices),
         }
 

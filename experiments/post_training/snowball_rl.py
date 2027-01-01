@@ -579,8 +579,16 @@ _TRAIN_DESK = replace(
     budget="40 interactive H100s, eight updates and final export, estimated 30 to 60 H100-hours",
 )
 
+_TRAIN_DESK_SCALE = replace(
+    _TRAIN_DESK.with_updates(32),
+    name="train-desk-scale",
+    checkpoint_every=16,
+    budget="40 interactive H100s, 32 synchronous updates and final export, estimated 90 to 180 H100-hours",
+)
+
 _PRESETS = (
     _TRAIN_DESK,
+    _TRAIN_DESK_SCALE,
     _snowball(
         held_out_tasks=_DEFAULT_EVAL_LITE,
         name="speed-short",
