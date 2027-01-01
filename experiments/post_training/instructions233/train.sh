@@ -4,15 +4,15 @@
 
 # One CPU coordinator with a four-node training child, as in the #172 run_cards recipe.
 set -euo pipefail
-if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|coldparent|coldmerge)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
-    echo "Usage: train.sh direct|contrast|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|coldparent|coldmerge CLUSTER preview|submit" >&2
+if [[ $# != 3 || ! $1 =~ ^(contrast|direct|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|renewal|renewal2|coldparent|coldmerge)$ || ! $2 =~ ^cw-(us-west-01a|us-east-02a|rno2a)$ || ! $3 =~ ^(preview|submit)$ ]]; then
+    echo "Usage: train.sh direct|contrast|gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|renewal|renewal2|coldparent|coldmerge CLUSTER preview|submit" >&2
     exit 2
 fi
 unset HF_TOKEN WANDB_API_KEY
 export MARIN_PREFIX="${MARIN_PREFIX:?set a region-local storage prefix}"
 family=events
 recipe=experiments.post_training.instructions233.train
-if [[ $1 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|coldparent|coldmerge)$ ]]; then
+if [[ $1 =~ ^(gentle|standard|mixed|actions|short|broad|permissions|prompted|grades|index|dropless|repeat|variety|variety2|variety3|intact|retained|crossed|linked|prior|fields|fields2|fields3|records|records2|records3|clauses|clauses2|clauses3|renewal|renewal2|coldparent|coldmerge)$ ]]; then
     family=workshop
     recipe=experiments.post_training.instructions233.distill
 fi
@@ -47,6 +47,8 @@ if [[ "$1" == records3 ]]; then name="ih233-$family-$1-20270101-71"; fi
 if [[ "$1" == clauses3 ]]; then name="ih233-$family-$1-20270101-75"; fi
 if [[ "$1" == coldparent ]]; then name="ih233-$family-$1-20270101-76"; fi
 if [[ "$1" == coldmerge ]]; then name="ih233-$family-$1-20270101-77"; fi
+if [[ "$1" == renewal ]]; then name="ih233-$family-$1-20270101-81"; fi
+if [[ "$1" == renewal2 ]]; then name="ih233-$family-$1-20270101-82"; fi
 uv run --no-sync iris --cluster=marin job run --no-wait --job-name "$name" \
     --target-cluster "$2" --priority interactive --cpu 4 --memory 16G --disk 25G \
     --enable-extra-resources --extra cpu --max-retries 0 --timeout 43200 \

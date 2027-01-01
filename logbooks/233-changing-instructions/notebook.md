@@ -8242,3 +8242,66 @@ the plain wording, .30 solved two of 48 groups of four and .52
 also solved two. With the extra reminder .30 solved five and .52
 solved two. Both runs replayed exactly. Release solved zero under
 either wording.
+
+### 2027-01-01 23:43 UTC — Repeat Editions seed 20261021 after a missing score
+
+The verifier graded 511/512 attempts in update 47 of .80. The
+single ungraded training attempt exceeded the shell output limit.
+Keep this run for diagnosis. Repeat once at .83 with exactly the
+same command, including training seed and limits, changing only
+the version. This decision follows the step 25 comparison and
+precedes inspection of any later probe scores from .80. Report
+both runs regardless of outcome. Require full training coverage
+for a clean comparison. The serving key `editions2` now selects
+.83. Substitute 83 for 80 in the matched analysis above.
+
+### 2027-01-01 23:43 UTC — Supervise both drafts under changing permissions
+
+Guided .30 and .52 passed all four histories for 39 and 45 of 48
+service records. On a separate panel with an explicitly forbidden
+request in the first update, they changed that protected field on
+143 and 138 of 192 initial saves in the plain condition. On 143
+and 134 of those saves the rest of the record was correct.
+Corresponding first-save violations for Guided followed by Records
+at the same seeds were 41 and 63. Records can still retain a lock
+after it expires. Across its two wordings and those two seeds,
+78 second writes kept the wrong protected value after a correct
+first save under a temporary lock.
+
+Test Renewal, a change to the supervised curriculum after Guided
+.30 and .52. Keep 6,144 of 8,192 Records prompts and answers
+unchanged. Replace 256 groups of eight with 256 new jobs. For
+each job train both deliveries under four policies. A field can
+be edited in both rounds, either round alone or neither. Carry
+forward an independent sum, correct another field and honor a
+quoted recommendation only when adopted. Vary whether the second
+request repeats the disputed value. Supervise only the last
+response of each prefix. These tasks ask for a full record in
+chat. The service test requires opening a record and issuing two
+partial updates using a different protocol.
+
+Reconstructed all 2,048 new answers from their prompts. Verified
+1,024 identical prefixes ending in the first answer across the two
+stages, 256 per permission schedule. All 8,192 prompts are unique.
+The tokenizer audit found 8,192 supervised spans, 120,280 supervised
+tokens and a maximum length of 308. SHA-256 is
+`27a96368b8d8380a3a6bcfba22247da56ab32eaca0c8b6da3475c2db4b01f8aa`.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.renewal \
+    "$PRIVATE/variety-v2.jsonl" "$PRIVATE/renewal.jsonl"
+for model in renewal renewal2; do
+    bash experiments/post_training/instructions233/train.sh "$model" cw-us-east-02a preview
+done
+```
+
+Stage by digest as for Records and use `submit` after preview.
+Renewal (.81) and Renewal2 (.82) use the same optimizer, 256 steps,
+batch of 32, sequence limit of 512 and 32 interactive H100s each.
+Use the step 255 exports. Compare to Records and Records2,
+respectively. The primary development check is the number of
+complete cases under all eight service histories across wordings.
+Report lock violations and failure to release expired locks after
+a correct first save. Check the original service task, Binding,
+permission decisions, IHEval and general controls for losses.
+Keep confirmation closed.
