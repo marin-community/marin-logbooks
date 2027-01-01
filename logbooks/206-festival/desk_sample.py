@@ -7,6 +7,8 @@ import argparse
 import asyncio
 import json
 import logging
+from dataclasses import replace
+from enum import StrEnum
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -34,6 +36,11 @@ CHECKPOINTS = {
 }
 
 
+class History(StrEnum):
+    MESSAGES = "messages"
+    INTERLEAVED = "interleaved"
+
+
 def fingerprint(weights: StoragePath) -> str:
     """Distinguish the checkpoints even when their shard indexes have identical layouts."""
     index = (weights / "model.safetensors.index.json").read_bytes()
@@ -51,7 +58,7 @@ def seed_for(task_id: str, draw: int) -> int:
     return int.from_bytes(value[:6], "big") * 256
 
 
-async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint) -> list[dict]:
+async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint, history: History) -> list[dict]:
     slots = asyncio.Semaphore(MAX_ACTIVE)
     completed = 0
     async with AsyncOpenAI(base_url=endpoint.base_url, api_key="local", max_retries=0) as client:
@@ -65,7 +72,11 @@ async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint) -> list[dict]:
                 nonlocal turn
                 model = ChatModel(client, endpoint.model, COMPLETION, dict(OPTIONS, seed=seed + turn), CONTEXT)
                 turn += 1
-                return await model(request)
+                response = await model(request)
+                # vLLM reads reasoning from the assistant message on the next request.
+                if history == History.INTERLEAVED and (reasoning := response.metadata.get("reasoning")):
+                    return replace(response, message={**response.message, "reasoning": reasoning})
+                return response
 
             async with slots:
                 result = await attempt(task, policy)
@@ -79,7 +90,7 @@ async def sample(tasks: list[TaskSpec], endpoint: OpenAIEndpoint) -> list[dict]:
         return [run.result() for run in runs]
 
 
-def score(label: str, archive: StoragePath, weights: StoragePath, output: StoragePath) -> None:
+def score(label: str, archive: StoragePath, weights: StoragePath, output: StoragePath, history: History) -> None:
     """Grade every task with fresh state on each draw, saving actions for private CPU replay."""
     configure_coreweave_s3()
     if output.exists():
@@ -93,8 +104,9 @@ def score(label: str, archive: StoragePath, weights: StoragePath, output: Storag
         tasks = list(desk_catalog(path, ATOMIC_DIGEST).values())
     config = ServedModelConfig(weights=str(weights), api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT)
     with local_inference(config, SERVER, num_chips=CHIPS) as session:
-        rows = asyncio.run(sample(tasks, session.model.endpoint))
+        rows = asyncio.run(sample(tasks, session.model.endpoint, history))
     report = dict(
+        history=history,
         fingerprint=identity,
         archive=ATOMIC_DIGEST,
         sampling=OPTIONS,
@@ -112,6 +124,7 @@ if __name__ == "__main__":
     parser.add_argument("label", choices=CHECKPOINTS)
     for field in ("archive", "weights", "output"):
         parser.add_argument(field, type=StoragePath)
+    parser.add_argument("--history", type=History, choices=list(History), default=History.MESSAGES)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    score(args.label, args.archive, args.weights, args.output)
+    score(args.label, args.archive, args.weights, args.output, args.history)
