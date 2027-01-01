@@ -2370,3 +2370,26 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm dual16 --version 2027.01.01.8
 uv run --no-sync python -m "$module" --arm dual16 --version 2027.01.01.8 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Dual16 clears the direct monitor faults but length increases
+
+The [16-update continuation](https://github.com/marin-community/marin-logbooks/blob/5f44a2f255a7cc3e763d957138cb1c1ff0453692/experiments/post_training/capabilities172/release_length.py) improved from 201 to 202 correct on 208 greedy monitor questions. The three direct responses with stray markers at step zero fell to zero at step 16. The count fluctuated from zero to two over the last four steps, so the endpoint alone gives limited evidence of reliable stopping. Generated tokens increased by 1,953 (6.0%) and reasoning tokens by 1,860 (7.2%). Skip mixed practice for this checkpoint.
+
+| Mode | Step | Correct | Generated | Reasoning | Wrong mode | Cutoffs |
+|---|---:|---:|---:|---:|---:|---:|
+| Algebra | 0 | 138/144 | 27,229 | 25,896 | 4 | 3 |
+| Algebra | 16 | 139/144 | 29,086 | 27,756 | 3 | 3 |
+| Direct GSM8K | 0 | 63/64 | 5,398 | 0 | 3 | 0 |
+| Direct GSM8K | 16 | 63/64 | 5,494 | 0 | 0 | 0 |
+
+On the 138 algebra questions answered correctly both times, generated tokens rose from 22,989 to 25,332. The median rose from 137 to 152. The same three algebra questions exhausted the 1,024-token monitor limit at both endpoints. One completed algebra answer became correct. On direct questions, one gain offset one loss. The starting measurement of the Dualstop export differed from its previous monitor by one algebra grade and 67 fewer generated tokens. Only 125 of 208 responses were token-identical. Use the within-run comparison and treat a one-answer difference cautiously.
+
+The 8,192 training responses included 5,147/5,376 correct algebra and 2,656/2,816 correct direct answers. The boundary penalty applied to 148 algebra and 162 direct responses, including 67 and 140 verifier successes respectively. Across consecutive four-update blocks, total boundary charges fell from 91 to 85, 79 and 55 per 2,048 responses. The trainer also logged 70 nontermination penalties, 12 loop penalties and no length charges. The counts can overlap.
+
+Iris preempted the coordinator during startup. Its first training group stopped before logging policy metrics. The original coordinator recovered automatically. The replacement trainer and export succeeded at interactive priority. The terminal receipt, step, tokenizer bytes, 39 shards and 502 tensor headers checked out. The local export inventory has SHA-256 `deb55a600186e1502bc539fa6578bf5ffc3bfb8ef68c6387409f0ac5818088cb`. All 11,728 prompt sequences and binary grades matched replay, including 3,536 monitor responses. The 310 boundary charges matched per update.
+
+### 2027-01-01 Test length pressure on successful algebra groups
+
+Start from Dual16. Keep both modes in training, including the direct marker penalty. Use the [shortest clean rule](../../vendor/skyrl/skyrl-train/skyrl_train/rollouts/ih172_length.py) only on algebra groups with four correct, completed responses and valid boundaries. The penalty for each such response of length n is 0.25 times one minus the shortest length divided by n. All other groups have zero length charge. This targets the extra tokens on successful algebra questions. The earlier algebra-only trial lost correct answers with this rule, so check paired regressions explicitly.
+
+Use step 16 as the endpoint. For mixed practice require at least 139/144 algebra and 63/64 direct correct, no accuracy loss in either mode against the new step zero, zero direct markers, at most three algebra boundary faults and three cutoffs, and fewer generated and reasoning tokens than both step zero and Dual16. Report each gain and loss as aggregate counts. The frozen practice and release gates still apply.
