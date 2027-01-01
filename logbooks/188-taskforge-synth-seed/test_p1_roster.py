@@ -1,0 +1,63 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Exercise digest-bound export from original and refill checkpoints."""
+
+import json
+
+import pytest
+from p1_1425_digest_roster import accepted_record, roster_workpiece
+from p1_1500_rl_export import project
+from rigging.filesystem.storage_path import StoragePath
+from taskcompendium.grader import verifyit_package
+from taskcompendium.models import (
+    AnswerType,
+    ConversationInput,
+    EnvironmentRequirements,
+    PlainText,
+    Source,
+    TaskSpec,
+    TextMessage,
+)
+from taskforge.driver import WORKPIECE
+from taskforge.model.workpiece import Repaired, Submission, Terminal, Workpiece
+from verifyit.spec import ExactSpec
+
+
+@pytest.mark.parametrize("refill", [False, True])
+def test_accepted_roster_projects_the_exact_checkpoint(tmp_path, refill):
+    pilot = tmp_path / "p1" / "fresh-v11"
+    original = pilot / "chat" / "cohort" / "imo-answerbench" / "1" / "status.json"
+    status = (pilot.parent / "refill-1305" / "canary" / "1" / "status.json") if refill else original
+    status.parent.mkdir(parents=True)
+    task = TaskSpec(
+        id="competition-problem",
+        source=Source(dataset="fixture", revision="1", row="0", importer_revision="1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="What is two plus three?"),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(ExactSpec(expected=("5",))).grader,
+    )
+    submission = Submission(task, (), "")
+    piece = Workpiece("1", Repaired(submission), submission=submission, terminal=Terminal.ACCEPTED)
+    workpiece = status.with_name("workpiece.json")
+    workpiece.write_bytes(WORKPIECE.dump_json(piece))
+    status.write_text(json.dumps({"terminal": "accepted", "final_digest": submission.digest}))
+    replacement = {"replacement_workpiece": str(workpiece), "final_digest": submission.digest} if refill else None
+    root = StoragePath(str(pilot))
+    entry = accepted_record(root, "chat", str(original), StoragePath(str(status)), replacement)
+
+    assert entry["family"] == "imo-answerbench"
+    assert entry["slot"] == "chat/cohort/imo-answerbench/1/status.json"
+    assert entry["workpiece"] == str(workpiece if refill else workpiece.relative_to(pilot))
+    [row] = project(root, [entry])
+    assert row["submission_sha256"] == submission.digest
+    assert row["source_task_id"] == task.id
+
+
+def test_roster_rejects_an_unrelated_checkpoint():
+    pilot = StoragePath("s3://regional/taskforge/p1/fresh-v11")
+
+    with pytest.raises(ValueError, match="P1 storage root"):
+        roster_workpiece(pilot, "s3://regional/taskforge/w0/workpiece.json")

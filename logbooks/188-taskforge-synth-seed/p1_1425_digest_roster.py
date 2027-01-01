@@ -19,13 +19,23 @@ from taskforge.driver import WORKPIECE
 from taskforge.model.workpiece import Terminal
 
 
+def roster_workpiece(pilot: StoragePath, locator: str) -> StoragePath:
+    """Read a pilot-relative or absolute checkpoint locator within the P1 storage root."""
+    path = StoragePath(locator)
+    if path.scheme is None and not path.rooted:
+        path = pilot / locator
+    if not path.is_relative_to(pilot.parent) or ".." in path.segments:
+        raise ValueError("Accepted checkpoint must be under the P1 storage root")
+    return path
+
+
 def accepted_record(pilot, phase, original, status, replacement):
     value = read(status)
     if value["terminal"] != Terminal.ACCEPTED:
         return None
     family = StoragePath(original).parent.parent.name
     if replacement:
-        path = StoragePath(replacement["replacement_workpiece"])
+        path = roster_workpiece(pilot, replacement["replacement_workpiece"])
         expected = replacement.get("final_digest")
     else:
         path = status.parent / "workpiece.json"
@@ -40,7 +50,7 @@ def accepted_record(pilot, phase, original, status, replacement):
         "phase": phase,
         "family": family,
         "slot": str(StoragePath(original).relative_to(pilot)),
-        "workpiece": str(path.relative_to(pilot)),
+        "workpiece": path.relative_to(pilot) if path.is_relative_to(pilot) else str(path),
         "final_digest": digest,
     }
 

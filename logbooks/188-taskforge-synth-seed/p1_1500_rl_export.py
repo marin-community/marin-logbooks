@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-from p1_1425_digest_roster import seal
+from p1_1425_digest_roster import roster_workpiece, seal
 from p1_decon import write
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.evaluation.corpus import file_sha256
@@ -39,7 +39,7 @@ SCHEMA = pa.schema(
 
 def project(pilot, entries):
     for entry in entries:
-        piece = WORKPIECE.validate_json((pilot / entry["workpiece"]).read_bytes())
+        piece = WORKPIECE.validate_json(roster_workpiece(pilot, entry["workpiece"]).read_bytes())
         submission = piece.submission
         if piece.terminal != Terminal.ACCEPTED or submission is None or submission.digest != entry["final_digest"]:
             raise ValueError(f"Accepted submission changed for {entry['slot']}")
