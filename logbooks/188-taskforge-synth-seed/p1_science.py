@@ -55,7 +55,11 @@ SPECS = {
         "diagnostic that distinguishes two plausible explanations, with a measurable outcome that would "
         "favor each explanation. Keep the response requirements tied to that decision. In the worked "
         "reference, explain what the diagnostic would establish and what would remain uncertain. Do not "
-        "require specific wording, details from the unseen paper or additional deliverables."
+        "require specific wording, details from the unseen paper or additional deliverables. Write one rubric "
+        "criterion per requested checkable outcome and make each criterion independently testable. Draft the "
+        "complete solver-facing canonical reply first. If its grade fails, identify the criterion it misses and "
+        "revise that reply or remove an unrequested criterion. Once that reply and a targeted negative pass, "
+        "submit the checked draft with the worked reference and controls."
     ),
     "supergpqa-2500": (
         "Write a graduate-level question in the discipline named in the evidence packet. Require an inference "
