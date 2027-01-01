@@ -65,6 +65,10 @@ def fit_probes(directory: Path, base: str) -> int:
         .replace("((role_id == ROLE_AUX_LOOP) &", "((is_val == 0) & (role_id == ROLE_AUX_LOOP) &")
         .replace('f"{apfx}/L{L:02d}.npy"', 'f"{apfx}/layer_{L:02d}.npy"')
     )
+    for old, new in ((34, 18), (42, 21), (45, 22)):
+        source = source.replace(f"m{old}", f"m{new}").replace(f'L{old}"', f'L{new}"')
+        source = source.replace(f"val_scores_by_layer[{old}]", f"val_scores_by_layer[{new}]")
+    source = source.replace("AND_L34_L42_L45_", "AND_L18_L21_L22_")
     source_file.write_text(source)
     module = importlib.import_module("f2_v2_train_probes")
     sys.argv = [str(source_file), "--act-prefix", f"{base}/token-activations", "--out-prefix", f"{base}/fit/f2"]

@@ -19,6 +19,7 @@ import importlib
 import importlib.metadata
 import json
 import os
+import shutil
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -27,6 +28,25 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 _SELECTED_SENTINEL = "MARIN_VLLM_WHEEL_SELECTED="
 _VERIFIED_SENTINEL = "MARIN_VLLM_WHEEL_VERIFIED="
+
+
+def install_snowball_eval_hook() -> None:
+    """Register the archived Snappy hook in this server and its vLLM workers."""
+    hook_file = os.environ.get("MOCHI_LOOP_HOOK_FILE")
+    if not hook_file:
+        return
+    hook = Path(hook_file)
+    if not hook.is_file():
+        raise FileNotFoundError(f"Expected the frozen Snowball eval hook at {hook}")
+    shim = hook.parent / "hook-python"
+    shim.mkdir()
+    shutil.copyfile(Path(__file__).with_name("mochi_loop_hook.py"), shim / "mochi_loop_hook.py")
+    (shim / "sitecustomize.py").write_text("import mochi_loop_hook\nmochi_loop_hook.install_from_env()\n")
+    inherited = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = os.pathsep.join([str(shim), inherited] if inherited else [str(shim)])
+    sys.path.insert(0, str(shim))
+    importlib.import_module("mochi_loop_hook").install_from_env()
+    print(f"[vllm_wheel_entrypoint] Enabled the Snowball eval hook at {hook}", flush=True)
 
 
 def configure_nvrtc_linker_path(distribution: importlib.metadata.Distribution) -> Path | None:
@@ -164,6 +184,7 @@ def main() -> None:
         "extension_path": str(resolved_extension_path),
     }
     print(f"{_VERIFIED_SENTINEL}{json.dumps(provenance, sort_keys=True)}", flush=True)
+    install_snowball_eval_hook()
     vllm_cli = importlib.import_module("vllm.entrypoints.cli.main")
     vllm_cli.main()
 

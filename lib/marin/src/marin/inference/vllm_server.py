@@ -29,6 +29,7 @@ from iris.runtime import telemetry as runtime_telemetry
 from prometheus_client.core import Metric as PrometheusMetric
 from rigging import telemetry
 from rigging.filesystem.cluster_config import marin_prefix
+from rigging.filesystem.storage_path import StoragePath
 from rigging.telemetry.metrics import MetricPublishResult, MetricSnapshot, MetricSnapshotPublisher
 from rigging.telemetry.probes import nccl
 from rigging.telemetry.probes.runner import PeriodicProbe
@@ -1406,6 +1407,26 @@ def _guard_vllm_eager_args(extra_cli_args: list[str] | None) -> list[str]:
     return args
 
 
+def _stage_snowball_eval_hook(arguments: list[str], log_dir: str) -> Path | None:
+    """Stage the frozen hook for the Snowball v0.25 eval-only variant."""
+    served_name = None
+    for index, argument in enumerate(arguments):
+        if argument.startswith("--served-model-name="):
+            served_name = argument.split("=", 1)[1]
+            break
+        if argument == "--served-model-name" and index + 1 < len(arguments):
+            served_name = arguments[index + 1]
+            break
+    if served_name != "snowball-v025-snappy":
+        return None
+    source = StoragePath(
+        "s3://marin-rno2a/marin/experiments/snowball-v025-followup/variants/snappy/2027.01.01.1/hook.npz"
+    )
+    target = Path(log_dir) / "snowball-hook.npz"
+    source.download_to(str(target))
+    return target
+
+
 def _start_vllm_native_process(
     *,
     model_name_or_path: str,
@@ -1428,12 +1449,16 @@ def _start_vllm_native_process(
     )
     logger.info("vLLM runtime: %s", launcher.cache_identity())
     log_dir = tempfile.mkdtemp(prefix=log_prefix)
+    hook = _stage_snowball_eval_hook(extra_cli_args, log_dir)
     cache, native_env = _prepare_vllm_compilation_cache(
         model_name_or_path=model_name_or_path,
         extra_cli_args=extra_cli_args,
         launcher=launcher,
-        mode=compilation_cache_mode,
+        mode=VllmCompilationCacheMode.CALLER_MANAGED if hook is not None else compilation_cache_mode,
     )
+    if hook is not None:
+        native_env["MOCHI_LOOP_HOOK_FILE"] = str(hook)
+        native_env["VLLM_CACHE_ROOT"] = str(Path(log_dir) / "hook-compile-cache")
     try:
         if on_compilation_cache_ready is not None:
             on_compilation_cache_ready(cache.reference())
