@@ -153,6 +153,10 @@ class Grade:
 
 def grade(case: Order, row: dict) -> Grade:
     """Keep exact type compliance separate from the diagnostic comparison of digit sequences."""
+    return grade_record(case.target, row)
+
+
+def grade_record(target: dict[str, str | int], row: dict) -> Grade:
     failed = Grade(False, False)
     if row["finish_reason"] != "stop" or row["flags"]["unclosed_think"]:
         return failed
@@ -160,7 +164,6 @@ def grade(case: Order, row: dict) -> Grade:
         obj = json.loads(row["answer"], object_pairs_hook=confirmation.unique_object)
     except (ValueError, RecursionError):
         return failed
-    target = case.target
     if not isinstance(obj, dict) or obj.keys() != target.keys():
         return failed
     typed = all(type(obj[k]) is type(v) for k, v in target.items())

@@ -7227,3 +7227,31 @@ The CPU submission requires isolated secrets in this environment. The first
 submission stopped before scheduling. The command above now includes the
 option used for the running job. Check the merge manifest, original parent
 inventories and tensor headers before serving the result.
+
+### 2027-01-01 19:07 UTC — Test the learned rule with and without a paraphrase
+
+Records .69 passed 225/240 order pairs and 46/64 TOML pairs on Binding, or
+82.81% versus 80.78% for its matched Variety parent recipe. The change in
+points was +2.03 [−3.28, 7.34]. Both solved 38/48 Deliberate groups. On shared
+permissions Records applied the prohibited type combination in 189/192
+protected replies. On split permissions it converted both fields in 381/384
+replies. Requiring the same order to pass all eight histories gave 0/96 for
+the writer, Policy, History and direct answers. Only 8/96 could be recovered
+by a perfect choice among the writer and both reviews on each history.
+
+Did the model learn the training task? Test all three Records runs and the
+three matching Variety controls on 64 fresh record groups. Use the next
+64 generator indices after the training set, eight histories each. Cross
+the original wording with a paraphrase of just the permission clause and
+direct answers with native generation. All 1,024 distinct histories are
+disjoint from the 4,096 training histories for record correction. Score
+the four conditions separately. Require all eight records for the primary
+count in each condition and show types and digit values as diagnostics.
+These are new draws from the training generator and cannot establish
+transfer. Use the comparison to distinguish failure on that task from a
+change in behavior under different wording or inference settings.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.familiar \
+    "$model" "$endpoint" "$output" --run
+```
