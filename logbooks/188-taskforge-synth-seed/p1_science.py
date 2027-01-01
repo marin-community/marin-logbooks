@@ -23,7 +23,10 @@ SPECS = {
         "each answer and state its required units and formatting. Validate the canonical response independently. "
         "Grade the corresponding submitted field under its own tolerance or physical rubric. Never search the whole "
         "reply for a possible target number. A response that supplies a list of guesses must earn zero. "
-        "Use a declared JudgeSpec for substantive qualitative grading. A negated correct claim must lose credit, "
+        "Use a declared JudgeSpec for substantive qualitative grading. When the JudgeSpec declares answer_fields, "
+        "require one JSON object with exactly those keys. Use JSON numbers for numeric values and nonempty strings "
+        "for qualitative statements. Use that same format in the canonical reply and grade calls. "
+        "A negated correct claim must lose credit, "
         "even when it repeats relevant terms."
     ),
     "frontierscience-olympiad": (
@@ -31,8 +34,9 @@ SPECS = {
         "State the reporting unit and precision in the question. Ask for the number in that unit with no unit "
         "suffix, currency sign or percent sign. For percentages, ask for the value on the 0–100 scale. "
         "The VerifyIt expected value, canonical reply and positive control must use the same bare number. "
-        "Use an exact unit-free constant for MathSpec and replay both the boxed and final-line forms. "
-        "Test the grader on a wrong value and a malformed reply."
+        "Use an exact unit-free constant for MathSpec. Save the bare numeric canonical reply separately from "
+        "the worked derivation. Confirm the exact runtime credits that canonical reply and its boxed form "
+        "before submitting. Test a wrong value and a malformed reply."
     ),
     "supergpqa-2500": (
         "Write a graduate-level question in the discipline named in the evidence packet. Require an inference "
