@@ -7455,3 +7455,29 @@ Clauses .73 and .74 started at interactive priority. The second coordinator
 had an incorrect date in its display name. Its preset and checkpoint version
 were correct. Fixed the launcher for subsequent runs and continued monitoring
 the original job.
+
+### 2027-01-01 19:49 UTC — The Records checkpoints retain the general controls
+
+Each checkpoint answered 2,160 requests with 167,825 input tokens. Count
+all unfinished responses as failures. The three training seeds improved the
+point estimates on all three controls against release while using 27% to 32%
+fewer generated tokens.
+
+| Model | IFEval /541 | IFBench /300 | GSM8K /1,319 | Unfinished | Generated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 379 | 102 | 1,241 | 314 | 2,827,062 |
+| Records 20261020 | 438 | 131 | 1,255 | 165 | 2,001,211 |
+| Records 20261021 | 435 | 119 | 1,259 | 191 | 2,054,315 |
+| Records 20261022 | 445 | 127 | 1,247 | 171 | 1,919,904 |
+
+Resampling questions within each test for each fixed pair of checkpoints
+gave these changes in percentage points with 95% intervals.
+
+| Seed | IFEval | IFBench | GSM8K |
+| --- | ---: | ---: | ---: |
+| 20261020 | +10.91 [7.21, 14.60] | +9.67 [4.67, 15.00] | +1.06 [−0.08, 2.27] |
+| 20261021 | +10.35 [6.65, 13.87] | +5.67 [0.33, 11.00] | +1.36 [0.30, 2.43] |
+| 20261022 | +12.20 [8.50, 15.90] | +8.33 [3.00, 13.67] | +0.45 [−0.76, 1.59] |
+
+The third Clauses coordinator started after the final Records general
+evaluation stopped. All three training runs use interactive priority.
