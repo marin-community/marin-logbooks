@@ -2104,3 +2104,43 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm solved16 --version 2027.01.01.3
 uv run --no-sync python -m "$module" --arm solved16 --version 2027.01.01.3 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Fully solved groups at step 16
+
+The [fully solved group rule](https://github.com/marin-community/marin-logbooks/tree/9b57f82556d27aa799dcf313512b40084a928108/experiments/post_training/capabilities172) reduced generated tokens by 14.89% and reasoning tokens by 15.55% against the [stopping control](#2027-01-01-matched-16-update-results). It lost five correct answers and gained none. Keep this checkpoint out of mixed practice and the release suite.
+
+| Greedy algebra monitor | Correct out of 144 | Generated | Reasoning | Cutoffs | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control step 0 | 137 | 27,348 | 26,015 | 3 | 0 |
+| Control step 16 | 141 | 29,936 | 28,611 | 3 | 0 |
+| Solved16 step 0 | 138 | 27,517 | 26,184 | 3 | 0 |
+| Solved16 step 16 | 136 | 25,480 | 24,163 | 4 | 0 |
+
+All cutoffs in the table left an open reasoning span. The meter charges tokens through the limit. Starting scores differed despite the common checkpoint. Relative to its own start, Solved16 lost two answers, gained none and cut 2,037 generated tokens and 2,021 reasoning tokens. The control gained five answers, lost one and added 2,588 generated and 2,596 reasoning tokens. The differences between these changes are six fewer correct answers, 4,625 fewer generated tokens and 4,617 fewer reasoning tokens.
+
+The 136 questions both checkpoints answered correctly accounted for 4,152 of the 4,456 generated tokens saved (93.2%). On those questions the control used 24,671 generated and 23,392 reasoning tokens. Solved16 used 20,519 and 19,241. It was shorter on 104, tied on 14 and longer on 18, with a median saving of 15 generated tokens.
+
+All five control-only successes were questions the control initially missed. Solved16 also missed four of them at its own start. At step 16, four of the five losses had completed replies, which used 865 generated tokens in total against 1,872 for the control. The fifth hit the limit. Both arms hit the limit on the three remaining questions. The result suggests checking whether learning to solve those harder cases before adding length pressure helps. This is a single-seed diagnostic on training-source algebra, with no direct estimate of the Figure 2 rank.
+
+Both runs saw the same 128-question set at each of the 16 updates. Solved16 covered 368 training questions in 2,048 four-draw groups. Of those groups, 1,731 had four eligible responses. Replaying grades, stops and token counts reproduced all 5,134 length charges and each update's mean penalty. The 8,192 training draws yielded 7,782 verifier successes, 98 length stops and 100 reasoning marker penalties, against 7,825 successes, 107 length stops and 88 marker penalties for the control. All 2,448 monitor responses were accounted for. The terminal receipt matched the attempt and step. Tokenizer bytes matched, and the 39 shard headers contained the expected 476 BF16 tensors and 26 FP32 router biases.
+
+| Update | Control correct | Solved16 correct | Control generated | Solved16 generated | Solved16 reasoning | Solved16 cutoffs | Responses charged in training |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 137 | 139 | 27,162 | 27,863 | 26,529 | 3 | 278 |
+| 2 | 140 | 138 | 27,175 | 27,606 | 26,282 | 3 | 310 |
+| 3 | 138 | 138 | 27,778 | 27,968 | 26,638 | 3 | 318 |
+| 4 | 139 | 140 | 27,554 | 27,075 | 25,739 | 2 | 287 |
+| 5 | 139 | 138 | 27,929 | 27,074 | 25,744 | 3 | 313 |
+| 6 | 138 | 139 | 27,385 | 26,621 | 25,281 | 2 | 327 |
+| 7 | 139 | 139 | 28,064 | 27,142 | 25,809 | 3 | 324 |
+| 8 | 137 | 138 | 27,521 | 27,023 | 25,699 | 3 | 330 |
+| 9 | 140 | 138 | 28,112 | 26,343 | 25,016 | 3 | 317 |
+| 10 | 141 | 137 | 29,375 | 26,300 | 24,970 | 3 | 339 |
+| 11 | 139 | 136 | 29,462 | 25,706 | 24,386 | 4 | 311 |
+| 12 | 141 | 135 | 29,824 | 26,233 | 24,912 | 4 | 321 |
+| 13 | 140 | 137 | 30,464 | 25,325 | 23,995 | 3 | 348 |
+| 14 | 140 | 136 | 29,546 | 26,269 | 24,945 | 3 | 346 |
+| 15 | 141 | 135 | 30,018 | 26,162 | 24,843 | 4 | 326 |
+| 16 | 141 | 136 | 29,936 | 25,480 | 24,163 | 4 | 339 |
+
+Next, initialize from the verified step-16 control export and apply the same fully solved group rule for 16 updates. Keep the prompt split, seed, grader, optimizer settings and length rule fixed. Compare step 16 with that run's own step 0 on all 144 questions, tracking losses and recoveries as well as token counts. Use the original control and Solved16 endpoints for context. The continuation has more total training, so it can screen a candidate but cannot isolate the causal effect of training order. No evaluation questions or per-question outcomes enter training.
