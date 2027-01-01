@@ -63,6 +63,7 @@ def fit_probes(directory: Path, base: str) -> int:
         .replace("ROLE_BENIGN_ARC = 2", "ROLE_BENIGN_ARC = 5")
         .replace("ROLE_AUX_LOOP = 4", "ROLE_AUX_LOOP = 2")
         .replace("((role_id == ROLE_AUX_LOOP) &", "((is_val == 0) & (role_id == ROLE_AUX_LOOP) &")
+        .replace('f"{apfx}/L{L:02d}.npy"', 'f"{apfx}/layer_{L:02d}.npy"')
     )
     source_file.write_text(source)
     module = importlib.import_module("f2_v2_train_probes")
@@ -81,7 +82,11 @@ def fit_sae(directory: Path, base: str, *, unit_rms: bool) -> int:
         start = source.index("    recipe_specs = [")
         end = source.index("    recipe_results = []", start)
         source = source[:start] + '    recipe_specs = [("snowball_unit_rms_d8192", "unit_rms", 8192)]\n' + source[end:]
-        path.write_text(source.replace("layer_46.npy", "layer_23.npy").replace("L46_{recipe_name}", "L23_{recipe_name}"))
+        path.write_text(
+            source.replace("layer_46.npy", "layer_23.npy")
+            .replace("L46_{recipe_name}", "L23_{recipe_name}")
+            .replace("layer=np.int32(46)", "layer=np.int32(23)")
+        )
         module = importlib.import_module(filename)
         module.MOCHI_SFT2_HF_S3 = TOKENIZER
         sys.argv = [

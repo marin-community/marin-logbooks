@@ -1,0 +1,70 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Launch the December policy for a measured Snowball intervention."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import yaml
+from artifact_sources import BUCKET, EVAL_ROOT, RUN_MANIFEST
+from evalrecords.records import read_record
+from marin.evaluation.model_config import load_model_config
+from rigging.filesystem.storage_path import StoragePath
+
+from experiments.evaluation.policy.commands import cli
+
+VARIANTS = ("static-brake", "snappy", "distilled")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("variant", choices=VARIANTS)
+    parser.add_argument("--weights", required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    checkpoint = args.weights.rstrip("/")
+    if "IRIS_OUTPUT_DIR" not in os.environ or not checkpoint.startswith(f"{BUCKET}/marin/"):
+        parser.error("Use the Reno checkpoint and evaluation worker")
+    if "/private/" in checkpoint:
+        parser.error("This entry point is for the three public-checkpoint intervention measurements")
+    if not (StoragePath(checkpoint) / "model.safetensors.index.json").exists():
+        raise FileNotFoundError("The intervention weights must finish exporting before evaluation")
+    runs = json.loads(RUN_MANIFEST.read_text())
+    control = read_record(f"{EVAL_ROOT}/{runs['gpqa-diamond']}/record.json").model
+    original = control.source_config or control.config
+    if original is None:
+        raise ValueError("The baseline record must pin the model serving configuration")
+    model = original.model_dump(mode="json", exclude_none=True)
+    model.update(name=f"snowball-v025-{args.variant}", location=checkpoint)
+    model.pop("identity", None)
+    model.pop("revision", None)
+    with TemporaryDirectory(prefix="snowball-variant-eval-") as temporary:
+        file = Path(temporary) / "model.yaml"
+        file.write_text(yaml.safe_dump(model, sort_keys=False))
+        load_model_config(file)
+        options = [
+            "launch",
+            "--policy",
+            "marin-2026-12-10",
+            "--priority",
+            "batch",
+            "--federated-cluster",
+            "cw-rno2a",
+            "--model-config",
+            str(file),
+            "--secret-ref",
+            "secret/tasks/users/me/evals",
+            "--tracking-gh-issue",
+            "marin-community/marin-logbooks#242",
+        ]
+        if args.dry_run:
+            options.append("--dry-run")
+        cli.main(args=options)
+
+
+if __name__ == "__main__":
+    main()
