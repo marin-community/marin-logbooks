@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import fsspec
 from marin.inference.backend import ModelSpec
@@ -21,14 +22,28 @@ from scratch_olymp.masks import STEPS, VERSION, matrix, requests
 
 def score(server, directory, label, arm, rep, tag, rows, previous):
     out = f"{MATRIX}/{VERSION}/{arm}"
+    if tag != "p1":
+        assert arm == "main" and not previous
+        fs, folder = fsspec.core.url_to_fs(out)
+        fs.invalidate_cache()
+        prefix = f"{label}.m{rep}."
+        previous = [Path(key).name[len(prefix) : -4] for key in fs.glob(f"{folder}/{prefix}*.csv")]
+        previous.remove("base")
+        previous = ["base", *sorted(set(previous) - {"p1"})]
+        tag = f"{tag}t{uuid4().hex}"
     uri = f"{out}/{label}.m{rep}.{tag}.csv"
     batch = requests(rows, rep, arm)
+    expected = {(int(r["problem_id"]), float(r["hint"])) for r in batch}
     done = set()
     excluded = []
     for old in previous:
         path = f"{out}/{label}.m{rep}.{old}.csv"
         with fsspec.open(path, "rt") as handle:
-            done.update((int(r["problem_id"]), float(r["hint"])) for r in csv.DictReader(handle))
+            for row in csv.DictReader(handle):
+                key = (int(row["problem_id"]), float(row["hint"]))
+                assert key in expected and key not in done and row["model"] == label
+                assert len(row["passed"]) == (16 if rep == 8 else 2) and set(row["passed"]) <= set("01E")
+                done.add(key)
         excluded.append(path)
     if len(done) == len(batch):
         return
@@ -62,7 +77,6 @@ def score(server, directory, label, arm, rep, tag, rows, previous):
     with fsspec.open(uri, "rt") as handle:
         records = list(csv.DictReader(handle))
     keys = {(int(r["problem_id"]), float(r["hint"])) for r in records}
-    expected = {(int(r["problem_id"]), float(r["hint"])) for r in batch}
     assert len(records) == len(keys) and not keys & done and keys | done == expected
     assert all(len(r["passed"]) == (16 if rep == 8 else 2) and set(r["passed"]) <= set("01E") for r in records)
     print(f"Verified {uri} ({len(records)} rows)", flush=True)

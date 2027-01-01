@@ -74,6 +74,8 @@ def build(root, arm):
                 assert len(keys) == 5895
             for m, model in enumerate(NAMES[:5]):
                 files = sorted((root / "masks" / name).glob(f"{model}.m{rep}.*.csv"))
+                if any(path.name.endswith(".base.csv") for path in files):
+                    files = [path for path in files if not path.name.endswith(".p1.csv")]
                 values = read(files, model, keys, log)
                 for (pid, h), v in values.items():
                     if name == "redact":
