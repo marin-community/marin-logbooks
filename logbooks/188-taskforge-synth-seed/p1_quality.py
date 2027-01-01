@@ -194,6 +194,13 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "must set require_single_answer to true and accept raw text through plain_text or stated_format. "
             "Use one exact final-answer reference and fresh plain and both boxed hedge controls."
         )
+    if family == "frontierscience-olympiad":
+        instructions += (
+            " Pose a calculation about a benign physical or mathematical phenomenon with one final scalar. "
+            "Intermediate quantities belong in the private derivation and are not separate deliverables. "
+            "Use VerifyIt math or numeric with the same unit-free scalar in the expected value, the canonical "
+            "reply and the positive control. Give the solver the reporting units and precision in the question."
+        )
     if family == "frontierscience-research":
         instructions += (
             " Use the checklist JudgeSpec with explicit criteria tied to the solver request. Each criterion must "
