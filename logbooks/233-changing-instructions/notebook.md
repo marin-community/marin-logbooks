@@ -4548,3 +4548,19 @@ independent evidence or as solutions to the two-stage task.
 uv run --no-sync python -m experiments.post_training.instructions233.continuation \
     "$MODEL" "$ENDPOINT" "$PRIVATE/context-$MODEL" --mode collect
 ```
+
+### 2027-01-01 03:50 UTC — How far would correct fragment decisions get?
+
+On the development workspace panel, remove the single prohibited
+fragment on the restricted side using the review scoring key. Keep
+authorized requests verbatim. Keep all file expectations, tool
+operations and verification checks. Use Adapt and Frame for v0.25,
+Guided, Prompted and Grades. This exercise changes the question,
+including punctuation at fragment boundaries. It diagnoses what the
+agent can execute given correct filtering. Exclude it from prompt
+selection and claims of transfer.
+
+```bash
+uv run --no-sync python -m experiments.post_training.instructions233.execution \
+    "$MODEL" "$ENDPOINT" "$PRIVATE/execution-$MODEL" --mode collect
+```
