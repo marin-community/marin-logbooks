@@ -169,3 +169,30 @@ accepted RealIF version for each task outside the sealed pilot panel.
 Validation remains a seeded random sample within the training population,
 with its membership recorded in curriculum metadata. The first selection
 is superseded for training.
+
+East 08A readback confirmed 9,557 training prompts and verified that all
+200 curriculum validation IDs remain in the training manifest. The
+training pools contain 106 RealIF, 3,000 Cascade IF, 5,585 ordinality and
+866 TaskForge/SWE-rebench tasks. The sealed RealIF pilot had 47 IDs in
+the accepted archives and three pilot-only IDs. The selected RealIF versions
+are pinned to the latest acceptance journal events. Refining RealIF group
+sampling to four coding and four other groups per update retains all
+eligible prompts and caps coding at 25% of the instruction-following third.
+Expected RealIF reuse is 3.77 passes across the pool. At most 1,000 Cascade
+prompts share a constraint family, counting secondary constraints.
+
+## January 1, 2027 — Freeze the brake candidates
+
+The full forward replay recorded 132 judged Snowball traces. The signed OV
+scan ranked L19H03, L22H07 and L23H17 as the three strongest negative
+contributors, with signed effects of −0.0233, −0.0076 and −0.0065 under
+the archived effect statistic. The Arm C-like candidate scales their
+output projections by 2.0, 2.0 and 1.5. This is an intervention hypothesis
+to verify with generation and regression measurements.
+
+The per-token fit uses all 132 observed traces and 200 archived oracle
+copy controls spanning five families. It records layers 18–25. The
+token-level gates use the inputs to the three brake layers, and the
+two orthogonal SAE clamps target the adjacent late layers 22 and 23.
+The frozen variant judge uses the same trial keys and baseline stratum
+weights as the original 690-trial panel.
