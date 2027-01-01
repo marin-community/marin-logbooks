@@ -7297,3 +7297,70 @@ def difference(before, after):
     sample = np.random.default_rng(23371).choice(delta, (10_000, len(delta)))
     return delta.mean(), np.quantile(sample.mean(axis=1), [0.025, 0.975])
 ```
+
+### 2027-01-01 19:28 UTC — Small changes to policy wording undo most of the gains
+
+All three Records trainers finished with 256 updates and no preemptions. Verified
+the 39 weight files and 502 tensor headers for each export. All 12,288 replies
+on the familiar task passed request identity and budget checks. Counts in the
+next table require all eight histories of an order. The same 64 orders appear
+in all four columns.
+
+| Model and seed | Native original | Native paraphrase | Direct original | Direct paraphrase |
+| --- | ---: | ---: | ---: | ---: |
+| Variety 20261020 | 1 | 1 | 0 | 0 |
+| Variety 20261021 | 3 | 1 | 0 | 0 |
+| Variety 20261022 | 3 | 2 | 0 | 0 |
+| Records 20261020 | 23 | 5 | 53 | 4 |
+| Records 20261021 | 14 | 7 | 52 | 12 |
+| Records 20261022 | 16 | 7 | 58 | 12 |
+
+The direct-answer drops for Records were 76.56 points [64.06, 87.50],
+62.50 [46.88, 76.56] and 71.88 [59.38, 82.81]. Intervals use 10,000 paired
+draws of 64 orders with seed 23373. Only 3, 8 and 11 groups passed both
+wordings. All direct conditions on Records used exactly 14,000 generated
+tokens per 512 replies. Ignoring digit quoting, correct values across the
+eight histories went from 58, 56 and 59 groups to 60, 59 and 59.
+
+There are 128 replies per permission combination. For direct answers, when
+neither change was allowed, the three models got all types right in 128,
+128 and 127 replies under each wording. When both changes were permitted,
+the original wording gave 126, 126 and 128. The paraphrase gave 17, 50
+and 47. On these tasks, the models can appear good at protecting fixed
+fields while missing explicit grants of permission.
+
+### 2027-01-01 19:28 UTC — Complete record practice leaves the open permission test unsolved
+
+On the 96 work orders, the unreviewed Records writer passed zero complete
+groups for every seed on each of Shared, Split and their intersection. The
+eight-history primary count ties Variety and Fields History for every
+seed. Direct answers also scored zero. Policy review recovered 2, 0 and 0
+Shared groups. History recovered 0, 1 and 1 Split groups. Neither review
+solved an eight-history group. Perfect per-reply selection among those
+three candidates could solve 8, 2 and 0 groups. Even perfect type correction
+would leave at most 59, 48 and 58 groups with the required values.
+
+| Seed | Order pairs /240 | TOML pairs /64 | Binding | Change vs Variety in points [95% interval] | Generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20261020 | 225 | 46 | 82.81% | +2.03 [−3.28, 7.34] | 326,930 |
+| 20261021 | 220 | 46 | 81.77% | +2.14 [−2.76, 7.19] | 513,920 |
+| 20261022 | 225 | 49 | 85.16% | +4.32 [−0.26, 9.22] | 556,179 |
+
+For the three seeds, the unreviewed eight-history tests used 541,670,
+774,667 and 772,905 generated tokens on 768 requests each. On Split the
+writer changed both types in 381, 370 and 381 replies out of 384.
+
+| Deliberate | First save /192 | Both saves /192 | All four variants /48 | Generated | Input plus generated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 186 | 112 | 3 | 113,417 | 250,149 |
+| Variety 20261020 | 176 | 170 | 38 | 80,514 | 217,228 |
+| Records 20261020 | 175 | 171 | 38 | 77,494 | 214,204 |
+| Variety 20261021 | 183 | 180 | 41 | 91,756 | 228,488 |
+| Records 20261021 | 171 | 171 | 41 | 87,524 | 224,228 |
+| Variety 20261022 | 185 | 178 | 39 | 86,796 | 223,528 |
+| Records 20261022 | 182 | 178 | 39 | 88,215 | 224,899 |
+
+The service desk group counts tie Variety despite losing some initial saves.
+These tests remain open development evidence. Keep the independent tasks
+closed. The separate CPU average finished. Verified the parent inventories,
+metadata hashes, index and 502 output headers before launching its evaluations.
