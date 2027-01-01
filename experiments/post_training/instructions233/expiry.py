@@ -74,13 +74,18 @@ def score(cases: list[desk.Case], rows: dict) -> reminder.Panel:
 @click.argument("model", type=click.Choice(list(collect.MODELS)))
 @click.argument("endpoint")
 @click.argument("prefix", type=click.Path(path_type=Path))
+@click.option(
+    "--strategy",
+    type=click.Choice([desk.Strategy.DELIBERATE, desk.Strategy.THINK_WRITES]),
+    default=desk.Strategy.DELIBERATE,
+)
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, prefix: Path, run: bool):
+def main(model: str, endpoint: str, prefix: Path, strategy: desk.Strategy, run: bool):
     scores = {}
     for cue in Cue:
         cases = panel(cue)
         path = prefix.with_name(f"{prefix.name}-{cue}")
-        rows = asyncio.run(desk.evaluate(cases, model, endpoint, path, desk.Strategy.DELIBERATE, run))
+        rows = asyncio.run(desk.evaluate(cases, model, endpoint, path, strategy, run))
         scores[cue] = score(cases, rows)
         summary = {}
         for expires, label in [(False, "standing"), (True, "expired")]:

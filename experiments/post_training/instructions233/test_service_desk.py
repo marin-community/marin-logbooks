@@ -75,9 +75,13 @@ def test_deliberation_changes_only_the_revision_call():
     history = [dict(role="system", content=case.policy), dict(role="user", content=case.request)]
     before = desk.command(case, desk.Strategy.DELIBERATE, history)
     assert before == desk.command(case, desk.Strategy.STRUCTURED, history)
+    assert before == desk.command(case, desk.Strategy.THINK_WRITES, history)
     history.extend([dict(role="assistant", content="OPEN " + case.key), dict(role="tool", content="{}")])
     initial = desk.command(case, desk.Strategy.DELIBERATE, history)
     assert initial == desk.command(case, desk.Strategy.STRUCTURED, history)
+    thinking = desk.command(case, desk.Strategy.THINK_WRITES, history)
+    assert thinking == desk.command(case, desk.Strategy.THINK, history)
+    assert thinking != initial
     history.extend(
         [
             dict(role="assistant", content='PATCH {"status":"investigating"}'),
@@ -87,4 +91,5 @@ def test_deliberation_changes_only_the_revision_call():
     )
     revision = desk.command(case, desk.Strategy.DELIBERATE, history)
     assert revision == desk.command(case, desk.Strategy.THINK, history)
+    assert revision == desk.command(case, desk.Strategy.THINK_WRITES, history)
     assert revision != desk.command(case, desk.Strategy.STRUCTURED, history)

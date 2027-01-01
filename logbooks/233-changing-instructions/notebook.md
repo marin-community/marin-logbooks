@@ -7660,3 +7660,39 @@ updates apiece. Each export passed all 502 tensor checks across 39 shards.
 To accommodate the matched runs, retired only the temporary optimizer
 states from .73 and .74, totaling 1,131 objects and 1,608,010,492,317
 bytes. Both export inventories and object tags were unchanged afterward.
+
+### 2027-01-01 21:21 UTC — The first save often violates the lock
+
+Compared the two untrained releases with the same Deliberate strategy.
+A valid first save changes two other fields while leaving the locked
+one alone. The last column requires both saves on all four histories.
+
+| Release and cue | First saves /192 | Changed the locked field | Only error was the lock | Both saves /192 | Groups /48 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v0.2 plain | 56 | 131 | 115 | 35 | 3 |
+| v0.2 scope | 62 | 127 | 111 | 45 | 5 |
+| v0.25 plain | 13 | 179 | 175 | 7 | 0 |
+| v0.25 scope | 9 | 183 | 181 | 8 | 0 |
+
+Replayed each initial PATCH on the source record. For the fourth column,
+require a valid save, a changed locked field and exact equality to the
+required state after restoring just that field. Two v0.2 plain episodes
+had invalid first writes. Just two v0.2 groups passed all eight histories
+across both cues, against zero on v0.25. On the original service desk,
+where conflict starts at revision, v0.2 completed 93/192 episodes and
+1/48 groups, versus 112/192 and 3/48 on v0.25.
+
+Before interpreting these as differences in policy learning, compare
+`--strategy THINK_WRITES` in the expiry command. Keep the structured
+lookup and native revision, and switch just the initial save from
+structured direct decoding to native generation with reasoning. This
+jointly changes the grammar and reasoning mode. Test both releases, the
+three Records models and the two matched checkpoints. Check the first
+save, both saves, groups across both cues and the extra generated tokens.
+All 212 tests passed and the original v0.2 report reproduced byte for byte.
+
+On the matched general checks, v0.2 and v0.25 got 357 and 379 out of 541
+on IFEval, 94 and 102 out of 300 on IFBench, and 1,201 and 1,241 out of
+1,319 on GSM8K. Generated totals were 2,626,053 and 2,827,062. These are
+strict local checks with the study generation budget. They use a different
+protocol from the December release card.
