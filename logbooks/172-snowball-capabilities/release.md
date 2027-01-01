@@ -1932,3 +1932,9 @@ module=experiments.post_training.capabilities172.release_rl
 uv run --no-sync python -m "$module" --version 2026.12.31.2
 uv run --no-sync python -m "$module" --version 2026.12.31.2 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-01 Calcsteps export and practice comparison
+
+The Calcsteps coordinator and all four training workers succeeded without preemption. The 17 training losses were finite, starting at 0.87356 and ending at 0.30244. The trainer saved the native checkpoint and finished exporting step 16. The configuration and weight index match Boxperiod byte for byte. All 79 weight shards have the expected names and sizes, totaling 268,315,593,568 bytes. These checks verify the export layout. The private manifest has SHA-256 `2824240535ba6bb1c569250404ce016f68a0c29e1950fae9599d29dd72d675be`.
+
+Use `ih172-release28-practice-calcsteps-e433717881` for the [planned comparison](#2026-12-31-replace-gsm8k-prose-with-checked-calculator-steps) against the frozen release and Boxperiod controls. The preview checked 256 distinct requests and interactive priority for the coordinator and inference worker. Of 3,405 bundled files, only the inference placement timeout differs from the pinned base. The 12-hour queue allowance leaves the generation and scoring settings unchanged. The training loss alone gives no evidence of shorter generation or preserved accuracy.
