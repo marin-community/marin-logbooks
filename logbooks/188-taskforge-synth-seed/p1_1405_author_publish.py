@@ -9,16 +9,21 @@ import sys
 from collections import Counter
 from hashlib import sha256
 
+from openai import AsyncOpenAI
 from p1_decon import CONTROL_COUNT, compare, prepare, read, write
 from p1_direct_materialization import abandoned_slots, publish_acceptances, stage_native_input
 from p1_grader_audit import packet_judge_connection, packet_judge_grade
+from p1_grader_probes import PACKET_JUDGE_URL
+from p1_longbench_blind import task_control
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_reviewed_native import solver_identity
 from p1_rno_resize import wait_for_writer
+from p1_round_seven import blind_admitted
 from p1_screened_status import effective_slots, slot_status_paths
 from p1_seed_l1 import score_l1
 from p1_seeds import qualified_seed_rows
 from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import require_secret
 from taskcompendium.models import judge_spec
 from taskforge.driver import WORKPIECE, difficulty_receipt, input_key
 from taskforge.model.workpiece import Terminal
@@ -67,6 +72,11 @@ async def judge_reference(task):
     connection = packet_judge_connection()
     grades = await asyncio.gather(*(packet_judge_grade(task, answer, connection) for _ in range(5)))
     return [{"status": grade.status.value, "reward": grade.reward} for grade in grades]
+
+
+async def longbench_control(task, source, digest):
+    async with AsyncOpenAI(base_url=PACKET_JUDGE_URL, api_key=require_secret("TOGETHER_API_KEY")) as client:
+        return await task_control(client, task, source, digest)
 
 
 def main():
@@ -121,6 +131,16 @@ def main():
         if identity in identities:
             outcomes["duplicate_solver_input"] += 1
             continue
+        evidence = {}
+        if family == "longbench-v2":
+            source = read(StoragePath(row["seed_evidence"]))["document"]
+            control = asyncio.run(longbench_control(submission.task, source, submission.digest))
+            path = output / "no-document" / f"{submission.digest}.json"
+            write(path, control)
+            if not blind_admitted(control):
+                outcomes["blocked_no_document_control"] += 1
+                continue
+            evidence["no_document_control"] = str(path)
         replays = asyncio.run(judge_reference(submission.task))
         if replays:
             write(output / "oracle-replays" / f"{submission.digest}.json", replays)
@@ -139,6 +159,7 @@ def main():
         items.append(
             {
                 **row,
+                **evidence,
                 "key": key,
                 "original_status": original,
                 "prior_status": original,

@@ -9,7 +9,9 @@ from random import Random
 
 import pytest
 from export import with_oracle_answer
+from p1_longbench_blind import task_control
 from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
+from p1_round_seven import blind_admitted
 from shellbox.machine import NetworkPolicy
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import GradeResult, Outcome
@@ -23,16 +25,19 @@ from taskcompendium.models import (
     TaskSpec,
     TextMessage,
     VerifyitGrader,
+    verifyit_spec,
 )
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import Repaired, Submission, Workpiece
 from taskforge.policy import Prompt
+from taskforge.stages.quality import read_choices
 from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE
+from taskforge.stages.stdio_samples import samples_in_prompt, samples_match_cases
 from taskforge.stages.workspace_contract import workspace_contract_findings
 from verifyit.modes.grade_workspace_state import read_assertions
-from verifyit.spec import ExactSpec
+from verifyit.spec import ExactSpec, McqSpec, StdioSpec
 
 
 def task_with(prompt, verifier):
@@ -97,6 +102,54 @@ def test_numeric_olympiad_brief_does_not_offer_a_judge_fallback():
     assert "Leave grader.placement unset" in numeric
     assert "JudgeSpec fallback" not in numeric
     assert "JudgeSpec fallback" in general
+
+
+def test_livecodebench_brief_example_matches_its_fresh_stdio_contract():
+    rendered = Prompt(verifier_prompt_template("livecodebench", ("stdio",))).render()
+    grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
+    _, heading, samples = rendered.partition("### Sample Input 1")
+    task = task_with(heading + samples, ExactSpec(expected=("5",)))
+    task = task.model_copy(update={
+        "grader": grader,
+        "resources": ResourceGroups(verifier=(
+            inline_resource("cases/input_1.txt", b"2 3\n"),
+            inline_resource("cases/output_1.txt", b"5\n"),
+        )),
+    })
+    spec = verifyit_spec(grader)
+
+    assert isinstance(spec, StdioSpec)
+    samples = samples_in_prompt(task)
+    assert samples == ((b"2 3\n", b"5\n"),)
+    assert samples_match_cases(task, spec, samples)
+
+
+@pytest.mark.asyncio
+async def test_longbench_final_control_solves_only_the_last_question(monkeypatch):
+    source = "A. Inventory log\nEarlier entries have incomplete temperature records."
+    question = "Which entry resolves both gaps?\n\nA. First entry\nB. Last entry\nC. Middle entry\nD. None"
+    task = task_with(question, McqSpec(expected="B", options=4, require_single_answer=True))
+    task = task.model_copy(update={
+        "context": ConversationInput(events=(TextMessage(role="user", content=source), *task.context.events)),
+    })
+    guesses = iter("BBCBD")
+    received = []
+
+    async def sample(_client, prompt):
+        received.append(prompt)
+        return next(guesses)
+
+    monkeypatch.setattr("p1_longbench_blind.sample_choice", sample)
+    receipt = await task_control(None, task, source, "final-digest")
+
+    assert read_choices(task).valid
+    assert received == [question] * 5
+    assert receipt["submission_sha256"] == "final-digest"
+    assert receipt["correct"] == 3
+    assert not blind_admitted(receipt)
+    assert (await task_control(None, task, "Source missing from solver context", "final-digest"))["status"] == (
+        "missing_document"
+    )
 
 
 def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():

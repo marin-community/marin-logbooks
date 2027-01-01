@@ -17,9 +17,9 @@ from p1_grader_audit import current_workpiece
 from p1_grader_probes import PACKET_JUDGE_EFFORT, PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import require_secret
-from taskcompendium.models import verifyit_spec
+from taskcompendium.models import TaskSpec, VerifyitGrader, verifyit_spec
 from taskcompendium.submission import final_user_text
-from taskforge.stages.quality import CHOICES
+from taskforge.stages.quality import CHOICES, visible_text
 from verifyit.spec import McqSpec
 
 V9_SHA = "ce5f21ecd374ca3794a53c58da97256fad5938ef644399f37bda70227184c98d"
@@ -83,6 +83,39 @@ async def sample_choice(client: AsyncOpenAI, question: str) -> str | None:
         if match := BOX.fullmatch(response.choices[0].message.content or ""):
             return match[1]
     return None
+
+
+async def task_control(client: AsyncOpenAI, task: TaskSpec, source: str, digest: str) -> dict:
+    """Bind five document-free solves to a fresh full-context LongBench draft."""
+    receipt = {
+        "submission_sha256": digest,
+        "model": PACKET_JUDGE_MODEL,
+        "provider": "Together",
+        "effort": PACKET_JUDGE_EFFORT,
+        "temperature": 1.0,
+        "trials": SAMPLES,
+        "choices": [],
+        "correct": None,
+    }
+    if not isinstance(task.grader, VerifyitGrader) or task.grader.placement is not None:
+        return {**receipt, "status": "invalid_verifier"}
+    spec = verifyit_spec(task.grader)
+    if not isinstance(spec, McqSpec) or spec.options != 4 or not spec.require_single_answer:
+        return {**receipt, "status": "invalid_verifier"}
+    if not source.strip() or not any(source.strip() in text for _, text in visible_text(task)):
+        return {**receipt, "status": "missing_document"}
+    try:
+        question = question_only(final_user_text(task.context.events), source)
+    except ValueError:
+        return {**receipt, "status": "question_extraction_failed"}
+    choices = await asyncio.gather(*(sample_choice(client, question) for _ in range(SAMPLES)))
+    return {
+        **receipt,
+        "question_sha256": sha256(question.encode()).hexdigest(),
+        "choices": choices,
+        "correct": choices.count(spec.expected) if all(choices) else None,
+        "status": "graded" if all(choices) else "incomplete",
+    }
 
 
 async def measure(p1: StoragePath, output: StoragePath) -> None:

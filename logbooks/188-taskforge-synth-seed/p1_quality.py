@@ -28,7 +28,7 @@ from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visi
 from taskforge.stages.quality import words as normalized_words
 from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS, RESEARCH_PROMPT_ONLY_FILE
 from verifyit.modes.grade_mcq import extract_final_choice
-from verifyit.spec import McqExtraction, McqSpec, WorkspaceStateSpec
+from verifyit.spec import McqExtraction, McqSpec, StdioSpec, WorkspaceStateSpec
 
 DOCUMENT_ONLY = frozenset({"facts-grounding-v2", "longbench-v2"})
 PDBTHINK_STRUCTURE_IMPORTER = "structural-query-v1"
@@ -185,8 +185,10 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         instructions += (
             " Cross distractor variants when options contain several factual clauses. Each changed value "
             "must recur in at least two options. Avoid a key that can be identified by majority-voting "
-            "the options without reading the document. Include four explicitly labeled options. Leave grader.placement "
-            "unset. VerifyIt MCQ grades the answer in process."
+            "the options without reading the document. Keep the entire unmodified source in an earlier user "
+            "message. Keep the final user message for the question and exactly four choices, one per line in this "
+            "format:\nA. First option\nB. Second option\nC. Third option\nD. Fourth option\n"
+            "Use the assigned key position. Leave grader.placement unset. VerifyIt MCQ grades the answer in process."
         )
     if family in {"imo-answerbench", "frontierscience-olympiad"}:
         instructions += (
@@ -255,13 +257,25 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "The complete proof must receive full credit, and its first third must score zero."
         )
     if "stdio" in allowed:
+        example = verifyit_package(
+            StdioSpec(command="python3 solution.py", cases="cases", workspace="/app", submission_path="/app/solution.py"),
+            placement=GraderMachine(
+                environment=requirements(image=GRADER_BASE_IMAGE, workdir="/app").model_copy(
+                    update={"network": NetworkPolicy.DENY}
+                )
+            ),
+        ).grader
         instructions += (
-            " Request a complete Python program in the final chat reply. Use VerifyIt stdio with "
-            "submission_path /app/solution.py and command python3 solution.py on the approved fresh Python "
-            "grader_machine. Provide a separate cases/input_N.txt and cases/output_N.txt resource for each "
-            "private test case. Add at least one fenced Sample Input and Sample Output pair to the visible prompt. "
-            "Run the canonical solution on each sample to generate its output and include the identical pair in "
-            "the verifier cases. Keep the canonical solution and derivation in the private oracle resources."
+            " Request a complete Python program in the final chat reply. Use this valid task.json grader field. "
+            "The fresh grader needs no collect commands or artifacts.\n"
+            f"```json\n{example.model_dump_json(exclude_none=True)}\n```\n"
+            "Provide paired resources.verifier files cases/input_N.txt and cases/output_N.txt. Start with a "
+            "visible sample. Use this exact layout with your own verified values:\n"
+            "### Sample Input 1\n```text\n2 3\n```\n### Sample Output 1\n```text\n5\n```\n"
+            "The two headings must have the same number. Explanations go after the pair. Run the canonical "
+            "program on the sample and include its exact input and output bytes, including each final newline, "
+            "in the paired verifier files. Keep the canonical solution in the private oracle resources. Fix any "
+            "draft or sample failure before grading it again. Submit once the reference and controls pass."
         )
     if family == "mrcr":
         instructions += (
