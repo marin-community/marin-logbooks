@@ -29,6 +29,7 @@ PILOT_VERSION = "2026.12.31.2"
 CONTROL_VERSION = "2027.01.01.2"
 DUAL_VERSION = "2027.01.01.7"
 DUAL16_VERSION = "2027.01.01.8"
+DUAL_SHORT_VERSION = "2027.01.01.9"
 
 
 class Arm(StrEnum):
@@ -36,6 +37,7 @@ class Arm(StrEnum):
     CONTROL = "stop16"
     DUAL = "dual16"
     DUAL_SHORT = "dualshort"
+    DUAL_MORE = "dualmore"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -65,7 +67,10 @@ def stage_dual_short(*, source: str, output: str) -> None:
 
 def experiment(version: str, arm: Arm) -> ArtifactStep:
     """Initialize a new optimizer from the selected read-only policy export."""
-    if arm == Arm.DUAL_SHORT:
+    if arm == Arm.DUAL_MORE:
+        parent, revision, step = Arm.DUAL_SHORT.job_name, DUAL_SHORT_VERSION, MATCHED_UPDATES
+        source_name = "inputs/ih172-dualshort-exports"
+    elif arm == Arm.DUAL_SHORT:
         parent, revision, step = Arm.DUAL.job_name, DUAL16_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-dual16-exports"
     elif arm == Arm.DUAL:
@@ -89,7 +94,7 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
-    if arm == Arm.DUAL_SHORT:
+    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE):
         data = apply(dataset, stage_dual_short, version=version, source=source, output=OUT)
     elif arm == Arm.DUAL:
         data = apply(dataset, release_dual.stage, version=version, source=source, output=OUT)

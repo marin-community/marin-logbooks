@@ -2448,3 +2448,13 @@ Direct marker faults on sampled training responses fell from 34/684 in the first
 Run Dualmore from the verified Dualshort step-16 export for 16 more on-policy updates with a fresh optimizer. Hold the split, seed, shaping and algebra length rule fixed. This tests whether continuing the recipe can reduce the remaining errors and length together. It cannot isolate the effect of restarting the optimizer.
 
 Use only the final step for promotion. Require at least 141/144 algebra and 63/64 direct correct with neither below its own step zero, zero direct markers, at most two algebra boundary faults and at most two cutoffs. Both generated and reasoning tokens must fall below step zero and the prior endpoint (31,336 and 24,608). Compare sampled direct marker rates over the final four updates against the first four and the prior endpoint block. Report paired changes and any regressions. Keep all practice and release requirements unchanged.
+
+[Dualmore](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer from Dualshort step 16. It uses the same 16-update SkyRL configuration, seed 1721231 and mixed split. Verify actual training groups and charges against the archived draws. Reuse the monitor unchanged. Compare step 16 against this run’s step zero and the prior Dualshort endpoint.
+
+The data round trip verified all 560 training and 208 monitor rows. Only the 368 algebra training rows carry a length rule. The direct rows retain their mode label and have no length charge. All 36 targeted tests passed, including a native check of boundary penalties together with the length rule. Preflight verified the parent inventory, launcher bundle and interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm dualmore --version 2027.01.01.10
+uv run --no-sync python -m "$module" --arm dualmore --version 2027.01.01.10 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```
