@@ -728,3 +728,36 @@ Generate business records and complete messages with GLM-4.7-Flash. Require dete
 ### Paired evaluation protocol
 
 Use [desk_large](desk_large.py) to run one policy per job with the pinned held-out archive digest. Pass the independently measured export fingerprint only for the second job. The private replay checks task membership, per-turn action results, rewards, sampling parameters, interleaved history and draw seeds. In addition to success and pass@4, count completed successes within 8,192 completion tokens per episode using the same retrospective cutoff as the pilot. The [training preset](../../experiments/post_training/snowball_rl.py) is `train-desk-scale`. It retains the pilot's synchronous buffer and sampling settings. Replaying 960 previously saved interleaved pilot attempts after generalizing the comparison reproduced the earlier held-out totals of 51 and 72 successes.
+
+### Snowball transfer after 32 updates
+
+2027-01-01 UTC. **Success rose from 30.4% to 69.0% on 120 held-out tasks.** All 12 held-out operation families improved. Each uses familiar APIs and one of ten ticket-routing patterns shared with training. This is evidence for learning new combinations of rules within a service desk. We have one training run, one generator and 12 held-out families. We have no evidence here about transfer to a different application.
+
+GLM-4.7-Flash generated 600 new businesses and requests. The first pass accepted 516 requests. A separate strict reviewer rejected every case, sometimes demanding irrelevant details. We discarded its judgments. We used shuffled-choice recovery of the intended business and routing actions, checked candidates and had GLM clarify 28 flagged requests. The final messages are unedited model outputs. The author and the reader were the same model, so this is a consistency check and can miss shared mistakes. All 600 cases passed CPU checks for reference, alternative, reset and seven incorrect policies, including a change followed by an undo. Another 1,800 checks through the SkyRL loader passed. The locked training set matched the 480 training records exactly. No earlier pilot task IDs or held-out operation families entered training.
+
+The [paired evaluator](desk_large.py) reproduced all 960 saved attempts on CPU. Each policy saw the same task and draw seeds. The intervals resample entire operation families together across policies, with 20,000 bootstrap draws. They describe sampling across these families, excluding training-seed uncertainty.
+
+| Held-out measure | Release | Step 32 | Change |
+|---|---:|---:|---:|
+| Per-attempt success | 146/480 (30.4%) | 331/480 (69.0%) | +38.5 pp (95% CI +32.5 to +44.0) |
+| At least one success in four | 77/120 (64.2%) | 115/120 (95.8%) | +31.7 pp (95% CI +24.2 to +39.2) |
+| Success within 8,192 completion tokens | 125/480 | 315/480 | +39.6 pp |
+| Mean completion tokens | 5,294 | 5,170 | −2.3% |
+| Passes per million completion tokens | 57.5 | 133.4 | 2.32× |
+| Length stops | 22 | 3 | −19 |
+| Turn-limit stops | 129 | 63 | −66 |
+
+Ninety-three tasks improved by number of successes, 23 tied and four regressed. Thirty-nine tasks went from zero successes to at least one. One changed in the other direction. The 8,192-token cutoff counts finished passes within that budget retrospectively.
+
+**Check on what improved.** We reconstructed the business records separately from ticket routing for each attempt. Ignoring ticket changes, the billing or calendar records matched the reference on 205/480 attempts for release and 367/480 after training. This measure improved in every family. Ticket records alone matched on 262 and 423 attempts respectively. Comparing only final records would accept 149 and 337 attempts, versus 146 and 331 with the full grader. The full grader also checks which tickets were written and whether a field was changed more than once. For the 477 passes, after ignoring server timestamps and ordering, the only differences from reference records were permitted optional reason codes. Requiring those to match exactly would leave 106 and 277 successes. These checks did not identify a shortcut explaining the gain.
+
+**Training reward.** The first four batches averaged 25.4% and the last four 63.3%. The successive four-batch averages were 25.4%, 26.0%, 39.1%, 46.5%, 56.1%, 56.1%, 62.1% and 63.3%. These are pre-update training samples on changing batches. Verifier coverage was 100% across 4,096 samples. Malformed tool-call warnings occurred, with zero recorded rollout, submission or invalid-task failures.
+
+**Run record.** [Source and recipe](https://github.com/marin-community/marin-logbooks/tree/23b4743f812f14bd9dc1c30e6612c19b9f88aa98/logbooks/206-festival), preset `train-desk-scale@eb786dd6`, locked selection `desk-scale-206@2027.01.01.1484720`, attempt `a2041ecfa605`. The coordinator restarted automatically after a preemption before training. The native receipt confirmed success, zero staleness, a terminal manifest and a step-32 export with 39 shards and byte-identical tokenizer files. Baseline evaluation had two preemptions. The final evaluation had none. Estimate about 86 H100-hours for the successful training worker and about 100 H100-hours including generation, export and both evaluations, excluding preempted work and queue time. Marina dashboard publication lacked a Cloudflare session. Results are from the native receipt, saved metrics and CPU replay.
+
+| Artifact | SHA-256 or sampled fingerprint |
+|---|---|
+| Training archive | `d5ee3f908bb9e6b6bd9fc56b96112bc6ca8852350f07b7f748629bd9d57978e9` |
+| Held-out archive | `ac5dba45bcc0a8257a12e14dcf65cc157b94e02b624e86ebfaa79f532a6dc37d` |
+| Step-32 sampled fingerprint | `500cacdbe27ac09fa28c1ff344565b73583613e08be7c7a59866bedea67ba75d` |
+| Private analysis bundle | `eca308d659fc8218dd90849b6d09244d73588d1c25eacaf459030ad7584053f3` |
