@@ -70,6 +70,7 @@ def score(model, root):
             row["finish"] == "length",
             compare.target_text(root, assisted) == text,
             sum(row["other"]) - sum(row["gold"]),
+            sum(len(text[c:d].encode()) for c, d in changed),
         ]
         groups[key.split("-")[0]].append(values)
         groups["all"].append(values)
@@ -77,11 +78,11 @@ def score(model, root):
             groups["original"].append(values)
         if not key.startswith("games"):
             groups["nongame"].append(values)
-    return {k: np.array(v).reshape(-1, 2, 10) for k, v in groups.items()}
+    return {k: np.array(v).reshape(-1, 2, 11) for k, v in groups.items()}
 
 
 def summarize(data):
-    nll, size, change, tokens, win, exact, valid, truncated, prefill, _ = data.sum(axis=(0, 1))
+    nll, size, change, tokens, win, exact, valid, trunc, prefill, _, changed_size = data.sum(axis=(0, 1))
     return [
         round(nll / size / math.log(2), 4),
         round(change / tokens, 4),
@@ -90,21 +91,24 @@ def summarize(data):
         int(exact),
         int(data[:, :, 5].prod(1).sum()),
         int(valid),
-        int(truncated),
+        int(trunc),
         int(prefill),
         int(data[:, :, 8].prod(1).sum()),
         int((data[:, :, 9].sum(1) > 0).sum()),
+        round(change / changed_size / math.log(2), 4),
     ]
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     snow, qwen = [score(m, root) for m in ["snow", "qwen"]]
-    print("bpb, changed nats/token, win, both win, exact, both exact, valid, truncated, prefill, both, assignment")
+    print("bpb, changed nats, win, both win, exact, both exact, valid, trunc, prefill, both, assignment, changed bpb")
     rng = np.random.default_rng(245)
     for k, a in snow.items():
         b = qwen[k]
-        print(k, len(a), summarize(a), summarize(b))
+        print(k, len(a), json.dumps(summarize(a)), json.dumps(summarize(b)))
+        match = (a[:, :, 9].sum(1) > 0).astype(float) - (b[:, :, 9].sum(1) > 0)
+        print("assignment delta CI", np.quantile(rng.choice(match, (10000, len(a))).mean(1), [0.025, 0.975]))
         for j in [4, 5]:
             delta = a[:, :, j].prod(1) - b[:, :, j].prod(1)
             ci = np.quantile(rng.choice(delta, (10000, len(a))).mean(1), [0.025, 0.975])

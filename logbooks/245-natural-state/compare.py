@@ -69,8 +69,8 @@ def sample(root):
                 yield f"{family}-{index}-{j}", prompt, branch["answer"], doc["branches"][1 - j]["answer"]
 
 
-def verify(root):
-    with gzip.open(root / "withdraw" / "runtime.jsonl.gz") as f:
+def verify(root, project="runtime"):
+    with gzip.open(root / "withdraw" / f"{project}.jsonl.gz") as f:
         rows = list(map(json.loads, f))
     queries = []
     for row in rows:
@@ -86,7 +86,7 @@ def verify(root):
                 queries.append((f"{ref}:{name}", value))
     result = (
         subprocess.check_output(
-            ["git", "-C", str(root / "input/runtime.git"), "cat-file", "--batch-check=%(objectname)"],
+            ["git", "-C", str(root / f"input/{project}.git"), "cat-file", "--batch-check=%(objectname)"],
             input="".join(q + "\n" for q, _ in queries).encode(),
         )
         .decode()
