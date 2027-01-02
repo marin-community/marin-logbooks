@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Counterfactual CSS with an important preview, competing layer and inherited variable."""
 import json
+import logging
 import random
 import subprocess
 from pathlib import Path
@@ -12,8 +13,20 @@ IMAGE = "mcr.microsoft.com/playwright/python@sha256:3de745b23fc4b33fccbcb3f592ee
 
 
 def replay(cases, deps):
+    attempt = 0
+    while True:
+        run = container_run(cases, deps)
+        if not run.returncode:
+            return [json.loads(line) for line in run.stdout.splitlines()]
+        if attempt == 2 or "BrowserType.launch" not in run.stderr or "SIGSEGV" not in run.stderr:
+            raise RuntimeError(run.stderr)
+        logging.warning("Browser crashed on launch before replay. Retrying batch.")
+        attempt += 1
+
+
+def container_run(cases, deps):
     browser = Path(__file__).resolve().with_name("browser.py")
-    run = subprocess.run(
+    return subprocess.run(
         [
             "docker",
             "run",
@@ -49,9 +62,6 @@ def replay(cases, deps):
         text=True,
         capture_output=True,
     )
-    if run.returncode:
-        raise RuntimeError(run.stderr)
-    return [json.loads(line) for line in run.stdout.splitlines()]
 
 
 def candidate(row):
