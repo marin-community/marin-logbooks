@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from hashlib import sha256
 
 from openai import AsyncOpenAI
-from p1_decon import CONTROL_COUNT, compare, merge_l1, prepare, read, write
+from p1_decon import CONTROL_COUNT, compare, merge_l1, prepare, project_screened, read, write
 from p1_direct_materialization import abandoned_slots, publish_acceptances, stage_native_input
 from p1_grader_audit import packet_judge_connection, packet_judge_grade
 from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
@@ -155,7 +155,9 @@ def longbench_screen_rows(output: StoragePath, rows: list[dict], *, measure: boo
     for row in rows:
         digest = row["final_digest"]
         path = output / "no-document" / f"{digest}.json"
-        receipt = read(path) if path.exists() else None
+        previous = StoragePath(row["no_document_control"]) if "no_document_control" in row else path
+        receipt_path = path if path.exists() else previous
+        receipt = read(receipt_path) if receipt_path.exists() else None
         if receipt is None or (measure and receipt["status"] == "incomplete"):
             if not measure:
                 raise ValueError("LongBench digest is missing its document-free screening receipt")
@@ -165,8 +167,9 @@ def longbench_screen_rows(output: StoragePath, rows: list[dict], *, measure: boo
             source = read(StoragePath(row["seed_evidence"]))["document"]
             receipt = asyncio.run(longbench_control(piece.submission.task, source, digest))
             write(path, receipt)
+            receipt_path = path
         if document_free_admission(receipt, digest):
-            retained.append({**row, "no_document_control": str(path)})
+            retained.append({**row, "no_document_control": str(receipt_path)})
     return retained
 
 
@@ -285,6 +288,8 @@ def main():
         help="Skip digests in an existing frozen screen from the same writer",
     )
     parser.add_argument("--l1-shards", type=int)
+    parser.add_argument("--project-from", help="Use the completed holdout partitions of an earlier snapshot")
+    parser.add_argument("--project-shards", type=int, help="Number of L1 partitions in the earlier snapshot")
     parser.add_argument("--l2-verification-model")
     parser.add_argument("--replay-receipt", type=StoragePath, help="Limit publication to exact revalidated checkpoints")
     args = parser.parse_args()
@@ -294,6 +299,13 @@ def main():
         parser.error("--l2-verification-model requires a new L2 comparison")
     if args.snapshot is not None and not args.snapshot.replace("-", "").isalnum():
         parser.error("Snapshot names use letters, digits and hyphens")
+    if args.project_from is not None or args.project_shards is not None:
+        if (
+            args.stage != "publish" or not args.snapshot or not args.project_from
+            or args.project_from == args.snapshot or not args.project_from.replace("-", "").isalnum()
+            or args.project_shards is None or args.project_shards < 2 or args.l1_shards is not None
+        ):
+            parser.error("Partial publication needs a separate parent snapshot with multiple L1 partitions")
     if args.replay_receipt and not args.snapshot:
         parser.error("Replayed checkpoints require a separately named screen")
     if args.additional_run and (
@@ -313,6 +325,10 @@ def main():
         raise ValueError("Cannot publish against a different pilot packet")
     output = run / (f"final-digest-screen-{args.snapshot}" if args.snapshot else "final-digest-screen")
     index = output / "accepted-index.json"
+    references = root / "t6/writer-references-v1"
+    if args.project_from and not index.exists():
+        source = run / f"final-digest-screen-{args.project_from}"
+        project_screened(source, output, references, args.project_shards, flat=True)
     published = frozenset()
     screening = frozenset()
     if args.snapshot and not index.exists():
@@ -350,7 +366,6 @@ def main():
                 "items": [], "bands": bands, "outcomes": outcomes,
             })
             return
-    references = root / "t6/writer-references-v1"
     if not run_screen(args.stage, output, index, references, rows, args.l1_shards, args.l2_verification_model):
         return
     paired = read(output / "l2-receipt.json")

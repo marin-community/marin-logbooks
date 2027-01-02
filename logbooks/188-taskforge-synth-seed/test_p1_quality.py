@@ -12,8 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 from export import with_oracle_answer
+from p1_1405_author_publish import longbench_screen_rows
 from p1_closed_form import packet_answer_reward
 from p1_direct_materialization import stage_native_input
+from p1_grader_probes import PACKET_JUDGE_MODEL
 from p1_livecodebench_native import (
     chat_task,
     controlled_task,
@@ -274,6 +276,22 @@ def test_longbench_authoring_recipe_copies_the_screened_document_verbatim(tmp_pa
         {"role": "user", "content": document},
         {"role": "user", "content": question},
     ]
+
+
+def test_projected_longbench_rows_reuse_only_digest_bound_document_free_controls(tmp_path):
+    root = StoragePath(str(tmp_path))
+    path = root / "parent" / "no-document" / "digest.json"
+    receipt = {
+        "provider": "Together", "model": PACKET_JUDGE_MODEL, "submission_sha256": "digest",
+        "status": "graded", "trials": 5, "choices": list("CCBAD"), "correct": 2,
+    }
+    path.write_text(json.dumps(receipt))
+    row = {"final_digest": "digest", "no_document_control": str(path)}
+
+    assert longbench_screen_rows(root / "projection", [row], measure=False) == [row]
+    path.write_text(json.dumps({**receipt, "submission_sha256": "other"}))
+    with pytest.raises(ValueError, match="differs from its digest"):
+        longbench_screen_rows(root / "projection", [row], measure=False)
 
 
 def test_native_coding_oracle_requires_one_parseable_python_program():
