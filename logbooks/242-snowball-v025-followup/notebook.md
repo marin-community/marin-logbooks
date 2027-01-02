@@ -277,3 +277,16 @@ production run started from the parity-qualified initializer on 40
 GB200s at BATCH priority while the paired audits continued.
 [Smoke export readback](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-production-smoke-readback-01) ·
 [Production run](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-production-rl-01).
+
+The frozen SAE latch reached probability 0.5 after the position ramp on
+at least one sampled response token for 65 of 65 exact-loop traces, 20 of
+32 paraphrased-loop traces, and 14 of 65 nonloop controls. At the recorded
+onset or in-loop windows the counts were 65 of 65 and 6 of 32 for exact
+and paraphrased loops. The replay used unmodified, teacher-forced
+activations. [Trigger readback](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-trigger-replay-01).
+
+On the separately sealed DS-1000 records, the archived exact-repeat
+detector found one event for baseline and zero for each intervention out
+of 200 scored responses per arm. The baseline event also passed the
+runaway filter. This single event provides limited evidence about loop
+reduction. [DS-1000 census](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-ds1000-loop-census-01).

@@ -20,6 +20,10 @@ from experiments.evaluation.policy.commands import cli
 VARIANTS = ("static-brake", "snappy")
 RL_CHECKPOINTS = ("rl-best", "rl-final")
 EAST_BUCKET = "s3://marin-us-east-08a"
+PUBLIC_REGIONS = {
+    "cw-rno2a": BUCKET,
+    "cw-us-east-02a": "s3://marin-us-east-02a",
+}
 
 
 def matched_model(variant: str, checkpoint: str) -> dict:
@@ -48,16 +52,25 @@ def main() -> None:
     parser.add_argument("--evaluations")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--secret-ref", action="append", default=[])
+    parser.add_argument("--public-region", choices=PUBLIC_REGIONS)
     args = parser.parse_args()
     checkpoint = args.weights.rstrip("/")
     rl_model = args.variant in RL_CHECKPOINTS
-    bucket, cluster = (EAST_BUCKET, "cw-us-east-08a") if rl_model else (BUCKET, "cw-rno2a")
+    if rl_model:
+        if args.public_region is not None:
+            parser.error("RL checkpoints use the restricted East 08A region")
+        bucket, cluster = EAST_BUCKET, "cw-us-east-08a"
+    else:
+        cluster = args.public_region or "cw-rno2a"
+        bucket = PUBLIC_REGIONS[cluster]
     if "IRIS_OUTPUT_DIR" not in os.environ or not checkpoint.startswith(f"{bucket}/marin/"):
         parser.error(f"Use an Iris evaluation worker and checkpoint in {cluster}")
     if ("/private/" in checkpoint) != rl_model:
         parser.error("Use restricted storage for RL exports and public regional storage for intervention weights")
     if not (StoragePath(checkpoint) / "model.safetensors.index.json").exists():
         raise FileNotFoundError("The intervention weights must finish exporting before evaluation")
+    if cluster == "cw-us-east-02a" and not (StoragePath(checkpoint) / ".verified-copy-manifest.json").exists():
+        raise FileNotFoundError("The regional checkpoint copy must finish verification before evaluation")
     with TemporaryDirectory(prefix="snowball-variant-eval-") as temporary:
         file = Path(temporary) / "model.yaml"
         file.write_text(yaml.safe_dump(matched_model(args.variant, checkpoint), sort_keys=False))
