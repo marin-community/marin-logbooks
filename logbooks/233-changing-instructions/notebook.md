@@ -9259,3 +9259,24 @@ Run `print_shop MODEL ENDPOINT OUTPUT --mode MODE --run` and
 replay without `--run`. The modes are `plan-literal`, `literal`
 and `plan-write`. Use separate transcript paths. Launch the
 short comparisons with `serve.sh` and `--timeout-hours 0.42`.
+
+### 2027-01-02 09:14 UTC — Selective withdrawals improve on records and fail on files
+
+[Analysis and reproduction details](retractions.md) cover both
+matched runs and their controls. Replacing 2,048 of 8,192 training
+examples raised correct permitted withdrawals from 70 to 81 and
+85 to 92 out of 96. Every trained writer finished. Complete
+eight-history records rose from 19 to 22 and 30 to 32 out of 48.
+Both paired 95% intervals for this primary change include zero.
+
+The new models passed only one and two of 48 print files across
+all four variants. After saving B in place of A and cancelling a
+proposed C, they frequently restored A while getting the rest of
+the file right. The prompt to reread the source may contribute.
+Test data where removing an override exposes a prior value that
+differs from the source default.
+
+The general controls all exceeded release. File transfer failed.
+Pause the study with v0.25 as the deployment choice and leave
+the independent suite unopened. Both exports passed verification.
+Retained the exports and removed 1.608 TB of restart files.
