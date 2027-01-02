@@ -2942,3 +2942,43 @@ uv run --no-sync python -m experiments.post_training.capabilities172.breadth_for
 The first-draw records matched their claims, prompt token IDs and server counters. An independent token audit found four malformed direct responses on release and two on Prefmem. Withhold whole-panel reasoning ratios. One Prefmem reply triggered a markup heuristic. Neither model made a structured tool call. This panel uses custom training-split questions and grading. It cannot estimate Figure 2 mean rank.
 
 Keep training frozen through the seven-subject replication. If the pattern repeats, test whether compact math supervision can preserve the requested direct format. The [Repair selection rule](../../experiments/post_training/capabilities172/release_repair.py) required terminal boxes on all 64 direct examples. The [preference pair builder](../../experiments/post_training/capabilities172/preference_pairs.py) also selected boxed endings in both direct groups. This suggests a source of format transfer without isolating which training stage introduced it. Extra pressure on output length alone does not address the math regressions.
+
+### 2027-01-02 Two draws confirm format and hard math losses
+
+**Do not promote Prefmem.** The [seven-subject replication](#2027-01-02-recover-only-unissued-requests-after-one-http-502) includes 896 distinct questions with two paired draws each. It reuses the seven intact subjects from the first draw. All 896 continuation requests had a unique claim and matching response. Prompt token IDs, seeds, worker counters and independent token counts matched. The interrupted second algebra group is excluded from both models. The original eight-subject two-draw estimate remains unavailable.
+
+| Group | Release correct | Prefmem correct | Release generated | Prefmem generated |
+| --- | ---: | ---: | ---: | ---: |
+| Intermediate algebra | 247/256 | 223/256 | 1,115,893 | 521,529 |
+| Counting and probability | 244/256 | 222/256 | 593,991 | 263,739 |
+| Number theory | 249/256 | 242/256 | 669,710 | 258,247 |
+| GSM8K | 238/256 | 242/256 | 51,432 | 21,408 |
+| Three choice tasks | 442/768 | 66/768 | 7,962 | 7,415 |
+| **All seven** | **1,420/1,792** | **995/1,792** | **2,438,988** | **1,072,338** |
+
+Accuracy fell 23.72 percentage points (paired 95% interval −25.78 to −21.71). The differences were −23.33 and −24.11 points on the two draws. Prefmem lost 136 questions on both draws and gained three on both. Generation fell 2.27× overall and 2.25× on the 968 shared successes. There were 10 malformed responses on release and seven on Prefmem. One release fault affected thinking, so neither the whole panel nor the combined math subset supports an exact reasoning ratio.
+
+**Choice format.** Of 379 losses on choice tasks, 370 failed the requested format. Prefmem emitted a single terminal boxed option 568 times vs twice for release. The [post hoc sensitivity check](#2027-01-02-first-draw-across-eight-subjects) recovered 280 losses. Counting those boxes for both models would give 1,426 vs 1,422 overall. This aggregate hides the math loss and changes the grading rule. Keep the strict scores.
+
+**Hard math.** Prefmem solved 687/768 vs 740/768 with thinking enabled, a drop of 6.90 points (paired 95% interval −9.51 to −4.43). It gained 16 and lost 69. All 69 losses were completed replies with a box that failed grading. Prefmem hit one cutoff vs seven on release. The following exploratory split uses the source MATH difficulty labels.
+
+| Level | Attempts | Release correct | Prefmem correct | Release generated | Prefmem generated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 34 | 34 | 33 | 10,540 | 2,846 |
+| 2 | 98 | 98 | 97 | 67,151 | 21,011 |
+| 3 | 164 | 161 | 156 | 182,488 | 55,211 |
+| 4 | 178 | 178 | 162 | 323,824 | 109,598 |
+| 5 | 294 | 269 | 239 | 1,795,591 | 854,849 |
+
+Levels 4 and 5 accounted for 46 of 53 net math losses. Level 5 alone exceeded the 793,198 generated tokens that would represent a threefold reduction on all three math subjects combined. Even eliminating every token from the three choice tasks would save only 7,415 of the 259,342 excess tokens across seven subjects.
+
+**Could better selection alone suffice?** As a post hoc upper bound, allow a grader to choose one of the two existing Prefmem replies for each of the 384 math questions, ignoring the cost of the other. Always choosing the shorter response, breaking ties in favor of correct answers, would score 335/384 in 334,829 tokens. Even with unlimited tokens and perfect information, only 367 questions had a correct reply in either draw. Matching the release mean would require 370 correct in at most 396,599 tokens. This bound applies to these saved draws only. It is not a proposed inference policy.
+
+Reproduce with the [paired report](../../experiments/post_training/capabilities172/breadth_report.py) and [format diagnostic](../../experiments/post_training/capabilities172/breadth_format.py). Keep the three pinned MATH training files in the private directory for the difficulty split.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.breadth_report "$BREADTH" --window replication
+uv run --no-sync python -m experiments.post_training.capabilities172.breadth_format "$BREADTH" --window replication
+```
+
+**Next decision.** Stop increasing uniform length penalties on Prefmem. Start from the original release and check whether disjoint training data can provide concise, verified solutions at levels 4 and 5. Preserve plain answers on direct tasks with explicit format instructions and examples. Compare against the same math training without those format examples, keeping the update budget and math exposure fixed. Check new held-out math accuracy, generated and reasoning totals, and instruction compliance before considering a longer optimization run. Keep these diagnostic questions out of training. The existing practice gates and full Figure 2 comparison still apply.

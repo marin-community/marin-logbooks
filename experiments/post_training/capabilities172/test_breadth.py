@@ -3,7 +3,8 @@
 
 import numpy as np
 
-from . import breadth, breadth_format, breadth_report
+from . import breadth, breadth_format, breadth_report, practice_report
+from .release_meter import count_output
 
 
 def test_numeric_labels_are_mapped_in_display_order():
@@ -42,3 +43,17 @@ def test_terminal_choice_box_is_diagnostic_only():
     assert not breadth_format.classify("science", "B", r"\boxed{A} or \boxed{B}").recovered
     assert not breadth_format.classify("science", "B", r"\boxed{B} or A").recovered
     assert not breadth_format.classify("wino", "A", r"\boxed{D}").terminal_box
+
+
+def test_hindsight_uses_cheapest_extra_success_and_charges_failures():
+    def result(length, correct):
+        return practice_report.Result(correct, False, 10, count_output([1] * length, "stop"))
+
+    release = [result(30, True)] * 3 + [result(30, False)] * 3
+    first = [result(2, False), result(3, True), result(5, False)]
+    second = [result(11, True), result(7, False), result(8, True)]
+    bound = breadth_report.two_draw_bound(release, first + second)
+    assert bound["target"] == 2 and bound["budget"] == 30
+    assert bound["minimum_at_target"] == 13
+    second[0] = second[2] = result(4, False)
+    assert breadth_report.two_draw_bound(release, first + second)["minimum_at_target"] is None

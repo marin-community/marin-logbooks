@@ -10,6 +10,7 @@ from pathlib import Path
 
 import click
 import numpy as np
+import pyarrow.parquet as pq
 from tokenizers import Tokenizer
 
 from . import breadth, practice_report, release_practice
@@ -70,6 +71,58 @@ def matched_indices(window: Window) -> list[int]:
     return [*range(release_practice.ITEMS, FIRST_SIZE), *range(TAIL_START, 2 * FIRST_SIZE)]
 
 
+def two_draw_bound(release: list[practice_report.Result], candidate: list[practice_report.Result]) -> dict:
+    """Find the cheapest one-per-question selection matching mean release accuracy in hindsight."""
+    if not candidate or len(candidate) % 2 or len(release) != len(candidate):
+        raise ValueError("Expected two equal paired draws")
+    n = len(candidate) // 2
+    target = (sum(row.correct for row in release) + 1) // 2
+    budget = sum(row.usage.generated for row in release) // 6
+    minimum = 0
+    solved = 0
+    costs = []
+    for a, b in zip(candidate[:n], candidate[n:], strict=True):
+        shorter, longer = sorted((a, b), key=lambda r: (r.usage.generated, not r.correct))
+        minimum += shorter.usage.generated
+        if shorter.correct:
+            solved += 1
+        elif longer.correct:
+            costs.append(longer.usage.generated - shorter.usage.generated)
+    needed = max(target - solved, 0)
+    return {
+        "questions": n,
+        "target": target,
+        "budget": budget,
+        "shortest_tokens": minimum,
+        "shortest_correct": solved,
+        "solvable": solved + len(costs),
+        "minimum_at_target": minimum + sum(sorted(costs)[:needed]) if needed <= len(costs) else None,
+    }
+
+
+def math_by_level(
+    directory: Path,
+    rows: list[dict],
+    left: list[practice_report.Result],
+    right: list[practice_report.Result],
+) -> dict:
+    """Describe the paired replication by the source MATH difficulty label."""
+    levels = {}
+    for subject in breadth.MATH[1:]:
+        path = breadth.checked(directory / f"{subject}.parquet", breadth.PINS[subject])
+        for record in pq.read_table(path, columns=["problem", "level"]).to_pylist():
+            levels[subject, record["problem"].strip()] = record["level"]
+    groups: dict[str, list[int]] = {}
+    for i, row in enumerate(rows):
+        if row["subject"] in breadth.MATH:
+            label = levels[row["subject"], row["question"]]
+            groups.setdefault(label, []).append(i)
+    return {
+        label: practice_report.paired([left[i] for i in indices], [right[i] for i in indices])
+        for label, indices in sorted(groups.items())
+    }
+
+
 @click.command()
 @click.option("--window", type=click.Choice(Window, case_sensitive=False), required=True)
 @click.argument("directory", type=click.Path(path_type=Path))
@@ -111,6 +164,10 @@ def report(directory: Path, tokenizer: Path, window: Window):
             continue
         n_subjects = len({rows[i]["subject"] for i in indices})
         result[group] = compare([left[i] for i in indices], [right[i] for i in indices], n_subjects)
+    if window == Window.REPLICATION:
+        result["thinking"]["by_level"] = math_by_level(directory, rows, left, right)
+        math = [i for i, row in enumerate(rows) if row["subject"] in breadth.MATH]
+        result["thinking"]["two_draw_bound"] = two_draw_bound([left[i] for i in math], [right[i] for i in math])
     click.echo(json.dumps(result))
 
 
