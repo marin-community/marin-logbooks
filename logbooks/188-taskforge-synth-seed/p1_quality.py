@@ -11,6 +11,7 @@ from p1_longbench_contract import longbench_control
 from p1_closed_form import CLOSED_FORMS, FINAL_LETTER, FINAL_VALUE, states_closed_form
 from shellbox.machine import NetworkPolicy
 from taskcompendium.grader import verifyit_package
+from taskcompendium.grading_result import Outcome
 from taskcompendium.models import (
     ArtifactKind,
     GraderMachine,
@@ -22,6 +23,7 @@ from taskcompendium.models import (
     verifyit_spec,
 )
 from taskforge.lowering import requirements
+from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityFinding, QualityProfile
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visible_text
@@ -289,12 +291,24 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         grader = verifyit_package(
             MathSpec(expected="(1/2, 3/2)", math_type=MathType.TUPLE, reject_conflicting_boxes=True)
         ).grader
+        controls = (
+            Control(Candidate("(1/2, 3/2)"), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE),
+            *(
+                Control(Candidate(reply), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE)
+                for reply in ("(3/2, 1/2)", "(1/2, 2)", r"\boxed{(3/2, 1/2)} or \boxed{(1/2, 3/2)}")
+            ),
+        )
         instructions += (
             " Choose two dependent quantities with different exact values. Use their ordered pair as the canonical "
             "reply and keep both derivations private. Start with this VerifyIt MathSpec for task.json. Replace "
             "expected with the correct ordered pair and keep the tuple contract and strict-answer flag.\n"
             f"```json\n{grader.model_dump_json(exclude_none=True)}\n```\n"
-            "Replay a pair with swapped components, a pair with one changed component, and two competing pairs."
+            "Start controls.json from this array. Replace only the example reply values with your own "
+            "exact pair, its swapped pair, a pair with one changed component, and two competing pairs. "
+            "Keep the field names and the expected rewards. Use the positive reply verbatim as the contents "
+            "of the inline oracle resource solution/answer.txt, and put the derivation in an additional private file.\n"
+            f"```json\n{CONTROLS.dump_json(controls, exclude_none=True).decode()}\n```\n"
+            "Replay all four replies verbatim with grade. When each earns its expected reward, call submit alone."
         )
     if family == "imo-proofbench":
         instructions += (

@@ -29,7 +29,7 @@ from taskcompendium.models import (
     verifyit_spec,
 )
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
-from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
+from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityProfile
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import Repaired, Submission, Workpiece
@@ -124,11 +124,17 @@ def test_physics_brief_models_a_complete_named_reply():
 
 def test_physics_exact_pair_grades_both_ordered_quantities(tmp_path):
     rendered = Prompt(verifier_prompt_template("physics-verified", ("math",))).render()
-    grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
+    grader_json, controls_json = re.findall(r"```json\n(.*?)\n```", rendered, re.DOTALL)
+    grader = VerifyitGrader.model_validate_json(grader_json)
     spec = verifyit_spec(grader)
     assert isinstance(spec, MathSpec) and spec.math_type == MathType.TUPLE
     task = task_with("Give only the final answer as an ordered pair on the last line.", spec)
 
+    controls = CONTROLS.validate_json(controls_json)
+    assert [control.kind for control in controls] == [ControlKind.POSITIVE, *([ControlKind.NEGATIVE] * 3)]
+    for control in controls:
+        reward = packet_answer_reward(task, spec, control.candidate.reply, tmp_path)
+        assert control.expected.met_by(GradeResult(Outcome.GRADED, reward))
     assert packet_answer_reward(task, spec, "(0.5, 1.5)", tmp_path) == 1
     assert packet_answer_reward(task, spec, "(1.5, 0.5)", tmp_path) == 0
     assert packet_answer_reward(task, spec, r"\boxed{(3/2,1/2)} or \boxed{(1/2,3/2)}", tmp_path) == 0
