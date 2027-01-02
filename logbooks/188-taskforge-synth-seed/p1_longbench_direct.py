@@ -14,7 +14,7 @@ from p1_1405_writer_reserves import used_sources
 from p1_decon import read, write
 from p1_direct_materialization import DirectInput, abandoned_slots, run_materialization
 from p1_document_registry import CONTACT_EMAIL
-from p1_documents import DOCUMENT_INSTRUCTIONS, document_records
+from p1_documents import DOCUMENT_INSTRUCTIONS, document_has_visible_cue, document_records
 from p1_grader_probes import PACKET_JUDGE_EFFORT, PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from p1_longbench_contract import longbench_control
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
@@ -41,7 +41,8 @@ LABELS = "ABCD"
 INSTRUCTION = (
     "Author a natural question asking which combination describes two observations in the supplied document. "
     "Each observation must require identifying and reasoning about a particular record or event in the document. "
-    "Choose two passages at least several pages apart. For each observation give the supported value, "
+    "Use a passage from the first section for the first observation and a passage from the last section for "
+    "the second. For each observation give the supported value, "
     "a plausible incompatible alternative, a unique verbatim quotation of at least 32 characters with no "
     "ellipses or omitted words, and a sentence explaining the inference "
     "from the quotation to the supported value. Neither value should be deducible from the question or common "
@@ -70,6 +71,8 @@ class UnusableDraft(ValueError):
 def choice_task(row, draft, key):
     """Build four crossed choices and keep the original source bytes in context."""
     document = row["text"]
+    if document_has_visible_cue(document):
+        raise UnusableDraft("visible_source_cue")
     normalized = " ".join(document.split())
     quotes = tuple(" ".join(observation.quotation.split()) for observation in (draft.first, draft.second))
     if any(len(quote) < MIN_QUOTE_LENGTH for quote in quotes):
@@ -134,9 +137,15 @@ def choice_task(row, draft, key):
 
 
 async def draft_question(client, row):
+    document = row["text"]
+    first_end, middle_end = len(document) // 3, len(document) * 2 // 3
+    separated = (
+        f"First section:\n{document[:first_end]}\n\nMiddle section:\n{document[first_end:middle_end]}"
+        f"\n\nLast section:\n{document[middle_end:]}"
+    )
     response = await client.chat.completions.create(
         model=PACKET_JUDGE_MODEL,
-        messages=[{"role": "system", "content": INSTRUCTION}, {"role": "user", "content": row["text"]}],
+        messages=[{"role": "system", "content": INSTRUCTION}, {"role": "user", "content": separated}],
         max_tokens=8192,
         temperature=0.2,
         extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
@@ -183,7 +192,8 @@ def main():
         used.update(row["seed_id"] for row in read(sample))
     rows = [
         row for row in qualified_seed_rows(args.manifest, FAMILY)
-        if row["seed_id"] not in used and row["token_count"] >= 32768 and not CONTACT_EMAIL.search(row["text"])
+        if row["seed_id"] not in used and row["token_count"] >= 32768
+        and not CONTACT_EMAIL.search(row["text"]) and not document_has_visible_cue(row["text"])
     ][:len(slots)]
     proposals = asyncio.run(drafts(rows))
     supported = [(row, draft) for row, draft in zip(rows, proposals, strict=True) if draft is not None]

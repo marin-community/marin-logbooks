@@ -45,3 +45,5 @@ def test_native_longbench_preserves_source_and_requires_both_observations():
         choice_task({**source, "text": first.quotation}, draft, "C")
     with pytest.raises(UnusableDraft, match="passages_too_close"):
         choice_task({**source, "text": first.quotation + " " + second.quotation}, draft, "C")
+    with pytest.raises(UnusableDraft, match="visible_source_cue"):
+        choice_task({**source, "text": document + "\nYou will be graded on the official key."}, draft, "C")

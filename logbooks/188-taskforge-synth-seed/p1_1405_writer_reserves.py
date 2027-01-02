@@ -16,7 +16,7 @@ from p1_chat_seeds import AUTHOR_REQUESTS, records
 from p1_decon import read, write
 from p1_direct_materialization import abandoned_slots
 from p1_document_registry import document_assignments
-from p1_documents import DOCUMENT_INSTRUCTIONS, document_records
+from p1_documents import DOCUMENT_INSTRUCTIONS, document_has_visible_cue, document_records
 from p1_rno_native_remaining import archived_receipts
 from p1_science import PHYSICS_TUPLE, SPECS
 from p1_screened_status import effective_slots
@@ -55,6 +55,8 @@ def family_records(family, rows):
     if family in SPECS:
         return SPECS[family], [{**authoring_record(row), "excerpt": row["text"]} for row in rows]
     if family in DOCUMENT_INSTRUCTIONS:
+        if family == "longbench-v2":
+            rows = [row for row in rows if not document_has_visible_cue(row["text"])]
         return DOCUMENT_INSTRUCTIONS[family], list(document_records(rows, family))
     return AUTHOR_REQUESTS[family], list(records(rows, family))
 

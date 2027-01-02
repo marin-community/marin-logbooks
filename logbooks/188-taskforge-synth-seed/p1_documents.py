@@ -11,6 +11,7 @@ from p1_document_registry import document_assignments, document_fingerprint
 from p1_seeds import REPAIR_OUTPUT, authoring_record, qualified_seed_rows
 from p1_specialized import admit, render_proposals
 from rigging.filesystem.storage_path import StoragePath
+from taskforge.stages.quality import AUTHOR_SCAFFOLD, EVAL_CUES, EVAL_LABELS, LEAK_CUES
 
 DOCUMENT_INSTRUCTIONS = {
     "facts-grounding-v2": (
@@ -56,6 +57,11 @@ REQUEST_TYPES = {
         }
     ),
 }
+
+
+def document_has_visible_cue(text: str) -> bool:
+    """Detect an unchanged source that would fail the solver-visible cue checks."""
+    return any(pattern.search(text) for pattern in (EVAL_CUES, EVAL_LABELS, AUTHOR_SCAFFOLD, LEAK_CUES))
 
 
 def document_records(rows: list[dict], family: str):
