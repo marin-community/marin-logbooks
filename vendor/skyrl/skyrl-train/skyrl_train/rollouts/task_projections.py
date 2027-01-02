@@ -297,6 +297,8 @@ def _training_decision(
             else VERIFIER_RUNTIME_ERROR,
         )
     reward = _rollout_rewards(rollout)
+    if rollout.grade.status is Outcome.INFRA_ERROR and rollout.failure is None:
+        reward = RewardResult(unshaped_reward=None, optimization_reward=0.0)
     error_treatment = None
     # A failed wall-clock timeout carries the AgentTimeoutError identity only
     # when the run opted in; the worker attached it before this projection, so
@@ -314,6 +316,12 @@ def _training_decision(
         )
         error_treatment = treatment.value
         diagnostics = {**verification.diagnostics, **failure.diagnostics}
+        if treatment is ErrorTreatment.MASK and (
+            failure.category is ErrorCategory.INFRASTRUCTURE or rollout.grade.status is Outcome.INFRA_ERROR
+        ):
+            verification = VerificationResult.error("Rollout infrastructure failed", diagnostics=diagnostics)
+            reward = RewardResult(unshaped_reward=None, optimization_reward=0.0)
+            return _TrainingDecision(verification, reward, disposition, error_treatment)
         verification = (
             replace(verification, diagnostics=diagnostics)
             if graded
