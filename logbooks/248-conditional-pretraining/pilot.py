@@ -160,13 +160,9 @@ def documents(cache_dir: str, n: int) -> np.ndarray:
     raise ValueError("Insufficient eligible documents")
 
 
-def run(arm: Arm, cfg: GrugModelConfig, batches: np.ndarray, seed: int) -> None:
+def run(arm: Arm, cfg: GrugModelConfig, batches: np.ndarray, seeds: tuple[int, ...]) -> None:
     """Measure held-out sensitivity to swapping signed features across documents."""
-    model = Conditional.init(cfg, arm, seed)
     optimizer = optax.adamw(3e-4)
-    state = optimizer.init(eqx.filter(model, eqx.is_array))
-    params = sum(x.size for x in jax.tree.leaves(model))
-    print(f"arm={arm} parameters={params} device={jax.devices()[0].device_kind}", flush=True)
 
     def loss(weights, tokens, ids, active):
         compute = jax.tree.map(lambda x: x.astype(jnp.bfloat16), weights)
@@ -186,21 +182,34 @@ def run(arm: Arm, cfg: GrugModelConfig, batches: np.ndarray, seed: int) -> None:
         shuffled = loss(weights, tokens, jnp.roll(ids, 1, axis=0), active)[1]
         return correct, shuffled
 
-    for i, batch in enumerate(batches[1:], 1):
-        model, state, lm = step(model, state, jnp.asarray(batch))
-        if i == 1 or i % 25 == 0 or i == len(batches) - 1:
-            print(f"arm={arm} step={i} train_nll={float(lm):.5f}", flush=True)
-            if not math.isfinite(float(lm)):
-                raise FloatingPointError(arm)
-        if i == 1:
-            start = time.monotonic()
-    elapsed = time.monotonic() - start
-    correct, shuffled = evaluate(model, jnp.asarray(batches[0]))
-    print(
-        f"arm={arm} seconds_after_first_step={elapsed:.3f} heldout_nll={float(correct):.5f} "
-        f"shuffled_nll={float(shuffled):.5f}",
-        flush=True,
-    )
+    training = batches[1:101]
+    validation = batches[101:] if len(batches) > 101 else batches[:1]
+    for seed in seeds:
+        model = Conditional.init(cfg, arm, seed)
+        state = optimizer.init(eqx.filter(model, eqx.is_array))
+        params = sum(x.size for x in jax.tree.leaves(model))
+        print(f"arm={arm} parameters={params} device={jax.devices()[0].device_kind}", flush=True)
+
+        for i, batch in enumerate(training, 1):
+            model, state, lm = step(model, state, jnp.asarray(batch))
+            if i == 1 or i % 25 == 0 or i == len(training):
+                print(f"arm={arm} step={i} train_nll={float(lm):.5f}", flush=True)
+                if not math.isfinite(float(lm)):
+                    raise FloatingPointError(arm)
+            if i == 1:
+                start = time.monotonic()
+        elapsed = time.monotonic() - start
+        pairs = np.array([evaluate(model, jnp.asarray(batch)) for batch in validation], dtype=np.float64)
+        if not np.isfinite(pairs).all():
+            raise FloatingPointError(arm)
+        correct, shuffled = pairs.mean(axis=0)
+        differences = pairs[:, 1] - pairs[:, 0]
+        print(
+            f"arm={arm} seed={seed} seconds_after_first_step={elapsed:.3f} heldout_nll={correct:.6f} "
+            f"shuffled_nll={shuffled:.6f} delta={differences.mean():.6f} "
+            f"positive_batches={np.count_nonzero(differences > 0)}/{len(pairs)}",
+            flush=True,
+        )
 
 
 def main() -> None:
@@ -214,9 +223,9 @@ def main() -> None:
     else:
         if jax.device_count() != 1 or "H100" not in jax.devices()[0].device_kind:
             raise RuntimeError("The Datakit diagnostic requires one H100")
-        batches = documents(args.cache, 101 * 8).reshape(101, 8, SEGMENTS, WINDOW)
+        batches = documents(args.cache, 133 * 8).reshape(133, 8, SEGMENTS, WINDOW)
     with jax.set_mesh(compact_grug_mesh()):
-        for arm in (Arm.PREFIX, Arm.ENCODER):
+        for arm in Arm:
             width, depth = (768, 11) if arm == Arm.ENCODER else (1024, 14)
             if args.tiny:
                 width, depth = 32, 2
@@ -229,7 +238,7 @@ def main() -> None:
                 num_heads=heads,
                 num_kv_heads=heads,
             )
-            run(arm, cfg, batches, seed=248)
+            run(arm, cfg, batches, seeds=(248,) if args.tiny else (248, 249, 250))
 
 
 if __name__ == "__main__":

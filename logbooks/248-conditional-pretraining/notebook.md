@@ -100,3 +100,49 @@ The first engineering check will exercise B and F with a dense reference and che
 ## Final decision
 
 Open. No training conclusions or Marin contribution PRs yet.
+
+### 2027-01-02 19:42 UTC — Reference vocabulary and boundary tests
+
+The [published Mancelle-3B files](https://huggingface.co/d0rb/Mancelle-3B/tree/307c97be4900f9eaf2f9375c7918346c94b07295) include the clustered vocabulary and its whitelist. The full cluster object matches the canonical object in the checkpoint metadata, including order. The 844 clusters contain 7,208 distinct SAE indices. Their union equals the whitelist. Use both files together to avoid inadvertently introducing singleton controls. This verifies the mapping only. The frozen SAE forward pass, percentiles on Marin text and 400M mapping still need verification.
+
+Reproduce from the model repository at the revision linked above.
+
+```bash
+groups=config/feature_clusters_two_stage_v2_covsel100.json
+mask=config/feature_mask_two_stage_v2_covsel100.txt
+jq -e --slurpfile groups "$groups" '.feature_clusters_canonical == $groups[0]' meta_001120.json
+jq '.clusters | [length, (flatten | length), (flatten | unique | length)]' "$groups"
+diff <(jq '.clusters | flatten | sort | .[]' "$groups") <(grep -E '^[0-9]+$' "$mask" | sort -n)
+```
+
+The first [Grug diagnostic](https://github.com/marin-community/marin-logbooks/commit/6bbd6707e60bb6e6c1c1cf85865b680e8c975cee) failed at a JAX gather. The [corrected source](https://github.com/marin-community/marin-logbooks/blob/977fccf81573be55c060dc478b35256eb242f956/logbooks/248-conditional-pretraining/pilot.py) explicitly places the token gather, segment reshapes and loss inputs. Four CPU tests passed. B, C and F could read the prior segment's last token at the new segment's first prediction. Changing the current target with controls fixed left its own prediction unchanged. Changing the next control changed the next prediction and left prior logits and predicted features unchanged. The packed-mask test also checks a document boundary. Both B and F completed two synthetic BF16 forward and backward updates on CPU.
+
+```bash
+PYTHONPATH="$PWD/logbooks/248-conditional-pretraining:$PWD" uv run --with pytest-xdist python -m pytest -n 0 -q logbooks/248-conditional-pretraining/test_pilot.py
+uv run python -m logbooks.248-conditional-pretraining.pilot --tiny
+```
+
+The H100 diagnostic uses the same source. Instead of spending a full annotation pass, it assigns each token ID to one of 256 bins by its remainder modulo 256. Supply four frequent and four absent bins per segment. Predict the next segment's complete binary activity vector. The held-out comparison rolls the supplied labels by one document across the batch with text and weights fixed. These are deliberately cheap diagnostic labels. Their effect measures sensitivity to future-text hints and cannot establish semantic steering or usable perplexity.
+
+### 2027-01-02 19:44 UTC — First H100 diagnostic
+
+Iris job `cond-248-977fccf8`, attempt 0, succeeded in 64.89 seconds on one H100 80GB. No retry or checkpoint. [Source](https://github.com/marin-community/marin-logbooks/commit/977fccf81573be55c060dc478b35256eb242f956) used seed 248 with the first 808 eligible documents in Fast Track's shuffled 16K cache. Reserve the first eight for evaluation. Each of 100 updates used eight documents with four 128-token segments each (409,600 training tokens per arm). Both models use dense Grug base blocks with three-times-width ReLU MLPs and AdamW at 0.0003. B has 14 layers of width 1,024. F has 11 layers each of encoder and decoder at width 768. This small diagnostic omits splicing, SFT and checkpointing.
+
+| Arm | Total parameters | Correct labels, NLL | Rotated labels, NLL | Increase in nats/token |
+| --- | ---: | ---: | ---: | ---: |
+| B | 180,911,104 | 7.83645 | 7.84260 | 0.00615 |
+| F | 181,317,120 | 7.94513 | 8.08768 | 0.14255 |
+
+F reacted more to swapping labels, yet B achieved lower loss with correct labels. One batch and one seed are too little evidence to rank the models. Repeat the same training stream with initialization seeds 248, 249 and 250, include C, and reserve the next 256 eligible documents as a fresh evaluation set. Keep the same within-batch rotation. Each additional seed measures initialization variation on fixed text.
+
+For both jobs, check out the indicated commit and set `FAST_TRACK_CACHE` to the pinned revision's `V16384_CACHE_DIR` in `experiments/grug/fast_track/launch.py`. Reproduction requires in-region access to Marin's cache. No source text or credentials are published.
+
+```bash
+short=$(git rev-parse --short=8 HEAD)
+uv run --no-sync iris --cluster=marin job run --no-wait --job-name cond-248-$short \
+  --tracking-category development --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/248 \
+  --description "Grug 180M prefix and encoder, 100-step signal and loss check" \
+  --target-cluster cw-us-east-02a --enable-extra-resources --gpu H100x1 --cpu 6 --memory 48GB --disk 50GB \
+  --priority batch --timeout 1200 --max-retries 0 --sync-package marin-levanter --extra gpu --secret-behavior isolate \
+  -- python -m logbooks.248-conditional-pretraining.pilot --cache "${FAST_TRACK_CACHE}"
+```
