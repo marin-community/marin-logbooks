@@ -286,7 +286,7 @@ def test_native_coding_oracle_requires_one_parseable_python_program():
 
 
 @pytest.mark.asyncio
-async def test_native_coding_oracle_retries_truncation_with_a_larger_budget_and_lower_effort():
+async def test_native_coding_oracle_retries_truncation_with_a_larger_output_budget():
     task = task_with("Read an integer and print it.", ExactSpec(expected=("fixture",)))
     seen = []
     replies = iter((
@@ -300,7 +300,7 @@ async def test_native_coding_oracle_retries_truncation_with_a_larger_budget_and_
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete)))
     assert await oracle_program(client, task) == "print(int(input()))"
-    assert seen == [(8192, "high"), (16384, "medium")]
+    assert seen == [(8192, "high"), (16384, "high")]
 
 
 @pytest.mark.parametrize(

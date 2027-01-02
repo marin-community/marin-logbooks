@@ -62,7 +62,7 @@ MIN_CASES = 5
 MAX_SAMPLE_BYTES = 120
 CANARY_INPUTS = 2
 SCALE_INPUTS = 12
-ORACLE_ATTEMPTS = ((8192, PACKET_JUDGE_EFFORT), (16384, "medium"))
+ORACLE_TOKEN_BUDGETS = (8192, 16384)
 DELIVERY_PATH = re.compile(r"/(?:app|workspace)/", re.IGNORECASE)
 DELIVERY_LINE = re.compile(
     r"^\s*(?:[-*]\s+)?(?:you (?:must|should) )?(?:write|save|place|put|submit|provide)\b",
@@ -171,7 +171,7 @@ def parse_oracle_program(content):
 
 
 async def oracle_program(client, task):
-    for token_budget, effort in ORACLE_ATTEMPTS:
+    for token_budget in ORACLE_TOKEN_BUDGETS:
         reply = await client.chat.completions.create(
             model=PACKET_JUDGE_MODEL,
             messages=[
@@ -180,12 +180,12 @@ async def oracle_program(client, task):
             ],
             max_tokens=token_budget,
             temperature=0.0,
-            extra_body={"reasoning_effort": effort},
+            extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
         )
         choice = reply.choices[0]
         program = parse_oracle_program(choice.message.content) if choice.finish_reason == "stop" else None
         result = "parsed" if program else "truncated" if choice.finish_reason == "length" else "no_program"
-        print("P1_NATIVE_STDIO_ORACLE", result, token_budget, effort, flush=True)
+        print("P1_NATIVE_STDIO_ORACLE", result, token_budget, PACKET_JUDGE_EFFORT, flush=True)
         if result != "truncated":
             return program
     return None
@@ -311,7 +311,9 @@ def main():
     write(args.output / "oracle-source.json", {
         "provider": "Together", "model": PACKET_JUDGE_MODEL,
         "inputs_selected": len(selected), "inputs_with_reference": len(built),
-        "attempt_policy": [{"max_tokens": budget, "reasoning_effort": effort} for budget, effort in ORACLE_ATTEMPTS],
+        "attempt_policy": [
+            {"max_tokens": budget, "reasoning_effort": PACKET_JUDGE_EFFORT} for budget in ORACLE_TOKEN_BUDGETS
+        ],
         "references": [
             {"seed_id": row["seed_id"], "parsed": program is not None}
             for (row, _, _), program in zip(selected, programs, strict=True)
