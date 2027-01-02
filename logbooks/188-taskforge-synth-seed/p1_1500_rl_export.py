@@ -3,9 +3,9 @@
 
 """Publish exact accepted P1 TaskSpecs without requiring Workpiece decoding."""
 
+import argparse
 import json
 import shutil
-import sys
 from collections import Counter
 from hashlib import sha256
 from itertools import batched
@@ -16,6 +16,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from p1_1425_digest_roster import roster_workpiece, seal
 from p1_decon import write
+from p1_monitor import TARGETS
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.evaluation.corpus import file_sha256
 from taskcompendium.models import TaskSpec
@@ -59,9 +60,15 @@ def project(pilot, entries):
 
 
 def main():
-    pilot, runtime = StoragePath(sys.argv[1]), sys.argv[2]
-    if len(sys.argv) > 3:
-        roster = StoragePath(sys.argv[3])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pilot", type=StoragePath)
+    parser.add_argument("runtime")
+    parser.add_argument("roster", type=StoragePath, nargs="?")
+    parser.add_argument("--require-complete", action="store_true", help="Export the completed P1 roster")
+    args = parser.parse_args()
+    pilot, runtime = args.pilot, args.runtime
+    if args.roster is not None:
+        roster = args.roster
         data = roster.read_bytes()
         roster_sha = sha256(data).hexdigest()
         if roster.name != f"{roster_sha}.json":
@@ -70,6 +77,10 @@ def main():
     else:
         roster, roster_sha, source = seal(pilot)
     entries = source["items"]
+    if args.require_complete and (
+        source["roster_status"] != "complete" or Counter(row["phase"] for row in entries) != TARGETS
+    ):
+        raise ValueError("The final P1 export requires a complete roster")
     output = pilot / "rl-exports"
     with TemporaryDirectory(prefix="p1-rl-export-") as directory:
         local = Path(directory) / "tasks.parquet"
@@ -118,7 +129,8 @@ def main():
         "modes": {f"{family}/{mode}": count for (family, mode), count in sorted(modes.items())},
     }
     write(target.parent / "receipt.json", receipt)
-    write(output / "snowball-1500-canonical-receipt.json", receipt)
+    if not args.require_complete:
+        write(output / "snowball-1500-canonical-receipt.json", receipt)
     print("P1_1500_RL_EXPORT", json.dumps(receipt, sort_keys=True), flush=True)
 
 

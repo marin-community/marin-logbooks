@@ -4,12 +4,15 @@
 """Exercise digest-bound export from original and refill checkpoints."""
 
 import json
+import sys
+from hashlib import sha256
 
 import pytest
 from p1_1405_author_publish import (
     accepted_snapshot, longbench_screen_rows, run_screen, screened_digests, stage_authored_input,
 )
 from p1_1425_digest_roster import accepted_record, roster_workpiece
+from p1_1500_rl_export import main as export_roster
 from p1_1500_rl_export import project
 from p1_grader_probes import PACKET_JUDGE_MODEL
 from rigging.filesystem.storage_path import StoragePath
@@ -29,7 +32,7 @@ from verifyit.spec import ExactSpec
 
 
 @pytest.mark.parametrize("refill", [False, True])
-def test_accepted_roster_projects_the_exact_checkpoint(tmp_path, refill):
+def test_accepted_roster_projects_the_exact_checkpoint(tmp_path, monkeypatch, refill):
     pilot = tmp_path / "p1" / "fresh-v11"
     original = pilot / "chat" / "cohort" / "imo-answerbench" / "1" / "status.json"
     status = (pilot.parent / "refill-1305" / "canary" / "1" / "status.json") if refill else original
@@ -58,6 +61,32 @@ def test_accepted_roster_projects_the_exact_checkpoint(tmp_path, refill):
     [row] = project(root, [entry])
     assert row["submission_sha256"] == submission.digest
     assert row["source_task_id"] == task.id
+
+    pointer = root / "rl-exports/snowball-1500-canonical-receipt.json"
+    pointer.write_text('{"rows":650}')
+    monkeypatch.setattr("p1_1500_rl_export.TARGETS", {"chat": 1})
+
+    def export(status, entries):
+        payload = json.dumps({
+            "roster_status": status,
+            "items": entries,
+            "counts": {"chat": {"accepted": len(entries), "planned": 1}},
+            "packet_sha256": "packet",
+        })
+        roster = root / f"{sha256(payload.encode()).hexdigest()}.json"
+        roster.write_text(payload)
+        monkeypatch.setattr(sys, "argv", ["export", str(root), "runtime", str(roster), "--require-complete"])
+        export_roster()
+
+    with pytest.raises(ValueError, match="requires a complete roster"):
+        export("partial", [entry])
+    with pytest.raises(ValueError, match="requires a complete roster"):
+        export("complete", [])
+    export("complete", [entry])
+
+    assert pointer.read_text() == '{"rows":650}'
+    [receipt] = (root / "rl-exports/*/receipt.json").glob()
+    assert json.loads(receipt.read_text())["rows"] == 1
 
 
 def test_roster_rejects_an_unrelated_checkpoint():
