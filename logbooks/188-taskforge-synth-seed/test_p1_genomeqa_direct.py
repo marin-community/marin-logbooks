@@ -48,9 +48,14 @@ def test_interval_reference_and_closed_form_controls(operation, correct):
     assert observed == [1.0, 0.0, 0.0, 0.0]
 
 
-def test_tied_and_unrecorded_comparisons_are_skipped():
-    assert interval_question("annotation-ordering", [[5, 13], [5, 11]]) is None
-    assert interval_question("interval-comparison", [[5, 13], [20, 28]]) is None
+def test_tied_coordinates_have_an_explicit_choice():
+    assert interval_question("annotation-ordering", [[5, 13], [5, 11]])[1] == (
+        "Both start together, and Y ends first."
+    )
+    assert interval_question("interval-comparison", [[5, 13], [20, 28]])[1] == "Both features span 9 bases."
+
+
+def test_unrecorded_strand_direction_is_skipped():
     assert interval_question("strand-interpretation", [[5, 13], [20, 28]]) is None
 
 

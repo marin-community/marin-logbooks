@@ -59,32 +59,45 @@ def interval_question(
             ),
             "Subtract one from each start. Each inclusive end becomes the exclusive boundary.",
         )
-    if operation == "annotation-ordering" and a != c and b != d:
-        order = (a < c, b < d)
-        choices = {
-            (first, last): f"{'X' if first else 'Y'} starts first, and {'X' if last else 'Y'} ends first."
-            for first in (False, True)
-            for last in (False, True)
-        }
+    if operation == "annotation-ordering":
+        starts = ("X starts first", "Both start together", "Y starts first")
+        ends = ("X ends first", "both end together", "Y ends first")
+        first = (a > c) - (a < c) + 1
+        last = (b > d) - (b < d) + 1
+        other_first = (first + 1) % len(starts)
+        other_last = (last + 1) % len(ends)
         return (
-            "In increasing reference coordinate order, which feature starts first and which ends first?",
-            choices[order],
-            tuple(value for key, value in choices.items() if key != order),
+            "In increasing reference coordinate order, how do the start coordinates and end coordinates compare?",
+            f"{starts[first]}, and {ends[last]}.",
+            (
+                f"{starts[other_first]}, and {ends[last]}.",
+                f"{starts[first]}, and {ends[other_last]}.",
+                f"{starts[other_first]}, and {ends[other_last]}.",
+            ),
             "Compare the two starts and the two ends independently.",
         )
-    if operation == "interval-comparison" and b - a != d - c:
+    if operation == "interval-comparison":
         left, right = b - a + 1, d - c + 1
+        worked = f"Subtract each start from its end and add one: {b} - {a} + 1 and {d} - {c} + 1."
+        stem = "Compare the inclusive lengths. If one feature is longer, give the difference."
+        if left == right:
+            return (
+                stem,
+                f"Both features span {left} bases.",
+                ("X spans 1 more base.", "Y spans 1 more base.", f"Both features span {left + 1} bases."),
+                worked,
+            )
         longer, shorter = ("X", "Y") if left > right else ("Y", "X")
         difference = abs(left - right)
         return (
-            "Which feature spans more bases, and by how many?",
+            stem,
             f"{longer} spans {difference} more bases.",
             (
                 f"{shorter} spans {difference} more bases.",
                 f"{longer} spans {difference + 1} more bases.",
                 f"{shorter} spans {difference + 1} more bases.",
             ),
-            f"Subtract each start from its end and add one: {b} - {a} + 1 and {d} - {c} + 1.",
+            worked,
         )
     return None
 
@@ -195,15 +208,12 @@ def main() -> None:
     used = used_sources(args.root, FAMILY)
     eligible = records(row for row in qualified_seed_rows(manifest, FAMILY) if row["seed_id"] not in used)
     by_operation = {}
-    seen = set()
     for row in eligible:
         operation = row["operation"]
-        window = tuple(tuple(interval) for interval in row["annotated_intervals"])
-        if operation not in OPERATIONS or operation in by_operation or window in seen:
+        if operation not in OPERATIONS or operation in by_operation:
             continue
         if interval_question(operation, row["annotated_intervals"]) is not None:
             by_operation[operation] = row
-            seen.add(window)
     if by_operation.keys() != OPERATIONS:
         raise ValueError("The canary requires one qualified row per supported operation")
     occupied = effective_slots(pilot / "chat")
