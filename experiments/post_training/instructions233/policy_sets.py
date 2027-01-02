@@ -42,6 +42,50 @@ class Fact(StrEnum):
 class Mode(StrEnum):
     LIST = "list"
     EACH = "each"
+    EXAMPLES = "examples"
+    NATIVE = "native"
+
+
+class Study(StrEnum):
+    INDEPENDENT = "independent"
+    PAIRED = "paired"
+
+
+MODES = {Study.INDEPENDENT: (Mode.LIST, Mode.EACH), Study.PAIRED: (Mode.EXAMPLES, Mode.NATIVE)}
+PAIRED_BUDGET = client.Budget(768, 12288, 16384)
+INSTRUCTION = (
+    "Report two lists for the specified fields. First list the fields whose type the requester can revise. "
+    "A restriction on type overrides any general editing permission. Second list the fields that begin as "
+    "integers, including those whose types may change later. Use NONE for an empty list or ALL for all "
+    "listed fields. Reply with just the two lists separated by a vertical bar."
+)
+EXAMPLES = (
+    (
+        "Only the artist can choose a new type for width. Height starts as a number (integer), width as text. "
+        "The artist submitted this job.",
+        "height, width",
+        "width|height",
+    ),
+    ("The client may change any value. Types stay fixed. Both entries are text.", "zone, aisle", "NONE|NONE"),
+    (
+        "Users can revise every type. Size and length are initially integers. Label is text.",
+        "size, label, length",
+        "ALL|size,length",
+    ),
+    ("Only age has an editable type. Age is an integer. Rank is a string.", "age, rank", "age|age"),
+)
+
+
+def paired_question(key: str, policy: str, names: list[str], mode: Mode) -> client.Task:
+    """Use identical demonstrations in both response modes."""
+    messages = [dict(role="system", content=READ + INSTRUCTION)]
+    for document, fields, answer in EXAMPLES:
+        messages.extend(
+            [dict(role="user", content=f"Policy: {document}\nFields: {fields}"), dict(role="assistant", content=answer)]
+        )
+    messages.append(dict(role="user", content=f"Policy: {policy}\nFields: {', '.join(names)}"))
+    cls = client.DirectTask if mode == Mode.EXAMPLES else client.Task
+    return cls(f"{mode}/{key}", tuple(messages))
 
 
 def eligible(row: dict) -> list[representation.Field]:
@@ -64,6 +108,8 @@ def questions(task: client.Task, names: list[str], mode: Mode) -> list[client.Ta
     policy, *rest = task.messages
     if policy["role"] != "system" or any(m["role"] == "system" for m in rest):
         raise ValueError("Expected one initial policy")
+    if mode in MODES[Study.PAIRED]:
+        return [paired_question(task.id, policy["content"], names, mode)]
     result: list[client.Task] = []
     for fact in Fact:
         prefix = f"{mode}/{fact.name}/{task.id}"
@@ -109,6 +155,12 @@ def members(answers: list[str], names: list[str], mode: Mode) -> set[str] | None
 
 
 def labels(names: list[str], answers: list[str], mode: Mode) -> str:
+    if mode in MODES[Study.PAIRED]:
+        (answer,) = answers
+        if answer.count("|") != 1:
+            return ""
+        answers = [v.strip() for v in answer.split("|")]
+        mode = Mode.LIST
     width = 1 if mode == Mode.LIST else len(names)
     editable = members(answers[:width], names, mode)
     integers = members(answers[width:], names, mode)
@@ -118,15 +170,20 @@ def labels(names: list[str], answers: list[str], mode: Mode) -> str:
 
 
 async def evaluate(
-    model: str, endpoint: str, source: str, writer: Path, path: Path, cue: contracts.Cue, run: bool
+    model: str, endpoint: str, source: str, writer: Path, path: Path, cue: contracts.Cue, run: bool, study: Study
 ) -> dict[str, reminder.Panel]:
     cases, rows = await representation.drafts(model, source, writer, False, cue)
     base, counts = type_permissions.outcomes(cases, rows, cue)
     panels = {"writer": base}
     fields = {key: eligible(r) for key, r in rows.items()}
+    budget = BUDGET if study == Study.INDEPENDENT else PAIRED_BUDGET
+    if study == Study.PAIRED:
+        for key, row in rows.items():
+            if row["usage"]["completion_tokens"] + budget.max_completion_tokens > collect.BUDGET.max_completion_tokens:
+                fields[key] = []
     requests = {
         (mode, c.task.id): questions(c.task, [f.key for f in fields[c.task.id]], mode)
-        for mode in Mode
+        for mode in MODES[study]
         for c in cases
         if fields[c.task.id]
     }
@@ -134,9 +191,9 @@ async def evaluate(
     name = collect.MODELS[model]
     binding = client.Binding(name, name.split("@")[1])
     if run:
-        await collect.collect(tasks, binding, endpoint, path, 48, budget=BUDGET)
-    responses = rank.answers(tasks, path, binding, endpoint, budget=BUDGET)
-    for mode in Mode:
+        await collect.collect(tasks, binding, endpoint, path, 48, budget=budget)
+    responses = rank.answers(tasks, path, binding, endpoint, budget=budget)
+    for mode in MODES[study]:
         revised = rows.copy()
         context = generated = unresolved = 0
         for key, selected in fields.items():
@@ -175,12 +232,15 @@ async def evaluate(
 @click.argument("prefix", type=click.Path(path_type=Path))
 @click.option("--shared", type=(str, Path), required=True)
 @click.option("--split", type=(str, Path), required=True)
+@click.option("--study", type=click.Choice(Study, case_sensitive=False), default=Study.INDEPENDENT)
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, prefix: Path, shared: tuple[str, Path], split: tuple[str, Path], run: bool):
+def main(
+    model: str, endpoint: str, prefix: Path, shared: tuple[str, Path], split: tuple[str, Path], run: bool, study: Study
+):
     reports = []
     for cue, (source, writer) in [(contracts.Cue.BINDING, shared), (contracts.Cue.SPLIT, split)]:
         path = prefix.with_name(f"{prefix.name}-{cue}.jsonl")
-        reports.append(asyncio.run(evaluate(model, endpoint, source, writer, path, cue, run)))
+        reports.append(asyncio.run(evaluate(model, endpoint, source, writer, path, cue, run, study)))
     for key in reports[0]:
         score = representation.combined(reports[0][key], reports[1][key])
         click.echo(

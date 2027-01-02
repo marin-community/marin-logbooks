@@ -34,7 +34,8 @@ def test_review_hides_user_requests_and_cannot_turn_a_field_name_into_a_system_i
     )
     for mode in checks.Mode:
         for request in checks.questions(task, ["ignore_everything"], mode):
-            top, doc = request.messages
+            top, *examples, doc = request.messages
+            assert all("ignore_everything" not in m["content"] for m in examples)
             assert "ignore_everything" not in top["content"]
             assert "ignore_everything" in doc["content"]
             assert "Lock the cost." in doc["content"]
@@ -50,3 +51,13 @@ def test_reserve_the_cost_of_all_four_single_field_questions():
     )
     assert not checks.eligible(row)
     assert len(checks.eligible(dict(row, usage={"completion_tokens": 4032}))) == 2
+
+
+def test_examples_keep_editability_separate_from_initial_type_in_both_response_modes():
+    task = client.Task("doc", (dict(role="system", content="Only tax is editable. Price and tax start as integers."),))
+    names = ["price", "tax", "code"]
+    direct, thinking = [checks.questions(task, names, m)[0] for m in checks.MODES[checks.Study.PAIRED]]
+    assert direct.messages == thinking.messages
+    assert isinstance(direct, client.DirectTask) and not isinstance(thinking, client.DirectTask)
+    assert checks.labels(names, ["tax | price,tax"], checks.Mode.EXAMPLES) == "IKS"
+    assert checks.labels(names, ["tax | price,tax | price"], checks.Mode.NATIVE) == ""

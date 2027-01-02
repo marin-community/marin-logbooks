@@ -8838,3 +8838,29 @@ message. Use development data only.
 Run `policy_sets MODEL ENDPOINT PREFIX --shared FIRST_SOURCE FIRST_PATH
 --split SECOND_SOURCE SECOND_PATH --run` with the two archived
 writer panels. Replay the same command without `--run`.
+
+### 2027-01-02 06:17 UTC — Separate questions often deny both permissions
+
+Replayed the four models on the two open 384-history panels.
+Neither method completed an eight-history group. The two-list
+method got the selective conversion right on 138, 136 and 146
+of 384 Split cases in Records seed order. The corresponding
+field-by-field counts were 0, 7 and 1. On release they were seven
+for lists and 17 for individual questions.
+
+On Split, consider drafts where the reviewer saw exactly the two
+intended digit fields. Out of 377, 358 and 370 such reviews,
+the three Records runs answered No for both permissions every
+time. Release did the same on 274 of 274. The individual questions
+identified both starting types correctly 308, 267 and 238 times
+for Records. With lists the model identified the correct permission
+set 179, 178 and 165 times. All results above include a failure
+whenever returning the unchanged draft left an incorrect record.
+
+Compare a single question with four demonstrations using
+`policy_sets --study paired` on the same endpoints. Ask for
+the two lists together. Compare direct and native reasoning on
+the same prompts. Keep the same writer responses. Skip review
+and retain the draft if fewer than 768 generation tokens remain.
+Report both methods including review tokens and all unresolved
+responses. This is an exploratory prompt comparison.
