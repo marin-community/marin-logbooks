@@ -13,15 +13,16 @@ from iris.cluster.client.job_info import get_job_info
 from marin.execution.build_context import resolve_version
 from marin.execution.lazy import ArtifactStep
 from marin.rl.cli import rl_build_options
-from marin.rl.skyrl import ArtifactHfModel
+from marin.rl.skyrl import ArtifactHfModel, SkyRLGenerationPlan
 from rigging.filesystem.storage_path import StoragePath
+from rigging.task_errors import ENVIRONMENT_START_TIMEOUT_ERROR, TRIAL_TIMEOUT_ERROR, VERIFIER_RUNTIME_ERROR
 from skyrlrecipe import ContextBudget, RecipePatch, sections
 from skyrlrecipe.locality import RoleTopologyMode
 
 from experiments.post_training import rl_compose
 from experiments.post_training.mismatch_probe.launch import ProbeSettings, probe_patch
 from experiments.post_training.rl_agentic_recipe import ROLLOUT_DEFAULT_LIMITS
-from experiments.post_training.rl_presets import BatchMix, Evaluation, Preset, Training
+from experiments.post_training.rl_presets import BatchMix, Evaluation, Generation, Preset, Training
 from experiments.post_training.snowball_followup_data import (
     BATCH_SHARES,
     PROMPT_GROUPS,
@@ -107,12 +108,22 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                 engine_init_kwargs={"worker_cls": H3_ORTH_VLLM_WORKER},
                 chat_template_kwargs={"enable_thinking": True},
                 sampling_params=sections.SamplingParams(temperature=0.7),
+                error_handling=sections.ErrorHandling(
+                    enable_error_classification=True,
+                    default_error_treatment="mask",
+                    mask_exceptions=(
+                        "TaskMachineError",
+                        ENVIRONMENT_START_TIMEOUT_ERROR,
+                        VERIFIER_RUNTIME_ERROR,
+                        TRIAL_TIMEOUT_ERROR,
+                    ),
+                ),
             ),
             trajectory_runner=sections.TrajectoryRunner(max_concurrent_training_machine_tasks=machine_slots),
             environment=sections.Environment(
                 task_sessions={
                     "factory_order": ["daytona", "iris", "shellsim"],
-                    "daytona": {"api_key_env": "DAYTONA_RL_API_KEY", "image_build": "declarative"},
+                    "daytona": {"api_key_env": "DAYTONA_RL_API_KEY", "image_build": "snapshot", "ttl_minutes": 60},
                     "iris": {"cluster": CLUSTER},
                     "remote_judge": {
                         "base_url": PUBLIC_JUDGE_ENDPOINT,
@@ -120,6 +131,7 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                         "models": [PUBLIC_JUDGE_MODEL],
                     },
                     "task_spec": {
+                        "task_machine": {"startup_timeout": None},
                         "task_machine_by_backend": {"iris": TRIAL_MACHINE},
                         "verifier_machine": TRIAL_MACHINE,
                     },
@@ -219,6 +231,33 @@ def parity_preset(preset: Preset, output_root: str) -> Preset:
     )
 
 
+def sandbox_proof_preset(preset: Preset) -> Preset:
+    """Exercise the production task and verifier routing on one inference host."""
+    generation = Generation(
+        SkyRLGenerationPlan(
+            gpus_per_node=4,
+            num_inference_engines=1,
+            inference_engine_tensor_parallel_size=1,
+            inference_engine_pipeline_parallel_size=1,
+            inference_engine_data_parallel_size=4,
+            inference_engine_expert_parallel_size=4,
+            n_samples_per_prompt=1,
+        )
+    )
+    layout = replace(preset.recipe.layout, workload=generation, role_topology=None)
+    return replace(
+        preset,
+        name="snowball-v025-sandbox-proof",
+        recipe=replace(preset.recipe, layout=layout),
+        batch_mix=None,
+        evaluations=(Evaluation("sandbox_proof", "validation", _HELD_OUT_SAMPLING, source="tasks"),),
+        checkpoints="none",
+        checkpoint_every=None,
+        keep_every=None,
+        export="none",
+    )
+
+
 def verify_hook(initializer: str, expected: str) -> str:
     """Validate the exact exported companion before submitting accelerator work."""
     export = StoragePath(initializer)
@@ -248,6 +287,7 @@ def regional_path(value: str, *, private: bool) -> str:
 @click.option("--private-output-root", required=True)
 @click.option("--machine-slots", required=True, type=click.IntRange(min=1, max=500))
 @click.option("--smoke", is_flag=True)
+@click.option("--sandbox-proof", is_flag=True, help="Run only the approved sandbox proof selection.")
 @click.option("--resume", help="Immutable production run reference NAME@VERSION:STEP.")
 @rl_build_options
 def main(
@@ -261,14 +301,15 @@ def main(
     private_output_root: str,
     machine_slots: int,
     smoke: bool,
+    sandbox_proof: bool,
     resume: str | None,
 ) -> ArtifactStep:
     if get_job_info() is None:
         raise click.UsageError("Run this launcher from the East 08A Iris coordinator")
     if not all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in (initializer_sha256, hook_sha256)):
         raise click.BadParameter("The initializer and hook require verified SHA-256 digests")
-    if smoke and parity:
-        raise click.UsageError("Choose either parity or the production smoke")
+    if sum((smoke, parity, sandbox_proof)) > 1:
+        raise click.UsageError("Choose one of parity, production smoke, and sandbox proof")
     initializer = regional_path(initializer, private=False)
     if verify_hook(initializer, hook_sha256) != initializer_sha256:
         raise click.BadParameter("The Snowball initializer manifest failed its SHA-256")
@@ -289,8 +330,9 @@ def main(
         read_only=True,
     )
     model = ArtifactHfModel(source, relative_path="")
+    selection_name = "snowball-v025-sandbox-proof" if sandbox_proof else "snowball-v025-followup"
     tasks = ArtifactStep.adopt(
-        "rl-data/task-selection/snowball-v025-followup",
+        f"rl-data/task-selection/{selection_name}",
         selection_version,
         regional_path(selection, private=True),
         read_only=True,
@@ -301,13 +343,20 @@ def main(
         machine_slots=machine_slots,
         output_root=regional_path(private_output_root, private=True),
     )
-    stage = "parity" if parity else "smoke" if smoke else "train"
+    stage = "train"
+    if parity:
+        stage = "parity"
+    elif smoke:
+        stage = "smoke"
+    elif sandbox_proof:
+        stage = "sandbox-proof"
+        preset = sandbox_proof_preset(preset)
     name = f"checkpoints/snowball-v025-followup/{stage}"
     if parity:
         preset = parity_preset(preset, regional_path(private_output_root, private=True))
     starting_checkpoint = None
     if resume is not None:
-        if smoke or parity or resume.rpartition("@")[0] != name:
+        if stage != "train" or resume.rpartition("@")[0] != name:
             raise click.BadParameter(
                 "Resume from a saved checkpoint of a production Snowball run", param_hint="--resume"
             )

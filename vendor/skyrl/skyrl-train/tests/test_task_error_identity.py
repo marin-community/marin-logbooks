@@ -313,6 +313,20 @@ def test_failed_timeout_zero_treatment_wipes_step_rewards_and_credit():
     assert batch["token_level_shaping"] == [[0.0, 0.0]]
 
 
+def test_infrastructure_failure_removes_partial_grade_from_training():
+    rollout = replace(
+        _step_rewarded_timeout_rollout(),
+        failure=ErrorIdentity(exception_type="TaskMachineError", category=ErrorCategory.INFRASTRUCTURE),
+    )
+    batch = _project_decision(
+        rollout, ErrorHandlingConfig(enable_error_classification=True, mask_exceptions=frozenset({"TaskMachineError"}))
+    )
+    assert batch["unshaped_reward_available"] == [False]
+    assert batch["exclude_from_baseline"] == [True]
+    assert batch["loss_masks"] == [[0, 0]]
+    assert "token_level_shaping" not in batch
+
+
 def test_failed_wall_clock_timeout_masks_through_existing_config():
     batch = _project_decision(
         _timeout_rollout("total_turn_timeout", 0.0), _opted_in_error_handling(masked=True)
