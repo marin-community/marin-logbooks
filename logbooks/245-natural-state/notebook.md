@@ -6,10 +6,12 @@ related_issues: ["https://github.com/marin-community/marin-logbooks/issues/233"]
 research_branch: "research/245-natural-state"
 marin_base_revision: "47ac52b2d6b57bc1963136a14646fce28cbd3514"
 archive_template_revision: "2f38b335b7c38638b3619e5cf63c24f3124be2e2"
-status: active
+status: complete
 ---
 
 # Natural data for selective updates
+
+The scale run reached 123.85M tokens. Games supplied 82%. Use longer Git histories for rollback and CSS for priority. Keep games as a separate scale control.
 
 ## Decision
 
@@ -234,3 +236,146 @@ scope depth fixed while varying relevant distance and add quoted, canceled
 and authorized alternatives to the same multi-step history. This pilot does
 not establish transfer to quoted natural-language instructions.
 
+
+### Cost and content
+
+The following local timings include candidate rejection, serialization
+and tokenization in each generator. Exclude source download, Git traversal,
+the separate full-sheet check, export and object storage. Count the two
+branches for label density and one exported view per origin for throughput.
+At an illustrative $0.05 per core-hour, charge two cores throughout the
+browser run and one otherwise. These estimates are CPU floors.
+
+| Pilot | Wall seconds | Export C tokens/s | Final answer share | Value share | $/M C tokens | $/M value tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| Bootstrap | 27.2 | 6,081 | 3.7% | 2.0% | 0.0046 | 0.23 |
+| Longer Git | 21.2 | 210,801 | 14.1% | 1.7% | 0.000066 | 0.0038 |
+| Games | 76.6 | 62,067 | 16.2% | 16.2% | 0.00022 | 0.0014 |
+
+The value numerator counts only CSS strings, signed SQL numbers including
+the total, or the FEN placement. It excludes copied SQL paths. FEN also
+contains unchanged ranks. This density proxy does not measure
+information gain. The full-sheet runs took another 74.6 and 61.7 seconds.
+Storage, licensing review, near-duplicate filtering and repository traversal
+can dominate the small CPU estimates.
+
+The pilot archive contains 52 checksummed files plus the manifest, 41,653,194
+bytes compressed. SHA-256 is
+`6919a099239ef8181fad7566c029367b56b0e74dea417be1b92bf70bd7c6fde8`.
+The stored object digest matched locally. Access follows Marin bucket permissions.
+Public reproduction uses the pinned inputs instead of the object.
+
+## 2027-01-02 08:26 UTC · Check the next order of magnitude
+
+The initial trace supply was too small to support a claim about a useful
+dose. [Scale run](https://github.com/marin-community/marin-logbooks/commit/37261e10dd066b6a6d72518150417197e8157a88)
+expanded C on additional months and projects. [Release filtering](https://github.com/marin-community/marin-logbooks/commit/4692e92c943cb6eefb7a62827657d3790f02378c)
+keeps one outcome per origin, rejects repeated prompts and preserves the
+same held-out opening buckets. The extra traces are a supply test. Only
+the pilot has all four matched exports.
+
+
+| Added source | Examined | Exported | C tokens |
+|---|---:|---:|---:|
+| NumPy | 20,747 commits | 4,540 | 1,309,897 |
+| Rails | 48,035 | 10,292 | 3,152,238 |
+| pandas | 35,356 | 10,437 | 3,096,957 |
+| Go | 65,760 | 17,272 | 5,009,556 |
+| Spark | 46,990 | 14,066 | 5,157,684 |
+| Lichess, Feb–May 2013 | 498,961 games | 380,962 | 96,743,755 |
+
+**Combined supply is 123,848,315 tokens on 472,307 distinct trace inputs.**
+There are 101,497,189 game tokens (82.0%), 22,185,614 transaction tokens
+(17.9%) and 165,512 CSS tokens (0.13%). Treat this as a pool. Sampling
+proportionally would mostly test board reconstruction. There are 399,692 games,
+71,657 Git histories and 958 fragments. Full-sheet probes are separate.
+
+Expansion games cover 174,406 opening groups. The largest ten contain
+9,747 games. Exclude 4,415 held-out games, eight repeated prefixes within
+shards and ten additional overlaps. No illegal sampled lines reached export.
+The five projects contribute 56,607 groups from 216,888 commits. One pair
+of pandas inputs shared a path sequence. In 3,433 selected traces (6.1%),
+a prior path actually spans the rollback. Some withdrawn changes cancel.
+Applying everything now solves one outcome in each of NumPy and Rails.
+The expansion tar has 25 checksummed members plus the manifest, 142,837,760
+bytes. SHA-256 is `757d98d928c9e9a79ec8b7c2f6a0750f737ae976030bcbf9dfe8c56779543e76`.
+The remote digest matched. No model was scored.
+
+### Scale decision
+
+The five Git traversals plus paired generation took about 539 summed process
+seconds and yielded **81.7 exported tokens per examined commit**. Game
+generation took 1,452 worker seconds and yielded 194 per examined game.
+At $0.05 per core-hour, those are $0.00042 and $0.00021 per million trace
+tokens. Counting only 295,890 numerical Git tokens and 15,732,008 FEN tokens
+gives $0.025 and $0.0013 per million value tokens respectively. These
+exclude clone, final filtering, publication, storage and human work. Git
+fetch and indexing took minutes even for single projects. Do not use the
+CPU floor to budget the whole operation.
+
+For the next supply audit target **50% transaction traces, 48% games, 2%
+styles** by useful document tokens. At one billion, the observed rates need
+6.1M first-parent commits, 2.48M games and about 116,000 unique style
+fragments before further quality cuts. Triple those quantities for 3B.
+Underwrite twice the inputs if half fail near-duplicate and rights checks.
+If responsive coverage stalls, reduce the style share and keep its
+diagnostic intact. Never fill the quota by repeating the same sheets.
+
+For Git, discover active projects via [GH Archive](https://www.gharchive.org/),
+then sample by language, size and license. Deduplicate forks by commit ancestry
+and path sequences before generating. Mirror each licensed repository once.
+For CSS mine component docs with co-versioned stylesheets and group by
+framework, shared rules and copied examples. The target is equivalent to
+121 Bootstrap-sized pools, or about 310 if we keep one example per unique
+declaration sequence. Validate this on 100 additional projects before
+assuming the yield. Fan out independent archives on CPU, keep browser
+workers isolated, and reduce global hashes in-region. Local jobs sufficed
+here. Use Iris and Zephyr only after sizing that next batch.
+
+The [Lichess database](https://database.lichess.org/) has ample games for
+tens of billions of trace tokens. The limiting evidence is diversity of
+operations. For 10B at this mix, roughly 61M examined commits and
+1.16M fragments would have to survive the same supply assumptions.
+We have no demonstrated source of that many distinct authority conflicts.
+At the pilot densities, a billion trace tokens in this mix contains only
+about 87M value tokens, mostly FEN. A billion **value** tokens would take
+about 11.5B trace tokens. Even value counts overstate information when a
+piece or a path stays unchanged.
+
+### Future matched-compute decision
+
+Start with a separate dose experiment at 10M and 100M intervention tokens
+inside a fixed ordinary continuation budget. Only C reached 100M here.
+Regenerate the other views at comparable scale before that comparison.
+Hold the initial checkpoint, total tokens, optimizer, packing, context-length
+histogram, and seeds fixed. Use common source IDs and order. Fill shorter
+views with ordinary data from a frozen stream. Also compare equal source-token
+budgets with independently sampled inputs to check sensitivity to filler.
+Separate games from a transaction-heavy arm and run CSS as a small fixed
+addition. Cap examples per project, opening and rule sequence.
+
+1. Compare ordinary continuation against A, B, C and C with 10% of its
+   intervention budget replaced by D. Include a shuffled checkpoint control
+   with the same token distribution, keeping wrong labels out of production.
+2. First measure teacher-forced loss on changed values, restored bindings and
+   surviving edits separately. Match tokenization and mask copied paths,
+   delimiters and prompt scaffolding in the analysis. Compare the margin
+   between the correct and swapped answer for each branch.
+3. Check exact artifact success on **both** branches, stratified by depth,
+   distance and authority. Compare SQL with prose on the same examples.
+   Cluster uncertainty by source, use at least three paired seeds and
+   report source-specific outcomes. Two libraries cannot establish
+   framework-level generalization.
+4. Advance toward 1B only if C beats B by at least five percentage points
+   on joint success with a positive paired lower 95% bound on new sources,
+   improves both acceptance and preservation, and loses at most two points
+   on ordinary controls. Confirm on independent multi-turn work through
+   the owners of [#233](https://github.com/marin-community/marin-logbooks/issues/233).
+   Keep their confirmation set closed throughout development.
+
+A gain only in full-document loss, game notation, seen templates or one side
+of a pair would fail this test. Similar performance from the shuffled control
+would weaken the state-tracking interpretation. These are proposed decision
+rules. Their effects remain unmeasured. Keep the scripts in the logbook until transfer
+and rights checks justify maintaining a production pipeline. No Marin
+contribution PR or training run was made.

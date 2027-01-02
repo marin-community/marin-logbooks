@@ -85,3 +85,32 @@ before consuming logs. A GitHub tag archive with a changed digest requires
 source review. The pilot fetched the same pinned inputs in stages, including
 `--repo django` and `--repo flask` after the TypeScript clone finished.
 Use `--limit 100` for smoke runs of `pilot.py` and `--limit 15` for `history.py`.
+
+## Trace expansion
+
+Keep the pilot outputs in place to exclude previously used inputs. The
+expansion uses additional repositories and at most the first 125,000 game
+lines per month. Supply pre-fetched clones or let the script fetch them.
+
+```bash
+uv run "$b/scale.py" "$d/input" "$d/scale" games --workers 8
+for project in numpy rails pandas go spark; do
+  uv run "$b/scale.py" "$d/input" "$d/scale" "$project"
+done
+uv run "$b/release.py" "$d/out" "$d/scale" "$d/expansion" numpy rails pandas go spark
+(cd "$d/expansion" && sha256sum -c SHA256SUMS)
+```
+
+Combine expansion `text/*.jsonl.gz` only with pilot `text/C/*.jsonl.gz`.
+The sidecars in `sources/` join by `id`. Game rows retain the month, digest of
+the move sequence and opening group. SQL rows retain ordered Git commit IDs.
+The release checks both raw hashes and selected prompts against pilot train
+and diagnostic records. The PGN reader discards headers and excludes held-out
+opening groups. Additional Git inputs are [NumPy](https://github.com/numpy/numpy),
+[pandas](https://github.com/pandas-dev/pandas) and [Go](https://github.com/golang/go)
+under BSD terms, [Rails](https://github.com/rails/rails) under MIT and
+[Spark](https://github.com/apache/spark) under Apache-2.0. Keep `notices/`
+with these files. Git logs use public paths and numerical line changes only.
+Verify each revision and any bundled or historical license exceptions before
+broader redistribution. No raw sources, datasets or private locations are
+committed in this archive.
