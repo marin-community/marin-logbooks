@@ -33,7 +33,24 @@ function status(text, passed = null) {
   $("status").textContent = text;
   $("status").dataset.pass = String(passed);
 }
-let condition = "handoff";
+const channel = Boolean(workflows[0]?.variants?.dialogue);
+let condition = channel ? "corrections" : "handoff";
+function channelPosts(posts) {
+  const speakers = new Map();
+  return posts.map((post) => {
+    const split = post.indexOf(": ");
+    if (split < 1) return el("span", post);
+    const name = post.slice(0, split);
+    if (!speakers.has(name)) speakers.set(name, speakers.size);
+    const line = el("span", "");
+    line.dataset.speaker = String(speakers.get(name));
+    const author = el("strong", name);
+    const initials = name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2);
+    author.dataset.initials = initials;
+    line.append(author, document.createTextNode(post.slice(split + 2)));
+    return line;
+  });
+}
 function variant(w) {
   return w.variants?.[condition];
 }
@@ -53,7 +70,8 @@ function showRequest(w) {
     details.id = "orientation";
     details.append(el("summary", "Standing instructions"), el("p", onboarding));
     pane.before(details);
-    pane.replaceChildren(...posts.map((post) => el("span", post)));
+    const multiple = ["dialogue", "interruptions", "corrections"].includes(condition);
+    pane.replaceChildren(...(multiple ? channelPosts(posts) : posts.map((post) => el("span", post))));
   } else pane.textContent = task.instruction;
   const pair = result(w);
   $("pair").textContent = pair
@@ -71,6 +89,13 @@ if (workflows[0]?.variants) {
     new Option("Single handoff", "handoff"),
     new Option("Slack thread", "thread"),
   );
+  if (channel) {
+    select.append(
+      new Option("Two coworkers", "dialogue"),
+      new Option("Busy channel", "interruptions"),
+      new Option("Busy channel + correction", "corrections"),
+    );
+  }
   select.value = condition;
   $("app").after(label, select);
   select.onchange = () => {

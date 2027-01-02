@@ -43,17 +43,24 @@ def create(root: Path, digest: str, contexts: Path | None = None):
         variants = json.loads(contexts.read_bytes())
         if variants["source"] != digest or variants["tickets"].keys() != rows.keys():
             raise ValueError("Stale context comparison")
+        conditions = ["orientation", "handoff", "thread"]
+        if "dialogue" in variants["tickets"][entries[0]["id"]]:
+            conditions.extend(("dialogue", "interruptions", "corrections"))
         for entry in entries:
             key = entry["id"]
             # Only public messages and the two aggregate counts can reach the client.
             entry["variants"] = {}
-            for condition in ("orientation", "handoff", "thread"):
+            if set(variants["tickets"][key]) != set(conditions):
+                raise ValueError("Inconsistent conversation set")
+            for condition in conditions:
                 variant = variants["tickets"][key][condition]
                 messages = variant["messages"]
-                if not all(isinstance(m, str) for m in messages):
+                if not isinstance(messages, list) or len(messages) < 2 or not all(isinstance(m, str) for m in messages):
                     raise ValueError("Invalid public context")
                 pair = variant.get("scores")
-                if pair and (set(pair) != {"release", "step32"} or not all(v in range(5) for v in pair.values())):
+                if pair is not None and (
+                    set(pair) != {"release", "step32"} or not all(type(v) is int and 0 <= v <= 4 for v in pair.values())
+                ):
                     raise ValueError("Invalid comparison")
                 entry["variants"][condition] = dict(messages=messages, scores=pair)
     app = browser(Catalog(rows, entries, search, scores))

@@ -22,7 +22,16 @@ from .api_transfer import DRAWS, POLICIES
 from .desk_sample import History, Panel, fingerprint, score_in_session
 
 CONDITIONS = ("orientation", "handoff", "thread")
+CHANNEL = ("dialogue", "interruptions", "corrections")
+THREAD_DIGEST = "6948b533b2ce1b055596e8b72862bbe097cee74e5736e854b23d7ebfc665d691"
 BASE = "28fc917815fcc888d0edf1f474cf74abe5cd6aa16e7f33a875a17cb2a74b9f93"
+
+
+def conditions(manifest: dict[str, str]) -> tuple[str, ...]:
+    for names in (CONDITIONS, CHANNEL):
+        if set(names) == manifest.keys():
+            return names
+    raise ValueError("Unexpected comparison conditions")
 
 
 def evaluate(label: str, root: StoragePath, digest: str, weights: StoragePath):
@@ -36,7 +45,7 @@ def evaluate(label: str, root: StoragePath, digest: str, weights: StoragePath):
         raise ValueError("Unexpected policy")
     config = ServedModelConfig(weights=str(weights), api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT)
     with local_inference(config, SERVER, num_chips=CHIPS) as session:
-        for condition in CONDITIONS:
+        for condition in conditions(panels):
             directory = root / condition
             output = directory / f"{label}.json"
             panel = Panel(panels[condition], identity, DRAWS)
@@ -61,23 +70,27 @@ def evaluate(label: str, root: StoragePath, digest: str, weights: StoragePath):
 
 
 def compare(root: Path):
-    tasks = desk_catalog(root / "original" / "shop2.parquet", BASE)
+    manifest = json.loads((root / "panels.json").read_bytes())
+    names = conditions(manifest)
+    control, digest = ("thread", THREAD_DIGEST) if names == CHANNEL else ("original", BASE)
+    tasks = desk_catalog(root / control / "shop2.parquet", digest)
     keys = sorted(tasks)
     labels = [tasks[k].labels["family"] for k in keys]
     assert len(keys) == 120 and len(set(labels)) == 8
-    manifest = json.loads((root / "panels.json").read_bytes())
     scores = {}
-    for condition in ("original", *CONDITIONS):
+    for condition in (control, *names):
         panel = json.loads((root / condition / "verified_scores.json").read_bytes())
-        expected = BASE if condition == "original" else manifest[condition]
+        expected = digest if condition == control else manifest[condition]
         assert panel["archive"] == expected and panel["scores"].keys() == tasks.keys()
         scores[condition] = panel["scores"]
     for model in POLICIES:
         for before, after in (
-            ("original", "orientation"),
-            ("orientation", "handoff"),
-            ("handoff", "thread"),
-            ("original", "handoff"),
+            (control, names[0]),
+            (names[0], names[1]),
+            (names[1], names[2]),
+            (control, names[1]),
+            (names[0], names[2]),
+            (control, names[2]),
         ):
             pairs = [(scores[before][key][model], scores[after][key][model]) for key in keys]
 

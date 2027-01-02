@@ -144,6 +144,38 @@ details {
   border-top: 1px solid #e5eded;
   padding-top: 8px;
 }
+#request span[data-speaker] {
+  position: relative;
+  padding-left: 45px;
+  border: 0;
+  font-size: 15px;
+  --ink: #00695f;
+}
+#request span[data-speaker="1"] {
+  --ink: #694398;
+}
+#request span[data-speaker="2"] {
+  --ink: #8e4a15;
+}
+#request span[data-speaker="3"] {
+  --ink: #1c5994;
+}
+#request strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+}
+#request strong::before {
+  content: attr(data-initials);
+  position: absolute;
+  left: 0;
+  background: color-mix(in srgb, var(--ink) 11%, white);
+  width: 34px;
+  line-height: 34px;
+  text-align: center;
+  border-radius: 9px;
+  font-size: 12px;
+}
 nav:has(#context) #list {
   max-height: calc(100vh - 375px);
 }
