@@ -3360,3 +3360,31 @@ Use the [pinned public snapshot](#2026-12-28-all-14-ranks-reproduce-exactly) and
 ```bash
 uv run --no-sync python -m experiments.post_training.capabilities172.release_sensitivity "$root"
 ```
+
+### 2027-01-02 Historical generation counters shift the training priority
+
+**MATH500 and zero-shot GSM8K accounted for 1.09% of the generation recorded across the 21 successful runs.** The [two-task screen](#2026-12-29-the-packing-checkpoint-lost-11-answers-and-saved-39-of-generation) gave those tasks equal sample counts. Its 83% share for MATH500 was specific to that screen. Even eliminating all generation on both tasks would save only 1,360,652 of 124,711,945 tokens in the successful historical windows.
+
+The [record audit](../../experiments/post_training/capabilities172/release_usage.py) follows the pinned Snowball cells to their original campaign records. All 23 run IDs and result locations matched. The model location and its configuration both identified the published checkpoint. The records named 23 distinct inference jobs. Two reads gave identical record digests. The original locations were accessible directly. The separate R2 copy could not be verified through the available storage configuration.
+
+| Successful campaign windows | Recorded generation | Share of successful total |
+| --- | ---: | ---: |
+| OT-TBLite recovery | 36,197,155 | 29.02% |
+| NUPA | 33,749,938 | 27.06% |
+| MMLU-Pro | 17,507,218 | 14.04% |
+| τ³ | 15,587,638 | 12.50% |
+| MATH500 and zero-shot GSM8K | 1,360,652 | 1.09% |
+| Other 15 successful tasks | 20,309,344 | 16.29% |
+| Total | 124,711,945 | 100% |
+
+**Two additional windows ended in infrastructure failure.** TB2 recovery recorded 27,455,430 generated tokens and SWE-bench Verified recorded 9,643,818. Their published scores use recovered statistics. Neither counter has been reconciled to the recovered trial set. The ranking still includes all 23 tasks. The 21-window subtotal above describes the recorded workload only.
+
+**What remains unknown.** No record reports a reasoning-token total. Twenty-one have a nonempty coverage field, and none has an explicit timing interval. Separate job IDs do not establish one-to-one coverage of scored requests, tool turns, retries and warmups. As a cross-check, the original FineStore manifests had 21 seals and two unsealed results, the same two failed runs. The numeric completion-count column was entirely null in all 15 Evalchemy rollout tables. Agent step counts also differed from the server counters. For example, OT-TBLite's recorded steps sum to 23,396,279 versus 36,197,155 at the server. Do not combine these sources or treat a missing count as zero. Neither the matched generation denominator nor the reasoning denominator is established.
+
+**Decision.** Pause further hard math sampling. First check which parts of the four largest successful windows a compact checkpoint can change under the frozen harness. Together they account for 82.62% of recorded successful generation. NUPA and MMLU-Pro alone account for 51,257,156 tokens, more than one third of the successful subtotal. Prioritize representative disjoint practice for long numerical and multiple-choice responses and check multi-turn costs. Keep the previous practice gates and require a fresh matched 23-task comparison for any release claim.
+
+Reproduce the campaign counter table with read access to the original run metadata and the [pinned snapshot](#2026-12-28-all-14-ranks-reproduce-exactly). The digest of the ordered record hashes is `359540e8fb26357f49f2ca904e2fa738558e99131ac7bb2e4ce3bf0bb5700dd3`. The command reads only the adjacent run records and prints aggregate counts. The separate schema cross-check used the HEAD manifests, Parquet footers and only the scalar `completion_tokens` column.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.release_usage "$root"
+```
