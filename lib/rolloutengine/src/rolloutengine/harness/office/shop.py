@@ -77,9 +77,10 @@ def show_user(store: Shop, user_id: int):
 
 @endpoint("GET", "/api/v2/users/search", "SearchUsers")
 def search_users(store: Shop, query: str, page: Page = 1):
-    return page_of(
-        [u for u in store.users.values() if query.casefold() in (u["name"] + " " + u["email"]).casefold()], page, "users"
-    )
+    needle = query.casefold()
+    users = [u for u in store.users.values() if needle in (u["name"] + " " + u["email"]).casefold()]
+    users.sort(key=lambda user: needle not in (user["name"].casefold(), user["email"].casefold()))
+    return page_of(users, page, "users")
 
 
 @endpoint("PUT", "/api/v2/tickets/{ticket_id}", "UpdateTicket")
