@@ -14,7 +14,7 @@ from p1_decon import CONTROL_COUNT, compare, merge_l1, prepare, read, write
 from p1_direct_materialization import abandoned_slots, publish_acceptances, stage_native_input
 from p1_grader_audit import packet_judge_connection, packet_judge_grade
 from p1_grader_probes import PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
-from p1_longbench_blind import task_control
+from p1_longbench_blind import BLIND_SOLVE_LIMIT, SAMPLES, task_control
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_reviewed_native import solver_identity
 from p1_rno_resize import wait_for_writer
@@ -81,6 +81,26 @@ def accepted_snapshot(
         for row in authored_rows(source, family, allow_partial=index is not None)
         if row["final_digest"] not in excluded
     ]
+
+
+def screened_digests(output, family):
+    """Skip frozen digests and completed LongBench withdrawals in a follow-up screen."""
+    index = output / "accepted-index.json"
+    digests = {row["final_digest"] for row in read(index) if row["family"] == family} if index.exists() else set()
+    if family == "longbench-v2":
+        for path in (output / "no-document/*.json").glob():
+            receipt = read(path)
+            if (
+                receipt["submission_sha256"] == path.name.removesuffix(".json")
+                and receipt["provider"] == "Together"
+                and receipt["model"] == PACKET_JUDGE_MODEL
+                and receipt["status"] == "graded"
+                and receipt["trials"] == len(receipt["choices"]) == SAMPLES
+                and all(choice in ("A", "B", "C", "D") for choice in receipt["choices"])
+                and BLIND_SOLVE_LIMIT <= receipt["correct"] <= SAMPLES
+            ):
+                digests.add(receipt["submission_sha256"])
+    return digests
 
 
 def stage_authored_input(output: StoragePath, submission: Submission) -> StoragePath:
@@ -258,10 +278,9 @@ def main():
             if row.get("family") == family and row.get("final_digest")
         )
         screening = frozenset(
-            row["final_digest"]
+            digest
             for name in args.exclude_snapshot
-            for row in read(run / f"final-digest-screen-{name}/accepted-index.json")
-            if row["family"] == family
+            for digest in screened_digests(run / f"final-digest-screen-{name}", family)
         )
     rows = accepted_snapshot(
         run, family, index if args.snapshot else None, published_digests=published, screening_digests=screening,
