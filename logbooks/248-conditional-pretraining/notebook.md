@@ -146,3 +146,27 @@ uv run --no-sync iris --cluster=marin job run --no-wait --job-name cond-248-$sho
   --priority batch --timeout 1200 --max-retries 0 --sync-package marin-levanter --extra gpu --secret-behavior isolate \
   -- python -m logbooks.248-conditional-pretraining.pilot --cache "${FAST_TRACK_CACHE}"
 ```
+
+### 2027-01-02 19:46 UTC — Pin the semantic annotator
+
+The checkpoint metadata specifies the pre-trained Gemma model, layer 22, medium sparsity, residual activations and independent segments with BOS excluded from pooling. The [GemmaScope 2 configuration](https://huggingface.co/google/gemma-scope-2-4b-pt/blob/a0ffd6132a985bc84077a66d1a1033e10b604fa8/resid_post/layer_22_width_65k_l0_medium/config.json) names [Gemma-3-4B-PT](https://huggingface.co/google/gemma-3-4b-pt/tree/cc012e0a6d0787b4adcc0fa2c4da74402494554d), the output of layer 22, JumpReLU, width 65,536 and L0 of 60. Use these pinned revisions for the reference path. Access to the model weights on workers and numerical parity remain untested.
+
+Check whether selecting only the 7,208 retained encoder columns before the pointwise activation reproduces the dense SAE values and signed feature choices. Compare against the full encoder on the same held-out windows, including low activations near the threshold. This may reduce feature projection cost. It does not reduce the cost of running the frozen language model through layer 22.
+
+### 2027-01-02 19:47 UTC — Three seeds on fresh evaluation documents
+
+[Source and configuration](https://github.com/marin-community/marin-logbooks/blob/5250734e74393e73cb58751a9e7822dbf5d11d19/logbooks/248-conditional-pretraining/pilot.py) for Iris job `cond-248-5250734e`, attempt 0. The H100 command above succeeded in 97.26 seconds with no retries. Four CPU tests and the three-arm synthetic check also passed. This is a short diagnostic with no persistent checkpoint.
+
+Use the same 800 training documents as before. Skip the original eight evaluation documents and score the next 256 eligible documents after training data (32 batches of eight, 131,072 text tokens). Use the same documents for all nine runs and vary initialization. B and C have identical parameters at initialization for each matched seed. C changes the mask. F reallocates capacity to the encoder and adds separately normalized cross-attention.
+
+| Arm | Correct labels | Rotated labels | Mean increase | Increases for seeds 248, 249, 250 |
+| --- | ---: | ---: | ---: | --- |
+| B, causal prefix | 7.71932 | 7.72030 | 0.00098 | 0.00304, −0.00472, 0.00462 |
+| C, isolated prefix | 7.69702 | 7.69924 | 0.00221 | 0.00269, 0.00168, 0.00228 |
+| F, separate encoder | 7.86944 | 8.01503 | 0.14558 | 0.13273, 0.16811, 0.13591 |
+
+All losses are negative log likelihood in nats per text token. We checked that each arm emitted one result per seed, verified the paired subtraction and averaged the three per-seed means. Each batch has the same number of valid targets.
+
+**Two results point in different directions.** F was consistently more sensitive to label permutation. C achieved the lowest loss with correct labels at every seed. C also achieved the lowest loss with rotated labels, so its lead could reflect easier text modeling. B and C both barely used these labels by this metric. An encoder can respond strongly to wrong labels even when correct labels have little benefit. A neutral-control comparison and arm A are needed to measure the benefit.
+
+At only 100 updates, these results could reflect initialization, optimization speed, decoder size or attention normalization. Labels encode token frequencies, and the probe uses a single data order and rotation. It measures neither semantic steering nor robustness. Keep B, C and F for the semantic pilot. Add A and neutral conditions, evaluate at several horizons, and prioritize D to test separate normalization without changing the projection weights. Continue with dense attention until [the GPU study](https://github.com/marin-community/marin-logbooks/blob/444ef24e50ad40b58c8aa4b248012f00ec7dfc77/logbooks/249-prefix-attention/notebook.md) resolves its output discrepancy and checks gradients.
