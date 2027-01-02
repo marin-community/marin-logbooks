@@ -69,7 +69,7 @@ def sample(root):
                 yield f"{family}-{index}-{j}", prompt, branch["answer"], doc["branches"][1 - j]["answer"]
 
 
-def verify(root, project="runtime"):
+def conflicts(root, project="runtime"):
     with gzip.open(root / "withdraw" / f"{project}.jsonl.gz") as f:
         rows = list(map(json.loads, f))
     queries = []
@@ -92,9 +92,12 @@ def verify(root, project="runtime"):
         .decode()
         .splitlines()
     )
-    for (q, v), r in zip(queries, result, strict=True):
-        assert (q + " missing" if v == "0" * 40 else v) == r, (q, v, r)
-    print("verified", len(queries), flush=True)
+    rejected = set()
+    for index, ((q, v), r) in enumerate(zip(queries, result, strict=True)):
+        if (q + " missing" if v == "0" * 40 else v) != r:
+            rejected.add(rows[index // 8]["stop"])
+    print(project, len(queries), "queries,", len(rejected), "excluded", flush=True)
+    return rejected
 
 
 def target_text(root, value):
@@ -212,7 +215,8 @@ if __name__ == "__main__":
     )
     if args.check:
         if args.root.name != "regional":
-            verify(args.root)
+            assert not conflicts(args.root)
+            print("verified")
     else:
         end = tok.convert_tokens_to_ids("<|eot_id|>" if args.model == "snow" else "<|im_end|>")
         asyncio.run(evaluate(args, examples, end, tok))

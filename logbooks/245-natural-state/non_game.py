@@ -13,10 +13,9 @@ import tiktoken
 
 def sources(root):
     for source in sorted((root / "withdraw").glob("*.jsonl.gz")):
-        compare.verify(root, source.name.split(".")[0])
-        yield "git", source
-    yield "messages", root / "catalog-train.jsonl.gz"
-    yield "cldr", root / "locales.jsonl.gz"
+        yield "git", source, compare.conflicts(root, source.name.split(".")[0])
+    yield "messages", root / "catalog-train.jsonl.gz", set()
+    yield "cldr", root / "locales.jsonl.gz", set()
 
 
 def export(root):
@@ -25,11 +24,11 @@ def export(root):
     orders = Counter()
     enc = tiktoken.get_encoding("cl100k_base")
     with gzip.open(root / "candidate.jsonl.gz", "wt") as out:
-        for family, path in sources(root):
+        for family, path, rejected in sources(root):
             with gzip.open(path) as stream:
                 for line in stream:
                     row = json.loads(line)
-                    if row["split"] != "candidate":
+                    if row["split"] != "candidate" or row.get("stop") in rejected:
                         continue
                     if family == "git":
                         branch = row["branches"][row["observed"]]
