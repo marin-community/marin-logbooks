@@ -88,3 +88,19 @@ The prototype assumes one local device, equal Q and KV head counts, contiguous r
 Job `prefix-tiles-249-5ab3e01` ended unsuccessfully after 54.62 seconds on its only attempt. The lists matched at each width. With two 512-token sequences, seed 42, two heads of dimension 64 and float32 inputs, the output differed by 9.70e-4 maximum and 4.76e-5 mean absolute error. 9,541 of 131,072 values failed the 1e-4 absolute and relative check. The assertion stopped before gradient checks.
 
 Triton specifies IEEE precision for its dot products. The first dense JAX implementation left the precision at its GPU default. Compare the default and highest JAX settings on identical inputs before attributing the error to the mask. Keep both tolerances fixed. Time only validated input modes.
+
+### 2027-01-02 19:41 UTC — Precision controls and latency protocol
+
+[Source at 83c7c32](https://github.com/marin-community/marin-logbooks/blob/83c7c32f229157ed1bdd25feb4195a66212be94d/logbooks/249-prefix-attention/precision.py) retains the kernel and input generator from the first probe. It compares both dense JAX settings with the same upstream gradient. The oracle now explicitly requests the highest dot precision during the dense forward computation. The original absolute and relative thresholds remain 1e-4 for float32 and 0.04 for BF16.
+
+```bash
+uv run --no-sync iris --cluster=marin job run --no-wait --secret-behavior isolate --enable-extra-resources --gpu H100x1 --cpu 4 --memory 32GB --extra gpu --timeout 300 --max-retries 0 --tracking-category development --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/249 --description "Measure default versus highest JAX dot precision and compare validated synthetic prefix attention latency" --job-name prefix-precision-249-83c7c32 -- python logbooks/249-prefix-attention/precision.py
+```
+
+The timing stage runs only after all parity checks pass. It synchronizes each call, discards four warm-ups, and reports the median of 15 forward-plus-backward samples per length with two sequences, eight heads and head dimension 128. Both implementations receive BF16 tensors and recompute their own mask metadata every call. The dense comparison materializes the full score matrix, uses FP32 softmax probabilities in the value product and returns FP32 output. The Triton path casts probabilities to the value dtype for the product and returns BF16. This comparison includes several effects beyond tile skipping. A fused dense baseline with the same math and precision is still needed to measure the incremental benefit.
+
+### 2027-01-02 19:43 UTC — Precision experiment terminated before comparisons
+
+Job `prefix-precision-249-83c7c32` initialized an NVIDIA H100 80GB HBM3 with JAX 0.11.1. Iris recorded one failed task after 36.7 seconds. The backend reported `ContainerStatusUnknown` and exit 137 at 19:41:30 UTC. Task events gave no specific cause and logs stopped after device initialization. No error measurements or latency samples were emitted. Neither job was retried.
+
+**Decision.** Keep the dense reference for model experiments. The tile lists passed the sampled checks, but the float32 discrepancy is unresolved. Before any adoption, obtain a complete precision comparison, verify gradients and BF16, and measure both a fused dense control and the actual packed training layout. The current prototype makes no speedup claim.
