@@ -26,6 +26,7 @@ from .release_meter import END_THINK, START_THINK
 SEED = 172010300
 QUOTAS = {"Level 4": 12, "Level 5": 20}
 BUDGET = 1024
+RESUME_SEED = 172010500
 
 
 def select(sources: dict[str, list[dict]], excluded: set[str]) -> list[dict]:
@@ -80,6 +81,44 @@ def intervened_prefix(tokens: list[int]) -> list[int] | None:
     if len(prefix) <= BUDGET or START_THINK in prefix[1:]:
         raise ValueError("Incomplete or nested reasoning prefix")
     return [*prefix, END_THINK]
+
+
+def continuation_options(prompt: list[int], prefix: list[int], index: int) -> dict:
+    """Allocate the unused part of the original output budget to a fresh suffix."""
+    return {
+        "prompt": [*prompt, *prefix],
+        "add_special_tokens": False,
+        "max_tokens": release_practice.MAX_TOKENS - len(prefix),
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "return_token_ids": True,
+        "seed": RESUME_SEED + index,
+    }
+
+
+def continuations(directory: Path) -> dict:
+    """Build paired suffix requests from verified native records in subject order."""
+    rows = json.loads((directory / "panel.json").read_bytes())
+    prompts = json.loads((directory / "prompt_ids.json").read_bytes())
+    requests = packet(rows)["options"]
+    options = []
+    indices = []
+    groups = Counter()
+    for i, row in enumerate(rows):
+        record = json.loads((directory / "release" / f"{i}.json").read_bytes())
+        if record["index"] != i or record["request"] != release_practice.request_hash(requests[i]):
+            raise ValueError("Changed source request")
+        response = record["response"]
+        if response["prompt_token_ids"] != prompts[i]:
+            raise ValueError("Changed source prompt")
+        prefix = intervened_prefix(response["choices"][0]["token_ids"])
+        if prefix is None:
+            continue
+        for retained in (prefix[:-1], prefix):
+            options.append(continuation_options(prompts[i], retained, i))
+            indices.append(i)
+            groups[row["subject"]] += 1
+    return dict(options=options, groups=groups, indices=indices)
 
 
 @click.command()

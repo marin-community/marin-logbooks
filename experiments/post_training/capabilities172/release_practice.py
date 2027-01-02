@@ -187,13 +187,36 @@ def verify_counts(before: dict[str, int], after: dict[str, int], counts: list[Us
 def collect(address: str, model: str, root: StoragePath, index: int, options: dict) -> Usage:
     identity = {"index": index, "request": request_hash(options), "model": model}
     write_once(root / f"{index}.claim", identity)
+    endpoint = "completions" if "prompt" in options else "chat/completions"
     response = requests.post(
-        f"{address}/v1/chat/completions", json={"model": model, **options}, timeout=1800, allow_redirects=False
+        f"{address}/v1/{endpoint}", json={"model": model, **options}, timeout=1800, allow_redirects=False
     )
     response.raise_for_status()
     data = response.json()
     write_once(root / f"{index}.json", {**identity, "response": data})
+    if "prompt" in options:
+        check_continuation(options, data)
     return usage(data)
+
+
+def check_continuation(options: dict, response: dict) -> None:
+    """Check the actual raw completion prefix, including any inserted marker."""
+    (choice,) = response["choices"]
+    prompt = options["prompt"]
+    if choice["prompt_token_ids"] != prompt or response["usage"]["prompt_tokens"] != len(prompt):
+        raise ValueError("Continuation prefix mismatch")
+    if len(choice["token_ids"]) > options["max_tokens"]:
+        raise ValueError("Continuation exceeded remaining budget")
+
+
+def collect_continuations(batch: EvaluationBatch, source: str, digest: str, destination: str) -> None:
+    """Load a verified private request packet without embedding prefixes in job metadata."""
+    configure_coreweave_s3()
+    raw = StoragePath(source).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("Continuation packet changed")
+    packet = json.loads(raw)
+    collect_groups(batch, packet["options"], destination, packet["groups"])
 
 
 def run(batch: EvaluationBatch, items: list[dict], destination: str) -> None:
@@ -250,7 +273,7 @@ def sample_examples(batch: EvaluationBatch, items: list[dict], destination: str)
 
 def collect_groups(batch: EvaluationBatch, options: list[dict], destination: str, groups: dict[str, int]) -> None:
     """Use one metered worker and record a separate counter interval for each group."""
-    if sum(groups.values()) != len(options) or any(size % CONCURRENCY for size in groups.values()):
+    if sum(groups.values()) != len(options) or any(size <= 0 for size in groups.values()):
         raise ValueError("Incomplete request groups")
     configure_coreweave_s3()
     serve = batch.model.serve
@@ -283,7 +306,7 @@ def collect_groups(batch: EvaluationBatch, options: list[dict], destination: str
                 for offset in range(start, start + size, CONCURRENCY):
                     futures = [
                         pool.submit(collect, address, model, root, i, options[i])
-                        for i in range(offset, offset + CONCURRENCY)
+                        for i in range(offset, min(start + size, offset + CONCURRENCY))
                     ]
                     counts.extend(f.result() for f in futures)
                     print("IH172_PRACTICE completed", start + len(counts), flush=True)
