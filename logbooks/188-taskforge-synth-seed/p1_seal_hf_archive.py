@@ -4,6 +4,7 @@
 """Write the sealed Taskforge pilot artifacts to its private Hub dataset."""
 
 import argparse
+import gzip
 import io
 import json
 import re
@@ -18,10 +19,11 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
 from huggingface_hub.errors import HfHubHTTPError
-from p1_decon import read
+from p1_decon import read, write
 from rigging.filesystem.storage_path import StoragePath
 from rigging.redaction import redact_prefixed_secrets
 from rigging.secrets import require_secret
+from taskcompendium.models import TaskSpec
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 BUFFER = 8 * 1024 * 1024
@@ -64,7 +66,12 @@ def sanitize_history(path):
 
 
 def normalize_code_archive(original, output):
-    with tarfile.open(original, "r:gz") as source, tarfile.open(output, "w:gz") as archive:
+    with (
+        tarfile.open(original, "r:gz") as source,
+        output.open("wb") as stream,
+        gzip.GzipFile(filename="", fileobj=stream, mode="wb", mtime=0) as compressed,
+        tarfile.open(fileobj=compressed, mode="w") as archive,
+    ):
         for member in source:
             member.uid = member.gid = 0
             member.uname = member.gname = ""
@@ -139,14 +146,50 @@ def release_files(roster, roster_sha, export_receipt, release_dir):
         local = release_dir / name
         stage(source, local, expected=expected)
         files[name] = local
-    with files["sealed/tasks.parquet"].open("rb") as stream:
-        parquet = pq.ParquetFile(stream)
-        if parquet.metadata.num_rows != receipt["rows"]:
-            raise ValueError("Sealed TaskSpec upload row count differs from its receipt")
-        for batch in parquet.iter_batches(batch_size=24, columns=["task_spec"]):
-            if any(value != cleaned_text(value) for value in batch.column(0).to_pylist()):
-                raise ValueError("The exact TaskSpec archive needs review for contact or secret-like data")
+    cleaned = scrub_task_copy(files["sealed/tasks.parquet"], receipt["rows"])
+    receipt_path = release_dir / "sealed" / "archive-copy-receipt.json"
+    receipt_path.write_text(json.dumps({
+        "source_roster_sha256": roster_sha,
+        "source_tasks_sha256": receipt["sha256"],
+        "archive_tasks_sha256": checksum(files["sealed/tasks.parquet"]),
+        "rows": receipt["rows"],
+        "scrubbed_rows": cleaned,
+    }, indent=2, sort_keys=True) + "\n")
+    files["sealed/archive-copy-receipt.json"] = receipt_path
+    card = release_dir / "README.md"
+    card.write_text(
+        "---\npretty_name: Taskforge #188 P1\n"
+        "configs:\n- config_name: sealed\n  data_files: sealed/tasks.parquet\n---\n\n"
+        "# Taskforge #188 P1\n\n"
+        f"The sealed pilot archive contains {receipt['rows']} accepted TaskSpecs. "
+        f"Contact or secret-like text was scrubbed in {cleaned} archived rows. "
+        "The export receipt identifies the exact regional TaskSpec file for production RL, "
+        "and the archive-copy receipt binds the separately hashed Hub copy. "
+        "The archive inventory lists the earlier linked artifacts and the code pins.\n"
+    )
+    files["README.md"] = card
     return files
+
+
+def scrub_task_copy(path, expected_rows):
+    table = pq.read_table(path)
+    if table.num_rows != expected_rows:
+        raise ValueError("Sealed TaskSpec upload row count differs from its receipt")
+    rows = table.to_pylist()
+    cleaned = 0
+    for row in rows:
+        original = row["task_spec"]
+        if sha256(original.encode()).hexdigest() != row["task_sha256"]:
+            raise ValueError("A TaskSpec does not match its validated export hash")
+        sanitized = cleaned_text(original)
+        if sanitized != original:
+            TaskSpec.model_validate_json(sanitized)
+            row["task_spec"] = sanitized
+            row["task_sha256"] = sha256(sanitized.encode()).hexdigest()
+            cleaned += 1
+    if cleaned:
+        pq.write_table(pa.Table.from_pylist(rows, schema=table.schema), path, compression="zstd")
+    return cleaned
 
 
 def publish(repo, files, message):

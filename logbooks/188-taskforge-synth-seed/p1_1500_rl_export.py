@@ -68,8 +68,6 @@ def main():
     modes.add_argument("--require-complete", action="store_true", help="Export the completed P1 roster")
     modes.add_argument("--sealed", action="store_true", help="Export every accepted task in a sealed pilot")
     args = parser.parse_args()
-    if args.sealed and args.roster is None:
-        parser.error("--sealed requires the immutable release roster")
     pilot, runtime = args.pilot, args.runtime
     if args.roster is not None:
         roster = args.roster
@@ -79,7 +77,7 @@ def main():
             raise ValueError("The supplied source roster does not match its content address")
         source = json.loads(data)
     else:
-        roster, roster_sha, source = seal(pilot)
+        roster, roster_sha, source = seal(pilot, release=args.sealed)
     entries = source["items"]
     if args.require_complete and (
         source["roster_status"] != "complete" or Counter(row["phase"] for row in entries) != TARGETS

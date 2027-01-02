@@ -7,15 +7,18 @@ import json
 import sys
 from hashlib import sha256
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from p1_1405_author_publish import (
     accepted_snapshot, longbench_screen_rows, run_screen, screened_digests, stage_authored_input,
 )
 from p1_1425_digest_roster import accepted_record, roster_workpiece
 from p1_1500_rl_export import main as export_roster
-from p1_1500_rl_export import project
+from p1_1500_rl_export import SCHEMA, project
 from p1_direct_materialization import stage_native_input
 from p1_grader_probes import PACKET_JUDGE_MODEL
+from p1_seal_hf_archive import scrub_task_copy
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import Outcome
@@ -113,6 +116,33 @@ def test_roster_rejects_an_unrelated_checkpoint():
 
     with pytest.raises(ValueError, match="P1 storage root"):
         roster_workpiece(pilot, "s3://regional/taskforge/w0/workpiece.json")
+
+
+def test_archive_scrub_retains_the_exact_submission_link(tmp_path):
+    contact = "example" + "@" + "example.org"
+    task = TaskSpec(
+        id="contact-in-fixture",
+        source=Source(dataset="fixture", revision="1", row="0", importer_revision="1"),
+        context=ConversationInput(events=(TextMessage(role="user", content=f"Contact {contact}."),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(ExactSpec(expected=("hello",))).grader,
+    )
+    spec = task.model_dump_json()
+    digest = sha256(spec.encode()).hexdigest()
+    path = tmp_path / "archive.parquet"
+    pq.write_table(pa.Table.from_pylist([{
+        "task_spec": spec, "task_sha256": digest, "submission_sha256": "validated-digest",
+    }], schema=SCHEMA), path)
+
+    assert scrub_task_copy(path, 1) == 1
+
+    [row] = pq.read_table(path).to_pylist()
+    assert contact not in row["task_spec"]
+    assert row["submission_sha256"] == "validated-digest"
+    assert row["task_sha256"] == sha256(row["task_spec"].encode()).hexdigest()
+    assert row["task_sha256"] != digest
 
 
 def test_two_authored_tasks_with_the_same_id_keep_separate_inputs(tmp_path):
