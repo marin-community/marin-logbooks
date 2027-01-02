@@ -331,6 +331,7 @@ def pack_shard(s3, source, output, previous, shard, directory):
     listings = directory / "objects.jsonl.zst"
     members = set()
     counts, modes, sizes = Counter(), Counter(), Counter()
+    processed = 0
     with (
         local.open("wb") as compressed,
         zstandard.ZstdCompressor(level=5).stream_writer(compressed) as sink,
@@ -373,6 +374,9 @@ def pack_shard(s3, source, output, previous, shard, directory):
                 counts[record["disposition"]] += 1
                 sizes[record["disposition"]] += row[1]
                 index_output.write((json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n").encode())
+                processed += 1
+                if processed % 500 == 0:
+                    print("PIPELINE_PACK_PROGRESS", stage, part, processed, len(rows), flush=True)
     artifacts = {}
     for extension, path in ((".tar.zst", local), (".objects.jsonl.zst", listings)):
         remote = f"{output}/{base}{extension}"
@@ -393,10 +397,10 @@ def pack_shard(s3, source, output, previous, shard, directory):
     return receipt
 
 
-def pack(s3, output, index):
+def pack(s3, output, index, lane=0, lanes=1):
     work = read_json(s3, f"{output}/plans/{index:03d}.json")
     with TemporaryDirectory(prefix="tf188-pipeline-archive-") as scratch:
-        for shard in work["shards"]:
+        for shard in work["shards"][lane::lanes]:
             receipt = pack_shard(s3, work["source"], output, work["prior"], shard, Path(scratch))
             print("PIPELINE_PACKED", json.dumps(receipt, sort_keys=True), flush=True)
 
@@ -416,13 +420,17 @@ def main():
     packer.add_argument("output")
     packer.add_argument("--index", type=int)
     packer.add_argument("--indices", type=lambda value: tuple(int(item) for item in value.split(",")))
+    packer.add_argument("--lane", type=int, default=0)
+    packer.add_argument("--lanes", type=int, default=1)
     args = parser.parse_args()
     s3 = s3_client()
     if args.action == "plan":
         plan(s3, args.census, args.output, args.workers)
     else:
         index = args.index if args.index is not None else task_index()
-        pack(s3, args.output, args.indices[index] if args.indices is not None else index)
+        if not 0 <= args.lane < args.lanes:
+            parser.error("--lane must be between zero and --lanes minus one")
+        pack(s3, args.output, args.indices[index] if args.indices is not None else index, args.lane, args.lanes)
 
 
 if __name__ == "__main__":

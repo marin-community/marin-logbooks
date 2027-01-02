@@ -11,6 +11,7 @@ import shutil
 import tarfile
 import zipfile
 import zlib
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -48,6 +49,27 @@ URL_SECRET = re.compile(
     r"(?i)([?&](?:x-amz-signature|x-amz-credential|x-amz-security-token|access_token|api_key|token|signature)=)[^&#\s\"']+"
 )
 URL_USERINFO = re.compile(r"(?i)(https?://)[^/\s@]+:[^/\s@]+@")
+PREFIXED_SECRET_HINTS = (
+    "@",
+    "-----BEGIN",
+    "sk-",
+    "AKIA",
+    "ASIA",
+    "ghp_",
+    "gho_",
+    "ghu_",
+    "ghs_",
+    "ghr_",
+    "github_pat_",
+    "hf_",
+    "api_org_",
+    "xox",
+    "eyJ",
+    "s.",
+    "b.",
+    "r.",
+)
+SECRET_ASSIGNMENT_HINTS = ("key", "token", "password", "secret", "authorization", "cookie")
 ENV_LINE = re.compile(r"(?m)^\s*(?:export\s+)?[A-Z][A-Z0-9_]{2,}=[^\n]+$")
 METRIC_LINE = re.compile(r"(?:INFO\s+)?(?:\[[0-9:\-\. ]+\]\s*)?([A-Z][A-Z0-9_]{4,})\s+(\{.*\}|\d+(?:[ .]\d+)*)\s*$")
 METRIC_NAMES = frozenset(
@@ -128,11 +150,20 @@ def prohibited_path(name):
 
 
 def scrub_text(value):
-    value = cleaned_text(value)
-    value = AUTH_HEADER.sub("[REDACTED AUTHORIZATION]", value)
-    value = COOKIE_HEADER.sub(r"\1[REDACTED]", value)
-    value = URL_SECRET.sub(r"\1[REDACTED]", value)
-    value = URL_USERINFO.sub(r"\1", value)
+    fast = value.isascii()
+    if not fast or any(prefix in value for prefix in PREFIXED_SECRET_HINTS):
+        value = cleaned_text(value)
+    lowered = value.lower()
+    if not fast or "bearer" in lowered or "basic" in lowered:
+        value = AUTH_HEADER.sub("[REDACTED AUTHORIZATION]", value)
+    if not fast or "cookie" in lowered:
+        value = COOKIE_HEADER.sub(r"\1[REDACTED]", value)
+    if "?" in value or "&" in value:
+        value = URL_SECRET.sub(r"\1[REDACTED]", value)
+    if not fast or "http" in lowered:
+        value = URL_USERINFO.sub(r"\1", value)
+    if fast and not ((":" in value or "=" in value) and any(key in lowered for key in SECRET_ASSIGNMENT_HINTS)):
+        return value
 
     def hide(match):
         name, sep, child = match.group("name", "sep", "value")
@@ -142,19 +173,27 @@ def scrub_text(value):
     return SECRET_VALUE.sub(hide, value)
 
 
+@lru_cache(maxsize=2048)
+def scrub_field(key):
+    normalized = key.casefold().replace("-", "_")
+    return (
+        normalized in ARCHIVE_FIELDS,
+        is_credential_env_var(key, "configured"),
+        (normalized != "secret_ref" and is_sensitive_key_name(key)),
+    )
+
+
 def scrub_value(value, *, tabular=False):
     if isinstance(value, dict):
         result = {}
         for key, child in value.items():
             if isinstance(key, str):
-                normalized = key.casefold().replace("-", "_")
-                if normalized in ARCHIVE_FIELDS:
+                exclude, credential, sensitive = scrub_field(key)
+                if exclude:
                     if tabular:
                         result[key] = None
                     continue
-                if is_credential_env_var(key, "configured") or (
-                    isinstance(child, (str, bytes)) and is_sensitive_key_name(key) and normalized != "secret_ref"
-                ):
+                if credential or (isinstance(child, (str, bytes)) and sensitive):
                     result[key] = None if tabular else "[REDACTED]"
                     continue
                 if not tabular:
