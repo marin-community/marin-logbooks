@@ -55,24 +55,33 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("runtime")
-    parser.add_argument("--family", choices=(FAMILY, "facts-grounding-v2"), default=FAMILY)
+    parser.add_argument("--family", choices=(FAMILY, "facts-grounding-v2", "gpqa-diamond"), default=FAMILY)
     parser.add_argument("--scale-iteration", type=int, default=6)
+    parser.add_argument("--canary-iteration", type=int)
     parser.add_argument("--remaining", action="store_true")
     args = parser.parse_args()
     root, runtime = args.root, args.runtime
-    measured_pair = args.family == FAMILY and args.scale_iteration == 6
+    measured_pair = args.family == FAMILY and args.scale_iteration == 6 and args.canary_iteration is None
     if args.remaining and not measured_pair:
         parser.error("Only the original role-paired canary has a remaining replay")
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("Adversary replay requires the approved P1 launch packet")
-    run = pilot / "reauthor/refill-1405" / f"{args.family}-scale-r{args.scale_iteration}"
+    wave = (
+        f"{args.family}-r{args.canary_iteration}"
+        if args.canary_iteration is not None
+        else f"{args.family}-scale-r{args.scale_iteration}"
+    )
+    run = pilot / "reauthor/refill-1405" / wave
     writer = read(run / "writer" / args.family / "sample.json")["sample"]
     groups = {
         (args.family, role, None): [row["proposal"] for row in writer[index::2]]
         for index, role in enumerate(("deepseek", "mistral"))
+        if writer[index::2]
     }
-    prefix = "supergpqa-r6" if measured_pair else f"{args.family}-r{args.scale_iteration}"
+    prefix = "supergpqa-r6" if measured_pair else (
+        wave if args.canary_iteration is not None else f"{args.family}-r{args.scale_iteration}"
+    )
     evidence = pilot / "protocol/adversary-report-canary" / f"{prefix}-{runtime[:12]}"
     excluded = set()
     if args.remaining:

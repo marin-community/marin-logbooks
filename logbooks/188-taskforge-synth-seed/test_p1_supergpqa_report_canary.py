@@ -6,19 +6,21 @@
 import json
 from types import SimpleNamespace
 
+import pytest
 from p1_supergpqa_report_canary import FAMILY, WAVE, choose_held
 from rigging.filesystem.storage_path import StoragePath
 
 
-def test_remaining_replay_preserves_primary_and_unrelated_checkpoints(tmp_path, monkeypatch):
+@pytest.mark.parametrize("family", (FAMILY, "gpqa-diamond"))
+def test_remaining_replay_preserves_primary_and_unrelated_checkpoints(tmp_path, monkeypatch, family):
     run = StoragePath(str(tmp_path))
-    proposals = [f"inputs/supergpqa-2500/{rank}.proposal.json" for rank in range(5)]
-    cohort = f"{WAVE}-{FAMILY}-deepseek-01"
+    proposals = [f"inputs/{family}/{rank}.proposal.json" for rank in range(5)]
+    cohort = f"{WAVE}-{family}-deepseek-01"
     manifest = run / "driver-inputs" / cohort / "sample.json"
     manifest.write_text(json.dumps({
         "sample": [{"rank": rank, "proposal": proposal} for rank, proposal in enumerate(proposals)]
     }))
-    paths = [run / cohort / FAMILY / str(rank) / "workpiece.json" for rank in range(5)]
+    paths = [run / cohort / family / str(rank) / "workpiece.json" for rank in range(5)]
     for rank, path in enumerate(paths):
         path.write_bytes(str(rank).encode())
 
@@ -32,7 +34,7 @@ def test_remaining_replay_preserves_primary_and_unrelated_checkpoints(tmp_path, 
         )
 
     monkeypatch.setattr("p1_supergpqa_report_canary.WORKPIECE", SimpleNamespace(validate_json=piece))
-    groups = {(FAMILY, "deepseek", None): proposals}
+    groups = {(family, "deepseek", None): proposals}
 
     selected = choose_held(run, groups, one_per_cohort=False, excluded={str(paths[0])})
 
