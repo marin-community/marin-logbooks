@@ -17,6 +17,7 @@ from taskforge.driver import WORKPIECE, input_key
 
 FAMILY = "supergpqa-2500"
 WAVE = "v11-refill-1405"
+REPLAY_FAMILIES = (FAMILY, "facts-grounding-v2", "gpqa-diamond", "frontierscience-olympiad", "frontierscience-research")
 
 
 def choose_held(run, groups, *, one_per_cohort, excluded):
@@ -55,7 +56,7 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("runtime")
-    parser.add_argument("--family", choices=(FAMILY, "facts-grounding-v2", "gpqa-diamond"), default=FAMILY)
+    parser.add_argument("--family", choices=REPLAY_FAMILIES, default=FAMILY)
     parser.add_argument("--scale-iteration", type=int, default=6)
     parser.add_argument("--canary-iteration", type=int)
     parser.add_argument("--remaining", action="store_true")
@@ -108,6 +109,7 @@ async def main():
             preserve_driver_index=True, ranks=tuple(entry["rank"] for entry in entries),
             packet_judge=True, together_teachers=True,
             shared_phase_slots=1, max_modify_rounds=0,
+            allowed_verifier_modes=("math", "numeric") if args.family == "frontierscience-olympiad" else None,
         )
 
     cohorts = defaultdict(list)

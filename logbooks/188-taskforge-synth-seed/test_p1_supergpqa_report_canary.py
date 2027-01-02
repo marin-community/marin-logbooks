@@ -1,17 +1,17 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Check that the scoped SuperGPQA replay preserves unrelated workpieces."""
+"""Check that the scoped report replay preserves unrelated workpieces."""
 
 import json
 from types import SimpleNamespace
 
 import pytest
-from p1_supergpqa_report_canary import FAMILY, WAVE, choose_held
+from p1_supergpqa_report_canary import REPLAY_FAMILIES, WAVE, choose_held
 from rigging.filesystem.storage_path import StoragePath
 
 
-@pytest.mark.parametrize("family", (FAMILY, "gpqa-diamond"))
+@pytest.mark.parametrize("family", REPLAY_FAMILIES)
 def test_remaining_replay_preserves_primary_and_unrelated_checkpoints(tmp_path, monkeypatch, family):
     run = StoragePath(str(tmp_path))
     proposals = [f"inputs/{family}/{rank}.proposal.json" for rank in range(5)]
