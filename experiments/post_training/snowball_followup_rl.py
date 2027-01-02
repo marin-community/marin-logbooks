@@ -124,7 +124,8 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                 task_sessions={
                     "factory_order": ["daytona", "iris", "shellsim"],
                     "daytona": {"api_key_env": "DAYTONA_RL_API_KEY", "image_build": "snapshot", "ttl_minutes": 60},
-                    "iris": {"cluster": CLUSTER},
+                    # In-region workers already have the sandbox controller address and a task token.
+                    "iris": {},
                     "remote_judge": {
                         "base_url": PUBLIC_JUDGE_ENDPOINT,
                         "api_key_env": "TOGETHER_API_KEY",
@@ -248,6 +249,8 @@ def sandbox_proof_preset(preset: Preset) -> Preset:
     return replace(
         preset,
         name="snowball-v025-sandbox-proof",
+        updates=0,
+        measured=range(1),
         recipe=replace(preset.recipe, layout=layout),
         batch_mix=None,
         evaluations=(Evaluation("sandbox_proof", "validation", _HELD_OUT_SAMPLING, source="tasks"),),
