@@ -17,7 +17,7 @@ class PiSettings(BaseModel):
     version: str = Field(min_length=1)
     thinking: PiThinking
     thinking_format: PiThinkingFormat
-    setup_timeout: PositiveFloat
+    setup_timeout: PositiveFloat | None
 
 
 class WorkerPiSettings(PiSettings):
@@ -28,7 +28,7 @@ class TerminusSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     max_main_turns: PositiveInt
-    setup_timeout: PositiveFloat
+    setup_timeout: PositiveFloat | None
 
 
 class AgentHarnessSettings(BaseModel):

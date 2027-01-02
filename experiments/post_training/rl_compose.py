@@ -815,6 +815,7 @@ def run_step(
             parent_cluster_config=IRIS_HUB_CLUSTER_CONFIG,
             coordinator_timeout_hours=layout.coordinator_timeout_hours,
             job_timeout_seconds=layout.job_timeout_seconds,
+            worker_startup_timeout_seconds=layout.worker_startup_timeout_seconds,
             wandb_entity=wandb_entity or preset.wandb_entity,
             required_env_vars=tuple(dict.fromkeys((*required_env, *forward_env))),
             container_profile=container_profile,

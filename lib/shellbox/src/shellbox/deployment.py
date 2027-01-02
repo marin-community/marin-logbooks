@@ -33,10 +33,10 @@ class _DaytonaOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     api_key_env: str | None = None
-    ttl_minutes: int | None = None
+    ttl_minutes: int | None = Field(default=None, ge=0)
     image_build: str = "snapshot"
     client_factory: Callable[[], object] | None = None
-    create_timeout: float | None = None
+    create_timeout: float | None = Field(default=None, ge=0)
     output_collection_timeout: float | None = None
     network_policy: dict[str, str] | None = None
 
@@ -78,8 +78,8 @@ class _IrisOptions(BaseModel):
 
     cluster: str | None = None
     controller_url: str | None = None
-    scheduling_timeout: int | None = None
-    job_ttl: int | None = None
+    scheduling_timeout: int | None = Field(default=None, ge=0)
+    job_ttl: int | None = Field(default=None, ge=0)
 
 
 class _QemuOptions(BaseModel):

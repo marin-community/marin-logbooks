@@ -6,6 +6,7 @@
 from dataclasses import replace
 from fractions import Fraction
 
+from rigging.task_errors import DEFAULT_RETRY_EXCLUSIONS, TRIAL_TIMEOUT_ERROR
 from rolloutengine.agents.pi.agent import PI_HARNESS
 from skyrlrecipe import RecipePatch, sections
 
@@ -107,6 +108,49 @@ ROLLOUT_DEFAULT_LIMITS = agentic_limits(
         )
     )
 )
+
+SINGLE_TRIAL_TIMEOUT = 3600
+SINGLE_TRIAL_DEADLINE_LIMITS = ROLLOUT_DEFAULT_LIMITS.merge(
+    RecipePatch(
+        environment=sections.Environment(
+            task_sessions={
+                "retry": {"exclude_exceptions": sorted({*DEFAULT_RETRY_EXCLUSIONS, TRIAL_TIMEOUT_ERROR})},
+                "daytona": {"create_timeout": 0, "ttl_minutes": 0},
+                "iris": {"scheduling_timeout": 0, "job_ttl": 0},
+                "task_spec": {
+                    "session": {"attempt_timeout": SINGLE_TRIAL_TIMEOUT, "verifier_timeout": 0},
+                    "task_machine": {"startup_timeout": None},
+                    "verifier_machine": {"startup_timeout": None},
+                },
+            },
+        ),
+        trainer=sections.Trainer(
+            algorithm=sections.Algorithm(group_admission=sections.GroupAdmission(stall_timeout=0)),
+            distributed=sections.Distributed(placement_group_timeout_seconds=0),
+        ),
+        generator=sections.Generator(engine_init_timeout_seconds=0),
+        trajectory_runner=sections.TrajectoryRunner(
+            command_timeout=None,
+            rollout_workers=sections.RolloutWorkers(progress_timeout_seconds=None),
+        ),
+    )
+)
+
+
+def single_trial_deadline_recipe(config: RecipePatch) -> RecipePatch:
+    """Run each attempt under one clock, including native and configured agent harnesses."""
+    task_sessions = config.to_skyrl().get("environment", {}).get("task_sessions", {})
+    harnesses = {
+        name: {"setup_timeout": None}
+        for name, settings in task_sessions.get("agent_harnesses", {}).items()
+        if settings is not None
+    }
+    resolved = config.merge(SINGLE_TRIAL_DEADLINE_LIMITS)
+    if harnesses:
+        resolved = resolved.merge(
+            RecipePatch(environment=sections.Environment(task_sessions={"agent_harnesses": harnesses}))
+        )
+    return resolved
 
 
 def _task_recipe(recipe: Recipe, *patches: RecipePatch, max_turns: int) -> Recipe:

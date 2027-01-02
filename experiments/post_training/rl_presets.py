@@ -337,6 +337,7 @@ class Layout:
     coordinator_timeout_hours: int
     job_timeout_seconds: int
     role_topology: RoleTopologyMode | None = None
+    worker_startup_timeout_seconds: int = 1800
 
 
 @dataclass(frozen=True)
@@ -388,11 +389,11 @@ def validate_agentic_recipe(config: RecipePatch) -> None:
     if attempt_timeout is None:
         return
     daytona = sessions.get("daytona") or {}
-    if "ttl_minutes" in daytona and daytona["ttl_minutes"] * 60 < attempt_timeout:
+    if (ttl_minutes := daytona.get("ttl_minutes")) and ttl_minutes * 60 < attempt_timeout:
         raise ValueError("Daytona ttl_minutes must cover the task attempt timeout")
     stall = config.trainer.algorithm.group_admission.stall_timeout
     retry = RetrySettings.model_validate(sessions.get("retry", {}))
-    if stall is not None and stall < (1 + retry.max_retries) * attempt_timeout:
+    if stall and stall < (1 + retry.max_retries) * attempt_timeout:
         raise ValueError("group_admission.stall_timeout must cover the task attempt and configured retries")
 
 

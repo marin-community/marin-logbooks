@@ -1051,10 +1051,10 @@ def poll_rendezvous(
     """
     uri = _rendezvous_uri(rendezvous_dir)
     fs, path = fs_and_path(uri)
-    deadline = time.time() + timeout
+    deadline = time.time() + timeout if timeout else None
     threshold = (min_written_at - RENDEZVOUS_FRESHNESS_SLACK) if min_written_at else None
     _log(f"Polling for rendezvous {uri} (timeout {timeout}s)...")
-    while time.time() < deadline:
+    while deadline is None or time.time() < deadline:
         try:
             if fs.exists(path):
                 with fs.open(path, "r") as f:
@@ -1289,14 +1289,14 @@ def wait_for_nodes(
     """
     import ray
 
-    deadline = time.time() + timeout
+    deadline = time.time() + timeout if timeout else None
     limiter = RateLimiter(RENDEZVOUS_REWRITE_INTERVAL)
     limiter.mark_run()
     _log(f"Waiting for {expected_nodes} Ray node(s) at {ray_address} (timeout {timeout}s)...")
     ray.init(address=ray_address, ignore_reinit_error=True)
     try:
         last_count = -1
-        while time.time() < deadline:
+        while deadline is None or time.time() < deadline:
             if rewrite_cb is not None and limiter.should_run():
                 try:
                     rewrite_cb()

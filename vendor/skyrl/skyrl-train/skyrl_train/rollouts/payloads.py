@@ -79,7 +79,7 @@ class RolloutReader:
     buffer: ActorHandle
     payloads: PayloadStore
     selected: tuple[AdmittedRollout, ...]
-    stall_timeout: float
+    stall_timeout: float | None
 
     async def read(self, batch_id: int, indices: tuple[int, ...]) -> list[RolloutGroup]:
         """Fetch selected groups through the configured store and validate their admitted facts."""
@@ -104,10 +104,13 @@ class RolloutReader:
 
     @asynccontextmanager
     async def _read_timeout(self, batch_id: int, indices: tuple[int, ...]) -> AsyncIterator[None]:
+        deadline = asyncio.timeout(self.stall_timeout)
         try:
-            async with asyncio.timeout(self.stall_timeout):
+            async with deadline:
                 yield
         except TimeoutError as error:
+            if self.stall_timeout is None or not deadline.expired():
+                raise
             raise GroupAdmissionStalledError(
                 f"{len(indices)} selected rollout payloads did not arrive within "
                 f"{self.stall_timeout:.0f}s: batch_id={batch_id} indices={list(indices)}"

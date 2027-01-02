@@ -114,6 +114,7 @@ async def _grade_rollout(
     resources: AsyncExitStack,
     *,
     verify: Callable[[Verifier], Awaitable[GradeResult]] | None = None,
+    trial_deadline: float | None = None,
 ) -> GradeResult:
     """Grade locally, through the judge service, in the task machine, or in a verifier machine.
 
@@ -123,7 +124,10 @@ async def _grade_rollout(
     grader = task.grader
     assert not isinstance(grader, NoGrader)
     if isinstance(grader, VerifyitGrader) and grades_with_judge(grader):
-        return await asyncio.to_thread(grade_remote_judge_answer, task, attempt, judge_connection(spec))
+        connection = judge_connection(spec)
+        if spec.limits.verifier_timeout == 0 and trial_deadline is not None:
+            connection = replace(connection, deadline=trial_deadline)
+        return await asyncio.to_thread(grade_remote_judge_answer, task, attempt, connection)
     placement = grader.placement
     if placement is None:
         return await asyncio.to_thread(grade_answer, task, attempt)

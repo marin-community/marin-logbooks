@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack
 from dataclasses import asdict, dataclass, replace
 
-from shellbox.context import ShellboxContext
+from shellbox.context import ShellboxContext, bound_machine_startup
 from shellbox.machine import DEFAULT_MACHINE_OUTPUT_LIMIT_BYTES, Machine
 from shellbox.transfer import DownloadRejected
 from taskcompendium.grading_result import GRADING_DURATION_SECONDS, GRADING_FAILURE, GradeResult, GradingFailure, Outcome
@@ -62,7 +62,7 @@ async def _captured_outputs(spec: TaskRolloutSpec, machine: Machine | None) -> d
     return await captured_output_files(
         machine,
         task.output_paths,
-        timeout=spec.limits.verifier_timeout,
+        timeout=spec.limits.verifier_timeout or None,
         limit_bytes=DEFAULT_MACHINE_OUTPUT_LIMIT_BYTES,
     )
 
@@ -194,7 +194,8 @@ class RolloutEngine:
         async with AsyncExitStack() as resources:
             try:
                 async with deadline:
-                    await self._run(attempt, resources, deadline)
+                    with bound_machine_startup(deadline.when()):
+                        await self._run(attempt, resources, deadline)
             except TimeoutError as error:
                 if not deadline.expired():
                     raise
@@ -247,7 +248,7 @@ class RolloutEngine:
             and not isinstance(failure[1], RolloutContractError)
         ):
             try:
-                await self._grade(attempt, machine, resources)
+                await self._grade(attempt, machine, resources, trial_deadline=deadline.when())
             except _Interrupted as interrupted:
                 if failure is None:
                     raise
@@ -256,7 +257,9 @@ class RolloutEngine:
         if failure is not None:
             raise _Interrupted(failure[0]) from failure[1]
 
-    async def _grade(self, attempt: _Attempt, machine: Machine | None, resources: AsyncExitStack) -> None:
+    async def _grade(
+        self, attempt: _Attempt, machine: Machine | None, resources: AsyncExitStack, *, trial_deadline: float | None
+    ) -> None:
         spec, recorder = attempt.spec, attempt.recorder
         conversation = recorder.graded_conversation()
         if conversation is None:
@@ -268,7 +271,7 @@ class RolloutEngine:
             model_message_indices = tuple(step.message_index for step in conversation.steps)
         started = time.monotonic()
         failure = None
-        deadline = asyncio.timeout(spec.limits.verifier_timeout)
+        deadline = asyncio.timeout(spec.limits.verifier_timeout or None)
         try:
             async with deadline:
                 attempt.grade_source = TaskGradeSource.OUTPUT_CAPTURE
@@ -298,6 +301,7 @@ class RolloutEngine:
                                 attempt.cleanup,
                                 resources,
                                 verify=attempt.verify,
+                                trial_deadline=trial_deadline,
                             )
         except TimeoutError as error:
             # A timeout of its own, such as a verifier machine that did not start, is an execution failure.

@@ -297,10 +297,12 @@ def _declarative_image(source: RegistryImage | DockerfileSource, retry_token: st
     return declarative.dockerfile_commands(commands)
 
 
-async def _log_open_egress(client: AsyncDaytona, sandbox: AsyncSandbox, name: str, *, deadline: float) -> None:
+async def _log_open_egress(client: AsyncDaytona, sandbox: AsyncSandbox, name: str, *, deadline: float | None) -> None:
     """Log the runner that left an offline sandbox open, refreshing the sandbox record when possible."""
     runner_id = sandbox.runner_id
-    refresh_timeout = min(INTERRUPT_TIMEOUT, deadline - asyncio.get_running_loop().time())
+    refresh_timeout = (
+        INTERRUPT_TIMEOUT if deadline is None else min(INTERRUPT_TIMEOUT, deadline - asyncio.get_running_loop().time())
+    )
     if refresh_timeout > 0:
         try:
             async with asyncio.timeout(refresh_timeout):
@@ -1169,15 +1171,16 @@ class DaytonaMachineFactory(MachineFactory):
     async def create(self, spec: MachineSpec) -> DaytonaMachine:
         timeout = self.create_timeout if spec.startup_timeout is None else spec.startup_timeout
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + timeout
+        deadline = loop.time() + timeout if timeout else None
         attempt = 0
         while True:
             try:
                 return await self._create_once(spec, timeout, deadline, attempt=attempt)
             except _OpenEgress as error:
                 # Only replace a sandbox before it has been handed to the caller for setup.
-                timeout = deadline - loop.time()
-                if attempt == OPEN_EGRESS_RETRIES or timeout <= 0:
+                if deadline is not None:
+                    timeout = deadline - loop.time()
+                if attempt == OPEN_EGRESS_RETRIES or (deadline is not None and timeout <= 0):
                     raise MachineOperationFailed(str(error)) from None
                 attempt += 1
 
@@ -1185,7 +1188,7 @@ class DaytonaMachineFactory(MachineFactory):
         self,
         spec: MachineSpec,
         timeout: float,
-        deadline: float,
+        deadline: float | None,
         *,
         attempt: int,
     ) -> DaytonaMachine:
@@ -1222,9 +1225,9 @@ class DaytonaMachineFactory(MachineFactory):
                 wait_for_destruction = False
 
                 async def cleanup() -> None:
-                    remaining = deadline - loop.time()
-                    wait = wait_for_destruction and remaining > 0
-                    delete_timeout = max(INTERRUPT_TIMEOUT, remaining) if wait else None
+                    remaining = deadline - loop.time() if deadline is not None else None
+                    wait = wait_for_destruction and (remaining is None or remaining > 0)
+                    delete_timeout = max(INTERRUPT_TIMEOUT, remaining) if wait and remaining is not None else None
                     await _delete_named_sandbox(client, name, wait=wait, timeout=delete_timeout)
 
                 lifetime.push_async_callback(cleanup)

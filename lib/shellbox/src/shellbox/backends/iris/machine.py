@@ -66,7 +66,7 @@ from shellbox.machine import (
     read_file_script,
     write_file_script,
 )
-from shellbox.process_session import PROBE_PROCESS_GROUP_COMMAND, PROCESS_GROUP_ABSENT_EXIT_CODE
+from shellbox.process_session import PROBE_PROCESS_GROUP_COMMAND, PROCESS_GROUP_ABSENT_EXIT_CODE, acquire_owned
 from shellbox.task import MachineFactory
 from shellbox.transfer import upload_resource_archive
 
@@ -1000,10 +1000,12 @@ class IrisMachineFactory(MachineFactory):
         )
 
     async def create(self, spec: MachineSpec) -> IrisMachine:
-        machine = await asyncio.to_thread(self._submit_sync, spec, self._check_spec(spec))
+        machine = await acquire_owned(
+            asyncio.create_task(asyncio.to_thread(self._submit_sync, spec, self._check_spec(spec)))
+        )
         try:
-            deadline = time.monotonic() + self.scheduling_timeout
-            while time.monotonic() < deadline:
+            deadline = time.monotonic() + self.scheduling_timeout if self.scheduling_timeout else None
+            while deadline is None or time.monotonic() < deadline:
                 try:
                     status = await asyncio.to_thread(machine.task.status)
                 except ConnectError as error:
@@ -1083,8 +1085,8 @@ class IrisMachineFactory(MachineFactory):
                 task_image=source.reference,
                 container_profile=job_pb2.CONTAINER_PROFILE_SANDBOX,
                 egress_policy=EGRESS_POLICIES[spec.network],
-                scheduling_timeout=Duration.from_seconds(self.scheduling_timeout),
-                timeout=Duration.from_seconds(self.job_ttl),
+                scheduling_timeout=Duration.from_seconds(self.scheduling_timeout) if self.scheduling_timeout else None,
+                timeout=Duration.from_seconds(self.job_ttl) if self.job_ttl else None,
                 max_retries_failure=0,
                 max_retries_preemption=0,
             )

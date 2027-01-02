@@ -168,7 +168,7 @@ async def _run_checked(machine: Machine, command: Command, failure: str, *, auth
         )
 
 
-async def _download_artifact(machine: Machine, artifact: VerifierArtifact, target: Path, timeout: float) -> bool:
+async def _download_artifact(machine: Machine, artifact: VerifierArtifact, target: Path, timeout: float | None) -> bool:
     """Download an artifact. Return false only when its missing-file policy permits omission."""
     result = await machine.run(
         Command(
@@ -362,7 +362,9 @@ def _reward_value(data: bytes, file_format: RewardFileFormat, key: str) -> tuple
     return reward, detail
 
 
-async def _file_reward(machine: Machine, reward: FileReward, timeout: float, diagnostics: dict[str, Any]) -> GradeResult:
+async def _file_reward(
+    machine: Machine, reward: FileReward, timeout: float | None, diagnostics: dict[str, Any]
+) -> GradeResult:
     for file in reward.files:
         result = await machine.run(
             Command(
@@ -399,7 +401,9 @@ async def _file_reward(machine: Machine, reward: FileReward, timeout: float, dia
     return _infra_error("Grader did not write a reward file", GradingFailure.MISSING_REWARD, diagnostics)
 
 
-async def _script_reward(machine: Machine, grader: ScriptGrader, timeout: float, env: Mapping[str, str]) -> GradeResult:
+async def _script_reward(
+    machine: Machine, grader: ScriptGrader, timeout: float | None, env: Mapping[str, str]
+) -> GradeResult:
     result = await machine.run(
         Command(
             grader.argv,
@@ -453,7 +457,7 @@ def verifyit_runtime() -> bytes:
 
 
 async def _verifyit_reward(
-    machine: Machine, spec: Spec, workspace: str, timeout: float, env: Mapping[str, str]
+    machine: Machine, spec: Spec, workspace: str, timeout: float | None, env: Mapping[str, str]
 ) -> GradeResult:
     python_options = ("-c", VERIFYIT_ENTRYPOINT)
     if bundled_verifyit(spec):
@@ -498,17 +502,17 @@ class _SandboxGrading:
     spec: Spec | None
     placement: AgentMachine | GraderMachine
     workspace: str | None
-    limit: float
+    limit: float | None
 
 
 def _sandbox_grading(task: TaskSpec, timeout: float | None) -> _SandboxGrading:
     """The task's machine grader."""
     grader = task.grader
     if isinstance(grader, VerifyitGrader) and grader.placement is not None:
-        limit = GRADING_TIMEOUT if timeout is None else timeout
+        limit = GRADING_TIMEOUT if timeout is None else (timeout or None)
         grading = _SandboxGrading(grader, verifyit_spec(grader), grader.placement, grader_workspace(grader), limit)
     elif isinstance(grader, ScriptGrader):
-        limit = grader.timeout if timeout is None else min(timeout, grader.timeout)
+        limit = grader.timeout if timeout is None else (min(timeout, grader.timeout) if timeout else None)
         grading = _SandboxGrading(grader, None, grader.placement, grader.cwd, limit)
     else:
         raise TypeError(
@@ -600,7 +604,9 @@ class Verifier:
         connection = self._judge_connection
         relay = nullcontext()
         if judge is not None and connection is not None:
-            relay = _relay_script_judge(machine, connection, judge.request_timeout)
+            relay = _relay_script_judge(
+                machine, connection, None if self._grading.limit is None else judge.request_timeout
+            )
             # The relay adds the connection's request-body fields, whatever client the script uses.
             connection = replace(connection, base_url=JUDGE_RELAY_URL, api_key=JUDGE_RELAY_KEY, extra_body={})
         env = _grading_env(self._grading, self._attempt, connection)
@@ -710,7 +716,7 @@ def _grading_env(
 
 
 def _relay_script_judge(
-    machine: Machine, connection: JudgeConnection, request_timeout: float
+    machine: Machine, connection: JudgeConnection, request_timeout: float | None
 ) -> AbstractAsyncContextManager[None]:
     rewrite = (
         (lambda path, payload: apply_judge_extra_body(payload, connection.extra_body, api=_JUDGE_RELAY_APIS[path]))
@@ -880,7 +886,11 @@ async def _grade_staged(
                     command.argv,
                     cwd=command.cwd,
                     env=resolve_env_vars(command.env, host_environment),
-                    timeout=grading.limit if command.timeout is None else min(command.timeout, grading.limit),
+                    timeout=(
+                        grading.limit
+                        if command.timeout is None or grading.limit is None
+                        else min(command.timeout, grading.limit)
+                    ),
                     user=ROOT,
                 ),
                 "Cannot collect grading inputs",

@@ -237,7 +237,7 @@ async def forward_http_posts(
     upstream: str,
     routes: Mapping[str, str],
     headers: Mapping[str, str],
-    timeout: float,
+    timeout: float | None,
     rewrite_body: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None,
 ) -> AsyncIterator[None]:
     """Forward only the declared POST routes using host-supplied headers, optionally rewriting each JSON body."""

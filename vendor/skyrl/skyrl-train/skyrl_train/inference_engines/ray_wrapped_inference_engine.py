@@ -487,6 +487,8 @@ def create_ray_wrapped_inference_engines_with_retry(
     started = time.monotonic()
 
     def create() -> List[InferenceEngineInterface]:
+        if not engine_init_timeout_seconds:
+            return create_engines(0)
         remaining = engine_init_timeout_seconds - (time.monotonic() - started)
         if remaining <= 0:
             raise TimeoutError(f"inference engine startup timed out after {engine_init_timeout_seconds:g} seconds")
@@ -496,7 +498,7 @@ def create_ray_wrapped_inference_engines_with_retry(
         create,
         retryable=lambda error: isinstance(error, ray.exceptions.RayActorError),
         max_attempts=max_retries + 1,
-        max_elapsed=engine_init_timeout_seconds,
+        max_elapsed=engine_init_timeout_seconds or None,
         backoff=ExponentialBackoff(
             initial=backoff_base_seconds,
             maximum=backoff_cap_seconds,
@@ -1051,14 +1053,14 @@ def wait_for_inference_engine_startup(
     kill_on_failure: bool = True,
 ) -> list[Any]:
     """Wait for every startup reply, killing the actors on failure unless the caller owns teardown."""
-    deadline = time.monotonic() + timeout_seconds
+    deadline = time.monotonic() + timeout_seconds if timeout_seconds else None
     pending = list(startup_refs)
     try:
         while pending:
             ready, pending = ray.wait(
                 pending,
                 num_returns=1,
-                timeout=max(0.0, deadline - time.monotonic()),
+                timeout=None if deadline is None else max(0.0, deadline - time.monotonic()),
                 fetch_local=False,
             )
             if not ready:

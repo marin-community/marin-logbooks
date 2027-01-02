@@ -53,16 +53,16 @@ class GroupAdmissionStalledError(RuntimeError):
     """Admission made no progress before its shared deadline."""
 
 
-def admission_stall_timeout(*, recent_step_times: Sequence[float], timeout_override: float | None) -> float:
+def admission_stall_timeout(*, recent_step_times: Sequence[float], timeout_override: float | None) -> float | None:
     """Seconds admission may go without progress before training fails.
 
-    An explicit override is returned unchanged. Otherwise the deadline is a multiple of the recent median step
-    time, at least 10 minutes; before any step has been timed, it is 30 minutes.
+    Zero disables the deadline. A positive override is returned unchanged. Otherwise the deadline scales with recent
+    median step time, with a ten-minute floor and a thirty-minute initial value.
     """
     if timeout_override is not None:
-        if timeout_override <= 0:
-            raise ValueError(f"group admission stall_timeout must be positive, got {timeout_override}")
-        return float(timeout_override)
+        if timeout_override < 0:
+            raise ValueError(f"group admission stall_timeout must be nonnegative, got {timeout_override}")
+        return float(timeout_override) if timeout_override else None
     if not recent_step_times:
         return _INITIAL_ADMISSION_STALL_TIMEOUT
     sorted_times = sorted(recent_step_times)

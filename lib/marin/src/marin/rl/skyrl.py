@@ -600,6 +600,7 @@ class IrisSkyRLExecution:
     coordinator_timeout_hours: int
     wandb_entity: str | None = None
     job_timeout_seconds: int = 0
+    worker_startup_timeout_seconds: int = 1800
     required_env_vars: tuple[str, ...] = ()
     container_profile: job_pb2.ContainerProfile | None = None
     role_topology: RoleTopologyMode | None = None
@@ -607,8 +608,8 @@ class IrisSkyRLExecution:
     def __post_init__(self) -> None:
         if self.coordinator_timeout_hours <= 0:
             raise ValueError("SkyRL coordinator_timeout_hours must be positive")
-        if self.job_timeout_seconds < 0:
-            raise ValueError("SkyRL job_timeout_seconds cannot be negative")
+        if self.job_timeout_seconds < 0 or self.worker_startup_timeout_seconds < 0:
+            raise ValueError("SkyRL job and worker startup timeouts cannot be negative")
         if (self.target_cluster is None) != (self.parent_cluster_config is None):
             raise ValueError("SkyRL target_cluster and parent_cluster_config must be set together")
         if self.target_cluster is not None and self.target_cluster != self.cluster:
@@ -1096,8 +1097,8 @@ def _launch_config_yaml(
             "spill_backend": "local",
             "spill_dir": "/tmp/skyrl-ray-spill",
             "rendezvous_dir": prefix_join(output.attempts_root, "rendezvous"),
-            "rendezvous_timeout": 1800,
-            "cluster_join_timeout": 1800,
+            "rendezvous_timeout": execution.worker_startup_timeout_seconds,
+            "cluster_join_timeout": execution.worker_startup_timeout_seconds,
         },
         "artifacts": {
             **asdict(output),

@@ -200,6 +200,8 @@ class JudgeConnection:
     """Allowlisted judge request overrides (OpenRouter ``provider`` routing and ``reasoning_effort``)."""
     transport: Any = field(default=None, kw_only=True, repr=False, compare=False)
     """Optional in-process HTTP transport; runtime-only, like the endpoint credentials."""
+    deadline: float | None = field(default=None, kw_only=True)
+    """Absolute monotonic trial deadline that replaces this judge's per-request budgets when set."""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "extra_body", validate_judge_extra_body(self.extra_body))
@@ -220,6 +222,7 @@ class _JudgeClient:
 
     api: openai.OpenAI
     extra_body: dict[str, Any]
+    deadline: float | None = None
 
 
 @dataclass(frozen=True)
@@ -894,6 +897,7 @@ def _label_completion(
         spec,
         lambda timeout: client.api.responses.with_raw_response.create(timeout=timeout, **request),
         request,
+        deadline=client.deadline,
     )
     payload = json.loads(response.http_response.text, object_pairs_hook=unique_object)
     json.dumps(payload, allow_nan=False)
@@ -971,6 +975,8 @@ def _judge_transport(
     spec: JudgeSpec,
     call: Callable[[float], _TransportResult],
     request: dict[str, Any],
+    *,
+    deadline: float | None = None,
 ) -> tuple[_TransportResult, tuple[_TransportAttempt, ...]]:
     """Retry only transient provider failures; semantic label parsing happens afterward.
 
@@ -978,7 +984,9 @@ def _judge_transport(
     The total budget allows the full first-request timeout; retries share what remains.
     Only response bodies, statuses and retry reasons enter evidence, never headers.
     """
-    deadline = time.monotonic() + judge_call_window(spec)
+    trial_deadline = deadline is not None
+    if deadline is None:
+        deadline = time.monotonic() + judge_call_window(spec)
     attempts: list[_TransportAttempt] = []
     for index in range(spec.transport_attempts):
         remaining = deadline - time.monotonic()
@@ -987,7 +995,7 @@ def _judge_transport(
                 "Judge transport budget exhausted", transport_attempts=attempts, judge_request=request
             )
         try:
-            result = call(min(spec.request_timeout, remaining))
+            result = call(remaining if trial_deadline else min(spec.request_timeout, remaining))
         except (openai.APIConnectionError, openai.APIStatusError) as error:
             status = error.status_code if isinstance(error, openai.APIStatusError) else None
             reason = (
@@ -1089,7 +1097,14 @@ def _client(spec: JudgeSpec, connection: JudgeConnection | None) -> tuple[_Judge
         max_retries=0,
         http_client=http_client,
     )
-    return _JudgeClient(client, connection.extra_body if connection else env_extra_body()), model
+    return (
+        _JudgeClient(
+            client,
+            connection.extra_body if connection else env_extra_body(),
+            connection.deadline if connection else None,
+        ),
+        model,
+    )
 
 
 def _question(spec: JudgeSpec) -> str:
@@ -1231,7 +1246,7 @@ def _chat_result(
         options["temperature"] = temperature
     request = {"model": model, "messages": messages, "max_completion_tokens": budget, **options}
     response, attempts = _judge_transport(
-        spec, lambda timeout: _chat_completion(client, timeout=timeout, **request), request
+        spec, lambda timeout: _chat_completion(client, timeout=timeout, **request), request, deadline=client.deadline
     )
     return _ChatResult(response, attempts, request)
 

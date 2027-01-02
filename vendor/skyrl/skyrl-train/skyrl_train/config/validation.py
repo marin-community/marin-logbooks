@@ -129,7 +129,6 @@ def validate_training_settings(cfg: DictConfig) -> None:
     if cfg.trainer.strategy != "megatron":
         raise ValueError(f"Unsupported training strategy: {cfg.trainer.strategy}")
     runtime_values = {
-        "trainer.distributed.placement_group_timeout_seconds": cfg.trainer.distributed.placement_group_timeout_seconds,
         "trainer.distributed.worker_collective_timeout_seconds": (
             cfg.trainer.distributed.worker_collective_timeout_seconds
         ),
@@ -144,9 +143,6 @@ def validate_training_settings(cfg: DictConfig) -> None:
         "trajectory_runner.rollout_workers.num_workers": cfg.trajectory_runner.rollout_workers.num_workers,
         "trajectory_runner.rollout_workers.cpus_per_worker": cfg.trajectory_runner.rollout_workers.cpus_per_worker,
         "trajectory_runner.rollout_workers.executor_threads": cfg.trajectory_runner.rollout_workers.executor_threads,
-        "trajectory_runner.rollout_workers.progress_timeout_seconds": (
-            cfg.trajectory_runner.rollout_workers.progress_timeout_seconds
-        ),
     }
     for path, value in runtime_values.items():
         if value <= 0:
@@ -160,10 +156,13 @@ def validate_training_settings(cfg: DictConfig) -> None:
         raise ValueError(
             f"trainer.model_load_retry.max_retries must be non-negative; got {cfg.trainer.model_load_retry.max_retries}"
         )
+    worker_progress_timeout = cfg.trajectory_runner.rollout_workers.progress_timeout_seconds
+    if worker_progress_timeout is not None and worker_progress_timeout <= 0:
+        raise ValueError("trajectory_runner.rollout_workers.progress_timeout_seconds must be positive when set")
     group_admission_stall_timeout = cfg.trainer.algorithm.group_admission.stall_timeout
-    if group_admission_stall_timeout is not None and group_admission_stall_timeout <= 0:
+    if group_admission_stall_timeout is not None and group_admission_stall_timeout < 0:
         raise ValueError(
-            "trainer.algorithm.group_admission.stall_timeout must be positive when set; got "
+            "trainer.algorithm.group_admission.stall_timeout must be nonnegative when set; got "
             f"{group_admission_stall_timeout}"
         )
     if cfg.trainer.progress.mode not in {"auto", "tqdm", "logging"}:
@@ -216,5 +215,7 @@ def validate_training_settings(cfg: DictConfig) -> None:
                 f"policy_num_gpus_per_node ({cfg.trainer.placement.policy_num_gpus_per_node}) and ref_num_gpus_per_node ({cfg.trainer.placement.ref_num_gpus_per_node}) must be the same when colocate policy and ref model."
             )
 
-    if cfg.generator.engine_init_timeout_seconds <= 0:
-        raise ValueError("generator.engine_init_timeout_seconds must be greater than zero")
+    if cfg.generator.engine_init_timeout_seconds < 0:
+        raise ValueError("generator.engine_init_timeout_seconds cannot be negative")
+    if cfg.trainer.distributed.placement_group_timeout_seconds < 0:
+        raise ValueError("trainer.distributed.placement_group_timeout_seconds cannot be negative")

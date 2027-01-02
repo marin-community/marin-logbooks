@@ -481,8 +481,8 @@ def validate_launch_config(config: DictConfig) -> LaunchTopology:
         raise ValueError("The records backend requires iris.max_retries=0 and a fresh attempt_id per execution")
     validate_evaluation_data(config, source_recipe=_is_source_recipe(config))
     ray = raw["ray"]
-    if ray["rendezvous_timeout"] <= 0 or ray["cluster_join_timeout"] <= 0:
-        raise ValueError("ray rendezvous timeout and cluster join timeout must be positive")
+    if ray["rendezvous_timeout"] < 0 or ray["cluster_join_timeout"] < 0:
+        raise ValueError("ray rendezvous timeout and cluster join timeout cannot be negative")
     resolve_ray_spill_target(
         ray["rendezvous_dir"],
         RaySpillBackend(ray["spill_backend"]),

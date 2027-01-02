@@ -198,8 +198,7 @@ trainer:
       max_mean_reward: null
 
     group_admission:
-      # Null uses a shared adaptive sync/async deadline: 30 minutes before timing exists,
-      # then max(5 x recent median step time, 10 minutes).
+      # Zero disables the deadline. Null uses an adaptive deadline based on recent step duration.
       stall_timeout: null
     
     clip_cov:

@@ -523,8 +523,11 @@ def report_task(**update) -> TaskSpec:
     return file_task(b"echo 1", grader=workspace_grader(argv=("sh", "/tests/grade.sh")), **update)
 
 
-@pytest.mark.parametrize("deadline", ["attempt_timeout", "verifier_timeout"])
-async def test_deadline_during_grading_keeps_captured_outputs(deadline):
+@pytest.mark.parametrize(
+    ("deadline", "verifier_timeout"),
+    [("attempt_timeout", 5), ("attempt_timeout", 0), ("verifier_timeout", 1)],
+)
+async def test_deadline_during_grading_keeps_captured_outputs(deadline, verifier_timeout):
     # The verifier machine is the second machine, so grading blocks after the outputs are captured.
     factory = BlockingFactory()
     harness = StepHarness(lambda context: OutputWritingEpisode(context, "echo ready > /workspace/report.txt"))
@@ -533,7 +536,8 @@ async def test_deadline_during_grading_keeps_captured_outputs(deadline):
         machine=machine_runtime(),
         verifier_machine=machine_runtime(),
         harness="fixture",
-        **{deadline: 1.0},
+        attempt_timeout=1.0 if deadline == "attempt_timeout" else None,
+        verifier_timeout=verifier_timeout,
     )
     try:
         with pytest.raises(RolloutInterrupted) as caught:

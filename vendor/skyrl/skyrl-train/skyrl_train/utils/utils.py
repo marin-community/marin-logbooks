@@ -598,7 +598,7 @@ def initialize_ray(cfg: DictConfig):
 
 def get_ray_pg_ready_with_timeout(pg: PlacementGroup, timeout: int = 60):
     try:
-        ray.get(pg.ready(), timeout=timeout)
+        ray.get(pg.ready(), timeout=timeout or None)
     except Exception as e:
         # Extract resource demands from the placement group
         bundles = pg.bundle_specs

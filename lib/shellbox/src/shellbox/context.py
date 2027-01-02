@@ -6,8 +6,9 @@
 import asyncio
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Coroutine, Iterable, Iterator
-from contextlib import AbstractAsyncContextManager
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Iterator
+from contextlib import AbstractAsyncContextManager, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from types import TracebackType
 from typing import Any
@@ -37,6 +38,24 @@ CPU_LIMIT_ENV_VARS = (
     "DJANGO_TEST_PROCESSES",
     "GOMAXPROCS",  # Go before 1.25
 )
+
+
+_STARTUP_DEADLINE: ContextVar[float | None] = ContextVar("shellbox_startup_deadline", default=None)
+
+
+@contextmanager
+def bound_machine_startup(deadline: float | None) -> Iterator[None]:
+    """Share an owning operation's absolute deadline with detached provisioning."""
+    token = _STARTUP_DEADLINE.set(deadline)
+    try:
+        yield
+    finally:
+        _STARTUP_DEADLINE.reset(token)
+
+
+async def _provision[Resource](create: Awaitable[Resource]) -> Resource:
+    async with asyncio.timeout_at(_STARTUP_DEADLINE.get()):
+        return await create
 
 
 class CleanupPending(RuntimeError):
@@ -164,7 +183,7 @@ class _Lease[Resource: (Machine, Task), Spec: (MachineSpec, TaskSpec)](ABC):
         last_refusal: Exception | None = None
         last_provider_failure: MachineStartupRefused | None = None
         for backend, create in self._candidates():
-            self._creation = asyncio.create_task(create)
+            self._creation = asyncio.create_task(_provision(create))
             try:
                 resource = await asyncio.shield(self._creation)
             except (UnsupportedMachineSpec, MachineStartupRefused) as error:
