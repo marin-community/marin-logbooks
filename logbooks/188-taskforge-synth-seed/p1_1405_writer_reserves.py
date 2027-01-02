@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from iris.cluster.client.job_info import get_job_info
 from p0_driver import drive
 from p1_chat_seeds import AUTHOR_REQUESTS, records
 from p1_decon import read, write
@@ -91,9 +92,12 @@ def main():
     sampled = earlier if iteration == 1 else earlier.parent / f"{family}-r{iteration}"
     run = earlier.parent / f"{family}-scale-r{iteration}" if scale else sampled
     writer = run / "writer" / family
-    if resume:
-        rendered = read(writer / "sample.json")["sample"]
-        validate(root, family, run, rendered, resume=True, modes=modes)
+    sample = writer / "sample.json"
+    job = get_job_info()
+    retry = job is not None and job.attempt_id > 0 and sample.exists()
+    if resume or retry:
+        rendered = read(sample)["sample"]
+        validate(root, family, run, rendered, resume=resume, retry=retry, modes=modes)
         return
     source = root / "p1/tf188-seeds/manifests" / family
     manifest = source / ("seeds-v2.json" if family == "physics-verified" else "seeds.json")
@@ -170,7 +174,7 @@ def main():
     validate(root, family, run, rendered, resume=False, modes=modes)
 
 
-def validate(root, family, run, rendered, *, resume, modes):
+def validate(root, family, run, rendered, *, resume, modes, retry=False):
     groups = {
         (family, role, None): [row["proposal"] for row in rendered[position::2]]
         for position, role in enumerate(("deepseek", "mistral"))
@@ -197,7 +201,8 @@ def validate(root, family, run, rendered, *, resume, modes):
                 together_teachers=True,
                 shared_phase_slots=permits,
                 chat_concurrency=permits,
-                preserve_driver_index=resume,
+                preserve_driver_index=resume or retry,
+                register_missing_cohorts=retry,
                 allowed_verifier_modes=modes,
             )
         )

@@ -222,6 +222,7 @@ async def drive(
     adversary_bypass_families=frozenset(),
     quality_checks=False,
     preserve_driver_index=False,
+    register_missing_cohorts=False,
     ranks=(),
     max_modify_rounds: int | None = None,
     hosted_teachers: bool = False,
@@ -397,7 +398,7 @@ async def drive(
         destination = output / name
         index = output / "driver-inputs" if recovery else root / stage / "driver-inputs" / phase
         registered = index / name / "sample.json"
-        if preserve_driver_index:
+        if preserve_driver_index and (not register_missing_cohorts or registered.exists()):
             if json.loads(registered.read_text()) != json.loads(sample.read_text()):
                 raise ValueError(f"Resume would change the original cohort manifest for {name}")
         else:
