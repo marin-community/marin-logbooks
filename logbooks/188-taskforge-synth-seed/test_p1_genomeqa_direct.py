@@ -10,8 +10,8 @@ from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading import answer_submission, grade_result
 from taskcompendium.models import ConversationTrace, GradingAttempt, TextMessage, verifyit_spec
-from taskforge.stages.quality import read_choices
-from verifyit.modes.grade_mcq import grade_mcq_candidate
+from taskforge.stages.quality import CHOICES
+from verifyit.modes.grade_exact import grade_exact_candidate
 
 
 @pytest.mark.parametrize(
@@ -30,8 +30,11 @@ def test_interval_reference_and_closed_form_controls(operation, correct):
         "source_revision": "fixture",
         "seed_id": "example",
     }, "example")
-    visible = read_choices(task)
-    assert visible.valid and dict(visible.entries)["C"] == correct
+    visible = {
+        match[1] or match[2]: match[3]
+        for match in CHOICES.finditer(task.context.events[-1].content)
+    }
+    assert len(visible) == 4 and visible["C"] == correct
     spec = verifyit_spec(task.grader)
 
     observed = []
@@ -39,10 +42,10 @@ def test_interval_reference_and_closed_form_controls(operation, correct):
         reply = TextMessage(role="assistant", content=control.candidate.reply)
         attempt = GradingAttempt(ConversationTrace(events=(*task.context.events, reply)))
         submission = answer_submission(task, attempt)
-        result = grade_result(spec, grade_mcq_candidate(spec, submission.value))
+        result = grade_result(spec, grade_exact_candidate(spec, submission.value))
         observed.append(result.reward)
 
-    assert observed == [1.0, 0.0, 0.0]
+    assert observed == [1.0, 0.0, 0.0, 0.0]
 
 
 def test_tied_and_unrecorded_comparisons_are_skipped():

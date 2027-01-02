@@ -25,9 +25,9 @@ from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import Outcome
 from taskcompendium.models import (
     AnswerType,
-    Boxed,
     ConversationInput,
     EnvironmentRequirements,
+    PlainText,
     ResourceGroups,
     Source,
     TaskSpec,
@@ -36,7 +36,7 @@ from taskcompendium.models import (
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
 from taskforge.stages.quality import CANONICAL_REPLY
-from verifyit.spec import McqExtraction, McqSpec
+from verifyit.spec import ExactSpec
 
 FAMILY = "genomeqa"
 OPERATIONS = frozenset({"coordinate-conversion", "annotation-ordering", "interval-comparison"})
@@ -90,7 +90,7 @@ def interval_question(
 
 
 def verified_interval_task(seed: dict, identity: str) -> tuple[TaskSpec, tuple[Control, ...]]:
-    """Grade a single boxed option and retain the reference derivation privately."""
+    """Grade the whole option letter and retain the reference derivation privately."""
     intervals = seed["annotated_intervals"]
     operation = seed["operation"]
     question = interval_question(operation, intervals)
@@ -105,35 +105,35 @@ def verified_interval_task(seed: dict, identity: str) -> tuple[TaskSpec, tuple[C
     prompt = (
         "Two feature annotations on the same reference use 1-based inclusive coordinates. "
         f"Feature X is [{a}, {b}], and feature Y is [{c}, {d}].\n\n"
-        f"{stem}\n\n{choices}\n\nGive only the option letter in \\boxed{{}}."
+        f"{stem}\n\n{choices}\n\nGive only the option letter."
     )
-    reply = f"\\boxed{{{key}}}"
-    wrong = f"\\boxed{{{'B' if key == 'A' else 'A'}}}"
+    wrong = "B" if key == "A" else "A"
     task = TaskSpec(
         id=f"genomeqa-interval-{identity}",
         source=Source(
             dataset="taskforge-188/genomeqa-qualified",
             revision=seed["source_revision"],
             row=seed["seed_id"],
-            importer_revision="reference-intervals-v1",
+            importer_revision="reference-intervals-v2",
         ),
         context=ConversationInput(events=(TextMessage(role="user", content=prompt),)),
         environment_requirements=EnvironmentRequirements(),
         answer_type=AnswerType.TEXT,
-        answer_format=Boxed(),
-        grader=verifyit_package(McqSpec(
-            expected=key, options=4, extraction=McqExtraction.FINAL_CHOICE, require_single_answer=True,
-        )).grader,
+        answer_format=PlainText(),
+        grader=verifyit_package(ExactSpec(expected=(key,))).grader,
         resources=ResourceGroups(oracle=(
-            inline_resource(CANONICAL_REPLY, reply.encode()),
+            inline_resource(CANONICAL_REPLY, key.encode()),
             inline_resource("solution/intervals.txt", f"{worked}\n{expected}".encode()),
         )),
         labels={"capability_category": operation},
     )
     return task, (
-        Control(Candidate(reply), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE),
+        Control(Candidate(key), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE),
         Control(Candidate(wrong), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
-        Control(Candidate(f"{wrong}\n{reply}"), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+        Control(Candidate(f"{wrong}\n{key}"), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+        Control(
+            Candidate(f"{key}\nI retract this choice."), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE,
+        ),
     )
 
 
@@ -180,11 +180,14 @@ def main() -> None:
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("runtime")
     parser.add_argument("--screen", action="store_true")
+    parser.add_argument("--wave", default="interval-canary-2120")
     args = parser.parse_args()
+    if not args.wave.replace("-", "").isalnum():
+        parser.error("Wave names use letters, digits and hyphens")
     pilot = args.root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("Native GenomeQA requires the approved P1 launch packet")
-    output = pilot / "direct-materialization/genomeqa/interval-canary-2120"
+    output = pilot / "direct-materialization/genomeqa" / args.wave
     if args.screen:
         publish_screened(pilot, output, args.runtime)
         return

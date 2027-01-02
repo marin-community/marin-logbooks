@@ -59,7 +59,7 @@ VERIFYIT_MODES = {
     "facts-grounding-v2": ("judge",),
     "imo-answerbench": ("math", "judge"),
     "imo-proofbench": ("judge",),
-    "genomeqa": ("mcq",),
+    "genomeqa": ("mcq", "exact"),
     "physics-verified": ("judge", "math", "numeric"),
     "pdbthink": ("numeric", "exact"),
     "frontierscience-olympiad": ("math", "numeric", "judge"),
