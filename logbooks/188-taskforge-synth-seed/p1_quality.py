@@ -213,14 +213,27 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "Give the solver the reporting units and precision in the question."
         )
     if family == "frontierscience-research":
+        grader = verifyit_package(JudgeSpec(
+            rubric="checklist",
+            criteria=("Replace with one checkable outcome required by the visible request.",),
+            require_claim_endorsement=True,
+            require_committed_answer=True,
+            max_completion_tokens=MIN_REASONING_JUDGE_COMPLETION_TOKENS,
+        )).grader
         instructions += (
-            " Use the checklist JudgeSpec with explicit criteria tied to the solver request. Each criterion must "
+            " Start with this valid checklist JudgeSpec object. Replace criteria with the actual answer requirements. "
+            "Leave the judge model unset so Taskforge supplies the pinned judge.\n"
+            f"```json\n{grader.model_dump_json(exclude_none=True)}\n```\n"
+            "Each criterion must "
             "be required by the visible question or entailed by a complete correct answer. Accept equivalent "
             "supporting observations or reasoning when the question allows alternatives. Require explicit "
             "claim endorsement before measuring checklist credit. In task.json resources.oracle, also embed "
             f"{RESEARCH_PROMPT_ONLY_FILE} as an inline UTF-8 file. Its text is a concise, complete alternative "
             "answer to exactly the visible requests, with no extra deliverables. The checklist must award it "
             "full credit. Keep it separate from the canonical worked reply in solution/answer.txt. "
+            "Run grade on the exact contents of each of these two files using the finished task.json. "
+            "A differently worded reply does not validate the embedded answer. If either file scores below one, "
+            "repair the missing requested outcome or remove an unrequested criterion and replay both files. "
             "Use judge.failed_criteria as one-based indices into your checklist when a reply earns partial credit. "
             "Once the two correct replies and the negative controls earn their expected rewards, submit that draft."
         )

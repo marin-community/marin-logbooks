@@ -92,10 +92,16 @@ def test_author_workspace_grader_example_passes_the_workspace_preflight():
 
 def test_research_author_brief_renders_the_required_private_control_path():
     rendered = Prompt(verifier_prompt_template("frontierscience-research", ("judge",))).render()
+    grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
+    spec = verifyit_spec(grader)
 
     assert "resources.oracle" in rendered
     assert RESEARCH_PROMPT_ONLY_FILE in rendered
     assert "judge.failed_criteria" in rendered
+    assert "exact contents of each of these two files" in rendered
+    assert spec.rubric == "checklist"
+    assert spec.criteria
+    assert spec.require_claim_endorsement and spec.require_committed_answer
 
 
 def test_numeric_olympiad_brief_does_not_offer_a_judge_fallback():
