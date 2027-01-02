@@ -293,3 +293,37 @@ change was +1.5 points with paired 95% confidence interval −4.5 to +7.5
 points. The static change was 0.0 points with interval −5.5 to +5.5
 points. The single baseline loop leaves the suite-wide effect
 unresolved. [Paired DS-1000 census](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-ds1000-loop-census-02).
+
+## January 1, 2027 — Production restart
+
+The first run completed update 14 and stopped while leasing rollouts for
+update 15. A rollout worker reached the FineStore commit-pointer read
+without an S3 signer. The storage patch preserves the renewable AWS
+profile across Ray workers, avoids caching unsigned clients, and probes
+conditional reads and writes before collecting rollouts. Regional
+readback confirmed step 10 as the last completed save. The step-10
+continuation was stopped before training when the user chose a fresh run
+from the same parity-qualified initializer.
+[Conditional S3 readback](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-resume-storage-probe-02).
+
+Final records on training policy leases 1–14 contained 692 typed
+infrastructure failures among 7,055 rollout attempts. Their archived
+rewards were absent. SWE-rebench had 546 verifier-graded zeros and four
+trial deadlines with absent rewards. At validation steps 5 and 10, SWE
+recorded 65 graded zeros per evaluation. The original SWE graders exited
+successfully. Restricted RealIF had 616 typed failures and 304 additional
+unavailable attempts associated with file errors. A separate East 08A
+probe provisioned both a private actor and an isolated verifier through
+the local task controller with denied network.
+[Rollout audit](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-rollout-infra-audit-01) ·
+[Private sandbox probe](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-realif-local-iris-probe-01).
+
+The restart uses the r15 Daytona RL credential, snapshot mode, 60-minute
+sandbox lifetime, and SDK 0.200.2. All 193 SWE tasks common to the two
+selections had the same image and build definitions. The proof uses one
+of those exact matches and one sealed TerminalHorizon task. The job
+allowlist adds `s3.us-east-1.amazonaws.com:443` for the Daytona
+build-context host. The full restart requires a real verifier result on
+both generated trials.
+[Exact image audit](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-r15-exact-image-match-01) ·
+[Native sandbox proof](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-sandbox-proof-02).
