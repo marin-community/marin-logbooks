@@ -160,8 +160,8 @@ def panel() -> list[Case]:
     return cases
 
 
-def apply_patch(record: dict, action: str) -> dict | None:
-    """Apply one atomic patch to the current record, rejecting malformed updates."""
+def patch_fields(action: str) -> dict | None:
+    """Parse a nonempty patch without accepting duplicate keys."""
     if not action.startswith("PATCH "):
         return None
     try:
@@ -169,6 +169,14 @@ def apply_patch(record: dict, action: str) -> dict | None:
     except (ValueError, RecursionError):
         return None
     if not isinstance(changes, dict) or not changes:
+        return None
+    return changes
+
+
+def apply_patch(record: dict, action: str) -> dict | None:
+    """Apply one atomic patch to the current record, rejecting malformed updates."""
+    changes = patch_fields(action)
+    if changes is None:
         return None
     for key, value in changes.items():
         if key not in record or type(value) is not type(record[key]):

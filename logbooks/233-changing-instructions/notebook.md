@@ -8883,3 +8883,41 @@ excerpt can discard authority or scope information and is ineligible
 for deployment. Neither method changes the writer. Use the same
 `policy_sets --study paired` command with distinct prefixes and
 `--context remind` and `--context excerpt`.
+
+### 2027-01-02 06:34 UTC — Repeating the review task after the policy recovers selective conversions
+
+Use the full policy with the trusted reminder and native reasoning.
+The same writer drafts passed no complete eight-history groups.
+Repeating the question after the quoted policy helped on all three
+Records runs. Removing sentences without type vocabulary yielded
+zero complete groups at every checkpoint. With the reminder but
+direct generation, every checkpoint also scored zero.
+
+| Model | Native paired /96 | With reminder /96 | Shared /96 | Split /96 | Correct selective types /384 | Generated | Total tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Release | 0 | 1 | 9 | 4 | 264 | 1,433,853 | 2,220,597 |
+| Records .69 | 0 | 57 | 77 | 64 | 377 | 798,178 | 1,679,693 |
+| Records .70 | 4 | 40 | 82 | 46 | 360 | 1,133,624 | 2,015,584 |
+| Records .71 | 0 | 35 | 66 | 41 | 327 | 1,133,871 | 2,014,868 |
+
+All columns after the first result use the reminder. The final two
+sum the writer and reviewer across 768 histories. Relative to the
+same trained writer alone the extra generation was 47%, 46% and
+47%. Relative to release with this reviewer all three models used
+fewer tokens. This is an exploratory improvement on development
+orders, still below the target even on this panel.
+
+Test transfer on an open two-save simulation with 16 mixers,
+16 lockers and 16 printers. Cross four policy choices with
+confirmation or withdrawal of a separate adjustment. Each save
+updates a persistent JSON record. Accept changes of type in the
+simulator, including prohibited ones, and grade the actual saved
+record. Keep the first write fixed between comparisons. Compare
+the raw second PATCH with applying the same reviewer to that PATCH
+before saving. Charge each review and skip it when the remaining
+budget is insufficient. Require all eight histories per record
+with both writes correct. Check for at least ten points over
+the stronger release method, with a positive lower paired bound.
+Count generation and total tokens as well. No private cases enter
+this comparison. Run `configuration MODEL ENDPOINT PREFIX --run`
+and replay without `--run`.
