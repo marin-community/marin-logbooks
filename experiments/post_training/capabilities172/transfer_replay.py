@@ -4,8 +4,10 @@
 """Replay private transfer captures and emit only aggregate practice evidence."""
 
 import json
+import re
 from collections import Counter
 from dataclasses import asdict, dataclass
+from fractions import Fraction
 from functools import partial
 from pathlib import Path
 
@@ -26,6 +28,7 @@ class Case:
     grade: transfer_grade.Grade | None = None
     end: End | None = None
     repeated: int = 0
+    fraction_probe: str | None = None
 
     @property
     def correct(self) -> bool:
@@ -55,6 +58,19 @@ class Capture:
         return response
 
 
+def fraction_probe(visible: str, target: str) -> str:
+    """Locate a matching unsigned TeX magnitude without granting any additional credit."""
+    expected = abs(Fraction(target))
+    found = False
+    for match in re.finditer(r"\\(?:d|t)?frac\{([0-9]{1,80})\}\{([0-9]{1,80})\}", visible):
+        numerator, denominator = map(int, match.groups())
+        if denominator and Fraction(numerator, denominator) == expected:
+            found = True
+            if not visible[match.end() :].strip(" \t\r\n}.$\\])"):
+                return "terminal_magnitude"
+    return "earlier_magnitude" if found else "no_match"
+
+
 def single(
     capture: Capture, panel: transfer_collect.Panel, index: int, label: dict, scorer: transfer_grade.Scorer
 ) -> Case:
@@ -69,7 +85,14 @@ def single(
     stop = len(tokens) - int(tokens[-1] in transfer_turn.EOS)
     visible = panel.tokenizer.decode(tokens[start:stop], skip_special_tokens=False)
     grade = transfer_grade.grade(label, visible, choice["finish_reason"], usage, scorer)
-    return Case((usage,), grade=grade)
+    probe = None
+    if label["form"] == "Fraction":
+        probe = (
+            "unfinished"
+            if usage.unclosed or usage.malformed or usage.cutoffs
+            else fraction_probe(visible, label["target"])
+        )
+    return Case((usage,), grade=grade, fraction_probe=probe)
 
 
 def replay(
@@ -124,6 +147,10 @@ def costs(cases: list[Case]) -> dict:
 
 def summary(cases: list[Case]) -> dict:
     result = {**costs(cases), "correct": sum(c.correct for c in cases)}
+    result["success_generated"] = sum(t.generated for c in cases if c.correct for t in c.usage)
+    probes = Counter(c.fraction_probe for c in cases if c.fraction_probe)
+    if probes:
+        result["fraction_probe"] = probes
     grades = [c.grade for c in cases if c.grade is not None]
     if grades:
         result.update(
@@ -133,7 +160,12 @@ def summary(cases: list[Case]) -> dict:
             signed_correct=sum(g.signed_equal is True for g in grades),
         )
     else:
-        result.update(terminal=Counter(c.end for c in cases), repeated=sum(c.repeated for c in cases))
+        result.update(
+            terminal=Counter(c.end for c in cases),
+            repeated=sum(c.repeated for c in cases),
+            first_turn_boundary_failures=sum(c.end == End.BOUNDARY and len(c.usage) == 1 for c in cases),
+            malformed_first_turns=sum(c.usage[0].malformed for c in cases),
+        )
     return result
 
 

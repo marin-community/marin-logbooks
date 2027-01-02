@@ -3549,3 +3549,22 @@ uv run --no-sync python -m experiments.post_training.capabilities172.transfer_re
 ```
 
 For the paired report add `--candidate "$CANDIDATE_DIR" "$CANDIDATE_MODEL" "$CANDIDATE_JOB"`. Keep the existing practice gates and matched 23-task confirmation.
+
+### 2027-01-02 Release transfer results and boundary failures
+
+Snowball v0.1 completed all 96 practice cases. The [replay](../../experiments/post_training/capabilities172/transfer_replay.py) verified 353 files, including 158 matching claims and replies, the initial model and coordinator identity, 32 episode summaries and four contiguous counter windows. Served prompt IDs matched. The original token IDs reconciled with every native generation delta. Both Iris jobs used interactive priority. The coordinator succeeded. Iris recorded the worker as killed with one preemption after all four windows were captured.
+
+| Practice family | Correct | Model turns | Generated | Generated on successes | Reasoning | Cutoffs | Malformed | Unclosed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Numerical | 21/32 | 32 | 228,944 | 85,844 | 228,310 | 2 | 0 | 2 |
+| Knowledge | 32/32 | 32 | 9,905 | 9,905 | 9,609 | 0 | 0 | 0 |
+| Workspace | 6/16 | 50 | 52,908 | 7,100 | unknown | 1 | 3 | 2 |
+| Service | 7/16 | 44 | 16,371 | 4,704 | unknown | 0 | 4 | 2 |
+
+Cutoffs, unclosed traces and malformed boundaries can overlap. The numerical reasoning count includes all tokens inside unfinished traces through the cap. The two agent totals remain unknown because malformed traces make the boundaries ambiguous. The four families have different sampling weights from the blog suite.
+
+**Numerical format.** The source scorer extracted 23 results and credited 21. Sixteen replies exactly matched their requested literal representation. All eight fraction cases received zero source credit and used 108,436 generated tokens. Seven finished. Six ended in a TeX fraction with the reference magnitude. This post hoc diagnostic compares unsigned integer ratios by exact rational arithmetic and permits trailing math delimiters, whitespace and periods. It ignores the sign and cannot establish a correct final answer. The requested representation was a reduced slash fraction. No grades changed.
+
+**Tools.** Failed episodes used 57,475 of 69,279 generated tokens across the two simulations (83.0%). Ten episodes ended on invalid reasoning boundaries, six on invalid actions and three on wrong or premature final replies. Six of seven malformed turns occurred on the first request, before any simulated tool result or assistant history was added. A replay-only explanation cannot account for those six. The knowledge panel had no errors and cannot distinguish improvements at this sample size.
+
+**Decision.** Keep the first captures and hold the paired Prefmem run because the clean-boundary requirement failed. Do not rerun the baseline or infer a threefold saving. Prioritize a disjoint training-data check for compact numerical replies in the requested representation and clean transitions from reasoning to tool calls. Require exact numeric values and successful simulated state changes when validating the training examples. Keep the 96 diagnostic cases out of training. The [release criteria](#2027-01-02-launch-the-four-family-transfer-diagnostic) remain unchanged.

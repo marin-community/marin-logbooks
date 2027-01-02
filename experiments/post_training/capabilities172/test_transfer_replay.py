@@ -7,7 +7,7 @@ import pytest
 
 from .release_meter import END_THINK, START_THINK, count_output
 from .release_practice import request_hash
-from .transfer_replay import Capture, Case, compare
+from .transfer_replay import Capture, Case, compare, fraction_probe
 from .transfer_turn import End
 
 
@@ -41,3 +41,17 @@ def test_paired_costs_include_failed_attempts_and_keep_shared_successes_separate
     assert report["candidate"]["cutoffs"] == 1
     assert report["joint_release"]["generated"] == report["joint_candidate"]["generated"] == 6
     assert report["joint_release"]["reasoning"] == 1
+
+
+@pytest.mark.parametrize(
+    "visible,expected",
+    [
+        (r"\boxed{\frac{4}{6}}.", "terminal_magnitude"),
+        (r"\frac{2}{3} then \frac{1}{4}", "earlier_magnitude"),
+        (r"\frac{2}{0}", "no_match"),
+        (r"\frac{2}{3} + 1", "earlier_magnitude"),
+        (r"\frac{3}{2}", "no_match"),
+    ],
+)
+def test_fraction_probe_separates_earlier_and_terminal_magnitudes(visible, expected):
+    assert fraction_probe(visible, "2/3") == expected
