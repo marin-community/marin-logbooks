@@ -22,8 +22,13 @@ DOCUMENT_INSTRUCTIONS = {
     "longbench-v2": (
         "Write one four-choice, context-grounded question in the designated context stratum in the evidence "
         "packet. Keep the whole selected context. Require inference across distant parts of that context, such "
-        "as examples, turns, files or source records. Use plausible alternatives of comparable length and "
-        "express every option independently of the source's wording."
+        "as examples, turns, files or source records. Anchor the question to two specific labels, events or "
+        "records from the supplied document. Derive a separate observation from each. Construct the four options "
+        "by crossing two plausible values for the first observation with two for the second, so knowing either "
+        "observation alone leaves two options. The private reference must point to both supporting passages and "
+        "show how their combination selects the key. Choose facts that can vary across otherwise similar documents. "
+        "Avoid questions about standard definitions or recommended practices that can be answered from general "
+        "knowledge. Express every option independently of the source's wording."
     ),
 }
 REQUEST_TYPES = {
