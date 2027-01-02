@@ -8,12 +8,20 @@ import re
 import sys
 from hashlib import sha256
 from random import Random
+from types import SimpleNamespace
 
 import pytest
 from export import with_oracle_answer
 from p1_closed_form import packet_answer_reward
 from p1_direct_materialization import stage_native_input
-from p1_livecodebench_native import chat_task, controlled_task, held_inputs, main as livecodebench_main, parse_oracle_program
+from p1_livecodebench_native import (
+    chat_task,
+    controlled_task,
+    held_inputs,
+    oracle_program,
+    parse_oracle_program,
+)
+from p1_livecodebench_native import main as livecodebench_main
 from p1_longbench_blind import task_control
 from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
@@ -275,6 +283,24 @@ def test_native_coding_oracle_requires_one_parseable_python_program():
     assert parse_oracle_program(f"```python\n{program}\n```\n\n```python\nprint(0)\n```") is None
     assert parse_oracle_program("def unfinished(") is None
     assert parse_oracle_program(None) is None
+
+
+@pytest.mark.asyncio
+async def test_native_coding_oracle_retries_truncation_with_a_larger_budget_and_lower_effort():
+    task = task_with("Read an integer and print it.", ExactSpec(expected=("fixture",)))
+    seen = []
+    replies = iter((
+        SimpleNamespace(finish_reason="length", message=SimpleNamespace(content="print(0)")),
+        SimpleNamespace(finish_reason="stop", message=SimpleNamespace(content="print(int(input()))")),
+    ))
+
+    async def complete(**request):
+        seen.append((request["max_tokens"], request["extra_body"]["reasoning_effort"]))
+        return SimpleNamespace(choices=[next(replies)])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete)))
+    assert await oracle_program(client, task) == "print(int(input()))"
+    assert seen == [(8192, "high"), (16384, "medium")]
 
 
 @pytest.mark.parametrize(

@@ -62,6 +62,7 @@ MIN_CASES = 5
 MAX_SAMPLE_BYTES = 120
 CANARY_INPUTS = 2
 SCALE_INPUTS = 12
+ORACLE_ATTEMPTS = ((8192, PACKET_JUDGE_EFFORT), (16384, "medium"))
 DELIVERY_PATH = re.compile(r"/(?:app|workspace)/", re.IGNORECASE)
 DELIVERY_LINE = re.compile(
     r"^\s*(?:[-*]\s+)?(?:you (?:must|should) )?(?:write|save|place|put|submit|provide)\b",
@@ -170,7 +171,7 @@ def parse_oracle_program(content):
 
 
 async def oracle_program(client, task):
-    for token_budget in (8192, 16384):
+    for token_budget, effort in ORACLE_ATTEMPTS:
         reply = await client.chat.completions.create(
             model=PACKET_JUDGE_MODEL,
             messages=[
@@ -179,12 +180,12 @@ async def oracle_program(client, task):
             ],
             max_tokens=token_budget,
             temperature=0.0,
-            extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
+            extra_body={"reasoning_effort": effort},
         )
         choice = reply.choices[0]
         program = parse_oracle_program(choice.message.content) if choice.finish_reason == "stop" else None
         result = "parsed" if program else "truncated" if choice.finish_reason == "length" else "no_program"
-        print("P1_NATIVE_STDIO_ORACLE", result, token_budget, flush=True)
+        print("P1_NATIVE_STDIO_ORACLE", result, token_budget, effort, flush=True)
         if result != "truncated":
             return program
     return None
@@ -307,11 +308,16 @@ def main():
         (row, *controlled_task(task, program, sample))
         for (row, task, sample), program in zip(selected, programs, strict=True) if program
     ]
+    write(args.output / "oracle-source.json", {
+        "provider": "Together", "model": PACKET_JUDGE_MODEL,
+        "inputs_selected": len(selected), "inputs_with_reference": len(built),
+        "attempt_policy": [{"max_tokens": budget, "reasoning_effort": effort} for budget, effort in ORACLE_ATTEMPTS],
+        "references": [
+            {"seed_id": row["seed_id"], "parsed": program is not None}
+            for (row, _, _), program in zip(selected, programs, strict=True)
+        ],
+    })
     if not built:
-        write(args.output / "oracle-source.json", {
-            "provider": "Together", "model": PACKET_JUDGE_MODEL,
-            "inputs_selected": len(selected), "inputs_with_reference": 0,
-        })
         print("P1_NATIVE_STDIO_NO_REFERENCE", len(selected), flush=True)
         return
     writer = args.output / "writer"
@@ -325,10 +331,6 @@ def main():
             key, status, proposal, status, str(evidence), sha256(evidence.read_bytes()).hexdigest(),
             row["category"], task, controls,
         ))
-    write(args.output / "oracle-source.json", {
-        "provider": "Together", "model": PACKET_JUDGE_MODEL,
-        "inputs_selected": len(selected), "inputs_with_reference": len(inputs),
-    })
     run_materialization(
         args.root, args.output, args.runtime, FAMILY, spare_slots=min(CANARY_SLOTS, len(inputs)),
         canary_receipt=args.scale_from, refill_inputs=tuple(inputs),
