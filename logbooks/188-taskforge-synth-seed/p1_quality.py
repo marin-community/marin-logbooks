@@ -370,6 +370,17 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
         )
     if "math" in allowed:
         instructions += " For math, set reject_conflicting_boxes to true in the verifier parameters."
+    if family == "imo-answerbench" and allowed == ("math",):
+        grader = verifyit_package(MathSpec(expected="42", reject_conflicting_boxes=True)).grader
+        instructions += (
+            " Start with this valid in-process scalar grader and replace expected with the exact integer.\n"
+            f"```json\n{grader.model_dump_json(exclude_none=True)}\n```\n"
+            "Ask for a final integer only. The canonical reply and positive control contain that integer alone. "
+            "Store the worked derivation in a separate private oracle file. Keep labels such as Working and "
+            "intermediate expressions out of the canonical reply. Use the exact finalized grader for tests of "
+            "the canonical integer, a wrong integer and a reply with two conflicting proposed answers. "
+            "Submit the tested draft once the controls pass."
+        )
     if set(allowed) & {"math", "numeric", "mcq"}:
         answer_line = FINAL_LETTER if "mcq" in allowed else FINAL_VALUE
         if family == "physics-verified" and allowed == ("math",):

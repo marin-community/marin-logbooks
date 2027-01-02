@@ -138,6 +138,16 @@ def test_mcq_author_grader_example_accepts_one_committed_key(family, option_coun
     assert grade_candidate(spec, r"\boxed{A} or \boxed{D}", {}).reward == 0
 
 
+def test_answerbench_author_grader_example_rejects_competing_integers():
+    rendered = Prompt(verifier_prompt_template("imo-answerbench", ("math",))).render()
+    grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
+    spec = verifyit_spec(grader)
+
+    assert grade_candidate(spec, "42", {}).reward == 1
+    assert grade_candidate(spec, "41", {}).reward == 0
+    assert grade_candidate(spec, r"\boxed{41} or \boxed{42}", {}).reward == 0
+
+
 def test_facts_author_grader_example_lowers_to_binary_with_its_reference():
     rendered = Prompt(verifier_prompt_template("facts-grounding-v2", ("judge",))).render()
     grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
