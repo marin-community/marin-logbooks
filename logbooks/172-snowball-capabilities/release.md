@@ -2717,3 +2717,11 @@ The first preference run failed in a training step. NCCL reported CUDA out of me
 The revised run keeps the same 192 pairs, Repair initializer, reference, mesh, optimizer, batch size and 12 updates. The trainer drops its Python references to the random initial weights after constructing the training state so those weights can be freed when the loaded models replace them. The worker sets `XLA_CLIENT_MEM_FRACTION=0.70` and `NCCL_MAX_NCHANNELS=4` to leave more GPU memory for collectives and limit communication buffers. These changes address the failure together. They cannot identify the contribution of each change.
 
 Use the training command above with the same input and the revised checkpoint version `2027.01.02.2`. The materialized configuration confirmed both worker settings and the unchanged batch schedule. Apply the same verification and practice criteria before considering a release evaluation.
+
+### Preference checkpoint and initial loss audit
+
+All eight workers completed the revised run at interactive priority. One execution recorded 12 finite losses. The step-11 policy export contained all 79 nonempty weight shards and the expected 502 parameter names.
+
+**The initial loss diagnostic failed.** The first batch had loss 0.689450, which differs from log(2) by −0.003697. The diagnostic tolerance was 0.001. All eight workers initialized from Repair without resuming and each read all 79 verified Repair shards twice. Both models used the same source, yet their mean chosen-minus-rejected log probability margins differed by 0.075039 before the first update. Multiplying by beta gives 0.007504, consistent with the recorded reward difference. The cause of that forward-pass difference remains unresolved. The last batch had loss 0.631431 on different questions. These losses do not establish a training benefit.
+
+The [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) measures the exported checkpoint directly. The preview verified 256 distinct request hashes, the pinned generation settings and interactive priority for both coordinator and inference worker. Compare first replies with Repair and the matched release. Report correctness, marker integrity, token totals and savings on shared successes. Keep the initial discrepancy visible when interpreting any difference from Repair.
