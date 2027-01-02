@@ -3630,3 +3630,16 @@ The [development generator](../../experiments/post_training/capabilities172/tran
 * Four parcel quotes exceed the spending limit, four eligible redirects are declined and eight are approved. Four quotes equal the limit and require consultation. A redirect requires the correct destination and explicit consent.
 
 [Scripted tests](../../experiments/post_training/capabilities172/test_transfer_workflows.py) exercised all 32 cases, including incorrect writes, premature actions and attempts to redirect without approval. These checks validate the simulator. No model scores are available. Preserve the original monitor separately and verify the new collector, replay and sampler before launching the pilot.
+
+### 2027-01-02 One-pass sampler and tokenizer export check
+
+The [local reader check](../../experiments/post_training/capabilities172/transfer_reader.py) now calls the Levanter training sampler with the launcher's seed and batch schedule. It compares each sampled pair of padded token IDs and shifted loss weights to the verified records. The ten batches of 32 produced the following coverage.
+
+| Mixture block | Distinct records | Repeat draws | Omitted records |
+| --- | ---: | ---: | ---: |
+| Launcher default of 2,048 | 214 | 106 | 106 |
+| Pilot block of 320 | 320 | 0 | 0 |
+
+The sampler permutes positions within a block and wraps finite-source indices modulo the source length. Taking just 320 positions from a larger block allowed repeated records. Use `pilot_sampler` in the pilot training config and check its resolved block size before submission. These counts apply to this pilot and seed.
+
+The local Hugging Face tokenizer save and template embedding path preserved the pinned release template in both the standalone file and tokenizer configuration. Verify the eventual checkpoint separately. The [reader command](#2027-01-02-mixed-training-reader-and-template-parity) reproduces both checks without model weights. No training or evaluation jobs ran.
