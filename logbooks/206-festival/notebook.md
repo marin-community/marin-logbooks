@@ -836,3 +836,9 @@ The [archive linkage script](archive_links.py) reads the public UCSF metadata in
 A preliminary check found 12 issue keys with later email, including six with earlier and later notifications. Five keys had a later email with a resolution marker, but three of those messages referred to multiple issues. Test whether this pattern persists over a larger sample. A marker in quoted or related text remains a possible false positive. Records missing from discovery prevent treating silence as failure.
 
 In parallel, numeric fixture names exposed a pagination issue in the shop simulator. Exact matches now precede substring matches. A six-month fixture with 120 cases passed 1,200 rollout checks. The GLM job was still awaiting H100 placement at the last inspection.
+
+### Archive sample expansion
+
+The first 5,000 Jira-title email records yielded 771 issue keys, 293 spanning multiple dates. Of those, 61 appeared near Slack timestamps, 39 had later email and 20 had notifications on both sides. The 461 candidate pairs had a median gap of 20 days. Twelve emails across eight keys contained resolution markers. Only three emails covering two Slack documents had a single key and no obvious quoting. The script wrote the restricted review file with owner-only access. Its fields and positive day intervals passed a local schema check.
+
+A larger run received an HTTP 403 from the public index during email pagination. The revised script uses the server's own page size, waits 12 seconds between queries and reports the offset if denied. It stops on access errors.

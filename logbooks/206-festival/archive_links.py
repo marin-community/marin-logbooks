@@ -66,13 +66,13 @@ def metadata(query: str, limit: int):
     """Use the documented Solr index and fail rather than silently truncating results."""
     start = 0
     while start < limit:
-        params = dict(q=query, wt="json", rows=PAGE, start=start, fl="id,title,datesent")
+        params = dict(q=query, wt="json", start=start, fl="id,title,datesent")
         try:
             response = requests.get(SOLR, params=params, timeout=60)
         except requests.RequestException:
             raise RuntimeError("Index request failed") from None
         if not response.ok:
-            raise RuntimeError(f"Index HTTP status {response.status_code}")
+            raise RuntimeError(f"Index HTTP status {response.status_code} at offset {start}")
         data = response.json()["response"]
         if data["start"] != start:
             raise ValueError("Unexpected page offset")
@@ -82,7 +82,7 @@ def metadata(query: str, limit: int):
             return
         if not data["docs"]:
             raise ValueError("Empty page")
-        time.sleep(0.4)
+        time.sleep(12)
 
 
 def text_for(key: str) -> str:
@@ -148,6 +148,7 @@ def scan(pages: int):
     counts.update(emails=len(seen), issue_keys=len(mail), multiple_dates=len(keys))
     chat_ids = set()
     for group in batched(sorted(keys), 80):
+        time.sleep(12)
         query = CHAT + " AND (" + " OR ".join(f'"{key}"' for key in group) + ")"
         chat_ids.update(valid_id(doc["id"]) for doc in metadata(query, 100000))
     counts["chat_hits"] = len(chat_ids)
