@@ -431,7 +431,7 @@ def run_materialization(
     }
     used = set(attempted_proposals) | {row["proposal"] for row in attempted}
     match family:
-        case "ifbench" | "simpleqa-verified" if refill_inputs:
+        case "ifbench" | "simpleqa-verified" | "genomeqa" if refill_inputs:
             selection = [
                 item for item in refill_inputs
                 if item.original_status not in exclude and item.proposal not in used
