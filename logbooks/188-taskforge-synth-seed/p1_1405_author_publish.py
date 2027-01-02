@@ -26,7 +26,7 @@ from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import require_secret
 from taskcompendium.models import judge_spec
 from taskforge.driver import WORKPIECE, difficulty_receipt, input_key
-from taskforge.model.workpiece import Terminal
+from taskforge.model.workpiece import Submission, Terminal
 from taskforge.stages.quality import canonical_reply
 
 
@@ -81,6 +81,13 @@ def accepted_snapshot(
         for row in authored_rows(source, family, allow_partial=index is not None)
         if row["final_digest"] not in excluded
     ]
+
+
+def stage_authored_input(output: StoragePath, submission: Submission) -> StoragePath:
+    """Stage each revision independently of the task ID chosen by the author."""
+    return stage_native_input(
+        output / "exact-inputs" / str(submission.digest), submission.task, submission.controls,
+    )
 
 
 async def judge_reference(task):
@@ -159,6 +166,16 @@ def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: st
         print("P1_SCREENED_DIRECT_PUBLISH", family, 0, {}, flush=True)
         return
     screen = output / "final-digest-screen"
+    authored_count = len(rows)
+    if family == "longbench-v2":
+        rows = longbench_screen_rows(screen, rows, measure=True)
+        print("P1_LONGBENCH_DOCUMENT_CONTROL", len(rows), authored_count - len(rows), flush=True)
+        if not rows:
+            write(screen / "receipt.json", {
+                **receipt, "items": [], "accepted": 0, "bands": {},
+                "blocked_no_document_control": authored_count,
+            })
+            return
     index = screen / "accepted-index.json"
     references = pilot.parent.parent / "t6/writer-references-v1"
     l1_receipt = screen / "seed-decon-encoder-cpu.json"
@@ -186,6 +203,7 @@ def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: st
         **receipt, "items": kept, "accepted": len(kept), "bands": bands,
         "l2_models": read(screen / "l2-models.json"),
         "holdout_declines": len(rows) - len(kept),
+        "blocked_no_document_control": authored_count - len(rows),
     })
     publish_acceptances(pilot, screened, runtime)
     print("P1_SCREENED_DIRECT_PUBLISH", family, len(kept), dict(bands), flush=True)
@@ -313,7 +331,7 @@ def main():
         if slot is None:
             break
         key, original = slot
-        inputs = stage_native_input(output / "exact-inputs", submission.task, submission.controls)
+        inputs = stage_authored_input(output, submission)
         difficulty = difficulty_receipt(piece.difficulty)
         if difficulty is None:
             raise ValueError("Accepted task lost its measured difficulty")

@@ -1,0 +1,218 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Materialize LongBench choice tasks from two supported facts in a qualified document."""
+
+import argparse
+import asyncio
+from hashlib import sha256
+from itertools import product
+
+from openai import AsyncOpenAI
+from p1_1405_author_publish import publish_screened_direct
+from p1_1405_writer_reserves import used_sources
+from p1_decon import read, write
+from p1_direct_materialization import DirectInput, abandoned_slots, run_materialization
+from p1_document_registry import CONTACT_EMAIL
+from p1_documents import DOCUMENT_INSTRUCTIONS, document_records
+from p1_grader_probes import PACKET_JUDGE_EFFORT, PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
+from p1_longbench_contract import longbench_control
+from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from p1_screened_status import effective_slots
+from p1_seeds import qualified_seed_rows
+from p1_specialized import render_proposals
+from pydantic import BaseModel, ValidationError
+from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import require_secret
+from taskcompendium.grader import verifyit_package
+from taskcompendium.grading_result import Outcome
+from taskcompendium.models import (
+    AnswerType, ConversationInput, EnvironmentRequirements, PlainText, ResourceGroups, Source, TaskSpec, TextMessage,
+)
+from taskcompendium.runtime.resources import inline_resource
+from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
+from taskforge.stages.quality import CANONICAL_REPLY
+from verifyit.spec import McqExtraction, McqSpec
+
+FAMILY = "longbench-v2"
+MIN_PASSAGE_DISTANCE = 4096
+MIN_QUOTE_LENGTH = 32
+LABELS = "ABCD"
+INSTRUCTION = (
+    "Author a natural question asking which combination describes two observations in the supplied document. "
+    "Each observation must require identifying and reasoning about a particular record or event in the document. "
+    "Choose two passages at least several pages apart. For each observation give the supported value, "
+    "a plausible incompatible alternative, a unique verbatim quotation of at least 32 characters with no "
+    "ellipses or omitted words, and a sentence explaining the inference "
+    "from the quotation to the supported value. Neither value should be deducible from the question or common "
+    "knowledge alone. Write the question and each value on one line. Avoid a false premise. "
+    "Do not refer to the generation process or to the answer alternatives in the question."
+)
+
+
+class Observation(BaseModel):
+    supported: str
+    alternative: str
+    quotation: str
+    explanation: str
+
+
+class QuestionDraft(BaseModel):
+    question: str
+    first: Observation
+    second: Observation
+
+
+class UnusableDraft(ValueError):
+    """A measured draft decline that can be logged without source text."""
+
+
+def choice_task(row, draft, key):
+    """Build four crossed choices and keep the original source bytes in context."""
+    document = row["text"]
+    normalized = " ".join(document.split())
+    quotes = tuple(" ".join(observation.quotation.split()) for observation in (draft.first, draft.second))
+    if any(len(quote) < MIN_QUOTE_LENGTH for quote in quotes):
+        raise UnusableDraft("quotation_too_short")
+    if any(normalized.count(quote) != 1 for quote in quotes):
+        raise UnusableDraft("quotation_missing_or_ambiguous")
+    earlier, later = sorted((normalized.index(quote), len(quote)) for quote in quotes)
+    if later[0] - sum(earlier) < MIN_PASSAGE_DISTANCE:
+        raise UnusableDraft("passages_too_close")
+    values = (
+        (draft.first.supported, draft.first.alternative),
+        (draft.second.supported, draft.second.alternative),
+    )
+    if (
+        not draft.question.endswith("?")
+        or any(not value.strip() or "\n" in value or "\r" in value for value in (draft.question, *values[0], *values[1]))
+        or any(left.strip().casefold() == right.strip().casefold() for left, right in values)
+        or CONTACT_EMAIL.search(draft.model_dump_json())
+        or any(not observation.explanation.strip() for observation in (draft.first, draft.second))
+    ):
+        raise UnusableDraft("invalid_question_or_observation")
+    options = [f"{first.rstrip('.')}. {second.rstrip('.')}." for first, second in product(*values)]
+    options.insert(LABELS.index(key), options.pop(0))
+    if len(set(options)) != 4:
+        raise UnusableDraft("duplicate_choice")
+    lines = "\n".join(f"{label}. {option}" for label, option in zip(LABELS, options, strict=True))
+    question = f"{draft.question}\n\n{lines}\n\nReply with exactly one option letter."
+    derivation = "\n\n".join(
+        f"{observation.explanation}\n\nSource passage: {observation.quotation}"
+        for observation in (draft.first, draft.second)
+    )
+    task = TaskSpec(
+        id=f"native-longbench-{row['seed_id'][:24]}",
+        source=Source(
+            dataset="taskforge-188/longbench-qualified", row=row["seed_id"],
+            revision=row["source_revision"], importer_revision="crossed-choice-v1",
+        ),
+        context=ConversationInput(events=(
+            TextMessage(role="user", content=document),
+            TextMessage(role="user", content=question),
+        )),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(McqSpec(
+            expected=key, options=4, extraction=McqExtraction.FINAL_CHOICE, require_single_answer=True,
+        )).grader,
+        resources=ResourceGroups(oracle=(
+            inline_resource(CANONICAL_REPLY, key.encode()),
+            inline_resource("solution/grounded-reference.txt", derivation.encode()),
+        )),
+    )
+    if longbench_control(task)["reward"] != 0:
+        raise UnusableDraft("choice_shortcut")
+    wrong = next(letter for letter in LABELS if letter != key)
+    controls = (
+        Control(Candidate(key), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE),
+        Control(Candidate(wrong), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+        Control(Candidate(rf"\boxed{{{wrong}}} or \boxed{{{key}}}"), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+    )
+    return task, controls
+
+
+async def draft_question(client, row):
+    response = await client.chat.completions.create(
+        model=PACKET_JUDGE_MODEL,
+        messages=[{"role": "system", "content": INSTRUCTION}, {"role": "user", "content": row["text"]}],
+        max_tokens=8192,
+        temperature=0.2,
+        extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "document_choice", "schema": QuestionDraft.model_json_schema()},
+        },
+    )
+    choice = response.choices[0]
+    if choice.finish_reason != "stop":
+        return None
+    try:
+        return QuestionDraft.model_validate_json(choice.message.content or "")
+    except ValidationError:
+        return None
+
+
+async def drafts(rows):
+    async with AsyncOpenAI(base_url=PACKET_JUDGE_URL, api_key=require_secret("TOGETHER_API_KEY")) as client:
+        return await asyncio.gather(*(draft_question(client, row) for row in rows))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=StoragePath)
+    parser.add_argument("runtime")
+    parser.add_argument("manifest", type=StoragePath)
+    parser.add_argument("output", type=StoragePath)
+    parser.add_argument("--screen", action="store_true")
+    args = parser.parse_args()
+    pilot = args.root / "p1/fresh-v11"
+    if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
+        raise ValueError("Native LongBench materialization requires the approved packet")
+    if args.screen:
+        publish_screened_direct(pilot, args.output, args.runtime, FAMILY)
+        return
+    occupied = effective_slots(pilot / "chat")
+    slots = [(key, status) for key, status in abandoned_slots(args.root, FAMILY) if status not in occupied][-2:]
+    if not slots:
+        return
+    used = used_sources(args.root, FAMILY)
+    refill = pilot / "reauthor/refill-1405"
+    for sample in (refill / f"{FAMILY}*/writer/{FAMILY}/rendered-sample.json").glob():
+        used.update(row["seed_id"] for row in read(sample))
+    rows = [
+        row for row in qualified_seed_rows(args.manifest, FAMILY)
+        if row["seed_id"] not in used and row["token_count"] >= 32768 and not CONTACT_EMAIL.search(row["text"])
+    ][:len(slots)]
+    proposals = asyncio.run(drafts(rows))
+    supported = [(row, draft) for row, draft in zip(rows, proposals, strict=True) if draft is not None]
+    print("P1_LONGBENCH_DIRECT_DRAFTS", len(rows), len(supported), flush=True)
+    if not supported:
+        return
+    writer = args.output / "writer"
+    records = [row for row, _ in supported]
+    rendered, _ = render_proposals(FAMILY, document_records(records, FAMILY), DOCUMENT_INSTRUCTIONS[FAMILY], output=writer)
+    inputs = []
+    for (row, draft), (key, status), entry in zip(supported, slots[:len(supported)], rendered, strict=True):
+        proposal = entry["proposal"]
+        evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
+        payload = evidence.read_bytes()
+        try:
+            task = choice_task(row, draft, read(evidence)["mc_key_position"])
+        except UnusableDraft as exc:
+            print("P1_LONGBENCH_DIRECT_DRAFT_DECLINE", exc, flush=True)
+            continue
+        inputs.append(DirectInput(
+            key, status, proposal, status, str(evidence), sha256(payload).hexdigest(), row["category"], *task,
+        ))
+    write(args.output / "draft-receipt.json", {
+        "provider": "Together", "model": PACKET_JUDGE_MODEL, "drafted": len(supported), "validated": len(inputs),
+    })
+    print("P1_LONGBENCH_DIRECT_STAGED", len(rows), len(inputs), flush=True)
+    if inputs:
+        run_materialization(args.root, args.output, args.runtime, FAMILY, spare_slots=len(inputs), refill_inputs=tuple(inputs))
+
+
+if __name__ == "__main__":
+    main()

@@ -6,7 +6,7 @@
 import json
 
 import pytest
-from p1_1405_author_publish import accepted_snapshot, longbench_screen_rows, run_screen
+from p1_1405_author_publish import accepted_snapshot, longbench_screen_rows, run_screen, stage_authored_input
 from p1_1425_digest_roster import accepted_record, roster_workpiece
 from p1_1500_rl_export import project
 from p1_grader_probes import PACKET_JUDGE_MODEL
@@ -63,6 +63,27 @@ def test_roster_rejects_an_unrelated_checkpoint():
 
     with pytest.raises(ValueError, match="P1 storage root"):
         roster_workpiece(pilot, "s3://regional/taskforge/w0/workpiece.json")
+
+
+def test_two_authored_tasks_with_the_same_id_keep_separate_inputs(tmp_path):
+    root = StoragePath(str(tmp_path))
+    task = TaskSpec(
+        id="shared-id",
+        source=Source(dataset="fixture", revision="1", row="0", importer_revision="1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="What is two plus three?"),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(ExactSpec(expected=("5",))).grader,
+    )
+    other = task.model_copy(update={
+        "context": ConversationInput(events=(TextMessage(role="user", content="What is one plus four?"),)),
+    })
+    submissions = [Submission(candidate, (), "") for candidate in (task, other)]
+    paths = [stage_authored_input(root, submission) for submission in submissions]
+    assert paths[0] != paths[1]
+    assert [TaskSpec.model_validate_json(path.read_bytes()) for path in paths] == [task, other]
+    assert stage_authored_input(root, submissions[0]) == paths[0]
 
 
 @pytest.mark.parametrize("stage", ["prepare", "l1", "l2", "publish"])

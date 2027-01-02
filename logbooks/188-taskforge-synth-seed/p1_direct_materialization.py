@@ -15,12 +15,13 @@ from p1_arc_direct import verified_grid_task
 from p1_decon import read, write
 from p1_driver import AGENTIC, CHAT, validate_prebuilt_inputs
 from p1_final_packet import AMBIGUOUS_ARC, FINAL_RUNTIME
-from p1_grader_probes import packet_judge_pin
+from p1_grader_probes import PACKET_JUDGE_MODEL, packet_judge_pin
 from p1_ifbench_direct import verified_instruction_task
 from p1_pdbthink_verified import STRUCTURE_FILENAME, verified_task as verified_structure_task
 from p1_review_refresh import checked_structure_evidence
 from p1_reviewed_native import reviewed_native_tasks, solver_identity
 from p1_round_five import REVIEWED_FACT_DROPS
+from p1_round_seven import blind_admitted
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_screened_source_recovery import screened_manifest
 from p1_screened_status import effective_slots
@@ -426,14 +427,14 @@ def run_materialization(
             retained = [row for row in attempted if row["digest"]]
     # A qualified refill can pair a different proposal with a slot the canary failed.
     retry_failed = structure_refill_receipt is not None or (
-        family in {IFBENCH, "arc-agi-2", "livecodebench"} and bool(refill_inputs)
+        family in {IFBENCH, "arc-agi-2", "livecodebench", "longbench-v2"} and bool(refill_inputs)
     )
     exclude = set(excluded_slots) | {
         row["original_status"] for row in attempted if row["digest"] or not retry_failed
     }
     used = set(attempted_proposals) | {row["proposal"] for row in attempted}
     match family:
-        case "ifbench" | "simpleqa-verified" | "genomeqa" | "arc-agi-2" | "livecodebench" if refill_inputs:
+        case "ifbench" | "simpleqa-verified" | "genomeqa" | "arc-agi-2" | "livecodebench" | "longbench-v2" if refill_inputs:
             selection = [
                 item for item in refill_inputs
                 if item.original_status not in exclude and item.proposal not in used
@@ -576,6 +577,15 @@ def publish_acceptances(pilot: StoragePath, receipt_path: StoragePath, runtime: 
         ):
             raise ValueError("Direct acceptance does not match its recorded validity evidence")
         require_same_task(piece.submission.task, task)
+        if family == "longbench-v2":
+            control = read(StoragePath(row["no_document_control"]))
+            if (
+                control["submission_sha256"] != row["digest"]
+                or control["provider"] != "Together"
+                or control["model"] != PACKET_JUDGE_MODEL
+                or not blind_admitted(control)
+            ):
+                raise ValueError("LongBench publication needs five valid document-free solves for the exact digest")
         if family == SIMPLEQA and row["difficulty"]["counterpart_pass_rate"] == 0:
             proof = pilot / "direct-materialization" / family / "reference-evidence" / f"{row['digest']}.json"
             if not proof.exists():
