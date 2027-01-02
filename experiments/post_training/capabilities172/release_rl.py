@@ -121,9 +121,9 @@ def stopping_preset() -> Preset:
     )
 
 
-def stopping_recipe(preset: Preset) -> SkyRLRecipe:
+def stopping_recipe(preset: Preset, *, rollout_tokens: int = REPLY_LIMIT) -> SkyRLRecipe:
     """Reward verified answers and clean termination without charging for successful length."""
-    arm = materialize.PracticeArm("direct", SEED, SEED, rollout_tokens=REPLY_LIMIT, learning_rate=5e-7)
+    arm = materialize.PracticeArm("direct", SEED, SEED, rollout_tokens=rollout_tokens, learning_rate=5e-7)
     base = launch.recipe(preset, True, arm)
     shaping = sections.TrajectoryRewardShaping(
         enabled=True,
@@ -162,14 +162,16 @@ def experiment(version: str) -> ArtifactStep:
     return training_step(ARM, version, stopping_preset(), data)
 
 
-def training_step(name: str, version: str, preset: Preset, data: ArtifactStep) -> ArtifactStep:
+def training_step(
+    name: str, version: str, preset: Preset, data: ArtifactStep, *, rollout_tokens: int = REPLY_LIMIT
+) -> ArtifactStep:
     """Use the same synchronous training and evaluation settings for both stages."""
     layout = preset.recipe.layout
     workload = layout.workload
     if not isinstance(workload, Training) or layout.priority != "interactive":
         raise ValueError("Requires interactive training")
     plan = workload.plan
-    recipe = stopping_recipe(preset)
+    recipe = stopping_recipe(preset, rollout_tokens=rollout_tokens)
     check_prompt_pool(
         plan.train_batch_size,
         recipe.trainer.rollout_buffer,

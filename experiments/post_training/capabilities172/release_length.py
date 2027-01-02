@@ -26,6 +26,7 @@ from experiments.post_training.capabilities172 import (
 
 BOTH_SHORTEST = "both_shortest"
 MATCHED_UPDATES = 16
+PREF_BUDGET_TOKENS = 2048
 EARLY_UPDATES = 13
 EARLY_SEED = 1721232
 PILOT_VERSION = "2026.12.31.2"
@@ -47,6 +48,7 @@ class Arm(StrEnum):
     DUAL_BOTH = "dualboth"
     BOTH_13 = "both13"
     PREF_SOLVE = "prefsolve"
+    PREF_BUDGET = "prefbudget"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -78,7 +80,7 @@ def stage_dual_length(*, source: str, output: str, reference: str) -> None:
 
 def initial_model(arm: Arm) -> ArtifactHfModel:
     """Resolve a Levanter step directory or a SkyRL policy export."""
-    if arm == Arm.PREF_SOLVE:
+    if arm in (Arm.PREF_SOLVE, Arm.PREF_BUDGET):
         policy = ArtifactStep.adopt(
             "models/ih172-prefmem-step11",
             PREFMEM_VERSION,
@@ -128,6 +130,7 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
         Arm.DUAL_BOTH,
         Arm.BOTH_13,
         Arm.PREF_SOLVE,
+        Arm.PREF_BUDGET,
     ):
         reference = {
             Arm.DUAL_SHORT: release_budgets.SOLVED_LABEL,
@@ -137,6 +140,7 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
             Arm.DUAL_BOTH: BOTH_SHORTEST,
             Arm.BOTH_13: BOTH_SHORTEST,
             Arm.PREF_SOLVE: BOTH_SHORTEST,
+            Arm.PREF_BUDGET: BOTH_SHORTEST,
         }[arm]
         data = apply(dataset, stage_dual_length, version=version, source=source, output=OUT, reference=reference)
     elif arm == Arm.DUAL:
@@ -150,7 +154,8 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
         )
     else:
         data = apply(dataset, release_budgets.stage, version=version, source=source, exports=model.step, output=OUT)
-    return release_rl.training_step(arm.job_name, version, preset, data)
+    rollout_tokens = PREF_BUDGET_TOKENS if arm == Arm.PREF_BUDGET else release_rl.REPLY_LIMIT
+    return release_rl.training_step(arm.job_name, version, preset, data, rollout_tokens=rollout_tokens)
 
 
 @click.command()

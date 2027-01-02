@@ -2833,3 +2833,26 @@ All 16 training panels matched Dualboth. On 138 algebra questions both final pol
 Replay reproduced the grades for all 11,728 records and the length costs for 2,048 training groups. Of 8,192 sampled training replies, 5,232 incurred a length cost. Direct marker faults fell from 5/684 in the first four updates to 2/696 in the last four. Direct replies over 512 tokens rose from zero to two. Algebra boundary faults rose from 11/1,364 to 13/1,352. Algebra replies over 512 tokens rose from 113 to 129, consuming 150,518 then 185,567 tokens.
 
 The training limit was 4,096 tokens and the monitor limit was 1,024. Of 197 sampled algebra replies longer than 1,024 tokens, 116 earned a correct grade. In 59 groups a reply over 1,024 tokens had a clean correct alternative within that budget. The existing length rule applied to 38 of those groups. This is a training diagnostic. The matched release generation settings remain fixed.
+
+### 2027-01-02 Prefbudget training protocol
+
+Does a shorter training budget reduce algebra cutoffs without losing clean successes? The [Prefsolve replay](#2027-01-02-prefsolve-monitor-results) lets us count the clean correct replies that would exceed a candidate limit, holding sampled lengths and grades fixed.
+
+| Candidate limit | Clean algebra successes above limit | Groups losing every clean success | Groups with both a clean success within limit and a longer sibling |
+|---|---:|---:|---:|
+| 1,024 | 115 | 19 | 59 |
+| 2,048 | 26 | 5 | 20 |
+
+These counts cover 1,344 training groups of four. They measure exposure to the limit and cannot predict resampled answers. Choose 2,048 to preserve more successful examples. No clean direct success exceeded either limit.
+
+[Prefbudget](../../experiments/post_training/capabilities172/release_length.py) starts from the same step-11 preference export as Prefsolve. Halve the training completion limit from 4,096 to 2,048 and reduce the request window from 5,120 to 3,072 to keep 1,024 prompt tokens available. Hold the 1,024-token greedy monitor, seed 1721231, fresh optimizer, 16 updates, split, grading and length charges fixed. Compare both endpoints to their own step zero and report the paired differences between final policies.
+
+Only step 16 can advance. Apply the [mixed stopping criteria](#2027-01-01-continue-the-mixed-stopping-trial). Require at least 141/144 algebra and 63/64 direct correct, neither below step zero, no direct marker faults, at most two algebra boundary faults and at most two cutoffs. Generated and reasoning totals must each beat step zero and the Dualshort reference of 31,336 and 24,608 tokens. Replay training groups and charges, compare first and last four updates for sampled marker faults and long replies, and report paired changes on shared successes. Keep the practice and release gates unchanged.
+
+The staged 560 training and 208 monitor rows matched Prefsolve exactly. All 40 targeted tests passed. Preflight verified the model against the export manifest, matched every SkyRL field outside the two training limits and checked interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm prefbudget --version 2027.01.02.5
+uv run --no-sync python -m "$module" --arm prefbudget --version 2027.01.02.5 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

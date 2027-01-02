@@ -41,3 +41,15 @@ def test_stopping_split_accommodates_one_live_batch_but_not_three():
     release_rl.check_prompt_pool(batch_size, buffer, available)
     with pytest.raises(ValueError, match="385 distinct training prompts"):
         release_rl.check_prompt_pool(batch_size, sections.RolloutBuffer(max_staleness_steps=2), available)
+
+
+def test_shorter_training_rollouts_preserve_prompt_capacity_and_monitor():
+    preset = release_rl.stopping_preset()
+    baseline = release_rl.stopping_recipe(preset).to_skyrl()
+    shorter = release_rl.stopping_recipe(preset, rollout_tokens=2048).to_skyrl()
+    original = baseline.pop("context_budget")
+    reduced = shorter.pop("context_budget")
+    assert reduced["max_new_tokens_per_turn"] == 2048
+    prompt_tokens = original["request_window_tokens"] - original["max_new_tokens_per_turn"]
+    assert reduced["request_window_tokens"] == prompt_tokens + 2048
+    assert shorter == baseline
