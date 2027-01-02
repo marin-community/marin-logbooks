@@ -29,12 +29,13 @@ SCHEMA = {
 }
 
 
-def encode(answer):
-    return json.dumps(answer, separators=(",", ":"))
-
-
 def sample(root):
-    for family in SCHEMA:
+    schemas = SCHEMA
+    if root.name == "regional":
+        schemas = dict.fromkeys(
+            ["priority", "scope"], "a two-string array of translations with original Unicode characters"
+        )
+    for family in schemas:
         path = root / "out" / "suite" / f"{family}.jsonl.gz"
         if family == "withdraw":
             path = root / "withdraw" / "runtime.jsonl.gz"
@@ -50,7 +51,7 @@ def sample(root):
                 ),
                 key=lambda row: hashlib.sha256(row["stop"].encode()).digest(),
             )[:64]
-        assert len(docs) == (28 if family == "ignore" else 64)
+        assert 0 < len(docs) <= 64 if root.name == "regional" else len(docs) == (28 if family == "ignore" else 64)
         for index, doc in enumerate(docs):
             assert doc["split"] == "diagnostic"
             left, right = doc["branches"]
@@ -59,7 +60,7 @@ def sample(root):
                 prompt = (
                     branch["prompt"]
                     + "\nReturn only compact JSON without spaces or markdown, as "
-                    + SCHEMA[family]
+                    + schemas[family]
                     + "."
                 )
                 yield f"{family}-{index}-{j}", prompt, branch["answer"], doc["branches"][1 - j]["answer"]
@@ -93,6 +94,10 @@ def verify(root):
     print("verified", len(queries), flush=True)
 
 
+def target_text(root, value):
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=root.name != "regional")
+
+
 def inputs(tokenizer, root):
     for key, prompt, gold, other in sample(root):
         ids = tokenizer.apply_chat_template(
@@ -100,8 +105,8 @@ def inputs(tokenizer, root):
         )["input_ids"]
         targets = []
         for value in [gold, other]:
-            tokens = tokenizer.encode(encode(value), add_special_tokens=False)
-            assert tokenizer.decode(tokens) == encode(value)
+            tokens = tokenizer.encode(target_text(root, value), add_special_tokens=False)
+            assert tokenizer.decode(tokens) == target_text(root, value)
             targets.append(tokens)
         yield key, ids, targets
 
@@ -193,7 +198,8 @@ if __name__ == "__main__":
         flush=True,
     )
     if args.check:
-        verify(args.root)
+        if args.root.name != "regional":
+            verify(args.root)
     else:
         end = tok.convert_tokens_to_ids("<|eot_id|>" if args.model == "snow" else "<|im_end|>")
         asyncio.run(evaluate(args, examples, end))

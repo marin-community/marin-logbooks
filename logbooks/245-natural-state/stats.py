@@ -12,16 +12,16 @@ import numpy as np
 from transformers import AutoTokenizer
 
 
-def spans(value, other, start=0):
+def spans(value, other, root, start=0):
     if value == other:
         return []
     if not isinstance(value, list) or len(value) != len(other):
-        return [(start, start + len(compare.encode(value)))]
+        return [(start, start + len(compare.target_text(root, value)))]
     result = []
     cursor = start + 1
     for a, b in zip(value, other, strict=True):
-        result.extend(spans(a, b, cursor))
-        cursor += len(compare.encode(a)) + 1
+        result.extend(spans(a, b, root, cursor))
+        cursor += len(compare.target_text(root, a)) + 1
     return result
 
 
@@ -31,14 +31,14 @@ def score(model, root):
     with (root / f"{model}.jsonl").open() as stream:
         records = [json.loads(line) for line in stream]
     by_id = {row["key"]: row for row in records}
-    assert len(by_id) == len(records) == 696
+    assert len(by_id) == len(records) == sum(1 for _ in compare.sample(root))
     groups = defaultdict(list)
     for key, _, gold, other in compare.sample(root):
         row = by_id[key]
         assert row["model"] == compare.MODELS[model]
-        text = compare.encode(gold)
+        text = compare.target_text(root, gold)
         offsets = tok(text, add_special_tokens=False, return_offsets_mapping=True)["offset_mapping"]
-        changed = spans(gold, other)
+        changed = spans(gold, other, root)
         mask = [any(a < d and b > c for c, d in changed) for a, b in offsets]
         loss = row["gold"][:-1]
         assert len(mask) == len(loss)
@@ -54,13 +54,13 @@ def score(model, root):
             sum(x for x, m in zip(loss, mask, strict=True) if m),
             sum(mask),
             sum(row["gold"]) < sum(row["other"]),
-            compare.encode(pred) == text,
+            compare.target_text(root, pred) == text,
             valid,
             row["finish"] == "length",
         ]
         groups[key.split("-")[0]].append(values)
         groups["all"].append(values)
-        if not key.startswith("withdraw"):
+        if root.name != "regional" and not key.startswith("withdraw"):
             groups["original"].append(values)
         if not key.startswith("games"):
             groups["nongame"].append(values)
