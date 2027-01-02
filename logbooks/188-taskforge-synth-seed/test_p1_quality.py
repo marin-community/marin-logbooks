@@ -5,15 +5,19 @@
 
 import json
 import re
+from hashlib import sha256
 from random import Random
 
 import pytest
 from export import with_oracle_answer
 from p1_closed_form import packet_answer_reward
-from p1_livecodebench_native import chat_task, controlled_task, parse_oracle_program
+from p1_direct_materialization import stage_native_input
+from p1_livecodebench_native import chat_task, controlled_task, held_inputs, parse_oracle_program
 from p1_longbench_blind import task_control
 from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
+from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_round_seven import blind_admitted
+from rigging.filesystem.storage_path import StoragePath
 from shellbox.machine import NetworkPolicy
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import GradeResult, Outcome
@@ -31,11 +35,12 @@ from taskcompendium.models import (
     verifyit_spec,
 )
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
+from taskforge.driver import WORKPIECE
 from taskforge.lowering import requirements
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityProfile
 from taskforge.model.review import ControlResult, ValidationResult
-from taskforge.model.workpiece import Repaired, Submission, Workpiece
+from taskforge.model.workpiece import Repaired, Submission, Terminal, Workpiece
 from taskforge.policy import GRADER_BASE_IMAGE, Prompt
 from taskforge.stages.quality import read_choices
 from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE, prepare_binary_judge_draft
@@ -271,7 +276,7 @@ def test_native_coding_oracle_requires_one_parseable_python_program():
     assert parse_oracle_program(None) is None
 
 
-def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample():
+def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample(tmp_path):
     prompt = "Read an integer and print twice its value.\nWrite your program to /app/solution.py."
     spec = StdioSpec(command="python3 solution.py", cases="cases", workspace="/app")
     source_grader = verifyit_package(
@@ -300,6 +305,28 @@ def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample():
     assert controls[1].candidate.reply == "print('2\\n', end='')"
     too_few = original.model_copy(update={"resources": ResourceGroups(verifier=cases[:2])})
     assert chat_task(too_few, "fixture") is None
+
+    root = StoragePath(str(tmp_path))
+    seed = root / "seed.json"
+    seed.write_text('{"seed_id":"pinned"}')
+    draft = Submission(task, controls, "")
+    piece = Workpiece(task.id, Repaired(draft), submission=draft, terminal=Terminal.HELD)
+    checkpoint = root / "workpiece.json"
+    checkpoint.write_bytes(WORKPIECE.dump_json(piece))
+    path = stage_native_input(root, task, controls)
+    receipt = root / "receipt.json"
+    receipt.write_text(json.dumps({
+        "family": "livecodebench", "runtime": "fixed", "packet_sha256": FINAL_PACKET_SHA,
+        "items": [{
+            "terminal": "held", "seed_evidence": str(seed), "seed_sha256": sha256(seed.read_bytes()).hexdigest(),
+            "proposal": "example-proposal", "stratum": "testing", "input": str(path), "workpiece": str(checkpoint),
+        }],
+    }))
+    [replay] = held_inputs(receipt, "fixed", [("slot", "available")])
+    assert replay.task == task and replay.controls == controls
+    seed.write_text('{"seed_id":"changed"}')
+    with pytest.raises(ValueError, match="source differs"):
+        list(held_inputs(receipt, "fixed", [("slot", "available")]))
 
 
 def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():

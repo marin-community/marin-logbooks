@@ -18,7 +18,7 @@ from openai import AsyncOpenAI
 from p1_1405_author_publish import publish_screened_direct
 from p1_1405_writer_reserves import used_sources
 from p1_decon import read, write
-from p1_direct_materialization import DirectInput, abandoned_slots, run_materialization
+from p1_direct_materialization import DirectInput, abandoned_slots, require_same_task, run_materialization
 from p1_document_registry import CONTACT_EMAIL
 from p1_grader_probes import PACKET_JUDGE_EFFORT, PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
@@ -46,8 +46,10 @@ from taskcompendium.models import (
 )
 from taskcompendium.runtime.resources import inline_resource
 from taskcompendium.submission import final_user_text
+from taskforge.driver import WORKPIECE, source_controls
 from taskforge.lowering import requirements
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
+from taskforge.model.workpiece import Terminal
 from taskforge.policy import GRADER_BASE_IMAGE
 from taskforge.stages.quality import CANONICAL_REPLY
 from taskforge.stages.stdio_samples import samples_in_prompt, samples_match_cases, stdio_case_bytes
@@ -205,6 +207,37 @@ def controlled_task(task, program, public_output):
     return task, controls
 
 
+def held_inputs(receipt_path, runtime, slots):
+    """Revalidate the same source, reference program and tests after a runtime hold."""
+    receipt = read(receipt_path)
+    if receipt["family"] != FAMILY or receipt["runtime"] != runtime or receipt["packet_sha256"] != FINAL_PACKET_SHA:
+        raise ValueError("The native coding checkpoint uses different pins")
+    open_slots = iter(reversed(slots))
+    for item in receipt["items"]:
+        if item["terminal"] != Terminal.HELD:
+            continue
+        slot = next(open_slots, None)
+        if slot is None:
+            return
+        evidence = StoragePath(item["seed_evidence"])
+        if sha256(evidence.read_bytes()).hexdigest() != item["seed_sha256"]:
+            raise ValueError("The native coding source differs from its checkpoint")
+        piece = WORKPIECE.validate_json(StoragePath(item["workpiece"]).read_bytes())
+        if piece.terminal is not Terminal.HELD or piece.submission is None:
+            raise ValueError("The requested coding replay is no longer held")
+        task = TaskSpec.model_validate_json(StoragePath(item["input"]).read_bytes())
+        if not isinstance(task.grader, VerifyitGrader) or not isinstance(verifyit_spec(task.grader), StdioSpec):
+            raise ValueError("The held coding input does not use VerifyIt stdio")
+        require_same_task(piece.submission.task, task)
+        controls = source_controls(item["input"], task)
+        if controls != piece.submission.controls:
+            raise ValueError("The native coding controls differ from their checkpoint")
+        key, status = slot
+        yield DirectInput(
+            key, status, item["proposal"], status, str(evidence), item["seed_sha256"], item["stratum"], task, controls,
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
@@ -212,6 +245,7 @@ def main():
     parser.add_argument("manifest", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
     parser.add_argument("--screen", action="store_true")
+    parser.add_argument("--replay-held", type=StoragePath)
     args = parser.parse_args()
     pilot = args.root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
@@ -220,9 +254,16 @@ def main():
         publish_screened_direct(pilot, args.output, args.runtime, FAMILY)
         return
     excluded = effective_slots(pilot / "chat")
-    slots = [(key, status) for key, status in abandoned_slots(args.root, FAMILY) if status not in excluded][:2]
+    slots = [(key, status) for key, status in abandoned_slots(args.root, FAMILY) if status not in excluded]
     if not slots:
         return
+    if args.replay_held:
+        inputs = tuple(held_inputs(args.replay_held, args.runtime, slots))
+        if not inputs:
+            raise ValueError("No held coding canary inputs remain eligible for replay")
+        run_materialization(args.root, args.output, args.runtime, FAMILY, spare_slots=len(inputs), refill_inputs=inputs)
+        return
+    slots = slots[:2]
     used = used_sources(args.root, FAMILY)
     refill = pilot / "reauthor/refill-1405"
     for sample in (refill / f"{FAMILY}*/writer/{FAMILY}/rendered-sample.json").glob():
