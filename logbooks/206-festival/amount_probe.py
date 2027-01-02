@@ -64,6 +64,27 @@ def amount_pattern(order, ticket, state, goal):
     return "other"
 
 
+def price_match_basis(order, ticket, state, goal, shop, counts):
+    """Count observed overpayments compatible with applying the adjustment to the whole line."""
+    if ticket["custom_fields"]["category"] != "price_match" or not goal["notes"]:
+        return
+    item = ticket["custom_fields"]["product_id"]
+    line = next(row for row in order["line_items"] if row["product_id"] == item)
+    current = int(Decimal(shop.products[str(item)]["price"]) * 100)
+    prior = sum(n["amount"] for n in shop.credit_notes if n["invoice"] == order["invoice"])
+    qty = line["quantity"]
+    net = int(Decimal(line["total"]) * 100)
+    gross = int(Decimal(line["subtotal"]) * 100)
+    assert net // qty - current - prior == goal["notes"][0][1]
+    counts["payable"] += 1
+    if money_error(state, goal) != "over":
+        return
+    actual = state["notes"][0][1]
+    counts["over"] += 1
+    counts["all_units"] += int(qty > 1 and actual in {net - current * qty - prior, gross - current * qty - prior})
+    counts["gross_only"] += int(actual == gross - current * qty - prior and gross != net)
+
+
 async def analyze(task, out, goal, stats):
     base = unpack(task.environment_requirements.tool_providers["festival"].initial_state["snapshot"])
     ticket = base.tickets[case_for(task).intended]
@@ -100,6 +121,7 @@ async def analyze(task, out, goal, stats):
                 cap_correct_money=cap and money_error(current, goal) == "correct",
             )
         )
+    price_match_basis(order, ticket, current, goal, base, stats["basis"])
     if pattern := amount_pattern(order, ticket, current, goal):
         stats["overpayment"][pattern] += 1
     if task.labels["family"] == "price_match":
@@ -112,7 +134,7 @@ async def main(directory, digest, targets):
     for label in POLICIES:
         report = json.loads((directory / f"{label}.json").read_bytes())
         assert report["policy"] == POLICIES[label] and report["archive"] == digest
-        stats = {k: Counter() for k in ("probe", "first_write", "failures", "overpayment", "price_match")}
+        stats = {k: Counter() for k in ("probe", "first_write", "failures", "overpayment", "price_match", "basis")}
         for row in report["rows"]:
             await analyze(tasks[row["id"]], row["arms"]["resume"], goals[row["id"]], stats)
         for group, counts in stats.items():

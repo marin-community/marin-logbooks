@@ -1066,3 +1066,18 @@ At revision `83c3759a44b82b602ece88753781633d826bb898`, all 252 variants passed 
 Run `python -m logbooks.206-festival.interrupt_analysis DIRECTORY DIGEST` on CPU with the private business targets. Verify exact financial records separately, counting card refunds once and adding customer balance credit to compute total outflow. For the two conditions with new replies, measure successful comment reads after the interruption before the first successful financial action or through termination if none. For partial payments measure fresh invoice note reads. Use 20,000 paired bootstrap draws clustered by ticket. The [browser](interrupt_browser.py) uses recorded historical responses on reset and live tools on the updated shop. Scripted tests verified the distinction across 48 changed fixtures.
 
 As an additional diagnostic on the earlier correction panel, run `python -m logbooks.206-festival.amount_probe DIRECTORY DIGEST TARGETS`. At the first credit-note call missing both total and line items in each retained-history attempt, clone the shop immediately before the call. Try only that single call with the total inferred from the requested allocation. Count accepted calls and how many yield the required financial records at that instant. Continue the original trajectory on the original shop. This tests whether automatic inference could introduce new incorrect payments. It cannot predict how the agent would react to a different observation.
+
+### What a missing-total shortcut would do
+
+The [single-call probe](amount_probe.py) at revision `bd578ec939470059013c8159e1da7d5d381a743c` used only the first credit-note creation missing both the amount and lines in a retained-history attempt. These are isolated CPU simulations. The table counts outcomes immediately after that one call, with no further actions.
+
+| Checkpoint | Incomplete requests | Accepted with inferred total | Correct financial records | Paid when nothing due | Overpaid when money due |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Release | 88 | 77 | 11 | 25 | 32 |
+| Step 32 | 53 | 51 | 23 | 9 | 10 |
+
+Keep rejecting incomplete calls. A targeted error explaining that the total or itemized lines must accompany the allocation is worth testing. Automatic inference would authorize many incorrect payouts. These counts do not predict a new end-to-end score.
+
+In the original step-32 trajectories, 50 of 121 failures at the turn limit ended without a successful write. In 71 of 186 attempts with a persistent change, the first change came in the final three turns. The remaining budget is a plausible constraint. This observation does not estimate what a longer run would recover.
+
+Both checkpoints failed all 30 price-match attempts. The policy covers the price difference on one net unit after prior credits. A follow-up comparison in the same script found that 7 of 11 step-32 single-note overpayments and 4 of 9 release overpayments on payable price matches exactly fit a different calculation, applying the difference to all units on a multi-unit line using gross or net prices. Matching an amount cannot establish how the model computed it.
