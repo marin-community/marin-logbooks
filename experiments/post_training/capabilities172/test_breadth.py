@@ -3,7 +3,7 @@
 
 import numpy as np
 
-from . import breadth, breadth_report
+from . import breadth, breadth_format, breadth_report
 
 
 def test_numeric_labels_are_mapped_in_display_order():
@@ -34,3 +34,11 @@ def test_continuation_pairs_the_same_questions_without_reusing_interrupted_windo
     row = {"subject": "intermediate", "question": "Find x."}
     assert breadth_report.tail_options(row, 0) == breadth.options(row, 1152)
     assert breadth_report.tail_options(row, 895) == breadth.options(row, 2047)
+
+
+def test_terminal_choice_box_is_diagnostic_only():
+    score = breadth_format.classify("science", "B", r"\boxed{B}.")
+    assert score.recovered and not score.strict
+    assert not breadth_format.classify("science", "B", r"\boxed{A} or \boxed{B}").recovered
+    assert not breadth_format.classify("science", "B", r"\boxed{B} or A").recovered
+    assert not breadth_format.classify("wino", "A", r"\boxed{D}").terminal_box

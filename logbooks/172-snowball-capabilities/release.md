@@ -2914,3 +2914,31 @@ Preserve the first draw as the complete eight-subject comparison. Report it sepa
 Report the seven-subject two-draw comparison separately with the original paired bootstrap. The planned eight-subject two-draw estimate is unavailable. Do not pool incomplete draws, silently impute missing answers or treat this diagnostic as a release result.
 
 Save the continuation in the private directory as `tail-release`. Use `--window first` for the eight-subject comparison. For the replication use `--window replication` to select the same seven subjects on both draws. Check the prompt IDs and claims against the original request positions before interpreting either report.
+
+### 2027-01-02 First draw across eight subjects
+
+**Hold Prefmem.** The [matched diagnostic](#2027-01-02-does-prefmem-transfer-beyond-the-development-panel) lost 212 correct answers on 1,024 distinct questions, down 20.70 percentage points (paired 95% bootstrap interval −22.95 to −18.46). Generated tokens fell 2.48×. On the 604 questions both models solved, generated tokens fell from 759,567 to 348,656, a 2.18× reduction. Neither the accuracy nor the length result supports promotion.
+
+| Subject | Release correct /128 | Prefmem correct /128 | Release generated | Prefmem generated |
+| --- | ---: | ---: | ---: | ---: |
+| Algebra | 126 | 123 | 66,132 | 20,744 |
+| Intermediate algebra | 123 | 109 | 567,203 | 258,748 |
+| Counting and probability | 120 | 111 | 304,594 | 117,974 |
+| Number theory | 124 | 119 | 331,939 | 112,018 |
+| GSM8K | 120 | 121 | 26,169 | 10,454 |
+| ARC-Challenge | 80 | 1 | 1,601 | 1,079 |
+| BoolQ | 102 | 31 | 398 | 1,527 |
+| WinoGrande | 35 | 3 | 1,740 | 1,388 |
+| **Total** | **830** | **618** | **1,299,776** | **523,932** |
+
+**Choice formatting accounts for most of the observed gap.** Only 44/384 Prefmem replies followed the requested form, compared with 272/384 for release. Of 183 losses, 180 were outside that form. We ran a post hoc sensitivity check accepting a single terminal boxed option in both arms. Prefmem emitted 288 such replies, including 213 correct options. Release emitted one, which was correct. This recovered 138 of the 183 losses. Choice scores under that alternative rule would be 248 vs 218, putting both models at 831/1,024 overall. The rule was chosen after observing failures, permits preceding text and does not establish equivalent accuracy. The original grades stand. Reproduce the check on verified records with the [format diagnostic](../../experiments/post_training/capabilities172/breadth_format.py).
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.breadth_format "$BREADTH" --window first
+```
+
+**Math accuracy also fell.** On 512 questions with thinking enabled, Prefmem scored 462 against 493, down 6.05 points (95% interval −8.79 to −3.52). It gained 10 answers and lost 41. All 41 losses finished with a boxed response that failed the math grader. Prefmem had no cutoffs in this draw. Release had five. Reasoning fell from 1,252,370 to 504,685 tokens on these four subjects, a 2.48× reduction. Intermediate algebra alone accounts for 14 of the 31 net math losses. Generated tokens on shared math successes fell only 2.17×.
+
+The first-draw records matched their claims, prompt token IDs and server counters. An independent token audit found four malformed direct responses on release and two on Prefmem. Withhold whole-panel reasoning ratios. One Prefmem reply triggered a markup heuristic. Neither model made a structured tool call. This panel uses custom training-split questions and grading. It cannot estimate Figure 2 mean rank.
+
+Keep training frozen through the seven-subject replication. If the pattern repeats, test whether compact math supervision can preserve the requested direct format. The [Repair selection rule](../../experiments/post_training/capabilities172/release_repair.py) required terminal boxes on all 64 direct examples. The [preference pair builder](../../experiments/post_training/capabilities172/preference_pairs.py) also selected boxed endings in both direct groups. This suggests a source of format transfer without isolating which training stage introduced it. Extra pressure on output length alone does not address the math regressions.
