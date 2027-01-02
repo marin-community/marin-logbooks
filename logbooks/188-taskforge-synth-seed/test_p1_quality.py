@@ -410,6 +410,12 @@ def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample(tmp_p
     assert controls[1].candidate.reply == "print('2\\n', end='')"
     too_few = original.model_copy(update={"resources": ResourceGroups(verifier=cases[:2])})
     assert chat_task(too_few, "fixture") is None
+    scaffolding = original.model_copy(update={
+        "context": ConversationInput(events=(TextMessage(
+            role="user", content=f"Use the reference example below.\n{prompt}",
+        ),)),
+    })
+    assert chat_task(scaffolding, "fixture") is None
 
     root = StoragePath(str(tmp_path))
     seed = root / "seed.json"

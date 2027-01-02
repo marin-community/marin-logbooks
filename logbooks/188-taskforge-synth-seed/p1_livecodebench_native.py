@@ -21,6 +21,7 @@ from p1_decon import read, write
 from p1_direct_materialization import CANARY_SLOTS, DirectInput, abandoned_slots, require_same_task, run_materialization
 from p1_document_registry import CONTACT_EMAIL
 from p1_grader_probes import PACKET_JUDGE_EFFORT, PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
+from p1_quality import prompt_findings
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_screened_status import effective_slots
 from p1_seeds import authoring_record, qualified_seed_rows
@@ -157,6 +158,8 @@ def chat_task(source, identity):
     )
     visible_samples = samples_in_prompt(task)
     if not visible_samples or not samples_match_cases(task, spec, visible_samples):
+        return None
+    if prompt_findings(task, FAMILY):
         return None
     return task, stdout.decode()
 
