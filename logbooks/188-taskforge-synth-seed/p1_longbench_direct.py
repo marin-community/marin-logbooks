@@ -45,9 +45,11 @@ INSTRUCTION = (
     "Author a natural question asking which combination describes two observations in the supplied document. "
     "Each observation must require identifying and reasoning about a particular record or event in the document. "
     "Use a passage from the first third for the first observation and a passage from the last third for "
-    "the second. For each observation give its numeric passage label, the supported value, a plausible "
-    "incompatible alternative, and a sentence explaining the inference from the labelled passage to the "
-    "supported value. Pick facts directly supported by the cited text. Do not repeat the passage verbatim. "
+    "the second. For each observation give the supported value, its numeric passage label, a short exact "
+    "supporting quote and a sentence explaining the inference. Use a value reported for a different record in "
+    "the same document as the alternative. Give that record's passage label and a short exact supporting "
+    "quote as well. The alternative should be correct for the other record and incorrect for the target. "
+    "Paraphrase the values in the choices. Use exact quotes only for the evidence. "
     "Neither value should be deducible from the question or common "
     "knowledge alone. Write the question and each value on one line. Avoid a false premise. "
     "Do not refer to the generation process or to the answer alternatives in the question."
@@ -58,6 +60,9 @@ class Observation(BaseModel):
     supported: str
     alternative: str
     passage: int
+    support_quote: str
+    alternative_passage: int
+    alternative_quote: str
     explanation: str
 
 
@@ -87,7 +92,8 @@ def choice_task(row, draft, key):
     if document_has_visible_cue(document):
         raise UnusableDraft("visible_source_cue")
     spans = passage_spans(document)
-    indexes = (draft.first.passage, draft.second.passage)
+    observations = (draft.first, draft.second)
+    indexes = tuple(observation.passage for observation in observations)
     if any(not 1 <= index <= len(spans) for index in indexes):
         raise UnusableDraft("unknown_source_passage")
     passages = tuple(spans[index - 1] for index in indexes)
@@ -96,6 +102,20 @@ def choice_task(row, draft, key):
         raise UnusableDraft("passages_too_close")
     if first[0] >= len(document) // 3 or second[1] <= len(document) * 2 // 3:
         raise UnusableDraft("premise_not_supported_by_both_sections")
+    for observation in observations:
+        if " ".join(observation.alternative_quote.split()) == " ".join(observation.support_quote.split()):
+            raise UnusableDraft("alternative_uses_target_quote")
+        citations = (
+            (observation.passage, observation.support_quote),
+            (observation.alternative_passage, observation.alternative_quote),
+        )
+        for passage, quote in citations:
+            if not 1 <= passage <= len(spans):
+                raise UnusableDraft("unknown_source_passage")
+            start, end = spans[passage - 1]
+            normalized = " ".join(quote.split())
+            if not normalized or normalized not in " ".join(document[start:end].split()):
+                raise UnusableDraft("source_quote_mismatch")
     values = (
         (draft.first.supported, draft.first.alternative),
         (draft.second.supported, draft.second.alternative),
@@ -116,14 +136,15 @@ def choice_task(row, draft, key):
     lines = "\n".join(f"{label}. {option}" for label, option in zip(LABELS, options, strict=True))
     question = f"{draft.question}\n\n{lines}\n\nReply with exactly one option letter."
     derivation = "\n\n".join(
-        f"{observation.explanation}\n\nSource passage: {document[start:end].strip()}"
-        for observation, (start, end) in zip((draft.first, draft.second), passages, strict=True)
+        f"{observation.explanation}\n\nSource passage: {document[start:end].strip()}\n"
+        f"Alternative record evidence: {observation.alternative_quote.strip()}"
+        for observation, (start, end) in zip(observations, passages, strict=True)
     )
     task = TaskSpec(
         id=f"native-longbench-{row['seed_id'][:24]}",
         source=Source(
             dataset="taskforge-188/longbench-qualified", row=row["seed_id"],
-            revision=row["source_revision"], importer_revision="crossed-choice-v1",
+            revision=row["source_revision"], importer_revision="crossed-choice-v2",
         ),
         context=ConversationInput(events=(
             TextMessage(role="user", content=document),
