@@ -21,6 +21,8 @@ MODELS = {
     "coldmerge": "ih233-workshop-coldmerge@2027.01.01.77-step-255",
     "renewal": "ih233-workshop-renewal@2027.01.01.81-step-255",
     "renewal2": "ih233-workshop-renewal2@2027.01.01.82-step-255",
+    "retractions": "ih233-workshop-retractions@2027.01.02.90-step-255",
+    "retractions2": "ih233-workshop-retractions2@2027.01.02.91-step-255",
     "decisions": "ih233-workshop-decisions@2027.01.02.88-step-255",
     "decisions2": "ih233-workshop-decisions2@2027.01.02.89-step-255",
     "snowball": "open-athena/Marin-Snowball-67B-A2B-v0.25@e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2",

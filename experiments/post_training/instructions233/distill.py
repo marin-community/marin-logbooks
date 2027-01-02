@@ -27,6 +27,7 @@ REPEAT_DIGEST = "43922bb48d2b519b85b5a3c219ab8db57f89428908aeec83be736e907547adb
 VARIETY_DIGEST = "e19a4b0c7ebd3d46a5d33f9ae0e9d8dca73902b8124350287803b5d53a2339af"
 CLAUSES_DIGEST = "9750c1f957c20c5131a392f6390b883686ef934de9caf175ff75308b7a67fdc0"
 RECORDS_DIGEST = "1e306c85dbcda17ddd09ac7f78031b47525f1ef3442b660a54c86960c732cdbf"
+RETRACTIONS_DIGEST = "d36cbab7649607b600855cfced9874493d08cd37362bba17094c0057a45c95f1"
 DECISIONS_DIGEST = "086a7485d20d0694463a7140e0a0c1a8780fdafb290b23986b3ddd91d9072344"
 RENEWAL_DIGEST = "27a96368b8d8380a3a6bcfba22247da56ab32eaca0c8b6da3475c2db4b01f8aa"
 FIELDS_DIGEST = "2e8f756e9801877f5d7deea8ad772dce6fac40440d7dc213b2906fcbfeb4112c"
@@ -39,6 +40,8 @@ RELEASE_STARTS = {"coldparent": "parent", "coldmerge": "snowball"}
 CONTINUATION_VERSIONS = {
     "renewal": "2027.01.01.81",
     "renewal2": "2027.01.01.82",
+    "retractions": "2027.01.02.90",
+    "retractions2": "2027.01.02.91",
     "decisions": "2027.01.02.88",
     "decisions2": "2027.01.02.89",
     "coldparent": "2027.01.01.76",
@@ -87,8 +90,10 @@ FIELD_PARENTS = {label.replace("variety", "fields"): version for label, version 
 RECORD_PARENTS = {label.replace("variety", "records"): version for label, version in VARIETY_PARENTS.items()}
 CLAUSE_PARENTS = {label.replace("variety", "clauses"): version for label, version in VARIETY_PARENTS.items()}
 RENEWAL_PARENTS = {"renewal": VARIETY_PARENTS["variety"], "renewal2": VARIETY_PARENTS["variety2"]}
+RETRACTIONS_PARENTS = {"retractions": VARIETY_PARENTS["variety"], "retractions2": VARIETY_PARENTS["variety2"]}
 DECISIONS_PARENTS = {"decisions": VARIETY_PARENTS["variety"], "decisions2": VARIETY_PARENTS["variety2"]}
 SHORT_CONTEXT_DIGESTS = {
+    **dict.fromkeys(RETRACTIONS_PARENTS, RETRACTIONS_DIGEST),
     **dict.fromkeys(DECISIONS_PARENTS, DECISIONS_DIGEST),
     **dict.fromkeys(RENEWAL_PARENTS, RENEWAL_DIGEST),
     **dict.fromkeys(CLAUSE_PARENTS, CLAUSES_DIGEST),
@@ -178,6 +183,7 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
                     | RECORD_PARENTS
                     | CLAUSE_PARENTS
                     | RENEWAL_PARENTS
+                    | RETRACTIONS_PARENTS
                     | DECISIONS_PARENTS
                 ).get(label, "2026.12.31.30")
             )

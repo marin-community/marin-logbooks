@@ -9177,3 +9177,48 @@ uv run --no-sync python -m experiments.post_training.instructions233.family_gain
     --pair 20261021 "$p/curve-86-terminal.json" "$p/curve-52-terminal.json" \
     --pair 20261022 "$p/curve-85-terminal.json" "$p/curve-53-terminal.json"
 ```
+
+### 2027-01-02 07:22 UTC — Cancel one part of an earlier request
+
+The Records training set pairs a change of value with a change
+of type, then sometimes cancels the value edit. What happens if
+we also train the reverse decision? Keep the original amount when
+the value edit is withdrawn, keep the original representation
+when the type edit is withdrawn, and still apply the rest.
+
+Replace 2,048 rows of Records in place. Keep the first 4,096
+Variety rows and 256 groups of eight Records histories. In 256
+new groups, cross four type permissions with confirmation or
+cancellation. In 192 groups the user revisits a type request. In
+64 the user revisits a value. Both fields have new amounts and
+proposed conversions. Carry through a separate earlier edit and
+ignore sample material. Require the complete record with original
+key order. The practice data use separate domains and contain
+no service commands or held-out examples.
+
+Regenerating the control reproduced the Records checksum. Parsed
+the user requests, source objects and permissions independently
+and verified the targets of all 2,048 replacements. The tokenizer
+audit found 8,192 last-answer spans and 120,688 supervised tokens.
+The longest example was 308 tokens. Use
+`retractions VARIETY OUTPUT` with the same Variety input as Records.
+The new input digest is
+`d36cbab7649607b600855cfced9874493d08cd37362bba17094c0057a45c95f1`.
+
+Run `train.sh retractions cw-us-east-02a submit` and the same
+command with `retractions2` for .90 and .91. Initialize from
+Guided .30 and .52. Match Records .69 and .70 on optimizer settings,
+dropless routing, 256 updates, length 512, batch 32 and last-answer
+supervision. All 245 study tests passed.
+
+Primary comparison uses strict `configuration --cue correction`
+without review on all 48 development records. Seek more complete
+eight-history groups at both seeds and more correct withdrawals
+among the 96 histories with permission to convert the disputed
+field. Report both the full panel and the subset where both
+writers finished. Check the earlier tag decision with
+`--cue explicit_restated`, Binding, service desk, expiration,
+IHEval and generation costs. Compare against the same release
+prompts, too. Retain failed actions and check both committed
+states. A development gain must survive general controls and
+fresh agent tasks before any independent confirmation.
