@@ -25,8 +25,8 @@ from p1_seed_l1 import score_l1
 from p1_seeds import qualified_seed_rows
 from rigging.filesystem.storage_path import StoragePath
 from rigging.secrets import require_secret
-from taskcompendium.models import judge_spec
-from taskforge.driver import WORKPIECE, difficulty_receipt, input_key
+from taskcompendium.models import TaskSpec, judge_spec
+from taskforge.driver import TASK_SUFFIX, WORKPIECE, difficulty_receipt, input_key, source_controls
 from taskforge.model.workpiece import Submission, Terminal
 from taskforge.stages.quality import canonical_reply
 
@@ -34,10 +34,11 @@ from taskforge.stages.quality import canonical_reply
 def authored_rows(run, family, *, allow_partial=False):
     rows = []
     manifests = {}
+    native_proposals = None
     for sample in (run / "driver-inputs/*/sample.json").glob():
         for row in read(sample)["sample"]:
-            proposal = row["proposal"]
-            path = run / sample.parent.name / str(input_key(proposal)) / "workpiece.json"
+            registered = row["proposal"]
+            path = run / sample.parent.name / str(input_key(registered)) / "workpiece.json"
             try:
                 payload = path.read_bytes()
             except FileNotFoundError:
@@ -47,6 +48,21 @@ def authored_rows(run, family, *, allow_partial=False):
             piece = WORKPIECE.validate_json(payload)
             if piece.terminal != Terminal.ACCEPTED or piece.submission is None:
                 continue
+            proposal = registered
+            if registered.endswith(TASK_SUFFIX):
+                native = StoragePath(registered)
+                if family != "livecodebench" or native.parent != run / "inputs" / family:
+                    raise ValueError("An early native screen needs its registered LiveCodeBench input")
+                task = TaskSpec.model_validate_json(native.read_bytes())
+                original = Submission(task, source_controls(registered, task), "")
+                if piece.submission.digest != original.digest:
+                    raise ValueError("The accepted native task differs from its staged input or controls")
+                if native_proposals is None:
+                    staged = read(run / "writer" / family / "rendered-sample.json")
+                    native_proposals = {f"native-lcb-{item['seed_id'][:24]}": item["proposal"] for item in staged}
+                    if len(native_proposals) != len(staged):
+                        raise ValueError("Native LiveCodeBench task IDs must identify one qualified proposal")
+                proposal = native_proposals[task.id]
             evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
             payload = evidence.read_bytes()
             seed = json.loads(payload)

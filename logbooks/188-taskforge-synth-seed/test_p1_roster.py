@@ -14,9 +14,11 @@ from p1_1405_author_publish import (
 from p1_1425_digest_roster import accepted_record, roster_workpiece
 from p1_1500_rl_export import main as export_roster
 from p1_1500_rl_export import project
+from p1_direct_materialization import stage_native_input
 from p1_grader_probes import PACKET_JUDGE_MODEL
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
+from taskcompendium.grading_result import Outcome
 from taskcompendium.models import (
     AnswerType,
     ConversationInput,
@@ -26,7 +28,8 @@ from taskcompendium.models import (
     TaskSpec,
     TextMessage,
 )
-from taskforge.driver import WORKPIECE
+from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX, WORKPIECE, input_key
+from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.model.workpiece import Repaired, Submission, Terminal, Workpiece
 from verifyit.spec import ExactSpec
 
@@ -202,6 +205,55 @@ def test_early_snapshot_skips_unstarted_slots_but_full_scan_requires_them(tmp_pa
     assert accepted_snapshot(run, "livecodebench", index) == []
     with pytest.raises(FileNotFoundError, match="409/workpiece.json"):
         accepted_snapshot(run, "livecodebench", None)
+
+
+def test_native_coding_snapshot_binds_the_staged_task_controls_and_seed(tmp_path, monkeypatch):
+    run = StoragePath(str(tmp_path))
+    family = "livecodebench"
+    seed_id = "native-seed-a" * 4
+    task = TaskSpec(
+        id=f"native-lcb-{seed_id[:24]}",
+        source=Source(dataset="fixture", revision="1", row="0", importer_revision="1"),
+        context=ConversationInput(events=(TextMessage(role="user", content="Return five."),)),
+        environment_requirements=EnvironmentRequirements(),
+        answer_type=AnswerType.TEXT,
+        answer_format=PlainText(),
+        grader=verifyit_package(ExactSpec(expected=("5",))).grader,
+    )
+    control = Control(Candidate("5"), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE)
+    controls = (control,)
+    native = stage_native_input(run / "inputs" / family, task, controls)
+    sample = run / "driver-inputs/native/sample.json"
+    pending = native.parent / f"pending{TASK_SUFFIX}"
+    sample.write_text(json.dumps({"sample": [{"proposal": str(native)}, {"proposal": str(pending)}]}))
+    submission = Submission(task, controls, "")
+    workpiece = run / "native" / str(input_key(str(native))) / "workpiece.json"
+    piece = Workpiece(task.id, Repaired(submission), submission=submission, terminal=Terminal.ACCEPTED)
+    workpiece.write_bytes(WORKPIECE.dump_json(piece))
+
+    writer = run / "writer" / family
+    proposal = writer / "proposal.proposal.json"
+    (writer / "rendered-sample.json").write_text(json.dumps([{"seed_id": seed_id, "proposal": str(proposal)}]))
+    pin = {"manifest": str(run / "qualified.json"), "sha256": "manifest-digest"}
+    evidence = writer / "proposal.resources/seed/evidence.json"
+    payload = json.dumps({"seed_id": seed_id, "seed_qualification": pin}).encode()
+    evidence.write_bytes(payload)
+    monkeypatch.setattr(
+        "p1_1405_author_publish.qualified_seed_rows",
+        lambda _path, _family: [{"seed_id": seed_id, "seed_qualification": pin}],
+    )
+    index = run / "final-digest-screen-partial/accepted-index.json"
+
+    [accepted] = accepted_snapshot(run, family, index)
+
+    assert accepted["workpiece"] == str(workpiece)
+    assert accepted["proposal"] == str(proposal)
+    assert accepted["final_digest"] == submission.digest
+    assert accepted["seed_sha256"] == sha256(payload).hexdigest()
+    altered = native.parent / (native.name.removesuffix(TASK_SUFFIX) + CONTROLS_SUFFIX)
+    altered.write_bytes(CONTROLS.dump_json(()))
+    with pytest.raises(ValueError, match="staged input or controls"):
+        accepted_snapshot(run, family, index)
 
 
 def test_combined_snapshot_freezes_existing_digests_across_writer_runs(tmp_path, monkeypatch):
