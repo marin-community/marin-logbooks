@@ -44,11 +44,13 @@ def read_arm(
     *,
     request_options: Callable[[dict, int], dict] = release_practice.request_options,
     score: Callable[[dict, int, str], bool] = grade,
+    size: int = release_practice.ITEMS,
 ) -> list[Result]:
     """Verify request identities, counters and completion records before comparison."""
     meta = json.loads((root / "started.json").read_bytes())
     results = []
-    size = release_practice.ITEMS
+    if size <= 0 or len(panel) % size:
+        raise ValueError("Incomplete counter window")
     for index, row in enumerate(panel):
         record = json.loads((root / f"{index}.json").read_bytes())
         claim = json.loads((root / f"{index}.claim").read_bytes())

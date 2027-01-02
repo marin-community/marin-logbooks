@@ -3001,3 +3001,33 @@ uv run --no-sync python -m experiments.post_training.capabilities172.hardmix \
 The proposed control uses the same math prompts and responses in the same positions for both runs. Reserve 128 additional positions for identical nonmath questions, with either a natural full-sentence answer or an explicit short-format instruction and literal answer. Match the underlying labels, domains, update count, initialization, ordering and optimizer. Measure differences in supervised token counts as part of the intervention. Separate the held-out format check from both training arms. Use the same decoding and strict scoring for every checkpoint. Do not use the post hoc boxed-option rule to select a model.
 
 This is a design and data check. Neither arm has been trained. Require a verified private file for each arm and a frozen held-out format panel before any launch. Keep the original practice and release criteria.
+
+### 2027-01-02 Hardmix input and monitor checks
+
+**Both inputs passed the offline checks.** After reserving the monitor and filtering for label compatibility, length and rendering, the harder math pools retained 441 intermediate algebra, 221 counting and probability, and 306 number theory solutions. The shared block contains 480 of these plus 160 direct GSM8K solutions. Its 640 supervised replies total 127,696 tokens, with a maximum of 510. These counts supersede the preliminary length-only estimates. A passing answer check does not certify the reasoning steps.
+
+[Build the two arms](../../experiments/post_training/capabilities172/hardmix_format.py) from the private outputs of the preceding step. The same 128 ARC-Challenge training questions appear in both arms. Use 64 four-way questions balanced across letters. For 64 other items ask whether a proposed option is correct, with 32 positive and 32 negative labels. The sentence arm requests one complete sentence. The literal arm requests only the letter or yes/no. A common shuffle with seed 1720102 puts the 640 byte-identical math rows at the same positions in each file. Both have 768 rows and a maximum context of 858 tokens. Sentence has 128,592 supervised tokens and literal has 127,952. The comparison changes both instruction and target style, with a 640-token difference in supervision.
+
+The [monitor](../../experiments/post_training/capabilities172/hardmix_monitor.py) contains 64 held-out items per subject across the three hard math subjects, GSM8K, ARC-Challenge, BoolQ and WinoGrande. Select ARC monitor questions before deriving any training variants. Reserve BoolQ and WinoGrande for transfer. A separate comparison of normalized question stems after removing format suffixes found no overlap with training or the previous practice and breadth panels. Keep target labels local.
+
+```bash
+module=experiments.post_training.capabilities172
+uv run --no-sync python -m "$module.hardmix_format" \
+  "$BREADTH" "$PRACTICE" "$MATH_TEST" "$GSM_TEST" "$OUTPUT"
+uv run --no-sync python -m "$module.hardmix_monitor" prepare "$OUTPUT"
+# After verifying model identities and first-response captures
+uv run --no-sync python -m "$module.hardmix_monitor" compare "$OUTPUT" "$CONTROL" "$CANDIDATE"
+```
+
+| Private input | SHA-256 |
+| --- | --- |
+| Shared math | 934acafa028a6f4ab0643574d9cd14afd129e1f52117ef642125514fc2ad369e |
+| Math monitor | 6e484ccaa288f8735e065f82623f017da2d775cde7751dea083c93a36a923b08 |
+| Sentence | 99e18e23d7d354cec2c251d53f6e8e5bce5f3698a0529da48499d540c1c12173 |
+| Literal | 0d8dfcab5d5d4e499e2306e019f8680c96df9b55262430c16bac4268cd71db82 |
+| Full monitor | 3565e941786bdaee65ed94242a0fc2c9ccb8b448aa2b4e57b2b448a704b543fe |
+| Ordered requests | f91256cde6754865b5be3cab93846c1bb9d33b14174fcfe11725c389a905a28a |
+
+**Measure the unmodified release first.** Use the pinned metered collector on one interactive worker with seven consecutive windows of 64 first replies. Keep the breadth generation settings and seed 172010200 plus the zero-based position, identical across arms. Reconcile each window against the native server and compare prompt token IDs before scoring. Keep the strict choice grader. Count compliance even when a valid option is wrong. Report correct counts, paired gains and losses and both token totals on all replies and shared successes. Withhold affected reasoning ratios on malformed boundaries.
+
+The main comparison between trained arms is the number of correctly formatted replies among 192 choice questions. Report accuracy on those same questions and performance on the 192 hard math and 64 direct GSM8K questions separately. A gain in formatting cannot compensate for lost math accuracy. This small monitor cannot establish release eligibility. Keep the original practice gates and 23-task comparison. No cluster experiment has run on these inputs yet.
