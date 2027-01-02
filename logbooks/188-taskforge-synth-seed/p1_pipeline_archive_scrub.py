@@ -10,6 +10,7 @@ import re
 import shutil
 import tarfile
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -332,12 +333,15 @@ def sanitized_archive(source, target, name):
                 omissions.append({"path": scrub_text(member_name), "reason": "unsafe_or_duplicate_member"})
                 continue
             known.add(str(member))
-            with raw.open("wb") as output:
-                shutil.copyfileobj(stream, output)
             try:
+                with raw.open("wb") as output:
+                    shutil.copyfileobj(stream, output)
                 result = sanitize_payload(raw, updated, str(member))
             except OmitPayload as exc:
                 omissions.append({"path": scrub_text(member_name), "reason": str(exc)})
+                continue
+            except (zipfile.BadZipFile, EOFError, zlib.error):
+                omissions.append({"path": scrub_text(member_name), "reason": "corrupt_compressed_member"})
                 continue
             archive_member(out, updated, f"members/{scrub_text(str(member))}{result[1]}")
         if omissions:
@@ -362,7 +366,10 @@ def sanitize_payload(source, target, name):
     name = name.lower()
     suffix = PurePosixPath(name).suffix
     if suffix in {".gz", ".zst", ".tgz", ".tzst"}:
-        mode, extension = sanitized_compressed(source, target, name)
+        try:
+            mode, extension = sanitized_compressed(source, target, name)
+        except (gzip.BadGzipFile, EOFError, zlib.error, zstandard.ZstdError) as error:
+            raise OmitPayload("corrupt_compressed_payload") from error
         return mode, extension
     if suffix in {".tar", ".zip"}:
         mode, _ = sanitized_archive(source, target, name)

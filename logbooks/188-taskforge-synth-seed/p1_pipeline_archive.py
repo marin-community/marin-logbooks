@@ -415,12 +415,14 @@ def main():
     packer = action.add_parser("pack")
     packer.add_argument("output")
     packer.add_argument("--index", type=int)
+    packer.add_argument("--indices", type=lambda value: tuple(int(item) for item in value.split(",")))
     args = parser.parse_args()
     s3 = s3_client()
     if args.action == "plan":
         plan(s3, args.census, args.output, args.workers)
     else:
-        pack(s3, args.output, args.index if args.index is not None else task_index())
+        index = args.index if args.index is not None else task_index()
+        pack(s3, args.output, args.indices[index] if args.indices is not None else index)
 
 
 if __name__ == "__main__":

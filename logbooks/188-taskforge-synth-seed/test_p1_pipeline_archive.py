@@ -76,7 +76,11 @@ def test_parquet_scrubbing_keeps_schema_and_records(tmp_path):
 
 def test_sandbox_artifact_excludes_job_configuration_and_keeps_files(tmp_path):
     source, target = tmp_path / "staged.tar", tmp_path / "scrubbed.tar"
-    files = {"./app/reference.py": b"# examiner@example.test\n", "./env.json": b'{"private": "example"}'}
+    files = {
+        "./app/corrupt.jsonl.gz": b"truncated compressed payload",
+        "./app/reference.py": b"# examiner@example.test\n",
+        "./env.json": b'{"private": "example"}',
+    }
     with tarfile.open(source, "w") as stream:
         for name, value in files.items():
             member = tarfile.TarInfo(name)
@@ -87,6 +91,11 @@ def test_sandbox_artifact_excludes_job_configuration_and_keeps_files(tmp_path):
     with tarfile.open(target) as stream:
         assert set(stream.getnames()) == {"members/app/reference.py", "excluded-members.json"}
         assert stream.extractfile("members/app/reference.py").read() == b"# [REDACTED EMAIL]\n"
+        omissions = json.load(stream.extractfile("excluded-members.json"))
+        assert {row["reason"] for row in omissions} == {
+            "corrupt_compressed_payload",
+            "job_configuration_environment_or_credential_payload",
+        }
     with pytest.raises(OmitPayload, match="job_configuration_environment"):
         sanitize_payload(source, target, "env.json")
 
