@@ -1,0 +1,33 @@
+---
+title: "Natural data for selective updates"
+source_repository: "marin-community/marin"
+task_issue: "https://github.com/marin-community/marin-logbooks/issues/245"
+related_issues: ["https://github.com/marin-community/marin-logbooks/issues/233"]
+research_branch: "research/245-natural-state"
+marin_base_revision: "47ac52b2d6b57bc1963136a14646fce28cbd3514"
+archive_template_revision: "2f38b335b7c38638b3619e5cf63c24f3124be2e2"
+status: active
+---
+
+# Natural data for selective updates
+
+## Decision
+
+Which sources justify a matched pre-training comparison? Require replayable labels,
+a source-disjoint diagnostic, explicit rights and a count of independent histories
+after filtering. Test simple shortcuts on both outcomes together. Separate input
+tokens from supervised observations and projection assumptions from measured supply.
+
+## 2027-01-02 UTC · Starting evidence
+
+[Hierarchy](https://github.com/marin-community/marin-logbooks/issues/163) found
+127/128 authority pairs but only 76/128 corrections in arm C.
+[Task solving](https://github.com/marin-community/marin-logbooks/issues/172)
+and [changing instructions](https://github.com/marin-community/marin-logbooks/issues/233)
+motivate checking the complete artifact after an edit.
+Follow the [paired design](https://github.com/marin-community/marin-logbooks/blob/16ab243241d54f3063d2a9f2ba811165521393e1/logbooks/158-user-model-rl/instruction-following.md)
+with independent public inputs. No Snowball examples or model runs.
+
+Compare real style fragments in a browser, transactions in SQLite and legal
+move histories. Screen tests and configuration for natural supervision.
+Start locally on CPU. Scale only after checking small samples.
