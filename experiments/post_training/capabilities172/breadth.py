@@ -65,8 +65,8 @@ def question_target(subject: str, row: dict) -> tuple[str, str] | None:
     return (example.question, example.answer) if example else None
 
 
-def panel(directory: Path, practice: Path, math_test: Path, gsm_test: Path) -> list[dict]:
-    """Exclude practice, training, test and validation templates before deterministic sampling."""
+def unique_sources(directory: Path, practice: Path, math_test: Path, gsm_test: Path) -> dict[str, list[dict]]:
+    """Return pinned training rows after excluding duplicate and reserved question templates."""
     paths = {name: checked(directory / f"{name}.parquet", pin) for name, pin in PINS.items()}
     for name in ("gsm", "algebra"):
         paths[name] = checked(practice / f"{name}.parquet", release_worked.PINS[name])
@@ -83,13 +83,21 @@ def panel(directory: Path, practice: Path, math_test: Path, gsm_test: Path) -> l
     blocked = {release_worked.pattern(q) for q in excluded}
     sources = {subject: pq.read_table(paths[subject]).to_pylist() for subject in SUBJECTS}
     counts = Counter(release_worked.pattern(stem(k, r)) for k, rows in sources.items() for r in rows)
+
+    def eligible(subject: str, row: dict) -> bool:
+        key = release_worked.pattern(stem(subject, row))
+        return key not in blocked and counts[key] == 1 and "[asy]" not in key
+
+    return {s: [row for row in rows if eligible(s, row)] for s, rows in sources.items()}
+
+
+def panel(directory: Path, practice: Path, math_test: Path, gsm_test: Path) -> list[dict]:
+    """Exclude practice, training, test and validation templates before deterministic sampling."""
+    sources = unique_sources(directory, practice, math_test, gsm_test)
     result = []
     for subject, rows in sources.items():
         candidates = []
         for row in rows:
-            key = release_worked.pattern(stem(subject, row))
-            if key in blocked or counts[key] != 1 or "[asy]" in key:
-                continue
             pair = question_target(subject, row)
             if pair and "<|" not in pair[0]:
                 candidates.append(pair)

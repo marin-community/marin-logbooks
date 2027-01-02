@@ -2982,3 +2982,22 @@ uv run --no-sync python -m experiments.post_training.capabilities172.breadth_for
 ```
 
 **Next decision.** Stop increasing uniform length penalties on Prefmem. Start from the original release and check whether disjoint training data can provide concise, verified solutions at levels 4 and 5. Preserve plain answers on direct tasks with explicit format instructions and examples. Compare against the same math training without those format examples, keeping the update budget and math exposure fixed. Check new held-out math accuracy, generated and reasoning totals, and instruction compliance before considering a longer optimization run. Keep these diagnostic questions out of training. The existing practice gates and full Figure 2 comparison still apply.
+
+### 2027-01-02 Hardmix offline feasibility
+
+Can a new fit learn compact solutions on the harder math subjects without imposing boxed answers on direct requests? The [paired diagnostic](#2027-01-02-two-draws-confirm-format-and-hard-math-losses) motivates two changes. Use source worked solutions from intermediate algebra, counting and probability, and number theory. Keep direct GSM8K solutions in plain text. Start from the unmodified release so that the comparison does not inherit Prefmem's preference for boxes.
+
+The [preparation code](../../experiments/post_training/capabilities172/hardmix.py) reconstructs the original breadth panel and checks its hash. It excludes the same duplicate stems, test and validation templates, prior worked training prompts (including the mixed RL monitor), practice and breadth questions. These checks cover normalized question templates, not semantic overlap or pretraining. Filter out control markers, diagrams and labels that fail the matching grader. This checks label compatibility without independently validating the source derivations.
+
+Within each subject and difficulty level, order the eligible questions by salted SHA-256. Reserve 32 questions at each of levels 4 and 5 per MATH subject plus 64 GSM8K questions before filtering for length. From the remainder select 64 level-4 and 96 level-5 examples per MATH subject plus 160 plain GSM8K examples. Cap training responses at 512 tokens including boundaries, with 2,048 tokens for the complete exchange. Require exact agreement with the generation prefix, mode-specific boundaries, decoded response and assistant loss mask. These are training filters only. Do not shorten the generation budget at evaluation.
+
+Use the pinned breadth and practice inputs above. Create a fresh private output directory and set umask 077.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.hardmix \
+  "$BREADTH" "$PRACTICE" "$MATH_TEST" "$GSM_TEST" "$OUTPUT"
+```
+
+The proposed control uses the same math prompts and responses in the same positions for both runs. Reserve 128 additional positions for identical nonmath questions, with either a natural full-sentence answer or an explicit short-format instruction and literal answer. Match the underlying labels, domains, update count, initialization, ordering and optimizer. Measure differences in supervised token counts as part of the intervention. Separate the held-out format check from both training arms. Use the same decoding and strict scoring for every checkpoint. Do not use the post hoc boxed-option rule to select a model.
+
+This is a design and data check. Neither arm has been trained. Require a verified private file for each arm and a frozen held-out format panel before any launch. Keep the original practice and release criteria.
