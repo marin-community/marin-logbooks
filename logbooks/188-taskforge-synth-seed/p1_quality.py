@@ -28,7 +28,7 @@ from taskforge.stages.quality import CHOICES, read_choices, visible_checks, visi
 from taskforge.stages.quality import words as normalized_words
 from taskforge.stages.quality_contract import MIN_REASONING_JUDGE_COMPLETION_TOKENS, RESEARCH_PROMPT_ONLY_FILE
 from verifyit.modes.grade_mcq import extract_final_choice
-from verifyit.spec import MathSpec, MathType, McqExtraction, McqSpec, StdioSpec, WorkspaceStateSpec
+from verifyit.spec import JudgeSpec, MathSpec, MathType, McqExtraction, McqSpec, StdioSpec, WorkspaceStateSpec
 
 DOCUMENT_ONLY = frozenset({"facts-grounding-v2", "longbench-v2"})
 PDBTHINK_STRUCTURE_IMPORTER = "structural-query-v1"
@@ -235,8 +235,17 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "answer that violates exactly one retained requirement and otherwise follows the final request."
         )
     if family == "facts-grounding-v2":
+        grader = verifyit_package(JudgeSpec(
+            rubric="reference",
+            references=("Replace with the complete grounded reply.",),
+            criteria=("Replace with one requirement from the final request.",),
+            max_completion_tokens=MIN_REASONING_JUDGE_COMPLETION_TOKENS,
+        )).grader
         instructions += (
-            " The reply must address the full request, with all factual claims supported by the visible document. "
+            " Start with this valid grader object. Replace the reference and criteria with task-specific text. "
+            "Leave the judge model unset so Taskforge can supply the canonical binary grader.\n"
+            f"```json\n{grader.model_dump_json(exclude_none=True)}\n```\n"
+            "The reply must address the full request, with all factual claims supported by the visible document. "
             "Its first third alone must leave part of the request unanswered. For each rubric criterion, identify "
             "the deliverable in the visible final request that requires it. Drop a criterion if an otherwise "
             "complete answer can omit it. Ask for citations, terminology, or a particular format only when the "

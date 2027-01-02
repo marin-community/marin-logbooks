@@ -30,11 +30,12 @@ from taskcompendium.models import (
 )
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
+from taskforge.model.quality import QualityProfile
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import Repaired, Submission, Workpiece
 from taskforge.policy import Prompt
 from taskforge.stages.quality import read_choices
-from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE
+from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE, prepare_binary_judge_draft
 from taskforge.stages.stdio_samples import samples_in_prompt, samples_match_cases
 from taskforge.stages.workspace_contract import workspace_contract_findings
 from verifyit.candidate import grade_candidate
@@ -135,6 +136,22 @@ def test_mcq_author_grader_example_accepts_one_committed_key(family, option_coun
     assert spec.options == option_count
     assert grade_candidate(spec, r"\boxed{D}", {}).reward == 1
     assert grade_candidate(spec, r"\boxed{A} or \boxed{D}", {}).reward == 0
+
+
+def test_facts_author_grader_example_lowers_to_binary_with_its_reference():
+    rendered = Prompt(verifier_prompt_template("facts-grounding-v2", ("judge",))).render()
+    grader = VerifyitGrader.model_validate_json(rendered.split("```json\n", 1)[1].split("\n```", 1)[0])
+    task = task_with("Summarize the two recorded outcomes in the supplied decision.", ExactSpec(expected=("draft",)))
+    task = task.model_copy(update={"grader": grader})
+
+    canonical = prepare_binary_judge_draft(task, QualityProfile.FACTS_GROUNDING)
+    source = verifyit_spec(grader)
+    lowered = verifyit_spec(canonical.grader)
+
+    assert lowered.label_scores == {"PASS": 1.0, "FAIL": 0.0}
+    assert lowered.references == source.references
+    assert lowered.criteria == source.criteria
+    assert lowered.require_committed_answer
 
 
 def test_livecodebench_brief_example_matches_its_fresh_stdio_contract(tmp_path, monkeypatch):
