@@ -69,12 +69,13 @@ def authored_rows(run, family, *, allow_partial=False):
     return rows
 
 
-def accepted_snapshot(run, family, index, *, published_digests=frozenset()):
+def accepted_snapshot(run, family, index, *, published_digests=frozenset(), screening_digests=frozenset()):
     """Use an already frozen partial cohort while its writer continues producing work."""
     if index is not None and index.exists():
         return read(index)
     rows = authored_rows(run, family, allow_partial=index is not None)
-    return [row for row in rows if row["final_digest"] not in published_digests]
+    excluded = published_digests | screening_digests
+    return [row for row in rows if row["final_digest"] not in excluded]
 
 
 async def judge_reference(task):
@@ -194,6 +195,10 @@ def main():
     parser.add_argument("writers", nargs="*")
     parser.add_argument("--stage", choices=("all", "prepare", "l1", "l2", "publish"), default="all")
     parser.add_argument("--snapshot", help="Screen a separate snapshot of completed work while the writer runs")
+    parser.add_argument(
+        "--exclude-snapshot", action="append", default=[],
+        help="Skip digests in an existing frozen screen from the same writer",
+    )
     parser.add_argument("--l1-shards", type=int)
     parser.add_argument("--l2-verification-model")
     args = parser.parse_args()
@@ -203,6 +208,11 @@ def main():
         parser.error("--l2-verification-model requires a new L2 comparison")
     if args.snapshot is not None and not args.snapshot.replace("-", "").isalnum():
         parser.error("Snapshot names use letters, digits and hyphens")
+    if args.exclude_snapshot and (
+        not args.snapshot or args.snapshot in args.exclude_snapshot
+        or any(not name.replace("-", "").isalnum() for name in args.exclude_snapshot)
+    ):
+        parser.error("Existing screen exclusions require distinct snapshot names")
     root, run, family, runtime = args.root, args.run, args.family, args.runtime
     for writer in args.writers:
         wait_for_writer(writer)
@@ -212,13 +222,22 @@ def main():
     output = run / (f"final-digest-screen-{args.snapshot}" if args.snapshot else "final-digest-screen")
     index = output / "accepted-index.json"
     published = frozenset()
+    screening = frozenset()
     if args.snapshot and not index.exists():
         published = frozenset(
             row["final_digest"]
             for row in effective_slots(pilot / "chat").values()
             if row.get("family") == family and row.get("final_digest")
         )
-    rows = accepted_snapshot(run, family, index if args.snapshot else None, published_digests=published)
+        screening = frozenset(
+            row["final_digest"]
+            for name in args.exclude_snapshot
+            for row in read(run / f"final-digest-screen-{name}/accepted-index.json")
+            if row["family"] == family
+        )
+    rows = accepted_snapshot(
+        run, family, index if args.snapshot else None, published_digests=published, screening_digests=screening,
+    )
     if not rows:
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
         return
