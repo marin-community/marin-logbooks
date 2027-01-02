@@ -4,8 +4,9 @@
 """Exercise fixed-interval references through the runtime answer extractor."""
 
 import pytest
+from p1_1405_author_publish import publish_screened_direct
 from p1_decon import CONTROL_COUNT, read, write
-from p1_genomeqa_direct import interval_question, publish_screened, verified_interval_task
+from p1_genomeqa_direct import interval_question, verified_interval_task
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading import answer_submission, grade_result
@@ -84,10 +85,10 @@ def test_interval_publication_requires_both_holdout_screens(tmp_path, monkeypatc
         write(target / "l2-models.json", {"screen": "fixture", "verify": "fixture"})
 
     published = []
-    monkeypatch.setattr("p1_genomeqa_direct.run_screen", screen)
-    monkeypatch.setattr("p1_genomeqa_direct.publish_acceptances", lambda _, path, __: published.append(read(path)))
+    monkeypatch.setattr("p1_1405_author_publish.run_screen", screen)
+    monkeypatch.setattr("p1_1405_author_publish.publish_acceptances", lambda _, path, __: published.append(read(path)))
 
-    publish_screened(pilot, output, "test")
+    publish_screened_direct(pilot, output, "test", "genomeqa")
 
     assert [item["digest"] for item in published[0]["items"]] == ["kept"]
     assert published[0]["holdout_declines"] == 2

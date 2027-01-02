@@ -16,6 +16,7 @@ MANIFESTS = {
     "frontierscience-olympiad": "seeds.json",
     "frontierscience-research": "seeds.json",
     "ifbench": "seeds.json",
+    "livecodebench": "seeds.json",
     "physics-verified": "seeds-v2.json",
     "supergpqa-2500": "seeds.json",
 }

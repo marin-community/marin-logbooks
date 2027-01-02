@@ -5,21 +5,20 @@
 
 import argparse
 import json
-from collections import Counter
 from collections.abc import Sequence
 from hashlib import sha256
 from random import Random
 
 from genomeqa_briefs import records
-from p1_1405_author_publish import run_screen
+from p1_1405_author_publish import publish_screened_direct
 from p1_1405_writer_reserves import used_sources
-from p1_decon import CONTROL_COUNT, read, write
-from p1_direct_materialization import DirectInput, abandoned_slots, publish_acceptances, run_materialization
+from p1_decon import read
+from p1_direct_materialization import DirectInput, abandoned_slots, run_materialization
 from p1_quality import balanced_choices
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_screened_status import effective_slots
 from p1_seeds import qualified_seed_rows
-from p1_specialized import REFERENCES, render_proposals, seal_proposals
+from p1_specialized import render_proposals, seal_proposals
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import Outcome
@@ -40,7 +39,6 @@ from verifyit.spec import ExactSpec
 
 FAMILY = "genomeqa"
 OPERATIONS = frozenset({"coordinate-conversion", "annotation-ordering", "interval-comparison"})
-L2_VERIFICATION_MODEL = "mistralai/mistral-medium-3-5"
 
 
 def interval_question(
@@ -150,44 +148,6 @@ def verified_interval_task(seed: dict, identity: str) -> tuple[TaskSpec, tuple[C
     )
 
 
-def publish_screened(pilot: StoragePath, output: StoragePath, runtime: str) -> None:
-    """Publish only exact native digests that passed both calibrated holdout checks."""
-    receipt = read(output / "receipt.json")
-    if receipt["runtime"] != runtime or receipt["packet_sha256"] != FINAL_PACKET_SHA or receipt["family"] != FAMILY:
-        raise ValueError("The GenomeQA canary receipt has different pins")
-    rows = [
-        {**item, "family": FAMILY, "final_digest": item["digest"]}
-        for item in receipt["items"] if item["digest"]
-    ]
-    if not rows:
-        print("P1_GENOMEQA_NATIVE_PUBLISH", 0, {}, flush=True)
-        return
-    screen = output / "final-digest-screen"
-    index = screen / "accepted-index.json"
-    run_screen("all", screen, index, REFERENCES, rows, None, L2_VERIFICATION_MODEL)
-    calibration = read(screen / "l2-receipt.json")
-    if any(
-        calibration[key] != CONTROL_COUNT
-        for key in ("known_positives", "screen_positive_hits", "verified_positive_hits")
-    ):
-        raise ValueError("GenomeQA final digest screening failed calibration")
-    flags = set(read(screen / "seed-decon-encoder-cpu.json")["flagged_seed_ids"])
-    verdicts = read(screen / "l2-verdicts.json")
-    kept = [
-        {**row, "l1_flag": False, "l2_verdict": "INDEPENDENT"} for row in rows
-        if row["workpiece"] not in flags and verdicts[row["workpiece"]]["verdict"] == "INDEPENDENT"
-    ]
-    bands = Counter(row["difficulty"]["band"] for row in kept)
-    screened = screen / "receipt.json"
-    write(screened, {
-        **receipt, "items": kept, "accepted": len(kept), "bands": bands,
-        "l2_models": read(screen / "l2-models.json"),
-        "holdout_declines": len(rows) - len(kept),
-    })
-    publish_acceptances(pilot, screened, runtime)
-    print("P1_GENOMEQA_NATIVE_PUBLISH", len(kept), dict(bands), flush=True)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
@@ -202,7 +162,7 @@ def main() -> None:
         raise ValueError("Native GenomeQA requires the approved P1 launch packet")
     output = pilot / "direct-materialization/genomeqa" / args.wave
     if args.screen:
-        publish_screened(pilot, output, args.runtime)
+        publish_screened_direct(pilot, output, args.runtime, FAMILY)
         return
     manifest = args.root / "p1/tf188-seeds/manifests/genomeqa/seeds.json"
     used = used_sources(args.root, FAMILY)

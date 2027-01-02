@@ -138,6 +138,45 @@ def run_screen(stage, output, index, references, rows, l1_shards, verification_m
     return stage in {"all", "publish"}
 
 
+def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: str, family: str) -> None:
+    """Publish exact native digests after both calibrated holdout checks."""
+    receipt = read(output / "receipt.json")
+    if receipt["runtime"] != runtime or receipt["packet_sha256"] != FINAL_PACKET_SHA or receipt["family"] != family:
+        raise ValueError("The direct canary receipt has different pins")
+    rows = [
+        {**item, "family": family, "final_digest": item["digest"]}
+        for item in receipt["items"] if item["digest"]
+    ]
+    if not rows:
+        print("P1_SCREENED_DIRECT_PUBLISH", family, 0, {}, flush=True)
+        return
+    screen = output / "final-digest-screen"
+    index = screen / "accepted-index.json"
+    references = pilot.parent.parent / "t6/writer-references-v1"
+    run_screen("all", screen, index, references, rows, None, "mistralai/mistral-medium-3-5")
+    calibration = read(screen / "l2-receipt.json")
+    if any(
+        calibration[key] != CONTROL_COUNT
+        for key in ("known_positives", "screen_positive_hits", "verified_positive_hits")
+    ):
+        raise ValueError("Direct final digest screening failed calibration")
+    flags = set(read(screen / "seed-decon-encoder-cpu.json")["flagged_seed_ids"])
+    verdicts = read(screen / "l2-verdicts.json")
+    kept = [
+        {**row, "l1_flag": False, "l2_verdict": "INDEPENDENT"} for row in rows
+        if row["workpiece"] not in flags and verdicts[row["workpiece"]]["verdict"] == "INDEPENDENT"
+    ]
+    bands = Counter(row["difficulty"]["band"] for row in kept)
+    screened = screen / "receipt.json"
+    write(screened, {
+        **receipt, "items": kept, "accepted": len(kept), "bands": bands,
+        "l2_models": read(screen / "l2-models.json"),
+        "holdout_declines": len(rows) - len(kept),
+    })
+    publish_acceptances(pilot, screened, runtime)
+    print("P1_SCREENED_DIRECT_PUBLISH", family, len(kept), dict(bands), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
