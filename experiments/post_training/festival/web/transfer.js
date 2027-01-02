@@ -33,27 +33,73 @@ function status(text, passed = null) {
   $("status").textContent = text;
   $("status").dataset.pass = String(passed);
 }
+let condition = "handoff";
+function variant(w) {
+  return w.variants?.[condition];
+}
+function requestText(w) {
+  return variant(w)?.messages.slice(1).join(" ") ?? w.request;
+}
+function result(w) {
+  return variant(w) ? variant(w).scores : scores[w.id];
+}
+function showRequest(w) {
+  const pane = $("request");
+  const context = variant(w);
+  $("orientation")?.remove();
+  if (context) {
+    const [onboarding, ...posts] = context.messages;
+    const details = el("details", "");
+    details.id = "orientation";
+    details.append(el("summary", "Standing instructions"), el("p", onboarding));
+    pane.before(details);
+    pane.replaceChildren(...posts.map((post) => el("span", post)));
+  } else pane.textContent = task.instruction;
+  const pair = result(w);
+  $("pair").textContent = pair
+    ? "Release " + pair.release + "/4  ·  Step 32 " + pair.step32 + "/4"
+    : "";
+}
+if (workflows[0]?.variants) {
+  const select = el("select", "");
+  select.id = "context";
+  const label = el("label", "Conversation");
+  label.htmlFor = select.id;
+  select.append(
+    new Option("Original request", "original"),
+    new Option("Original + instructions", "orientation"),
+    new Option("Single handoff", "handoff"),
+    new Option("Slack thread", "thread"),
+  );
+  select.value = condition;
+  $("app").after(label, select);
+  select.onchange = () => {
+    condition = select.value;
+    showRequest(workflows.find((w) => w.id === active));
+    drawList();
+  };
+}
 function drawList() {
   const list = workflows.filter(
     (w) =>
       (!$("app").value || w.service === $("app").value) &&
-      w.request.toLowerCase().includes($("query").value.toLowerCase()),
+      requestText(w).toLowerCase().includes($("query").value.toLowerCase()),
   );
   $("count").textContent = list.length;
   $("list").replaceChildren(
     ...list.map((w) => {
       const b = el("button", "");
-      b.append(el("small", title(w)), el("span", w.request));
+      b.append(el("small", title(w)), el("span", requestText(w)));
       b.setAttribute("aria-current", w.id === active);
       b.onclick = () => openTask(w);
       return b;
     }),
   );
   if (!list.length) $("list").textContent = "No matching workflows";
-  if (list.length && list.every((w) => scores[w.id])) {
+  if (list.length && list.every(result)) {
     const rate = (arm) =>
       (
-        (100 * list.reduce((n, w) => n + scores[w.id][arm], 0)) /
+        (100 * list.reduce((n, w) => n + result(w)[arm], 0)) /
         (4 * list.length)
       ).toFixed(1) + "%";
     $("score").textContent =
@@ -139,12 +185,8 @@ function openTask(w) {
     active = w.id;
     actions = [];
     outputs = [];
-    $("request").textContent = task.instruction;
+    showRequest(w);
     $("service").textContent = title(w);
-    const pair = scores[w.id];
-    $("pair").textContent = pair
-      ? "Release " + pair.release + "/4  ·  Step 32 " + pair.step32 + "/4"
-      : "";
     $("tool").replaceChildren(
       ...task.tools.map((t, i) => new Option(t.name, String(i))),
     );

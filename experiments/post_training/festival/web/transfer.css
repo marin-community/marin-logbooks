@@ -126,6 +126,27 @@ details {
   margin: 12px 0 0;
   white-space: pre-wrap;
 }
+#orientation {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  background: #f2f6f7;
+  border: none;
+  border-radius: 7px;
+}
+#orientation p {
+  font-size: 15px;
+}
+#request span {
+  display: block;
+}
+#request span + span {
+  margin-top: 8px;
+  border-top: 1px solid #e5eded;
+  padding-top: 8px;
+}
+nav:has(#context) #list {
+  max-height: calc(100vh - 375px);
+}
 aside,
 nav {
   position: sticky;
@@ -194,7 +215,8 @@ summary {
     position: static;
     grid-column: 1/-1;
   }
-  #list {
+  #list,
+  nav:has(#context) #list {
     max-height: 150px;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   }

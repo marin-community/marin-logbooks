@@ -118,33 +118,46 @@ def score(
     identity = fingerprint(weights)
     if identity != panel.checkpoint:
         raise ValueError(f"Unexpected checkpoint for {label}")
+    config = ServedModelConfig(weights=str(weights), api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT)
+    with local_inference(config, SERVER, num_chips=CHIPS) as session:
+        score_in_session(label, archive, output, history, panel, session.model.endpoint, chunk_size)
+
+
+def score_in_session(
+    label: str,
+    archive: StoragePath,
+    output: StoragePath,
+    history: History,
+    panel: Panel,
+    endpoint: OpenAIEndpoint,
+    chunk_size: int | None,
+) -> None:
+    """Run one panel through a model endpoint with a previously verified checkpoint."""
     with TemporaryDirectory() as folder:
         path = Path(folder) / "tasks.parquet"
         path.write_bytes(archive.read_bytes())
         tasks = list(desk_catalog(path, panel.archive).values())
-    config = ServedModelConfig(weights=str(weights), api_model="snowball", tensor_parallel_size=1, max_model_len=CONTEXT)
-    with local_inference(config, SERVER, num_chips=CHIPS) as session:
-        rows = []
-        if chunk_size is None:
-            rows = asyncio.run(sample(tasks, session.model.endpoint, history, panel.draws))
-        else:
-            # Keep completed, independently seeded groups through scheduler preemptions.
-            for start in range(0, len(tasks), chunk_size):
-                part = tasks[start : start + chunk_size]
-                key = sha256(str((panel, history, OPTIONS, [t.id for t in part])).encode()).hexdigest()
-                path = StoragePath(f"{output}.{key}.part")
-                if not path.exists():
-                    block = asyncio.run(sample(part, session.model.endpoint, history, panel.draws))
-                    path.write_text(json.dumps(block))
-                block = json.loads(path.read_text())
-                assert len(block) == len(part) * panel.draws
-                rows.extend(block)
-                logging.info("Graded %d of %d attempts for %s", len(rows), len(tasks) * panel.draws, label)
-            order = {task.id: i for i, task in enumerate(tasks)}
-            rows.sort(key=lambda row: (row["draw"], order[row["result"]["id"]]))
+    rows = []
+    if chunk_size is None:
+        rows = asyncio.run(sample(tasks, endpoint, history, panel.draws))
+    else:
+        # Keep completed, independently seeded groups through scheduler preemptions.
+        for start in range(0, len(tasks), chunk_size):
+            part = tasks[start : start + chunk_size]
+            key = sha256(str((panel, history, OPTIONS, [t.id for t in part])).encode()).hexdigest()
+            path = StoragePath(f"{output}.{key}.part")
+            if not path.exists():
+                block = asyncio.run(sample(part, endpoint, history, panel.draws))
+                path.write_text(json.dumps(block))
+            block = json.loads(path.read_text())
+            assert len(block) == len(part) * panel.draws
+            rows.extend(block)
+            logging.info("Graded %d of %d attempts for %s", len(rows), len(tasks) * panel.draws, label)
+        order = {task.id: i for i, task in enumerate(tasks)}
+        rows.sort(key=lambda row: (row["draw"], order[row["result"]["id"]]))
     report = dict(
         history=history,
-        fingerprint=identity,
+        fingerprint=panel.checkpoint,
         archive=panel.archive,
         sampling=OPTIONS,
         context=CONTEXT,
