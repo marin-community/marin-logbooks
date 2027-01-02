@@ -161,6 +161,11 @@ def prepare(directory: Path, math_test: Path, gsm_test: Path, output: Path, toke
     held = hardmix_monitor.panel(directory / "hardmix")
     sources = breadth.unique_sources(base, directory / "practice", math_test, gsm_test)
     rows = numbers() + knowledge(sources, previous, held)
+    write_panel(rows, tokenizer, output)
+
+
+def write_panel(rows: list[dict], tokenizer: Path, output: Path) -> None:
+    """Keep private labels separate from the seeded request packet and rendered prompt IDs."""
     for name, pin in (
         ("tokenizer.json", practice_report.TOKENIZER_SHA),
         ("tokenizer_config.json", hardmix.CONFIG_SHA),

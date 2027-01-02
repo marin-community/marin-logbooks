@@ -19,8 +19,6 @@ from .booking import _unique
 from .release_meter import END_THINK, Usage
 from .transfer_turn import End
 
-LABELS_SHA = "ec7fee4227679e15ddca7215db56a6552cc0acabc217833b48d689f56bfa89dc"
-
 
 @dataclass(frozen=True)
 class Case:
@@ -99,6 +97,8 @@ def replay(
     root: Path, model: str, job: str, panel: transfer_collect.Panel, labels: list[dict], scorer: transfer_grade.Scorer
 ) -> dict[str, list[Case]]:
     """Require a complete capture of one expected worker session, including unsuccessful cases."""
+    if len(labels) != len(panel.options):
+        raise ValueError("Expected one label per request")
     files = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
     capture = Capture(root, model, files)
     if capture.read("started.json") != {"job": job, "model": model}:
@@ -113,7 +113,7 @@ def replay(
     families = {}
     offset = 0
     previous = None
-    for name, size in transfer_collect.GROUPS.items():
+    for name, size in panel.study.groups.items():
         window = capture.read(f"{name}.json")
         if previous is not None and previous != window["before"]:
             raise ValueError("Gap between counter windows")
@@ -156,6 +156,7 @@ def summary(cases: list[Case]) -> dict:
         result.update(
             extracted=sum(g.extracted for g in grades),
             literal=sum(g.literal for g in grades),
+            signed_unchecked=sum(g.signed_equal is None for g in grades),
             signed_checked=sum(g.signed_equal is not None for g in grades),
             signed_correct=sum(g.signed_equal is True for g in grades),
         )
@@ -190,12 +191,13 @@ CAPTURE = (click.Path(path_type=Path, exists=True, file_okay=False), str, str)
 @click.argument("inputs", type=click.Path(path_type=Path, exists=True))
 @click.argument("labels", type=click.Path(path_type=Path, exists=True))
 @click.argument("scorer", type=click.Path(path_type=Path, exists=True))
+@click.option("--study", type=click.Choice(list(transfer_collect.STUDIES)), default="transfer")
 @click.option("--release", type=CAPTURE, required=True)
 @click.option("--candidate", type=CAPTURE)
-def report(inputs: Path, labels: Path, scorer: Path, release: tuple, candidate: tuple | None):
+def report(inputs: Path, labels: Path, scorer: Path, study: str, release: tuple, candidate: tuple | None):
     """Supply each capture as a directory, expected model and expected coordinator job."""
-    panel = transfer_collect.prepare(StoragePath(str(inputs)))
-    rows = json.loads(transfer_collect.verify(labels.read_bytes(), LABELS_SHA))
+    panel = transfer_collect.prepare(StoragePath(str(inputs)), study)
+    rows = json.loads(transfer_collect.verify(labels.read_bytes(), panel.study.labels))
     grade = transfer_grade.load_nupa(scorer)
     baseline = replay(*release, panel, rows, grade)
     if candidate:

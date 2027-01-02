@@ -3,11 +3,17 @@
 
 """Fresh fraction development cases for the mixed Snowball pilot."""
 
+import hashlib
+import json
 import random
 import re
+from dataclasses import asdict
 from fractions import Fraction
+from pathlib import Path
 
-from . import transfer_fractions, transfer_single
+import click
+
+from . import transfer_fractions, transfer_single, transfer_state
 from .transfer_single import Form
 
 SEED = 172011100
@@ -47,3 +53,19 @@ def fractions() -> list[dict]:
                 raise ValueError("Incomplete fraction development panel")
     rng.shuffle(cases)
     return cases
+
+
+@click.command()
+@click.argument("tokenizer", type=click.Path(path_type=Path, exists=True))
+@click.argument("output", type=click.Path(path_type=Path))
+def prepare(tokenizer: Path, output: Path):
+    """Prepare the private pilot panel and report aggregate fingerprints."""
+    transfer_single.write_panel(fractions(), tokenizer, output)
+    episodes = transfer_state.development_workflows()
+    for name, rows in (("states", [asdict(e.state) for e in episodes]), ("initial", [e.initial() for e in episodes])):
+        raw = json.dumps(rows, sort_keys=True, default=sorted).encode()
+        click.echo(f"{name} {len(rows)} {hashlib.sha256(raw).hexdigest()}")
+
+
+if __name__ == "__main__":
+    prepare()

@@ -3643,3 +3643,24 @@ The [local reader check](../../experiments/post_training/capabilities172/transfe
 The sampler permutes positions within a block and wraps finite-source indices modulo the source length. Taking just 320 positions from a larger block allowed repeated records. Use `pilot_sampler` in the pilot training config and check its resolved block size before submission. These counts apply to this pilot and seed.
 
 The local Hugging Face tokenizer save and template embedding path preserved the pinned release template in both the standalone file and tokenizer configuration. Verify the eventual checkpoint separately. The [reader command](#2027-01-02-mixed-training-reader-and-template-parity) reproduces both checks without model weights. No training or evaluation jobs ran.
+
+### 2027-01-02 Offline pilot collection and replay
+
+The [collector](../../experiments/post_training/capabilities172/transfer_collect.py) and [replay](../../experiments/post_training/capabilities172/transfer_replay.py) now select separate input fingerprints and counter windows for the original 96 cases and the 64-case pilot. The pilot orders 32 numerical cases, 16 audits and 16 parcel requests. The collector verifies the request packet, tokenizer, rendered prompts, workflow states and initial tool schemas. Labels stay with the local grader.
+
+A scripted local server exercised 140 claimed requests across all 64 cases. Replay reconstructed every state transition and reconciled the three simulated counter windows. The original diagnostic loaded separately and rejected the pilot packet. These are software checks. No model ran.
+
+```bash
+umask 077
+uv run --no-sync python -m experiments.post_training.capabilities172.transfer_development "$TOKENIZER" "$PRIVATE_OUTPUT"
+```
+
+Stage only `requests.json` and the three pinned tokenizer files in the private input directory. Select `study_name="pilot"` for the collector. After a verified capture, replay locally with the expected model and coordinator identity.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.transfer_replay \
+    "$INPUTS" "$PRIVATE_OUTPUT/panel.json" "$NUPA_SCORER" --study pilot \
+    --release "$RELEASE_DIR" "$RELEASE_MODEL" "$RELEASE_JOB"
+```
+
+The [mixed pilot gates](#2027-01-02-mixed-pilot-design-and-fresh-arithmetic-cases) remain in force. Keep the original diagnostic closed.
