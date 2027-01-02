@@ -3302,3 +3302,31 @@ for subject in breadth.MATH[1:]:
         assert pool
         print(subject, level, len(pool), sum(release_worked.pattern(r["problem"]) in patterns for r in pool))
 ```
+
+### 2027-01-02 How often did a second native draw add a short correct solution?
+
+**On 54 Level 5 intermediate algebra questions, only three first draws qualified at 1,302 generated tokens and the second draw added none.** Across the other two panels, four of 52 first draws qualified in this stratum. These data give little support for a broad second pass to collect short intermediate algebra examples.
+
+Count a question once when the original v0.1 release produced a strictly correct, nonempty answer with positive reasoning, clean boundaries and no cutoff. Apply the three length screens after generation. They correspond to the Hardmix response limit, the numeric early finish allowance and the approximate Hardmix math budget per question. Here all three limits count **generated** tokens. None changes decoding. Each Breadth cell gives first-draw coverage plus newly covered questions on the second draw. The last two columns use only the first native draw on each separate panel.
+
+| Subject and level | Breadth N | ≤512 | ≤1,024 | ≤1,302 | Hardmix ≤1,302 | Early finish ≤1,302 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intermediate algebra 4 | 26 | 2 + 1 | 5 + 4 | 7 + 5 | 9/32 | 4/12 |
+| Intermediate algebra 5 | 54 | 1 + 0 | 2 + 0 | 3 + 0 | 4/32 | 0/20 |
+| Counting and probability 4 | 27 | 11 + 2 | 20 + 2 | 21 + 2 | 23/32 | 9/12 |
+| Counting and probability 5 | 51 | 1 + 1 | 4 + 4 | 6 + 3 | 8/32 | 2/20 |
+| Number theory 4 | 36 | 9 + 2 | 20 + 5 | 26 + 1 | 20/32 | 10/12 |
+| Number theory 5 | 42 | 2 + 1 | 6 + 2 | 11 + 2 | 12/32 | 6/20 |
+| Total | 236 | 26 + 7 | 57 + 17 | 74 + 13 | 76/192 | 31/96 |
+
+The first Breadth draw spent 1,074,521 generated tokens on these questions. The second spent 1,044,894 and added 13 qualifying questions at 1,302 tokens, about 80,376 generated tokens per addition. At that limit two draws covered 62/89 Level 4 questions and 25/147 Level 5 questions. These are fixed-panel observations. A second draw could also improve a solution on a question already covered, which this count ignores.
+
+Subtracting the [early finish panel](#2027-01-02-early-finish-feasibility-and-protocol) from its screened pools leaves at most 507 questions before any further exclusions. Intermediate algebra has 168 Level 4 and 172 Level 5 questions, counting has 3 and 37, and number theory has 21 and 106. The largest Level 5 pool had the lowest observed yield. Keep all three diagnostics out of training.
+
+**Decision.** Skip a blanket second pass and another fit on the same source mix. Before investing in a new teacher, check how much the hard math diagnostic can tell us about the actual 23-task objective. Separate the contribution of math to rank from its share of generated tokens. Report missing token evidence explicitly. No change to the practice gates or matched release protocol follows from these length screens.
+
+The [audit](../../experiments/post_training/capabilities172/native_yield.py) checks panel and tokenizer digests, disjoint normalized templates, model and request identities, prompt lengths across draws and generation counters. It uses the original seed offsets for the seven-subject Breadth continuation. Run against the verified private study directory.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.native_yield "$STUDY"
+```

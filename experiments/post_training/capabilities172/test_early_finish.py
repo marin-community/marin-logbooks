@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from . import early_finish, early_finish_report, practice_report, release_meter, release_practice
+from . import early_finish, early_finish_report, native_yield, practice_report, release_meter, release_practice
 
 
 def test_forced_close_does_not_look_ahead_to_a_natural_close():
@@ -131,3 +131,17 @@ def test_hindsight_prices_distinct_questions_and_excludes_invalid_shortcuts():
     missing = early_finish_report.hindsight(arms)["all_clean"]
     assert missing["missing"] == 1 and missing["minimum_at_target"] is None
     assert missing["free_failures"] == 8
+
+
+def test_native_yield_counts_new_questions_once_and_charges_all_attempts():
+    def reply(size, correct=True):
+        ids = [release_meter.START_THINK] + [11] * (size - 3) + [release_meter.END_THINK, 99]
+        return practice_report.Result(correct, False, 12, release_meter.count_output(ids, "stop"))
+
+    bad = [release_meter.START_THINK, 11, release_meter.END_THINK, release_meter.END_THINK, 99]
+    malformed = practice_report.Result(True, False, 12, release_meter.count_output(bad, "stop"))
+    first = [reply(512), reply(513), malformed, reply(400, False)]
+    second = [reply(500), reply(480), reply(1025), reply(1024)]
+    result = native_yield.coverage([first, second])
+    assert result["added"] == {512: [1, 1], 1024: [2, 1], 1302: [2, 2]}
+    assert result["generated"] == [1430, 3029]

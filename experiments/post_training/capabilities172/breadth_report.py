@@ -133,6 +133,16 @@ def selection_bound(groups: list[list[practice_report.Result]], target: int, bud
     }
 
 
+def source_levels(directory: Path) -> dict[tuple[str, str], str]:
+    """Map the three hard MATH subjects to their pinned difficulty labels."""
+    levels = {}
+    for subject in breadth.MATH[1:]:
+        path = breadth.checked(directory / f"{subject}.parquet", breadth.PINS[subject])
+        for record in pq.read_table(path, columns=["problem", "level"]).to_pylist():
+            levels[subject, record["problem"].strip()] = record["level"]
+    return levels
+
+
 def math_by_level(
     directory: Path,
     rows: list[dict],
@@ -140,11 +150,7 @@ def math_by_level(
     right: list[practice_report.Result],
 ) -> dict:
     """Describe the paired replication by the source MATH difficulty label."""
-    levels = {}
-    for subject in breadth.MATH[1:]:
-        path = breadth.checked(directory / f"{subject}.parquet", breadth.PINS[subject])
-        for record in pq.read_table(path, columns=["problem", "level"]).to_pylist():
-            levels[subject, record["problem"].strip()] = record["level"]
+    levels = source_levels(directory)
     groups: dict[str, list[int]] = {}
     for i, row in enumerate(rows):
         if row["subject"] in breadth.MATH:
