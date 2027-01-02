@@ -219,6 +219,7 @@ def browser(
     results: dict[str, dict] | None = None,
     *,
     inherited: dict[str, list[list[Action]]] | None = None,
+    prior_results: dict[str, list[dict]] | None = None,
 ) -> FastAPI:
     """Expose the catalog and stateless tool replays on loopback only."""
     app = FastAPI(openapi_url=None)
@@ -365,7 +366,12 @@ def browser(
         prefix = prefixes.get(key, [])
         if prefix:
             reads = [action for batch in prefix for action in batch]
-            records, _ = await replay(task, prefix)
+            if prior_results is None:
+                records, _ = await replay(task, prefix)
+            else:
+                # Historical lookups predate the external event that changed the live records.
+                records = prior_results[key]
+                assert len(records) == len(reads)
         elif task.source.dataset == "office":
             reads = [Action(name="search_cases", arguments={"query": ""})]
             summaries, _ = await replay(task, [reads])

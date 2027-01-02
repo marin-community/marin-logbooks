@@ -88,3 +88,25 @@ def test_inspection_uses_advertised_groups_and_rejects_private_access():
         assert client.post(route, json={"actions": [{"name": "snapshot", "arguments": {}}]}).status_code == 422
         assert client.post(route, json={"actions": [], "grader": {}}).status_code == 422
         assert client.get("/festival-v3.zip").status_code == 404
+
+
+def test_interruption_keeps_an_old_lookup_while_live_calls_read_the_updated_shop():
+    prefix = arithmetic_task().context.events[0]
+    assert isinstance(prefix, TextMessage)
+    task = transfer_task(next(cases()), prefix.content)
+    route = f"/api/tasks/{task.id}"
+    with client_for(task) as client:
+        lookup = client.get(route).json()["reads"][0]
+        current = client.get(route).json()["records"][0]
+    earlier = {"books": {}}
+    app = browser(
+        Catalog({task.id: task.model_dump_json()}, [], {}, {}),
+        inherited={task.id: [[Action.model_validate(lookup)]]},
+        prior_results={task.id: [earlier]},
+    )
+    with TestClient(app, base_url=ORIGIN, headers={"origin": ORIGIN}) as client:
+        for _ in range(2):
+            assert client.get(route).json()["records"] == [earlier]
+            result = client.post(route, json={"actions": [lookup], "check": True}).json()
+            assert result == {"results": [current], "passed": False}
+            assert current["books"]["Atlas"]["borrower"] == "Sol"
