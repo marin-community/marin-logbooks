@@ -71,16 +71,21 @@ def authored_rows(run, family, *, allow_partial=False):
 
 
 def accepted_snapshot(
-    run, family, index, *, additional_runs=(), published_digests=frozenset(), screening_digests=frozenset()
+    run, family, index, *, additional_runs=(), published_digests=frozenset(), screening_digests=frozenset(),
+    workpiece_slots=frozenset(),
 ):
     """Use an already frozen partial cohort while its writer continues producing work."""
     if index is not None and index.exists():
-        return read(index)
+        rows = read(index)
+        if workpiece_slots and any(StoragePath(row["workpiece"]).parent.name not in workpiece_slots for row in rows):
+            raise ValueError("The frozen accepted index contains another workpiece slot")
+        return rows
     excluded = published_digests | screening_digests
     return [
         row for source in (run, *additional_runs)
         for row in authored_rows(source, family, allow_partial=index is not None)
         if row["final_digest"] not in excluded
+        and (not workpiece_slots or StoragePath(row["workpiece"]).parent.name in workpiece_slots)
     ]
 
 
@@ -292,6 +297,7 @@ def main():
     parser.add_argument("--project-shards", type=int, help="Number of L1 partitions in the earlier snapshot")
     parser.add_argument("--l2-verification-model")
     parser.add_argument("--replay-receipt", type=StoragePath, help="Limit publication to exact revalidated checkpoints")
+    parser.add_argument("--workpiece-slot", action="append", default=[], help="Freeze only these slots from one writer")
     args = parser.parse_args()
     if args.l1_shards is not None and (args.stage != "publish" or args.l1_shards < 2):
         parser.error("--l1-shards requires publish and at least two completed L1 partitions")
@@ -308,6 +314,11 @@ def main():
             parser.error("Partial publication needs a separate parent snapshot with multiple L1 partitions")
     if args.replay_receipt and not args.snapshot:
         parser.error("Replayed checkpoints require a separately named screen")
+    if args.workpiece_slot and (
+        not args.snapshot or args.stage not in {"all", "prepare"} or args.additional_run
+        or any(not slot.isascii() or not slot.isdecimal() for slot in args.workpiece_slot)
+    ):
+        parser.error("Workpiece selection requires a named screen of numeric slots from one writer")
     if args.additional_run and (
         not args.snapshot or len(set((args.run, *args.additional_run))) != 1 + len(args.additional_run)
     ):
@@ -344,7 +355,7 @@ def main():
         )
     rows = accepted_snapshot(
         run, family, index if args.snapshot else None, published_digests=published, screening_digests=screening,
-        additional_runs=tuple(args.additional_run),
+        additional_runs=tuple(args.additional_run), workpiece_slots=frozenset(args.workpiece_slot),
     )
     if args.replay_receipt:
         rows = replayed_authored_rows(rows, read(args.replay_receipt), runtime)

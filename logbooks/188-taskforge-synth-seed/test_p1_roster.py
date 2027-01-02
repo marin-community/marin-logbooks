@@ -174,6 +174,24 @@ def test_partial_publication_keeps_its_snapshot_when_another_task_finishes(tmp_p
     assert accepted_snapshot(run, "longbench-v2", index, screening_digests={"first-digest"}) == [first]
 
 
+def test_recovered_author_screen_keeps_only_the_requested_slot(tmp_path, monkeypatch):
+    run = StoragePath(str(tmp_path))
+    index = run / "final-digest-screen-recovery/accepted-index.json"
+    rows = [
+        {"workpiece": str(run / slot / "workpiece.json"), "final_digest": digest}
+        for slot, digest in (("403", "earlier"), ("412", "recovered"))
+    ]
+    monkeypatch.setattr("p1_1405_author_publish.authored_rows", lambda *_, **__: rows)
+
+    selection = accepted_snapshot(run, "longbench-v2", index, workpiece_slots=frozenset({"412"}))
+
+    assert selection == [rows[1]]
+    index.write_text(json.dumps(selection))
+    assert accepted_snapshot(run, "longbench-v2", index) == selection
+    with pytest.raises(ValueError, match="contains another workpiece slot"):
+        accepted_snapshot(run, "longbench-v2", index, workpiece_slots=frozenset({"403"}))
+
+
 def test_early_snapshot_skips_unstarted_slots_but_full_scan_requires_them(tmp_path):
     run = StoragePath(str(tmp_path))
     sample = run / "driver-inputs/author/sample.json"
