@@ -2765,3 +2765,13 @@ uv run --no-sync python -m experiments.post_training.capabilities172.release_pre
 Use a new output directory, stage its verified file under the digest in the longpair input directory, and use the preceding step-11 export for both models. Run four updates of 16 pairs with a fresh optimizer, beta 0.1, peak learning rate 5e-7 and the same eight-node configuration. Require interactive priority throughout. Before the first gradient, compare all policy weights at compute precision to the frozen reference and stop on any mismatch. Record initial loss against log(2) separately using the previous 0.001 diagnostic tolerance. Equal weights alone cannot establish identical forward computations.
 
 Require the weight comparison, eight successful workers, four finite losses in one execution and a verified step-3 policy export before practice. Investigate any initial loss discrepancy. Compare the same 256 first replies against the starting checkpoint and release, including shared successes and the cost and correctness of replies longer than 512 tokens. Keep the practice and release criteria unchanged.
+
+### Longpair export and initial loss audit
+
+All eight workers completed the four updates at interactive priority. One execution recorded four finite losses. The step-3 policy export contained 79 nonempty weight shards and the expected 502 parameter names.
+
+**The weights matched and the initial loss diagnostic failed.** All eight workers verified identical policy and reference weights at compute precision before the first gradient. The initial loss was 0.679083, or 0.014064 below log(2), outside the 0.001 tolerance. The mean chosen-minus-rejected log probability margin was 40.19381 for the policy and 39.89641 for the reference. With beta 0.1 that difference predicts the observed mean reward gap of 0.02974.
+
+The logs show a single cross-entropy implementation, batched XLA. Its ordinary and differentiated forward paths call the same loss function. That leaves the source of the discrepancy unresolved. The final loss of 0.693037 comes from a different batch. We cannot infer a training benefit from this loss comparison.
+
+The [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) compares the exported policy with the starting step-11 checkpoint and the matched release. The preview verified 256 distinct requests, pinned generation settings and interactive priority for the coordinator and inference worker. Measure first-reply accuracy, marker integrity, token totals and savings on shared successes. Report cost and correctness separately for replies longer than 512 tokens.
