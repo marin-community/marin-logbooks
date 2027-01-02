@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from rolloutengine.test_support import arithmetic_task
 from taskcompendium.models import TaskSpec, TextMessage
 
-from .browser import Catalog, browser
+from .browser import Action, Catalog, browser
 from .corpus import transfer_task, workflows
 from .transfer import cases
 
@@ -39,6 +39,28 @@ def test_transfer_attempt_is_isolated_and_only_reports_a_grade_on_request():
         for partial in ([], actions[:1], actions[1:]):
             assert client.post(route, json={"actions": partial, "check": True}).json()["passed"] is False
         assert client.get(route).json()["records"] == opened["records"]
+
+
+def test_resume_replays_the_inherited_return_even_after_reset():
+    prefix = arithmetic_task().context.events[0]
+    assert isinstance(prefix, TextMessage)
+    task = transfer_task(next(cases()), prefix.content)
+    route = f"/api/tasks/{task.id}"
+    catalog = Catalog({task.id: task.model_dump_json()}, [], {}, {})
+    returned = Action(name="return_copy", arguments={"title": "Atlas"})
+    app = browser(catalog, inherited={task.id: [[returned]]})
+    lend = {"name": "lend", "arguments": {"title": "Atlas", "reader": "Ida"}}
+    with TestClient(app, base_url=ORIGIN, headers={"origin": ORIGIN}) as client:
+        opened = client.get(route).json()
+        assert opened["prior_turn_sizes"] == [1]
+        for _ in range(2):
+            assert not client.post(route, json={"actions": [], "check": True}).json()["passed"]
+            played = client.post(route, json={"actions": [lend], "check": True}).json()
+            assert played["passed"]
+            assert len(played["results"]) == 1
+            assert played["results"][0]["books"]["Atlas"]["waiting"] == ["Bo"]
+        assert client.get(route).json()["records"] == opened["records"]
+        assert client.post(route, json={"actions": [], "inherited": []}).status_code == 422
 
 
 def test_inspection_uses_advertised_groups_and_rejects_private_access():

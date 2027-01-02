@@ -160,6 +160,25 @@ details {
 #request span[data-speaker="3"] {
   --ink: #1c5994;
 }
+#request .history {
+  padding: 10px 14px;
+  margin: 12px 0;
+  background: #f5f8fa;
+  font-size: 14px;
+}
+#request .history summary {
+  color: #284f67;
+  overflow-wrap: anywhere;
+}
+#request .history pre {
+  background: white;
+  max-height: 36vh;
+}
+#request .history + small {
+  display: block;
+  margin: 16px 0 8px;
+  font-weight: 600;
+}
 #request strong {
   display: block;
   color: var(--ink);

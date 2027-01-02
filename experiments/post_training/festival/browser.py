@@ -213,11 +213,18 @@ def desk_results(path: Path, tasks: dict[str, TaskSpec], digest: str) -> dict[st
     return results
 
 
-def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: dict[str, dict] | None = None) -> FastAPI:
+def browser(
+    index: Catalog,
+    desk: dict[str, TaskSpec] | None = None,
+    results: dict[str, dict] | None = None,
+    *,
+    inherited: dict[str, list[list[Action]]] | None = None,
+) -> FastAPI:
     """Expose the catalog and stateless tool replays on loopback only."""
     app = FastAPI(openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     runtime = engine()
+    prefixes = inherited or {}
 
     @app.middleware("http")
     async def private(request: Request, call_next):
@@ -355,7 +362,11 @@ def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: di
         event = task.context.events[0]
         assert isinstance(event, TextMessage)
         reads = inspections(task)
-        if task.source.dataset == "office":
+        prefix = prefixes.get(key, [])
+        if prefix:
+            reads = [action for batch in prefix for action in batch]
+            records, _ = await replay(task, prefix)
+        elif task.source.dataset == "office":
             reads = [Action(name="search_cases", arguments={"query": ""})]
             summaries, _ = await replay(task, [reads])
             opens = [Action(name="open_case", arguments={"case_id": k}) for k in summaries[0]]
@@ -385,19 +396,21 @@ def browser(index: Catalog, desk: dict[str, TaskSpec] | None = None, results: di
             ],
             "reads": reads,
             "records": records,
-            "limit": action_limit(task),
+            "limit": action_limit(task) - len(prefix),
+            **({"prior_turn_sizes": [len(batch) for batch in prefix]} if prefix else {}),
         }
 
     @app.post("/api/tasks/{key}")
     async def attempt(key: str, body: Attempt):
         task = task_for(key)
         allowed = {tool.name for tool in task.interaction_tools}
-        if len(body.actions) > action_limit(task):
+        prefix = prefixes.get(key, [])
+        if len(prefix) + len(body.actions) > action_limit(task):
             raise HTTPException(422, "Undo an action or reset to continue")
         if any(action.name not in allowed for action in body.actions):
             raise HTTPException(422, "Unknown tool")
-        outputs, passed = await replay(task, [[action] for action in body.actions])
-        return {"results": outputs, "passed": passed if body.check else None}
+        outputs, passed = await replay(task, [*prefix, *([action] for action in body.actions)])
+        return {"results": outputs[sum(map(len, prefix)) :], "passed": passed if body.check else None}
 
     app.mount("/", StaticFiles(directory=WEB, html=True))
     return app

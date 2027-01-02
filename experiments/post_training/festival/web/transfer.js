@@ -16,6 +16,14 @@ if (shops) {
   document.querySelector("header strong").textContent = "Marin  /  Company history";
   document.querySelector('label[for="app"]').textContent = "Company";
 }
+const continuing = Boolean(workflows[0]?.history);
+if (continuing) {
+  document.title = "Resume Snowball · Marin";
+  document.querySelector("header strong").textContent = "Marin  /  Resume Snowball";
+  document.querySelector('label[for="app"]').textContent = "Checkpoint";
+  document.querySelector("aside .hint:last-child").textContent =
+    "Reset keeps Snowball’s first two turns. Each call you add uses one turn.";
+}
 function title(w) {
   return shops ? w.service + " · " + w.asof : names[w.service];
 }
@@ -60,9 +68,26 @@ function requestText(w) {
 function result(w) {
   return variant(w) ? variant(w).scores : scores[w.id];
 }
+function priorTurns() {
+  let offset = 0;
+  return task.prior_turn_sizes.map((size, turn) => {
+    const group = el("details", "");
+    group.className = "history";
+    const calls = task.reads.slice(offset, offset + size);
+    group.append(el("summary", "Snowball · Turn " + (turn + 1) + " · " + calls.map((c) => c.name).join(", ")));
+    for (const call of calls) {
+      group.append(
+        el("small", call.name),
+        el("pre", JSON.stringify(call.arguments, null, 2)),
+        el("pre", JSON.stringify(task.records[offset++], null, 2)),
+      );
+    }
+    return group;
+  });
+}
 function showRequest(w) {
   const pane = $("request");
-  const context = variant(w);
+  const context = w.history ? { messages: w.history } : variant(w);
   $("orientation")?.remove();
   if (context) {
     const [onboarding, ...posts] = context.messages;
@@ -70,8 +95,13 @@ function showRequest(w) {
     details.id = "orientation";
     details.append(el("summary", "Standing instructions"), el("p", onboarding));
     pane.before(details);
-    const multiple = ["dialogue", "interruptions", "corrections"].includes(condition);
-    pane.replaceChildren(...(multiple ? channelPosts(posts) : posts.map((post) => el("span", post))));
+    const multiple = continuing || ["dialogue", "interruptions", "corrections"].includes(condition);
+    const lines = multiple ? channelPosts(posts) : posts.map((post) => el("span", post));
+    if (continuing) {
+      const update = lines.pop();
+      lines.push(...priorTurns(), el("small", "New message · Your turn"), update);
+    }
+    pane.replaceChildren(...lines);
   } else pane.textContent = task.instruction;
   const pair = result(w);
   $("pair").textContent = pair
@@ -186,7 +216,7 @@ function redraw() {
   });
   if (!actions.length)
     $("calls").append(
-      el("p", "Use a list operation to find the records you need."),
+      el("p", continuing ? "Expand Snowball’s turns above to inspect its calls and the replies." : "Use a list operation to find the records you need."),
     );
 }
 async function interact(fn) {
@@ -268,7 +298,7 @@ $("run").onclick = () =>
     await replay([...actions, { name: operation().name, arguments: args }]);
   });
 $("app").append(
-  new Option(shops ? "All companies" : "All services", ""),
+  new Option(continuing ? "All checkpoints" : shops ? "All companies" : "All services", ""),
   ...(shops ? Array.from(new Set(workflows.map((w) => w.service)), (n) => [n, n]) : Object.entries(names)).map(([key, title]) => new Option(title, key)),
 );
 await openTask(

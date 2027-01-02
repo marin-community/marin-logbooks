@@ -992,3 +992,31 @@ Run two draws on each of the same 120 held-out tickets. The three conditions in 
 Count the two prefix turns against the 16-turn cap. Keep premature stops and prior writes in the denominator. Use the same per-ticket, draw and absolute-turn seeds. Check the first resumed prompt's reported token count to verify that the history manipulation reached the server. Retain tool calls, observations, usage, and scores privately. Store no reasoning text. Report an exact outcome, reads and writes on the superseded ticket, unnecessary payments, and paired differences with a bootstrap across eight incident categories. The early comparison includes the cost of spending two turns before correction.
 
 On CPU, all 360 cases passed scripted early and resumed references, resets, alternate solutions and replay checks. No-op, solving the superseded ticket and six other incorrect outcomes failed. Solving the right case after first marking the wrong ticket solved also failed on all 360. Run `python -m logbooks.206-festival.resume evaluate LABEL ROOT ARCHIVE DIGEST WEIGHTS` for each checkpoint, then `python -m logbooks.206-festival.resume verify DIRECTORY DIGEST` on CPU.
+
+### Mid-task correction results
+
+2027-01-02 UTC. In the [paired pilot](#mid-task-correction-pilot), retaining the first two turns of reasoning helped the frozen step-32 policy finish work after a coworker corrected the ticket number. Release Snowball rarely completed the task in any condition.
+
+| Checkpoint | Correction up front | Resume with reasoning | Resume without earlier reasoning | Paired gain from retention, percentage points (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 10/240 (4.2%) | 4/240 (1.7%) | 5/240 (2.1%) | −0.4 [−2.1, +1.3] |
+| Step 32 | 54/240 (22.5%) | 50/240 (20.8%) | 30/240 (12.5%) | +8.3 [+3.3, +13.8] |
+
+Each cell covers two draws on the same 120 tickets at one held-out shop. Step 32 succeeded only with retention in 39 pairs and only without it in 19. It solved 37 versus 26 distinct tickets at least once. With reasoning retained, delaying the correction cost an estimated 1.7 points at step 32 [−10.8, +7.9] and 2.5 points at release [−6.3, +0.4]. These intervals use 20,000 paired bootstrap resamples of eight incident categories. The timing comparison includes the two turns spent before the correction. Each checkpoint made its own initial calls. The small number of categories and single shop limit generalization.
+
+**What went wrong.** Neither checkpoint made a persistent change in the first two turns. With reasoning retained, step 32 opened the mistaken ticket before the correction in 237 attempts, then opened the intended ticket in 225 of those. It made no changes to the mistaken case. Even so, 121 of its 190 failures reached the turn limit. Release opened the intended ticket after inspecting the mistaken one in 227 of 234 attempts and made a financial change to the mistaken case once.
+
+| Checkpoint and history | Read current policy / 240 | Issued unneeded credit note or refund / 114 | Issued neither when required / 126 | Changed mistaken case / 240 |
+| --- | ---: | ---: | ---: | ---: |
+| Release, early | 62 | 76 | 15 | 0 |
+| Release, retained | 52 | 71 | 29 | 1 |
+| Release, omitted | 60 | 69 | 22 | 0 |
+| Step 32, early | 196 | 38 | 28 | 0 |
+| Step 32, retained | 193 | 28 | 44 | 0 |
+| Step 32, omitted | 155 | 45 | 52 | 1 |
+
+**Checks.** CPU replay reproduced all 1,440 outcomes. A separate comparison of final records with the target agreed with every reward. Both delayed branches inherited identical tool calls and responses. Three release attempts stopped before consuming the correction and remain in the denominator. All 237 release and 240 step-32 continuations had longer first resumed prompts with retention, by a median of 225 and 380.5 tokens respectively. Reasoning stayed in memory. The effect includes the change in context length.
+
+Run `python -m logbooks.206-festival.resume_browser DIRECTORY DIGEST` with the private reports and shop archive. The [browser](resume_browser.py) replays the first two turns of calls and results on reset and leaves the remaining work to the operator. All 477 reachable histories matched the original tool outputs. Browser checks covered both checkpoints, mobile layout, reset, calls and grading.
+
+Two four-H100 interactive jobs succeeded without preemption in 15m03s and 18m50s, about 2.26 H100-hours in total. No training or user simulation ran. Private analysis archive SHA-256 `d2e07870d61ef665ae26fcdf37ee6f81a79150ac43072ce0c1fef413944acefc`.
