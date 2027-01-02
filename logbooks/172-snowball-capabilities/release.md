@@ -3596,3 +3596,17 @@ uv run --no-sync python -m experiments.post_training.capabilities172.transfer_to
 ```
 
 This checks in-memory preprocessing after JSON decoding. Verify that the training reader preserves nested arguments and masks before training. The transfer hold and practice gates remain in effect. No model ran in this check.
+
+### 2027-01-02 Mixed training reader and template parity
+
+The default Snowball SFT recipe changed the input IDs on 64 of 320 synthetic records. The two templates differ in the default reasoning mode. The release tokenizer inserts `/think` when `enable_thinking` is absent. The launcher preset omits that instruction. The 64 tool examples omit the setting and the 256 fractions explicitly enable it.
+
+The [offline reader check](../../experiments/post_training/capabilities172/transfer_reader.py) pins the release template in the SFT recipe. It reads one shuffled JSONL shard with the training URL reader, runs the local Levanter cache worker and loads ten batches of 32 with packing disabled. All 320 records preserved their nested fields, token IDs and assistant masks. The padded examples matched all shifted next-token weights, including zero loss on padding. There were 21,596 supervised positions. The longest conversation used 466 of 512 positions.
+
+```bash
+umask 077
+JAX_PLATFORMS=cpu uv run --no-sync python -m experiments.post_training.capabilities172.transfer_reader \
+    "$TOKENIZER" "$FRACTIONS_JSONL" "$TOOLS_JSONL"
+```
+
+Pin the same release template for training and export, and verify the exported tokenizer before evaluation. This finding concerns the proposed mixed data. It does not explain the release model's earlier errors. No model ran. Keep the transfer hold and all practice gates.
