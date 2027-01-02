@@ -426,14 +426,19 @@ def project_screened(
     selected_index: StoragePath | None = None,
     *,
     flat: bool = False,
+    seed_only: bool = False,
 ) -> None:
     """Materialize an immutable cohort covered by completed L1 shards and the final L2 audit."""
+    if seed_only and (not flat or selected_index is not None):
+        raise ValueError("A seed projection uses the flat source screen without a task index")
     decon = source if flat else source / "decon"
     prefix = "" if flat else "decon/"
-    accepted = read(source / "accepted-index.json")
+    accepted = None if seed_only else read(source / "accepted-index.json")
     seeds = read(decon / "seed-screen-input.json")
     seed_families = {row["id"]: row["family"] for row in seeds}
-    if seed_families != {row["workpiece"]: row["family"] for row in accepted} or len(accepted) != len(seeds):
+    if accepted is not None and (
+        seed_families != {row["workpiece"]: row["family"] for row in accepted} or len(accepted) != len(seeds)
+    ):
         raise ValueError("The accepted cohort differs from its holdout inputs")
     parent_l2 = read(decon / "l2-receipt.json")
     parent_verdicts = read(decon / "l2-verdicts.json")
@@ -465,6 +470,7 @@ def project_screened(
         raise ValueError("L1 shard family counts differ from the selected tasks")
     selection_lineage = {}
     if selected_index is not None:
+        assert accepted is not None
         raw_index = selected_index.read_bytes()
         selected = json.loads(raw_index)
         retained_rows = {row["workpiece"]: row for row in accepted if row["workpiece"] in retained}
@@ -491,8 +497,15 @@ def project_screened(
         "pairs": sum(pair.get("known_positive") or pair["seed"] in retained for pair in pairs),
         **Counter(row["verdict"] for row in verdicts.values()),
     }
+    source_names = (
+        f"{prefix}seed-screen-input.json",
+        f"{prefix}pairs.json",
+        f"{prefix}l2-receipt.json",
+        f"{prefix}l2-verdicts.json",
+    )
+    if accepted is not None:
+        source_names = ("accepted-index.json", *source_names)
     files = {
-        "accepted-index.json": [row for row in accepted if row["workpiece"] in retained],
         f"{prefix}seed-screen-input.json": [row for row in seeds if row["id"] in retained],
         f"{prefix}{L1_RECEIPT}": l1,
         f"{prefix}l2-verdicts.json": verdicts,
@@ -501,18 +514,14 @@ def project_screened(
             "source": str(source),
             "source_sha256": {
                 name: sha256((source / name).read_bytes()).hexdigest()
-                for name in (
-                    "accepted-index.json",
-                    f"{prefix}seed-screen-input.json",
-                    f"{prefix}pairs.json",
-                    f"{prefix}l2-receipt.json",
-                    f"{prefix}l2-verdicts.json",
-                )
+                for name in source_names
             },
             "l1_shard_sha256": shard_hashes,
             **selection_lineage,
         },
     }
+    if accepted is not None:
+        files["accepted-index.json"] = [row for row in accepted if row["workpiece"] in retained]
     if flat:
         files["l2-models.json"] = read(decon / "l2-models.json")
     within_family = source / "within-family-receipt.json"

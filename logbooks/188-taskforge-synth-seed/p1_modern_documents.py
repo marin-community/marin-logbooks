@@ -21,6 +21,7 @@ from huggingface_hub import HfApi, HfFileSystem
 from iris.cluster.client.job_info import get_job_info
 from p1_decon import compare, read
 from p1_document_registry import (
+    CONTACT_EMAIL,
     DENO_DOC_BASE,
     DENO_DOC_REVISION,
     FACTS_OFFICIAL_RIGHTS,
@@ -145,7 +146,6 @@ DOMAINS = {
 EXCLUDED = re.compile(
     r"\b(?:weapon|munitions|missile|exploit|malware|pathogen|biodefense|bioterror|viral vector)\w*\b", re.I
 )
-CONTACT_EMAIL = re.compile(r"\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 MODERN_YEAR = re.compile(r"^(?:20[12][0-9])(?:\D|$)")
 
 

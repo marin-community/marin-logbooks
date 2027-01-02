@@ -45,6 +45,7 @@ FACTS_OFFICIAL_RIGHTS = {
     ),
 }
 CONTENT_REVISION = re.compile(r"sha256:[0-9a-f]{64}")
+CONTACT_EMAIL = re.compile(r"\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 THIRD_PARTY_NOTICE = re.compile(r"\ball rights reserved\b|\b(?:reproduced|reprinted) with permission\b|©", re.I)
 
 
