@@ -72,9 +72,10 @@ def test_interval_scale_draws_across_supported_operations():
 def test_interval_publication_records_l1_and_requires_independent_l2(tmp_path, monkeypatch):
     pilot = StoragePath(str(tmp_path))
     output = pilot / "interval-canary"
+    slots = [(str(index), str(pilot / f"chat/fixture/{index}/status.json")) for index in range(4)]
     rows = [
-        {"workpiece": name, "digest": name, "difficulty": {"band": "TOO_EASY"}}
-        for name in ("kept", "lexical-match", "related")
+        {"workpiece": name, "digest": name, "difficulty": {"band": "TOO_EASY"}, "original_status": status}
+        for name, (_, status) in zip(("kept", "lexical-match", "related"), slots[:3], strict=True)
     ]
     write(output / "receipt.json", {
         "runtime": "test", "packet_sha256": FINAL_PACKET_SHA, "family": "genomeqa", "items": rows,
@@ -96,6 +97,10 @@ def test_interval_publication_records_l1_and_requires_independent_l2(tmp_path, m
 
     published = []
     monkeypatch.setattr("p1_1405_author_publish.run_screen", screen)
+    monkeypatch.setattr("p1_1405_author_publish.abandoned_slots", lambda *_: iter(slots))
+    monkeypatch.setattr("p1_1405_author_publish.effective_slots", lambda _: {
+        slots[0][1]: {"final_digest": "filled-by-another-publisher"},
+    })
     monkeypatch.setattr("p1_1405_author_publish.publish_acceptances", lambda _, path, __: published.append(read(path)))
 
     publish_screened_direct(pilot, output, "test", "genomeqa")
@@ -103,6 +108,8 @@ def test_interval_publication_records_l1_and_requires_independent_l2(tmp_path, m
     assert [(item["digest"], item["l1_flag"]) for item in published[0]["items"]] == [
         ("kept", False), ("lexical-match", True),
     ]
+    assert {item["original_status"] for item in published[0]["items"]} == {slots[1][1], slots[2][1]}
+    assert published[0]["items"][0]["validated_original_status"] == slots[0][1]
     assert published[0]["holdout_declines"] == 1
     monkeypatch.setattr("p1_1405_author_publish.run_screen", lambda *_: pytest.fail("Replayed screening"))
     publish_screened_direct(pilot, output, "test", "genomeqa")

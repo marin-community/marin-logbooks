@@ -10,7 +10,8 @@ from hashlib import sha256
 from itertools import product
 
 from openai import AsyncOpenAI
-from p1_1405_author_publish import publish_screened_direct
+from p1_1405_author_publish import document_free_admission, publish_screened_direct
+from p1_1405_author_publish import longbench_control as measure_document_free
 from p1_1405_writer_reserves import used_sources
 from p1_decon import read, write
 from p1_direct_materialization import DirectInput, abandoned_slots, run_materialization
@@ -32,6 +33,7 @@ from taskcompendium.models import (
 )
 from taskcompendium.runtime.resources import inline_resource
 from taskforge.model.controls import Candidate, Control, ControlKind, RewardBand
+from taskforge.model.workpiece import Submission
 from taskforge.stages.quality import CANONICAL_REPLY
 from verifyit.spec import McqExtraction, McqSpec
 
@@ -106,8 +108,9 @@ def choice_task(row, draft, key):
         or any(not observation.explanation.strip() for observation in (draft.first, draft.second))
     ):
         raise UnusableDraft("invalid_question_or_observation")
-    options = [f"{first.rstrip('.')}. {second.rstrip('.')}." for first, second in product(*values)]
-    options.insert(LABELS.index(key), options.pop(0))
+    correct, *distractors = [f"{left.rstrip('.')}. {right.rstrip('.')}." for left, right in product(*values)]
+    options = sorted(distractors, key=lambda option: sha256(f"{row['seed_id']}\n{option}".encode()).digest())
+    options.insert(LABELS.index(key), correct)
     if len(set(options)) != 4:
         raise UnusableDraft("duplicate_choice")
     lines = "\n".join(f"{label}. {option}" for label, option in zip(LABELS, options, strict=True))
@@ -182,6 +185,22 @@ async def drafts(rows):
         return await asyncio.gather(*(draft_question(client, row) for row in rows))
 
 
+async def document_dependent_inputs(inputs: list[DirectInput], output: StoragePath) -> list[DirectInput]:
+    """Run the existing five-solve control before spending counterpart permits."""
+    retained = []
+    for item in inputs:
+        digest = Submission(item.task, item.controls, "").digest
+        path = output / "final-digest-screen" / "no-document" / f"{digest}.json"
+        receipt = read(path) if path.exists() else None
+        if receipt is None or receipt["status"] == "incomplete":
+            seed = read(StoragePath(item.source_path))
+            receipt = await measure_document_free(item.task, seed["document"], digest)
+            write(path, receipt)
+        if document_free_admission(receipt, digest):
+            retained.append(item)
+    return retained
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
@@ -230,12 +249,16 @@ def main():
         inputs.append(DirectInput(
             key, status, proposal, status, str(evidence), sha256(payload).hexdigest(), row["category"], *task,
         ))
+    eligible = asyncio.run(document_dependent_inputs(inputs, args.output))
     write(args.output / "draft-receipt.json", {
         "provider": "Together", "model": PACKET_JUDGE_MODEL, "drafted": len(supported), "validated": len(inputs),
+        "document_dependent": len(eligible),
     })
-    print("P1_LONGBENCH_DIRECT_STAGED", len(rows), len(inputs), flush=True)
-    if inputs:
-        run_materialization(args.root, args.output, args.runtime, FAMILY, spare_slots=len(inputs), refill_inputs=tuple(inputs))
+    print("P1_LONGBENCH_DIRECT_STAGED", len(rows), len(inputs), len(eligible), flush=True)
+    if eligible:
+        run_materialization(
+            args.root, args.output, args.runtime, FAMILY, spare_slots=len(eligible), refill_inputs=tuple(eligible),
+        )
 
 
 if __name__ == "__main__":

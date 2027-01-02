@@ -48,6 +48,8 @@ def used_sources(root, family):
             row = read(path)
             if row.get("seed_id"):
                 seeds.add(row["seed_id"])
+    for sample in (direct / f"*/writer/{family}/rendered-sample.json").glob():
+        seeds.update(row["seed_id"] for row in read(sample))
     return seeds
 
 

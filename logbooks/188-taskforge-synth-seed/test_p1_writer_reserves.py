@@ -22,6 +22,16 @@ def test_early_canary_snapshot_must_appear_in_the_pilot_roster(tmp_path):
     writer.verify_published_canary(path, "frontierscience-research", {"screened"})
 
 
+def test_native_drafts_withdrawn_before_grading_still_reserve_their_seed(tmp_path):
+    family = "longbench-v2"
+    wave = tmp_path / f"p1/fresh-v11/direct-materialization/{family}/canary"
+    sample = wave / f"writer/{family}/rendered-sample.json"
+    sample.parent.mkdir(parents=True)
+    sample.write_text(json.dumps([{"seed_id": "withdrawn-document"}]))
+
+    assert writer.used_sources(StoragePath(str(tmp_path)), family) == {"withdrawn-document"}
+
+
 @pytest.mark.parametrize("resume_staged", (False, True))
 def test_interrupted_writer_resumes_the_frozen_proposals(tmp_path, monkeypatch, resume_staged):
     family = "livecodebench"

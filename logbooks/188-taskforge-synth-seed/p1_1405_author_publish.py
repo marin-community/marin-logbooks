@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import json
 from collections import Counter
+from collections.abc import Iterable
 from hashlib import sha256
 
 from openai import AsyncOpenAI
@@ -126,6 +127,17 @@ async def longbench_control(task, source, digest):
         return await task_control(client, task, source, digest)
 
 
+def document_free_admission(receipt: dict, digest: str) -> bool:
+    """Check that the document-free control belongs to the exact submission and protocol."""
+    if (
+        receipt["submission_sha256"] != digest
+        or receipt["model"] != PACKET_JUDGE_MODEL
+        or receipt["provider"] != "Together"
+    ):
+        raise ValueError("Document-free evidence differs from its digest or pinned model")
+    return blind_admitted(receipt)
+
+
 def longbench_screen_rows(output: StoragePath, rows: list[dict], *, measure: bool) -> list[dict]:
     """Keep only resolved, document-dependent digests before scoring the holdouts."""
     retained = []
@@ -142,13 +154,7 @@ def longbench_screen_rows(output: StoragePath, rows: list[dict], *, measure: boo
             source = read(StoragePath(row["seed_evidence"]))["document"]
             receipt = asyncio.run(longbench_control(piece.submission.task, source, digest))
             write(path, receipt)
-        if (
-            receipt["submission_sha256"] != digest
-            or receipt["model"] != PACKET_JUDGE_MODEL
-            or receipt["provider"] != "Together"
-        ):
-            raise ValueError("Document-free evidence differs from its digest or pinned model")
-        if blind_admitted(receipt):
+        if document_free_admission(receipt, digest):
             retained.append({**row, "no_document_control": str(path)})
     return retained
 
@@ -169,6 +175,27 @@ def run_screen(stage, output, index, references, rows, l1_shards, verification_m
     if l1_shards is not None:
         merge_l1(output, str(references), l1_shards, None)
     return stage in {"all", "publish"}
+
+
+def bind_native_slots(rows: list[dict], slots: Iterable[tuple[str, str]], occupied: dict) -> list[dict]:
+    """Keep existing digests and place new screened results only in open cohort slots."""
+    available = {path: key for key, path in slots if path not in occupied}
+    published = {row["final_digest"]: path for path, row in occupied.items() if row.get("final_digest")}
+    bound = []
+    for row in rows:
+        original = row["original_status"]
+        path = published.get(row["digest"])
+        if path is None:
+            path = original if original in available else next(iter(available), None)
+        if path is None:
+            continue
+        key = available.pop(path, StoragePath(path).parent.name)
+        published[row["digest"]] = path
+        bound.append({
+            **row, "key": key, "original_status": path, "prior_status": path,
+            "validated_original_status": original,
+        })
+    return bound
 
 
 def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: str, family: str) -> None:
@@ -213,16 +240,19 @@ def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: st
         raise ValueError("Direct final digest screening failed calibration")
     flags = set(read(l1_receipt)["flagged_seed_ids"])
     verdicts = read(screen / "l2-verdicts.json")
-    kept = [
+    independent = [
         {**row, "l1_flag": row["workpiece"] in flags, "l2_verdict": "INDEPENDENT"} for row in rows
         if verdicts[row["workpiece"]]["verdict"] == "INDEPENDENT"
     ]
+    occupied = effective_slots(pilot / "chat")
+    kept = bind_native_slots(independent, abandoned_slots(pilot.parent.parent, family), occupied)
     bands = Counter(row["difficulty"]["band"] for row in kept)
     screened = screen / "receipt.json"
     write(screened, {
         **receipt, "items": kept, "accepted": len(kept), "bands": bands,
         "l2_models": read(screen / "l2-models.json"),
-        "holdout_declines": len(rows) - len(kept),
+        "holdout_declines": len(rows) - len(independent),
+        "slots_filled_elsewhere": len(independent) - len(kept),
         "blocked_no_document_control": authored_count - len(rows),
     })
     publish_acceptances(pilot, screened, runtime)
