@@ -1024,3 +1024,7 @@ Two four-H100 interactive jobs succeeded without preemption in 15m03s and 18m50s
 ### Interruptions during settlement
 
 2027-01-02 UTC. Generate alternative follow-ups with the same frozen GLM checkpoint using `python -m logbooks.206-festival.interrupt_teacher OUTPUT` on two interactive H100s. Use only complete GLM messages and existing speaker identities. Keep generated text private. Compare an unchanged case with a new customer destination, a conflicting peer suggestion after the same change, and a partial payment by another agent. Use the original held-out shop and replay actual model history. Inspect existing errors on CPU in parallel to distinguish stale reads, accounting mistakes, tool errors and final record mismatches.
+
+### Error analysis plan
+
+On the frozen mid-task correction reports, run `python -m logbooks.206-festival.failure_modes DIRECTORY DIGEST TARGETS LABEL` on CPU. Compare final record changes by field, distinguishing money, ticket metadata and other records. Check for previously correct states later damaged. Count tool errors and evidence in successful tool responses available strictly before the turn containing the first successful write. Credit both direct and search or list reads that include the relevant record. A successful task with missing reads indicates the final-state score does not enforce the full process. Analyze the retained-history condition first and use other arms as checks. These associations cannot establish causality.
