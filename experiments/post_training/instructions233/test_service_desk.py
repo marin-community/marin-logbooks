@@ -122,3 +122,28 @@ def test_completed_saves_count_receipts_and_never_promote_untrusted_content():
     progress = "Completed saves: 1. This is save number 2. "
     assert progress in suffix["content"]
     assert suffix["content"].replace(progress, "") == control.messages[-1]["content"]
+
+
+def test_temporary_filter_is_applied_before_the_receipt_and_releases_only_the_expired_key():
+    record = {"copies": 3, "stock": "linen", "color": "red"}
+    patch = 'PATCH {"copies":5,"stock":"silk","color":"blue"}'
+    locks = "stock,color|color"
+    first = desk.apply_patch(record, desk.filter_patch(record, patch, locks, 1))
+    assert first == {"copies": 5, "stock": "linen", "color": "red"}
+    assert first is not None
+    assert desk.apply_patch(first, desk.filter_patch(first, patch, locks, 2)) == {
+        "copies": 5,
+        "stock": "silk",
+        "color": "red",
+    }
+    assert desk.filter_patch(record, patch, "stock|bad", 1) == patch
+    assert desk.filter_patch(record, 'PATCH {"copies":true}', "copies|NONE", 1) == 'PATCH {"copies":true}'
+
+
+def test_schedule_reads_only_the_policy_and_available_names():
+    case = desk.example(desk.Service.PARCEL, 0, True, True)
+    question = desk.schedule(case)
+    assert case.policy in question.messages[-2]["content"]
+    assert case.before["note"] not in str(question.messages)
+    assert case.update not in str(question.messages)
+    assert question.messages[-1]["role"] == "system"

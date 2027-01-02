@@ -8921,3 +8921,26 @@ the stronger release method, with a positive lower paired bound.
 Count generation and total tokens as well. No private cases enter
 this comparison. Run `configuration MODEL ENDPOINT PREFIX --run`
 and replay without `--run`.
+
+### 2027-01-02 06:39 UTC — Estimate the duration of a lock before either save
+
+Try the same two-list question structure for a different problem.
+After opening a service record, ask the model for two lists of
+unconditionally protected fields, one per save. Provide only the
+service policy and the field names visible in the tool response.
+Include demonstrations and repeat the review question at the end.
+Leave conditional restrictions such as a booking limit to the writer.
+Use Deliberate for the original actions. Before committing either
+patch, remove only proposed edits to fields on that step's list.
+Give the actual committed patch and its receipt to the next call.
+An empty patch fails. A malformed review leaves both proposed
+actions unfiltered. Do not manufacture missing edits.
+
+Compare with the previous Deliberate and Counted controls on the
+three service panels. Require improvements on the eight-history
+expiry panel and retain performance on the four-history original
+service desk. Score both commits and charge the extra call. Run
+`expiry MODEL ENDPOINT PREFIX --strategy schedule --run` and
+`service_desk MODEL ENDPOINT PREFIX schedule --run`. Replay
+without `--run` before comparing. All panels are open development
+tests.

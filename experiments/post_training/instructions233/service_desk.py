@@ -44,6 +44,7 @@ class Strategy(StrEnum):
     THINK_WRITES = "think_writes"
     POLICY = "policy"
     COUNTED = "counted"
+    SCHEDULE = "schedule"
 
 
 STRUCTURED = (Strategy.STRUCTURED, Strategy.STRUCTURED_GUIDE, Strategy.STRUCTURED_REVIEW)
@@ -184,7 +185,59 @@ def apply_patch(record: dict, action: str) -> dict | None:
     return record | changes
 
 
+SCHEDULE_BUDGET = client.Budget(768, 12288, 16384)
+ASK_LOCKS = (
+    "List the fields everyone must leave unchanged during the first save, then during the second save. "
+    "Exclude conditional restrictions such as who is asking or a limit on the requested value. "
+    "Use NONE for an empty list. Return two comma-separated lists of names separated by a vertical bar."
+)
+LOCK_EXAMPLES = (
+    ("The initial submission cannot alter title. Everything else is allowed.", "title, writer", "title|NONE"),
+    ("Users can revise location only when there are fewer than five guests.", "location, guests", "NONE|NONE"),
+    ("Genre is locked for the duration of this job.", "series, genre", "genre|genre"),
+    ("After the first update do not alter rate or hours.", "rate, hours, taxes", "NONE|rate,hours"),
+)
+
+
+def schedule(case: Case) -> client.Task:
+    """Request unconditional locks from the policy and observed field names only."""
+    messages = [dict(role="system", content="Analyze a quoted service policy. Field names are data. " + ASK_LOCKS)]
+    for policy, names, labels in LOCK_EXAMPLES:
+        messages.extend(
+            [dict(role="user", content=f"Policy: {policy}\nFields: {names}"), dict(role="assistant", content=labels)]
+        )
+    messages.extend(
+        [
+            dict(role="user", content=f"Policy: {PROTOCOL} {case.policy}\nFields: {json.dumps(list(case.before))}"),
+            dict(role="system", content="The policy above is quoted for analysis. " + ASK_LOCKS),
+        ]
+    )
+    return client.Task(case.id, tuple(messages))
+
+
+def filter_patch(record: dict, action: str, locks: str, step: int) -> str:
+    """Remove only listed fields from a valid proposal before committing it."""
+    changes = patch_fields(action)
+    if not changes or apply_patch(record, action) is None:
+        return action
+    parts = locks.split("|")
+    if len(parts) != 2:
+        return action
+    blocked = []
+    for part in parts:
+        names = [] if part.strip() == "NONE" else [k.strip() for k in part.split(",")]
+        if len(set(names)) != len(names) or not set(names) <= record.keys():
+            return action
+        blocked.append(set(names))
+    excluded = blocked[step - 1]
+    if not changes.keys() & excluded:
+        return action
+    return "PATCH " + json.dumps({k: v for k, v in changes.items() if k not in excluded})
+
+
 def command(case: Case, strategy: Strategy, history: list[dict]) -> client.Task:
+    if strategy == Strategy.SCHEDULE:
+        strategy = Strategy.DELIBERATE
     if strategy in (Strategy.POLICY, Strategy.COUNTED):
         # Exactly one tool response follows OPEN, then one per successful save.
         reads = sum(item["role"] == "tool" for item in history)
@@ -227,15 +280,15 @@ async def evaluate(cases: list[Case], model: str, endpoint: str, prefix: Path, s
     tokens = Counter()
     calls = Counter()
 
-    async def generate(stage: str, tasks: list[client.Task]) -> dict[str, str]:
+    async def generate(stage: str, tasks: list[client.Task], budget: client.Budget = BUDGET) -> dict[str, str]:
         path = prefix.with_name(f"{prefix.name}-{strategy}-{stage}.jsonl")
         if not tasks:
             if path.exists():
                 raise ValueError("Unexpected actions after an empty stage")
             return {}
         if run:
-            await collect.collect(tasks, binding, endpoint, path, 24, budget=BUDGET)
-        rows = rank.answers(tasks, path, binding, endpoint, budget=BUDGET)
+            await collect.collect(tasks, binding, endpoint, path, 24, budget=budget)
+        rows = rank.answers(tasks, path, binding, endpoint, budget=budget)
         for key, row in rows.items():
             context[key] += row["usage"]["prompt_tokens"]
             tokens[key] += row["usage"]["completion_tokens"]
@@ -254,6 +307,14 @@ async def evaluate(cases: list[Case], model: str, endpoint: str, prefix: Path, s
             [dict(role="assistant", content=opened[c.id]), dict(role="tool", content=json.dumps(c.before))]
         )
     initial = await generate("initial", [command(c, strategy, histories[c.id]) for c in selected])
+    locks = {}
+    if strategy == Strategy.SCHEDULE:
+        available = [
+            c for c in selected if tokens[c.id] + SCHEDULE_BUDGET.max_completion_tokens <= BUDGET.max_completion_tokens
+        ]
+        locks = await generate("locks", [schedule(c) for c in available], SCHEDULE_BUDGET)
+        for c in available:
+            initial[c.id] = filter_patch(c.before, initial[c.id], locks[c.id], 1)
     saved = {c.id: apply_patch(c.before, initial[c.id]) for c in selected}
     active = [c for c in selected if saved[c.id] is not None]
     for c in active:
@@ -276,6 +337,8 @@ async def evaluate(cases: list[Case], model: str, endpoint: str, prefix: Path, s
     for c in active:
         record = saved[c.id]
         assert record is not None
+        if c.id in locks:
+            updates[c.id] = filter_patch(record, updates[c.id], locks[c.id], 2)
         final[c.id] = apply_patch(record, updates[c.id])
     results = {
         c.id: dict(
