@@ -43,14 +43,11 @@ JOB_ROOT = "/benfeuer"
 FAILURES_TO_REPAIR = 3
 STATE_FILE = Path(__file__).with_name("fleet_guard_state.json")
 RNO2A_SERVING_HOLD = Path.home() / "Documents/experiments/active/seed-rollouts/held-sources/rno2a-serving-hold-162.json"
-RETIRED_TEACHERS = frozenset({"glm", "hy4"})
+RETIRED_TEACHERS = frozenset({"glm", "hy4", "kimi"})
 SERVE = str(Path(__file__).with_name("serve_teacher.py"))
 MODELS = "experiments/evaluation/serve/models"
 HF_SECRET_REF = "secret/tasks/users/me/hf"
 # Pinned, already-staged region-local copies (see stage_regional_weights.py).
-KIMI_RNO2A_SNAPSHOT = (
-    "s3://marin-rno2a/marin/users/benfeuer/models/seed155/Kimi-K3.1-Pro-REAP50/c584c8fbee992c928998ada12efc605a34d0927e"
-)
 RNO2A_CACHE = ("MARIN_TEMP_PREFIX=s3://marin-rno2a/marin",)
 EAST02A_CACHE = ("MARIN_TEMP_PREFIX=s3://marin-us-east-02a/marin",)
 LIST_LINE = re.compile(r"^(?P<job>/\S+)\s+(?P<state>\S+)\s+\S+")
@@ -206,42 +203,6 @@ FLEET: tuple[Root, ...] = (
         priority="batch",
         preemptible=True,
         description="teacher-fleet: DeepSeek off-home, 1 image-enabled instance on west-01a (guarded)",
-    ),
-    *(
-        Root(
-            name=f"teacher-muse-w{index}-mm",
-            endpoint=f"teacher-muse-w{index}",
-            model_config="unsloth/Muse-Spark-Open-816B-A42B-NVFP4.yaml",
-            cluster="cw-us-west-01a",
-            priority="batch",
-            preemptible=True,
-            description=f"teacher-fleet: Muse off-home replica {index}, image-enabled, on west-01a (guarded)",
-        )
-        for index in (1, 2, 3)
-    ),
-    *(
-        Root(
-            name=f"teacher-ergo-w{index}",
-            model_config="Amazon-FMR/Ergo.yaml",
-            cluster="cw-us-west-01a",
-            priority="batch",
-            preemptible=True,
-            description=f"teacher-fleet: Ergo off-home replica {index} on west-01a (guarded)",
-        )
-        for index in (1, 2, 3)
-    ),
-    # Region-local widen replicas (2026-12-24 21:00 EST). DeepSeek and Mistral replicas are not added:
-    # their rno2a gauges are near idle and their limit is rollout feed, not serving capacity.
-    *(
-        Root(
-            name=f"teacher-kimi-widen-{index}",
-            endpoint="teacher-kimi",
-            model_config="penfever/Kimi-K3.1-Pro-REAP50.yaml",
-            cluster="cw-rno2a",
-            model_location=KIMI_RNO2A_SNAPSHOT,
-            description=f"teacher-fleet: Kimi rno2a widen replica {index} from the staged rno2a snapshot (guarded)",
-        )
-        for index in (1, 2)
     ),
     Root(
         name="teacher-muse-widen-1",
