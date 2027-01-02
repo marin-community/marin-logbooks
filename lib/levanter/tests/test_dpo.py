@@ -57,6 +57,7 @@ from levanter.main.train_dpo import (
     _build_dpo_dataset,
     _derive_training_keys,
     _install_separate_reference_export_hooks,
+    _matching_initial_weights,
     _periodic_eval_callback,
     _restore_policy_model_from_partial_checkpoint,
     _scheduled_eval_callback,
@@ -864,3 +865,12 @@ def test_vmapped_init_with_sharding_handles_layer_axis():
         keys = jax.random.split(jax.random.PRNGKey(0), Layers.size)
         out = hax.vmap(init_fn, Layers)(keys)
         assert out.axes[0].name == "layers"
+
+
+def test_matching_initial_weights_compares_every_leaf_at_compute_precision():
+    mp = jmp.get_policy("p=f32,c=bfloat16")
+    policy = {"weights": jnp.array([1.0001, -2.0]), "bias": jnp.array([0.25])}
+    ref = {"weights": jnp.array([1.0, -2.0], dtype=jnp.bfloat16), "bias": jnp.array([0.25], dtype=jnp.bfloat16)}
+    assert _matching_initial_weights(policy, ref, mp)
+    ref["bias"] = jnp.array([0.5], dtype=jnp.bfloat16)
+    assert not _matching_initial_weights(policy, ref, mp)

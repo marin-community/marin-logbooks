@@ -275,6 +275,7 @@ class DpoReferenceConfig(draccus.ChoiceRegistry):
 class SeparateReferenceConfig(DpoReferenceConfig):
     model_path: str = ""
     is_hf: bool = True
+    verify_initial_weights: bool = False
 
 
 @DpoReferenceConfig.register_subclass("adapter_base")
@@ -403,6 +404,12 @@ def _build_reference_provider(
         return AdapterBaseReferenceModelProvider(config.adapter)
 
     raise TypeError(f"Unsupported reference configuration: {type(config.reference).__name__}")
+
+
+@eqx.filter_jit
+def _matching_initial_weights(policy, reference, mp):
+    """Compare all weights at forward precision before taking a gradient."""
+    return eqx.tree_equal(mp.cast_to_compute(inference_mode(policy, True)), reference)
 
 
 def _load_separate_reference_model(
@@ -733,6 +740,10 @@ def main(config: TrainDpoConfig):
                 parameter_axis_mapping=parameter_axis_mapping,
                 trainer=trainer,
             )
+            if config.reference.verify_initial_weights and int(state.step) == 0:
+                if not _matching_initial_weights(policy_model, reference_model, trainer.mp):
+                    raise ValueError("Initial DPO policy and reference weights differ at compute precision")
+                logger.info("Verified identical initial DPO weights at compute precision")
             state = dataclasses.replace(state, model=DpoModel(policy=policy_model, reference=reference_model))
         else:
             reference_provider = _build_reference_provider(config)

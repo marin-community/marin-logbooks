@@ -100,9 +100,18 @@ def grade(task: TaskSpec, reply: Reply) -> float:
     return grade_answer(task, GradingAttempt(conversation=trace, stop_reason="stop")).reward
 
 
-def checked_pair(task: TaskSpec, prefix: list[int], kind: Kind, left: Reply, right: Reply, preprocess) -> Pair | None:
+def checked_pair(
+    task: TaskSpec,
+    prefix: list[int],
+    kind: Kind,
+    left: Reply,
+    right: Reply,
+    preprocess,
+    *,
+    sequence_length: int = SEQUENCE_LENGTH,
+) -> Pair | None:
     """Regrade both alternatives and verify exact tokenization and assistant loss masks."""
-    if len(prefix) + max(len(left.ids), len(right.ids)) > SEQUENCE_LENGTH:
+    if len(prefix) + max(len(left.ids), len(right.ids)) > sequence_length:
         return None
     if grade(task, left) != 1 or grade(task, right) != int(kind in (Kind.BOUNDARY, Kind.SHORTER)):
         return None
@@ -192,11 +201,8 @@ def select(pool: dict[Kind, dict[str, Pair]], count: int) -> list[dict]:
     return rows
 
 
-@click.command()
-@click.argument("root", type=click.Path(path_type=Path))
-@click.argument("output", type=click.Path(path_type=Path))
-def prepare(root: Path, output: Path):
-    """Rebuild the frozen pairs using the exported Repair tokenizer."""
+def training_pool(root: Path):
+    """Load the six mixed training archives and check held-out separation."""
     path = root / "risk/tokenizer"
     if hashlib.sha256((path / "tokenizer.json").read_bytes()).hexdigest() != practice_report.TOKENIZER_SHA:
         raise ValueError("Changed tokenizer")
@@ -215,6 +221,15 @@ def prepare(root: Path, output: Path):
     }
     good = release_repair.training_draws(root, tasks, prompts)
     bad = incorrect_draws(root)
+    return tokenizer, preprocess, tasks, prompts, good, bad
+
+
+@click.command()
+@click.argument("root", type=click.Path(path_type=Path))
+@click.argument("output", type=click.Path(path_type=Path))
+def prepare(root: Path, output: Path):
+    """Rebuild the frozen pairs using the exported Repair tokenizer."""
+    tokenizer, preprocess, tasks, prompts, good, bad = training_pool(root)
     pool = defaultdict(dict)
     for key, draws in good.items():
         pairs = question_pairs(tasks[key], prompts[key], draws, bad[key], tokenizer, preprocess)

@@ -5,6 +5,7 @@
 
 import pytest
 
+from . import long_preferences
 from .preference_pairs import Kind, Pair, select
 
 
@@ -26,3 +27,15 @@ def test_selection_never_recycles_a_question_to_fill_a_group():
     candidate = Pair({"id": "repeat"}, 10, 11)
     with pytest.raises(ValueError, match="boundary"):
         select({kind: {"one": candidate} for kind in Kind}, 1)
+
+
+def test_long_error_takes_precedence_over_a_competing_shorter_solution():
+    group = long_preferences.Group
+    pool = {
+        group.LONG_ERROR: {"shared": Pair({"id": "error"}, 190, 600)},
+        group.LONG_CORRECT: {"shared": Pair({"id": "overlap"}, 190, 560), "other": Pair({"id": "brief"}, 211, 610)},
+        group.ALGEBRA: {"alg": Pair({"id": "alg"}, 150, 156)},
+        group.GSM: {"direct": Pair({"id": "direct"}, 93, 89)},
+    }
+    rows = long_preferences.select(pool, {kind: 1 for kind in group})
+    assert {r["id"] for r in rows} == {"error", "brief", "alg", "direct"}

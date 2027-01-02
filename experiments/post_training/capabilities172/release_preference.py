@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Use the frozen Repair checkpoint as both starting policy and DPO reference."""
+"""Use the frozen preference checkpoint as both starting policy and DPO reference."""
 
 import hashlib
 from dataclasses import replace
@@ -18,18 +18,18 @@ from marin.execution.step_runner import StepRunner
 from marin.training.levanter import _apply_env_to_process, _prepare_training_run, resolve_training_env
 from marin.training.training import LevanterCheckpoint, TrainDpoOnPodConfig, TrainLmOnPodConfig
 
-from experiments.post_training.capabilities172 import compact_sft, preference_pairs, release_risk, release_worked
+from experiments.post_training.capabilities172 import compact_sft, long_preferences, release_worked
 from experiments.post_training.snowball_sft import snowball_mesh, snowball_resources
 from experiments.sft.launcher import HFModel
 
-ARM = "prefmem"
-VERSION = "2027.01.02.2"
-DATA_VERSION = "2027.01.02.1"
+ARM = "longpair"
+VERSION = "2027.01.02.3"
+INITIALIZER_SHA = "55f89f9ef13008bd2adab431bb3438b1220f33e28cf250399f763e47d4d4f8e0"
 BATCH = 16
 NODES = 8
-# Keep 128 positions per context shard. The accepted pairs themselves fit in 512.
-TRAIN_LENGTH = NODES * 128
-UPDATES = len(preference_pairs.Kind) * preference_pairs.PER_KIND // BATCH
+# Each of the eight context shards receives 128 positions.
+TRAIN_LENGTH = long_preferences.SEQUENCE_LENGTH
+UPDATES = long_preferences.PAIR_COUNT // BATCH
 
 
 def train_worker(pod: TrainDpoOnPodConfig) -> None:
@@ -64,7 +64,7 @@ def preference_config(base: TrainLmOnPodConfig) -> TrainDpoOnPodConfig:
         train_seq_len=lm.train_seq_len,
         initialize_from_hf=lm.initialize_from_hf,
         use_hf_model_config=True,
-        reference=train_dpo.SeparateReferenceConfig(model_path=lm.initialize_from_hf),
+        reference=train_dpo.SeparateReferenceConfig(model_path=lm.initialize_from_hf, verify_initial_weights=True),
         beta=0.1,
         validation_split_fraction=None,
         hf_save_steps=UPDATES + 1,
@@ -81,18 +81,16 @@ def preference_config(base: TrainLmOnPodConfig) -> TrainDpoOnPodConfig:
 
 
 def experiment(initializer: str) -> ArtifactStep[LevanterCheckpoint]:
-    """Build one pass over 192 matched preference pairs with a frozen HF reference."""
-    if hashlib.sha256(initializer.encode()).hexdigest() != release_risk.INITIALIZER_SHA:
-        raise ValueError("Expected the verified Repair step-3 checkpoint")
-    digest = preference_pairs.DATA_SHA
-    name = f"ih172/release28-preference/{digest}"
-    source = ArtifactStep.adopt(f"inputs/{name}", DATA_VERSION, source=f"preference/{digest}", read_only=True)
-    data = apply(
-        f"documents/{name}", release_worked.stage, version=DATA_VERSION, source=source, digest=digest, output=OUT
-    )
+    """Build one pass over 64 matched preference pairs with a frozen HF reference."""
+    if hashlib.sha256(initializer.encode()).hexdigest() != INITIALIZER_SHA:
+        raise ValueError("Expected the verified Preference step-11 checkpoint")
+    digest = long_preferences.DATA_SHA
+    name = f"ih172/release28-{ARM}/{digest}"
+    source = ArtifactStep.adopt(f"inputs/{name}", VERSION, source=f"{ARM}/{digest}", read_only=True)
+    data = apply(f"documents/{name}", release_worked.stage, version=VERSION, source=source, digest=digest, output=OUT)
     base = compact_sft.training_preset(
         ARM,
-        f"ih172/release28-{ARM}/{digest}",
+        name,
         data,
         version=VERSION,
         seq_len=TRAIN_LENGTH,

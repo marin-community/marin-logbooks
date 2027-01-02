@@ -2741,3 +2741,27 @@ All 256 first replies matched their requests. Both usage totals reconciled and a
 Relative to release, reasoning was 3.19× shorter and generation was 2.91× shorter. On 235 shared successes, reasoning fell from 80,612 to 25,859 tokens and generation from 105,273 to 36,417. Direct GSM8K gained five answers and lost five. All four net losses were on algebra.
 
 Relative to Repair, the checkpoint gained six answers and lost seven. It saved 951 tokens across the 234 questions both solved. Two algebra questions together cost 2,759 extra tokens, one newly correct and one still wrong. Seven of the eight replies longer than 512 tokens were correct. This makes a uniform length cap risky. The [initial loss discrepancy](#preference-checkpoint-and-initial-loss-audit) remains unresolved, so the comparison describes checkpoint behavior without isolating the effect of preference training.
+
+### 2027-01-02 Longpair training protocol
+
+Can the preference checkpoint avoid long algebra detours while retaining correct answers? The first preference pass limited each alternative to 384 response tokens. This continuation includes contrasts beyond 512 tokens without imposing a generation cap.
+
+[Prepare the pairs](../../experiments/post_training/capabilities172/long_preferences.py) from the same six verified training archives. Exclude all 192 questions from the preceding preference pass and keep the monitor and practice questions held out. Regrade both responses, verify the tokenizer and assistant masks and require each side including its prompt to fit in 1,024 positions. Use at most 320 response tokens for the preferred algebra answer and 128 for direct GSM8K.
+
+| Comparison | Eligible questions before deduplication across groups | Selected |
+|---|---:|---:|
+| Correct algebra vs incorrect over 512 tokens | 18 | 16 |
+| Correct vs incorrect algebra of similar length | 84 | 20 |
+| Correct vs incorrect direct GSM8K of similar length | 12 | 12 |
+| Shorter algebra vs correct over 512 tokens with the same final box | 66 | 16 |
+
+Similar length means a rejected-to-preferred response length ratio from 0.8 to 1.25. Only 12 unused GSM8K questions qualified. Allocate the other four slots to length-matched algebra. The 64 distinct pairs have SHA-256 `100b3beff939d2c77b2d9adef22b658492447082fdcc5acb35748b1ee4895c1f`.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.long_preferences "$root" "$output"
+uv run --no-sync python -m experiments.post_training.capabilities172.release_preference --initializer "$initializer" --run
+```
+
+Use a new output directory, stage its verified file under the digest in the longpair input directory, and use the preceding step-11 export for both models. Run four updates of 16 pairs with a fresh optimizer, beta 0.1, peak learning rate 5e-7 and the same eight-node configuration. Require interactive priority throughout. Before the first gradient, compare all policy weights at compute precision to the frozen reference and stop on any mismatch. Record initial loss against log(2) separately using the previous 0.001 diagnostic tolerance. Equal weights alone cannot establish identical forward computations.
+
+Require the weight comparison, eight successful workers, four finite losses in one execution and a verified step-3 policy export before practice. Investigate any initial loss discrepancy. Compare the same 256 first replies against the starting checkpoint and release, including shared successes and the cost and correctness of replies longer than 512 tokens. Keep the practice and release criteria unchanged.
