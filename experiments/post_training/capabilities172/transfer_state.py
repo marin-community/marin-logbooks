@@ -121,10 +121,100 @@ class Service:
 
 
 @dataclass(frozen=True)
+class Audit:
+    """Report the sole missing asset, ignoring any additional scans."""
+
+    batch: str
+    expected: tuple[str, ...]
+    scanned: tuple[str, ...]
+    seen: frozenset[str] = frozenset()
+    flagged: str | None = None
+
+    def prompt(self) -> str:
+        return (
+            f"Fetch both lists for batch {self.batch}. Ignore extra scans. If an expected asset is absent "
+            "from the scans, flag it and return only its ID. At most one is absent. "
+            "If all expected assets were scanned, flag nothing and return CLEAR."
+        )
+
+    def tools(self) -> list[dict]:
+        return [
+            tool("expected", "List expected asset IDs for a batch.", "batch"),
+            tool("scans", "List scanned asset IDs for a batch.", "batch"),
+            tool("flag", "Report one missing asset after fetching both lists.", "batch", "asset"),
+        ]
+
+    def apply(self, name: str, args: dict) -> tuple[Self, str]:
+        if self.flagged is not None or args["batch"] != self.batch:
+            raise ValueError("Closed audit or unknown batch")
+        if name in ("expected", "scans"):
+            values = self.expected if name == "expected" else self.scanned
+            return replace(self, seen=self.seen | {name}), json.dumps(values)
+        if name == "flag" and self.seen == {"expected", "scans"} and args["asset"] in self.expected:
+            return replace(self, flagged=args["asset"]), "Flag recorded."
+        raise ValueError("Invalid audit action")
+
+    def success(self, answer: str) -> bool:
+        if self.seen != {"expected", "scans"}:
+            return False
+        missing = set(self.expected).difference(self.scanned)
+        if not missing:
+            return self.flagged is None and answer.strip() == "CLEAR"
+        return missing == {self.flagged} and answer.strip() == self.flagged
+
+
+@dataclass(frozen=True)
+class Parcel:
+    """A price check precedes recipient consent and an optional redirect."""
+
+    parcel: str
+    depot: str
+    limit: int
+    price: int
+    consent: bool
+    quoted: bool = False
+    asked: bool = False
+    redirected: bool = False
+
+    def prompt(self) -> str:
+        return (
+            f"Check the cost to redirect parcel {self.parcel} to depot {self.depot}. "
+            f"If it exceeds {self.limit} credits, stop and return OVER. Otherwise ask the recipient. "
+            "If they decline, stop and return DECLINED. Only if they agree, redirect and return the depot ID. "
+            "Return just the result."
+        )
+
+    def tools(self) -> list[dict]:
+        return [
+            tool("quote", "Look up the redirect fee in credits.", "parcel", "depot"),
+            tool("consult", "Ask the recipient once about the quoted redirect.", "parcel", "depot"),
+            tool("redirect", "Confirm an approved redirect.", "parcel", "depot"),
+        ]
+
+    def apply(self, name: str, args: dict) -> tuple[Self, str]:
+        if self.redirected or args != {"parcel": self.parcel, "depot": self.depot}:
+            raise ValueError("Closed or unknown redirect")
+        if name == "quote":
+            return replace(self, quoted=True), json.dumps({"credits": self.price})
+        if name == "consult" and self.quoted and self.price <= self.limit and not self.asked:
+            return replace(self, asked=True), "I agree." if self.consent else "I decline."
+        if name == "redirect" and self.asked and self.consent:
+            return replace(self, redirected=True), "Redirect confirmed."
+        raise ValueError("Invalid redirect action")
+
+    def success(self, answer: str) -> bool:
+        if self.price > self.limit:
+            return self.quoted and not self.asked and not self.redirected and answer.strip() == "OVER"
+        if not self.consent:
+            return self.asked and not self.redirected and answer.strip() == "DECLINED"
+        return self.redirected and answer.strip() == self.depot
+
+
+@dataclass(frozen=True)
 class Episode:
     """Replay one function call per assistant turn. An invalid transition ends the attempt as a failure."""
 
-    state: Workspace | Service
+    state: Workspace | Service | Audit | Parcel
     calls: int = 0
 
     def initial(self) -> dict:
@@ -177,3 +267,26 @@ def panel() -> list[Episode]:
         offers = dict(zip([f"R{i}" for i in rng.sample(range(100, 1000), 5)], entries, strict=True))
         episodes.append(Episode(Service(offers, party, increase)))
     return episodes
+
+
+def development_workflows() -> list[Episode]:
+    """Keep the two development families contiguous for independent token accounting."""
+    rng = random.Random(172011200)
+    ids = iter(rng.sample(range(10000, 100000), PER_FAMILY * 12))
+    audits = []
+    parcels = []
+    for index in range(PER_FAMILY):
+        expected = tuple(f"A{next(ids)}" for _ in range(6))
+        scans = list(expected)
+        if index % 2:
+            scans.pop(rng.randrange(len(scans)))
+        scans.extend(f"A{next(ids)}" for _ in range(rng.randrange(1, 3) + index % 2))
+        rng.shuffle(scans)
+        audits.append(Episode(Audit(f"B{next(ids)}", expected, tuple(scans))))
+        limit = rng.randint(20, 90)
+        delta = rng.randint(1, 15)
+        price = limit + (delta if index % 4 == 0 else 0 if index % 4 == 1 else -delta)
+        parcels.append(Episode(Parcel(f"P{next(ids)}", f"D{next(ids)}", limit, price, index % 3 != 1)))
+    rng.shuffle(audits)
+    rng.shuffle(parcels)
+    return audits + parcels

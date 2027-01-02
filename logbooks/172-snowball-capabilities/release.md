@@ -3621,3 +3621,12 @@ Test whether compact supervision improves numerical answers and tool use on fres
 * Advance only if source accuracy and successful episode counts each hold or improve, with no invalid boundaries, empty replies or cutoffs and at least threefold reductions in both token totals across the panel. Report the two workflow scores separately. This screen is exploratory and gives no estimate of the blog aggregate.
 
 The existing 256-question practice gate, broader regression checks and matched 23-task confirmation still apply. Prefmem stays on hold. The workflow panel, sampler check and launch configuration are pending. No model ran.
+
+### 2027-01-02 Offline checks for the two development workflows
+
+The [development generator](../../experiments/post_training/capabilities172/transfer_state.py) creates 16 asset audits and 16 parcel redirects. The prompts and function names are distinct from the original monitor and synthetic supervision. Both workflows use the same eight-turn limit and strict argument validation as the monitor.
+
+* All audits include extra scans. Eight require reporting one missing asset. Eight require leaving the record unchanged. Reporting an asset that was present fails even if the final answer is correct.
+* Four parcel quotes exceed the spending limit, four eligible redirects are declined and eight are approved. Four quotes equal the limit and require consultation. A redirect requires the correct destination and explicit consent.
+
+[Scripted tests](../../experiments/post_training/capabilities172/test_transfer_workflows.py) exercised all 32 cases, including incorrect writes, premature actions and attempts to redirect without approval. These checks validate the simulator. No model scores are available. Preserve the original monitor separately and verify the new collector, replay and sampler before launching the pilot.
