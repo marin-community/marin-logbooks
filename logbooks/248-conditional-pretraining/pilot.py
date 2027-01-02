@@ -15,7 +15,7 @@ import numpy as np
 import optax
 from jax import Array
 from levanter.grug.attention import attention
-from levanter.grug.sharding import compact_grug_mesh
+from levanter.grug.sharding import Pbatch, Plogits, compact_grug_mesh
 from levanter.store.cache import TreeCache
 
 from experiments.grug.base.model import Block, CausalSelfAttention, GrugModelConfig, RMSNorm, Transformer
@@ -65,7 +65,8 @@ def cross_attention(layer: CausalSelfAttention, text: Array, controls: Array) ->
     q = (text @ layer.w_q).reshape(*text.shape[:2], heads, head_dim)
     k = (controls @ layer.w_k).reshape(*controls.shape[:2], heads, head_dim)
     v = (controls @ layer.w_v).reshape(*controls.shape[:2], heads, head_dim)
-    return attention(q, k, v, None, implementation="reference").reshape(text.shape) @ layer.w_o
+    out = attention(q, k, v, None, implementation="reference").reshape(text.shape)
+    return jnp.einsum("bsh,hd->bsd", out, layer.w_o, out_sharding=Pbatch)
 
 
 class Conditional(eqx.Module):
@@ -105,7 +106,9 @@ class Conditional(eqx.Module):
         controls = self.features[ids] + (jnp.arange(count) >= count // 2)[:, None] * self.negative
         # A text-side start query can read prior text even when controls cannot.
         start = jnp.broadcast_to(self.start, (batch, segments, 1, width))
-        text = jnp.concatenate((start, self.decoder.token_embed[tokens]), axis=2)
+        start = jax.sharding.reshard(start, Pbatch)
+        controls = jax.sharding.reshard(controls, Pbatch)
+        text = jnp.concatenate((start, self.decoder.token_embed.at[tokens].get(out_sharding=Pbatch)), axis=2)
         if self.arm == Arm.ENCODER:
             memory = controls.reshape(batch * segments, count, width)
             for block in self.encoder:
@@ -114,8 +117,8 @@ class Conditional(eqx.Module):
             mask = jnp.broadcast_to(jnp.tri(text.shape[1], dtype=bool), (batch, text.shape[1], text.shape[1]))
             for block, reader, norm in zip(self.decoder.blocks, self.readers, self.norms, strict=True):
                 text = text + block.attn(block.rms_attn(text), mask)
-                query = norm(text).reshape(batch * segments, length + 1, width)
-                text = text + cross_attention(reader, query, memory).reshape(text.shape)
+                query = norm(text).reshape((batch * segments, length + 1, width), out_sharding=Pbatch)
+                text = text + cross_attention(reader, query, memory).reshape(text.shape, out_sharding=Pbatch)
                 text = text + block.mlp(block.rms_mlp(text))
             text = text.reshape(batch, segments, length + 1, width)
         else:
@@ -127,7 +130,9 @@ class Conditional(eqx.Module):
                 sequence = block(sequence, mask)
             text = sequence.reshape(batch, segments, per_segment, width)[:, :, count:]
         text = self.decoder.final_norm(text)
-        logits = text[:, :, :-1] @ self.decoder.output_proj
+        logits = jnp.einsum(
+            "bsh,hd->bsd", text[:, :, :-1].reshape(batch, -1, width), self.decoder.output_proj, out_sharding=Plogits
+        ).reshape(batch, segments, length, -1)
         predicted = (text[:, :-1, 1:] @ self.predictor).max(axis=2)
         return logits, predicted
 
@@ -135,6 +140,7 @@ class Conditional(eqx.Module):
 def objective(model: Conditional, tokens: Array, ids: Array, active: Array) -> tuple[Array, Array]:
     """Compute conditional text loss and auxiliary next-segment loss."""
     logits, predicted = model(tokens, ids)
+    logits = jax.sharding.reshard(logits, jax.P())
     lm = optax.softmax_cross_entropy_with_integer_labels(logits.astype(jnp.float32), tokens).mean()
     aux = optax.sigmoid_binary_cross_entropy(predicted.astype(jnp.float32), active[:, 1:]).mean()
     return lm + 0.1 * aux, lm
