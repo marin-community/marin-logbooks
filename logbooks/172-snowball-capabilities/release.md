@@ -3610,3 +3610,14 @@ JAX_PLATFORMS=cpu uv run --no-sync python -m experiments.post_training.capabilit
 ```
 
 Pin the same release template for training and export, and verify the exported tokenizer before evaluation. This finding concerns the proposed mixed data. It does not explain the release model's earlier errors. No model ran. Keep the transfer hold and all practice gates.
+
+### 2027-01-02 Mixed pilot design and fresh arithmetic cases
+
+Test whether compact supervision improves numerical answers and tool use on fresh inputs. Compare unmodified v0.1 with one final checkpoint initialized from v0.1. Use the [verified mixture and template](../../experiments/post_training/capabilities172/transfer_reader.py) for ten updates of 32 records, 512 positions, no packing and a learning rate of `1e-6`. Require one pass over all 320 records and verify the actual sampler before launch. This measures the combined intervention. It cannot attribute changes to either training source alone.
+
+* [Fresh fractions](../../experiments/post_training/capabilities172/transfer_development.py) cross four widths, two operations and two reduction conditions with two cases per cell. [Independent arithmetic checks](../../experiments/post_training/capabilities172/test_transfer_development.py) verify exact reduced targets and exclude all 96 operand and result values from both training and the original fraction diagnostic. Report source credit, exact requested representation and signed rational equality separately. Count unparseable values separately. A formatting gain alone cannot establish improved arithmetic.
+* Prepare two unseen simulated workflows with 16 episodes each. Include read-only outcomes and require both correct final state and answer. Track first-turn boundary failures separately. Freeze all cases, state transitions and graders before either model sees the panel.
+* Run the fresh release control first. Match sampling, budgets, prompts, tool schemas, scorer and token accounting. Require complete replay and clean boundaries before proceeding. Retain failures in the totals. Report paired gains and losses by family and costs on joint successes. No second draw or checkpoint selection on this panel.
+* Advance only if source accuracy and successful episode counts each hold or improve, with no invalid boundaries, empty replies or cutoffs and at least threefold reductions in both token totals across the panel. Report the two workflow scores separately. This screen is exploratory and gives no estimate of the blog aggregate.
+
+The existing 256-question practice gate, broader regression checks and matched 23-task confirmation still apply. Prefmem stays on hold. The workflow panel, sampler check and launch configuration are pending. No model ran.
