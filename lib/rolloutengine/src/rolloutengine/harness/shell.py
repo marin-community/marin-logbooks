@@ -103,6 +103,14 @@ class ToolProvider(Protocol):
         ...
 
 
+class TurnAwareSession(ABC):
+    """Provider sessions that distinguish parallel proposals from later decisions."""
+
+    @abstractmethod
+    def begin_turn(self) -> None:
+        """Start a batch of calls proposed before the model sees any of their results."""
+
+
 class StateSession(ToolProviderSession, Protocol):
     """One attempt's tools and the trusted snapshot used to grade their effects."""
 
@@ -266,6 +274,7 @@ class ShellHarness(Harness):
                     context.cleanup.push("tool_provider_close", provider_session.close)
                     sessions[bound.requirement_name] = provider_session
             tools[name] = sessions[bound.requirement_name]
+        observers = [s for s in sessions.values() if isinstance(s, TurnAwareSession)]
         definitions = tuple(tool.definition for tool in provider_tools.values())
         turn = await session.start(task_prompt(task, shell_tool, definitions))
         while True:
@@ -281,6 +290,8 @@ class ShellHarness(Harness):
             ):
                 session.record()
                 return
+            for observer in observers:
+                observer.begin_turn()
             transition = await _call_tools(task, tools, context.events, message.calls)
             if transition.done:
                 session.record(observations=transition.observations, metrics=transition.metrics)

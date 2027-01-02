@@ -6,13 +6,15 @@
 import base64
 import json
 import zlib
+from decimal import Decimal
+from enum import StrEnum
 from functools import lru_cache, partial
 from typing import Annotated, Literal
 
-from pydantic import Field, JsonValue, ValidationError
+from pydantic import BaseModel, Field, JsonValue, ValidationError
 from taskcompendium.models import FunctionDefinition, ProviderRequirement, StateSubmission
 
-from rolloutengine.harness.shell import StateToolProvider, ToolCallResult, ToolContext
+from rolloutengine.harness.shell import StateToolProvider, ToolCallResult, ToolContext, TurnAwareSession
 
 from . import payments, support
 from .desk_api import ROUTES, ApiError, Endpoint, Store, retrieve, route
@@ -232,10 +234,80 @@ MUTATIONS = {
 }
 
 
-class ShopSession:
+class Check(StrEnum):
+    TICKET = "ticket"
+    COMMENTS = "comments"
+    ORDER = "order"
+    POLICY = "policy"
+    NOTES = "notes"
+    REPORT = "report"
+
+
+class ReviewRule(BaseModel, frozen=True, extra="forbid"):
+    """Trusted metadata for tasks requiring a review before acting."""
+
+    review_ticket: str
+    # Earlier replies can be stale when a concurrent event lands between turns.
+    invalid_through: dict[Check, int] = {}
+
+
+class Review:
+    def __init__(self, base: Shop, rule: ReviewRule):
+        self.rule = rule
+        ticket = base.tickets[rule.review_ticket]
+        self.order = base.orders[ticket["external_id"]]
+        self.latest = max((m for m in base.messages if m["order"] == self.order["id"]), key=lambda m: Decimal(m["ts"]))
+        self.turn = 0
+        self.seen: dict[Check, int] = {}
+        self.first_write: int | None = None
+
+    def observe(self, name: str, args: dict, result: dict):
+        """Count successful reads of the actual record, including results returned in lists."""
+        if self.first_write is not None:
+            return
+        if name in MUTATIONS or name in ("create_refund", "create_credit_note", "reactions_add"):
+            self.first_write = self.turn
+            return
+        check = self.match(name, args, result)
+        if check is not None and self.turn > self.rule.invalid_through.get(check, 0):
+            self.seen.setdefault(check, self.turn)
+
+    def match(self, name: str, args: dict, result: dict) -> Check | None:
+        ticket = self.rule.review_ticket
+        oid = self.order["id"]
+        if name == "show_ticket" and str(result["ticket"]["id"]) == ticket:
+            return Check.TICKET
+        if name == "search_tickets" and any(str(row["id"]) == ticket for row in result["results"]):
+            return Check.TICKET
+        if name == "list_ticket_comments" and str(args["ticket_id"]) == ticket:
+            return Check.COMMENTS
+        if name == "get_order" and result["id"] == oid:
+            return Check.ORDER
+        if name == "list_orders" and any(row["id"] == oid for row in result["orders"]):
+            return Check.ORDER
+        if name == "files_get" and result["current"]:
+            return Check.POLICY
+        if name == "list_credit_notes" and not result["has_more"] and args["invoice"] in (None, self.order["invoice"]):
+            return Check.NOTES
+        if name == "search_messages" and self.latest in result["messages"]["matches"]:
+            return Check.REPORT
+        if name == "conversations_history" and self.latest in result["messages"]:
+            return Check.REPORT
+        return None
+
+    def missing(self) -> list[str]:
+        return sorted(
+            c.value
+            for c in Check
+            if c not in self.seen or (self.first_write is not None and self.seen[c] >= self.first_write)
+        )
+
+
+class ShopSession(TurnAwareSession):
     """Fork mutable maps and copy individual records before the first write."""
 
-    def __init__(self, base: Shop):
+    def __init__(self, base: Shop, rule: ReviewRule | None = None):
+        self.review = Review(base, rule) if rule is not None else None
         self.base = base
         self.store = base.model_copy(
             update={
@@ -253,6 +325,10 @@ class ShopSession:
             }
         )
         self.touched: set[tuple[str, str, str]] = set()
+
+    def begin_turn(self) -> None:
+        if self.review is not None:
+            self.review.turn += 1
 
     def fork(self, table: str, identity: str) -> dict:
         records = getattr(self.store, table)
@@ -273,12 +349,17 @@ class ShopSession:
         if name == "create_refund":
             self.fork("charges", args["charge"])
         if name not in MUTATIONS:
-            return op.execute(self.store, **args)
+            result = op.execute(self.store, **args)
+            if self.review is not None:
+                self.review.observe(name, args, result)
+            return result
         table, key = MUTATIONS[name]
         identity = str(args[key])
         row = self.fork(table, identity)
         old = row.copy()
         result = op.execute(self.store, **args)
+        if old != row and self.review is not None:
+            self.review.observe(name, args, result)
         self.touched.update((table, identity, field) for field in WRITABLE[table] if old[field] != row[field])
         return result
 
@@ -321,14 +402,22 @@ class ShopSession:
             ]
             for n in notes
         ]
-        return StateSubmission(
-            dict(
-                edits=edits,
-                notes=receipts,
-                refunds=[[r["charge"], r["amount"]] for r in refunds],
-                reactions=self.store.reactions[len(self.base.reactions) :],
-            )
+        state = dict(
+            edits=edits,
+            notes=receipts,
+            refunds=[[r["charge"], r["amount"]] for r in refunds],
+            reactions=self.store.reactions[len(self.base.reactions) :],
         )
+        if self.review is not None:
+            state["missing_checks"] = self.review.missing()
+            key = self.review.rule.review_ticket
+            ticket = self.base.tickets[key]
+            category = ticket["custom_fields"]["category"]
+            if category not in ticket["tags"]:
+                for edit in edits:
+                    if edit[:3] == ["tickets", key, "tags"]:
+                        edit[3] = [tag for tag in edit[3] if tag != category]
+        return StateSubmission(state)
 
     async def close(self) -> None:
         self.touched.clear()
@@ -351,4 +440,5 @@ class ShopProvider(StateToolProvider):
         data = context.requirement.initial_state["snapshot"]
         if not isinstance(data, str):
             raise ValueError("Missing shop snapshot")
-        return ShopSession(unpack(data))
+        rule = context.requirement.initial_state.get("review")
+        return ShopSession(unpack(data), ReviewRule.model_validate(rule) if rule is not None else None)
