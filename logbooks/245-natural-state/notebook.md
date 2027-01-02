@@ -12,6 +12,7 @@ status: complete
 # Natural data for selective updates
 
 The follow-up found lower answer loss for Snowball and similar paired matching to Qwen. The non-game candidate pool reached 24.05M tokens.
+The follow-up CSS scan yielded 576,436 candidate tokens. Only 138 of the 3,493 selected examples used source markup. Keep generated selector probes separate.
 
 ## Decision
 
@@ -602,3 +603,168 @@ their histories. Measure unique interventions and effective keys per project
 on previously unseen projects before revising supply estimates. Defer a
 billion-token production commitment. This evaluation establishes no
 training effect.
+
+## 2027-01-02 17:35–17:48 UTC · Mine HTML and CSS together
+
+**Question.** Can the repository-preserving code corpus support CSS traces
+on real markup? Start with the same eight raw shards as the Python pilot.
+The [data catalog](https://github.com/marin-community/marin/blob/47ac52b2d6b57bc1963136a14646fce28cbd3514/experiments/datakit/hero_data_paths.json)
+includes Stack v3. Use its raw repository rows for paths, commit IDs and
+per-file license metadata. Avoid joining unrelated pages and sheets across
+snapshots. See [commands and split rules](reproduce.md#mine-css-and-html-from-the-stitched-code-source).
+
+[HTML census](https://github.com/marin-community/marin-logbooks/commit/30b0f8ba3210fd713475d74650f2d2450274c76f)
+on 169,120 snapshots found 32,025 with CSS, 4,064 with HTML and 2,260
+with both. After removing ambiguous paths, ignoring large files and parsing
+35,855 pages, 11,634 had a stylesheet link and 2,818 resolved a simple
+relative path within the snapshot. We ignored external links, root-relative
+URLs, pages with an explicit base for local link resolution, media-qualified
+links and dynamic imports. Only 541 pages and 504 of 134,314 CSS paths
+passed size, vendor and license checks. Keep explicit permissive classifications
+with nonempty allowlisted SPDX labels on every file used. Only 17 pages
+with an eligible node retained a linked sheet. An embedded sheet contributed
+to 38. Six used both. After deduplication, 45 projections survived.
+
+[Components](https://github.com/marin-community/marin-logbooks/commit/db75ea10be2a8bd70e9c486d9b855162be68a7d8)
+added 21 Vue and 35 Svelte inputs on these shards. A separate control used
+437 CSS files, each with up to 80 generated div probes based on selectors.
+For components we read literal attributes and style blocks without building
+the app. A scoped-style compiler could change the outcome. Full document
+behavior is unknown. The CPU jobs `state245-web8a` and `state245-components8`
+completed on attempts 2 and 1 respectively. The successful scans took 174 and
+77 seconds excluding startup. We counted only the final attempts.
+
+[Browser procedure](https://github.com/marin-community/marin-logbooks/commit/ab0813c0502dacd4ff414e0d30f611608895046f).
+Rebuild only tag, class and ID attributes. Compare an isolated node under
+all captured styles against a projection of simple matching selectors and
+selected literal longhands. Require a non-default initial value, a visible
+change on deletion, agreement on that deletion with the larger stylesheet,
+a second property preserved and exact restoration. Swap the selected property
+for the other branch. Re-run twice per engine and require matching records
+from Chromium 143 and Firefox 144 in the existing offline container.
+The observations are resolved style strings from `getComputedStyle`.
+Deleting a declaration and testing the effect avoids guessing a winner by
+specificity. Shorthand expansion and incomplete stylesheets still limit fidelity.
+
+[Shortcut audit](https://github.com/marin-community/marin-logbooks/commit/66a0950cb1e819643e144fe8394eeaed5edbcc4e).
+Of 494 markup training candidates, a rule resetting just the removed field
+to its unstyled browser value solved 461 pairs. Only 22 had a different
+competing declaration and revealed a non-default value. In one case,
+removing left padding exposed 15px instead of 20px while top padding
+stayed 20px. Removing top padding instead exposed zero and kept left
+padding. None of the 22 had an earlier rule beating a later competitor.
+The analogous CSS-only counts were 1,435 shortcut successes and 13
+non-default conflicts out of 1,551 pairs. Hold out eight markup pairs and
+87 CSS-only pairs.
+
+[Counterfactual](https://github.com/marin-community/marin-logbooks/commit/2cb561ed090c9e528143fb9cbee7e76fb7ec8455).
+Mark one live declaration important. Apply a two-property inline preview.
+Append a competing rule with the original selector, then remove only the
+first inline property. A single priority marker determines whether the old
+or new value surfaces. The sibling stays changed in both branches. Use
+alternate values present in the same captured sheet collection. Check both
+branches in both engines. The priority edits are generated. A browser
+startup segfault before any input led to a clean retry. The pilot yielded
+109 markup pairs on seven candidate repositories. One accounted for 83.
+The CSS-only arm yielded 737 candidate pairs from 75 repositories. Neither
+count adds independent documents to the underlying withdrawal pass.
+
+
+## 2027-01-02 17:48 UTC · Independent CSS scale check
+
+The pilot concentrated markup pairs in very few repositories. Test another
+64 shards, disjoint from the eight pilot shards. [Scan](https://github.com/marin-community/marin-logbooks/commit/5464ddcb6a31e0204018a8f8be11db38b1e2c3db)
+`state245-web64` used eight batch workers with four CPUs each in the
+source region. All completed in 78–104 seconds each, about 0.78 allocated
+CPU hours in total. Of 1,350,137 snapshots, 256,215 had CSS. Among 587,285
+CSS paths only 4,629 passed the filters. Among 8,487 eligible markup files,
+2,631 contained stylesheet links, 479 resolved at least one and 449 had
+an eligible linked sheet and usable tag. Count each file once per criterion.
+The file types and sampling weights matter. One unusually large repository
+can dominate a shard.
+
+Within-shard deduplication left 5,002 projections. Exact global deduplication
+of node lists and sheet bodies left 5,001 from 1,681 repositories. Of the
+1,183 markup inputs from 253 repositories, 120 involved linked stylesheets,
+359 embedded styles, 641 Vue, 51 Svelte and 12 Astro. Only 51 of the 120
+linked inputs accounted for every stylesheet link. This check cannot
+verify CSS imports, absolute paths or any page runtime. The remaining 3,818
+inputs use generated selector probes. Together, both sources contributed
+61,399 nodes. Up to 400 static tag/ID/class combinations per source and
+80 probes per sheet in the control were tested.
+
+[Replay](https://github.com/marin-community/marin-logbooks/commit/327e768cedbda502d6ba07be918e793ceed0e74a)
+used four local workers on 36 blocks. The only automatic retry covers a
+browser process crash during startup, before it sees the data.
+[Filtering](https://github.com/marin-community/marin-logbooks/commit/9032b322b13b877817cb18aa58e55164a4192d88)
+keeps one record per projected context, preferring reserved examples.
+Reserve by repository ID hash before replay. Exclude candidate inputs
+sharing source content IDs with retained reserve inputs or pilot files.
+Keep only records accounting for every stylesheet link. Prefer a removal
+revealing a non-default competing value. Otherwise require an independently
+replayed priority flip. Suppress identical property, initial and answer tuples
+and cap each repository at 32 selected rows. This is conservative about
+duplicates yet cannot guarantee independent designs or remove all forks.
+
+One observed linked element started gold at 55px. A generated inline preview
+made it white at 18px. A later rule requested midnight blue. Withdrawing
+only the inline color left 18px in both branches. Without the later priority
+marker, gold returned. Adding the marker changed the result to midnight blue.
+The natural values anchor this example. The authority conflict was constructed.
+
+### What survived
+
+All 36 blocks completed. One automatic retry occurred on browser startup.
+Deduplication across markup and selector probes leaves 12,174 pairs,
+including 1,583 reserved pairs (241 markup and 1,342 selector). The
+markup-only interim total of 1,241 includes three contexts superseded by
+reserved controls in the final combined sort. Treat these as candidate
+origins, with multiple views per origin.
+
+| Candidate stage | Source markup | Generated element |
+|---|---:|---:|
+| Dual-engine removal pairs | 997 | 9,594 |
+| Reset-to-default solves both | 935 | 8,928 |
+| Competing declaration and non-default fallback | 31 | 70 |
+| Of those, earlier rule beats later competitor | 1 | 3 |
+| Matched priority pairs on the same origins | 320 | 4,512 |
+| Final removal / priority selections | 12 / 126 | 65 / 3,290 |
+| Selected text tokens | 21,876 | 554,560 |
+| Selected immediate answer tokens | 1,773 | 43,358 |
+
+The filtered result is **3,493 distinct texts, 576,436 tokens** across
+982 inputs and 585 repositories. Of these, 138 examples have source markup
+(46 Vue, 36 Svelte, 28 with embedded styles, 22 linked, six Astro).
+The remaining 3,355 use stylesheet selectors to generate probes.
+Across 3,416 priority interventions, 1,775 choose the normal-priority
+branch and 1,641 the important branch. Applying the later rule regardless of
+priority or ignoring it always fails one side of every such pair. The
+marker itself can become a shortcut. A single template and repeated
+importance rule limit effective diversity. The 77 selected plain removals
+use naturally competing declarations but generated edits.
+Only 7.8% of selected tokens describe the immediate JSON answers.
+All selected texts were unique, joined to their source pairs, and had
+no repository ID in the reserved set. Upstream model exposure is unknown.
+
+The restricted outputs have matching remote MD5s. SHA-256 digests follow.
+
+- `web-text.jsonl.gz` (395,748 bytes) — `f3351766dab5d24b810063cbe3d6cb960b52ae2e62bda8de7bb713130390b073`
+- `web-pairs.jsonl.gz` (3,916,364 bytes) — `24b8eede166bde760525d352bf07884dad7980b78455495d02c998fd4a2ccc29`
+
+**Decision.** Mine Stack as a source of real values and rules for controlled
+interventions. Do not scale the simple removal recipe blindly. Defaults
+solved 93% of the candidate removal pairs. A linear projection from
+64 to 8,196 shards yields about 74M tokens including generated probes,
+or 2.8M for source markup alone. These are sensitivity estimates.
+Concentration, global caps, near copies, license review and leakage checks
+can reduce usable supply. Keep this pilot out of the older inventory until
+overlap with framework fragments has been measured. The CSS pass ran no
+model scoring or training.
+
+Next prioritize explicit CSS imports in JSX and TSX, as well as stylesheet
+revisions in permissively licensed design systems. The 64 shards contained
+523,679 TSX paths, but this count says nothing about import resolution or
+rights. On a small fresh sample, compare statically linked literal class
+names with their generated-element controls. Count non-default competing
+values per repository, and reserve new components and conflict mechanisms.
+Avoid running package builds or weakening rights checks to raise yield.

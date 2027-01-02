@@ -208,3 +208,64 @@ In that case the prefill fields repeat the direct run and should be ignored.
 The six numeric columns of `choice.py` count prompts, A preferences across
 both orders, correct after averaging margins, correct in both orders,
 pairs correct after averaging, and pairs correct in all four presentations.
+
+## Mine CSS and HTML from the stitched code source
+
+Use raw Stack v3 train snapshots at the pin identified above. The normalized
+text already places files together, but raw file boundaries simplify resolving
+relative references and retaining license metadata. As in the earlier CPU scan,
+supply an authorized `raw` prefix from #161, a fresh `out` prefix in the same
+region, and the dependency directory `$d/pw` prepared above. The broad HTML
+census ran at `30b0f8ba32`, the first component pass at `db75ea10be` and
+the 64-shard pass at `5464ddcb6a`. Each enumerates sorted Parquet shard
+midpoints. The first two read the same eight shards. Declare the matching
+source and job arguments before submitting. Commands for a new run follow.
+
+```bash
+scan_styles() {
+  uv run --no-sync iris --cluster=marin job run --target-cluster cw-us-east-02a \
+    --priority batch --job-name "state245-$1" --replicas "$3" --no-wait \
+    --tracking-category data-processing --description "Measure HTML and CSS linkage in Stack v3" \
+    --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/245 \
+    --enable-extra-resources --cpu 4 --memory 24GB --disk 20GB --timeout 1800 \
+    --secret-behavior isolate --include 'logbooks/245-natural-state/inherit.py' \
+    --include 'logbooks/245-natural-state/web_pairs.py' --no-sync -- \
+    uv run --no-project --python 3.12 --with ./lib/rigging --with pyarrow==22.0.0 \
+    python "$b/web_pairs.py" "$raw" "$2" "$out/$1.jsonl.gz"
+}
+# Use the corresponding revision for each submission.
+scan_styles web8a 8 1
+scan_styles components8 8 1
+scan_styles web64 64 8
+```
+
+After each job succeeds, use the [documented local storage profile](../../docs/ops/coreweave-user-migration.md)
+for the small projected files. Retain extraction outputs in their original
+region. At the final research revision, replay the projections in networkless
+Docker. Example commands use Bash brace expansion. The full CSS is private
+input to the isolated browser, never interpolated into program text. Only
+our static harness and allowed DOM tags execute. Do not open source HTML.
+
+```bash
+mkdir -p "$d/web64out"
+uv run fsutil cp "$out/components8.jsonl.gz" "$d/components8.jsonl.gz"
+uv run "$b/web_check.py" "$d/pw" "$d/components8-replay.jsonl.gz" "$d/components8.jsonl.gz"
+uv run --no-sync python "$b/web_quality.py" "$d/components8-replay.jsonl.gz"
+uv run "$b/web_priority.py" "$d/pw" "$d/components8.jsonl.gz" "$d/components8-replay.jsonl.gz" "$d/priority8.jsonl.gz"
+uv run fsutil cp "$out"/web64-{0..7}.jsonl.gz "$d/web64out/"
+uv run "$b/web_scale.py" "$d/web64out" "$d/pw"
+uv run "$b/web_pack.py" "$d/web64out" "$d/components8.jsonl.gz"
+```
+
+Use only `web-text.jsonl.gz` for candidate text. `web-pairs.jsonl.gz` includes
+reserved items, rejected examples, competing treatments and source metadata.
+The `id` joins both files. Join `page` to the original component record to
+recover per-sheet paths as hashes, content IDs, commit and repository IDs.
+The CSS location is a zero-based stylesheet and rule index. The generated
+document contains only the matched rule projection. `sheet` in its event
+trace means the projected stylesheet, `element` the selected node.
+`priority` and `removal` are alternatives on the same input. `selector`
+uses generated markup. `markup` uses real tag, ID and class attributes.
+No source scripts, free text or event handlers enter the exported projection.
+Keep these research artifacts access-controlled. Verify the underlying
+licenses and retain required source notices before any distribution.
