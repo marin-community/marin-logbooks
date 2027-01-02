@@ -7,9 +7,12 @@ from collections import defaultdict, deque
 import pytest
 from allowlist import Source
 from marin.datakit.decon_keys import text_stream
+from p1_direct_materialization import DirectInput, run_materialization
 from p1_ifbench_direct import native_reply, verified_instruction_task
 from p1_refill_ifbench_archive import available_slots, select_inputs
 from p1_refill_ifbench_intake import draw_rows
+from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import verifyit_spec
 from taskforge.model.quality import QualityProfile
 from taskforge.stages.quality import visible_checks, visible_text
@@ -119,3 +122,36 @@ def test_ifbench_scale_retries_failed_canary_slots_without_replacing_accepts(mon
     ]}
 
     assert list(available_slots(pilot, prior)["count"]) == [slots[0]]
+
+
+def test_ifbench_materialization_dispatches_only_the_fresh_retry(monkeypatch, tmp_path):
+    pilot = StoragePath(str(tmp_path))
+    canary = pilot / "canary.json"
+    canary.write_text(json.dumps({
+        "family": "ifbench",
+        "runtime": "same-runtime",
+        "packet_sha256": FINAL_PACKET_SHA,
+        "accepted": 1,
+        "items": [
+            {"original_status": "held", "proposal": "attempted", "digest": None},
+            {"original_status": "retained", "proposal": "old-accept", "digest": "verified"},
+        ],
+    }))
+    task, controls = verified_instruction_task("fresh", {
+        **SEED, "capability_category": "count", "registered_constraints": ["count:count_increment_word"],
+    })
+    refills = tuple(
+        DirectInput(slot, slot, proposal, "prior", "qualified-seed.json", "sha", "count", task, controls)
+        for slot, proposal in (("held", "attempted"), ("held", "fresh"), ("retained", "other"))
+    )
+    monkeypatch.setattr("p1_direct_materialization.stage_native_input", lambda *args: "staged-input")
+
+    def validate(root, output, wave, family, inputs, **kwargs):
+        assert [row["proposal"] for row in inputs] == ["fresh"]
+        raise RuntimeError("reached validator with one fresh input")
+
+    monkeypatch.setattr("p1_direct_materialization.validate_prebuilt_inputs", validate)
+    with pytest.raises(RuntimeError, match="reached validator with one fresh input"):
+        run_materialization(
+            pilot, pilot / "scale", "same-runtime", "ifbench", canary_receipt=canary, refill_inputs=refills,
+        )
