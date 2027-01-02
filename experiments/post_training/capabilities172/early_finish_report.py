@@ -107,6 +107,24 @@ def comparison(arms: dict[str, list[Result]], indices: list[int]) -> dict:
     return dict(n=len(indices), arms=result, pairs=pairs)
 
 
+def clean_reply(row: Result) -> bool:
+    return not (row.usage.malformed or row.usage.unclosed or row.usage.cutoffs or row.empty)
+
+
+def hindsight(arms: dict[str, list[Result]]) -> dict:
+    """Bound selection across the four draws and separately with the original chat header."""
+    native = arms["native"]
+    target = sum(row.correct for row in native)
+    budget = sum(row.usage.generated for row in native) // 3
+    bounds = {}
+    for label, columns in (("all", list(arms.values())), ("thinking", [native, arms["resumed"], arms["forced"]])):
+        groups = [list(group) for group in zip(*columns, strict=True)]
+        clean = [[row for row in group if clean_reply(row)] for group in groups]
+        bounds[label] = breadth_report.selection_bound(groups, target, budget)
+        bounds[label + "_clean"] = breadth_report.selection_bound(clean, target, budget)
+    return bounds
+
+
 @click.command()
 @click.argument("directory", type=click.Path(path_type=Path))
 @click.option("--tokenizer", type=click.Path(path_type=Path), default="scratch/tokenizer/tokenizer.json")
@@ -133,7 +151,7 @@ def report(directory: Path, tokenizer: Path):
         ]
         totals[label + "-clean"] = comparison(arms, clean)
         totals[label + "-other"] = comparison(arms, sorted(set(indices) - set(clean)))
-    click.echo(json.dumps(dict(suffix_tokens=costs, comparisons=totals)))
+    click.echo(json.dumps(dict(suffix_tokens=costs, comparisons=totals, hindsight=hindsight(arms))))
 
 
 if __name__ == "__main__":

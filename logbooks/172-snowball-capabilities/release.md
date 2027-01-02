@@ -3242,3 +3242,63 @@ Reproduce from the verified private captures under `release` and `resume/resume`
 ```bash
 uv run --no-sync python -m experiments.post_training.capabilities172.early_finish_report "$OUTPUT"
 ```
+
+### 2027-01-02 Could perfect selection recover the early finish target?
+
+**Even the cheapest 88 correct replies on distinct questions cost 201,626 generated tokens.** That exceeds the 176,959 budget by 24,667 tokens while giving the eight remaining questions zero cost. This optimistic calculation allows direct mode, malformed replies, knowledge of the correct grades and free choice among the four saved replies per question. The result rules out selection among these particular draws. It does not bound what another draw or a trained model could produce.
+
+| Eligible replies | Questions with a correct reply | Cheapest 96 replies | Minimum for 88 correct on 96 | Minimum for 88 with free failures |
+| --- | ---: | ---: | ---: | ---: |
+| All four arms | 93 | 205,297 | 240,434 | 201,626 |
+| All four, clean only | 92 | 228,060 | 266,973 | 227,945 |
+| Original thinking header | 93 | 330,896 | 338,715 | 240,781 |
+| Original thinking header, clean only | 92 | Infeasible | Infeasible | 247,951 |
+
+Clean replies have nonempty answers, intact boundaries and no cutoff. Two questions lacked any clean reply under the original thinking header. Even the cheapest unrestricted choice for every question exceeded the generated budget before imposing an accuracy or reasoning constraint. These are diagnostic bounds on a training panel. They give no estimate of Figure 2 rank.
+
+Reproduce with the [early finish scorer](../../experiments/post_training/capabilities172/early_finish_report.py) command above and inspect `hindsight`. The [cost calculation](../../experiments/post_training/capabilities172/breadth_report.py) takes the shortest reply per question, preferring correct replies on ties. It then pays the cheapest increases needed to reach 88 correct. For free failures it sums the 88 shortest per-question correct minima. A separate dynamic program that tracked minimum cost by number correct after each question reproduced every target cost and the infeasible case.
+
+#### Coverage of the available training draws
+
+The 18 local RL archives contained 121,344 training draws on 560 distinct prompts. All mapped to the verified training split, with 96,196 draws on 368 algebra prompts and 25,148 on 192 GSM8K prompts. None of the normalized question templates matched the pinned Level 4 and 5 training rows in intermediate algebra (769), counting and probability (442) or number theory (500). This measures direct question coverage. It cannot rule out shared techniques or semantic overlap.
+
+**Next decision.** Before collecting new training data, estimate the yield of short, clean, correct native replies by subject and difficulty from the existing independent diagnostics. Check how often an additional draw covers a new question. Keep all diagnostic replies out of training. The prior [Hardmix fit](#2027-01-02-hardmix-paired-results) already tested short textbook solutions. Another fit needs evidence that a different source can supply useful examples.
+
+Reproduce the coverage check locally with the private study root as the argument. Only aggregate counts are printed.
+
+```python
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+import pyarrow.parquet as pq
+from experiments.post_training.capabilities172 import breadth, release_practice, release_worked
+
+root = Path(sys.argv[1])
+training = release_practice.training_questions((root / "practice/verified.jsonl").read_bytes())
+lookup = {release_practice.request_options(item, i)["messages"][0]["content"]: item for i, item in enumerate(training)}
+sources = sorted(root.glob("*/archived-rollouts.jsonl"))
+seen = set()
+counts = Counter()
+for source in sources:
+    with source.open() as stream:
+        for line in stream:
+            record = json.loads(line)
+            if record["attempt"]["phase"] != "train":
+                continue
+            (conversation,) = record["conversations"]
+            question, _ = conversation["messages"]
+            text = question["message"]["content"]
+            counts[lookup[text]["family"]] += 1
+            seen.add(text)
+print(len(sources), counts, Counter(lookup[q]["family"] for q in seen))
+patterns = {release_worked.pattern(lookup[q]["question"]) for q in seen}
+for subject in breadth.MATH[1:]:
+    source = breadth.checked(root / "breadth" / f"{subject}.parquet", breadth.PINS[subject])
+    rows = pq.read_table(source, columns=["problem", "level"]).to_pylist()
+    for level in ("Level 4", "Level 5"):
+        pool = [r for r in rows if r["level"] == level]
+        assert pool
+        print(subject, level, len(pool), sum(release_worked.pattern(r["problem"]) in patterns for r in pool))
+```

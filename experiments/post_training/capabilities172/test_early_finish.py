@@ -105,3 +105,29 @@ def test_comparison_charges_all_attempts_and_separates_joint_success_cost():
     assert pair["joint"]["direct"]["generated"] == 1
     continued = early_finish_report.comparison(arms, [1, 2])
     assert continued["pairs"]["native-direct"]["joint"]["native"]["generated"] == 0
+
+
+def test_hindsight_prices_distinct_questions_and_excludes_invalid_shortcuts():
+    def result(n, correct=True):
+        return practice_report.Result(correct, False, 10, release_meter.count_output([77] * n, "stop"))
+
+    malformed = practice_report.Result(True, False, 10, release_meter.count_output([release_meter.END_THINK], "stop"))
+    arms = {
+        "native": [result(15), result(9), result(6, False)],
+        "resumed": [result(2, False), result(2, False), result(2, False)],
+        "forced": [result(4), result(5), result(3, False)],
+        "direct": [result(3), malformed, result(8)],
+    }
+    bounds = early_finish_report.hindsight(arms)
+    assert bounds["all"]["minimum_at_target"] == 6
+    assert bounds["all_clean"]["minimum_at_target"] == 10
+    assert bounds["all_clean"]["free_failures"] == 8
+    assert bounds["all_clean"]["max_correct_in_budget"] == 2
+    assert bounds["thinking_clean"]["minimum_at_target"] == 11
+    assert bounds["thinking_clean"]["max_correct_in_budget"] == 1
+    for column in arms.values():
+        column[2] = malformed
+    arms["native"][2] = practice_report.Result(False, False, 10, malformed.usage)
+    missing = early_finish_report.hindsight(arms)["all_clean"]
+    assert missing["missing"] == 1 and missing["minimum_at_target"] is None
+    assert missing["free_failures"] == 8

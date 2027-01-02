@@ -78,25 +78,58 @@ def two_draw_bound(release: list[practice_report.Result], candidate: list[practi
     n = len(candidate) // 2
     target = (sum(row.correct for row in release) + 1) // 2
     budget = sum(row.usage.generated for row in release) // 6
+    return selection_bound([list(pair) for pair in zip(candidate[:n], candidate[n:], strict=True)], target, budget)
+
+
+def selection_bound(groups: list[list[practice_report.Result]], target: int, budget: int) -> dict:
+    """Price one reply per question, allowing free hindsight about grades and lengths.
+
+    First take each minimum, preferring correct replies on ties. Every remaining
+    gain is worth one correct answer, so buy upgrades in increasing cost order.
+    The free-failure bound only charges the cheapest target distinct successes.
+    """
     minimum = 0
     solved = 0
     costs = []
-    for a, b in zip(candidate[:n], candidate[n:], strict=True):
-        shorter, longer = sorted((a, b), key=lambda r: (r.usage.generated, not r.correct))
-        minimum += shorter.usage.generated
-        if shorter.correct:
+    successes = []
+    missing = 0
+    for group in groups:
+        if not group:
+            missing += 1
+            continue
+        cheapest = min(row.usage.generated for row in group)
+        minimum += cheapest
+        correct = [row.usage.generated for row in group if row.correct]
+        if not correct:
+            continue
+        best = min(correct)
+        successes.append(best)
+        if best == cheapest:
             solved += 1
-        elif longer.correct:
-            costs.append(longer.usage.generated - shorter.usage.generated)
+        else:
+            costs.append(best - cheapest)
+    costs.sort()
     needed = max(target - solved, 0)
+    affordable = None
+    if not missing and minimum <= budget:
+        affordable = solved
+        remaining = budget - minimum
+        for extra in costs:
+            if extra > remaining:
+                break
+            remaining -= extra
+            affordable += 1
     return {
-        "questions": n,
+        "questions": len(groups),
         "target": target,
         "budget": budget,
-        "shortest_tokens": minimum,
-        "shortest_correct": solved,
-        "solvable": solved + len(costs),
-        "minimum_at_target": minimum + sum(sorted(costs)[:needed]) if needed <= len(costs) else None,
+        "missing": missing,
+        "shortest_tokens": None if missing else minimum,
+        "shortest_correct": None if missing else solved,
+        "solvable": len(successes),
+        "minimum_at_target": minimum + sum(costs[:needed]) if not missing and needed <= len(costs) else None,
+        "free_failures": sum(sorted(successes)[:target]) if len(successes) >= target else None,
+        "max_correct_in_budget": affordable,
     }
 
 
