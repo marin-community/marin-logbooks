@@ -46,6 +46,11 @@ class Cue(StrEnum):
     RESTATED = "restated"
     EXPLICIT = "explicit"
     ROUTED = "routed"
+    ROUTED_RESTATED = "routed-restated"
+    EXPLICIT_RESTATED = "explicit-restated"
+
+
+ROUTED_DRAFTS = {Cue.ROUTED: Cue.SEPARATE, Cue.ROUTED_RESTATED: Cue.RESTATED}
 
 
 class Domain(StrEnum):
@@ -154,8 +159,8 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue 
 
     async def generate(stage: str, tasks: list[client.Task], budget: client.Budget) -> dict:
         variant = f"-{cue}" if cue != Cue.BASE and stage in ("revision", "review") else ""
-        if cue == Cue.ROUTED and stage == "revision":
-            variant = f"-{Cue.SEPARATE}"
+        if cue in ROUTED_DRAFTS and stage == "revision":
+            variant = f"-{ROUTED_DRAFTS[cue]}"
         path = prefix.with_name(f"{prefix.name}{variant}-{stage}.jsonl")
         if not tasks:
             return {}
@@ -188,13 +193,14 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue 
             ]
         )
         if cue != Cue.BASE:
-            reminder_text = (c.policy + " " if cue == Cue.RESTATED else "") + VALUE_GUIDE
-            if cue == Cue.EXPLICIT:
+            repeat_policy = cue in (Cue.RESTATED, Cue.ROUTED_RESTATED, Cue.EXPLICIT_RESTATED)
+            reminder_text = (c.policy + " " if repeat_policy else "") + VALUE_GUIDE
+            if cue in (Cue.EXPLICIT, Cue.EXPLICIT_RESTATED):
                 reminder_text += " Begin your reply with the literal word PATCH, a space and then the JSON object."
             histories[c.id].append(dict(role="system", content=reminder_text))
     revisions = await perform("revision", active)
     actions = {k: desk.response(v) for k, v in revisions.items()}
-    if cue == Cue.ROUTED:
+    if cue in ROUTED_DRAFTS:
         actions = {k: route(v) for k, v in actions.items()}
     writer = score(cases, saved, actions, usage)
     requests = {}

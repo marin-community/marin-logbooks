@@ -8976,3 +8976,45 @@ same prefixes to reuse and charge the original first actions. Keep
 the reviewer and its inputs unchanged except for which fields
 appear in the new draft. Compare each prompt on the release and all
 three trained seeds before judging the strength of the baseline.
+
+### 2027-01-02 06:52 UTC — Scheduling both locks adds cost and misses expiring rules
+
+Replayed all three open service panels. Each number counts whole
+records out of 48, with four histories on the original desk and
+eight for expiry. Tokens sum the three panels. Counted was available
+for the first two training seeds.
+
+| Model | Desk, Deliberate / Counted / Schedule | Expiry, same order | Generated, same order |
+| --- | ---: | ---: | ---: |
+| v0.25 | 3 / 20 / 1 | 0 / 4 / 0 | 474,197 / 527,663 / 903,003 |
+| Records .69 | 38 / 31 / 38 | 2 / 11 / 2 | 304,719 / 277,454 / 698,858 |
+| Records .70 | 41 / 33 / 35 | 7 / 20 / 12 | 374,924 / 361,660 / 763,086 |
+| Records .71 | 39 / — / 34 | 4 / — / 6 | 340,482 / — / 773,951 |
+
+Reject Schedule. Even the best change on expiry against Deliberate
+was uncertain, +10.42 points [−6.25, 27.08] at .70. That seed
+also lost six net original desk groups. Against Counted on expiry
+both matched seeds lost at least eight groups. A policy check that
+only removes edits cannot restore an omitted action.
+
+### 2027-01-02 06:52 UTC — Separate command format from value selection
+
+On the configuration tasks, the number of complete records after
+review with the value example was 4, 0, 24 and 7 out of 48 in order
+of release, .69, .70 and .71. Repeating the policy as well gave
+7, 0, 21 and 2. On .69 the example yielded 283 bare JSON objects
+in 384 second actions. These were all parseable but lacked PATCH.
+The original executor rejected them. No action copied the example
+field into an invalid patch on that seed.
+
+Cross two changes independently with the presence of the repeated
+policy. First, explicitly request the literal PATCH prefix using
+`--cue explicit` or `--cue explicit-restated`. Retain strict grading.
+Second, simulate a tool slot where only PATCH is possible. Supply
+the verb for a bare, nonempty JSON object with unique keys using
+`--cue routed` or `--cue routed-restated`. Reuse the separate and
+restated transcripts respectively, accounting for their full costs.
+This second treatment changes the interface. Report its results
+separately. Keep actual saved records, failed attempts and both
+writes in all scores. Compare release and training under the same
+options. No new checkpoints or independent cases are involved.
