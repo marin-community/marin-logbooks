@@ -574,7 +574,8 @@ class BasePPOExp:
 
     def _setup_trainer(self, tracker):
         """Construct the trainer and models with the experiment's active tracker."""
-        logger.info(self.get_cfg_as_str(self.cfg))
+        if not self.cfg.trainer.get("wandb_metrics_only", False):
+            logger.info(self.get_cfg_as_str(self.cfg))
         os.makedirs(self.cfg.trainer.export_path, exist_ok=True)
         os.makedirs(self.cfg.trainer.ckpt_path, exist_ok=True)
 
