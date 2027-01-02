@@ -41,13 +41,16 @@ from vendor.skyrl.marinskyrl.model_files import MODEL_MANIFEST_FILENAME
 CLUSTER = "cw-us-east-08a"
 EVALUATE_EVERY = 5
 AGENTIC_TURN_LIMIT = 128
+IRIS_SANDBOX_STARTUP_TIMEOUT = 30 * 60
+REALIF_ATTEMPT_TIMEOUT = 90 * 60
+GROUP_ADMISSION_TIMEOUT = 100 * 60
 TRIAL_MACHINE = {
     "network": "deny",
     "cpus": 2,
     "memory_mb": 4096,
     "storage_mb": 6144,
     "gpus": 0,
-    "startup_timeout": 600,
+    "startup_timeout": IRIS_SANDBOX_STARTUP_TIMEOUT,
     "cleanup_timeout": 60,
 }
 
@@ -96,6 +99,9 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                 rollout_spans=False,
                 policy_train_spans=False,
                 dump_grader_report=False,
+                algorithm=sections.Algorithm(
+                    group_admission=sections.GroupAdmission(stall_timeout=GROUP_ADMISSION_TIMEOUT)
+                ),
                 policy=sections.Policy(
                     megatron_config=sections.PolicyMegatronConfig(transformer_config_kwargs={"grug_h3_orth": True})
                 ),
@@ -126,7 +132,7 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                     "factory_order": ["daytona", "iris", "shellsim"],
                     "daytona": {"api_key_env": "DAYTONA_RL_API_KEY", "image_build": "snapshot", "ttl_minutes": 60},
                     # In-region workers already have the sandbox controller address and a task token.
-                    "iris": {},
+                    "iris": {"scheduling_timeout": IRIS_SANDBOX_STARTUP_TIMEOUT},
                     "remote_judge": {
                         "base_url": PUBLIC_JUDGE_ENDPOINT,
                         "api_key_env": "TOGETHER_API_KEY",
@@ -134,9 +140,14 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                     },
                     "task_spec": {
                         "session": {"max_turns": AGENTIC_TURN_LIMIT},
+                        "by_family": {
+                            family: {"session": {"attempt_timeout": REALIF_ATTEMPT_TIMEOUT}}
+                            for family in BATCH_SHARES
+                            if family.startswith("realif-")
+                        },
                         "task_machine": {"startup_timeout": None},
                         "task_machine_by_backend": {"iris": TRIAL_MACHINE},
-                        "verifier_machine": TRIAL_MACHINE,
+                        "verifier_machine": {**TRIAL_MACHINE, "startup_timeout": 600},
                     },
                 }
             ),
