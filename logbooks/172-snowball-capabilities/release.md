@@ -3388,3 +3388,54 @@ Reproduce the campaign counter table with read access to the original run metada
 ```bash
 uv run --no-sync python -m experiments.post_training.capabilities172.release_usage "$root"
 ```
+
+### 2027-01-02 What the highest-volume tasks require
+
+**The earlier choice diagnostic tested a different mode and grader from MMLU-Pro.** It measured compliance with literal answers while thinking was disabled. MMLU-Pro explicitly enables thinking, asks for a worked answer and extracts an option letter. The [earlier losses](#2027-01-02-does-prefmem-transfer-beyond-the-development-panel) remain valid for those direct instructions. They do not estimate performance on MMLU-Pro. The [historical counters](#2027-01-02-historical-generation-counters-shift-the-training-priority) put 51,257,156 generated tokens in NUPA and MMLU-Pro together, 41.1% of the successful subtotal.
+
+The [campaign configuration](https://github.com/marin-community/marin/tree/75a5690b0ff2e1510d73e576649e3e059f06da9a/experiments/evaluation/campaigns/eval-campaign-09-25-unlabeled) pins the two chat tasks to zero-shot generation. Its regular Snowball server uses 73,728 context tokens. The task windows below include prompts. They are not output caps. The [generation adapter](https://github.com/marin-community/evalchemy/blob/c1d5c62cdc3939b42f64411af44fd50716b53454/eval/robust_api.py#L721-L737) removes implicit temperature and seed settings before applying caller overrides. The local task code's zero temperature therefore does not establish greedy sampling. Preserve the [release sampling correction](https://github.com/marin-community/marin/issues/10283#issuecomment-6659903935) of temperature 1 and top-p 1 for these chat tasks. Check actual request settings again on live evaluation.
+
+| Task | Pinned behavior | What to measure on disjoint practice |
+| --- | --- | --- |
+| NUPA5K-Loose | 73,664 task window. The model supplies the thinking default. The [scorer](https://github.com/marin-community/evalchemy/blob/c1d5c62cdc3939b42f64411af44fd50716b53454/eval/chat_benchmarks/NUPA-Loose/scorer.py) extracts a typed answer and compares digit components. | Separate wrong arithmetic, invalid final representation and unfinished generation. Include integer, decimal, fraction and scientific formats. |
+| MMLU-Pro | 65,536 task window. Explicit thinking. The [grader](https://github.com/marin-community/evalchemy/blob/c1d5c62cdc3939b42f64411af44fd50716b53454/eval/chat_benchmarks/MMLUPro/eval_instruct.py) checks answer phrases and falls back to a standalone option letter. | Report extracted correctness and literal format compliance separately. Keep the same options and order in each arm. |
+| OT-TBLite recovery | Terminus-2 with a 32,768 input setting, three trial attempts and separate infrastructure retry rules. | Count all model turns and check final state. Record repeated actions, failures and unproductive turns. |
+| τ³ | Pi via ACP with a user relay. The dedicated server has a 131,072 context and 32,768 output cap. | Track state changes, calls and final responses. Keep simulated users, tools and judges outside model generation totals. |
+
+The two agent configurations do not prove which template parameters reached each turn. Test those paths separately. Do not infer agent reasoning totals from server counters. The following offline check verified that omitting the thinking flag and setting it to true give identical prompt IDs with the pinned tokenizer. Setting it to false changed the IDs in all four cases. This tests rendering only.
+
+```python
+from pathlib import Path
+from levanter.tokenizers import load_tokenizer
+from experiments.post_training.capabilities172 import breadth, hardmix, practice_report
+
+root = Path("scratch/tokenizer")
+for name, digest in (
+    ("tokenizer.json", practice_report.TOKENIZER_SHA),
+    ("tokenizer_config.json", hardmix.CONFIG_SHA),
+    ("chat_template.jinja", hardmix.CHAT_SHA),
+):
+    breadth.checked(root / name, digest)
+tok = load_tokenizer(str(root))
+user = {"role": "user", "content": "Check the inventory."}
+system = {"role": "system", "content": "Use the supplied inventory."}
+tool = {"type": "function", "function": {"name": "inventory", "parameters": {"type": "object", "properties": {}}}}
+call = {"role": "assistant", "content": "", "tool_calls": [
+    {"id": "one", "type": "function", "function": {"name": "inventory", "arguments": {}}}
+]}
+reply = {"role": "tool", "tool_call_id": "one", "content": "Inventory checked."}
+cases = [([user], []), ([system, user], []), ([user], [tool]), ([user, call, reply], [tool])]
+for messages, tools in cases:
+    encodings = [
+        tok.apply_chat_template(messages, tools=tools, tokenize=True, add_generation_prompt=True, return_dict=False, **mode)
+        for mode in ({}, {"enable_thinking": True}, {"enable_thinking": False})
+    ]
+    assert encodings[0] == encodings[1] and encodings[0] != encodings[2]
+print(len(cases), "template checks passed")
+```
+
+#### Bounded practice design
+
+Before further training, prepare 96 independent practice cases. Use 32 generated numerical questions balanced across the four representations and 32 knowledge questions from a disjoint training or development split with a fixed option order. Add 16 deterministic local command tasks and 16 simulated service dialogues with verifiable state. Use bounded local state machines without shell execution, external side effects or live benchmark problems. These exercises test transfer and cannot stand in for the official agents or graders.
+
+Freeze the questions, exclusions, limits, grading tests and request settings before any collection. Begin with the release. Verify successful completion, boundaries, exact served prompts and reconciliation of generation counters before comparing one frozen checkpoint. Charge every turn including failures and report paired gains, losses and both token totals by family and on shared successes. Keep the four families separate because the sample counts do not reflect the release workload. Diagnose whether extra calls, long reasoning or long final answers account for generation. Preserve the existing 256-question practice gate and require a matched 23-task confirmation. No job was submitted for this design.
