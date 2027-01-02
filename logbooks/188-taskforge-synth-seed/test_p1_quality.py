@@ -349,6 +349,38 @@ def test_native_coding_scale_requires_a_screened_published_canary(tmp_path, monk
         livecodebench_main()
 
 
+def test_fresh_native_coding_wave_skips_prior_oracle_attempts_without_proposals(tmp_path, monkeypatch):
+    root = StoragePath(str(tmp_path))
+    pilot = root / "p1/fresh-v11"
+    (pilot / "launch.json").write_text(json.dumps({"packet_sha256": FINAL_PACKET_SHA}))
+    output = pilot / "direct-materialization/livecodebench/next"
+    previous = output.parent / "previous" / "oracle-source.json"
+    previous.write_text(json.dumps({"references": [
+        {"seed_id": "unparsed", "parsed": False},
+        {"seed_id": "parsed", "parsed": True},
+    ]}))
+    seeds = [
+        {"seed_id": seed, "source_id": "TaskTrove:laion__codeforces-v3", "text": "Exercise"}
+        for seed in ("unparsed", "parsed", "fresh")
+    ]
+    selected = []
+
+    def pinned_tasks(rows):
+        selected.extend(row["seed_id"] for row in rows)
+        return ()
+
+    monkeypatch.setattr("p1_livecodebench_native.used_sources", lambda *_: set())
+    monkeypatch.setattr("p1_livecodebench_native.effective_slots", lambda _: {})
+    monkeypatch.setattr("p1_livecodebench_native.abandoned_slots", lambda *_: [("slot", "available")])
+    monkeypatch.setattr("p1_livecodebench_native.qualified_seed_rows", lambda *_: seeds)
+    monkeypatch.setattr("p1_livecodebench_native.pinned_tasks", pinned_tasks)
+    monkeypatch.setattr(sys, "argv", ["livecodebench", str(root), "fixed", "manifest", str(output)])
+
+    livecodebench_main()
+
+    assert selected == ["fresh"]
+
+
 def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample(tmp_path):
     prompt = "Read an integer and print twice its value.\nWrite your program to /app/solution.py."
     spec = StdioSpec(command="python3 solution.py", cases="cases", workspace="/app")

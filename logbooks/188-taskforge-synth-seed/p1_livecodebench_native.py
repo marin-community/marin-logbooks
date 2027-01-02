@@ -287,6 +287,10 @@ def main():
         )
     slots = slots[:SCALE_INPUTS if args.scale_from else CANARY_INPUTS]
     used = used_sources(args.root, FAMILY)
+    native = pilot / "direct-materialization" / FAMILY
+    for receipt in (native / "*/oracle-source.json").glob():
+        if receipt.parent != args.output:
+            used.update(row["seed_id"] for row in read(receipt).get("references", ()))
     refill = pilot / "reauthor/refill-1405"
     for sample in (refill / f"{FAMILY}*/writer/{FAMILY}/rendered-sample.json").glob():
         used.update(row["seed_id"] for row in read(sample))
