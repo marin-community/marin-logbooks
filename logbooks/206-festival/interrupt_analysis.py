@@ -127,13 +127,37 @@ async def measure(task, goal, baseline, out, name):
     return counts
 
 
+def sensitivity(rows, groups):
+    """Separate prior reads and check the subset without an explicit attention cue."""
+
+    def neutral(row):
+        body = groups[row.key]["update"].correction.split(": ", 1)[1].lower()
+        return "check" not in body and "attention" not in body
+
+    subsets = {
+        "neutral": [row for row in rows if neutral(row)],
+        "already read": [row for row in rows if row.arms["update"]["saw_old"]],
+        "unread": [row for row in rows if not row.arms["update"]["saw_old"]],
+    }
+    for subset, items in subsets.items():
+        for name in ("update", "conflict"):
+            metrics = ("refresh", "money", "old", "old_after_refresh", "win")
+            counts = {k: sum(row.arms[name][k] for row in items) for k in metrics}
+            print(subset, name, len(items), len({r.key for r in items}), counts)
+    return subsets["neutral"]
+
+
 def summarize(rows):
     for name in CONDITIONS:
         counts = Counter()
         for row in rows:
             counts.update(row.arms[name])
         print(name, dict(counts))
-    for a, b in (("update", "control"), ("conflict", "update"), ("partial", "control")):
+    paired(rows, (("update", "control"), ("conflict", "update"), ("partial", "control")))
+
+
+def paired(rows, comparisons):
+    for a, b in comparisons:
         metrics = ["win", "money", "over"]
         if a == "conflict":
             metrics.extend(["refresh", "old"])
@@ -173,6 +197,9 @@ async def analyze(directory: Path, digest: str):
             rows.append(Record(key, measures))
         print(label, len(rows), len({r.key for r in rows}))
         summarize(rows)
+        neutral = sensitivity(rows, groups)
+        print("Neutral notice subset")
+        paired(neutral, (("conflict", "update"),))
 
 
 if __name__ == "__main__":

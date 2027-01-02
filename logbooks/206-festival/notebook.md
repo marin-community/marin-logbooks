@@ -1081,3 +1081,37 @@ Keep rejecting incomplete calls. A targeted error explaining that the total or i
 In the original step-32 trajectories, 50 of 121 failures at the turn limit ended without a successful write. In 71 of 186 attempts with a persistent change, the first change came in the final three turns. The remaining budget is a plausible constraint. This observation does not estimate what a longer run would recover.
 
 Both checkpoints failed all 30 price-match attempts. The policy covers the price difference on one net unit after prior credits. A follow-up comparison in the same script found that 7 of 11 step-32 single-note overpayments and 4 of 9 release overpayments on payable price matches exactly fit a different calculation, applying the difference to all units on a multi-unit line using gross or net prices. Matching an amount cannot establish how the model computed it.
+
+### Concurrent changes and conflicting advice
+
+2027-01-02 UTC. Ran [the matched interruption experiment](#matched-interruption-design) with code at `83c3759a44b82b602ece88753781633d826bb898`. The 63 held-out tickets all required a payment. Each checkpoint drew two histories per ticket. Release stopped twice before the interruption, leaving 124 groups. Step 32 continued all 126. Neither checkpoint attempted an early write. All four continuations in a group inherited identical read-only history. The denominator is the number of histories that reached the interruption.
+
+| Checkpoint | Event | Exact final state | Correct financial records | Overpaid | No payment |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Release | No change | 1/124 | 16/124 | 59 | 21 |
+| Release | New reply | 1/124 | 12/124 | 63 | 16 |
+| Release | Conflicting advice | 1/124 | 4/124 | 63 | 15 |
+| Release | Partial payment | 1/124 | 22/124 | 53 | 23 |
+| Step 32 | No change | 13/126 | 43/126 | 33 | 31 |
+| Step 32 | New reply | 13/126 | 29/126 | 33 | 29 |
+| Step 32 | Conflicting advice | 1/126 | 10/126 | 31 | 29 |
+| Step 32 | Partial payment | 18/126 | 47/126 | 33 | 39 |
+
+**Conflicting advice.** With the same customer reply and shop state, a peer arguing for the old payment destination reduced step-32 whole-task success by 9.5 percentage points [−14.3, −4.8]. Financial correctness fell by 15.1 points [−23.8, −7.1]. Among discordant pairs, five had correct financial records only with the peer suggestion and 24 only with a neutral notification. Exact adherence to the prior financial arrangement rose from 26 to 47. The overpayment rate barely changed. The main difference was where the money went. Intervals are 95% paired bootstrap intervals from 20,000 resamples of tickets, with both draws together.
+
+**Stale evidence.** Count a fresh read if the model fetched the updated comments before its first successful financial action, or by termination if no such action occurred. At step 32 the count fell from 74 to 45, a change of −23.0 points [−30.2, −15.9]. Release fell from 91 to 31. All 29 financially correct step-32 responses to the new reply and all 10 correct responses under conflict had a fresh read. Seven conflicting attempts fetched the new reply and still reproduced the old financial arrangement.
+
+| Step-32 history | New reply, read again or first read | Conflict, read again or first read | New reply, financially correct | Conflict, financially correct |
+| --- | ---: | ---: | ---: | ---: |
+| Already saw old preference | 14/62 | 1/62 | 6/62 | 0/62 |
+| Had yet to see preference | 60/64 | 44/64 | 23/64 | 10/64 |
+
+The model chose its own prior lookups. These subgroups are descriptive. Some neutral alerts explicitly suggested checking the ticket. In an exploratory subset excluding alerts with an explicit check or attention cue, 28 tickets and 56 draws remained. The fresh-read count fell from 37 to 23 and financial correctness fell from 14 to 6 [−25.0, −3.6 percentage points]. The messages also differed in wording and length. The design does not isolate social pressure from all phrasing effects.
+
+**Partial work.** The teammate issued a real partial credit note in the shop. Step 32 checked notes for the relevant invoice after the alert in 122/126 attempts by the financial decision point. Only one history had read those notes before the alert, and none had at release. This mainly tests discovery and reconciliation of another person's work. Evidence for a change in exact step-32 success relative to control is inconclusive at +4.0 points [−3.2, +11.9]. This condition uses one selected GLM notification and one approximate payment fraction.
+
+**Verification.** The [analysis](interrupt_analysis.py) compared final state with the private targets independently of the grader. All 1,000 continuations passed replay. The server logged some malformed calls. We kept the resulting outcomes. Browser tests verified the inherited tool results for all 1,000 entries and exercised both checkpoints, four conditions, resets, fresh calls, grading and narrow screens. Use `python -m logbooks.206-festival.interrupt_browser DIRECTORY DIGEST`. The private analysis archive was verified after upload, SHA-256 `eb5027331d7a1ce5ffc32f1c57538c59113ed7d05f595d878c72c83ce03a0b55`.
+
+The most useful next comparison is to test whether a targeted reminder to refresh the changed record reduces stale payments while keeping the decision with the model. Report retrieval, exact financial outcome and process compliance separately. Keep the frozen state score for comparability.
+
+The two-H100 GLM generation job took 3m59s, followed by four-H100 evaluation jobs of 12m25s for release and 14m58s for step 32. All three interactive jobs succeeded without preemption. Peak concurrency was eight H100s and total use was about 1.96 H100-hours. No further training or user simulation ran.
