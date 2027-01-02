@@ -15,6 +15,7 @@ from marin.execution.lazy import ArtifactStep
 from marin.rl.cli import rl_build_options
 from marin.rl.skyrl import ArtifactHfModel, SkyRLGenerationPlan
 from rigging.filesystem.storage_path import StoragePath
+from rigging.secrets import secret_path
 from rigging.task_errors import ENVIRONMENT_START_TIMEOUT_ERROR, TRIAL_TIMEOUT_ERROR, VERIFIER_RUNTIME_ERROR
 from skyrlrecipe import ContextBudget, RecipePatch, sections
 from skyrlrecipe.locality import RoleTopologyMode
@@ -52,7 +53,9 @@ TRIAL_MACHINE = {
 }
 
 
-def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, output_root: str) -> Preset:
+def build_preset(
+    model: ArtifactHfModel, *, smoke: bool, machine_slots: int, output_root: str, run_name: str | None = None
+) -> Preset:
     """Resolve the production recipe and its scale-only smoke."""
     recipe = _PACKED_TRAIN_LONG_RECIPE
     assert isinstance(recipe.layout.workload, Training)
@@ -92,7 +95,9 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                 max_turns=AGENTIC_TURN_LIMIT,
             ),
             trainer=sections.Trainer(
-                logger=("console", "records"),
+                run_name=run_name,
+                logger=("console", "records", "wandb"),
+                wandb_metrics_only=True,
                 rollout_spans=False,
                 policy_train_spans=False,
                 dump_grader_report=False,
@@ -307,8 +312,11 @@ def main(
     sandbox_proof: bool,
     resume: str | None,
 ) -> ArtifactStep:
-    if get_job_info() is None:
+    coordinator = get_job_info()
+    if coordinator is None:
         raise click.UsageError("Run this launcher from the East 08A Iris coordinator")
+    if not secret_path("WANDB_API_KEY").is_file():
+        raise click.UsageError("Mount WANDB_API_KEY with --secret-ref secret/tasks/users/me/wandb")
     if not all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in (initializer_sha256, hook_sha256)):
         raise click.BadParameter("The initializer and hook require verified SHA-256 digests")
     if sum((smoke, parity, sandbox_proof)) > 1:
@@ -345,6 +353,7 @@ def main(
         smoke=smoke,
         machine_slots=machine_slots,
         output_root=regional_path(private_output_root, private=True),
+        run_name=coordinator.job_id.root_job.name,
     )
     stage = "train"
     if parity:

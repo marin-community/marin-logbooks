@@ -324,6 +324,7 @@ trainer:
   project_name: "skyrl"
   run_name: "test_run"
   logger: "wandb"
+  wandb_metrics_only: false
   tracker_commit_each_step: true
   dump_data_batch: false
   dump_eval_results: true

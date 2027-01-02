@@ -16,8 +16,10 @@
 # limitations under the License.
 
 import dataclasses
+import math
 from enum import Enum
 from functools import partial
+from numbers import Real
 from pathlib import Path
 from datetime import datetime, timezone
 from types import TracebackType
@@ -107,6 +109,7 @@ class Tracking:
         self.remote_loggers = []
         tracking_config = OmegaConf.to_container(config, resolve=True) if config is not None else {}
         runtime = tracking_config.get("runtime", {})
+        self.wandb_metrics_only = tracking_config.get("trainer", {}).get("wandb_metrics_only", False)
         tracking_config.update(
             run_id=runtime.get("run_id", experiment_name),
             attempt_id=runtime.get("attempt_id", uuid4().hex[:12]),
@@ -143,44 +146,59 @@ class Tracking:
         if "wandb" in backends:
             import wandb
 
-            raw_index = runtime.get("run_index")
+            raw_index = None if self.wandb_metrics_only else runtime.get("run_index")
             index = RunIndexIdentity.model_validate(raw_index) if raw_index is not None else None
             project = index.wandb_project if index is not None else project_name
             wandb_name = index.run_id if index is not None else experiment_name
             wandb_group = index.run_id if index is not None else tracking_config["run_id"]
+            tags = index.wandb_tags if index is not None else [model] if model is not None else None
             if index is not None:
                 tracking_config["run_index"] = index.model_dump(mode="json")
             current_node_ip = "head"
-            if ray.is_initialized():
+            if not self.wandb_metrics_only and ray.is_initialized():
                 try:
                     current_node_ip = ray.util.get_node_ip_address()
                 except Exception as e:
                     logger.warning(f"Failed to get node IP address, defaulting to 'head'. Error: {e}")
 
+            settings = wandb.Settings(
+                api_key=require_secret("WANDB_API_KEY"),
+                finish_timeout=_WANDB_LOGGER_SHUTDOWN_TIMEOUT,
+                finish_timeout_raises=True,
+            )
+            if self.wandb_metrics_only:
+                settings.update_from_dict(
+                    {
+                        "mode": "online",
+                        "console": "off",
+                        "disable_code": True,
+                        "disable_git": True,
+                        "disable_job_creation": True,
+                        "save_code": False,
+                        "x_disable_meta": True,
+                        "x_disable_stats": True,
+                    }
+                )
+            else:
+                settings.update_from_dict({"mode": "shared", "x_primary": True, "x_label": f"node-{current_node_ip}"})
+
             run = wandb.init(
                 project=project,
                 name=wandb_name,
                 id=tracking_config["attempt_id"],
-                config=tracking_config,
-                group=wandb_group,
-                tags=index.wandb_tags if index is not None else [model] if model is not None else None,
+                config={} if self.wandb_metrics_only else tracking_config,
+                group=None if self.wandb_metrics_only else wandb_group,
+                tags=None if self.wandb_metrics_only else tags,
                 resume="allow",
-                settings=wandb.Settings(
-                    api_key=require_secret("WANDB_API_KEY"),
-                    mode="shared",  # mainly for multi-node training's systems metrics aggregation
-                    x_primary=True,
-                    x_label=f"node-{current_node_ip}",
-                    finish_timeout=_WANDB_LOGGER_SHUTDOWN_TIMEOUT,
-                    finish_timeout_raises=True,
-                ),
+                settings=settings,
             )
-            run_id = run.id
             run.define_metric(_WANDB_STEP_METRIC)
             run.define_metric("*", step_metric=_WANDB_STEP_METRIC)
             self.logger["wandb"] = run
-            self._prepare_worker_nodes_systems_logging_wandb(
-                project, wandb_name, run_id, wandb_group, tracking_config, current_node_ip
-            )
+            if not self.wandb_metrics_only:
+                self._prepare_worker_nodes_systems_logging_wandb(
+                    project, wandb_name, run.id, wandb_group, tracking_config, current_node_ip
+                )
 
         if "mlflow" in backends:
             self.logger["mlflow"] = _MlflowLoggingAdapter(project_name, experiment_name, config)
@@ -269,7 +287,10 @@ class Tracking:
     def log(self, data, step, commit=True):
         for logger_name, logger_instance in self.logger.items():
             if logger_name == "wandb":
-                logger_instance.log(data={**data, _WANDB_STEP_METRIC: step}, commit=commit)
+                metrics = data
+                if self.wandb_metrics_only:
+                    metrics = {key: value for key, value in data.items() if isinstance(value, Real) and math.isfinite(value)}
+                logger_instance.log(data={**metrics, _WANDB_STEP_METRIC: step}, commit=commit)
             else:
                 logger_instance.log(data=data, step=step)
 

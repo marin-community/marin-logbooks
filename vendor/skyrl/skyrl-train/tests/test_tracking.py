@@ -254,3 +254,65 @@ def test_training_exit_renews_watchdog_for_records_and_timing(tmp_path, monkeypa
         ]
     attempt = read_attempt(str(tmp_path), "attempt")
     assert attempt is not None and attempt.elapsed_excluding_eval_seconds == 18.0
+
+
+def test_wandb_metrics_only_keeps_scalar_metrics_and_omits_metadata(local_ray, monkeypatch, tmp_path):
+    calls = []
+
+    def init(*, settings, **kwargs):
+        upload = Upload(settings, duration=1, id=kwargs["id"])
+        calls.append((settings, kwargs, upload))
+        return upload
+
+    monkeypatch.setenv("WANDB_API_KEY", "test-key")
+    monkeypatch.setattr(wandb, "init", init)
+    index = RunIndexIdentity(
+        run_id="ignored-index-run",
+        model="snowball",
+        preset="train-long",
+        preset_version="ver",
+        user="user",
+        branch="topic",
+        source_revision="commit",
+        dirty=False,
+    )
+    config = OmegaConf.create(
+        {
+            "trainer": {"export_path": str(tmp_path), "wandb_metrics_only": True},
+            "runtime": {
+                "run_id": "native-run",
+                "attempt_id": "native-attempt",
+                "run_index": index.model_dump(mode="json"),
+            },
+        }
+    )
+
+    with Tracking("marin-snowball-rl", "snowball-v025-242-production-rl-04-resume", backends=("wandb",), config=config) as tracker:
+        tracker.log(
+            {
+                "reward/avg": 0.5,
+                "step_count": 3,
+                "private_note": "omit-me",
+                "bad_nan": float("nan"),
+                "bad_inf": float("inf"),
+                "nested": {"k": 1},
+            },
+            step=4,
+        )
+
+    assert len(calls) == 1
+    settings, kwargs, upload = calls[0]
+    assert kwargs["project"] == "marin-snowball-rl"
+    assert kwargs["name"] == "snowball-v025-242-production-rl-04-resume"
+    assert kwargs["config"] == {}
+    assert kwargs["group"] is None
+    assert kwargs["tags"] is None
+    assert settings.mode == "online"
+    assert settings.console == "off"
+    assert settings.disable_code is True
+    assert settings.disable_git is True
+    assert settings.disable_job_creation is True
+    assert settings.save_code is False
+    assert settings.x_disable_meta is True
+    assert settings.x_disable_stats is True
+    assert upload.rows == [{"reward/avg": 0.5, "step_count": 3, "trainer/global_step": 4}]

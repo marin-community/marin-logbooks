@@ -586,6 +586,7 @@ class Trainer(Section):
     project_name: str = field("skyrl")
     run_name: str | None = field("test_run")
     logger: LoggingBackend | tuple[LoggingBackend, ...] = field("wandb")
+    wandb_metrics_only: bool = field(False)
     tracker_commit_each_step: bool = field(True)
     dump_data_batch: bool = field(False)
     dump_eval_results: bool = field(True)
