@@ -69,7 +69,7 @@ def test_interval_scale_draws_across_supported_operations():
     assert [row["seed_id"] for row in balanced_intervals(rows, 4)] == [3, 0, 4, 1]
 
 
-def test_interval_publication_requires_both_holdout_screens(tmp_path, monkeypatch):
+def test_interval_publication_records_l1_and_requires_independent_l2(tmp_path, monkeypatch):
     pilot = StoragePath(str(tmp_path))
     output = pilot / "interval-canary"
     rows = [
@@ -80,8 +80,9 @@ def test_interval_publication_requires_both_holdout_screens(tmp_path, monkeypatc
         "runtime": "test", "packet_sha256": FINAL_PACKET_SHA, "family": "genomeqa", "items": rows,
     })
 
-    def screen(_stage, target, _index, _references, accepted, *_options):
+    def screen(_stage, target, index, _references, accepted, *_options):
         assert [row["final_digest"] for row in accepted] == [row["digest"] for row in rows]
+        write(index, accepted)
         write(target / "seed-decon-encoder-cpu.json", {"flagged_seed_ids": ["lexical-match"]})
         write(target / "l2-verdicts.json", {
             "kept": {"verdict": "INDEPENDENT"},
@@ -99,5 +100,10 @@ def test_interval_publication_requires_both_holdout_screens(tmp_path, monkeypatc
 
     publish_screened_direct(pilot, output, "test", "genomeqa")
 
-    assert [item["digest"] for item in published[0]["items"]] == ["kept"]
-    assert published[0]["holdout_declines"] == 2
+    assert [(item["digest"], item["l1_flag"]) for item in published[0]["items"]] == [
+        ("kept", False), ("lexical-match", True),
+    ]
+    assert published[0]["holdout_declines"] == 1
+    monkeypatch.setattr("p1_1405_author_publish.run_screen", lambda *_: pytest.fail("Replayed screening"))
+    publish_screened_direct(pilot, output, "test", "genomeqa")
+    assert published[1] == published[0]

@@ -139,7 +139,7 @@ def run_screen(stage, output, index, references, rows, l1_shards, verification_m
 
 
 def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: str, family: str) -> None:
-    """Publish exact native digests after both calibrated holdout checks."""
+    """Record final L1 and apply the calibrated L2 disposition to exact native digests."""
     receipt = read(output / "receipt.json")
     if receipt["runtime"] != runtime or receipt["packet_sha256"] != FINAL_PACKET_SHA or receipt["family"] != family:
         raise ValueError("The direct canary receipt has different pins")
@@ -153,18 +153,24 @@ def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: st
     screen = output / "final-digest-screen"
     index = screen / "accepted-index.json"
     references = pilot.parent.parent / "t6/writer-references-v1"
-    run_screen("all", screen, index, references, rows, None, "mistralai/mistral-medium-3-5")
-    calibration = read(screen / "l2-receipt.json")
+    l1_receipt = screen / "seed-decon-encoder-cpu.json"
+    l2_receipt = screen / "l2-receipt.json"
+    if l1_receipt.exists() and l2_receipt.exists():
+        if read(index) != rows:
+            raise ValueError("The native holdout receipts do not match the accepted digest index")
+    else:
+        run_screen("all", screen, index, references, rows, None, "mistralai/mistral-medium-3-5")
+    calibration = read(l2_receipt)
     if any(
         calibration[key] != CONTROL_COUNT
         for key in ("known_positives", "screen_positive_hits", "verified_positive_hits")
     ):
         raise ValueError("Direct final digest screening failed calibration")
-    flags = set(read(screen / "seed-decon-encoder-cpu.json")["flagged_seed_ids"])
+    flags = set(read(l1_receipt)["flagged_seed_ids"])
     verdicts = read(screen / "l2-verdicts.json")
     kept = [
-        {**row, "l1_flag": False, "l2_verdict": "INDEPENDENT"} for row in rows
-        if row["workpiece"] not in flags and verdicts[row["workpiece"]]["verdict"] == "INDEPENDENT"
+        {**row, "l1_flag": row["workpiece"] in flags, "l2_verdict": "INDEPENDENT"} for row in rows
+        if verdicts[row["workpiece"]]["verdict"] == "INDEPENDENT"
     ]
     bands = Counter(row["difficulty"]["band"] for row in kept)
     screened = screen / "receipt.json"
