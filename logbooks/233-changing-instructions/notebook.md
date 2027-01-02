@@ -8305,3 +8305,39 @@ Report lock violations and failure to release expired locks after
 a correct first save. Check the original service task, Binding,
 permission decisions, IHEval and general controls for losses.
 Keep confirmation closed.
+
+### 2027-01-02 00:01 UTC — Both Guided seeds improved repeated conflicts
+
+**The hierarchy gain on v0.25 replicated.** Both Guided exports
+improved IHEval. Supervised Records after Guided added a smaller
+improvement at each seed. Neither recipe solved the combined
+permission and revision task reliably. Keep the released model
+as the deployment baseline.
+
+| Policy | IHEval mean | Conflict on both turns | All six variants | IFEval | IFBench | GSM8K | General output tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | 43.62% | 13.31% | 1.85% | 70.06% | 34.00% | 94.09% | 2,827,062 |
+| Guided .30 | 55.70% | 30.59% | 5.91% | 80.22% | 39.33% | 95.53% | 2,246,186 |
+| Guided .52 | 51.94% | 26.80% | 6.65% | 78.74% | 38.33% | 94.69% | 2,270,218 |
+| Guided → Records .69 | 58.23% | 34.29% | 7.95% | 80.96% | 43.67% | 95.15% | 2,001,211 |
+| Guided → Records .70 | 55.79% | 32.53% | 9.43% | 80.41% | 39.67% | 95.45% | 2,054,315 |
+
+Used the [Guided replication aliases](https://github.com/marin-community/marin-logbooks/commit/62118b0acc398354b217f65085a29a2146b34b25)
+with the existing IHEval and general commands. Replayed 3,246 and
+2,160 responses per model respectively. Keep all six variants of
+a source together and resample the 541 sources 10,000 times at
+seed 23376. The paired mean gains over release were 12.08 points
+[10.29, 13.89] and 8.32 [6.38, 10.32]. Records then added 2.53
+[0.92, 4.16] and 3.85 [2.19, 5.48]. The two stages used fewer
+generated tokens on these panels. These scores do not establish
+a faster response to training than v0.2.
+
+At seed 20261020, Records moved Binding from 83.54% to 82.81%
+and four-history service groups from 39 to 38 of 48. At seed
+20261021 the changes were 81.35% to 81.77% and 45 to 41 of 48.
+Requiring all eight histories on the separate temporary lock
+panel gave one to two of 48 and one to seven of 48. Neither
+Guided nor Records solved any of 96 complete independent type
+permission groups across both wordings with the primary writer.
+The service task without an early conflict overstates robustness
+to temporary restrictions.
