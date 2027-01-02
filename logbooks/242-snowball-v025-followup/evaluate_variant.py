@@ -6,16 +6,25 @@
 import argparse
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import yaml
 from artifact_sources import BUCKET, EVAL_ROOT, RUN_MANIFEST
+from evalrecords.policy_runs import PolicyRunId
 from evalrecords.records import read_record
+from fray.types import JobTags
+from iris.rpc import job_pb2
 from marin.evaluation.model_config import load_model_config
+from rigging.config_discovery import find_project_root
+from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
 
-from experiments.evaluation.policy.commands import cli
+from experiments.evaluation.policy.commands import _submit_batches, cli
+from experiments.evaluation.policy.identity import current_checkout
+from experiments.evaluation.policy.plan import plan_launch, prepare_model
+from experiments.evaluation.policy.versions import POLICIES
 
 VARIANTS = ("static-brake", "snappy")
 RL_CHECKPOINTS = ("rl-best", "rl-final")
@@ -24,6 +33,8 @@ PUBLIC_REGIONS = {
     "cw-rno2a": BUCKET,
     "cw-us-east-02a": "s3://marin-us-east-02a",
 }
+EAST02_RECORDS = f"{PUBLIC_REGIONS['cw-us-east-02a']}/marin/evals"
+DECEMBER_POLICY = "marin-2026-12-10"
 
 
 def matched_model(variant: str, checkpoint: str) -> dict:
@@ -44,6 +55,60 @@ def matched_model(variant: str, checkpoint: str) -> dict:
     return model
 
 
+def resume_east02(
+    model_file: Path, variant: str, census: str, planning_prefix: Path, *, secret_refs: tuple[str, ...], dry_run: bool
+) -> None:
+    """Repartition existing December run IDs while retaining their resumable result roots."""
+    configure_coreweave_s3()
+    arm = "static" if variant == "static-brake" else variant
+    rows = json.loads(StoragePath(census).read_text())["rows"]
+    run_ids = {row["benchmark"]: row["run_id"] for row in rows if row["arm"] == arm and "run_id" in row}
+    if set(run_ids) != set(json.loads(RUN_MANIFEST.read_text())) - {"ds-1000"}:
+        raise ValueError("The recovery census must pin the 22 East 02A run IDs")
+    checkout = current_checkout(find_project_root())
+    if checkout.dirty:
+        raise ValueError("Run the East 02A recovery from a committed checkout")
+    # An isolated discovery prefix allows the stock planner to compile all pins
+    # while the previous coordinators still hold the original run leases.
+    plan = plan_launch(
+        POLICIES[DECEMBER_POLICY],
+        prepare_model(load_model_config(model_file)),
+        baseline=False,
+        checkout=checkout,
+        evaluations=run_ids,
+        records_prefix=str(planning_prefix),
+        federated_cluster="cw-us-east-02a",
+        priority_band=job_pb2.PRIORITY_BAND_BATCH,
+        secret_refs=secret_refs,
+        tags=JobTags(category="evaluation", gh_issue="marin-community/marin-logbooks#242"),
+    )
+    batches = []
+    for batch in plan.batches:
+        bound = []
+        for evaluation in batch.evaluations:
+            identity = evaluation.identity
+            old_id = run_ids.pop(identity.eval_ref.name)
+            if PolicyRunId.parse(old_id).base != PolicyRunId.parse(identity.run_id).base:
+                raise ValueError(f"Recovery policy inputs changed for {identity.eval_ref.name}")
+            resumed = replace(identity, run_id=old_id, output_dir=f"{EAST02_RECORDS}/{old_id}/results")
+            bound.append(replace(evaluation, identity=resumed))
+        for part in range(min(2, len(bound))):
+            group = replace(
+                batch,
+                group_id=f"{batch.group_id}-p{part + 1}",
+                records_prefix=EAST02_RECORDS,
+                evaluations=tuple(bound[part::2]),
+            )
+            print(f"Resume {group.group_id} on {group.accelerator.label}, max_concurrent={group.max_concurrent}")
+            for evaluation in group.evaluations:
+                print(f"  {evaluation.identity.eval_ref.name} {evaluation.identity.run_id}")
+            batches.append(group)
+    if run_ids:
+        raise ValueError(f"Planner omitted pinned runs {sorted(run_ids)}")
+    if not dry_run:
+        _submit_batches(batches, "cw-us-east-02a")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("variant", choices=(*VARIANTS, *RL_CHECKPOINTS))
@@ -53,6 +118,7 @@ def main() -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--secret-ref", action="append", default=[])
     parser.add_argument("--public-region", choices=PUBLIC_REGIONS)
+    parser.add_argument("--resume-east02-census", help="Reuse the exact December run IDs in an East 02A recovery census")
     args = parser.parse_args()
     checkpoint = args.weights.rstrip("/")
     rl_model = args.variant in RL_CHECKPOINTS
@@ -75,10 +141,23 @@ def main() -> None:
         file = Path(temporary) / "model.yaml"
         file.write_text(yaml.safe_dump(matched_model(args.variant, checkpoint), sort_keys=False))
         load_model_config(file)
+        secret_refs = ("secret/tasks/users/me/evals", *args.secret_ref)
+        if args.resume_east02_census is not None:
+            if cluster != "cw-us-east-02a" or args.evaluations is not None or args.limit is not None:
+                parser.error("The East 02A recovery resumes the complete pinned census at full size")
+            resume_east02(
+                file,
+                args.variant,
+                args.resume_east02_census,
+                Path(temporary) / "discovery",
+                secret_refs=secret_refs,
+                dry_run=args.dry_run,
+            )
+            return
         options = [
             "launch",
             "--policy",
-            "marin-2026-12-10",
+            DECEMBER_POLICY,
             "--priority",
             "batch",
             "--federated-cluster",
@@ -87,8 +166,6 @@ def main() -> None:
             cluster,
             "--model-config",
             str(file),
-            "--secret-ref",
-            "secret/tasks/users/me/evals",
             "--tracking-gh-issue",
             "marin-community/marin-logbooks#242",
         ]
@@ -98,7 +175,7 @@ def main() -> None:
             options.extend(("--evaluations", args.evaluations))
         if args.limit is not None:
             options.extend(("--limit", str(args.limit)))
-        for secret in args.secret_ref:
+        for secret in secret_refs:
             options.extend(("--secret-ref", secret))
         cli.main(args=options)
 
