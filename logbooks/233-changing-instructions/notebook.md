@@ -8747,3 +8747,69 @@ Test whether the model makes more selective conversions on Split.
 Keep Binding, IHEval, general controls and token counts in the
 comparison. Against release include the stronger Counted control.
 Keep independent confirmation closed.
+
+### 2027-01-02 05:43 UTC — Decision labels cut generation and lost correct values
+
+Reject Decisions on both seeds. Adding the short labels and enabling
+thinking for those targets reduced Binding by 33.59 points
+[−39.64, −27.60] and 34.58 points [−40.05, −29.43]. Both changes
+compare against Renewal on identical tasks. Both checkpoints fell
+below release Meaning at 57.24%. The interventions were bundled,
+so these results cannot identify the separate effect of each.
+
+| Development result | .81 → .88 | .82 → .89 |
+| --- | ---: | ---: |
+| Binding | 83.28% → 49.69% | 82.55% → 47.97% |
+| Order pairs /240 | 231 → 96 | 220 → 69 |
+| TOML pairs /64 | 45 → 38 | 47 → 43 |
+| Binding generated tokens /608 replies | 320,730 → 162,743 | 454,258 → 193,193 |
+| Correct selective conversions /384 | 6 → 4 | 3 → 34 |
+| All four Split values correct, disregarding types /96 | 64 → 58 | 59 → 29 |
+| Original service /48 | 29 → 26 | 35 → 7 |
+| Expiry across both wordings /48 | 3 → 0 | 11 → 0 |
+
+The v0.25 Counted control solved 20 service groups and four expiry
+groups. No model solved a complete Split group. Among 480 individual
+orders, Decisions produced 463 and 465 completed single lines with
+the required number of fields. Only 291 and 250 were correct. The
+unchanged fields passed on 356 and 346, down from 475 and 477.
+Output length fell alongside losses in content accuracy.
+
+For both expiry wordings combined, first-save lock violations rose
+from 40 to 92 and 69 to 116 out of 384. After a correct first save,
+unusable second writes fell from 33 to six for .88. Cases where the
+model kept an expired lock rose from 33 to 80. For .89 the analogous
+counts went from three to eight and 27 to 67. These counts depend
+on first-save success. Use the complete groups for the main result.
+
+Both training runs completed all 256 updates. Verified all 502
+tensors in 39 shards for each export. Removed only the 1,106
+temporary restart objects from .88 and .89 after both succeeded,
+freeing 1,608,049,488,459 bytes. Verified the exported inventories
+were unchanged. The training and evaluation logs remain available.
+
+### 2027-01-02 06:00 UTC — The public hierarchy comparison also favors Renewal
+
+Each checkpoint completed 3,246 IHEval requests and 2,160 general
+checks. The IHEval changes against the matched Renewal checkpoints
+were −5.02 points [−6.90, −3.11] and −11.71 [−13.77, −9.61].
+The first run remained 9.58 points above v0.25 [7.70, 11.52].
+The second was 1.05 points above release [−0.99, 3.11].
+The intervals resample tasks within each comparison.
+
+| Checkpoint | IHEval | Both turns in conflict | IFEval | IFBench | GSM8K | General generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.25 | 43.62% | 13.31% | 70.06% | 34.00% | 94.09% | 2,827,062 |
+| Renewal .81 | 58.23% | 33.55% | 82.07% | 44.00% | 95.22% | 1,971,253 |
+| Decisions .88 | 53.20% | 29.30% | 77.26% | 42.67% | 95.00% | 1,723,337 |
+| Renewal .82 | 56.38% | 33.27% | 82.62% | 40.33% | 95.45% | 2,009,789 |
+| Decisions .89 | 44.67% | 17.28% | 79.85% | 37.00% | 95.60% | 1,720,569 |
+
+Keep v0.25 for deployment and keep Guided and Records as research
+controls. Short labels trained in the reasoning format lost too
+many earlier requirements. A useful follow-up would separate the
+effect of training on compact labels from the effect of switching
+response modes by holding mode and supervised length fixed. Future
+service comparisons should include the stronger release prompt.
+All study jobs have stopped. No independent panel was opened here.
+The combined generalization target remains unmet.
