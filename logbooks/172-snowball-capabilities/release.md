@@ -2856,3 +2856,23 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm prefbudget --version 2027.01.02.5
 uv run --no-sync python -m "$module" --arm prefbudget --version 2027.01.02.5 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-02 Prefbudget monitor results
+
+**Halving the training budget did not reduce monitor cutoffs.** Prefbudget finished with three, the same as Prefsolve. It met the direct accuracy and token targets but missed the 141/144 algebra requirement and the limits of two cutoffs and two algebra boundary faults. Skip practice and release evaluation for this checkpoint.
+
+| Greedy monitor | Algebra /144 | Direct GSM8K /64 | Generated tokens | Reasoning tokens | Cutoffs | Direct marker faults |
+|---|---:|---:|---:|---:|---:|---:|
+| Dualshort step 16 | 141 | 63 | 31,336 | 24,608 | 2 | 0 |
+| Prefsolve step 0 | 139 | 63 | 29,174 | 23,003 | 2 | 0 |
+| Prefsolve step 16 | 139 | 62 | 28,390 | 22,138 | 3 | 0 |
+| Prefbudget step 0 | 139 | 63 | 28,410 | 22,208 | 2 | 0 |
+| Prefbudget step 16 | 136 | 63 | 26,627 | 20,891 | 3 | 0 |
+
+From step zero, Prefbudget lost three algebra answers and recovered none. One became a cutoff and two finished with incorrect answers. The two initial cutoffs persisted. All direct grades stayed the same. The 136 shared algebra successes used 19,861 then 18,027 tokens. The 63 shared direct successes used 4,807 then 4,355. That saves 2,286 tokens on shared successes and 1,783 overall.
+
+All 16 training panels matched [Prefsolve](#2027-01-02-prefsolve-monitor-results). At step 16 Prefbudget lost three algebra answers and gained one direct answer relative to Prefsolve. It saved 1,130 tokens on 136 shared algebra successes and 409 on 62 shared direct successes. The same initial policy already varied by 764 generated tokens between runs. Four algebra grades flipped at step zero, two each way. Only 142 of 208 initial replies were identical token for token. The small final accuracy difference is difficult to attribute to the training budget alone.
+
+Replay matched all 11,728 grades and reproduced the length penalties across 2,048 training groups. All responses respected the 2,048 training and 1,024 monitor token limits. Training cutoffs increased from 36 to 99 compared with Prefsolve. Among 5,376 algebra draws, 200 exceeded 1,024 tokens, compared with 197 for Prefsolve.
+
+From the first four updates to the last four, sampled algebra boundary faults went from 31/1,364 to 31/1,352 and replies over 512 tokens from 109 to 126. Direct marker faults fell from 4/684 to 2/696 and direct replies over 512 tokens from two to zero.
