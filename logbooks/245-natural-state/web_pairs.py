@@ -4,6 +4,7 @@
 import argparse
 import gzip
 import json
+import os
 import posixpath
 import re
 import time
@@ -220,6 +221,12 @@ def scan(files, counts):
 
 
 def run(raw, output, n):
+    replicas = int(os.environ.get("IRIS_NUM_TASKS", 1))
+    index_in_job = 0
+    if replicas > 1:
+        index_in_job = int(os.environ["IRIS_TASK_ID"].split("/")[-1].split(":")[0])
+        assert 0 <= index_in_job < replicas
+        output = output.removesuffix(".jsonl.gz") + f"-{index_in_job}.jsonl.gz"
     fs, path = filesystem_for(raw)
     shards = sorted(p for p in fs.find(path) if p.endswith(".parquet"))
     assert len(shards) >= n
@@ -230,7 +237,7 @@ def run(raw, output, n):
     if target.exists(key):
         raise FileExistsError(key)
     with target.open(key, "wb") as stream, gzip.GzipFile(fileobj=stream, mode="wb", mtime=0) as out:
-        for index in range(n):
+        for index in range(index_in_job, n, replicas):
             shard = shards[(2 * index + 1) * len(shards) // (2 * n)]
             with fs.open(shard, "rb") as handle:
                 for batch in pq.ParquetFile(handle).iter_batches(
