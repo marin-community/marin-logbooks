@@ -5,6 +5,7 @@
 
 import argparse
 import asyncio
+import re
 from hashlib import sha256
 from itertools import product
 
@@ -36,16 +37,16 @@ from verifyit.spec import McqExtraction, McqSpec
 
 FAMILY = "longbench-v2"
 MIN_PASSAGE_DISTANCE = 4096
-MIN_QUOTE_LENGTH = 32
+PASSAGE_TARGET = 1200
 LABELS = "ABCD"
 INSTRUCTION = (
     "Author a natural question asking which combination describes two observations in the supplied document. "
     "Each observation must require identifying and reasoning about a particular record or event in the document. "
-    "Use a passage from the first section for the first observation and a passage from the last section for "
-    "the second. For each observation give the supported value, "
-    "a plausible incompatible alternative, a unique verbatim quotation of at least 32 characters with no "
-    "ellipses or omitted words, and a sentence explaining the inference "
-    "from the quotation to the supported value. Neither value should be deducible from the question or common "
+    "Use a passage from the first third for the first observation and a passage from the last third for "
+    "the second. For each observation give its numeric passage label, the supported value, a plausible "
+    "incompatible alternative, and a sentence explaining the inference from the labelled passage to the "
+    "supported value. Pick facts directly supported by the cited text. Do not repeat the passage verbatim. "
+    "Neither value should be deducible from the question or common "
     "knowledge alone. Write the question and each value on one line. Avoid a false premise. "
     "Do not refer to the generation process or to the answer alternatives in the question."
 )
@@ -54,7 +55,7 @@ INSTRUCTION = (
 class Observation(BaseModel):
     supported: str
     alternative: str
-    quotation: str
+    passage: int
     explanation: str
 
 
@@ -68,20 +69,31 @@ class UnusableDraft(ValueError):
     """A measured draft decline that can be logged without source text."""
 
 
+def passage_spans(document):
+    """Index consecutive document spans at nearby word boundaries."""
+    starts = [0]
+    for offset in range(PASSAGE_TARGET, len(document), PASSAGE_TARGET):
+        boundary = re.search(r"\s", document[offset:offset + PASSAGE_TARGET])
+        if boundary is not None and offset + boundary.end() < len(document):
+            starts.append(offset + boundary.end())
+    return tuple(zip(starts, (*starts[1:], len(document)), strict=True))
+
+
 def choice_task(row, draft, key):
     """Build four crossed choices and keep the original source bytes in context."""
     document = row["text"]
     if document_has_visible_cue(document):
         raise UnusableDraft("visible_source_cue")
-    normalized = " ".join(document.split())
-    quotes = tuple(" ".join(observation.quotation.split()) for observation in (draft.first, draft.second))
-    if any(len(quote) < MIN_QUOTE_LENGTH for quote in quotes):
-        raise UnusableDraft("quotation_too_short")
-    if any(normalized.count(quote) != 1 for quote in quotes):
-        raise UnusableDraft("quotation_missing_or_ambiguous")
-    earlier, later = sorted((normalized.index(quote), len(quote)) for quote in quotes)
-    if later[0] - sum(earlier) < MIN_PASSAGE_DISTANCE:
+    spans = passage_spans(document)
+    indexes = (draft.first.passage, draft.second.passage)
+    if any(not 1 <= index <= len(spans) for index in indexes):
+        raise UnusableDraft("unknown_source_passage")
+    passages = tuple(spans[index - 1] for index in indexes)
+    first, second = passages
+    if second[0] - first[1] < MIN_PASSAGE_DISTANCE:
         raise UnusableDraft("passages_too_close")
+    if first[0] >= len(document) // 3 or second[1] <= len(document) * 2 // 3:
+        raise UnusableDraft("premise_not_supported_by_both_sections")
     values = (
         (draft.first.supported, draft.first.alternative),
         (draft.second.supported, draft.second.alternative),
@@ -101,8 +113,8 @@ def choice_task(row, draft, key):
     lines = "\n".join(f"{label}. {option}" for label, option in zip(LABELS, options, strict=True))
     question = f"{draft.question}\n\n{lines}\n\nReply with exactly one option letter."
     derivation = "\n\n".join(
-        f"{observation.explanation}\n\nSource passage: {observation.quotation}"
-        for observation in (draft.first, draft.second)
+        f"{observation.explanation}\n\nSource passage: {document[start:end].strip()}"
+        for observation, (start, end) in zip((draft.first, draft.second), passages, strict=True)
     )
     task = TaskSpec(
         id=f"native-longbench-{row['seed_id'][:24]}",
@@ -138,14 +150,16 @@ def choice_task(row, draft, key):
 
 async def draft_question(client, row):
     document = row["text"]
-    first_end, middle_end = len(document) // 3, len(document) * 2 // 3
-    separated = (
-        f"First section:\n{document[:first_end]}\n\nMiddle section:\n{document[first_end:middle_end]}"
-        f"\n\nLast section:\n{document[middle_end:]}"
+    spans = passage_spans(document)
+    split = len(spans) // 3
+    numbered = "\n\n".join(
+        f"Passage {index}:\n{document[start:end]}"
+        for index, (start, end) in enumerate(spans, 1)
     )
+    instruction = f"{INSTRUCTION} First third labels: 1–{split}. Last third labels: {len(spans) - split + 1}–{len(spans)}."
     response = await client.chat.completions.create(
         model=PACKET_JUDGE_MODEL,
-        messages=[{"role": "system", "content": INSTRUCTION}, {"role": "user", "content": separated}],
+        messages=[{"role": "system", "content": instruction}, {"role": "user", "content": numbered}],
         max_tokens=8192,
         temperature=0.2,
         extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
