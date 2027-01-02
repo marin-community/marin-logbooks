@@ -8457,3 +8457,54 @@ to 34 of 48 [−35.42, −10.42 points]. On the temporary lock task
 each wording alone improved from two to seven records, but both
 runs completed just one under both wordings. Keep the independent
 panel closed.
+
+### 2027-01-02 02:44 UTC — Renewal reduced first-save violations but lost complete service histories
+
+**Do not promote either new recipe.** Renewal improved the immediate
+response to a lock. It did not consistently complete both writes
+under every wording. Both new recipes lost complete service histories
+against their own controls. The public hierarchy results still favor
+the original Guided and Records sequence over Editions.
+
+Both Renewal exports passed the 256-step loss and 502-tensor audit.
+Verified 384 permission requests per wording, 608 Binding requests,
+192 original service histories, the two 192-history temporary lock
+panels, 3,246 IHEval responses and 2,160 general responses for
+each model. The expiry panels replayed exactly. Seed order below
+is 20261020 followed by 20261021.
+
+| Development result | Records .69 → Renewal .81 | Records .70 → Renewal .82 |
+| --- | ---: | ---: |
+| Changed protected field on save one, plain /192 | 41 → 32 | 63 → 35 |
+| Changed protected field on save one, reminder /192 | 27 → 8 | 48 → 34 |
+| Both saves correct after expiry, plain /96 | 39 → 44 | 48 → 58 |
+| Both saves correct after expiry, reminder /96 | 50 → 64 | 67 → 76 |
+| All four histories, plain /48 | 9 → 9 | 13 → 16 |
+| All four histories, reminder /48 | 15 → 16 | 19 → 22 |
+| All eight across wordings /48 | 2 → 3 | 7 → 11 |
+| Original service task, all four /48 | 38 → 29 | 41 → 35 |
+| Binding | 82.81% → 83.28% | 81.77% → 82.55% |
+| Complete type permission groups /96 | 0 → 0 | 0 → 0 |
+
+With service records paired within domain, the differences on the
+primary eight-history comparison were +2.08 points [−6.25, 10.42]
+and +8.33 [−6.25, 22.92]. The changes on the original service
+test were −18.75 [−33.33, −4.17] and −12.50 [−22.92, −2.08].
+At the first seed, 14 of 22 individual histories that regressed had
+an invalid second write after a correct first save. At the second,
+five of ten losses were on the first booking save. The main errors
+differ between seeds.
+
+| Policy | IHEval | Both turns in conflict | IFEval | IFBench | GSM8K | General output tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Renewal .81 | 58.23% | 33.55% | 82.07% | 44.00% | 95.22% | 1,971,253 |
+| Renewal .82 | 56.38% | 33.27% | 82.62% | 40.33% | 95.45% | 2,009,789 |
+| Editions .83 | 46.73% | 17.74% | 80.96% | 35.33% | 94.54% | 2,102,718 |
+
+The paired IHEval differences between Renewal and Records were
+0.00 [−1.48, 1.45] and +0.59 [−0.99, 2.16]. Editions .83 fell
+5.21 points [−6.90, −3.51] behind Guided .52. Binding fell
+5.10 points [−9.74, −0.57]. Thus checking the original tasks
+reveals a loss that tests of lock duration alone would miss.
+All development servers have stopped. The independent multi-turn
+target remains unmet.
