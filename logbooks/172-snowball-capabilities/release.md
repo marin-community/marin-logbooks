@@ -2798,3 +2798,19 @@ Against Preference, Longpair gained four answers and lost three. On their 237 sh
 | Longpair | 11 | 8 | 13,670 | 2,684 |
 
 Eight of ten long algebra replies were correct. The one long direct reply was incorrect. The [initial loss discrepancy](#longpair-export-and-initial-loss-audit) limits attribution. This checkpoint gave no evidence of a reduction in the total cost of long replies.
+
+### 2027-01-02 Prefsolve training protocol
+
+Can fresh on-policy updates shorten correct answers while preserving the clean marker behavior of the [preference checkpoint](#2027-01-02-preference-practice-results)? Longpair increased the cost of replies over 512 tokens. Return to the step-11 preference export and measure its own baseline before training. The initial preference loss discrepancy remains unresolved.
+
+[Prefsolve](../../experiments/post_training/capabilities172/release_length.py) starts a fresh optimizer and repeats Dualboth’s 16 updates with seed 1721231. Both modes charge for length relative to the shortest clean success in fully solved groups. Use the same scorer, sampling settings and unchanged evaluation rewards. Compare with Dualboth to study sensitivity to the starting policy. Differences include all intervening training.
+
+Only step 16 can advance. Apply the [mixed stopping criteria](#2027-01-01-continue-the-mixed-stopping-trial). Require at least 141/144 algebra and 63/64 direct correct, neither below step zero, no direct marker faults, at most two algebra boundary faults and at most two cutoffs. Generated and reasoning totals must each beat step zero and the Dualshort reference of 31,336 and 24,608 tokens. Replay training groups and charges, compare first and last four updates for sampled marker faults and long replies, and report paired changes on shared successes. Keep the practice and release gates unchanged.
+
+The staged 560 training and 208 monitor rows matched Dualboth exactly. All 39 targeted tests passed. Preflight verified the model against the export manifest, matched the SkyRL recipe and checked interactive priority for the coordinator, five training nodes and four export nodes. Each GPU node uses eight H100s in Reno. Training has a two-hour limit.
+
+```bash
+module=experiments.post_training.capabilities172.release_length
+uv run --no-sync python -m "$module" --arm prefsolve --version 2027.01.02.4
+uv run --no-sync python -m "$module" --arm prefsolve --version 2027.01.02.4 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
+```

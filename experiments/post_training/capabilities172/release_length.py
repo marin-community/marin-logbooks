@@ -11,12 +11,14 @@ from marin.execution.build_context import resolve_version
 from marin.execution.lazy import OUT, ArtifactStep, apply
 from marin.rl.cli import rl_build_options
 from marin.rl.skyrl import ArtifactHfModel
+from marin.training.training import LevanterCheckpoint
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TaskSpec
 
 from experiments.post_training.capabilities172 import (
     compact_sft,
     materialize,
+    preference_pairs,
     release_budgets,
     release_dual,
     release_rl,
@@ -31,6 +33,7 @@ CONTROL_VERSION = "2027.01.01.2"
 DUAL_VERSION = "2027.01.01.7"
 DUAL16_VERSION = "2027.01.01.8"
 DUAL_SHORT_VERSION = "2027.01.01.9"
+PREFMEM_VERSION = "2027.01.02.2"
 
 
 class Arm(StrEnum):
@@ -43,6 +46,7 @@ class Arm(StrEnum):
     DUAL_TAIL = "dualtail"
     DUAL_BOTH = "dualboth"
     BOTH_13 = "both13"
+    PREF_SOLVE = "prefsolve"
     TREATMENT = "length16"
     SOLVED = "solved16"
     RETAIN = "retain16"
@@ -72,8 +76,18 @@ def stage_dual_length(*, source: str, output: str, reference: str) -> None:
     materialize.write_panel(output, "validation.parquet", monitor)
 
 
-def experiment(version: str, arm: Arm) -> ArtifactStep:
-    """Initialize a new optimizer from the selected read-only policy export."""
+def initial_model(arm: Arm) -> ArtifactHfModel:
+    """Resolve a Levanter step directory or a SkyRL policy export."""
+    if arm == Arm.PREF_SOLVE:
+        policy = ArtifactStep.adopt(
+            "models/ih172-prefmem-step11",
+            PREFMEM_VERSION,
+            source=f"checkpoints/ih172/release28-prefmem/{preference_pairs.DATA_SHA}/{PREFMEM_VERSION}/hf/step-11",
+            kind=LevanterCheckpoint,
+            read_only=True,
+        )
+        return ArtifactHfModel(policy, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path="")
+
     if arm in (Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH, Arm.BOTH_13):
         parent, revision, step = Arm.DUAL_SHORT.job_name, DUAL_SHORT_VERSION, MATCHED_UPDATES
         source_name = "inputs/ih172-dualshort-exports"
@@ -90,9 +104,14 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
         parent, revision, step = release_rl.ARM, PILOT_VERSION, release_rl.UPDATES
         source_name = "inputs/ih172-stoprl-exports"
     exports = ArtifactStep.adopt(source_name, revision, source=f"{parent}/{revision}/exports", read_only=True)
-    model = ArtifactHfModel(
+    return ArtifactHfModel(
         exports, release_rl.TOKENIZER, release_rl.TOKENIZER_REVISION, relative_path=f"global_step_{step}/policy"
     )
+
+
+def experiment(version: str, arm: Arm) -> ArtifactStep:
+    """Initialize a new optimizer from the selected read-only policy export."""
+    model = initial_model(arm)
     preset = replace(release_rl.stopping_preset(), model=model)
     if arm in (Arm.EARLY, Arm.MEDIAN, Arm.BOTH_13):
         preset = replace(preset.with_updates(EARLY_UPDATES), checkpoint_every=EARLY_UPDATES, seed=EARLY_SEED)
@@ -101,7 +120,15 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
 
     dataset = f"datasets/{arm.job_name}"
     source = release_rl.worked_source()
-    if arm in (Arm.DUAL_SHORT, Arm.DUAL_MORE, Arm.DUAL_MEDIAN, Arm.DUAL_TAIL, Arm.DUAL_BOTH, Arm.BOTH_13):
+    if arm in (
+        Arm.DUAL_SHORT,
+        Arm.DUAL_MORE,
+        Arm.DUAL_MEDIAN,
+        Arm.DUAL_TAIL,
+        Arm.DUAL_BOTH,
+        Arm.BOTH_13,
+        Arm.PREF_SOLVE,
+    ):
         reference = {
             Arm.DUAL_SHORT: release_budgets.SOLVED_LABEL,
             Arm.DUAL_MORE: release_budgets.SOLVED_LABEL,
@@ -109,6 +136,7 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
             Arm.DUAL_TAIL: release_budgets.TAIL_LABEL,
             Arm.DUAL_BOTH: BOTH_SHORTEST,
             Arm.BOTH_13: BOTH_SHORTEST,
+            Arm.PREF_SOLVE: BOTH_SHORTEST,
         }[arm]
         data = apply(dataset, stage_dual_length, version=version, source=source, output=OUT, reference=reference)
     elif arm == Arm.DUAL:
@@ -121,7 +149,7 @@ def experiment(version: str, arm: Arm) -> ArtifactStep:
             dataset, release_budgets.stage_solved, version=version, source=source, output=OUT, reference=reference
         )
     else:
-        data = apply(dataset, release_budgets.stage, version=version, source=source, exports=exports, output=OUT)
+        data = apply(dataset, release_budgets.stage, version=version, source=source, exports=model.step, output=OUT)
     return release_rl.training_step(arm.job_name, version, preset, data)
 
 
