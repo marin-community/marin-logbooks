@@ -1020,3 +1020,7 @@ Each cell covers two draws on the same 120 tickets at one held-out shop. Step 32
 Run `python -m logbooks.206-festival.resume_browser DIRECTORY DIGEST` with the private reports and shop archive. The [browser](resume_browser.py) replays the first two turns of calls and results on reset and leaves the remaining work to the operator. All 477 reachable histories matched the original tool outputs. Browser checks covered both checkpoints, mobile layout, reset, calls and grading.
 
 Two four-H100 interactive jobs succeeded without preemption in 15m03s and 18m50s, about 2.26 H100-hours in total. No training or user simulation ran. Private analysis archive SHA-256 `d2e07870d61ef665ae26fcdf37ee6f81a79150ac43072ce0c1fef413944acefc`.
+
+### Interruptions during settlement
+
+2027-01-02 UTC. Generate alternative follow-ups with the same frozen GLM checkpoint using `python -m logbooks.206-festival.interrupt_teacher OUTPUT` on two interactive H100s. Use only complete GLM messages and existing speaker identities. Keep generated text private. Compare an unchanged case with a new customer destination, a conflicting peer suggestion after the same change, and a partial payment by another agent. Use the original held-out shop and replay actual model history. Inspect existing errors on CPU in parallel to distinguish stale reads, accounting mistakes, tool errors and final record mismatches.
