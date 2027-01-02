@@ -161,13 +161,14 @@ def publish_screened(pilot: StoragePath, output: StoragePath, runtime: str) -> N
     flags = set(read(screen / "seed-decon-encoder-cpu.json")["flagged_seed_ids"])
     verdicts = read(screen / "l2-verdicts.json")
     kept = [
-        row for row in rows
+        {**row, "l1_flag": False, "l2_verdict": "INDEPENDENT"} for row in rows
         if row["workpiece"] not in flags and verdicts[row["workpiece"]]["verdict"] == "INDEPENDENT"
     ]
     bands = Counter(row["difficulty"]["band"] for row in kept)
     screened = screen / "receipt.json"
     write(screened, {
         **receipt, "items": kept, "accepted": len(kept), "bands": bands,
+        "l2_models": read(screen / "l2-models.json"),
         "holdout_declines": len(rows) - len(kept),
     })
     publish_acceptances(pilot, screened, runtime)

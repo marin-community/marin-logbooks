@@ -4,7 +4,10 @@
 """Exercise fixed-interval references through the runtime answer extractor."""
 
 import pytest
-from p1_genomeqa_direct import interval_question, verified_interval_task
+from p1_decon import CONTROL_COUNT, read, write
+from p1_genomeqa_direct import interval_question, publish_screened, verified_interval_task
+from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading import answer_submission, grade_result
 from taskcompendium.models import ConversationTrace, GradingAttempt, TextMessage, verifyit_spec
 from taskforge.stages.quality import read_choices
@@ -46,3 +49,37 @@ def test_tied_and_unrecorded_comparisons_are_skipped():
     assert interval_question("annotation-ordering", [[5, 13], [5, 11]]) is None
     assert interval_question("interval-comparison", [[5, 13], [20, 28]]) is None
     assert interval_question("strand-interpretation", [[5, 13], [20, 28]]) is None
+
+
+def test_interval_publication_requires_both_holdout_screens(tmp_path, monkeypatch):
+    pilot = StoragePath(str(tmp_path))
+    output = pilot / "interval-canary"
+    rows = [
+        {"workpiece": name, "digest": name, "difficulty": {"band": "TOO_EASY"}}
+        for name in ("kept", "lexical-match", "related")
+    ]
+    write(output / "receipt.json", {
+        "runtime": "test", "packet_sha256": FINAL_PACKET_SHA, "family": "genomeqa", "items": rows,
+    })
+
+    def screen(_stage, target, _index, _references, accepted, *_options):
+        assert [row["final_digest"] for row in accepted] == [row["digest"] for row in rows]
+        write(target / "seed-decon-encoder-cpu.json", {"flagged_seed_ids": ["lexical-match"]})
+        write(target / "l2-verdicts.json", {
+            "kept": {"verdict": "INDEPENDENT"},
+            "lexical-match": {"verdict": "INDEPENDENT"},
+            "related": {"verdict": "DERIVATIVE"},
+        })
+        write(target / "l2-receipt.json", dict.fromkeys(
+            ("known_positives", "screen_positive_hits", "verified_positive_hits"), CONTROL_COUNT,
+        ))
+        write(target / "l2-models.json", {"screen": "fixture", "verify": "fixture"})
+
+    published = []
+    monkeypatch.setattr("p1_genomeqa_direct.run_screen", screen)
+    monkeypatch.setattr("p1_genomeqa_direct.publish_acceptances", lambda _, path, __: published.append(read(path)))
+
+    publish_screened(pilot, output, "test")
+
+    assert [item["digest"] for item in published[0]["items"]] == ["kept"]
+    assert published[0]["holdout_declines"] == 2
