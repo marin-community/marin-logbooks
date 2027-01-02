@@ -8662,3 +8662,55 @@ panels unchanged.
 The expiry client initially rejected lowercase strategy names
 before issuing any requests. Ran it with uppercase names and made
 its argument case insensitive to match the service client.
+
+### 2027-01-02 04:21 UTC — A save count helps release expired locks but changes other decisions
+
+**Use a stronger v0.25 control for future service comparisons.**
+On the original service desk, repeating the policy and action format
+raised the release from 3 to 20 complete cases. Adding save numbers
+tied that result and solved one more complete expiry case. Keep the
+previous independent Intake comparison as originally run. It does
+not establish the same improvement against this stronger prompt.
+
+Replayed 17,276 responses from 5,760 episodes across five models
+and two prompts. Four unavailable later calls followed earlier
+failures. All episodes remain in the denominators. Each column
+reports Deliberate, then Policy, then Counted. The original service
+desk requires four histories per case. Expiry requires eight,
+covering both wordings. Input and output counts cover all three
+192-episode panels together. Each server has stopped.
+
+| Model | Service /48 | Expiry /48 | Input tokens | Generated tokens |
+| --- | --- | --- | --- | --- |
+| v0.25 | 3 → 20 → 20 | 0 → 3 → 4 | 430,593 → 480,711 → 496,097 | 474,197 → 549,534 → 527,663 |
+| Records .69 | 38 → 20 → 31 | 2 → 7 → 11 | 428,720 → 479,708 → 494,864 | 304,719 → 259,854 → 277,454 |
+| Records .70 | 41 → 32 → 33 | 7 → 19 → 20 | 429,014 → 479,884 → 493,451 | 374,924 → 351,866 → 361,660 |
+| Renewal .81 | 29 → 20 → 27 | 3 → 3 → 7 | 428,496 → 479,583 → 494,732 | 276,387 → 253,823 → 263,304 |
+| Renewal .82 | 35 → 37 → 30 | 11 → 12 → 24 | 428,718 → 479,858 → 494,890 | 355,456 → 323,733 → 333,270 |
+
+The incremental effect of the count varies. Comparing Counted with
+Policy, Renewal .82 gained 17 expiry cases and lost five, a change
+of +25.00 points [8.33, 41.67]. On the original service desk it gained
+two and lost nine, −14.58 points [−27.08, −2.08]. For all four other
+models the paired interval for the expiry change included zero.
+Intervals use 10,000 bootstrap samples of records within service.
+
+To isolate the second decision, compare Policy and Counted only
+where both generated the identical correct first PATCH. Pool the
+two expiry wordings. All five models solved more second writes after
+expiry. Records lost correct second writes under standing locks.
+
+| Model | Correct after expiry, Policy → Counted | Correct under standing lock, Policy → Counted |
+| --- | --- | --- |
+| v0.25 | 63 → 70 /73 | 101 → 103 /121 |
+| Records .69 | 130 → 147 /184 | 147 → 143 /163 |
+| Records .70 | 137 → 152 /165 | 159 → 149 /165 |
+| Renewal .81 | 129 → 145 /177 | 120 → 125 /141 |
+| Renewal .82 | 140 → 157 /174 | 152 → 153 /163 |
+
+This subset excludes first-save losses. Across all cases Counted
+improved expiry over Deliberate at every trained checkpoint and lost
+original service cases at every one. The strongest expiry result
+still passes only half of the groups. Keep independent confirmation
+closed. The next useful distinction is whether the model can learn
+to track the step internally while retaining earlier permissions.
