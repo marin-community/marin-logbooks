@@ -3583,3 +3583,16 @@ uv run --no-sync python -m experiments.post_training.capabilities172.transfer_fr
 ```
 
 These checks establish data integrity only. The short calculations omit long multiplication steps, so test value accuracy separately from format compliance on unseen operands. Keep the existing transfer hold and practice gates. No model was trained or evaluated in this check.
+
+### 2027-01-02 Offline multi-turn training check
+
+[Generate synthetic practice](../../experiments/post_training/capabilities172/transfer_tools.py) for two workflows with different tools and prompts from the transfer monitor. [Independent replay](../../experiments/post_training/capabilities172/test_transfer_tools.py) verified 32 counter updates, 24 earliest eligible holds and 8 schedules requiring no change. Every schedule includes a departure exactly at the excluded cutoff. Varying the time gaps and number of eligible departures removes the fixed offset shortcut in the first draft.
+
+The pinned tokenizer and Levanter chat preprocessor matched the serving prefix on all 216 assistant turns across 64 JSONL records. The loss mask covered each assistant reply through its end marker and excluded user and tool context. There were 5,902 supervised tokens and at most 466 total tokens per record. The private JSONL SHA-256 is `8762af7fa736fc4f01f49726ea69f465bc8cc8c27d4df1eb6f899fff926f07af`.
+
+```bash
+umask 077
+uv run --no-sync python -m experiments.post_training.capabilities172.transfer_tools "$TOKENIZER" "$OUTPUT_JSONL"
+```
+
+This checks in-memory preprocessing after JSON decoding. Verify that the training reader preserves nested arguments and masks before training. The transfer hold and practice gates remain in effect. No model ran in this check.
