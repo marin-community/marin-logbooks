@@ -3147,3 +3147,31 @@ uv run --no-sync python -m "$module" compare "$OUTPUT" "$OUTPUT/release" "$OUTPU
 uv run --no-sync python -m "$module" compare "$OUTPUT" "$OUTPUT/release" "$OUTPUT/literal"
 uv run --no-sync python -m "$module" compare "$OUTPUT" "$OUTPUT/sentence" "$OUTPUT/literal"
 ```
+
+### 2027-01-02 Early finish feasibility and protocol
+
+**Can release already answer hard math correctly after 1,024 reasoning tokens?** The [first-box bound](#how-much-shorter-would-new-solutions-need-to-be) rules out waiting for a box on the previous release draws. It leaves open whether the model could give the answer earlier if asked to finish. Test the frozen v0.1 release before investing in another fit. This is a diagnostic on training questions. No checkpoint or decoding change qualifies for release on this evidence.
+
+**Offline checks.** Among 192 saved Hardmix release math replies, 61 had already closed before the intervention and 131 would have required a new ending. Every interrupted prefix had one leading opening marker and no nested opening. The matched template encodes each reasoning marker as one token. The 1,024-token allowance leaves room for both markers and a final answer within the previous math budget of about 1,302 generated tokens per question. Evaluate against the new panel's own unrestricted totals.
+
+Use [the panel builder](../../experiments/post_training/capabilities172/early_finish.py) with the pinned breadth training sources, practice directory, test exclusions and private Hardmix directory. Keep private labels and original outputs local. The question packet has no targets. The six remaining pools after the source and exclusion checks contained 180 and 192 intermediate algebra questions, 15 and 57 counting and probability questions, and 33 and 126 number theory questions at Levels 4 and 5 respectively. Choose 12 Level 4 and 20 Level 5 questions per subject by a fixed question hash. This gives equal subject weights, identical difficulty mixes and windows divisible by 16. We also checked the 96 selected question templates against 23,104 records from 41 previous input and practice files after normalizing numbers, whitespace and case. No match was found. These checks do not establish absence from pretraining.
+
+```bash
+module=experiments.post_training.capabilities172.early_finish
+uv run --no-sync python -m "$module" "$BREADTH" "$PRACTICE" "$MATH_TEST" "$GSM_TEST" "$HARDMIX" "$OUTPUT"
+```
+
+| Private input | SHA-256 |
+| --- | --- |
+| 96 questions and labels | 1f5f353fbddf535ec056458d47a70bbed04a2cdb80a4ad76049347d6c42db79b |
+| Paired chat requests | 5c08dadf1d474c1f4f7a5f7070ecd2c5eafd643753db40a6834aa96f1acf09b8 |
+| Expected prompt token IDs | e6fef8be8200090226bc4603477739ad17da0307fe12251a04ac1323f7a36115 |
+
+**Freeze the comparisons before collecting replies.**
+
+1. Collect one normal thinking completion and one direct completion per question with the unchanged math instruction. Use the practice decoding settings, a 32,768-token maximum and common seed 172010300 plus the zero-based question index. Verify all prompt token IDs against local rendering, request identities and server counts. Keep the direct condition separate because its prompt changes the thinking header.
+2. For a thinking reply, inspect only the opening marker and the next 1,024 tokens. If already closed, keep that entire original reply in both continuation conditions. Otherwise retain exactly the opening marker and those 1,024 tokens. Require a valid single open span. Stop for an audit on unexpected prefixes and keep all 96 items in the denominator.
+3. Resume twice from the original prompt IDs and retained tokens. In one condition append the single closing token before resuming. In the control resume without it. Keep the same sampling settings and seed 172010500 plus the question index for both new endings. Reduce the original maximum by the retained output length including any inserted marker. Check that the server received the exact requested IDs. Verify fresh generation counters separately from the reconstructed output. Count retained tokens, any inserted close and the entire new suffix once per reconstructed reply. Record extra collection costs separately.
+4. Grade every reconstructed answer with the existing strict math grader. Report correct counts, gains and losses, malformed and unclosed spans, cutoffs, generated and reasoning totals on all questions and joint successes. Include results by subject and on the subset requiring continuation. Withhold exact reasoning ratios where malformed markers prevent measurement. Keep the unrestricted first draw as the reference. The resumed control measures how much changing the sampling path affects the comparison.
+
+**Decision.** A case for learning earlier termination requires matching the unrestricted correct count with clean boundaries and at most one third of each token total. Check whether the retained reasoning improves on direct answers and whether restarting alone explains the result. If forced endings lose accuracy, inspect the paired losses against the resumed control before considering any training. Keep the existing practice and 23-task release criteria intact. Only offline checks have run so far.
