@@ -65,8 +65,9 @@ def main() -> None:
         publish_screened_direct(pilot, output, args.runtime, FAMILY)
         return
     attempted = set()
-    if args.scale:
-        published = read(canary / "final-digest-screen/receipt.json")
+    screened_canary = canary / "final-digest-screen/receipt.json" if args.scale else None
+    if screened_canary is not None:
+        published = read(screened_canary)
         if not published["items"] or published["runtime"] != args.runtime or published["family"] != FAMILY:
             raise ValueError("ARC scale requires a published canary on the same runtime")
         previous = [base / f"certified-scale-{pin}-r{draw}" for draw in range(1, args.scale)]
@@ -100,7 +101,7 @@ def main() -> None:
         ))
     run_materialization(
         args.root, output, args.runtime, FAMILY, spare_slots=min(4, len(inputs)), refill_inputs=tuple(inputs),
-        canary_receipt=canary / "receipt.json" if args.scale else None,
+        canary_receipt=screened_canary,
     )
 
 

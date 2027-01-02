@@ -107,3 +107,18 @@ def test_interval_publication_records_l1_and_requires_independent_l2(tmp_path, m
     monkeypatch.setattr("p1_1405_author_publish.run_screen", lambda *_: pytest.fail("Replayed screening"))
     publish_screened_direct(pilot, output, "test", "genomeqa")
     assert published[1] == published[0]
+
+
+def test_native_scale_cannot_carry_forward_an_unscreened_canary(tmp_path):
+    pilot = StoragePath(str(tmp_path))
+    output = pilot / "scale"
+    write(output / "receipt.json", {
+        "runtime": "test",
+        "packet_sha256": FINAL_PACKET_SHA,
+        "family": "arc-agi-2",
+        "items": [],
+        "retained_canary": [{"digest": "workflow-accept-without-holdout"}],
+    })
+
+    with pytest.raises(ValueError, match="require independent final holdout receipts"):
+        publish_screened_direct(pilot, output, "test", "arc-agi-2")

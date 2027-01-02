@@ -143,6 +143,8 @@ def publish_screened_direct(pilot: StoragePath, output: StoragePath, runtime: st
     receipt = read(output / "receipt.json")
     if receipt["runtime"] != runtime or receipt["packet_sha256"] != FINAL_PACKET_SHA or receipt["family"] != family:
         raise ValueError("The direct canary receipt has different pins")
+    if any(row.get("l2_verdict") != "INDEPENDENT" for row in receipt.get("retained_canary", ())):
+        raise ValueError("Retained native canary tasks require independent final holdout receipts")
     rows = [
         {**item, "family": family, "final_digest": item["digest"]}
         for item in receipt["items"] if item["digest"]
