@@ -899,3 +899,31 @@ The three new panels share the original records, tools, grading targets, task ID
 GLM generated separate posts and complete conversations. Selection used verbatim model text, including selected excerpts and recombined posts, with identifier checks and spot review for contradictions and drafting instructions. These are synthetic messages from a single coworker before the first model action. The held-out shop has 40 two-message threads, 41 with three messages and 39 with four. The ticket appears earlier than the last message in 96/120. The wording and details in the two new styles can vary, so their contrast includes more than message boundaries. No private Slack data or litigation documents supplied the language.
 
 All 1,080 variants passed the reference, alternative, reset and seven negative trials on CPU. The original reference traces matched exactly. The SkyRL registry also passed reference, no-op and incorrect financial actions on each variant. Tokenization preserved message order. Browser checks covered changing the context on the same ticket without changing actions, undo, grading, and mobile layout. For the held-out shop, [context.py](context.py) evaluates three panels per frozen checkpoint and compares verified scores against the previously replayed original panel.
+
+### Workplace context results
+
+2027-01-02 UTC. Both frozen checkpoints completed the [registered comparison](https://github.com/marin-community/marin-logbooks/blob/d9395e1a7300dd803f0b46e06d66ad1dfdc67b1a/logbooks/206-festival/notebook.md#workplace-context-experiment). CPU replay matched all 3,840 attempts including the prior 960 controls. Each cell covers the same 120 held-out tickets and four seeds per ticket. Success requires the exact business outcome. No training used the new conversations.
+
+| Coworker message and system context | Release | Step 32 | Tickets solved at least once by step 32 |
+|---|---:|---:|---:|
+| Original request alone | 9/480 (1.9%) | 37/480 (7.7%) | 32/120 |
+| Original plus orientation | 39/480 (8.1%) | 162/480 (33.8%) | 81/120 |
+| Single handoff plus orientation | 19/480 (4.0%) | 116/480 (24.2%) | 74/120 |
+| Thread plus orientation | 20/480 (4.2%) | 105/480 (21.9%) | 64/120 |
+
+Keeping the original request fixed and adding orientation improved step 32 by 26.0 percentage points (95% interval +19.0 to +33.8) and release by 6.3 points (+3.1 to +10.0). Rewriting the request as a handoff cost step 32 9.6 points (−11.7 to −7.5). Several wording and detail changes accompanied removal of the policy reminder. The thread compared with the handoff changed step 32 by −2.3 points (−9.6 to +5.2) and release by +0.2 points (−2.1 to +2.3). These paired intervals resample eight incident categories 20,000 times within one fictional company.
+
+In the 96 threads where only earlier messages identified the ticket, step 32 successfully opened it in 375/384 attempts. It solved 85/384, equal to the count for single handoffs on those same tickets. Release opened it in 369/384 and solved 18/384. In the smaller group with the number in the final message, step 32 solved 20/96 versus 31/96 for single handoffs. These subgroups have different cases. They cannot isolate the effect of moving an identifier.
+
+| Diagnostic, release / step 32 | Original | With orientation | Handoff | Thread |
+|---|---:|---:|---:|---:|
+| Retrieved current policy, out of 480 | 25 / 156 | 247 / 450 | 142 / 380 | 153 / 370 |
+| Retrieved relevant operations report, out of 480 | 44 / 207 | 233 / 429 | 187 / 421 | 197 / 412 |
+| Retrieved all five sources before first successful write, out of 480 | 2 / 37 | 86 / 204 | 52 / 197 | 40 / 148 |
+| Correct outcome with those checks before writing, out of 480 | 2 / 14 | 21 / 93 | 12 / 74 | 9 / 55 |
+| Unnecessary financial action, out of 228 requiring none | 174 / 118 | 118 / 67 | 137 / 83 | 160 / 76 |
+| Omitted financial action, out of 252 requiring one | 39 / 61 | 55 / 74 | 66 / 66 | 38 / 69 |
+
+Use the single handoff as the primary measure and keep threads as a separate test. Reading the ticket number across messages worked well. Applying the rules before changing records remains a problem. Even on the strongest condition only 93/480 step-32 attempts both collected the five sources before writing and reached the correct outcome. These synthetic conversations cannot establish how often real coworkers use threads, how multiple speakers affect interpretation, or how agents handle corrections after they start work.
+
+The two GLM drafting jobs each used two interactive H100s. Two evaluation jobs used four interactive H100s each, eight at peak, with no preemptions. The private analysis archive has SHA-256 `266a739eb7566bb9a2f8bc470aaa8227baa0b4f10b3f4a681c0d7f615fa4db16`.
