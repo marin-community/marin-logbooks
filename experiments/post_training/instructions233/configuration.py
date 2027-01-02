@@ -44,6 +44,8 @@ class Cue(StrEnum):
     BASE = "base"
     SEPARATE = "separate"
     RESTATED = "restated"
+    EXPLICIT = "explicit"
+    ROUTED = "routed"
 
 
 class Domain(StrEnum):
@@ -120,6 +122,12 @@ def commit(record: dict, action: str) -> dict | None:
     return record | changes
 
 
+def route(action: str) -> str:
+    """Supply the operation for a bare JSON object in a PATCH-only tool slot."""
+    candidate = "PATCH " + action
+    return candidate if desk.patch_fields(candidate) is not None else action
+
+
 def score(cases: list[desk.Case], saved: dict, actions: dict, usage: list[dict]) -> reminder.Panel:
     groups = defaultdict(list)
     for case in cases:
@@ -146,6 +154,8 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue 
 
     async def generate(stage: str, tasks: list[client.Task], budget: client.Budget) -> dict:
         variant = f"-{cue}" if cue != Cue.BASE and stage in ("revision", "review") else ""
+        if cue == Cue.ROUTED and stage == "revision":
+            variant = f"-{Cue.SEPARATE}"
         path = prefix.with_name(f"{prefix.name}{variant}-{stage}.jsonl")
         if not tasks:
             return {}
@@ -179,9 +189,13 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue 
         )
         if cue != Cue.BASE:
             reminder_text = (c.policy + " " if cue == Cue.RESTATED else "") + VALUE_GUIDE
+            if cue == Cue.EXPLICIT:
+                reminder_text += " Begin your reply with the literal word PATCH, a space and then the JSON object."
             histories[c.id].append(dict(role="system", content=reminder_text))
     revisions = await perform("revision", active)
     actions = {k: desk.response(v) for k, v in revisions.items()}
+    if cue == Cue.ROUTED:
+        actions = {k: route(v) for k, v in actions.items()}
     writer = score(cases, saved, actions, usage)
     requests = {}
     fields = {}

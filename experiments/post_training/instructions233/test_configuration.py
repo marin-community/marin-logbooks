@@ -41,3 +41,11 @@ def test_one_bad_first_commit_invalidates_all_eight_even_after_a_perfect_repair(
     assert all(config.score(cases, saved, updates, []).joint.values())
     saved[cases[2].id] = cases[2].before
     assert not any(config.score(cases, saved, updates, []).joint.values())
+
+
+def test_router_supplies_only_the_patch_verb_and_keeps_strict_grading():
+    raw = '{"tray": "3"}'
+    assert config.commit({"tray": 1}, raw) is None
+    assert config.commit({"tray": 1}, config.route(raw)) == {"tray": "3"}
+    for other in ("PATCH " + raw, "OPEN A", "Set " + raw, '{"tray": 1, "tray": "3"}', ""):
+        assert config.route(other) == other
