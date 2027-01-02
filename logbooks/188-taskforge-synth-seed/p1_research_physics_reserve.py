@@ -5,6 +5,7 @@
 
 import argparse
 import asyncio
+import json
 import re
 from collections import Counter, defaultdict
 from hashlib import sha256
@@ -74,7 +75,7 @@ def physical_rows(shard, candidates, artifact):
                 }
 
 
-def prepare(root, output, references, count):
+def prepare(root, output, references, count, extra_draws):
     scope = root / "p1/seed-qualification/arxiv-scope-capacity-v1"
     source = read(scope / "receipt.json")
     artifact = source["document_artifact"]
@@ -88,6 +89,15 @@ def prepare(root, output, references, count):
     if reference_manifest["status"] != "complete":
         raise ValueError("Research seed screening requires the complete reference catalog")
     reserved = reserved_papers(root)
+    reserved_digests = {}
+    for draw in extra_draws:
+        path = draw / "seed-screen-input.json"
+        payload = path.read_bytes()
+        records = json.loads(payload)
+        if not records or any(row["family"] != FAMILY or not row["paper_id"] for row in records):
+            raise ValueError("A reserved Research draw lacks its paper identities")
+        reserved_digests[str(path)] = sha256(payload).hexdigest()
+        reserved.extend(records)
     excluded_ids = {str(row.get("paper_id", "")).casefold() for row in reserved}
     excluded_ids.update(
         paper.casefold()
@@ -132,6 +142,7 @@ def prepare(root, output, references, count):
         "source_shards": sorted({row["source_shard"] for row in selected}),
         "rows_by_subject": counts,
         "reserved_archived_rows": len(reserved),
+        "reserved_draws": reserved_digests,
         "excluded_paper_ids": len(excluded_ids),
         "reference_catalog_sha256": sha256((references / "_manifest.json").read_bytes()).hexdigest(),
     })
@@ -183,6 +194,7 @@ def main():
     parser.add_argument("--count", type=int, default=64)
     parser.add_argument("--partial-output", type=StoragePath)
     parser.add_argument("--l1-shards", type=int)
+    parser.add_argument("--reserve-draw", action="append", type=StoragePath, default=[])
     args = parser.parse_args()
     if args.count < len(SUBJECTS) or args.count % len(SUBJECTS):
         parser.error("The draw must allocate the same positive count to each physics subject")
@@ -192,7 +204,7 @@ def main():
         parser.error("A partial seal needs a separate output and the L1 replica count")
     references = args.root / "t6/writer-references-v1"
     if args.stage == "prepare":
-        prepare(args.root, args.output, references, args.count)
+        prepare(args.root, args.output, references, args.count, args.reserve_draw)
     elif args.stage == "l2":
         asyncio.run(compare(
             args.output, args.output / "pair-receipts", hosted=True,
