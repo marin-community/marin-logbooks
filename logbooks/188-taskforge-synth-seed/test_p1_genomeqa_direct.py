@@ -6,7 +6,7 @@
 import pytest
 from p1_1405_author_publish import publish_screened_direct
 from p1_decon import CONTROL_COUNT, read, write
-from p1_genomeqa_direct import interval_question, verified_interval_task
+from p1_genomeqa_direct import balanced_intervals, interval_question, verified_interval_task
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading import answer_submission, grade_result
@@ -58,6 +58,15 @@ def test_tied_coordinates_have_an_explicit_choice():
 
 def test_unrecorded_strand_direction_is_skipped():
     assert interval_question("strand-interpretation", [[5, 13], [20, 28]]) is None
+
+
+def test_interval_scale_draws_across_supported_operations():
+    operations = [
+        "coordinate-conversion", "coordinate-conversion", "strand-interpretation",
+        "annotation-ordering", "interval-comparison", "interval-comparison",
+    ]
+    rows = [{"operation": operation, "seed_id": rank} for rank, operation in enumerate(operations)]
+    assert [row["seed_id"] for row in balanced_intervals(rows, 4)] == [3, 0, 4, 1]
 
 
 def test_interval_publication_requires_both_holdout_screens(tmp_path, monkeypatch):
