@@ -5,6 +5,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from importlib import import_module
@@ -184,7 +185,8 @@ def verify_counts(before: dict[str, int], after: dict[str, int], counts: list[Us
     return totals
 
 
-def collect(address: str, model: str, root: StoragePath, index: int, options: dict) -> Usage:
+def request_once(address: str, model: str, root: StoragePath, index: int, options: dict) -> dict:
+    """Claim a slot before contacting the server and save the reply before any parsing or scoring."""
     identity = {"index": index, "request": request_hash(options), "model": model}
     write_once(root / f"{index}.claim", identity)
     endpoint = "completions" if "prompt" in options else "chat/completions"
@@ -196,7 +198,7 @@ def collect(address: str, model: str, root: StoragePath, index: int, options: di
     write_once(root / f"{index}.json", {**identity, "response": data})
     if "prompt" in options:
         check_continuation(options, data)
-    return usage(data)
+    return data
 
 
 def check_continuation(options: dict, response: dict) -> None:
@@ -275,6 +277,20 @@ def collect_groups(batch: EvaluationBatch, options: list[dict], destination: str
     """Use one metered worker and record a separate counter interval for each group."""
     if sum(groups.values()) != len(options) or any(size <= 0 for size in groups.values()):
         raise ValueError("Incomplete request groups")
+
+    def single(address: str, model: str, root: StoragePath, index: int) -> tuple[Usage, ...]:
+        return (usage(request_once(address, model, root, index, options[index])),)
+
+    collect_cases(batch, destination, groups, single)
+
+
+def collect_cases(
+    batch: EvaluationBatch,
+    destination: str,
+    groups: dict[str, int],
+    collect_case: Callable[[str, str, StoragePath, int], tuple[Usage, ...]],
+) -> None:
+    """Run ordered families, reconciling all turns of each case in its own family's server interval."""
     configure_coreweave_s3()
     serve = batch.model.serve
     if serve is None or tuple(serve.vllm_extra_args[-2:]) != MIDDLEWARE or batch.capability_origin is not None:
@@ -305,11 +321,12 @@ def collect_groups(batch: EvaluationBatch, options: list[dict], destination: str
             with ThreadPoolExecutor(max_workers=CONCURRENCY) as pool:
                 for offset in range(start, start + size, CONCURRENCY):
                     futures = [
-                        pool.submit(collect, address, model, root, i, options[i])
+                        pool.submit(collect_case, address, model, root, i)
                         for i in range(offset, min(start + size, offset + CONCURRENCY))
                     ]
-                    counts.extend(f.result() for f in futures)
-                    print("IH172_PRACTICE completed", start + len(counts), flush=True)
+                    for future in futures:
+                        counts.extend(future.result())
+                    print("IH172_PRACTICE completed", offset + len(futures), flush=True)
             after = _metrics(address)
             if iris_ctx().client.resolve_endpoint(session.endpoint_name).rstrip("/") != address:
                 raise ValueError("Worker changed during practice")
