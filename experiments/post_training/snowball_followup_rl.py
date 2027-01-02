@@ -41,6 +41,7 @@ from vendor.skyrl.marinskyrl.model_files import MODEL_MANIFEST_FILENAME
 CLUSTER = "cw-us-east-08a"
 EVALUATE_EVERY = 5
 AGENTIC_TURN_LIMIT = 128
+FRESH_RUN_MAX_NEW_TOKENS_PER_TURN = 32_768
 TRIAL_MACHINE = {
     "network": "deny",
     "cpus": 2,
@@ -88,7 +89,7 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
         RecipePatch(
             context_budget=context.replace(
                 request_window_tokens=131_072,
-                max_new_tokens_per_turn=16_384,
+                max_new_tokens_per_turn=FRESH_RUN_MAX_NEW_TOKENS_PER_TURN,
                 max_turns=AGENTIC_TURN_LIMIT,
             ),
             trainer=sections.Trainer(
