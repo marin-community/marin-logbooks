@@ -107,10 +107,22 @@ def test_partial_publication_keeps_its_snapshot_when_another_task_finishes(tmp_p
     first = {"workpiece": "first", "final_digest": "first-digest"}
     later = {"workpiece": "later", "final_digest": "later-digest"}
     completed = [first]
-    monkeypatch.setattr("p1_1405_author_publish.authored_rows", lambda *_: list(completed))
+    monkeypatch.setattr("p1_1405_author_publish.authored_rows", lambda *_, **__: list(completed))
 
     index.write_text(json.dumps(accepted_snapshot(run, "longbench-v2", index)))
     completed.append(later)
 
     assert accepted_snapshot(run, "longbench-v2", index) == [first]
     assert accepted_snapshot(run, "longbench-v2", None) == [first, later]
+
+
+def test_early_snapshot_skips_unstarted_slots_but_full_scan_requires_them(tmp_path):
+    run = StoragePath(str(tmp_path))
+    sample = run / "driver-inputs/author/sample.json"
+    proposal = str(run / "livecodebench/409.proposal.json")
+    sample.write_text(json.dumps({"sample": [{"proposal": proposal}]}))
+    index = run / "final-digest-screen-partial/accepted-index.json"
+
+    assert accepted_snapshot(run, "livecodebench", index) == []
+    with pytest.raises(FileNotFoundError, match="409/workpiece.json"):
+        accepted_snapshot(run, "livecodebench", None)

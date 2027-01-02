@@ -30,14 +30,20 @@ from taskforge.model.workpiece import Terminal
 from taskforge.stages.quality import canonical_reply
 
 
-def authored_rows(run, family):
+def authored_rows(run, family, *, allow_partial=False):
     rows = []
     manifests = {}
     for sample in (run / "driver-inputs/*/sample.json").glob():
         for row in read(sample)["sample"]:
             proposal = row["proposal"]
             path = run / sample.parent.name / str(input_key(proposal)) / "workpiece.json"
-            piece = WORKPIECE.validate_json(path.read_bytes())
+            try:
+                payload = path.read_bytes()
+            except FileNotFoundError:
+                if not allow_partial:
+                    raise
+                continue
+            piece = WORKPIECE.validate_json(payload)
             if piece.terminal != Terminal.ACCEPTED or piece.submission is None:
                 continue
             evidence = StoragePath(proposal.removesuffix(".proposal.json") + ".resources/seed/evidence.json")
@@ -67,7 +73,7 @@ def accepted_snapshot(run, family, index):
     """Use an already frozen partial cohort while its writer continues producing work."""
     if index is not None and index.exists():
         return read(index)
-    return authored_rows(run, family)
+    return authored_rows(run, family, allow_partial=index is not None)
 
 
 async def judge_reference(task):
