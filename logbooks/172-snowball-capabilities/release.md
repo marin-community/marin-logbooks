@@ -3478,3 +3478,36 @@ Reproduce the initial fixtures with `panel()` and the solving checks with [test_
 | Initial messages and tools via `episode.initial()` | a3ea6a77d48373a9baf89b9857a2f8f8c6ead342a0bbada7f9b7c0d349c434ec |
 
 Before collecting the release baseline, validate the single-turn graders and the multi-turn collector, including failed-turn accounting. Keep the [bounded practice design](#bounded-practice-design) and the original release gates.
+
+### 2027-01-02 What the single-turn graders count
+
+The [practice grader](../../experiments/post_training/capabilities172/transfer_grade.py) reports extraction, source correctness and literal agreement separately. Accept only a stopped, nonempty visible response with clean reasoning boundaries. Charge failed requests and give them zero credit. In particular, do not fall back to a reasoning-only completion. This is a practice restriction. It does not change official grading.
+
+- **Numerical.** Use the [pinned source](https://github.com/marin-community/evalchemy/blob/c1d5c62cdc3939b42f64411af44fd50716b53454/eval/chat_benchmarks/NUPA-Loose/scorer.py) after SHA-256 verification. Its digit comparison ignores exponent signs and its repeated-reference recovery can credit two concatenated copies of a target. The local Taskcompendium extractor alone missed that recovery on all 32 doubled references. Preserve source correctness and also compare the stripped reply with the exact reference string. For a single bare number, compare its signed rational value separately. Report coverage of that diagnostic. Exclude unsupported forms, strings over 128 characters and exponents over three digits from that comparison.
+- **Knowledge.** Reuse Taskcompendium’s MMLU-Pro extractor. Its letter matched the [pinned plain-text functions](https://github.com/marin-community/evalchemy/blob/c1d5c62cdc3939b42f64411af44fd50716b53454/eval/chat_benchmarks/MMLUPro/eval_instruct.py) on 1,280 constructed checks (32 labels × five prefixes × eight suffixes, with repetitions). A first answer phrase can take precedence over a later correction. The fallback can also credit the last standalone letter among alternatives. Literal agreement requires only the uppercase reference letter after stripping whitespace. This measures answer style because the practice prompt permits explanations.
+
+All 64 reference strings passed both source and literal checks. Of 256 constructed numerical checks, all 32 doubled references and all eight scientific answers with reversed exponent signs received source credit. None of those 40 passed literal comparison. All eight sign changes failed signed equality. These are grader probes. They estimate neither model accuracy nor error frequency.
+
+Reproduce the two numerical discrepancies with the pinned scorer file and the synthetic generator. No model or benchmark examples are required.
+
+```bash
+uv run --no-sync python - "$NUPA_SCORER" <<'PY'
+import sys
+from pathlib import Path
+from experiments.post_training.capabilities172.release_meter import count_output
+from experiments.post_training.capabilities172.transfer_grade import grade, load_nupa
+from experiments.post_training.capabilities172.transfer_single import Form, numbers
+
+scorer = load_nupa(Path(sys.argv[1]))
+usage = count_output([20], "stop")
+for row in numbers():
+    target = row["target"]
+    doubled = grade(row, target * 2, "stop", usage, scorer)
+    assert doubled.correct and not doubled.literal
+    if row["form"] == Form.SCIENTIFIC:
+        flipped = grade(row, target.replace("e", "e-"), "stop", usage, scorer)
+        assert flipped.correct and not flipped.literal and flipped.signed_equal is False
+PY
+```
+
+Keep the practice metrics separate from the release aggregate. The next check is whether the collector can reconstruct each served turn and account for every generated token, including unsuccessful actions.
