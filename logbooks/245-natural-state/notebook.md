@@ -12,7 +12,10 @@ status: complete
 # Natural data for selective updates
 
 The follow-up found lower answer loss for Snowball and similar paired matching to Qwen. The non-game candidate pool reached 24.05M tokens.
-The follow-up CSS scan yielded 576,436 candidate tokens. Only 138 of the 3,493 selected examples used source markup. Keep generated selector probes separate.
+[Including all Stack license labels](#yield-across-license-labels) raised
+the 64-shard source-markup yield from 138 to 16,697 selected texts
+(2.69M tokens). Of these, 15,044 use a generated priority conflict.
+Keep this run separate from the non-game total pending overlap checks.
 
 ## Decision
 
@@ -843,3 +846,128 @@ repository trees with confirmed applicable licenses before file-level
 deduplication. Measure how many dependencies that recovers, then deduplicate
 the connected page and style inputs as a group. Source bytes look abundant.
 Reliable links, provenance and informative counterfactuals limit this recipe.
+
+## 2027-01-02 18:57 UTC · All license labels on the same 64 shards
+
+For the internal supply estimate, use the Stack license fields as source
+metadata and accept all labels. Keep the records in restricted storage.
+Publish aggregate counts and reproducible code. This supersedes the file
+eligibility assumption for this experiment. No change to upstream Train
+filtering, raw shard selection, static element parsing, size limits or
+browser acceptance tests. Exclude all generated selector probes. Compare
+against the 138 source-markup texts in the earlier mixed run. Removing
+the probes also removes them from the collision and reserve checks, so the
+ratio measures the two recipes together.
+
+[Extraction](https://github.com/marin-community/marin-logbooks/commit/1951fd5bdea650537be6bd0889a3b0ff9a39e1de)
+used `scan_styles html64 64 8 --mode markup` from
+[reproduce.md](reproduce.md#mine-css-and-html-from-the-stitched-code-source)
+with the same Stack v3 Train input and eight four-CPU tasks. Sum each
+worker's final cumulative counters (last indices 56 through 63).
+Of 1,350,137 repository snapshots, 49,050 had at least one page or
+component path. There were 75,639 page/style joins, including 18,049
+with linked sheets and 58,583 with embedded sheets. The groups overlap.
+61,054 accounted for all detected stylesheet links. There were 31,185
+HTML-family joins, 39,743 Vue, 3,364 Svelte and 1,347 Astro. The separate
+HTML census counted pages before the combined stylesheet size limit.
+
+[Replay and packing](https://github.com/marin-community/marin-logbooks/commit/6ae3b41a547547719ea357820dafae95adb727fe)
+used the `html64out` commands in the same guide. Within-worker
+deduplication left 64,509 inputs. Global deduplication by node list and
+stylesheet contents left **64,148** across **21,618 repositories**
+(54.2 times the earlier 1,183 markup inputs). Of those inputs, 62,937
+carried the page label `no_license`. Reserve accounted for 6,124 inputs.
+Replay covered 825,115 element candidates in 165 blocks on six local
+workers. We used the same pinned Playwright container and repeated
+measurements in Chromium 143.0.7499.4 and Firefox 144.0.2. Measurements
+describe a static, isolated element with captured styles. Browser
+agreement cannot establish what a live application renders.
+
+### Yield across license labels
+
+All 165 blocks finished without a launch retry. Local browser replay took
+about 26 minutes. Both engines agreed on 154,054 removal pairs, compared
+with 183,258 from Chromium and 183,050 from Firefox separately. After
+deduplication by projected context we kept 13,480 pairs in reserve and
+115,640 in the candidate split.
+
+| Stage | Earlier markup | All labels |
+|---|---:|---:|
+| Candidate removal pairs | 997 | 115,640 |
+| Reset to browser defaults solves both branches | 935 | 104,971 |
+| A competing declaration with a non-default fallback | 31 | 4,747 |
+| Of these, earlier winner with later competitor | 1 | 522 |
+| Priority flip pairs on the same inputs | 320 | 47,337 |
+| Selected removal / priority | 12 / 126 | 1,653 / 15,044 |
+| Repositories represented in selected texts | 33 | 4,002 |
+| Selected texts | 138 | 16,697 |
+| Selected tokens (`cl100k_base`) | 21,876 | 2,691,454 |
+| Immediate JSON answer tokens | 1,773 | 213,756 |
+
+Among otherwise eligible pairs, 21,693 had incomplete links, 8,448
+repeated a state signature and 1,827 exceeded the per-repository cap.
+The [supply audit](https://github.com/marin-community/marin-logbooks/commit/c3c464c69360b7594487fd17cd654ca7b8403495)
+ran as `web_supply.py` in the guide. It checked 16,697 distinct texts
+against their underlying paired prompts and answers, 6,496 distinct page
+content IDs, and zero selected repositories in the reserve set. The
+16,568 texts whose pages had the label `no_license` explain nearly all
+the increase. There are 125 shared context IDs with the earlier 138.
+Use the new markup run as a replacement. Do not concatenate them.
+
+| Source | Distinct inputs | Selected removal | Selected priority | Text tokens |
+|---|---:|---:|---:|---:|
+| HTML with linked styles | 13,639 | 976 | 6,553 | 1,235,962 |
+| HTML with embedded styles only | 8,042 | 179 | 703 | 139,717 |
+| Vue | 37,824 | 401 | 7,061 | 1,189,963 |
+| Svelte | 3,315 | 81 | 589 | 103,092 |
+| Astro | 1,328 | 16 | 138 | 22,720 |
+
+HTML includes HTM and XHTML. It supplied **8,411 texts**, up from 50.
+Several interventions can come from the same file. Resetting the edited
+property to its unstyled value solves both branches of **90.8%** of
+candidate removal pairs. Among the 1,653 retained removal pairs, either
+branch can qualify the pair. Only **943** of the actual serialized
+branches expose a competing non-default value, 684 fall back to the
+unstyled value and the remaining 26 lack an explicit different-value
+competitor on that branch. For a harder mix, select the qualifying branch
+before serialization and retain both for paired diagnostics.
+
+For priority flips, 7,746 texts restore the initial property and 7,298
+admit the later update. In both branches a separate preview property
+survives. The conditional choice is exactly recoverable from the appended
+`!important` marker in this template. Ignoring or accepting all updates
+cannot solve both branches, but this marker is a major shortcut. These
+are counterfactual changes on real elements. There is no evidence that
+developers made these edits or that a model learns general authority
+tracking from them.
+
+### Scale and decision
+
+Reapplying the cap and state deduplication independently in 64 one-shard
+pools yielded 2,966,095 tokens in total. Eight pools of eight shards gave
+2,870,451, two pools of 32 gave 2,760,525, and one pool of 64 gave
+2,691,454. The last merge cost 2.5%. Context and split filters were
+global in all cases. This measures additional collisions after those
+filters and understates the cost of independently mining each shard.
+
+At the measured yield, 8,196 shards would give **345M text tokens**
+including **176M from HTML** and **27M immediate answer tokens** across
+all markup. This linear sensitivity estimate ignores further saturation,
+forks and overlap with earlier CSS work. An answer is only 7.9% of a
+selected document by this measure. At 26 minutes per 64 shards, browser
+replay alone would take about 56 hours on the same six-worker host.
+The current recipe falls short of 1B text tokens even under linear scaling.
+
+Prioritize richer interventions on the same captured pages. Vary which
+rule has priority, include cases in which the marker is irrelevant, and
+replay additions and removals of actual classes with a preserved secondary
+change. Measure distinct outcomes after cross-template deduplication on a
+new sample before a full scan. Keep the naturally competing subset and
+generated priority flips separate. No model run was part of this follow-up.
+
+The derived records stay private. SHA-256 digests of this run follow.
+The packer embeds gzip timestamps, so a rebuild should compare decompressed
+rows and counts.
+
+- `web-text.jsonl.gz` (1,928,960 bytes) — `3d7203696312c94ec93b4bccc717f336ebc2bb99f67b6e8749e95520bb47d4d8`
+- `web-pairs.jsonl.gz` (53,697,482 bytes) — `de3cebae08352e280409e24065870cfd9b505c8422d3a45f05c90e10cd47f45b`
