@@ -155,6 +155,7 @@ def scan(pages: int):
     chats = defaultdict(set)
     leads = []
     marked = set()
+    single_keys = set()
     with ThreadPoolExecutor(max_workers=3) as pool:
         for uid, body in zip(sorted(chat_ids), stream_ocr(pool, sorted(chat_ids)), strict=True):
             if not body:
@@ -182,9 +183,11 @@ def scan(pages: int):
             quoted = bool(re.search(r"(?im)^\s*>|\bforwarded message\b|\boriginal message\b", body))
             if marker:
                 marked.add(key)
-                counts["single_key_unquoted_marker"] += not multi and not quoted
+                if not multi and not quoted:
+                    counts["single_key_unquoted_marker"] += 1
+                    single_keys.add(key)
             leads.append(Lead(chat.doc, uid, (sent - chat.day).days, prior, multi, marker, quoted))
-    counts.update(marker_keys=len(marked), review_pairs=len(leads))
+    counts.update(marker_keys=len(marked), single_key_leads=len(single_keys), review_pairs=len(leads))
     return counts, sorted(set(leads))
 
 

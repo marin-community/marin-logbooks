@@ -876,3 +876,7 @@ Four attempts solved 32/120 tickets at least once after RL, up from 7/120. Of th
 | Analysis bundle | `3b065c8377d528f7d64db55c200fcffec6150caad66cf5a27dda4ecf444b7463` |
 
 **Archive follow-up.** The separately paced public metadata query received HTTP 403 at offset 11,000. We retained the completed [5,000-email study](#archive-sample-expansion) as the reported sample. No original documents, review rows or archive-derived text entered the shop experiment. The [script](archive_links.py) emits aggregate counts by default. The next useful archive step is manual validation of the single-key candidates against timestamps, quoted history and alternative explanations before defining any success criteria.
+
+### Duplicate notifications
+
+Re-reading just the three screened pairs in transient memory confirmed the same literal issue key across both documents in each pair. Two later emails referenced the same issue following the same Slack mention, with a 13-day gap and 98.4% character-sequence similarity. The third followed a different mention by six days. This leaves **two distinct candidate issues**. The script now counts these keys separately from notification pairs. Neither candidate has a verified ground-truth outcome. A reference in a conversation does not by itself establish an assignment or what the employee could access at that time.
