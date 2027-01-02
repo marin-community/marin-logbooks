@@ -327,3 +327,23 @@ build-context host. The full restart requires a real verifier result on
 both generated trials.
 [Exact image audit](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-r15-exact-image-match-01) ·
 [Native sandbox proof](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-sandbox-proof-02).
+
+## January 2, 2027 — East 02A evaluation recovery
+
+Both interventions continued to serve successful inference requests. At
+01:09 EST each arm had six benchmarks with persisted grades. Sixteen
+benchmarks waited for the four chat slots and two agentic slots. Both
+OT-TBLite runs had 299 of 300 valid trials and one retry still open. Static
+OT-TBLite sealed all 300 and the paired audit advanced to two of 23. The
+static queue then started SWE-bench Multilingual.
+[Static paired audit](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-static-paired-audit-03).
+
+The recovery launcher verifies each policy input digest and reuses the
+original run IDs and FineStore result paths. Each arm now has four
+replacement BATCH coordinators with the original four-H100 serving
+configuration. The result leases prevent concurrent writers. At 01:19
+EST the old coordinators still held their leases, pending approval to
+retire the old roots. The active runs and saved results remain available.
+[Per-benchmark readback](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-east02-recovery-census-03) ·
+[Static replacement](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-static-east02-recovery-02) ·
+[Snappy replacement](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-snappy-east02-recovery-02).
