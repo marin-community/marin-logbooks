@@ -150,6 +150,10 @@ if [[ ${1:-} == --tools ]]; then
     engine+=(--vllm-arg=--enable-auto-tool-choice --vllm-arg=--tool-call-parser=hermes)
     shift
 fi
+if [[ ${1:-} == --timeout-hours ]]; then
+    hours=${2:?supply a positive duration in hours}
+    shift 2
+fi
 if [[ $# -gt 1 || ( $# == 1 && $1 != --dry-run ) ]]; then exit 2; fi
 uv run --no-sync marin-serve iris "$model" --served-model-name "$served" \
     "${placement[@]}" --name "ih233-$name" --cluster marin --priority interactive --gpu "$gpu" --disk 320g \

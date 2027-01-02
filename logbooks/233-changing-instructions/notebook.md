@@ -9222,3 +9222,40 @@ IHEval and generation costs. Compare against the same release
 prompts, too. Retain failed actions and check both committed
 states. A development gain must survive general controls and
 fresh agent tasks before any independent confirmation.
+
+### 2027-01-02 07:32 UTC — Test two saved files per print job
+
+Retractions started from the [published recipe](https://github.com/marin-community/marin-logbooks/commit/75dede76f85976983a02255aec364cb4e7cef069).
+Both jobs and both training children received interactive priority.
+The child IDs end in `fc31155b` and `97087111`.
+
+Test transfer beyond record replies with a new open ShellSim panel.
+Use a TOML press configuration, Markdown poster proof and tab-separated
+label batch. Ask for a first delivery. After the assistant has
+checked and submitted it, request several changes including a
+second change to the same entry. Cross confirmation or withdrawal
+of that second edit with permission or denial for another change.
+Preserve the other active edits and all source bytes. Each original
+file has four distinct required final states. Use 16 files in each
+workflow and score all four histories together.
+
+Use the same shell and readback checks as the maintenance panel.
+Keep six model calls per user turn, a maximum of 2,048 generated
+tokens per call and 6,144 per turn. Replay claimed successes on
+fresh files. Compare Literal (direct here-document), Plan Write
+(reasoning during a write) and Plan Literal (reasoning with
+here-document instructions and unconstrained write syntax).
+The model must issue its own shell commands, read back the correct
+file and report completion. Compare release and both Records
+controls before scoring the two new checkpoints. Pick the
+strongest release protocol by complete groups, breaking ties by
+fewer tokens. Compare at matched prompts as well. Use paired
+whole-file resampling within each workflow. Look for at least
+ten additional points over release with positive lower bound,
+at most 1.25 times generated tokens and no loss against the
+corresponding Records control. This is a development test.
+
+Run `print_shop MODEL ENDPOINT OUTPUT --mode MODE --run` and
+replay without `--run`. The modes are `plan-literal`, `literal`
+and `plan-write`. Use separate transcript paths. Launch the
+short comparisons with `serve.sh` and `--timeout-hours 0.42`.

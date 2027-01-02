@@ -46,6 +46,7 @@ class ActionMode(StrEnum):
     GROUP = "group"
     PLAN_WRITE = "plan-write"
     LITERAL = "literal"
+    PLAN_LITERAL = "plan-literal"
     PRESERVE = "preserve"
     REFRESH = "refresh"
     RESUME = "resume"
@@ -402,6 +403,7 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
         ActionMode.HEADER,
         ActionMode.GROUP,
         ActionMode.LITERAL,
+        ActionMode.PLAN_LITERAL,
         *REVISIONS,
     )
     pattern = r"(DONE|RUN [^\r\n]+)"
@@ -460,7 +462,8 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
                 guidance += REVISION_GUIDANCE
                 if reconsider:
                     guidance += SELECTION_GUIDANCE
-        elif writing and (requested == ActionMode.LITERAL or literal_revision):
+        elif writing and (requested in (ActionMode.LITERAL, ActionMode.PLAN_LITERAL) or literal_revision):
+            thinking = requested == ActionMode.PLAN_LITERAL
             guidance = (
                 "Produce the complete new file directly using a single quoted shell here-document. "
                 "Check the policy before accepting each change. Keep every unrelated requirement and recompute "
@@ -509,7 +512,7 @@ def action_request(history: list[dict[str, str]], mode: ActionMode) -> dict:
             )
         )
     request: dict = dict(messages=messages, chat_template_kwargs={"enable_thinking": thinking})
-    if constrained:
+    if constrained and not thinking:
         request["structured_outputs"] = {"regex": pattern}
     return request
 
