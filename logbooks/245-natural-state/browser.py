@@ -4,6 +4,7 @@
 
 import json
 import sys
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -66,6 +67,10 @@ FULL = """cases => cases.map(c=>{
 with sync_playwright() as engine:
     cases = [json.loads(line) for line in sys.stdin]
     sheet = cases.pop(0)["sheet"] if "sheet" in cases[0] else None
+    script = FULL if sheet else RUN
+    if cases[0].get("mode") == "joined":
+        script = Path("/web_replay.js").read_text()
+        cases.pop(0)
     for family in (engine.chromium, engine.firefox):
         browser = family.launch()
         with browser.new_context(
@@ -89,8 +94,8 @@ with sync_playwright() as engine:
                 rows = []
                 for width in ([1024, 375] if sheet else [1024]):
                     page.set_viewport_size({"width": width, "height": 768})
-                    values = page.evaluate(FULL if sheet else RUN, chunk)
-                    assert values == page.evaluate(FULL if sheet else RUN, chunk)
+                    values = page.evaluate(script, chunk)
+                    assert values == page.evaluate(script, chunk)
                     rows.append(values)
                 rows = list(zip(*rows, strict=True)) if sheet else rows[0]
                 results.extend(rows)

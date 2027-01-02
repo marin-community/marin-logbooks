@@ -39,6 +39,8 @@ def replay(cases, deps):
             "PYTHONPATH=/deps",
             "-v",
             f"{browser}:/browser.py:ro",
+            "-v",
+            f"{browser.with_name('web_replay.js')}:/web_replay.js:ro",
             IMAGE,
             "python",
             "/browser.py",
