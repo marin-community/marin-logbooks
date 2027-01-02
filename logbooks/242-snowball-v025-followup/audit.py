@@ -65,7 +65,12 @@ def prepare_paired_reader(directory: Path, baseline: str) -> None:
     by_family = {}
     for line in gzip.decompress(path.read_bytes()).splitlines():
         row = json.loads(line)
-        by_family.setdefault(row["benchmark"], {})[row["uid"]] = (row["stratum"], row["stratum_N"], row["stratum_n"])
+        by_family.setdefault(row["benchmark"], {})[row["uid"]] = (
+            row["stratum"],
+            row["stratum_N"],
+            row["stratum_n"],
+            row["task_id"],
+        )
     if len(by_family) != 23 or sum(map(len, by_family.values())) != 690:
         raise ValueError("Paired judging requires the original 690-trial, 23-family panel")
     reader = directory / "stage1_cheap_and_sample.py"
@@ -76,9 +81,11 @@ def prepare_paired_reader(directory: Path, baseline: str) -> None:
     patched = """    sampled_judge_records: list[dict[str, Any]] = []
     baseline_pairs = BASELINE_PAIRS[ev]
     aligned = {trial["uid"]: trial for trial in trials if trial["uid"] in baseline_pairs}
+    if any(trial["task_id"] != baseline_pairs[uid][3] for uid, trial in aligned.items()):
+        raise ValueError(f"{ev}: a frozen judge trial has a different task ID")
     stratum_sizes = dict.fromkeys(("L", "F", "P"), 0)
     quotas = dict.fromkeys(("L", "F", "P"), 0)
-    for stratum, size, quota in baseline_pairs.values():
+    for stratum, size, quota, _ in baseline_pairs.values():
         stratum_sizes[stratum] = size
         quotas[stratum] = quota
     for s in ("L", "F", "P"):
@@ -137,6 +144,33 @@ def judge(output: str, census_output: str) -> int:
     return aggregate.main()
 
 
+def pair_regression_runs(audit, tokenizer, benchmarks: dict, edited_arms: list[str]) -> dict:
+    """Compare exact task IDs and repeat numbers across different run dataset digests."""
+    scan_cache = {}
+    for benchmark, spec in benchmarks.items():
+        for run in spec["runs"].values():
+            scan = audit._scan_run(tokenizer, run, benchmark, spec["cap"])
+            items = {}
+            for key, row in scan["items"].items():
+                repeat = key.rsplit("|", 1)[1]
+                task_id = row["task_id"]
+                pair_key = f"{task_id}|{repeat}"
+                if pair_key in items:
+                    raise ValueError(f"{benchmark}: duplicate task and repeat in {run}")
+                items[pair_key] = {**row, "item_key": pair_key, "cluster_key": task_id}
+            scan_cache[run, benchmark] = {**scan, "items": items}
+    return audit._compare_group(
+        tokenizer,
+        {
+            "group": "snowball-v025-december-probes",
+            "baseline_arm": "baseline",
+            "edited_arms": edited_arms,
+            "benchmarks": benchmarks,
+        },
+        scan_cache=scan_cache,
+    )["results"]
+
+
 def regressions(output: str, directory: Path, manifest: dict[str, str], eval_root: str) -> int:
     """Reuse Mochi's paired, question-clustered regression audit on the December probes."""
     audit = importlib.import_module("audit_arms")
@@ -144,21 +178,18 @@ def regressions(output: str, directory: Path, manifest: dict[str, str], eval_roo
     baseline = json.loads(RUN_MANIFEST.read_text())
     pinned_runs(tuple(baseline), manifest=manifest, eval_root=eval_root)
     tokenizer = token_tools.download_tokenizer(TOKENIZER, directory / "tokenizer")
-    comparison = audit._compare_group(
+    comparison = pair_regression_runs(
+        audit,
         tokenizer,
         {
-            "group": "snowball-v025-december-probes",
-            "baseline_arm": "baseline",
-            "edited_arms": ["variant"],
-            "benchmarks": {
-                name: {
-                    "runs": {"baseline": f"{EVAL_ROOT}/{baseline[name]}", "variant": f"{eval_root}/{manifest[name]}"},
-                    "cap": PROBE_TOKEN_CAPS.get(name, 131072),
-                }
-                for name in REGRESSION_PROBES
-            },
+            name: {
+                "runs": {"baseline": f"{EVAL_ROOT}/{baseline[name]}", "variant": f"{eval_root}/{manifest[name]}"},
+                "cap": PROBE_TOKEN_CAPS.get(name, 131072),
+            }
+            for name in REGRESSION_PROBES
         },
-    )["results"]["variant"]
+        ["variant"],
+    )["variant"]
     probes = comparison["per_benchmark"]
     if set(probes) != set(REGRESSION_PROBES):
         raise ValueError("A Mochi regression probe has no matched December trials")
