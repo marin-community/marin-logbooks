@@ -8389,3 +8389,40 @@ in each export index, removed 76 restart objects totaling
 1,610,196,296,686 bytes. Compared the remaining metadata and the
 export object sizes and ETags against the original inventory. Both
 exports and logs are intact. Neither optimizer state can be resumed.
+
+### 2027-01-02 01:38 UTC — Match the remaining two Guided seeds on v0.2
+
+The original comparison matched just one pair of runs. Complete
+the three seeds already run on v0.25. Evaluate the same four-family
+gain and report each matched difference, their mean and their range.
+The mean describes these three seeds. Keep task intervals separate
+from variation across runs. Check normal termination and correct
+files separately from the primary mean. Retain failures and report
+any incomplete runs. Both dry runs selected the v0.2 parent.
+The updated analysis reproduced the first comparison byte for byte.
+All 218 study tests passed.
+
+```bash
+mod=experiments.post_training.instructions233
+for run in '84 52 20261021' '85 53 20261022'; do
+    read -r parent merge seed <<< "$run"
+    env -u HF_TOKEN -u WANDB_API_KEY -u RIGGING_SECRETS_DIR \
+        uv run --no-sync python -m "$mod.reinforce" --mix guided --parent-curve \
+        --seed "$seed" --version "2027.01.02.$parent" \
+        --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/233 \
+        --description "Compare Guided learning on v0.2 against v0.25 with the same practice tasks and seed $seed" --run
+done
+```
+
+After completion, check `probe_report` as above, then use
+`guided_effect "curve-$parent-terminal.json" "curve-$merge-terminal.json" --seed "$seed"`
+with the same triples and `78 30 20261020`. At this revision, add
+`--editions` to compare two v0.25 training recipes. The new runs use
+interactive priority and 40 H100s each, without model exports.
+Start each only when it fits alongside ongoing development tasks.
+
+Renewal .81 and .82 started from [de2fecba](https://github.com/marin-community/marin-logbooks/commit/de2fecba7e6c1d945188d10a07b20b444cf888e8)
+and [c9bfd227](https://github.com/marin-community/marin-logbooks/commit/c9bfd227b450a9c14543bfd22876601582aeea0f).
+Verified the 256 losses and exported weights for .81. Retired
+1,133 restart objects totaling 1,608,031,309,628 bytes for completed
+.77 and .81 and verified that both exports were unchanged.

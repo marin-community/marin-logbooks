@@ -115,18 +115,19 @@ def trajectory(run: Measurements) -> list[dict]:
 @click.command()
 @click.argument("baseline", type=click.Path(path_type=Path, exists=True))
 @click.argument("candidate", type=click.Path(path_type=Path, exists=True))
-@click.option("--editions-seed", type=click.IntRange(20261020, 20261021))
-def main(baseline: Path, candidate: Path, editions_seed: int | None):
+@click.option("--seed", type=click.IntRange(20261020, 20261022), required=True)
+@click.option("--editions", is_flag=True)
+def main(baseline: Path, candidate: Path, seed: int, editions: bool):
     """Compare parent and merge on Guided, or Guided and Editions on v0.25 at the given seed."""
     configure_coreweave_s3()
-    if editions_seed is None:
+    if not editions:
         names = ("parent", "merge")
-        a = measure(baseline, "parent", "guided", 20261020)
-        b = measure(candidate, "snowball", "guided", 20261020)
+        a = measure(baseline, "parent", "guided", seed)
+        b = measure(candidate, "snowball", "guided", seed)
     else:
         names = ("guided", "editions")
-        a = measure(baseline, "snowball", "guided", editions_seed)
-        b = measure(candidate, "snowball", "editions", editions_seed)
+        a = measure(baseline, "snowball", "guided", seed)
+        b = measure(candidate, "snowball", "editions", seed)
     if a.digests != b.digests:
         raise ValueError("Evaluation tasks changed between runs")
     result = {
