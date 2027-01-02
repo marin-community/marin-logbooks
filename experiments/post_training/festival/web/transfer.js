@@ -10,6 +10,15 @@ const names = {
   spotify: "Spotify",
 };
 const { workflows, scores } = await (await fetch("/api/catalog")).json();
+const shops = Boolean(workflows[0]?.asof);
+if (shops) {
+  document.title = "Company history · Marin";
+  document.querySelector("header strong").textContent = "Marin  /  Company history";
+  document.querySelector('label[for="app"]').textContent = "Company";
+}
+function title(w) {
+  return shops ? w.service + " · " + w.asof : names[w.service];
+}
 let task,
   active,
   actions = [],
@@ -34,14 +43,14 @@ function drawList() {
   $("list").replaceChildren(
     ...list.map((w) => {
       const b = el("button", "");
-      b.append(el("small", names[w.service]), el("span", w.request));
+      b.append(el("small", title(w)), el("span", w.request));
       b.setAttribute("aria-current", w.id === active);
       b.onclick = () => openTask(w);
       return b;
     }),
   );
   if (!list.length) $("list").textContent = "No matching workflows";
-  if (list.length && scores[list[0].id]) {
+  if (list.length && list.every((w) => scores[w.id])) {
     const rate = (arm) =>
       (
         (100 * list.reduce((n, w) => n + scores[w.id][arm], 0)) /
@@ -63,9 +72,10 @@ function fields() {
   $("fields").replaceChildren();
   for (const [key, definition] of Object.entries(schema.properties)) {
     const rule = definition.anyOf?.find((x) => x.type !== "null") ?? definition;
+    const type = rule.$ref ? "object" : rule.type;
     const opts = rule.enum ?? (rule.type === "boolean" ? [true, false] : null);
     const node = el(
-      opts ? "select" : rule.type === "array" ? "textarea" : "input",
+      opts ? "select" : ["array", "object"].includes(type) ? "textarea" : "input",
       "",
     );
     const required = schema.required?.includes(key);
@@ -76,9 +86,9 @@ function fields() {
       );
     node.name = key;
     node.id = "param-" + key;
-    node.dataset.type = rule.type;
+    node.dataset.type = type;
     node.required = !!required;
-    node.placeholder = rule.type === "array" ? "JSON array" : rule.type;
+    node.placeholder = type === "array" ? "JSON array" : type === "object" ? "JSON object" : type;
     if (rule.type === "integer") node.type = "number";
     const label = el("label", key + (required ? " *" : ""));
     label.htmlFor = node.id;
@@ -130,7 +140,7 @@ function openTask(w) {
     actions = [];
     outputs = [];
     $("request").textContent = task.instruction;
-    $("service").textContent = names[w.service];
+    $("service").textContent = title(w);
     const pair = scores[w.id];
     $("pair").textContent = pair
       ? "Release " + pair.release + "/4  ·  Step 32 " + pair.step32 + "/4"
@@ -191,8 +201,8 @@ $("run").onclick = () =>
     await replay([...actions, { name: operation().name, arguments: args }]);
   });
 $("app").append(
-  new Option("All services", ""),
-  ...Object.entries(names).map(([key, title]) => new Option(title, key)),
+  new Option(shops ? "All companies" : "All services", ""),
+  ...(shops ? Array.from(new Set(workflows.map((w) => w.service)), (n) => [n, n]) : Object.entries(names)).map(([key, title]) => new Option(title, key)),
 );
 await openTask(
   workflows.find((w) => w.id === location.hash.slice(1)) ?? workflows[0],

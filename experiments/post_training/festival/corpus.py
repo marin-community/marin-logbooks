@@ -20,6 +20,8 @@ from rolloutengine.harness.office.ecosystems import INTERFACE as SERVICES_INTERF
 from rolloutengine.harness.office.ecosystems import ServiceProvider
 from rolloutengine.harness.office.runtime import INTERFACE as OFFICE_INTERFACE
 from rolloutengine.harness.office.runtime import OfficeProvider
+from rolloutengine.harness.office.shop import INTERFACE as SHOP_INTERFACE
+from rolloutengine.harness.office.shop import ShopProvider
 from rolloutengine.harness.shell import ShellHarness, StateToolProvider
 from rolloutengine.harness.workspaces import INTERFACE as WORKSPACE_INTERFACE
 from rolloutengine.harness.workspaces import WorkspaceProvider
@@ -335,6 +337,7 @@ def engine() -> RolloutEngine:
             OFFICE_INTERFACE: OfficeProvider(),
             DESK_INTERFACE: DeskProvider(),
             SERVICES_INTERFACE: ServiceProvider(),
+            SHOP_INTERFACE: ShopProvider(),
         },
     )
     return RolloutEngine(ShellboxContext(), {HARNESS: harness})

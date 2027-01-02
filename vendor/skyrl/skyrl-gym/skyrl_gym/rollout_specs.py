@@ -10,6 +10,7 @@ from rolloutengine.harness.festival.runtime import INTERFACE as FESTIVAL_INTERFA
 from rolloutengine.harness.office.desk import INTERFACE as DESK_INTERFACE, DeskProvider
 from rolloutengine.harness.office.ecosystems import INTERFACE as SERVICES_INTERFACE, ServiceProvider
 from rolloutengine.harness.office.runtime import INTERFACE as OFFICE_INTERFACE, OfficeProvider
+from rolloutengine.harness.office.shop import INTERFACE as SHOP_INTERFACE, ShopProvider
 from rolloutengine.harness.fetch import FetchProvider
 from rolloutengine.harness.shell import ShellHarness, ToolProvider
 from rolloutengine.harness.workspaces import INTERFACE as WORKSPACE_INTERFACE, WorkspaceProvider
@@ -66,6 +67,7 @@ TOOL_PROVIDERS: Mapping[str, ToolProvider] = MappingProxyType(
         OFFICE_INTERFACE: OfficeProvider(),
         DESK_INTERFACE: DeskProvider(),
         SERVICES_INTERFACE: ServiceProvider(),
+        SHOP_INTERFACE: ShopProvider(),
         WORKSPACE_INTERFACE: WorkspaceProvider(),
     }
 )
