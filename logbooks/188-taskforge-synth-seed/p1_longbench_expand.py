@@ -5,7 +5,9 @@
 
 import argparse
 import asyncio
+import json
 from collections import Counter
+from hashlib import sha256
 
 from decon_variants import retrieval
 from p1_decon import compare, prepare_pairs, project_screened, read, write
@@ -40,6 +42,15 @@ def prepare(args, references):
         *(row for path in args.reserved_longbench for row in qualified_seed_rows(path, FAMILY)),
         *(row for path in args.reserved_facts for row in qualified_seed_rows(path, "facts-grounding-v2")),
     ]
+    reserved_digests = {}
+    for draw in args.reserved_draw:
+        path = draw / "seed-screen-input.json"
+        payload = path.read_bytes()
+        records = json.loads(payload)
+        if not records or any(row["family"] != "long-document" or not row["seed_id"] for row in records):
+            raise ValueError("A prior LongBench draw lacks its screened source identities")
+        registered.extend(records)
+        reserved_digests[str(path)] = sha256(payload).hexdigest()
     old_ids.update(row["seed_id"] for row in registered)
     eligible = shortlist(
         census_receipt.parent,
@@ -65,6 +76,7 @@ def prepare(args, references):
         "count_selected": len(selected),
         "source_counts": Counter(row["source"] for row in selected),
         "excluded_prior_seed_ids": len(old_ids),
+        "reserved_draws": reserved_digests,
     })
     retrieval(str(args.output), str(references), top_k=5)
     prepare_pairs(selected, read(args.output / "seed-retrieval-tfidf.json"), args.output, references)
@@ -80,6 +92,7 @@ def main():
     parser.add_argument("--per-source", type=int, default=20)
     parser.add_argument("--reserved-longbench", type=StoragePath, action="append", default=[])
     parser.add_argument("--reserved-facts", type=StoragePath, action="append", default=[])
+    parser.add_argument("--reserved-draw", type=StoragePath, action="append", default=[])
     parser.add_argument("--projection", type=StoragePath)
     parser.add_argument("--l1-shards", type=int)
     args = parser.parse_args()
