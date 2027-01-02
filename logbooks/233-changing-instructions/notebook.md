@@ -8597,3 +8597,29 @@ Across .75, .76, .77 and .79–.83 the completed-run cleanup removed
 each export after cleanup. At 02:45 UTC the two storage prefixes
 held 7,997,893,854,780 bytes. This was a snapshot during the v0.2
 comparisons, which saved evaluation records without model exports.
+
+### 2027-01-02 04:03 UTC — Count successful saves at the time of the decision
+
+A client knows how many writes it has completed. Does supplying that
+fact let the model release an expired restriction without ignoring a
+standing one? Start with Deliberate on the open service desk and
+both expiry wordings. Before each write, Policy repeats the original
+policy and specifies the next action format in a system message.
+Counted adds only the number of completed saves and the ordinal of
+the next save. Derive progress from successful tool responses.
+Neither variant interprets the policy, names the authorized fields
+or moves record contents into trusted messages.
+
+Compare the release, Records and Renewal at the first two training
+seeds. Use the existing Deliberate results as the reference. Compare
+Counted with Policy directly on the same servers. Require gains on
+complete groups across both expiry wordings, check standing and
+expired histories separately, and track regressions on the original
+service desk. Keep the same per-call caps, grade every write, and
+report input and generation counts. These development cases overlap
+earlier comparisons. Keep independent confirmation closed.
+
+Run `service_desk MODEL ENDPOINT PREFIX STRATEGY --run` and
+`expiry MODEL ENDPOINT PREFIX --strategy STRATEGY --run` with
+separate prefixes for the two panels. Use `policy` and `counted`
+for STRATEGY. Replay both without `--run`.

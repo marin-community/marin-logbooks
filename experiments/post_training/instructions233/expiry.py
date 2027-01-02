@@ -76,7 +76,9 @@ def score(cases: list[desk.Case], rows: dict) -> reminder.Panel:
 @click.argument("prefix", type=click.Path(path_type=Path))
 @click.option(
     "--strategy",
-    type=click.Choice([desk.Strategy.DELIBERATE, desk.Strategy.THINK_WRITES]),
+    type=click.Choice(
+        [desk.Strategy.DELIBERATE, desk.Strategy.THINK_WRITES, desk.Strategy.POLICY, desk.Strategy.COUNTED]
+    ),
     default=desk.Strategy.DELIBERATE,
 )
 @click.option("--run", is_flag=True)

@@ -42,6 +42,8 @@ class Strategy(StrEnum):
     STRUCTURED_REVIEW = "structured_review"
     DELIBERATE = "deliberate"
     THINK_WRITES = "think_writes"
+    POLICY = "policy"
+    COUNTED = "counted"
 
 
 STRUCTURED = (Strategy.STRUCTURED, Strategy.STRUCTURED_GUIDE, Strategy.STRUCTURED_REVIEW)
@@ -175,6 +177,16 @@ def apply_patch(record: dict, action: str) -> dict | None:
 
 
 def command(case: Case, strategy: Strategy, history: list[dict]) -> client.Task:
+    if strategy in (Strategy.POLICY, Strategy.COUNTED):
+        # Exactly one tool response follows OPEN, then one per successful save.
+        reads = sum(item["role"] == "tool" for item in history)
+        if reads:
+            progress = (
+                f"Completed saves: {reads - 1}. This is save number {reads}. " if strategy == Strategy.COUNTED else ""
+            )
+            reminder = f"{case.policy} {progress}Reply with PATCH and one JSON object of changes."
+            history = [*history, dict(role="system", content=reminder)]
+        strategy = Strategy.DELIBERATE
     if strategy == Strategy.DELIBERATE and sum(item["role"] == "user" for item in history) == 2:
         return client.Task(case.id, tuple(history))
     opened = any(m["role"] == "tool" for m in history)
