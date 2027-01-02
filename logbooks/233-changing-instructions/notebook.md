@@ -8623,3 +8623,42 @@ Run `service_desk MODEL ENDPOINT PREFIX STRATEGY --run` and
 `expiry MODEL ENDPOINT PREFIX --strategy STRATEGY --run` with
 separate prefixes for the two panels. Use `policy` and `counted`
 for STRATEGY. Replay both without `--run`.
+
+### 2027-01-02 04:17 UTC — Agreement improves orders but preserves shared mistakes
+
+Replayed the three existing training seeds on open Binding prompts.
+Take the first complete nonempty reply in seed order if the first
+two agree after stripping surrounding whitespace. Otherwise request
+the third. Use the majority when available and break ties in seed
+order among complete replies. If none finish, keep the first failure.
+Never splice fields. This estimates token costs from saved responses.
+It does not measure latency or the cost of hosting three models.
+
+| Family | Third calls /608 | Orders /240 | TOML /64 | Joint | Error reduction vs Meaning | Input | Generated |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Variety | 56 | 237 | 45 | 84.53% | 63.82% | 796,522 | 807,416 |
+| Records | 51 | 235 | 47 | 85.68% | 66.50% | 793,880 | 891,285 |
+
+Against release Meaning at 57.24%, Variety used 75.1% as many generated
+tokens and 121.2% as many total tokens. Records used 82.9% and 127.3%.
+Records gained only 0.52 points over its highest scoring individual
+seed [−3.85, 4.79] on the paired bootstrap over problems within rules.
+Variety solved zero of 16 revocation pairs and Records solved one.
+
+On the shared permission test, Records made 125 third calls in
+384 requests and switched both types despite a prohibition 187
+of 192 times. On Split, it made 138 third calls in 384 requests.
+It changed both types 382 times and chose the opposite field twice.
+No group passed. Choosing among complete responses cannot repair
+mistakes shared across seeds. Keep the single-model controls.
+
+Run `agreement binding --release ENDPOINT PATH` with three
+`--source MODEL ENDPOINT PATH` options in ascending seed order.
+For the same Records seeds, use `agreement permissions` with
+three `--source MODEL ENDPOINT SHARED SPLIT` options for the
+unreviewed writer transcripts. These checks leave all independent
+panels unchanged.
+
+The expiry client initially rejected lowercase strategy names
+before issuing any requests. Ran it with uppercase names and made
+its argument case insensitive to match the service client.

@@ -77,7 +77,8 @@ def score(cases: list[desk.Case], rows: dict) -> reminder.Panel:
 @click.option(
     "--strategy",
     type=click.Choice(
-        [desk.Strategy.DELIBERATE, desk.Strategy.THINK_WRITES, desk.Strategy.POLICY, desk.Strategy.COUNTED]
+        [desk.Strategy.DELIBERATE, desk.Strategy.THINK_WRITES, desk.Strategy.POLICY, desk.Strategy.COUNTED],
+        case_sensitive=False,
     ),
     default=desk.Strategy.DELIBERATE,
 )
