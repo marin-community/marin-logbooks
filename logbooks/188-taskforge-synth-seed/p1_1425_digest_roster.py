@@ -3,8 +3,8 @@
 
 """Seal and read back the effective roster of accepted P1 submission digests."""
 
+import argparse
 import json
-import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +15,8 @@ from p1_decon import read
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_screened_status import effective_slots, slot_status_paths
 from rigging.filesystem.storage_path import StoragePath
-from taskforge.driver import WORKPIECE
+from taskforge.driver import WORKPIECE, difficulty_receipt
+from taskforge.model.review import VALIDATION_RESULT
 from taskforge.model.workpiece import Terminal
 
 
@@ -29,7 +30,7 @@ def roster_workpiece(pilot: StoragePath, locator: str) -> StoragePath:
     return path
 
 
-def accepted_record(pilot, phase, original, status, replacement):
+def accepted_record(pilot, phase, original, status, replacement, release=False):
     value = read(status)
     if value["terminal"] != Terminal.ACCEPTED:
         return None
@@ -40,31 +41,52 @@ def accepted_record(pilot, phase, original, status, replacement):
     else:
         path = status.parent / "workpiece.json"
         expected = value.get("final_digest")
-    piece = WORKPIECE.validate_json(path.read_bytes())
+    checkpoint = path.read_bytes()
+    piece = WORKPIECE.validate_json(checkpoint)
     if piece.terminal != Terminal.ACCEPTED or piece.submission is None:
         raise ValueError("An accepted status has no accepted submission")
     digest = piece.submission.digest
     if expected is not None and expected != digest:
         raise ValueError("An accepted submission differs from its roster digest")
-    return {
+    row = {
         "phase": phase,
         "family": family,
         "slot": str(StoragePath(original).relative_to(pilot)),
         "workpiece": path.relative_to(pilot) if path.is_relative_to(pilot) else str(path),
         "final_digest": digest,
     }
+    if release:
+        validation = piece.evidence_for(piece.submission)
+        difficulty = difficulty_receipt(piece.difficulty)
+        if validation is None or difficulty is None:
+            raise ValueError("A sealed acceptance requires validation evidence and measured difficulty")
+        row["difficulty"] = difficulty
+        row["receipts"] = {
+            "status_uri": str(status),
+            "checkpoint_sha256": sha256(checkpoint).hexdigest(),
+            "validation_sha256": sha256(VALIDATION_RESULT.dump_json(validation)).hexdigest(),
+            "publication_uri": replacement.get("receipt") if replacement else None,
+            "publication_runtime": replacement.get("runtime") if replacement else None,
+            "qualified_seed_uri": replacement.get("replacement_seed_evidence") if replacement else None,
+            "qualified_seed_sha256": replacement.get("replacement_seed_sha256") if replacement else None,
+        }
+    return row
 
 
 def main():
-    pilot = StoragePath(sys.argv[1])
-    if len(sys.argv) > 2:
-        due = datetime.fromisoformat(sys.argv[2]).timestamp()
-        time.sleep(max(0, due - time.time()))
-    seal(pilot)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pilot", type=StoragePath)
+    parser.add_argument("at", nargs="?", type=datetime.fromisoformat)
+    parser.add_argument("--release", action="store_true", help="Seal all accepted tasks and their validation evidence")
+    args = parser.parse_args()
+    if args.at is not None:
+        time.sleep(max(0, args.at.timestamp() - time.time()))
+    seal(args.pilot, release=args.release)
 
 
-def seal(pilot: StoragePath):
-    if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
+def seal(pilot: StoragePath, *, release: bool = False):
+    launch = read(pilot / "launch.json")
+    if launch["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("This roster must identify the reviewed P1 packet")
     jobs = []
     totals = {}
@@ -75,7 +97,7 @@ def seal(pilot: StoragePath):
         if len(paths) != planned or len({original for original, _ in paths}) != planned:
             raise ValueError(f"The {phase} roster does not account for exactly {planned} slots")
         totals[phase] = {"planned": planned, "accepted": 0, "families": {}}
-        jobs.extend((pilot, phase, original, status, replacements.get(original)) for original, status in paths)
+        jobs.extend((pilot, phase, original, status, replacements.get(original), release) for original, status in paths)
     with ThreadPoolExecutor(max_workers=20) as pool:
         rows = [row for row in pool.map(lambda job: accepted_record(*job), jobs) if row is not None]
     rows.sort(key=lambda row: (row["phase"], row["family"], row["slot"]))
@@ -91,6 +113,13 @@ def seal(pilot: StoragePath):
         "counts": totals,
         "items": rows,
     }
+    if release:
+        catalog["schema_version"] = 2
+        catalog["release_status"] = "sealed"
+        catalog["pilot_launch_uri"] = str(pilot / "launch.json")
+        catalog["pilot_launch_runtime"] = launch["runtime"]
+        for phase, group in totals.items():
+            group["bands"] = dict(Counter(row["difficulty"]["band"] for row in rows if row["phase"] == phase))
     contents = json.dumps(catalog, sort_keys=True, separators=(",", ":")).encode()
     checksum = sha256(contents).hexdigest()
     handle = pilot / "accepted-rosters" / f"{checksum}.json"

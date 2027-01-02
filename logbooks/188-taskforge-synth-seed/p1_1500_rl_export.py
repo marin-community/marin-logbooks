@@ -64,8 +64,12 @@ def main():
     parser.add_argument("pilot", type=StoragePath)
     parser.add_argument("runtime")
     parser.add_argument("roster", type=StoragePath, nargs="?")
-    parser.add_argument("--require-complete", action="store_true", help="Export the completed P1 roster")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--require-complete", action="store_true", help="Export the completed P1 roster")
+    modes.add_argument("--sealed", action="store_true", help="Export every accepted task in a sealed pilot")
     args = parser.parse_args()
+    if args.sealed and args.roster is None:
+        parser.error("--sealed requires the immutable release roster")
     pilot, runtime = args.pilot, args.runtime
     if args.roster is not None:
         roster = args.roster
@@ -81,6 +85,14 @@ def main():
         source["roster_status"] != "complete" or Counter(row["phase"] for row in entries) != TARGETS
     ):
         raise ValueError("The final P1 export requires a complete roster")
+    if args.sealed and (
+        source.get("release_status") != "sealed"
+        or Counter(row["phase"] for row in entries) != {
+            phase: group["accepted"] for phase, group in source["counts"].items()
+        }
+        or any(not row.get("difficulty") or not row.get("receipts") for row in entries)
+    ):
+        raise ValueError("The sealed P1 export requires the full accepted release roster and evidence")
     output = pilot / "rl-exports"
     with TemporaryDirectory(prefix="p1-rl-export-") as directory:
         local = Path(directory) / "tasks.parquet"
@@ -116,6 +128,7 @@ def main():
         "rows": len(entries),
         "counts": source["counts"],
         "roster_status": source["roster_status"],
+        "release_status": source.get("release_status"),
         "p1_runtime_commit": runtime,
         "packet_sha256": source["packet_sha256"],
         "unique_task_ids": len(task_ids),
@@ -129,7 +142,7 @@ def main():
         "modes": {f"{family}/{mode}": count for (family, mode), count in sorted(modes.items())},
     }
     write(target.parent / "receipt.json", receipt)
-    if not args.require_complete:
+    if not (args.require_complete or args.sealed):
         write(output / "snowball-1500-canonical-receipt.json", receipt)
     print("P1_1500_RL_EXPORT", json.dumps(receipt, sort_keys=True), flush=True)
 

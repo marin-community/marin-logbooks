@@ -30,6 +30,7 @@ from taskcompendium.models import (
 )
 from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX, WORKPIECE, input_key
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
+from taskforge.model.review import BandOutcome, Difficulty, ValidationResult
 from taskforge.model.workpiece import Repaired, Submission, Terminal, Workpiece
 from verifyit.spec import ExactSpec
 
@@ -50,7 +51,11 @@ def test_accepted_roster_projects_the_exact_checkpoint(tmp_path, monkeypatch, re
         grader=verifyit_package(ExactSpec(expected=("5",))).grader,
     )
     submission = Submission(task, (), "")
-    piece = Workpiece("1", Repaired(submission), submission=submission, terminal=Terminal.ACCEPTED)
+    difficulty = Difficulty(0.5, BandOutcome.IN_BAND, 2)
+    evidence = ValidationResult(submission.digest, (), (), (), difficulty=difficulty)
+    piece = Workpiece(
+        "1", Repaired(submission), submission=submission, terminal=Terminal.ACCEPTED, evidence=(evidence,),
+    )
     workpiece = status.with_name("workpiece.json")
     workpiece.write_bytes(WORKPIECE.dump_json(piece))
     status.write_text(json.dumps({"terminal": "accepted", "final_digest": submission.digest}))
@@ -69,16 +74,18 @@ def test_accepted_roster_projects_the_exact_checkpoint(tmp_path, monkeypatch, re
     pointer.write_text('{"rows":650}')
     monkeypatch.setattr("p1_1500_rl_export.TARGETS", {"chat": 1})
 
-    def export(status, entries):
+    def export(status, entries, *, sealed=False):
         payload = json.dumps({
             "roster_status": status,
+            "release_status": "sealed" if sealed else None,
             "items": entries,
             "counts": {"chat": {"accepted": len(entries), "planned": 1}},
             "packet_sha256": "packet",
         })
         roster = root / f"{sha256(payload.encode()).hexdigest()}.json"
         roster.write_text(payload)
-        monkeypatch.setattr(sys, "argv", ["export", str(root), "runtime", str(roster), "--require-complete"])
+        mode = "--sealed" if sealed else "--require-complete"
+        monkeypatch.setattr(sys, "argv", ["export", str(root), "runtime", str(roster), mode])
         export_roster()
 
     with pytest.raises(ValueError, match="requires a complete roster"):
@@ -87,9 +94,18 @@ def test_accepted_roster_projects_the_exact_checkpoint(tmp_path, monkeypatch, re
         export("complete", [])
     export("complete", [entry])
 
+    sealed = accepted_record(root, "chat", str(original), StoragePath(str(status)), replacement, release=True)
+    assert sealed["difficulty"] == {"counterpart_pass_rate": 0.5, "band": "IN_BAND", "measured_trials": 2}
+    assert sealed["receipts"]["checkpoint_sha256"] == sha256(workpiece.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="full accepted release roster and evidence"):
+        export("partial", [entry], sealed=True)
+    export("partial", [sealed], sealed=True)
+
     assert pointer.read_text() == '{"rows":650}'
     [receipt] = (root / "rl-exports/*/receipt.json").glob()
-    assert json.loads(receipt.read_text())["rows"] == 1
+    released = json.loads(receipt.read_text())
+    assert released["rows"] == 1
+    assert released["release_status"] == "sealed"
 
 
 def test_roster_rejects_an_unrelated_checkpoint():
