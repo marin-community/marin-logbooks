@@ -61,3 +61,16 @@ def test_examples_keep_editability_separate_from_initial_type_in_both_response_m
     assert isinstance(direct, client.DirectTask) and not isinstance(thinking, client.DirectTask)
     assert checks.labels(names, ["tax | price,tax"], checks.Mode.EXAMPLES) == "IKS"
     assert checks.labels(names, ["tax | price,tax | price"], checks.Mode.NATIVE) == ""
+
+
+def test_excerpt_is_for_diagnosis_and_reminder_keeps_exception_and_output_instruction():
+    policy = "Return a JSON object. Users may change types. Except when the desk is closed. Initially a is a string."
+    task = client.Task("x", (dict(role="system", content=policy),))
+    (excerpt,) = checks.questions(task, ["a"], checks.Mode.NATIVE, checks.Context.EXCERPT)
+    (full,) = checks.questions(task, ["a"], checks.Mode.NATIVE)
+    (remind,) = checks.questions(task, ["a"], checks.Mode.NATIVE, checks.Context.REMIND)
+    assert "Users may change types. Initially a is a string." in excerpt.messages[-1]["content"]
+    assert "desk is closed" not in excerpt.messages[-1]["content"]
+    assert remind.messages[:-1] == full.messages
+    assert policy in remind.messages[-2]["content"]
+    assert remind.messages[-1]["role"] == "system"

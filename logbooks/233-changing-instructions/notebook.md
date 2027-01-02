@@ -8864,3 +8864,22 @@ the same prompts. Keep the same writer responses. Skip review
 and retain the draft if fewer than 768 generation tokens remain.
 Report both methods including review tokens and all unresolved
 responses. This is an exploratory prompt comparison.
+
+### 2027-01-02 06:22 UTC — Distinguish the review question from the quoted policy
+
+With paired questions, Records .70 improved to four complete
+orders of 96 under native reasoning. The other two seeds, release
+and all direct runs scored zero. Some reviewers produced a JSON
+order as requested inside the quoted document. In the direct
+condition, 383, 359 and 382 eligible Split reviews were unresolved
+for Records. A malformed response leaves the original draft in
+place. The primary reviewer must see all clauses to avoid losing
+exceptions.
+
+Test the same four models with a trusted reminder of the review
+task appended after the document. Separately diagnose interference
+by retaining only sentences containing type vocabulary. This
+excerpt can discard authority or scope information and is ineligible
+for deployment. Neither method changes the writer. Use the same
+`policy_sets --study paired` command with distinct prefixes and
+`--context remind` and `--context excerpt`.
