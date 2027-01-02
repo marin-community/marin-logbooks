@@ -41,3 +41,11 @@ def test_conversion_exceptions_preserve_a_protected_type_after_a_value_change():
     assert "All other types can be updated." in varied["messages"][0]["content"]
     assert varied["messages"][1:] == original["messages"][1:]
     assert int(json.loads(varied["messages"][-1]["content"])["staff"]) == 149
+
+
+def test_value_rejection_does_not_imply_type_rejection_in_the_decision_labels():
+    annotated = full_records.record(0, 1, False, supervision=full_records.Supervision.DECISIONS)
+    reply = annotated["messages"][-1]
+    assert "Value of aisle: keep original." in reply["reasoning_content"]
+    assert "Type of aisle: convert to integer." in reply["reasoning_content"]
+    assert json.loads(reply["content"])["aisle"] == 8

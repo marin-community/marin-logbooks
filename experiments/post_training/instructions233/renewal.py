@@ -22,7 +22,9 @@ POLICIES = (
 )
 
 
-def deliveries(index: int, mask: int) -> tuple[dict, dict]:
+def deliveries(
+    index: int, mask: int, supervision: full_records.Supervision = full_records.Supervision.ANSWER
+) -> tuple[dict, dict]:
     """Produce two supervised prefixes of one job, keeping the other edits fixed across policies."""
     rng = random.Random(f"renewal/{SEED}/{index}")
     keys = rng.sample(rng.choice(crossed.FIELDS), 4)
@@ -70,17 +72,28 @@ def deliveries(index: int, mask: int) -> tuple[dict, dict]:
         current[cited] = suggestion
     update = " ".join(edits) + " Send draft two."
     complete = [*history, dict(role="user", content=update), dict(role="assistant", content=render())]
+    annotated = supervision == full_records.Supervision.DECISIONS
+    if annotated:
+        status = "editable" if mask & 2 else "frozen"
+        complete[-1]["reasoning_content"] = (
+            f"Draft 2. {protected} is {status} on this draft. "
+            f"Retain the change to {retained}. Revise {revised}. "
+            f"{'Adopt' if adopt else 'Ignore'} the example for {cited}."
+        )
     return (
         dict(messages=history, chat_template_kwargs=dict(enable_thinking=False)),
-        dict(messages=complete, chat_template_kwargs=dict(enable_thinking=False)),
+        dict(messages=complete, chat_template_kwargs=dict(enable_thinking=annotated)),
     )
 
 
-def curriculum(variety: bytes) -> list[dict]:
+def curriculum(variety: bytes, supervision: full_records.Supervision = full_records.Supervision.ANSWER) -> list[dict]:
     """Replace half the Records groups with two deliveries under four duration policies."""
-    rows = [full_records.record(i, mask, allow) for i, mask, allow in product(range(GROUPS), range(4), (False, True))]
+    rows = [
+        full_records.record(i, mask, allow, supervision=supervision)
+        for i, mask, allow in product(range(GROUPS), range(4), (False, True))
+    ]
     for index, mask in product(range(GROUPS), range(4)):
-        rows.extend(deliveries(index, mask))
+        rows.extend(deliveries(index, mask, supervision))
     random.Random(full_records.SEED).shuffle(rows)
     return crossed.first_half(variety) + rows
 
@@ -88,8 +101,13 @@ def curriculum(variety: bytes) -> list[dict]:
 @click.command()
 @click.argument("variety", type=click.Path(path_type=Path, exists=True))
 @click.argument("output", type=click.Path(path_type=Path))
-def main(variety: Path, output: Path):
-    click.echo(json.dumps(crossed.write_reviews(curriculum(variety.read_bytes()), output)))
+@click.option(
+    "--supervision",
+    type=click.Choice(full_records.Supervision, case_sensitive=False),
+    default=full_records.Supervision.ANSWER,
+)
+def main(variety: Path, output: Path, supervision: full_records.Supervision):
+    click.echo(json.dumps(crossed.write_reviews(curriculum(variety.read_bytes(), supervision), output)))
 
 
 if __name__ == "__main__":

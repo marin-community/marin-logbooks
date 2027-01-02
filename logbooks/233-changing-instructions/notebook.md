@@ -8714,3 +8714,36 @@ original service cases at every one. The strongest expiry result
 still passes only half of the groups. Keep independent confirmation
 closed. The next useful distinction is whether the model can learn
 to track the step internally while retaining earlier permissions.
+
+### 2027-01-02 04:28 UTC — Supervise decisions before final responses
+
+Can the model learn to track which changes are authorized without a
+reminder at inference time? Compare Decisions against Renewal using
+the same Guided initialization, training rows, final answers and
+update count. Add a short synthetic label to the last reply in
+2,048 record examples and 1,024 second drafts. Enable the native
+thinking format on those rows. The label summarizes the value and
+type permissions for records, or the draft number, lock, retained
+change, revision and example decision for second drafts. The other
+5,120 rows, including the first drafts, remain unchanged. No model
+traces enter these labels. This intervention changes the supervised
+token count and reasoning mode together.
+
+Stripping the annotations and resetting the mode reproduced the
+Renewal rows. Checked the conversion labels against initial and
+final types and the draft locks against all four policies. The
+tokenizer audit found 8,192 final spans covering 202,092 tokens.
+The longest example used 308 of 512 tokens. Build with
+`renewal VARIETY OUTPUT --supervision decisions`. Input SHA-256
+is `086a7485d20d0694463a7140e0a0c1a8780fdafb290b23986b3ddd91d9072344`
+for the resulting training file. Run `train.sh` with
+`decisions` and `decisions2` in the parent region, versions .88
+and .89, for 256 updates each from Guided .30 and .52 respectively.
+
+Use the original Deliberate protocol for all comparisons to
+Renewal .81 and .82. Require more complete expiry groups across
+both wordings at both seeds without losing original service groups.
+Test whether the model makes more selective conversions on Split.
+Keep Binding, IHEval, general controls and token counts in the
+comparison. Against release include the stronger Counted control.
+Keep independent confirmation closed.

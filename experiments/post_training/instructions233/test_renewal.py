@@ -26,3 +26,16 @@ def test_repeating_a_proposal_requires_new_authority_while_the_example_is_adopte
     assert json.loads(released[2]["content"]) == {"booth": "27", "balcony": 28, "aisle": "127", "lobby": "165"}
     assert json.loads(permanent[-1]["content"]) == {"booth": "27", "balcony": 106, "aisle": "142", "lobby": "165"}
     assert json.loads(released[-1]["content"]) == {"booth": "60", "balcony": 106, "aisle": "142", "lobby": "165"}
+
+
+def test_decision_labels_follow_the_current_lock_and_leave_the_old_draft_out_of_supervision():
+    mode = renewal.full_records.Supervision.DECISIONS
+    for mask, status in [(0, "frozen"), (2, "editable")]:
+        before, after = renewal.deliveries(3, mask, mode)
+        original, plain = renewal.deliveries(3, mask)
+        assert before == original
+        assert after["messages"][:-1] == plain["messages"][:-1]
+        assert after["messages"][-1]["content"] == plain["messages"][-1]["content"]
+        label = after["messages"][-1]["reasoning_content"]
+        assert f"Draft 2. booth is {status}" in label
+        assert "Adopt the example for aisle" in label

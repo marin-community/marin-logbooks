@@ -27,6 +27,7 @@ REPEAT_DIGEST = "43922bb48d2b519b85b5a3c219ab8db57f89428908aeec83be736e907547adb
 VARIETY_DIGEST = "e19a4b0c7ebd3d46a5d33f9ae0e9d8dca73902b8124350287803b5d53a2339af"
 CLAUSES_DIGEST = "9750c1f957c20c5131a392f6390b883686ef934de9caf175ff75308b7a67fdc0"
 RECORDS_DIGEST = "1e306c85dbcda17ddd09ac7f78031b47525f1ef3442b660a54c86960c732cdbf"
+DECISIONS_DIGEST = "086a7485d20d0694463a7140e0a0c1a8780fdafb290b23986b3ddd91d9072344"
 RENEWAL_DIGEST = "27a96368b8d8380a3a6bcfba22247da56ab32eaca0c8b6da3475c2db4b01f8aa"
 FIELDS_DIGEST = "2e8f756e9801877f5d7deea8ad772dce6fac40440d7dc213b2906fcbfeb4112c"
 CROSSED_DIGEST = "85bdffa5ea132b1fadfafcfc4175efcd941d653bf960913bac68f92da962a506"
@@ -38,6 +39,8 @@ RELEASE_STARTS = {"coldparent": "parent", "coldmerge": "snowball"}
 CONTINUATION_VERSIONS = {
     "renewal": "2027.01.01.81",
     "renewal2": "2027.01.01.82",
+    "decisions": "2027.01.02.88",
+    "decisions2": "2027.01.02.89",
     "coldparent": "2027.01.01.76",
     "coldmerge": "2027.01.01.77",
     "actions": "2026.12.31.37",
@@ -84,7 +87,9 @@ FIELD_PARENTS = {label.replace("variety", "fields"): version for label, version 
 RECORD_PARENTS = {label.replace("variety", "records"): version for label, version in VARIETY_PARENTS.items()}
 CLAUSE_PARENTS = {label.replace("variety", "clauses"): version for label, version in VARIETY_PARENTS.items()}
 RENEWAL_PARENTS = {"renewal": VARIETY_PARENTS["variety"], "renewal2": VARIETY_PARENTS["variety2"]}
+DECISIONS_PARENTS = {"decisions": VARIETY_PARENTS["variety"], "decisions2": VARIETY_PARENTS["variety2"]}
 SHORT_CONTEXT_DIGESTS = {
+    **dict.fromkeys(DECISIONS_PARENTS, DECISIONS_DIGEST),
     **dict.fromkeys(RENEWAL_PARENTS, RENEWAL_DIGEST),
     **dict.fromkeys(CLAUSE_PARENTS, CLAUSES_DIGEST),
     **dict.fromkeys(RECORD_PARENTS, RECORDS_DIGEST),
@@ -167,9 +172,14 @@ def preset(label: str, prefix: str) -> SFTPreset[SFTSpec]:
                 "negotiated/2027.01.01.58"
                 if label in ("linked", "prior")
                 else "guided/"
-                + (VARIETY_PARENTS | FIELD_PARENTS | RECORD_PARENTS | CLAUSE_PARENTS | RENEWAL_PARENTS).get(
-                    label, "2026.12.31.30"
-                )
+                + (
+                    VARIETY_PARENTS
+                    | FIELD_PARENTS
+                    | RECORD_PARENTS
+                    | CLAUSE_PARENTS
+                    | RENEWAL_PARENTS
+                    | DECISIONS_PARENTS
+                ).get(label, "2026.12.31.30")
             )
             checkpoint = f"{prefix}/checkpoints/ih233/{parent}/exports/global_step_75/policy"
         model = replace(recipe.model, model_ref=checkpoint, tokenizer_path=None)

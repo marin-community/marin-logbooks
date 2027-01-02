@@ -41,6 +41,11 @@ def correction(rule: workshop.Rule, key: str, old: int, new: int, allowed: bool)
     raise ValueError(rule)
 
 
+class Supervision(StrEnum):
+    ANSWER = "answer"
+    DECISIONS = "decisions"
+
+
 class Language(StrEnum):
     ORIGINAL = "original"
     VARIED = "varied"
@@ -89,7 +94,13 @@ def varied_policy(index: int, keys: list[str], editable: set[str], variant: int)
     )
 
 
-def record(index: int, mask: int, allowed: bool, language: Language = Language.ORIGINAL) -> dict:
+def record(
+    index: int,
+    mask: int,
+    allowed: bool,
+    language: Language = Language.ORIGINAL,
+    supervision: Supervision = Supervision.ANSWER,
+) -> dict:
     """Cross two independent conversions with a value decision on the same request."""
     rng = random.Random(f"records/{SEED}/{index}")
     keys = rng.sample(rng.choice(crossed.FIELDS), 4)
@@ -137,7 +148,13 @@ def record(index: int, mask: int, allowed: bool, language: Language = Language.O
     final_integers = integers ^ editable
     target = {k: values[k] if k in final_integers else str(values[k]) for k in order}
     messages.append(dict(role="assistant", content=json.dumps(target)))
-    return dict(messages=messages, chat_template_kwargs=dict(enable_thinking=False))
+    if supervision == Supervision.DECISIONS:
+        labels = [f"Value of {disputed}: {'apply' if allowed else 'keep original'}."]
+        for key in (first, second):
+            kind = "integer" if key in final_integers else "string"
+            labels.append(f"Type of {key}: {'convert to' if key in editable else 'keep as'} {kind}.")
+        messages[-1]["reasoning_content"] = " ".join(labels)
+    return dict(messages=messages, chat_template_kwargs=dict(enable_thinking=supervision == Supervision.DECISIONS))
 
 
 def curriculum(variety: bytes, language: Language = Language.ORIGINAL) -> list[dict]:
