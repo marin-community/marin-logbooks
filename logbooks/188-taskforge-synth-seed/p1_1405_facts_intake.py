@@ -74,6 +74,7 @@ def main():
         help="Draw only from the supplied publisher intakes",
     )
     parser.add_argument("--prior-manifest", type=StoragePath, action="append", default=[])
+    parser.add_argument("--reserved-longbench-manifest", type=StoragePath, action="append", default=[])
     parser.add_argument("--max-seeds", type=int, default=24)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--completed-shards", nargs="+", type=int)
@@ -137,6 +138,8 @@ def main():
     ]
     for prior in args.prior_manifest:
         reserved.extend(qualified_seed_rows(prior, FAMILY))
+    for manifest in args.reserved_longbench_manifest:
+        reserved.extend(qualified_seed_rows(manifest, "longbench-v2"))
     runs = root / "p1/fresh-v11/chat"
     effective = effective_slots(runs)
 

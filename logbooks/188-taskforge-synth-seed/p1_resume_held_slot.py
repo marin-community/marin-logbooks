@@ -5,6 +5,7 @@
 
 import argparse
 import asyncio
+import re
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +21,7 @@ from taskforge.driver import WORKPIECE, input_key
 MODES = {"imo-answerbench": ("math",), "frontierscience-research": ("judge",)}
 
 
-async def resume(root, runtime, family, slot):
+async def resume(root, runtime, family, slot, attempt):
     pilot = root / "p1/fresh-v11"
     run = pilot / "chat"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
@@ -46,7 +47,7 @@ async def resume(root, runtime, family, slot):
         raise ValueError("The replay targets only an original held checkpoint")
     piece_path = status.parent / "workpiece.json"
     previous = sha256(piece_path.read_bytes()).hexdigest()
-    plan = pilot / "protocol/held-resumes" / f"{family}-{slot}" / "plan-1848.json"
+    plan = pilot / "protocol/held-resumes" / f"{family}-{slot}" / f"plan-{attempt}.json"
     if plan.exists():
         raise ValueError("Create a separate receipt for any subsequent held resume")
     write(plan, {
@@ -63,7 +64,7 @@ async def resume(root, runtime, family, slot):
     piece = WORKPIECE.validate_json(piece_path.read_bytes())
     report = {"terminal": piece.terminal, "workpiece_sha256": sha256(piece_path.read_bytes()).hexdigest(),
               "final_digest": piece.submission.digest if piece.submission else None}
-    write(plan.parent / "outcome-1848.json", report)
+    write(plan.parent / f"outcome-{attempt}.json", report)
     print("P1_HELD_SLOT_RESUME", family, slot, report["terminal"], report["final_digest"], flush=True)
 
 
@@ -73,5 +74,8 @@ if __name__ == "__main__":
     parser.add_argument("runtime")
     parser.add_argument("family", choices=tuple(MODES))
     parser.add_argument("slot")
+    parser.add_argument("--attempt", default="1848", help="Unique receipt label for this held checkpoint")
     args = parser.parse_args()
-    asyncio.run(resume(args.root, args.runtime, args.family, args.slot))
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.attempt):
+        parser.error("The attempt label must be lower case digits, letters and hyphens")
+    asyncio.run(resume(args.root, args.runtime, args.family, args.slot, args.attempt))
