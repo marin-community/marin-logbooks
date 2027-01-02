@@ -14,7 +14,7 @@ from shellbox.context import ShellboxContext, bound_machine_startup
 from shellbox.machine import DEFAULT_MACHINE_OUTPUT_LIMIT_BYTES, Machine
 from shellbox.transfer import DownloadRejected
 from taskcompendium.grading_result import GRADING_DURATION_SECONDS, GRADING_FAILURE, GradeResult, GradingFailure, Outcome
-from taskcompendium.models import CONVERSATION_ANSWERS, NoGrader
+from taskcompendium.models import CONVERSATION_ANSWERS, GraderMachine, NoGrader, grader_collects_task_machine
 from taskcompendium.runtime.grading import Verifier
 from taskcompendium.runtime.output_capture import captured_output_files
 from taskcompendium.submission import conversation_messages
@@ -65,6 +65,28 @@ async def _captured_outputs(spec: TaskRolloutSpec, machine: Machine | None) -> d
         timeout=spec.limits.verifier_timeout or None,
         limit_bytes=DEFAULT_MACHINE_OUTPUT_LIMIT_BYTES,
     )
+
+
+@dataclass
+class _TaskMachineRelease:
+    """Release the task machine at most once and track its teardown time."""
+
+    resources: AsyncExitStack
+    elapsed: float = 0.0
+    _released: bool = False
+
+    async def close(self) -> float:
+        """Close the task machine stack if still open and return the seconds spent closing it."""
+        if self._released:
+            return 0.0
+        self._released = True
+        started = time.monotonic()
+        try:
+            await self.resources.aclose()
+        finally:
+            duration = time.monotonic() - started
+            self.elapsed += duration
+        return duration
 
 
 @dataclass
@@ -209,6 +231,8 @@ class RolloutEngine:
         spec, events = attempt.spec, attempt.events
         task = spec.task
         started = time.monotonic()
+        task_machine_resources = AsyncExitStack()
+        await resources.enter_async_context(task_machine_resources)
         try:
             machine = await _prepare_machine(
                 task.environment_requirements,
@@ -216,7 +240,7 @@ class RolloutEngine:
                 task.resources.all + task.resources.worker,
                 self.machines,
                 attempt.cleanup,
-                resources,
+                task_machine_resources,
                 required_capabilities=attempt.harness.required_machine_capabilities | agent_verifier_capabilities(task),
                 host_environment=self.host_environment,
             )
@@ -226,9 +250,9 @@ class RolloutEngine:
             attempt.setup_seconds = time.monotonic() - started
             events.emit(MachineReady(attempt.setup_seconds))
         released = AsyncExitStack()
-        await resources.enter_async_context(released)
+        await task_machine_resources.enter_async_context(released)
         stopped = AsyncExitStack()
-        await resources.enter_async_context(stopped)
+        await task_machine_resources.enter_async_context(stopped)
         cleanup = _CleanupScope(stopped, released, attempt.cleanup)
         recorder = attempt.recorder
         context = HarnessContext(
@@ -248,7 +272,7 @@ class RolloutEngine:
             and not isinstance(failure[1], RolloutContractError)
         ):
             try:
-                await self._grade(attempt, machine, resources, trial_deadline=deadline.when())
+                await self._grade(attempt, machine, resources, task_machine_resources, trial_deadline=deadline.when())
             except _Interrupted as interrupted:
                 if failure is None:
                     raise
@@ -258,7 +282,13 @@ class RolloutEngine:
             raise _Interrupted(failure[0]) from failure[1]
 
     async def _grade(
-        self, attempt: _Attempt, machine: Machine | None, resources: AsyncExitStack, *, trial_deadline: float | None
+        self,
+        attempt: _Attempt,
+        machine: Machine | None,
+        resources: AsyncExitStack,
+        task_machine_resources: AsyncExitStack,
+        *,
+        trial_deadline: float | None,
     ) -> None:
         spec, recorder = attempt.spec, attempt.recorder
         conversation = recorder.graded_conversation()
@@ -270,6 +300,7 @@ class RolloutEngine:
             messages = conversation.messages
             model_message_indices = tuple(step.message_index for step in conversation.steps)
         started = time.monotonic()
+        task_machine_release = _TaskMachineRelease(task_machine_resources)
         failure = None
         deadline = asyncio.timeout(spec.limits.verifier_timeout or None)
         try:
@@ -285,6 +316,11 @@ class RolloutEngine:
                         attempt.grade_source = None
                         attempt.grade = GradeResult(Outcome.UNAVAILABLE, None, grader.reason)
                     else:
+                        if isinstance(grader.placement, GraderMachine) and not grader_collects_task_machine(grader):
+                            # Release the task machine before provisioning a separate verifier so fixed-capacity
+                            # sandbox pools cannot deadlock holding actor slots while waiting for verifier slots.
+                            await task_machine_release.close()
+                            machine = None
                         attempt.grade_source = TaskGradeSource.SUBMISSION_VALIDATION
                         submission = _grading_attempt(
                             messages, model_message_indices, attempt.outputs, stop_reason=recorder.stop_reason
@@ -300,6 +336,7 @@ class RolloutEngine:
                                 self.machines,
                                 attempt.cleanup,
                                 resources,
+                                release_task_machine=task_machine_release.close,
                                 verify=attempt.verify,
                                 trial_deadline=trial_deadline,
                             )
@@ -320,7 +357,7 @@ class RolloutEngine:
             failure = GradingFailure.EXECUTION
             raise _Interrupted(RolloutOperation.GRADE) from error
         finally:
-            duration = time.monotonic() - started
+            duration = time.monotonic() - started - task_machine_release.elapsed
             attempt.grading_seconds = duration
             if not isinstance(spec.task.grader, NoGrader):
                 grade = attempt.grade
