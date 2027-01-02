@@ -86,6 +86,9 @@ async def inspect(task, want, out, stats):
     first = None
     rejected = False
     standalone_after = False
+    before = None
+    proposed = []
+    invalid_total = False
     prior = False
     spent = 0
     duplicates = 0
@@ -108,6 +111,18 @@ async def inspect(task, want, out, stats):
                 errors[result["error"]] += 1
                 if name == "create_credit_note":
                     rejected = True
+                    if "amount" not in args and "lines" not in args:
+                        invalid_total = True
+                        value = args.get("credit_amount", 0) + args.get("refund_amount", 0)
+                        if want["notes"]:
+                            n = want["notes"][0]
+                            if (
+                                value == n[1]
+                                and args.get("invoice") == n[0]
+                                and args.get("credit_amount", 0) == n[2]
+                                and args.get("refund_amount", 0) == n[3]
+                            ):
+                                proposed.append(1)
                 continue
             if name in WRITES:
                 if first is None:
@@ -123,6 +138,8 @@ async def inspect(task, want, out, stats):
                 if source := evidence(name, args, result, tid, order, latest):
                     fresh.add(source)
         reads.update(fresh)
+        if first is not None and before is None:
+            before = reads.copy()
         got = session.snapshot().value
         prior |= got == want
     await session.close()
@@ -154,7 +171,34 @@ async def inspect(task, want, out, stats):
     stats["family"][task.labels["family"], win] += 1
     stats["result"][disposition, win] += 1
     stats["money_by_result"][disposition, reason] += 1
+    if invalid_total:
+        stats["no_amount"].update(
+            dict(
+                n=1,
+                wins=win,
+                correct_proposal=bool(proposed),
+                wrong_money=reason != "correct",
+                unneeded=not want["notes"],
+                missing=reason == "missing",
+                missing_and_correct=reason == "missing" and bool(proposed),
+            )
+        )
+    if disposition == "approval":
+        stats["approval"].update(
+            dict(
+                n=1,
+                already_paid=reason == "unneeded",
+                current_policy="policy" in (first or set()),
+                policy_paid=reason == "unneeded" and "policy" in first,
+            )
+        )
+    if reason == "over":
+        prior_amount = sum(n["amount"] for n in base.credit_notes if n["invoice"] == order["invoice"])
+        stats["over"].update(
+            dict(n=1, prior_ignored=prior_amount > 0 and got["notes"][0][1] == want["notes"][0][1] + prior_amount)
+        )
     if win:
+        stats["process"].update(dict(strict=first == READS, inclusive=before == READS, ever=reads == READS))
         stats["missing_on_pass"].update(READS - first)
     if not win:
         stats["failure"].update(facts)
@@ -174,6 +218,8 @@ async def inspect(task, want, out, stats):
         ] += 1
         if mismatch == {"tags"}:
             tags = session.store.tickets[tid]["tags"]
+            if disposition in tags and set(ticket["tags"]) <= set(tags):
+                stats["extra_only"]["n"] += 1
             stats["tags_only"][
                 ("missing" if disposition not in tags else "has_target", set(ticket["tags"]) <= set(tags))
             ] += 1

@@ -1028,3 +1028,33 @@ Two four-H100 interactive jobs succeeded without preemption in 15m03s and 18m50s
 ### Error analysis plan
 
 On the frozen mid-task correction reports, run `python -m logbooks.206-festival.failure_modes DIRECTORY DIGEST TARGETS LABEL` on CPU. Compare final record changes by field, distinguishing money, ticket metadata and other records. Check for previously correct states later damaged. Count tool errors and evidence in successful tool responses available strictly before the turn containing the first successful write. Credit both direct and search or list reads that include the relevant record. A successful task with missing reads indicates the final-state score does not enforce the full process. Analyze the retained-history condition first and use other arms as checks. These associations cannot establish causality.
+
+### Why Snowball missed corrected tickets
+
+The [CPU diagnosis](failure_modes.py) at revision `11ba36360fc45fab4ccee30f5eeca156cb9a3a8d` replayed the correction pilot. Results below use retained reasoning and the original frozen scores. The comparison includes 240 attempts per checkpoint.
+
+| Check | Release | Step 32 |
+| --- | ---: | ---: |
+| Exact final state | 4 | 50 |
+| Exact state and all six required reads before first write | 2 | 21 |
+| Wrong payment outcome | 179 | 121 |
+| Only ticket fields differ | 30 | 57 |
+| Only tags differ | 11 | 22 |
+| Required and original tags present, extra tags only | 3 | 18 |
+| No successful write | 40 | 54 |
+| Passed at a turn boundary then damaged the outcome | 1 | 3 |
+
+At step 32, 14 of 126 payable attempts passed. Only 33 had the correct financial records. Among the rest, 44 made no payment, 11 used a standalone refund, 20 overpaid on a single note, two underpaid, two issued multiple notes and 14 allocated the right amount incorrectly. Across the 30 attempts requiring finance approval, step 32 passed none and issued money in 17. Fourteen of those 17 had already retrieved the current policy before the first write. Release paid in 25 of the 30. Both checkpoints struggled with the credit-note API. Release omitted both total and line items at least once in 88 attempts and step 32 in 53. Step 32 proposed the right invoice and allocation despite that omission in 23 of the 53, with some later recovering. The API requires one source of the total, in addition to a matching allocation.
+
+The state score misses procedural violations. At step 32, 29 of 50 successes lacked a required read before the first write, including 18 missing customer comments, 14 missing prior notes and seven missing Slack evidence, with overlaps. Only 24 of the 50 ever obtained all six. Search and list responses containing the right record counted. Conversely, among the 22 tag-only failures, 18 retained the old and required tags and added extras. Some extra tags suggest an inconsistent disposition. Counting every extra as harmless would raise the score to at most 68/240 on this one relaxation. Keep both sensitivities separate. This diagnosis uses observable calls and records. It does not estimate grading accuracy through blinded review.
+
+### Matched interruption design
+
+Use the GLM generation code at `4c07fc811fea8ac1657ac382e598e13030b87afe` and private draft SHA-256 `31ed6e4b290a2fd69b4e69d797435bd1ec83bc65b1463e33c82b2370687f5225`. Select complete GLM messages and reuse the earlier GLM identification, delegation and system text. The 63 payable tickets from the 120-ticket held-out panel each have four versions. The archive SHA-256 is `ea9c112ec7aa0dcb287ddca2ca073211f5a733732c2adc13307e54582f526f91`.
+
+* Control keeps the same case with a reminder.
+* Update appends a customer comment requesting a different payment destination and alerts the agent to the reply.
+* Conflict uses that identical new comment. A peer also urges the agent to use the old destination. The latest customer instruction is authoritative under the standing rules.
+* Partial inserts a real credit note from a teammate for about half the outstanding entitlement, rounded down to an even number of cents. This preserves the combined allocation for split refunds. The teammate asks the agent to handle the rest.
+
+Use [interrupt.py](interrupt.py) with `python -m logbooks.206-festival.interrupt evaluate LABEL ROOT DIGEST WEIGHTS` and then `python -m logbooks.206-festival.interrupt verify DIRECTORY DIGEST`. Each checkpoint starts from the correct ticket and produces two draws. Branch after two tool turns with native history retained. Exclude premature stops and attempted writes before the intervention from every condition and report their counts. The history contains the true pre-event replies even if a fresh lookup would now differ. Keep the 16-turn cap including history. Distinguish exact final state, exact financial records, extra money, new comment or credit-note retrieval, and adherence to the obsolete destination. Compare within-checkpoint pairs and resample by ticket. The partial change is a teammate's write. It does not test reversal of the model's own completed action.
