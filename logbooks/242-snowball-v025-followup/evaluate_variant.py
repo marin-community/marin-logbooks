@@ -31,6 +31,10 @@ def matched_model(variant: str, checkpoint: str) -> dict:
         raise ValueError("The baseline record must pin the model serving configuration")
     model = original.model_dump(mode="json", exclude_none=True)
     model.update(name=f"snowball-v025-{variant}", location=checkpoint)
+    if variant in RL_CHECKPOINTS:
+        # Keep the baseline's serving ranks on the East 08A accelerator fleet.
+        resources = model["resource_hint"]
+        resources["gpu"] = {"GB200": resources["gpu"]["H100"]}
     model.pop("identity", None)
     model.pop("revision", None)
     return model

@@ -257,15 +257,23 @@ passing receipt. The parity preset now omits the terminal benchmark.
 [Score-only probe](https://github.com/marin-community/marin-logbooks/commit/1bb11bba87f2a0f387d39e928f3418cf732edd91).
 
 The December retries use mounted OpenRouter credentials and explicit
-curated-worker judge egress. Each paired audit is pinned to the 23 public benchmark records for its
-variant and checks all 690 original trial identities and stratum weights
-before sending requests to the frozen Together loop judge.
+curated-worker judge egress. Reno inference preemptions caused the
+evaluator to cancel curated children while recovering inference. DS-1000
+sealed for both variants. Each replacement run covers the other 22
+benchmarks at BATCH priority. Each paired audit verifies the 23 pinned
+records and all 690 original trial identities and stratum weights before
+sending requests to the frozen Together loop judge.
 [Curated worker routing fix](https://github.com/marin-community/marin-logbooks/commit/8b4264e05811e512a71fe34764e0af12aa085225).
 
 The production-spec smoke uses the parity-verified sidecar with 12 prompt
 groups, two responses per group and one update. The East 08A selection
 preflight confirmed 53 restricted RealIF tasks with registry-image
 verifiers on Iris and denied network egress. The admitted RealIF training
-rows use deterministic verifiers. The regional r12 judge remains reserved
-for PRIVATE_ALWAYS verdicts through RL and its evaluations. The full run
-requires the paired loop and regression results.
+rows use deterministic verifiers. The regional r12 judge remains available
+for PRIVATE_ALWAYS verdicts through RL and its evaluations. The smoke
+completed one optimizer update in 591.7 seconds. Regional readback
+verified the step 1 HF export and the frozen hook digest. The 50-update
+production run started from the parity-qualified initializer on 40
+GB200s at BATCH priority while the paired audits continued.
+[Smoke export readback](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-production-smoke-readback-01) ·
+[Production run](https://iris.oa.dev/#/job/%2Fbenfeuer%2Fsnowball-v025-242-production-rl-01).
