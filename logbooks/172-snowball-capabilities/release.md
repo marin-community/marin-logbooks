@@ -3568,3 +3568,18 @@ Cutoffs, unclosed traces and malformed boundaries can overlap. The numerical rea
 **Tools.** Failed episodes used 57,475 of 69,279 generated tokens across the two simulations (83.0%). Ten episodes ended on invalid reasoning boundaries, six on invalid actions and three on wrong or premature final replies. Six of seven malformed turns occurred on the first request, before any simulated tool result or assistant history was added. A replay-only explanation cannot account for those six. The knowledge panel had no errors and cannot distinguish improvements at this sample size.
 
 **Decision.** Keep the first captures and hold the paired Prefmem run because the clean-boundary requirement failed. Do not rerun the baseline or infer a threefold saving. Prioritize a disjoint training-data check for compact numerical replies in the requested representation and clean transitions from reasoning to tool calls. Require exact numeric values and successful simulated state changes when validating the training examples. Keep the 96 diagnostic cases out of training. The [release criteria](#2027-01-02-launch-the-four-family-transfer-diagnostic) remain unchanged.
+
+### 2027-01-02 Offline fraction training check
+
+The [fraction generator](../../experiments/post_training/capabilities172/transfer_fractions.py) prepared 256 new training examples after the release missed all eight fraction cases. Cross addition and multiplication with operand widths of 4, 6, 8 and 10 digits. Within each cell, half of the raw numerator and denominator pairs share a factor and half are already coprime. Balance four instruction wordings. Each worked reply computes the numerator, denominator and greatest common divisor, then returns the reduced slash fraction.
+
+All 768 rational values across the inputs and targets are distinct and exclude the numerical diagnostic's fraction operands and targets. An offline check found no normalized prompt matches against 3,072 rows from Breadth, the Hardmix monitor, both Hardmix training files and the 64 single-turn transfer cases. It also checked each intermediate product, sum and divisor and found no shared values with the 34 distinct plain slash fractions extracted from those prompts. This narrow check cannot exclude overlap with other notation or pretraining.
+
+[Exact cross products and coprimality](../../experiments/post_training/capabilities172/test_transfer_fractions.py) verified each final value. The pinned source grader accepted every canonical target. The chat preprocessor preserved the generation prefix and supervised only the complete assistant suffix, including both reasoning markers and the end of turn. The 256 examples contain 15,694 supervised tokens in total with at most 91 per reply. The private JSONL SHA-256 is `9731890e2f8f32153bd272e5f9f5f64b8ac9074355ca0d12a4a76a7fb2d08413`.
+
+```bash
+umask 077
+uv run --no-sync python -m experiments.post_training.capabilities172.transfer_fractions "$TOKENIZER" "$OUTPUT_JSONL"
+```
+
+These checks establish data integrity only. The short calculations omit long multiplication steps, so test value accuracy separately from format compliance on unseen operands. Keep the existing transfer hold and practice gates. No model was trained or evaluated in this check.
