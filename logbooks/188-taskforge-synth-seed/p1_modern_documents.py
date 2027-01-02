@@ -27,6 +27,7 @@ from p1_document_registry import (
     GOVINFO_LICENSE_RECEIPT,
     GOVINFO_REPOSITORY,
     GOVINFO_REVISION,
+    LEGAL_OPINION_TERMS,
     balanced_facts_documents,
     document_assignments,
     facts_publisher,
@@ -343,7 +344,9 @@ def official_document_text(response: httpx.Response) -> str:
     return main.get_text("\n", strip=True)
 
 
-def inventory_official_documents(output: StoragePath, domain: str | None = None) -> None:
+def inventory_official_documents(
+    output: StoragePath, domain: str | None = None, legal_term: str = "24"
+) -> None:
     """Freeze federal text and provenance before it enters the usual L1/L2 screen."""
     if get_job_info() is None:
         raise RuntimeError("Document intake must run in-region")
@@ -351,7 +354,7 @@ def inventory_official_documents(output: StoragePath, domain: str | None = None)
     rows = []
     with httpx.Client(follow_redirects=True) as client:
         for subject in (domain,) if domain else OFFICIAL_DOMAINS:
-            candidates = official_candidates(client, subject)
+            candidates = official_candidates(client, subject, legal_term)
             domain_count = 0
             skipped = Counter()
             for url, title in candidates:
@@ -396,10 +399,11 @@ def inventory_official_documents(output: StoragePath, domain: str | None = None)
     (output / f"parts/{name}.json").write_text(json.dumps({"rows": rows}, ensure_ascii=False))
 
 
-def official_candidates(client: httpx.Client, domain: str) -> list[tuple[str, str]]:
+def official_candidates(client: httpx.Client, domain: str, legal_term: str = "24") -> list[tuple[str, str]]:
     if domain == "legal":
+        index = f"{LEGAL_INDEX.rsplit('/', 1)[0]}/{legal_term}"
         return indexed_links(
-            client, LEGAL_INDEX, lambda href: "24pdf/" in href.lower() and href.lower().endswith(".pdf")
+            client, index, lambda href: f"{legal_term}pdf/" in href.lower() and href.lower().endswith(".pdf")
         )
     if domain == "retail":
         retail = indexed_links(client, RETAIL_INDEX, lambda href: "/Business-Guidance/" in href and href.count("/") >= 4)
@@ -557,6 +561,7 @@ def main() -> None:
     parser.add_argument("--reserve-screen", nargs=2, type=StoragePath, action="append", metavar=("L1", "L2"))
     parser.add_argument("--facts-breadth", action="store_true")
     parser.add_argument("--domain", choices=OFFICIAL_DOMAINS, help="Fetch one publisher independently")
+    parser.add_argument("--legal-term", choices=LEGAL_OPINION_TERMS, default="24")
     parser.add_argument("--hosted-teachers", action="store_true", help="Use the hosted DeepSeek and Mistral pair for L2")
     parser.add_argument("--reuse-pair-receipts", type=StoragePath)
     parser.add_argument("--modern-canary", action="store_true", help="Use the screened modern rows for a canary")
@@ -564,7 +569,7 @@ def main() -> None:
     if args.stage == "inventory":
         inventory(args.output)
     elif args.stage == "official":
-        inventory_official_documents(args.output, args.domain)
+        inventory_official_documents(args.output, args.domain, args.legal_term)
     elif args.stage == "technical":
         inventory_technical_manuals(args.output)
     elif args.stage == "allocate":

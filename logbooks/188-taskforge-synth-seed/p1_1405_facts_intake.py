@@ -66,7 +66,14 @@ def main():
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("writer", nargs="?")
     parser.add_argument("--output", type=StoragePath)
-    parser.add_argument("--publisher-stage", type=StoragePath, help="Draw only from this publisher intake")
+    parser.add_argument(
+        "--publisher-stage",
+        type=StoragePath,
+        action="append",
+        default=[],
+        help="Draw only from the supplied publisher intakes",
+    )
+    parser.add_argument("--prior-manifest", type=StoragePath, action="append", default=[])
     parser.add_argument("--max-seeds", type=int, default=24)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--completed-shards", nargs="+", type=int)
@@ -125,6 +132,8 @@ def main():
         for family in (FAMILY, "longbench-v2", "mrcr")
         for row in qualified_seed_rows(source / family / "seeds.json", family)
     ]
+    for prior in args.prior_manifest:
+        reserved.extend(qualified_seed_rows(prior, FAMILY))
     runs = root / "p1/fresh-v11/chat"
     effective = effective_slots(runs)
 
@@ -146,12 +155,16 @@ def main():
         reserved.extend(row for row in pool.map(recorded_context, slot_status_paths(runs, effective)) if row)
     candidates = []
     if args.publisher_stage:
-        official = args.publisher_stage / "parts/*.json"
+        official = [stage / "parts/*.json" for stage in args.publisher_stage]
         pools = []
     else:
-        official = root / "p1/refill-1405/facts-publishers/parts/*.json"
+        official = [root / "p1/refill-1405/facts-publishers/parts/*.json"]
         pools = [read(root / "p1" / name / f"{FAMILY}.json") for name in ARCHIVES]
-    pools.extend(read(path)["rows"] for path in official.glob())
+    for pattern in official:
+        files = sorted(pattern.glob(), key=str)
+        if args.publisher_stage and not files:
+            raise ValueError(f"No published FACTS intake at {pattern.parent}")
+        pools.extend(read(path)["rows"] for path in files)
     for pool in pools:
         for row in pool:
             if (
@@ -180,6 +193,7 @@ def main():
         "P1_1405_FACTS_SELECTION",
         len(selected),
         len(disjoint),
+        f"{len(candidates)}/{sum(map(len, pools))} source rows passed license and input checks",
         dict(Counter(row["document_domain"] for row in selected)),
         flush=True,
     )

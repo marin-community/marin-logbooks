@@ -16,6 +16,7 @@ from p1_document_registry import (
     document_assignments,
     facts_publisher,
     licensed_govinfo_document,
+    licensed_official_facts_document,
 )
 from p1_modern_documents import combine, longbench_reserve_rows
 from p1_seeds import qualified_seed_rows
@@ -221,6 +222,23 @@ def test_facts_writer_uses_source_rights_from_the_frozen_manifest(tmp_path, chan
     else:
         with pytest.raises(ValueError, match="Seed license is not admissible"):
             qualified_seed_rows(manifest, family)
+
+
+def test_facts_legal_opinions_admit_reviewed_publisher_terms_only() -> None:
+    row = {
+        "source_revision": "sha256:" + "a" * 64,
+        "license": "public-domain",
+        "license_receipt": FACTS_OFFICIAL_RIGHTS["legal"][1],
+        "document_domain": "legal",
+        "text": "An official opinion with a single publisher.",
+    }
+    for term in ("22", "23", "24"):
+        row["source_url"] = f"https://www.supremecourt.gov/opinions/{term}pdf/report.pdf"
+        assert licensed_official_facts_document(row)
+    row["source_url"] = "https://www.supremecourt.gov/opinions/20pdf/report.pdf"
+    assert not licensed_official_facts_document(row)
+    row["source_url"] = "https://www.supremecourt.gov/filings/22pdf/report.pdf"
+    assert not licensed_official_facts_document(row)
 
 
 def test_facts_documents_interleave_real_publisher_domains() -> None:

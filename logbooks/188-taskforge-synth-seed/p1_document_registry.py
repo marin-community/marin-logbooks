@@ -24,6 +24,7 @@ DENO_DOC_REVISION = "d80c71ec75a60ca180fc68c06b266274c4680d08"
 DENO_DOC_BASE = f"https://raw.githubusercontent.com/denoland/docs/{DENO_DOC_REVISION}"
 
 FACTS_DOMAINS = frozenset({"finance", "healthcare", "technical documentation", "legal", "retail"})
+LEGAL_OPINION_TERMS = ("22", "23", "24")
 FACTS_SOURCE_HOSTS = {
     "files.consumerfinance.gov": ("finance", "consumerfinance.gov"),
     "www.niddk.nih.gov": ("healthcare", "niddk.nih.gov"),
@@ -34,7 +35,10 @@ FACTS_SOURCE_HOSTS = {
 FACTS_OFFICIAL_RIGHTS = {
     "finance": (("f/documents/",), "https://www.consumerfinance.gov/privacy/website-privacy-policy/"),
     "healthcare": (("health-information/",), "https://www.niddk.nih.gov/copyright"),
-    "legal": (("opinions/24pdf/",), "https://www.law.cornell.edu/supremecourt/text/18-1150"),
+    "legal": (
+        tuple(f"opinions/{term}pdf/" for term in LEGAL_OPINION_TERMS),
+        "https://www.law.cornell.edu/supremecourt/text/18-1150",
+    ),
     "retail": (
         ("Business--Manufacturing/Business-Education/", "s3fs-public/"),
         "https://www.cpsc.gov/Safety-Education/Neighborhood-Safety-Network/Neighborhood-Safety-Network-Frequently-Asked-Questions",
