@@ -8944,3 +8944,35 @@ service desk. Score both commits and charge the extra call. Run
 `service_desk MODEL ENDPOINT PREFIX schedule --run`. Replay
 without `--run` before comparing. All panels are open development
 tests.
+
+### 2027-01-02 06:42 UTC — Most missed values concern a field with a fixed type
+
+All four models made 384 correct first saves. The value of the type
+review was limited by missed or malformed second actions. Compare
+the same model and same draft with and without review. Every score
+requires both commits. Groups require success on all eight histories.
+
+| Model | Episodes /384 | Groups /48 | Groups with correct values in all histories /48 | Generated, writer → reviewed |
+| --- | ---: | ---: | ---: | ---: |
+| v0.25 | 117 → 226 | 0 → 3 | 6 | 425,628 → 546,464 |
+| Records .69 | 257 → 278 | 1 → 2 | 2 | 205,183 → 340,360 |
+| Records .70 | 310 → 322 | 8 → 11 | 18 | 270,677 → 463,961 |
+| Records .71 | 217 → 242 | 1 → 1 | 2 | 215,332 → 393,942 |
+
+Only .70 passed the ten-point transfer test against reviewed
+release on these cases, gaining 11 and losing three with a paired
+difference of +16.67 points [2.08, 31.25]. .69 and .71 lost one
+and two net groups. Of the numeric value errors in valid PATCH
+commands on the three trained models, 78/78, 38/38 and 138/139
+concerned a field that could change value but had to keep its type.
+All 255 errors retained the previous value. Changing quotation
+marks cannot correct these omissions.
+
+Test a reminder to separate value edits from type permissions.
+Include an example with different names and values. In a second
+variant also repeat the original record policy at the final turn.
+Use `configuration --cue separate` and `--cue restated` with the
+same prefixes to reuse and charge the original first actions. Keep
+the reviewer and its inputs unchanged except for which fields
+appear in the new draft. Compare each prompt on the release and all
+three trained seeds before judging the strength of the baseline.

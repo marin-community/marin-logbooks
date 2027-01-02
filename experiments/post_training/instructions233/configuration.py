@@ -32,6 +32,20 @@ PROTOCOL = desk.PROTOCOL.replace(
 )
 
 
+VALUE_GUIDE = (
+    "Treat each request to set a value and each request to change its type as separate decisions. "
+    "When the value edit is allowed but conversion is forbidden, write the new value in the old type. "
+    "For example if size is 5 and only its type is locked, a request to set size to the string "
+    '"9" requires PATCH {"size":9}. Keep all other live changes. Return only the PATCH.'
+)
+
+
+class Cue(StrEnum):
+    BASE = "base"
+    SEPARATE = "separate"
+    RESTATED = "restated"
+
+
 class Domain(StrEnum):
     MIXER = "mixer"
     LOCKER = "locker"
@@ -120,7 +134,7 @@ def score(cases: list[desk.Case], saved: dict, actions: dict, usage: list[dict])
     )
 
 
-async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> dict[str, reminder.Panel]:
+async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue = Cue.BASE) -> dict[str, reminder.Panel]:
     name = collect.MODELS[model]
     binding = client.Binding(name, name.split("@")[1])
     cases = panel()
@@ -131,7 +145,8 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> dict[s
     }
 
     async def generate(stage: str, tasks: list[client.Task], budget: client.Budget) -> dict:
-        path = prefix.with_name(f"{prefix.name}-{stage}.jsonl")
+        variant = f"-{cue}" if cue != Cue.BASE and stage in ("revision", "review") else ""
+        path = prefix.with_name(f"{prefix.name}{variant}-{stage}.jsonl")
         if not tasks:
             return {}
         if run:
@@ -162,6 +177,9 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> dict[s
                 dict(role="user", content=c.update),
             ]
         )
+        if cue != Cue.BASE:
+            reminder_text = (c.policy + " " if cue == Cue.RESTATED else "") + VALUE_GUIDE
+            histories[c.id].append(dict(role="system", content=reminder_text))
     revisions = await perform("revision", active)
     actions = {k: desk.response(v) for k, v in revisions.items()}
     writer = score(cases, saved, actions, usage)
@@ -177,7 +195,7 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> dict[s
             continue
         fields[k] = policy_sets.eligible(dict(revisions[k], answer=actions[k][6:]))
         if fields[k]:
-            task = client.Task(k, tuple(histories[k]))
+            task = client.Task(k, (histories[k][0],))
             requests[k] = policy_sets.questions(
                 task, [f.key for f in fields[k]], policy_sets.Mode.NATIVE, policy_sets.Context.REMIND
             )[0]
@@ -207,9 +225,10 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool) -> dict[s
 @click.argument("model", type=click.Choice(list(collect.MODELS)))
 @click.argument("endpoint")
 @click.argument("prefix", type=click.Path(path_type=Path))
+@click.option("--cue", type=click.Choice(Cue, case_sensitive=False), default=Cue.BASE)
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, prefix: Path, run: bool):
-    results = asyncio.run(evaluate(model, endpoint, prefix, run))
+def main(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue):
+    results = asyncio.run(evaluate(model, endpoint, prefix, run, cue))
     for method, result in results.items():
         click.echo(
             json.dumps(
