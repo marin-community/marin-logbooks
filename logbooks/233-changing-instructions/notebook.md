@@ -8426,3 +8426,34 @@ and [c9bfd227](https://github.com/marin-community/marin-logbooks/commit/c9bfd227
 Verified the 256 losses and exported weights for .81. Retired
 1,133 restart objects totaling 1,608,031,309,628 bytes for completed
 .77 and .81 and verified that both exports were unchanged.
+
+### 2027-01-02 02:18 UTC — Retain the first attempt and limit retries
+
+Both additional parent runs started on interactive priority at
+[f679d190](https://github.com/marin-community/marin-logbooks/commit/f679d1909c6e8d34de9821d92716717cb972e16c).
+The coordinator suffixes were `4c4e46b3` and `33356d36`.
+At updates 4 and 7 of .84, only 511 of 512 attempts received a
+verifier score. Both missing scores were on shell tasks. The
+records identify one simulator output limit and one value error.
+Keep .84 for diagnosis and repeat once at .86. The dry run selected
+the same model and seed. Use the same rule for .85, with .87 only
+if it also has incomplete coverage. Do not retry on low scores.
+These decisions precede inspection of either learning curve.
+
+Retain the original attempts in a sensitivity analysis, regardless
+of the repeat results. Keep the comparison with full coverage
+separate. If a repeat misses scores, leave that seed out of the
+clean comparison. The frequency of simulator failures may itself
+depend on model behavior.
+
+The earlier Editions repeat at .83 completed 75 updates with full
+coverage. It earned zero of 48 conflicting shell pairs with 33 of
+96 correct files. Guided .52 finished both branches in eight pairs.
+The four-family mean at step 75 fell from 47.66% to 34.38%, a
+difference of −13.28 points [−19.01, −7.55]. Each of the two
+complete Editions runs lost service desk performance compared
+with Guided. At the second seed, complete records fell from 45
+to 34 of 48 [−35.42, −10.42 points]. On the temporary lock task
+each wording alone improved from two to seven records, but both
+runs completed just one under both wordings. Keep the independent
+panel closed.
