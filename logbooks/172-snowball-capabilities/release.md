@@ -3330,3 +3330,33 @@ The [audit](../../experiments/post_training/capabilities172/native_yield.py) che
 ```bash
 uv run --no-sync python -m experiments.post_training.capabilities172.native_yield "$STUDY"
 ```
+
+### 2027-01-02 How much do the two screened tasks affect Figure 2?
+
+**The two tasks have 8.70% of the rank weight. Their share of full-suite token cost is unknown.** MATH500 and zero-shot GSM8K each have one vote among 23 tasks regardless of how many examples or tokens they use. The hard math training panels do not map directly to either published score.
+
+The [replay](../../experiments/post_training/capabilities172/release_sensitivity.py) reproduced all 14 published mean ranks exactly. Substituting an identical control changed the release rank by zero. On each of 100,000 draws, counting higher scores plus half the tied peers and adding one reproduced the original campaign's Snowball mean across tasks. The two task means were 7.81033 for MATH500 and 6.29201 for zero-shot GSM8K. The other 21 averaged 8.22877. These descriptive means use double precision. Averaging the 23 task means gives 8.126370, slightly different from the campaign's float32 reduction. Use the original routine and **8.126357078552246** for the release decision.
+
+#### Hypothetical changes to published scores
+
+The table gives full 23-task mean rank, lower is better. Change only the indicated release scores, leave all 13 peers and every other task fixed, and preserve model order, seed and draw positions. Subtract absolute percentage points from the published scores of 96.2% and 91.4%, or set the specified scores to 100%. Recompute the binary adjusted SEM as `sqrt(p * (1 - p) / (n - 1)) / sqrt(0.9)` with the original 500 and 1,319 trials. The calculations describe hypothetical scores. No candidate was evaluated.
+
+| Changed scores | Minus 1 point each | Minus 5 points each | Perfect |
+| --- | ---: | ---: | ---: |
+| MATH500 | 8.189163 | 8.290893 | 7.831075 |
+| Zero-shot GSM8K | 8.153343 | 8.297472 | 7.896324 |
+| Both | 8.216120 | 8.462212 | 7.600977 |
+
+Losing one point on both tasks worsens the aggregate by 0.089763 if everything else stays fixed. Even perfect scores on both improve it by only 0.525380. A small change to MATH500 matters more than the same small change to GSM8K here. The order reverses at five points. This is why a percentage-point difference on a practice panel cannot be converted into a fixed rank penalty.
+
+#### What the token measurements establish
+
+In the [matched screen](#2026-12-29-the-packing-checkpoint-lost-11-answers-and-saved-39-of-generation), 50 MATH500 requests accounted for 105,730 of 127,400 release generated tokens (83.0%). The other 50 requests were zero-shot GSM8K. The [release meter](#2026-12-28-recover-the-first-release-screen-from-the-completed-clients) counted 104,903 MATH500 reasoning tokens. GSM8K reasoning was unresolved. The packing checkpoint used 77,839 generated tokens against a screen budget of 42,466, with invalid reasoning accounting. These equal-size samples give no full-suite token shares. Published trial counts and score uncertainties cannot supply the missing counts for full tasks, tool turns or cutoffs.
+
+**Decision.** Keep the existing practice gates. Before another fit, check whether the release archives already provide aggregate generated and reasoning counts by task, with attributable request coverage. Mark any gaps and preserve the requirement for a matched release run. Avoid optimizing a single subject on the assumption that it dominates cost. No training or evaluation jobs were needed for this analysis.
+
+Use the [pinned public snapshot](#2026-12-28-all-14-ranks-reproduce-exactly) and the same campaign environment.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.release_sensitivity "$root"
+```

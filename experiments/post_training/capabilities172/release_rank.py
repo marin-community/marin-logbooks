@@ -61,16 +61,28 @@ def panel(data: list[dict[str, str]], benchmarks: list[str]) -> dict[str, list[C
     return {model: [tasks[name] for name in benchmarks] for model, tasks in cells.items()}
 
 
-def ranks(models: list[list[Cell]], log_flops: np.ndarray) -> list[float]:
+def rank_draws(models: list[list[Cell]], log_flops: np.ndarray) -> np.ndarray:
     """Preserve the campaign's seed, draw layout and float32 reduction order."""
     scores = np.array([[cell.score for cell in model] for model in models])
     errors = np.array([[cell.adjusted_sem for cell in model] for model in models])
-    draws = campaign.sampled_ranks(scores, errors, log_flops, controlled=False)
-    return np.mean(draws, axis=0).tolist()
+    return campaign.sampled_ranks(scores, errors, log_flops, controlled=False)
 
 
-def compare(directory: Path, candidate: Path | None) -> dict:
-    """Verify all published ranks before reporting a candidate's accuracy statistic."""
+def ranks(models: list[list[Cell]], log_flops: np.ndarray) -> list[float]:
+    return np.mean(rank_draws(models, log_flops), axis=0).tolist()
+
+
+@dataclass(frozen=True)
+class Tournament:
+    tasks: list[str]
+    release: str
+    cells: dict[str, list[Cell]]
+    log_flops: np.ndarray
+    expected: dict[str, float]
+
+
+def tournament(directory: Path) -> Tournament:
+    """Load the pinned campaign snapshot in its original sampling order."""
     for name, digest in DIGESTS.items():
         if hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed release input: {name}")
@@ -83,6 +95,14 @@ def compare(directory: Path, candidate: Path | None) -> dict:
         row["model"]: float(row["mean_rank"]) for row in rows(directory / "critical_difference_uncontrolled.csv")
     }
     log_flops = np.log10([flops[model] for model in cells])
+    return Tournament(tasks, release, cells, log_flops, expected)
+
+
+def compare(directory: Path, candidate: Path | None) -> dict:
+    """Verify all published ranks before reporting a candidate's accuracy statistic."""
+    data = tournament(directory)
+    tasks, release, cells = data.tasks, data.release, data.cells
+    log_flops, expected = data.log_flops, data.expected
     original = dict(zip(cells, ranks(list(cells.values()), log_flops), strict=True))
     if original != expected:
         raise ValueError(f"Published ranks did not reproduce: {original}")
