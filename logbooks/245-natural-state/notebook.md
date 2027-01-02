@@ -50,3 +50,18 @@ the same output twice, so that zero alone establishes no difficulty.
 Scale to whole libraries and repository histories plus 25,000 games.
 Test the full stylesheets separately because the fragment filter misses
 responsive styles and custom properties.
+
+## 2027-01-02 08:12 UTC · A better baseline changes the recommendation
+
+[Audit](https://github.com/marin-community/marin-logbooks/commit/6f36b944d0009a4532470c58cf9a55d36631d5c1)
+checked whether the rollback names the final savepoint. If so, keep all updates.
+Otherwise undo one. This solves 16,038/20,909 training pairs and 405/662 Flask
+pairs. The compact serialization costs 3,286,326 tokens against 7,556,093 in
+SQL but leaves this shortcut intact. Try grouping disjoint sequences of Git
+revisions and require a nonempty rollback in each branch. Keep the last
+independent update outside the rollback. Treat this experiment as an alternative
+use of the same repositories. Do not add the two supply estimates.
+
+In CSS a rule favoring the earlier layer with normalized candidate values solves
+514/958 training pairs and 36/550 Bulma pairs. This reflects a shift in the
+fraction of important declarations. Stratify by priority in future comparisons.
