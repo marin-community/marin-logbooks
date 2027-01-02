@@ -3531,3 +3531,21 @@ Use a fresh private output directory per arm. Each request claims a slot before 
 A loopback HTTP test with scripted replies exercised the case collector at concurrency 16. The 96 cases used 216 distinct slots (32, 32, 80 and 72 respectively). All 32 scripted stateful sessions completed and all four usage totals matched the expected synthetic counts. Attempts to reuse the first slot in either namespace failed before transmission. The [transport tests](../../experiments/post_training/capabilities172/test_transfer_collect.py) also check that a failed request stays claimed and that the collector rejects a modified packet.
 
 These counts exercise the client only. Before interpreting a live run, independently replay its stored claims and responses, check worker identity and reconcile each family against the actual server and native counters. No checkpoint comparison has been made on this panel.
+
+### 2027-01-02 Launch the four-family transfer diagnostic
+
+Start with Snowball v0.1 and compare the same 96 cases with the frozen Prefmem export used in the [breadth replication](#2027-01-02-two-draws-confirm-format-and-hard-math-losses). Prefmem shortened some math responses and lost accuracy across subjects. This comparison tests where its behavior transfers before choosing a new training mixture. The sample sizes are diagnostic and do not estimate each family's share of production generation.
+
+The [archived collector](https://github.com/marin-community/marin-logbooks/commit/8191d31e2a27b3b47b04e399f3873bc9c3a45046) uses the pinned release checkout, tokenizer and sampling settings described above. Both previews required interactive priority on the coordinator and inference worker. The release run was submitted once. Hold the candidate until the release records and boundaries have been checked.
+
+The [local replay](../../experiments/post_training/capabilities172/transfer_replay.py) requires an expected coordinator job and model, reconstructs every requested turn, verifies exact prompt IDs, checks saved episode outcomes and reconciles contiguous counter windows. It rejects missing, reused and extra records. Report each family separately with failures included. For a paired comparison also report gained and lost successes and costs on shared successes. Suppress reasoning totals for groups with malformed boundaries.
+
+A scripted loopback replay verified 216 records across 96 cases and rejected three altered captures containing an extra claim, a gap between counter windows and a changed episode outcome respectively. These are local integrity checks. No model scores are available yet.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.transfer_replay \
+    "$INPUTS" "$LABELS" "$NUPA_SCORER" \
+    --release "$RELEASE_DIR" "$RELEASE_MODEL" "$RELEASE_JOB"
+```
+
+For the paired report add `--candidate "$CANDIDATE_DIR" "$CANDIDATE_MODEL" "$CANDIDATE_JOB"`. Keep the existing practice gates and matched 23-task confirmation.
