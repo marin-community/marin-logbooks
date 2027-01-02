@@ -130,3 +130,23 @@ def test_early_snapshot_skips_unstarted_slots_but_full_scan_requires_them(tmp_pa
     assert accepted_snapshot(run, "livecodebench", index) == []
     with pytest.raises(FileNotFoundError, match="409/workpiece.json"):
         accepted_snapshot(run, "livecodebench", None)
+
+
+def test_combined_snapshot_freezes_existing_digests_across_writer_runs(tmp_path, monkeypatch):
+    root = StoragePath(str(tmp_path))
+    first, second = root / "first", root / "second"
+    index = first / "final-digest-screen-combined" / "accepted-index.json"
+    a = {"workpiece": "first", "final_digest": "known"}
+    b = {"workpiece": "second", "final_digest": "fresh"}
+    finished = {first: [a], second: [b]}
+    monkeypatch.setattr(
+        "p1_1405_author_publish.authored_rows",
+        lambda run, _family, *, allow_partial: list(finished[run]) if allow_partial else [],
+    )
+    rows = accepted_snapshot(
+        first, "frontierscience-research", index, additional_runs=(second,), published_digests={"known"}
+    )
+    assert rows == [b]
+    index.write_text(json.dumps(rows))
+    finished[second].append({"workpiece": "later", "final_digest": "later"})
+    assert accepted_snapshot(first, "frontierscience-research", index, additional_runs=(second,)) == [b]

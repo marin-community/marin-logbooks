@@ -69,13 +69,18 @@ def authored_rows(run, family, *, allow_partial=False):
     return rows
 
 
-def accepted_snapshot(run, family, index, *, published_digests=frozenset(), screening_digests=frozenset()):
+def accepted_snapshot(
+    run, family, index, *, additional_runs=(), published_digests=frozenset(), screening_digests=frozenset()
+):
     """Use an already frozen partial cohort while its writer continues producing work."""
     if index is not None and index.exists():
         return read(index)
-    rows = authored_rows(run, family, allow_partial=index is not None)
     excluded = published_digests | screening_digests
-    return [row for row in rows if row["final_digest"] not in excluded]
+    return [
+        row for source in (run, *additional_runs)
+        for row in authored_rows(source, family, allow_partial=index is not None)
+        if row["final_digest"] not in excluded
+    ]
 
 
 async def judge_reference(task):
@@ -195,6 +200,7 @@ def main():
     parser.add_argument("writers", nargs="*")
     parser.add_argument("--stage", choices=("all", "prepare", "l1", "l2", "publish"), default="all")
     parser.add_argument("--snapshot", help="Screen a separate snapshot of completed work while the writer runs")
+    parser.add_argument("--additional-run", type=StoragePath, action="append", default=[])
     parser.add_argument(
         "--exclude-snapshot", action="append", default=[],
         help="Skip digests in an existing frozen screen from the same writer",
@@ -208,6 +214,10 @@ def main():
         parser.error("--l2-verification-model requires a new L2 comparison")
     if args.snapshot is not None and not args.snapshot.replace("-", "").isalnum():
         parser.error("Snapshot names use letters, digits and hyphens")
+    if args.additional_run and (
+        not args.snapshot or len(set((args.run, *args.additional_run))) != 1 + len(args.additional_run)
+    ):
+        parser.error("A combined screen needs a named snapshot and distinct writer runs")
     if args.exclude_snapshot and (
         not args.snapshot or args.snapshot in args.exclude_snapshot
         or any(not name.replace("-", "").isalnum() for name in args.exclude_snapshot)
@@ -237,6 +247,7 @@ def main():
         )
     rows = accepted_snapshot(
         run, family, index if args.snapshot else None, published_digests=published, screening_digests=screening,
+        additional_runs=tuple(args.additional_run),
     )
     if not rows:
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
