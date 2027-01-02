@@ -29,6 +29,7 @@ ARCHIVES = {
     ),
 }
 REPOS = {
+    "django": ("django/django", "de3886e0126ca7eaec894471dce073b23ca791a0", "LICENSE"),
     "cargo": ("rust-lang/cargo", "66d2331b9585c8cd024647779500f951a989f24e", "LICENSE-MIT"),
     "ts": ("microsoft/TypeScript", "89f33179f4362995cc4a9d523e49493f52127b31", "LICENSE.txt"),
     "flask": ("pallets/flask", "49943b5a94413a530761350f04e896f76e8d620e", "LICENSE.txt"),
@@ -112,7 +113,7 @@ def fragments(root, dest, project, suffix):
     print(project, len(docs), len(seen), len(mapping))
 
 
-def prepare(root, dest):
+def prepare(root, dest, selected):
     root.mkdir(exist_ok=True, parents=True)
     dest.mkdir(exist_ok=True, parents=True)
     for name, (url, digest) in ARCHIVES.items():
@@ -123,6 +124,8 @@ def prepare(root, dest):
     for project, stylesheet in [("bootstrap", "dist/css/bootstrap.css"), ("bulma", "css/bulma.css")]:
         fragments(root, dest, project, stylesheet)
     for name, (repo, rev, notice) in REPOS.items():
+        if selected and selected != name:
+            continue
         local = root / f"{name}.git"
         if not local.exists():
             subprocess.run(
@@ -156,5 +159,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("inputs", type=Path)
     parser.add_argument("notices", type=Path)
+    parser.add_argument("--repo", choices=REPOS)
     args = parser.parse_args()
-    prepare(args.inputs, args.notices)
+    prepare(args.inputs, args.notices, args.repo)

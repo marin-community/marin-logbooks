@@ -70,11 +70,17 @@ def candidate(row):
     preview, change = rng.sample(values if len(values) >= 2 else PROPS[prop], 2)
     old, new = rng.sample(range(1, 15), 2)
     factor = rng.randint(2, 5)
-    css = f"@layer top, edits;\n{base}\n#probe{{--gap:{old}px}} #probe>span{{padding-left:calc(var(--gap)*{factor})}}"
+    layers = rng.sample(["layout", "theme", "content", "vendor", "tools", "fixes"], 3)
+    order = ", ".join(layers)
+    css = (
+        f"@layer top, {order};\n@layer {layers[1]}{{{base}}}\n"
+        f"#probe{{--gap:{old}px}} #probe>span{{padding-left:calc(var(--gap)*{factor})}}"
+    )
     temp = f"@layer top{{#probe.preview{{{prop}:{preview}!important}}}}"
-    edits = [
-        f"@layer edits{{#probe{{{prop}:{change}{suffix}}}}} #probe{{--gap:{new}px}}" for suffix in ("", "!important")
-    ]
+    important = any(d[2] for d in declarations)
+    suffix = "!important" if important else ""
+    weak, strong = (layers[2], layers[0]) if important else (layers[0], layers[2])
+    edits = [f"@layer {layer}{{#probe{{{prop}:{change}{suffix}}}}} #probe{{--gap:{new}px}}" for layer in (weak, strong)]
     return dict(
         tag=tag,
         classes=row["classes"],
@@ -133,7 +139,7 @@ def episodes(root, source, counts, limit, deps):
             start = f'{c["markup"]}\n{c["css"]}\n/* preview sheet */\n{c["temp"]}'
             prompt = (
                 f"{start}\n// {fields} = {initial}\nAdd class preview to probe. {during}\n"
-                f'Append stylesheet:\n{c["edits"][idx]}\n// {fields} = {changed}\n{end} {fields} ='
+                f'Append stylesheet:\n{c["edits"][idx]}\n// End preview\n{end} {fields} ='
             )
             prose = (
                 f"{start}\nPreview the element by adding the class preview. Install this additional sheet "
@@ -171,7 +177,7 @@ def episodes(root, source, counts, limit, deps):
                 copy=initial,
                 ignore=initial,
                 last=[c["change"], c["gap"]],
-                nearest=changed,
+                nearest=during,
                 apply=strong,
                 keep=weak,
             ),
@@ -180,7 +186,7 @@ def episodes(root, source, counts, limit, deps):
                 bindings=len(row["groups"]) + 1,
                 depth=1,
                 updates=2,
-                authority=2,
+                authority=3,
                 dependency=2,
                 distractors=len(row["groups"]) - 1,
                 conflicts=2,

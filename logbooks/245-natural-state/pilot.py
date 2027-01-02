@@ -20,7 +20,7 @@ import styles
 import tiktoken
 
 ENC = tiktoken.get_encoding("cl100k_base")
-LEDGERS = {"flask", "ts", "cargo"}
+LEDGERS = {"flask", "ts", "cargo", "django"}
 
 
 def token_count(text):
@@ -60,11 +60,12 @@ def annotate(doc, metrics, hist):
             )
             target = re.search(r"(?:Return to checkpoint|Restore snapshot) (\w+)\.", branch["projection"])
             assert [(p, int(x), int(d)) for (p, x), (_, d, q) in zip(starts, changes, strict=True) if q == p] == entries
-            cut = [n for n, _, _ in changes].index(target[1]) if target else k
+            marks = re.findall(r"(?:Checkpoint|Take snapshot) (\w+)\.", branch["projection"])
+            cut = marks.index(target[1])
             assert ledger.snapshot(entries, cut) == y
             values = [v for _, v, _ in y] + [y[0][2]]
         elif source == "lichess":
-            # The visible trial board plus a decision word suffices on one side.
+            # Copy the earlier piece placement.
             shortcut = guesses["nearest"]
             values = [y]
         else:
@@ -143,7 +144,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("inputs", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("source", choices=["bootstrap", "bulma", "cargo", "ts", "flask", "lichess"])
+    parser.add_argument("source", choices=["bootstrap", "bulma", "cargo", "ts", "django", "flask", "lichess"])
     parser.add_argument("--limit", type=int, default=1000000)
     parser.add_argument("--deps", type=Path)
     generate(parser.parse_args())

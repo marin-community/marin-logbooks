@@ -36,15 +36,17 @@ def episodes(root, source, counts, limit):
             rng = random.Random(commit)
             rng.shuffle(rows)
             rows = rows[: rng.randint(4, 8) if split == "diagnostic" else rng.randint(2, 4)]
-            names = rng.sample(NAMES, len(rows))
+            names = rng.sample(NAMES, len(rows) + 1)
             a = "\n".join(f"{x}\t{y}\t{p}" for p, x, y in rows)
             if len({p for p, _, _ in rows}) != len(rows):
                 counts["repeat_path"] += 1
                 continue
             commands = [CREATE, *(f"INSERT INTO delta VALUES('{p}',{x});" for p, x, _ in rows)]
             commands.append("BEGIN;")
-            for n, (p, _, y) in zip(names, rows, strict=True):
+            for n, (p, _, y) in zip(names[:-1], rows, strict=True):
                 commands.extend([f"SAVEPOINT {n};", f"UPDATE delta SET net=net-{y} WHERE path='{p}';"])
+
+            commands.append(f"SAVEPOINT {names[-1]};")
 
             def read(extra, commands=commands):
                 for sql in [*commands, *extra, "COMMIT;"]:
@@ -58,16 +60,16 @@ def episodes(root, source, counts, limit):
             branches = []
             start = rng.randrange(1, len(rows))
             for cut in (start, rng.randint(start + 1, len(rows))):
-                extra = [] if cut == len(rows) else [f"ROLLBACK TO {names[cut]};"]
+                extra = [f"ROLLBACK TO {names[cut]};"]
                 result = read(extra)
                 assert result == snapshot(rows, cut)
                 actions = "\n".join([*commands, *extra, "COMMIT;", QUERY])
                 table = "\n".join(f"{p}\t{x}" for p, x, _ in result) + f"\nTotal\t{result[0][2]}"
                 prose = [f"Start {p} at +{x}." for p, x, _ in rows]
-                for (p, _, y), name in zip(rows, names, strict=True):
+                for (p, _, y), name in zip(rows, names[:-1], strict=True):
                     prose.append(f"Checkpoint {name}. Deduct {y} from {p}.")
-                if extra:
-                    prose.append(f"Return to checkpoint {names[cut]}.")
+                prose.append(f"Checkpoint {names[-1]}.")
+                prose.append(f"Return to checkpoint {names[cut]}.")
                 wording = " ".join(prose)
                 if split == "diagnostic":
                     wording = wording.replace("Checkpoint ", "Take snapshot ").replace(
@@ -103,7 +105,7 @@ def episodes(root, source, counts, limit):
                 features=dict(
                     assignments=2 * len(rows),
                     bindings=len(rows),
-                    depth=len(rows),
+                    depth=len(rows) + 1,
                     updates=1,
                     authority=1,
                     conflicts=0,

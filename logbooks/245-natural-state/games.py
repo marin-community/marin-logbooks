@@ -81,6 +81,11 @@ def episodes(root, counts, limit):
         trial_san = board.san(trial)
         before = state(board)
         prefix = chess.Board().variation_san(board.move_stack)
+        at = rng.randint(4, n - 8)
+        checkpoint = board.copy()
+        for _ in range(n - at):
+            checkpoint.pop()
+        earlier = state(checkpoint)
         board.push(trial)
         proposed = state(board)
         board.pop()
@@ -96,7 +101,7 @@ def episodes(root, counts, limit):
             decision = "ratify" if keep else "discard"
             prompt = (
                 f"{prefix}\nMain line: {moves[n]}\nAnalysis instead: {trial_san}\n"
-                f"Trial board: {proposed}\nDecision: {decision} analysis.\nOfficial piece placement (FEN):"
+                f"Board after ply {at}: {earlier}\nDecision: {decision} analysis.\nOfficial piece placement (FEN):"
             )
             prose = (
                 f"{prefix}\nThe scorer entered {moves[n]}. An analyst proposed {trial_san} instead. "
@@ -125,7 +130,7 @@ def episodes(root, counts, limit):
             raw=raw,
             observed=state(reply),
             branches=branch,
-            guesses=dict(first=played, last=proposed, nearest=proposed, copy=empty, ignore=before, apply=proposed),
+            guesses=dict(first=played, last=proposed, nearest=earlier, copy=empty, ignore=before, apply=proposed),
             features=dict(
                 assignments=n + 2,
                 depth=1,
@@ -135,5 +140,6 @@ def episodes(root, counts, limit):
                 distractors=0,
                 conflicts=1,
                 history=n,
+                checkpoint_distance=n - at,
             ),
         )
