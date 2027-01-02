@@ -3183,3 +3183,62 @@ uv run --no-sync python -m "$module" "$BREADTH" "$PRACTICE" "$MATH_TEST" "$GSM_T
 Keep the 23 naturally closed replies unchanged. The remaining 73 prefixes comprise 30 intermediate algebra, 21 counting and probability, and 22 number theory questions. [Build the pairs](../../experiments/post_training/capabilities172/early_finish.py) from the verified baseline folder with `continuations(directory)`. Write the result with `json.dumps(packet).encode()` in private storage. SHA-256 is `70499689d968d3b49ab0107f5179ecd585e9d317aefc7be262b98bac64866d74`.
 
 The [collector](../../experiments/post_training/capabilities172/release_practice.py) checks the packet digest and uses the pinned release server's raw completions endpoint. Send the resumed control first and the forced close second in each pair, with identical seeds and no extra special tokens. Require exact prefix IDs returned by the server and separately reconcile the 60, 42 and 44 newly sampled endings in the three subject windows. Count the reconstructed replies as specified in the [protocol](#2027-01-02-early-finish-feasibility-and-protocol). Matching the unrestricted correct count requires at least 88 correct with at most 176,959 generated and 175,466 reasoning tokens for this diagnostic.
+
+### 2027-01-02 Forced early endings lost accuracy and exceeded the budget
+
+**Closing at 1,024 reasoning tokens solved 80/96, eight fewer than unrestricted Snowball v0.1.** The reconstructed replies used 420,563 generated tokens, 2.38 times the 176,959 budget. The 29 malformed replies prevent an exact reasoning comparison. The matched restart without an inserted close solved 91/96. Restarting alone does not explain the loss.
+
+All 146 continuations matched the requested prefixes. Three server windows reconciled with 417,381 newly sampled control tokens and 329,224 newly sampled forced tokens. The [scorer](../../experiments/post_training/capabilities172/early_finish_report.py) counts each retained prefix once, charges the extra closing token and includes every suffix token. The 23 naturally finished replies carry over unchanged from native to both reconstructed arms. Direct uses its own chat header on all 96 questions.
+
+| Arm | Correct | Generated | Reasoning | Malformed | Unclosed | Cutoffs | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native | 88 | 530,879 | 526,400 | 0 | 5 | 5 | 5 |
+| Direct | 71 | 363,834 | — | 43 | 0 | 1 | 0 |
+| Resumed | 91 | 508,647 | 502,847 | 0 | 2 | 2 | 2 |
+| Forced | 80 | 420,563 | — | 29 | 2 | 0 | 2 |
+
+A dash marks an unknown reasoning total. The table below shows correct counts for the full groups and for the questions that needed a new ending. Gains and losses compare forced with resumed on the same questions.
+
+| Group | N | Native | Direct | Resumed | Forced | Gained | Lost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intermediate algebra | 32 | 30 | 25 | 32 | 24 | 0 | 8 |
+| Counting and probability | 32 | 28 | 22 | 28 | 25 | 1 | 4 |
+| Number theory | 32 | 30 | 24 | 31 | 31 | 0 | 0 |
+| Total | 96 | 88 | 71 | 91 | 80 | 1 | 12 |
+| Intermediate algebra continued | 30 | 28 | 23 | 30 | 22 | 0 | 8 |
+| Counting and probability continued | 21 | 17 | 12 | 17 | 14 | 1 | 4 |
+| Number theory continued | 22 | 20 | 14 | 21 | 21 | 0 | 0 |
+| Total continued | 73 | 65 | 49 | 68 | 57 | 1 | 12 |
+
+On the 73 continued questions, forcing the close beat direct by eight correct answers but cost 61,523 more generated tokens. It lost eight intermediate algebra answers and four counting answers against the matched restart and gained one counting answer. Number theory retained the same correct answers as the restart, at 121,392 generated tokens versus 123,870.
+
+For each comparison below, gains and losses describe the second arm relative to the first. Token pairs cover only the questions both solved, in arm order. The full totals above include every failure.
+
+| Group | First / second | Gained | Lost | Both correct | Generated | Reasoning |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| All | native / direct | 1 | 18 | 70 | 230,996 / 220,717 | 226,912 / — |
+| All | native / resumed | 4 | 1 | 87 | 316,936 / 322,769 | 312,498 / 317,028 |
+| All | native / forced | 2 | 10 | 78 | 273,168 / 264,062 | 268,823 / — |
+| All | direct / resumed | 20 | 0 | 71 | 246,297 / 272,597 | — / 267,815 |
+| All | direct / forced | 17 | 8 | 63 | 182,256 / 211,622 | — / — |
+| All | resumed / forced | 1 | 12 | 79 | 301,031 / 283,435 | 296,501 / — |
+| Continued | native / direct | 1 | 17 | 48 | 214,992 / 199,913 | 211,966 / — |
+| Continued | native / resumed | 4 | 1 | 64 | 300,495 / 306,328 | 297,127 / 301,657 |
+| Continued | native / forced | 2 | 10 | 55 | 256,727 / 247,621 | 253,452 / — |
+| Continued | direct / resumed | 19 | 0 | 49 | 225,493 / 256,593 | — / 252,869 |
+| Continued | direct / forced | 16 | 8 | 41 | 161,452 / 195,618 | — / — |
+| Continued | resumed / forced | 1 | 12 | 56 | 284,590 / 266,994 | 281,130 / — |
+
+#### What would a boundary repair have to fix?
+
+**The long outputs and lost answers occurred mostly on different questions.** This exploratory split uses the observed forced endings, so it cannot tell a model when to stop. Of 73 forced replies, 31 had malformed or unclosed markers. They used 318,729 generated tokens, 76% of the full panel cost. Four of the twelve losses against resumed occurred in this group. The other 42 had clean boundaries and no cutoffs. They solved 34 versus 42 for resumed, using 85,393 generated and 68,307 reasoning tokens. Even in this group, reasoning exceeded the retained 43,008 tokens by 25,299. The inserted close allowed further reasoning spans.
+
+On the eight clean losses, native and direct each solved six. The forced replies used exactly 8,192 reasoning tokens in total, so none of those eight resumed thinking after the close. Across all twelve losses native solved nine and direct solved eight. A formatting repair that leaves the clean replies unchanged would have to solve **all 31** damaged replies to tie native accuracy, up from 23. The 23 unchanged successes and 34 clean successes account for the other 57. That leaves 75,125 generated tokens for those 31 replies after charging 16,441 for unchanged replies and 85,393 for clean continuations.
+
+**Decision.** Do not train a fixed stopping rule or promote a checkpoint from this test. The next question is whether the model can learn shorter solutions on the questions where a clean early answer was wrong. Use independent training examples to check whether verified short solutions cover those difficulty levels and subjects before another fit. Preserve this panel for diagnosis only. The existing practice gates and matched 23-task Figure 2 criteria still apply.
+
+Reproduce from the verified private captures under `release` and `resume/resume` in the panel directory. The report includes per-subject counts and costs for each arm, joint successes, all continued questions and the exploratory loss split.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.early_finish_report "$OUTPUT"
+```

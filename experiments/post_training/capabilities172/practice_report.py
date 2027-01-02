@@ -37,6 +37,24 @@ def grade(row: dict, index: int, answer: str) -> bool:
     return bool(gsm_transfer.grade(case, answer, "stop")["native_flexible_correct"])
 
 
+def score_output(
+    row: dict,
+    index: int,
+    tokens: list[int],
+    prompt_tokens: int,
+    count: Usage,
+    tokenizer: Tokenizer,
+    thinking: bool,
+    score: Callable[[dict, int, str], bool],
+) -> Result:
+    """Apply the practice grader to an entire measured or reconstructed output."""
+    if thinking and END_THINK in tokens:
+        tokens = tokens[len(tokens) - tokens[::-1].index(END_THINK) :]
+    answer = "" if count.unclosed else tokenizer.decode(tokens, skip_special_tokens=True).strip()
+    correct = not count.cutoffs and score(row, index, answer)
+    return Result(correct, not answer, prompt_tokens, count)
+
+
 def read_arm(
     root: Path,
     panel: list[dict],
@@ -61,11 +79,18 @@ def read_arm(
             raise ValueError(f"Wrong request or model at position {index}")
         count = release_practice.usage(response)
         tokens = response["choices"][0]["token_ids"]
-        if options["chat_template_kwargs"]["enable_thinking"] and END_THINK in tokens:
-            tokens = tokens[len(tokens) - tokens[::-1].index(END_THINK) :]
-        answer = "" if count.unclosed else tokenizer.decode(tokens, skip_special_tokens=True).strip()
-        correct = not count.cutoffs and score(row, index, answer)
-        results.append(Result(correct, not answer, response["usage"]["prompt_tokens"], count))
+        results.append(
+            score_output(
+                row,
+                index,
+                tokens,
+                response["usage"]["prompt_tokens"],
+                count,
+                tokenizer,
+                options["chat_template_kwargs"]["enable_thinking"],
+                score,
+            )
+        )
         if (index + 1) % size == 0:
             metrics = json.loads((root / (row["family"] + ".json")).read_bytes())
             totals = release_practice.verify_counts(
@@ -94,6 +119,11 @@ def paired(left: list[Result], right: list[Result]) -> dict:
     """Include failures in the total and report joint successes separately."""
     if [r.prompt_tokens for r in left] != [r.prompt_tokens for r in right]:
         raise ValueError("Mismatched prompt lengths")
+    return paired_results(left, right)
+
+
+def paired_results(left: list[Result], right: list[Result]) -> dict:
+    """Summarize pairs whose question alignment has already been verified."""
     pairs = list(zip(left, right, strict=True))
     joint = [(a, b) for a, b in pairs if a.correct and b.correct]
     return {

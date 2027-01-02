@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from . import early_finish, release_meter, release_practice
+from . import early_finish, early_finish_report, practice_report, release_meter, release_practice
 
 
 def test_forced_close_does_not_look_ahead_to_a_natural_close():
@@ -70,3 +70,38 @@ def test_continuations_use_identical_prefixes_and_seeds_and_charge_the_close(tmp
     release_practice.check_continuation(resumed, actual)
     with pytest.raises(ValueError, match="prefix mismatch"):
         release_practice.check_continuation(forced, actual)
+
+
+@pytest.mark.parametrize(
+    "retained,suffix,generated,reasoning",
+    [
+        ([release_meter.START_THINK, 5, 6], [7, release_meter.END_THINK, 99], 6, 3),
+        ([release_meter.START_THINK, 5, 6, release_meter.END_THINK], [99], 5, 2),
+    ],
+)
+def test_reconstructed_cost_includes_retained_tokens_and_forced_marker(retained, suffix, generated, reasoning):
+    prompt = [55, 56]
+    options = {"prompt": prompt + retained, "max_tokens": 20}
+    choice = {"prompt_token_ids": prompt + retained, "token_ids": suffix, "finish_reason": "stop"}
+    response = {"choices": [choice], "usage": {"prompt_tokens": len(prompt + retained)}}
+    tokens, finish = early_finish_report.reconstruct(prompt, options, response)
+    usage = release_meter.count_output(tokens, finish)
+    assert (usage.generated, usage.reasoning, usage.unclosed, usage.malformed) == (generated, reasoning, 0, 0)
+    with pytest.raises(ValueError, match="Original prompt"):
+        early_finish_report.reconstruct([56, 55], options, response)
+
+
+def test_comparison_charges_all_attempts_and_separates_joint_success_cost():
+    short = release_meter.count_output([99], "stop")
+    long = release_meter.count_output([release_meter.START_THINK, 55, release_meter.END_THINK, 99], "stop")
+    native = [practice_report.Result(ok, False, 10, long) for ok in (True, True, False)]
+    direct = [practice_report.Result(ok, False, 12, short) for ok in (True, False, True)]
+    arms = {"native": native, "direct": direct}
+    results = early_finish_report.comparison(arms, [0, 1, 2])
+    pair = results["pairs"]["native-direct"]
+    assert (pair["gained"], pair["lost"]) == (1, 1)
+    assert results["arms"]["native"]["generated"] == 12
+    assert pair["joint"]["native"]["generated"] == 4
+    assert pair["joint"]["direct"]["generated"] == 1
+    continued = early_finish_report.comparison(arms, [1, 2])
+    assert continued["pairs"]["native-direct"]["joint"]["native"]["generated"] == 0
