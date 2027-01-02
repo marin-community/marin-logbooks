@@ -16,9 +16,9 @@ from itertools import accumulate
 
 from openai import AsyncOpenAI
 from p1_1405_author_publish import publish_screened_direct
-from p1_1405_writer_reserves import used_sources
+from p1_1405_writer_reserves import used_sources, verify_published_canary
 from p1_decon import read, write
-from p1_direct_materialization import DirectInput, abandoned_slots, require_same_task, run_materialization
+from p1_direct_materialization import CANARY_SLOTS, DirectInput, abandoned_slots, require_same_task, run_materialization
 from p1_document_registry import CONTACT_EMAIL
 from p1_grader_probes import PACKET_JUDGE_EFFORT, PACKET_JUDGE_MODEL, PACKET_JUDGE_URL
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
@@ -60,6 +60,8 @@ FAMILY = "livecodebench"
 SOURCE = "TaskTrove:laion__codeforces-v3"
 MIN_CASES = 5
 MAX_SAMPLE_BYTES = 120
+CANARY_INPUTS = 2
+SCALE_INPUTS = 12
 DELIVERY_PATH = re.compile(r"/(?:app|workspace)/", re.IGNORECASE)
 DELIVERY_LINE = re.compile(
     r"^\s*(?:[-*]\s+)?(?:you (?:must|should) )?(?:write|save|place|put|submit|provide)\b",
@@ -189,8 +191,13 @@ async def oracle_program(client, task):
 
 
 async def oracle_programs(selected):
+    permits = asyncio.Semaphore(CANARY_INPUTS)
     async with AsyncOpenAI(base_url=PACKET_JUDGE_URL, api_key=require_secret("TOGETHER_API_KEY")) as client:
-        return await asyncio.gather(*(oracle_program(client, task) for _, task, _ in selected))
+        async def bounded_oracle(task):
+            async with permits:
+                return await oracle_program(client, task)
+
+        return await asyncio.gather(*(bounded_oracle(task) for _, task, _ in selected))
 
 
 def controlled_task(task, program, public_output):
@@ -244,8 +251,10 @@ def main():
     parser.add_argument("runtime")
     parser.add_argument("manifest", type=StoragePath)
     parser.add_argument("output", type=StoragePath)
-    parser.add_argument("--screen", action="store_true")
-    parser.add_argument("--replay-held", type=StoragePath)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--screen", action="store_true")
+    mode.add_argument("--replay-held", type=StoragePath)
+    mode.add_argument("--scale-from", type=StoragePath, help="Published, fully screened native canary receipt")
     args = parser.parse_args()
     pilot = args.root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
@@ -263,7 +272,19 @@ def main():
             raise ValueError("No held coding canary inputs remain eligible for replay")
         run_materialization(args.root, args.output, args.runtime, FAMILY, spare_slots=len(inputs), refill_inputs=inputs)
         return
-    slots = slots[:2]
+    if args.scale_from:
+        canary = read(args.scale_from)
+        if (
+            canary["runtime"] != args.runtime
+            or canary["packet_sha256"] != FINAL_PACKET_SHA
+            or any(row.get("l2_verdict") != "INDEPENDENT" for row in canary["items"])
+        ):
+            raise ValueError("Native coding scale requires a screened canary on identical pins")
+        verify_published_canary(
+            args.scale_from, FAMILY,
+            {row["final_digest"] for row in excluded.values() if row.get("family") == FAMILY and row.get("final_digest")},
+        )
+    slots = slots[:SCALE_INPUTS if args.scale_from else CANARY_INPUTS]
     used = used_sources(args.root, FAMILY)
     refill = pilot / "reauthor/refill-1405"
     for sample in (refill / f"{FAMILY}*/writer/{FAMILY}/rendered-sample.json").glob():
@@ -308,7 +329,10 @@ def main():
         "provider": "Together", "model": PACKET_JUDGE_MODEL,
         "inputs_selected": len(selected), "inputs_with_reference": len(inputs),
     })
-    run_materialization(args.root, args.output, args.runtime, FAMILY, spare_slots=len(inputs), refill_inputs=tuple(inputs))
+    run_materialization(
+        args.root, args.output, args.runtime, FAMILY, spare_slots=min(CANARY_SLOTS, len(inputs)),
+        canary_receipt=args.scale_from, refill_inputs=tuple(inputs),
+    )
 
 
 if __name__ == "__main__":

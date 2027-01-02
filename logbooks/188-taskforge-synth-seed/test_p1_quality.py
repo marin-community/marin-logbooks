@@ -5,6 +5,7 @@
 
 import json
 import re
+import sys
 from hashlib import sha256
 from random import Random
 
@@ -12,7 +13,7 @@ import pytest
 from export import with_oracle_answer
 from p1_closed_form import packet_answer_reward
 from p1_direct_materialization import stage_native_input
-from p1_livecodebench_native import chat_task, controlled_task, held_inputs, parse_oracle_program
+from p1_livecodebench_native import chat_task, controlled_task, held_inputs, main as livecodebench_main, parse_oracle_program
 from p1_longbench_blind import task_control
 from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
@@ -274,6 +275,34 @@ def test_native_coding_oracle_requires_one_parseable_python_program():
     assert parse_oracle_program(f"```python\n{program}\n```\n\n```python\nprint(0)\n```") is None
     assert parse_oracle_program("def unfinished(") is None
     assert parse_oracle_program(None) is None
+
+
+@pytest.mark.parametrize(
+    ("runtime", "verdict", "message"),
+    [
+        ("old-runtime", "INDEPENDENT", "screened canary on identical pins"),
+        ("fixed", None, "screened canary on identical pins"),
+        ("fixed", "INDEPENDENT", "part of the pilot's accepted roster"),
+    ],
+)
+def test_native_coding_scale_requires_a_screened_published_canary(tmp_path, monkeypatch, runtime, verdict, message):
+    pilot = tmp_path / "p1" / "fresh-v11"
+    pilot.mkdir(parents=True)
+    (pilot / "launch.json").write_text(json.dumps({"packet_sha256": FINAL_PACKET_SHA}))
+    receipt = tmp_path / "receipt.json"
+    receipt.write_text(json.dumps({
+        "family": "livecodebench", "runtime": runtime, "packet_sha256": FINAL_PACKET_SHA,
+        "items": [{"final_digest": "a-digest", "l2_verdict": verdict}],
+    }))
+    monkeypatch.setattr("p1_livecodebench_native.effective_slots", lambda _: {})
+    monkeypatch.setattr("p1_livecodebench_native.abandoned_slots", lambda *_: [("slot", "available")])
+    monkeypatch.setattr(sys, "argv", [
+        "livecodebench", str(tmp_path), "fixed", "unused-manifest", str(tmp_path / "output"),
+        "--scale-from", str(receipt),
+    ])
+
+    with pytest.raises(ValueError, match=message):
+        livecodebench_main()
 
 
 def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample(tmp_path):
