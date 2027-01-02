@@ -74,6 +74,12 @@ def main():
             raise ValueError("The tuple mode applies to the multipart Physics canary")
         modes = ("math",)
     iteration = next((int(value) for value in options if value.isdigit()), 1)
+    candidate_count = next(
+        (int(option.removeprefix("--candidate-count=")) for option in options if option.startswith("--candidate-count=")),
+        None,
+    )
+    if candidate_count is not None and (family != "imo-answerbench" or scale or not 1 <= candidate_count <= 4):
+        raise ValueError("A bounded alternate draw applies only to the unfilled AnswerBench canary")
     canary_iteration = next(
         (int(option.removeprefix("--canary=")) for option in options if option.startswith("--canary=")),
         iteration,
@@ -158,7 +164,7 @@ def main():
     write(run / "source-inventory.json", plan)
     if not open_slots or not candidates:
         return
-    selections = candidates[: min(12 if scale else 2, len(open_slots))]
+    selections = candidates[: candidate_count or min(12 if scale else 2, len(open_slots))]
     rendered, seeds = render_proposals(family, selections, instruction, output=run / "writer")
     seal_proposals(family, writer, rendered, seeds, set(), primary_count=len(selections))
     validate(root, family, run, rendered, resume=False, modes=modes)
