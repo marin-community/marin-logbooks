@@ -11,6 +11,7 @@ from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_rno_native_remaining import archived_receipts
 from p1_screened_status import effective_slots, screened_slots, slot_status_paths
 from p1_simpleqa_direct import question_and_aliases
+from rigging.filesystem.conditional_object import ConditionalWriteError, LocalConditionalObject
 from rigging.filesystem.storage_path import StoragePath
 from taskforge.driver import source_controls
 
@@ -59,6 +60,39 @@ def test_validity_retry_publishes_only_its_original_abandoned_slot(tmp_path):
     direct.write_text(json.dumps({"slots": [{**entry, "replacement_status": str(existing)}]}))
     with pytest.raises(ValueError, match="unaccepted pilot checkpoint"):
         effective_slots(runs)
+
+
+def test_publication_does_not_overwrite_a_newer_accepted_slot(tmp_path, monkeypatch):
+    pilot = StoragePath(str(tmp_path))
+    original = pilot / "chat/v11-fresh-ifbench-deepseek-01/ifbench/1/status.json"
+    original.write_text(json.dumps({"terminal": "abandoned"}))
+    checked = pilot / "direct-materialization/ifbench/checked/first/status.json"
+    checked.write_text(json.dumps({"terminal": "accepted"}))
+    previous = {
+        "original_status": str(original), "previous_effective_status": str(original),
+        "replacement_status": str(checked), "final_digest": "first",
+    }
+    registry = pilot / "protocol/direct-materialization/accepted-chat-ifbench.json"
+    receipt = pilot / "canary/receipt.json"
+    indexed = {"runtime": "pinned", "receipt": str(receipt), "slots": [previous]}
+    registry.write_text(json.dumps(indexed))
+    receipt.write_text(json.dumps({
+        "packet_sha256": FINAL_PACKET_SHA, "family": "ifbench", "runtime": "pinned",
+        "items": [{"original_status": str(original), "digest": "first"}],
+    }))
+    concurrent = {**previous, "original_status": str(original.parent.parent / "2/status.json"), "final_digest": "second"}
+    actual_write = LocalConditionalObject.write
+
+    def commit_after_other_publisher(target, data, *, expected_version):
+        assert target.path == str(registry)
+        actual_write(target, json.dumps({**indexed, "slots": [previous, concurrent]}).encode(),
+                     expected_version=expected_version)
+        return actual_write(target, data, expected_version=expected_version)
+
+    monkeypatch.setattr(LocalConditionalObject, "write", commit_after_other_publisher)
+    with pytest.raises(ConditionalWriteError):
+        direct.publish_acceptances(pilot, receipt, "pinned")
+    assert json.loads(registry.read_text())["slots"] == [previous, concurrent]
 
 
 @pytest.mark.parametrize(

@@ -27,6 +27,7 @@ from p1_screened_source_recovery import screened_manifest
 from p1_screened_status import effective_slots
 from p1_seeds import family_quality_inputs, qualified_seed_rows
 from p1_simpleqa_direct import verified_fact_task
+from rigging.filesystem.conditional_object import conditional_object
 from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.models import TaskSpec
 from taskcompendium.runtime.resources import resource_bytes
@@ -547,7 +548,9 @@ def publish_acceptances(pilot: StoragePath, receipt_path: StoragePath, runtime: 
         raise ValueError("Several direct tasks target the same pilot slot")
 
     previous = effective_slots(runs)
-    published = read(destination) if destination.exists() else {"slots": []}
+    target = conditional_object(str(destination))
+    baseline = target.read()
+    published = json.loads(baseline.data) if baseline is not None else {"slots": []}
     indexed = {
         row["original_status"]: {"runtime": published["runtime"], "receipt": published["receipt"], **row}
         for row in published["slots"]
@@ -617,9 +620,15 @@ def publish_acceptances(pilot: StoragePath, receipt_path: StoragePath, runtime: 
             "runtime": runtime,
             "receipt": str(receipt_path),
         }
-    write(
-        destination,
-        {"packet_sha256": FINAL_PACKET_SHA, "runtime": runtime, "receipt": str(receipt_path), "slots": list(indexed.values())},
+    registry = {
+        "packet_sha256": FINAL_PACKET_SHA,
+        "runtime": runtime,
+        "receipt": str(receipt_path),
+        "slots": list(indexed.values()),
+    }
+    target.write(
+        json.dumps(registry, sort_keys=True).encode(),
+        expected_version=baseline.version if baseline is not None else None,
     )
     return len(indexed)
 
