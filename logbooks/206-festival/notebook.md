@@ -927,3 +927,13 @@ In the 96 threads where only earlier messages identified the ticket, step 32 suc
 Use the single handoff as the primary measure and keep threads as a separate test. Reading the ticket number across messages worked well. Applying the rules before changing records remains a problem. Even on the strongest condition only 93/480 step-32 attempts both collected the five sources before writing and reached the correct outcome. These synthetic conversations cannot establish how often real coworkers use threads, how multiple speakers affect interpretation, or how agents handle corrections after they start work.
 
 The two GLM drafting jobs each used two interactive H100s. Two evaluation jobs used four interactive H100s each, eight at peak, with no preemptions. The private analysis archive has SHA-256 `266a739eb7566bb9a2f8bc470aaa8227baa0b4f10b3f4a681c0d7f615fa4db16`.
+
+### Support channel design
+
+2027-01-02 UTC. In the preceding single-speaker thread experiment, frozen step 32 usually retrieved the ticket even when it was mentioned only in an earlier message. Test whether the policy follows the right request when other valid tickets are visible. Keep the same 360 snapshots and tasks, GLM orientation, tools, grading targets, holdout company, checkpoints, budgets, and four matched draws. Compare three synthetic histories before the first model action.
+
+1. Two coworkers establish the issue and ticket, then delegate the work.
+2. Add a separate exchange about another ticket and an unrelated workplace conversation.
+3. Also have a coworker post a mistaken ticket number and correct it. Vary where the separate conversation occurs relative to the correct number.
+
+Choose distractors with distinct customers from the same monthly snapshot. Keep the opening and final request matched across conditions. Use GLM for all new permanent text and fictional speakers from the shop roster. Check references, alternative solutions, resets, no-op, incorrect outcomes and wrong-ticket edits on CPU before running Snowball. Use the prior thread as a descriptive comparison. Report exact success, ticket retrieval, edits to other cases, and unnecessary financial changes. Interpret corrections as a test of reading prior messages. No messages arrive while tools are running.
