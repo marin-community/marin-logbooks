@@ -2678,3 +2678,9 @@ uv run --no-sync python -m "$module" train --initializer "$initializer" --run
 ```
 
 Require four successful workers, four finite losses from a single execution and a verified step-3 export. Compare first replies against Repair and release under the original pinned tokenizer and generation settings. Keep the same practice gates for accuracy, length, marker integrity and savings on shared successes.
+
+### Risk checkpoint verification
+
+All four workers completed training. The four losses were finite and came from one execution. Training loss was 0.3658 on the first batch and 0.4512 on the last. The batches contained different questions. The step-3 export contained all 79 weight shards and the expected parameter names. The practice preview verified 256 distinct request hashes and confirmed interactive priority for the coordinator and inference worker.
+
+Use the same 256 prompts, generation settings, seeds and scoring as the original release. Compare Risk with its Repair starting point to measure the effect of four updates. Count unmatched reasoning markers on direct prompts separately from correctness. Compare token totals with the release and check savings on the questions both models answered correctly.
