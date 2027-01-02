@@ -2814,3 +2814,22 @@ module=experiments.post_training.capabilities172.release_length
 uv run --no-sync python -m "$module" --arm prefsolve --version 2027.01.02.4
 uv run --no-sync python -m "$module" --arm prefsolve --version 2027.01.02.4 --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/172 --run
 ```
+
+### 2027-01-02 Prefsolve monitor results
+
+**Prefsolve shortened correct algebra replies but missed the step-16 gate.** The endpoint needed 141 algebra and 63 direct successes, with at most two algebra boundary faults and two cutoffs. Three algebra responses reached the monitor limit without closing the reasoning block. Skip practice and the release suite for this checkpoint.
+
+| Greedy monitor | Algebra /144 | Direct GSM8K /64 | Generated tokens | Reasoning tokens | Cutoffs | Direct marker faults |
+|---|---:|---:|---:|---:|---:|---:|
+| Dualshort step 16 | 141 | 63 | 31,336 | 24,608 | 2 | 0 |
+| Dualboth step 16 | 140 | 62 | 29,055 | 22,994 | 2 | 0 |
+| Prefsolve step 0 | 139 | 63 | 29,174 | 23,003 | 2 | 0 |
+| Prefsolve step 16 | 139 | 62 | 28,390 | 22,138 | 3 | 0 |
+
+The 137 algebra questions solved at both endpoints used 20,007 tokens before training and 18,702 after. Two answers recovered and two previously correct answers became cutoffs. The 62 shared direct successes saved ten tokens. One direct answer regressed. The net saving across all 208 questions was 784 tokens.
+
+All 16 training panels matched Dualboth. On 138 algebra questions both final policies solved, Prefsolve used 1,869 fewer tokens. On 61 shared direct successes, it used 123 more. The training histories differ, so this comparison cannot isolate a preference-training effect.
+
+Replay reproduced the grades for all 11,728 records and the length costs for 2,048 training groups. Of 8,192 sampled training replies, 5,232 incurred a length cost. Direct marker faults fell from 5/684 in the first four updates to 2/696 in the last four. Direct replies over 512 tokens rose from zero to two. Algebra boundary faults rose from 11/1,364 to 13/1,352. Algebra replies over 512 tokens rose from 113 to 129, consuming 150,518 then 185,567 tokens.
+
+The training limit was 4,096 tokens and the monitor limit was 1,024. Of 197 sampled algebra replies longer than 1,024 tokens, 116 earned a correct grade. In 59 groups a reply over 1,024 tokens had a clean correct alternative within that budget. The existing length rule applied to 38 of those groups. This is a training diagnostic. The matched release generation settings remain fixed.
