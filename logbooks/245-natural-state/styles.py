@@ -114,6 +114,8 @@ def episodes(root, source, counts, limit, deps):
     print(source, chrome[:2], firefox[:2])
     for row, c, a, b in zip(rows, cases, chrome[2], firefox[2], strict=True):
         if a != b:
+            if not counts["disagreement"]:
+                print("First disagreement", c["raw"], a, b)
             counts["disagreement"] += 1
             continue
         initial = a["initial"]

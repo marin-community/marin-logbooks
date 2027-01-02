@@ -31,3 +31,22 @@ with independent public inputs. No Snowball examples or model runs.
 Compare real style fragments in a browser, transactions in SQLite and legal
 move histories. Screen tests and configuration for natural supervision.
 Start locally on CPU. Scale only after checking small samples.
+
+## 2027-01-02 08:07 UTC · Remove answer shortcuts
+
+[First pilot](https://github.com/marin-community/marin-logbooks/commit/1f10bdddf512de3f3113157c4ef07a760b090283)
+used the reproduction commands below with `--limit 100` on Bootstrap, Cargo and Lichess.
+Of the first 100 Bootstrap candidates, 25 matched the browser default and four
+failed intervention checks. Given normalized candidates, testing for an important
+declaration selected **both** correct answers on 71/71 accepted pairs. In Cargo,
+undoing one file whenever a rollback occurred solved 33/49 pairs. The game
+trace printed the trial position, leaking half the answers.
+
+[Revision](https://github.com/marin-community/marin-logbooks/commit/731d6abda38436a95de3fd6c594a05cf16e9882e)
+kept priority fixed and varied the layer, used a named rollback in both
+branches and moved the game observation earlier. Same inputs, same 71, 49 and
+70 retained. Both shortcut pair rates fell to zero. Each rule now predicts
+the same output twice, so that zero alone establishes no difficulty.
+Scale to whole libraries and repository histories plus 25,000 games.
+Test the full stylesheets separately because the fragment filter misses
+responsive styles and custom properties.

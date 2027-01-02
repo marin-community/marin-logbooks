@@ -46,8 +46,26 @@ RUN = """cases => cases.map(c => {
  return {initial,empty,branches};
 })"""
 
+FULL = """cases => cases.map(c=>{
+ const node=document.createElement(c.tag);
+ node.className=c.classes;
+ document.body.replaceChildren(node);
+ const read=()=>Object.fromEntries(['display','position','text-align','font-weight','font-size','color',
+ 'background-color','padding-left','padding-top','margin-bottom','text-transform','opacity','flex-direction',
+ 'justify-content','align-items','visibility'].map(k=>[k,getComputedStyle(node).getPropertyValue(k)]));
+ const initial=read();
+ const removals={};
+ for(const name of c.classes.split(' ').filter(Boolean)){
+   node.classList.remove(name);
+   removals[name]=read();
+   node.className=c.classes;
+ }
+ return {initial,removals,restored:read()};
+})"""
+
 with sync_playwright() as engine:
     cases = [json.loads(line) for line in sys.stdin]
+    sheet = cases.pop(0)["sheet"] if "sheet" in cases[0] else None
     for family in (engine.chromium, engine.firefox):
         browser = family.launch()
         with browser.new_context(
@@ -63,11 +81,18 @@ with sync_playwright() as engine:
                 """<!doctype html><meta http-equiv="Content-Security-Policy"
  content="default-src 'none';style-src 'unsafe-inline'"><body></body>"""
             )
+            if sheet:
+                page.add_style_tag(content=sheet + "\n*{transition:none!important;animation:none!important}")
             results = []
             for start in range(0, len(cases), 100):
                 chunk = cases[start : start + 100]
-                rows = page.evaluate(RUN, chunk)
-                assert rows == page.evaluate(RUN, chunk)
+                rows = []
+                for width in ([1024, 375] if sheet else [1024]):
+                    page.set_viewport_size({"width": width, "height": 768})
+                    values = page.evaluate(FULL if sheet else RUN, chunk)
+                    assert values == page.evaluate(FULL if sheet else RUN, chunk)
+                    rows.append(values)
+                rows = list(zip(*rows, strict=True)) if sheet else rows[0]
                 results.extend(rows)
             print(json.dumps([family.name, browser.version, results]))
         browser.close()
