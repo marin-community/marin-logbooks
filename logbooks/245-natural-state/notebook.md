@@ -768,3 +768,78 @@ rights. On a small fresh sample, compare statically linked literal class
 names with their generated-element controls. Count non-default competing
 values per repository, and reserve new components and conflict mechanisms.
 Avoid running package builds or weakening rights checks to raise yield.
+
+## 2027-01-02 18:36 UTC · How much raw HTML is there?
+
+The term “raw” obscured two successive filters. Marin's raw directory
+contains repository Parquet from Stack v3 **Train**, the already filtered
+release. The small pilot counts refer to browser-verified interventions
+sampled from that release. Here is the actual volume upstream, from the
+pinned [full](https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train/blob/bb2fa95033c00931906761bed7bc37b525155db6/stats/full/stats_by_language.json)
+and [train](https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train/blob/bb2fa95033c00931906761bed7bc37b525155db6/stats/train/stats_by_language.json)
+tables. These are language labels, decimal storage units and publisher
+token estimates. Repeated raw entries and repository overlap matter.
+
+| Input | Files labeled HTML | HTML size | HTML tokens | Files labeled CSS | CSS size | CSS tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| Stack v3 Full | 1,241,225,514 | 26.15 TB | 10.10T | 634,066,854 | 13.85 TB | 4.98T |
+| Stack v3 Train | 39,424,767 | 977.57 GB | 318.40B | 87,891,225 | 700.13 GB | 235.19B |
+
+[The release process](https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train/blob/bb2fa95033c00931906761bed7bc37b525155db6/README.md#cleaning-and-filtering)
+picks representatives by file cluster and limits HTML volume. Its HTML
+text threshold is 100 visible characters and a 20% visible share.
+A template can therefore disappear, and a shared stylesheet can survive
+only in a different repository. The tables do not separate causal effects
+of these filters. We checked Train in the region used by the scan.
+Full is a separate upstream resource. It has not been mirrored or scanned
+for this project.
+
+[Audit code](https://github.com/marin-community/marin-logbooks/commit/9d17a0efdb8cac2856ff3c52c10c593bfc98f0bd)
+ran on the same 64 shard midpoints, counting all HTML and CSS paths before
+the license gate. Use the `web64` command in [reproduce.md](reproduce.md)
+with job name `state245-volume64`, add `--include "$b/html_volume.py"`,
+and replace the Python invocation with `python "$b/html_volume.py" "$raw" 64`.
+The job emits per-shard counts only. Sum one `volume` record per shard
+index after verifying any repeated attempts agree.
+
+### Same-sample reconciliation
+
+We counted 331,297 raw entries labeled HTML on the 64 shards. Changing
+the denominator to unambiguous paths ending in `.html`, `.htm` or `.xhtml`
+gives 283,707 across 32,202 snapshots, or 4.837 GB of UTF-8 content.
+This comparison changes both deduplication and language identification.
+The pilot was 64/8,196 shards (0.78%). Its 138 selected markup examples
+were never a measure of raw corpus size.
+
+| Sequential gate | HTML-family paths | CSS paths |
+|---|---:|---:|
+| Unambiguous paths | 283,707 | 587,285 |
+| Drop vendor files | 283,707 | 581,112 |
+| Require permissive label | 5,144 | 4,807 |
+| Require nonempty allowed SPDX set | 4,950 | 4,644 |
+| Nonempty and up to 400,000 characters | 4,924 | 4,629 |
+| Retained UTF-8 bytes | 92,425,506 | 37,129,332 |
+
+The pilot applied a stricter rights screen than the full Train distribution.
+Of those HTML paths, **278,563 (98.2%)** were labeled `no_license`.
+That is a detection result. It does not establish the legal status of a
+particular file. We kept them in aggregate counts only.
+
+Of 282,272 size-eligible HTML pages, 101,618 declared stylesheet links,
+19,794 resolved a recognized relative stylesheet path and 17,512 contained
+eligible-style syntax inline in a style block. The last two sets overlap.
+Before screening for rights, 31,273 pages combined a retained node with a
+resolved link or a style block. Applying source eligibility reduced this
+to 991. For the resolved-link subset alone, requiring eligible HTML left
+479 paths and requiring eligible CSS too left 478. Thus the 19,794-to-478
+loss occurs almost entirely on the HTML side. Separately, missing paths,
+root-relative links and other resolver exclusions affect the 101,618-to-19,794
+step. These counts predate browser verification.
+
+The final 138 source-markup texts consist of **50 HTML-family** examples
+(22 linked and 28 embedded) and **88 component** examples. Generated
+selector probes were counted separately. For scale, sample original
+repository trees with confirmed applicable licenses before file-level
+deduplication. Measure how many dependencies that recovers, then deduplicate
+the connected page and style inputs as a group. Source bytes look abundant.
+Reliable links, provenance and informative counterfactuals limit this recipe.
