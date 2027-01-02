@@ -1,0 +1,95 @@
+# Copyright The Marin Authors
+# SPDX-License-Identifier: Apache-2.0
+"""Contrast complete artifacts and tokens whose values change between branches."""
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import compare
+import numpy as np
+from transformers import AutoTokenizer
+
+
+def spans(value, other, start=0):
+    if value == other:
+        return []
+    if not isinstance(value, list) or len(value) != len(other):
+        return [(start, start + len(compare.encode(value)))]
+    result = []
+    cursor = start + 1
+    for a, b in zip(value, other, strict=True):
+        result.extend(spans(a, b, cursor))
+        cursor += len(compare.encode(a)) + 1
+    return result
+
+
+def score(model, root):
+    name, revision = compare.MODELS[model].split("@")
+    tok = AutoTokenizer.from_pretrained(name, revision=revision, local_files_only=True)
+    with (root / f"{model}.jsonl").open() as stream:
+        records = [json.loads(line) for line in stream]
+    by_id = {row["key"]: row for row in records}
+    assert len(by_id) == len(records) == 696
+    groups = defaultdict(list)
+    for key, _, gold, other in compare.sample(root):
+        row = by_id[key]
+        assert row["model"] == compare.MODELS[model]
+        text = compare.encode(gold)
+        offsets = tok(text, add_special_tokens=False, return_offsets_mapping=True)["offset_mapping"]
+        changed = spans(gold, other)
+        mask = [any(a < d and b > c for c, d in changed) for a, b in offsets]
+        loss = row["gold"][:-1]
+        assert len(mask) == len(loss)
+        try:
+            pred = json.loads(row["text"])
+            valid = True
+        except json.JSONDecodeError:
+            pred = None
+            valid = False
+        values = [
+            sum(loss),
+            len(text.encode()),
+            sum(x for x, m in zip(loss, mask, strict=True) if m),
+            sum(mask),
+            sum(row["gold"]) < sum(row["other"]),
+            compare.encode(pred) == text,
+            valid,
+            row["finish"] == "length",
+        ]
+        groups[key.split("-")[0]].append(values)
+        groups["all"].append(values)
+        if not key.startswith("withdraw"):
+            groups["original"].append(values)
+        if not key.startswith("games"):
+            groups["nongame"].append(values)
+    return {k: np.array(v).reshape(-1, 2, 8) for k, v in groups.items()}
+
+
+def summarize(data):
+    nll, size, change, tokens, win, exact, valid, truncated = data.sum(axis=(0, 1))
+    return [
+        round(nll / size / math.log(2), 4),
+        round(change / tokens, 4),
+        int(win),
+        int(data[:, :, 4].prod(1).sum()),
+        int(exact),
+        int(data[:, :, 5].prod(1).sum()),
+        int(valid),
+        int(truncated),
+    ]
+
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1])
+    snow, qwen = [score(m, root) for m in ["snow", "qwen"]]
+    print("bpb, changed nats/token, win, both win, exact, both exact, valid, truncated")
+    rng = np.random.default_rng(245)
+    for k, a in snow.items():
+        b = qwen[k]
+        print(k, len(a), summarize(a), summarize(b))
+        for j in [4, 5]:
+            delta = a[:, :, j].prod(1) - b[:, :, j].prod(1)
+            ci = np.quantile(rng.choice(delta, (10000, len(a))).mean(1), [0.025, 0.975])
+            print(j, np.round(100 * np.array([delta.mean(), *ci]), 1))
