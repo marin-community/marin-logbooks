@@ -7,6 +7,19 @@ from types import SimpleNamespace
 
 import p1_1405_writer_reserves as writer
 import pytest
+from rigging.filesystem.storage_path import StoragePath
+
+
+def test_early_canary_snapshot_must_appear_in_the_pilot_roster(tmp_path):
+    path = StoragePath(str(tmp_path / "receipt.json"))
+    path.write_text(json.dumps({
+        "family": "frontierscience-research",
+        "items": [{"final_digest": "screened"}],
+    }))
+
+    with pytest.raises(ValueError, match="accepted roster"):
+        writer.verify_published_canary(path, "frontierscience-research", {"other"})
+    writer.verify_published_canary(path, "frontierscience-research", {"screened"})
 
 
 @pytest.mark.parametrize("resume_staged", (False, True))

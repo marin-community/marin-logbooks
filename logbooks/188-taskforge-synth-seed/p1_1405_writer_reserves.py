@@ -59,6 +59,14 @@ def family_records(family, rows):
     return AUTHOR_REQUESTS[family], list(records(rows, family))
 
 
+def verify_published_canary(path, family, indexed_digests=None):
+    receipt = read(path)
+    if not receipt["items"] or receipt["family"] != family:
+        raise ValueError("A later scale wave requires a published canary digest")
+    if indexed_digests is not None and any(row["final_digest"] not in indexed_digests for row in receipt["items"]):
+        raise ValueError("The canary snapshot must be part of the pilot's accepted roster")
+
+
 def main():
     root, family = StoragePath(sys.argv[1]), sys.argv[2]
     options = sys.argv[3:]
@@ -90,6 +98,14 @@ def main():
     )
     if not 1 <= canary_iteration <= iteration:
         raise ValueError("Scale requires a canary from its own or an earlier iteration")
+    canary_screen = next(
+        (option.removeprefix("--canary-screen=") for option in options if option.startswith("--canary-screen=")),
+        None,
+    )
+    if canary_screen is not None and (
+        not scale or canary_iteration == iteration or not canary_screen.replace("-", "").isalnum()
+    ):
+        raise ValueError("A named canary screen requires an earlier canary and a distinct scale wave")
     pilot = root / "p1/fresh-v11"
     earlier = pilot / "reauthor/refill-1405" / family
     sampled = earlier if iteration == 1 else earlier.parent / f"{family}-r{iteration}"
@@ -114,9 +130,14 @@ def main():
         if not measured["outcomes"].get("accepted"):
             raise ValueError("Scale requires a verified canary acceptance")
         if canary_iteration != iteration:
-            published = read(canary / "final-digest-screen/receipt.json")
-            if not published["items"] or published["family"] != family:
-                raise ValueError("A later scale wave requires a published canary digest")
+            screened = f"final-digest-screen-{canary_screen}" if canary_screen else "final-digest-screen"
+            indexed_digests = None
+            if canary_screen:
+                indexed_digests = {
+                    row["final_digest"] for row in effective_slots(pilot / "chat").values()
+                    if row.get("family") == family and row.get("final_digest")
+                }
+            verify_published_canary(canary / screened / "receipt.json", family, indexed_digests)
     canary_runs = [earlier if i == 1 else earlier.parent / f"{family}-r{i}" for i in range(1, iteration + int(scale))]
     scale_runs = [earlier.parent / f"{family}-scale-r{i}" for i in range(1, iteration)]
     for previous in (*canary_runs, *scale_runs):
