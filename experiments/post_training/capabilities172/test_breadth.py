@@ -24,3 +24,13 @@ def test_paired_draws_are_resampled_as_one_question_within_subject():
     # Every first-subject question breaks even across draws. The other subject always wins.
     deltas = np.array([[[1, -1], [1, 1]], [[-1, 1], [1, 1]]])
     assert breadth_report.accuracy_interval(deltas) == [0.5, 0.5]
+
+
+def test_continuation_pairs_the_same_questions_without_reusing_interrupted_window():
+    indices = breadth_report.matched_indices(breadth_report.Window.REPLICATION)
+    assert len(indices) == 1792
+    assert indices[:896] == list(range(128, 1024))
+    assert indices[896:] == [i + 1024 for i in indices[:896]]
+    row = {"subject": "intermediate", "question": "Find x."}
+    assert breadth_report.tail_options(row, 0) == breadth.options(row, 1152)
+    assert breadth_report.tail_options(row, 895) == breadth.options(row, 2047)

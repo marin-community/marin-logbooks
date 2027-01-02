@@ -2898,7 +2898,7 @@ Append _val for validation and .parquet for all files. Exclude repeated normaliz
 uv run --no-sync python -m experiments.post_training.capabilities172.breadth "$BREADTH" "$PRACTICE" "$MATH_TEST" "$GSM_TEST"
 # Run release_practice.collect_groups(batch, options, destination, groups) once per arm.
 # Save verified records under release and prefmem inside the private directory.
-uv run --no-sync python -m experiments.post_training.capabilities172.breadth_report "$BREADTH"
+uv run --no-sync python -m experiments.post_training.capabilities172.breadth_report "$BREADTH" --window first
 ```
 
 The panel SHA-256 is 2ceb19aa2c09b84a7fe2587d020a013dcd675a3b477c2881152cd833b5a543ce. The ordered requests SHA-256 is c3d9ceb55634d5ac9b1b83fb71a0ed824e33f31ce121d3d6b165619407e21bad. Use the practice graders on math and GSM8K. Require just the option letter or yes/no on choices, ignoring case, surrounding whitespace and one terminal period or exclamation mark. Count cutoffs as failures. Retain every generated token, and withhold reasoning ratios where boundaries are malformed.
@@ -2912,3 +2912,5 @@ The original release worker logged 1,151 successful completions and one HTTP 502
 Preserve the first draw as the complete eight-subject comparison. Report it separately. Exclude the entire second algebra window from both models because its counters never closed. Preserve the partial records and never resubmit a claimed request. For a paired replication on the other seven subjects, continue the release arm with only the 896 unclaimed requests. Use the original ordered options starting at zero-based position 1152, including the original seeds, and the seven group sizes starting at position 9. Give the same metered collector a new private destination. Its local index zero corresponds to global index 1152. Require the same release identity, prompt tokens matching Prefmem and fresh counter windows on that worker.
 
 Report the seven-subject two-draw comparison separately with the original paired bootstrap. The planned eight-subject two-draw estimate is unavailable. Do not pool incomplete draws, silently impute missing answers or treat this diagnostic as a release result.
+
+Save the continuation in the private directory as `tail-release`. Use `--window first` for the eight-subject comparison. For the replication use `--window replication` to select the same seven subjects on both draws. Check the prompt IDs and claims against the original request positions before interpreting either report.
