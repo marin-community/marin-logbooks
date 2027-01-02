@@ -1132,3 +1132,38 @@ Use the two frozen checkpoint reports for the correction and interruption pilots
 Contract SHA-256 `210d46d99a334e364377c4e49d175b234f5d9efeebb66c4c15fb7f32950d1d97` recorded at 17:30 UTC on 2027-01-02, after the earlier investigation of the original grader. Baseline revision `8fcd5e7be9dfe8c61babc637f079422e4a4d4492`. The corresponding tests initially reproduced acceptance of missing evidence, wrong lookups and rejection of a category label. The replacement is opt-in through [reviewed_task](../../experiments/post_training/office/shop_reward.py). A trusted provider observes turn boundaries and supplies missing checks only to the private state grader.
 
 Run `python -m logbooks.206-festival.review_shop DIRECTORY EXPERIMENT LABEL DEST` on CPU for both pilots and checkpoints. The previous pilot entries pin serving, budgets, archive, model and parser choices. Validate stored sampling, seed, archive, policy and task hashes. Reissue each frozen action, keeping the old observation for inherited reads in interruption cases. Compare every historical output and require identical observations across graders. No new generations or training.
+
+### Shop reward audit results
+
+2027-01-02 UTC. **Use the revised grader for the reviewed shop tasks.** On the 1,220 second-draw trials, two blinded reviewers agreed that 28 previously rewarded trials violated the instructions. They agreed on no example where the new rule introduced an error. They disputed 15 of the 43 changed verdicts. Even assigning all 15 to the old grader gives a reduction of 13 errors. The improvement therefore lies between 1.07 and 3.52 percentage points on this fixed panel, conditional on the agreed labels. This bound is more informative than a bootstrap that discards disputed judgments.
+
+[Replay driver](review_shop.py) at `ce058553a95ba515c8ee6913be56c50e87ca0221`, using the original two frozen pilots, their pinned GLM data and unchanged tools. No retraining or fresh inference. Scored all 2,440 executed trials under both rules with identical observations. Repeating the 720 step-32 correction replays reproduced the comparison byte for byte. This measures deterministic replay. Inference variance remains untested.
+
+| Frozen panel | Original passes | Revised passes | Trials |
+| --- | ---: | ---: | ---: |
+| Correction, release | 19 | 9 | 720 |
+| Correction, step 32 | 134 | 82 | 720 |
+| Concurrent changes, release | 4 | 1 | 496 |
+| Concurrent changes, step 32 | 45 | 33 | 504 |
+| Total | 202 | 125 | 2,440 |
+
+**F-evidence.** The original final-state check rewarded correct effects even when mandatory evidence was missing before action. Revision 2 removes 84 of 202 passes (41.6%). The provider now records successful, record-specific observations available before the first change and expires superseded evidence for concurrent events. An old invoice or comment lookup cannot stand in for a new one after the corresponding state changes. A rejected payment makes no change. See [regression tests](../../experiments/post_training/office/test_shop_reward.py).
+
+**Decisions.** D-tags restores seven otherwise complete cases where the extra label matches the authoritative category. With exact tags the revised count would be 118. D-batch and D-scope each yielded 125 independently when changed to serialized ordering or targeted note lists. Their equivalence on this panel does not imply equivalence on arbitrary inputs. The two reviewers differed over whether zero cumulative credit totals on an invoice alone establish that there are no prior notes. Revision 2 retains the requirement for an actual note history. Treat both that choice and the category exception as explicit benchmark conventions. No automatic relaxation for unrelated labels.
+
+**Correction to the earlier conclusion.** On step 32, early, retained and omitted histories now score 40, 24 and 18 of 240, respectively. The retained-history advantage shrank from 8.3 to 2.5 points [−0.4, +5.0] in the same category bootstrap. There is insufficient evidence for that advantage under revision 2. On the concurrent event panel, step 32 now scores 8, 9, 1 and 15 of 126 for control, new reply, conflicting advice and partial payment. Previously reported financial record metrics remain separate and unchanged.
+
+**Blind review.** Seed 20602. Sample and order hashes were [registered before review](https://github.com/marin-community/marin-logbooks/issues/206#issuecomment-8312744020). Earlier exploratory analysis used aggregate results from both draws. The second draw was reserved specifically for this review. Two separate same-model Codex reviewer sessions saw different orders, business references, recorded effects, tool exchanges and instructions. They received clarifying paraphrases of the same standing rules. They did not receive grader code, verdicts or model identities. Independence was instructed within a shared workspace. This is model review and both runs may share blind spots.
+
+| Old / new | Population | Reviewed | Agreed leans | Agreed errors, old / new |
+| --- | ---: | ---: | ---: | ---: |
+| Fail / fail | 1,116 | 180 | 176 | 0 / 0 |
+| Pass / fail | 41 | 41 | 28 | 28 / 0 |
+| Fail / pass | 2 | 2 | 0 | Unresolved |
+| Pass / pass | 61 | 61 | 61 | 0 / 0 |
+
+Agreement was 265/284 with Cohen's κ 0.822. Of 19 disputes, 13 involved prior-note evidence, four extra tags and two both. The two category-only rescues received no consensus. For the descriptive error estimates pool by changed versus unchanged verdict, since one direction had zero agreed labels. Weight by the two population shares. Under that assumption the original and revised consensus error estimates are 3.52% [3.52, 5.01] and 0% [0, 2.28]. Using only 263 definite agreements gives 3.52% [3.52, 5.03] and 0% [0, 2.29]. Intervals use 20,000 paired stratified bootstrap draws with adjusted exact upper bounds for zero-error strata. The conditional paired improvement interval collapses to 3.52 points because every agreed change favored the replacement. The finite-panel bounds above explicitly account for the 15 unresolved changes. Unknown shared errors do not affect the difference.
+
+**Validation and reuse.** CPU validation covered six formats of 360 underlying tickets plus four interrupted variants of 63 held-out payable tickets. All passed references, alternate solutions, reset checks and negative controls. The SkyRL registry and tokenizer path ran references, no-ops and payment negatives for all 360 correction tasks. A 512-case randomized check of ordering, redundant and failed reads, missing evidence and tags matched all expected outcomes. The affected shop and rollout tests passed (274 passed, four deselected), and scoped lint and type checks passed.
+
+Use `python -m experiments.post_training.office.shop_reward INPUT DIGEST OUTPUT` on standing-instruction shop archives. For interrupted tasks use the matching history and invalidation boundary through [the interruption runner](interrupt.py). Reuse one presentation per ticket per epoch and preserve the held-out shop and workflow families. The 2,160 ordinary presentations are 360 tickets. The 252 interruption variants are additional evaluations of an overlapping subset. The private task package has SHA-256 `9c017dec4df73b9e716ba67163a440222db4d2215fde2d39c3e917e3b2c52c4b` and the private evidence package has SHA-256 `33ad7196356d548f8153b972027c2bbc5bf4b38fef9e77271ac2536b7e5c2c01`. Both were verified after storage.

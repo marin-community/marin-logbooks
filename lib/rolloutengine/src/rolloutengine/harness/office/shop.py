@@ -248,7 +248,7 @@ class ReviewRule(BaseModel, frozen=True, extra="forbid"):
 
     review_ticket: str
     # Earlier replies can be stale when a concurrent event lands between turns.
-    invalid_through: dict[Check, int] = {}
+    invalid_through: dict[Check, int] = Field(default_factory=dict)
 
 
 class Review:
@@ -402,7 +402,7 @@ class ShopSession(TurnAwareSession):
             ]
             for n in notes
         ]
-        state = dict(
+        state: dict = dict(
             edits=edits,
             notes=receipts,
             refunds=[[r["charge"], r["amount"]] for r in refunds],
@@ -425,6 +425,8 @@ class ShopSession(TurnAwareSession):
 
 class ShopProvider(StateToolProvider):
     def tools(self, requirement: ProviderRequirement) -> tuple[FunctionDefinition, ...]:
+        if not isinstance(requirement.initial_state, dict):
+            raise ValueError("Invalid shop configuration")
         descriptions = requirement.initial_state["tools"]
         if (
             not isinstance(descriptions, dict)
@@ -437,8 +439,11 @@ class ShopProvider(StateToolProvider):
         )
 
     async def open(self, context: ToolContext) -> ShopSession:
-        data = context.requirement.initial_state["snapshot"]
+        initial = context.requirement.initial_state
+        if not isinstance(initial, dict):
+            raise ValueError("Invalid shop configuration")
+        data = initial["snapshot"]
         if not isinstance(data, str):
             raise ValueError("Missing shop snapshot")
-        rule = context.requirement.initial_state.get("review")
+        rule = initial.get("review")
         return ShopSession(unpack(data), ReviewRule.model_validate(rule) if rule is not None else None)

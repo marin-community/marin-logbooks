@@ -88,7 +88,7 @@ async def score(task, *batches):
             for s in ("initial_state", "missing_checks", "review_ticket", "grader_config")
         )
         turn, calls = next(steps, (-1, []))
-        msg = dict(role="assistant", content="")
+        msg: dict = dict(role="assistant", content="")
         if calls:
             msg["tool_calls"] = [dict(c, id=f"{turn}-{i}") for i, c in enumerate(calls)]
         return ModelTurn(msg, (), (), None, "stop", usage=TokenUsage(0, 0))

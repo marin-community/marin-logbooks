@@ -26,6 +26,8 @@ def reviewed_task(task: TaskSpec, *, invalid_through: dict[Check, int] | None = 
     event = task.context.events[0]
     if source.action_interface != INTERFACE or not isinstance(event, TextMessage) or event.role != "system":
         raise ValueError("Expected a shop task with standing instructions")
+    if not isinstance(source.initial_state, dict):
+        raise ValueError("Invalid shop configuration")
     expected = task.grader.parameters["expected"]
     if not isinstance(expected, dict) or "missing_checks" in expected or "review" in source.initial_state:
         raise ValueError("Expected original shop outcomes")
