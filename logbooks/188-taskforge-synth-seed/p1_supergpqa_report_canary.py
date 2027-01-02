@@ -20,7 +20,7 @@ WAVE = "v11-refill-1405"
 REPLAY_FAMILIES = (FAMILY, "facts-grounding-v2", "gpqa-diamond", "frontierscience-olympiad", "frontierscience-research")
 
 
-def choose_held(run, groups, *, one_per_cohort, excluded):
+def choose_held(run, groups, *, one_per_cohort, excluded, reason_text="grade kept repeating after feedback"):
     selected = []
     for index, ((family, role, _), proposals) in enumerate(groups.items(), 1):
         cohort = f"{family}-{role}-{index:02d}"
@@ -37,7 +37,7 @@ def choose_held(run, groups, *, one_per_cohort, excluded):
                 continue
             validation = piece.evidence_for(piece.submission)
             if validation is None or not any(
-                "grade kept repeating after feedback" in reason
+                reason_text in reason
                 for result in validation.adversary for reason in result.reasons
             ):
                 continue
@@ -60,11 +60,14 @@ async def main():
     parser.add_argument("--scale-iteration", type=int, default=6)
     parser.add_argument("--canary-iteration", type=int)
     parser.add_argument("--remaining", action="store_true")
+    parser.add_argument("--score-format-hold", action="store_true")
     args = parser.parse_args()
     root, runtime = args.root, args.runtime
     measured_pair = args.family == FAMILY and args.scale_iteration == 6 and args.canary_iteration is None
     if args.remaining and not measured_pair:
         parser.error("Only the original role-paired canary has a remaining replay")
+    if args.score_format_hold and args.family != "frontierscience-research":
+        parser.error("The structured score recovery applies to the Research checklist")
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("Adversary replay requires the approved P1 launch packet")
@@ -99,7 +102,10 @@ async def main():
             raise ValueError("Cannot change the pinned adversary replay")
         selected = frozen["items"]
     else:
-        selected = choose_held(run, groups, one_per_cohort=measured_pair and not args.remaining, excluded=excluded)
+        selected = choose_held(
+            run, groups, one_per_cohort=measured_pair and not args.remaining, excluded=excluded,
+            reason_text="no valid SCORE" if args.score_format_hold else "grade kept repeating after feedback",
+        )
         write(plan, {**pins, "items": selected})
 
     async def replay(cohort, entries, workdir):

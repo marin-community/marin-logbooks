@@ -26,7 +26,7 @@ def test_remaining_replay_preserves_primary_and_unrelated_checkpoints(tmp_path, 
 
     def piece(data):
         rank = int(data)
-        reasons = ["grade kept repeating after feedback"] if rank != 3 else ["verifier unavailable"]
+        reasons = ["grade kept repeating after feedback"] if rank != 3 else ["judge returned no valid SCORE"]
         return SimpleNamespace(
             terminal="accepted" if rank == 4 else "held",
             submission=SimpleNamespace(digest=f"digest-{rank}"),
@@ -40,3 +40,5 @@ def test_remaining_replay_preserves_primary_and_unrelated_checkpoints(tmp_path, 
 
     assert [entry["rank"] for entry in selected] == [1, 2]
     assert [entry["original_digest"] for entry in selected] == ["digest-1", "digest-2"]
+    score_holds = choose_held(run, groups, one_per_cohort=False, excluded=set(), reason_text="no valid SCORE")
+    assert [entry["rank"] for entry in score_holds] == [3]
