@@ -3,7 +3,12 @@
 
 import json
 
+import pytest
+from p1_arc_cue_revalidation import combine
 from p1_arc_direct import verified_grid_task
+from p1_decon import write
+from p1_resume_final_ifbench import FINAL_PACKET_SHA
+from rigging.filesystem.storage_path import StoragePath
 from taskcompendium.grading import grade_answer
 from taskcompendium.grading_result import Outcome
 from taskcompendium.models import ConversationTrace, GradingAttempt, TextMessage
@@ -52,3 +57,23 @@ def test_incompatible_arc_witnesses_withhold_the_task():
         "answer": [[1, 0], [0, 0]],
     }
     assert verified_grid_task("ambiguous", source) is None
+
+
+def test_arc_revision_manifest_requires_exact_original_scope(tmp_path):
+    first = StoragePath(str(tmp_path / "first"))
+    replay = StoragePath(str(tmp_path / "replay"))
+    pins = {"runtime": "pinned-runtime", "packet_sha256": FINAL_PACKET_SHA}
+    write(first / "review-scope.json", {
+        **pins, "affected": ["original-one", "original-two"], "cannot_rebuild_exactly": [],
+    })
+    for output, prior in ((first, "original-one"), (replay, "original-two")):
+        write(output / "final-digest-screen/revision-receipt.json", {
+            **pins, "items": [{"reviewed_digest": prior, "l2_verdict": "INDEPENDENT"}],
+        })
+    with pytest.raises(ValueError, match="do not cover"):
+        combine([first], pins["runtime"])
+    combined = combine([first, replay], pins["runtime"])
+    assert [row["reviewed_digest"] for row in combined["items"]] == ["original-one", "original-two"]
+    assert len({row["sha256"] for row in combined["source_receipts"]}) == 2
+    with pytest.raises(ValueError, match="duplicated"):
+        combine([first, replay, replay], pins["runtime"])
