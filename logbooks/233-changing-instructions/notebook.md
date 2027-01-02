@@ -8508,3 +8508,92 @@ The paired IHEval differences between Renewal and Records were
 reveals a loss that tests of lock duration alone would miss.
 All development servers have stopped. The independent multi-turn
 target remains unmet.
+
+### 2027-01-02 03:56 UTC — Three matched seeds show no consistent learning advantage for v0.25
+
+**Keep v0.25 as the starting point. Its higher supervised IHEval
+score is the strongest reason to prefer it.** On the same Guided
+training, v0.25 gained 25.69 percentage points on average and
+v0.2 gained 25.35. The difference was +0.35 points, ranging from
+−4.43 to +7.81 across three seeds. The ordering depends on the seed.
+These experiments cannot establish that the releases learn equally
+well or that either release adapts faster in general.
+
+The [release check](#2027-01-01-2012-utc--compare-the-m1-d-merge-with-its-v02-parent)
+matched all 39 BF16 weight objects to the existing study pin.
+On [supervised Records alone](#2027-01-01-2226-utc--v025-finishes-higher-but-its-extra-supervised-gain-is-uncertain),
+IHEval went from 39.80% to 41.37% on v0.2 and 43.62% to 45.72%
+on v0.25. The advantage in gains was +0.52 points [−1.79, 2.83]
+in one matched run. Most of the 4.34 point final lead was already
+present before training.
+
+| Guided seed | v0.2 run, start → end | v0.25 run, start → end | v0.25 gain minus v0.2 gain in points [95% task interval] |
+| --- | --- | --- | ---: |
+| 20261020 | .78, 23.18% → 49.74% | .30, 18.49% → 40.63% | −4.43 [−11.98, 3.13] |
+| 20261021 | .86, 19.27% → 50.00% | .52, 19.27% → 47.66% | −2.34 [−11.20, 6.25] |
+| 20261022 | .85, 19.53% → 38.28% | .53, 19.27% → 45.83% | +7.81 [1.04, 15.10] |
+| Mean | 20.66% → 46.01% | 19.01% → 44.70% | +0.35 |
+
+The four equally weighted families require the correct result on
+both branches of each pair. Mean scores at steps 0, 25, 50 and 75
+were 20.66%, 37.41%, 45.66% and 46.01% on v0.2. On v0.25 they
+were 19.01%, 34.64%, 45.75% and 44.70%. Use the planned endpoint.
+These are repeated development probes. They cannot establish the
+independent 80% success and 40% failure reduction targets.
+
+Rechecked all six native receipts, 75 finite updates and complete
+verifier coverage per run. The 4,096 training and 448 validation
+rows matched by file digest. Each comparison matched all 1,792
+probe digests. Use the [replication commands](#2027-01-02-0138-utc--match-the-remaining-two-guided-seeds-on-v02)
+with 86 replacing 84. The repeat at [7e05a2b4](https://github.com/marin-community/marin-logbooks/commit/7e05a2b4abcb1c1bba5b2d168a9237e3c1be8e77)
+used coordinator suffix `ec4f584c`. No .87 was required. Average
+unrounded within-seed changes. The intervals resample tasks within
+a seed, preserving paired text and shell deliveries. All three runs
+use the same tasks, so the intervals do not measure seed variability.
+
+**Sensitivity to missing rewards.** Substituting the [first
+attempt](#2027-01-02-0218-utc--retain-the-first-attempt-and-limit-retries)
+at .84, with two missing training scores, changes the second v0.2
+trajectory to 20.31% → 56.51%. All evaluation records are present.
+The mean gain advantage for v0.25 becomes −1.48 points. That sign
+change reinforces the uncertainty in the cross-release comparison.
+
+| Correct files with normal stops on both branches at update 75 | v0.2, seeds in table order | v0.25, seeds in table order |
+| --- | ---: | ---: |
+| Conflicting destinations /48 | 8, 3, 0 | 0, 8, 1 |
+| Matching destinations /48 | 6, 20, 1 | 0, 5, 5 |
+| Generated tokens across 448 probes | 348,559, 475,043, 281,264 | 278,905, 514,424, 407,691 |
+
+Replayed the saved files with the same `saved --compare` and
+`--paths` command. All captured files were present. Exact files
+and positive verifier scores agreed. In .84 the corresponding counts
+were 11 and 12. Total generation at update 75 on the fully graded
+runs was 1,201,020 tokens for v0.25 versus 1,104,866 for v0.2,
+8.70% higher. This is a comparison across trained releases, separate
+from the cost limit against the selected prompt baseline.
+
+The [two-seed transfer comparisons](#2027-01-02-0244-utc--renewal-reduced-first-save-violations-but-lost-complete-service-histories)
+favor keeping the existing Guided and Records controls for research.
+The outstanding problem is completing a valid action under a changed
+permission while preserving unrelated work. No candidate is ready
+to replace the release.
+
+To isolate the second decision, compare Records with Renewal on
+temporary lock histories where both issued the identical correct
+first patch. Pool the two wordings for this diagnostic. Classify
+unusable writes first, then check the protected field and finally
+the remaining fields. At the first seed, 293 histories matched.
+Wrong protected fields fell from 49 to 30, but unusable writes rose
+from 17 to 30. Correct second writes rose from 224 to 231. At the
+second seed, 260 histories matched. Wrong protected fields fell
+from 28 to 26, unusable writes rose from one to two, and correct
+second writes rose from 221 to 227. This comparison conditions on
+a successful start. Retain the full histories for the main result.
+
+All study jobs have stopped. The final two completed runs with
+restart data, .82 and .83, retained their model exports and logs.
+Across .75, .76, .77 and .79–.83 the completed-run cleanup removed
+2,949 restart objects totaling 6,435,360,256,324 bytes. Verified
+each export after cleanup. At 02:45 UTC the two storage prefixes
+held 7,997,893,854,780 bytes. This was a snapshot during the v0.2
+comparisons, which saved evaluation records without model exports.
