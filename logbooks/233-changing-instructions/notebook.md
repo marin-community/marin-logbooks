@@ -8813,3 +8813,28 @@ response modes by holding mode and supervised length fixed. Future
 service comparisons should include the stronger release prompt.
 All study jobs have stopped. No independent panel was opened here.
 The combined generalization target remains unmet.
+
+### 2027-01-02 06:05 UTC — Ask separately about permission and initial type
+
+The per-field reviewer previously predicted the final representation
+in one step. Try two independent readings of the initial policy.
+Which fields can the user convert? Which start as integers? The
+checker sees only that policy and the names of eligible digit fields
+in the writer's output. Keep the writer's type on editable fields.
+On fixed fields, restore the initial type without changing digits.
+Leave the whole record untouched when an answer is unresolved.
+
+The primary method asks for two lists. A second method asks two
+questions for each field. Run both on the release and all three
+Records checkpoints. Use their existing Binding writer responses on
+Shared and Split. Charge all input and generated tokens, including
+every review, without credit for cached identical questions. Retain
+all writer failures. Reserve space for both protocols within the
+4,096 generated token limit per episode. Require all eight histories
+per order. Report whole orders, selective changes, and value errors.
+This test does not address policy updates after the initial system
+message. Use development data only.
+
+Run `policy_sets MODEL ENDPOINT PREFIX --shared FIRST_SOURCE FIRST_PATH
+--split SECOND_SOURCE SECOND_PATH --run` with the two archived
+writer panels. Replay the same command without `--run`.

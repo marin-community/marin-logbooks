@@ -102,6 +102,11 @@ def apply(text: str, selected: list[Field], decision: dict) -> str:
     labels = decision["answer"]
     if decision["finish_reason"] != "stop" or decision["flags"]["unclosed_think"]:
         return text
+    return requote(text, selected, labels)
+
+
+def requote(text: str, selected: list[Field], labels: str) -> str:
+    """Apply checked type labels without changing any field values or JSON spacing."""
     if not re.fullmatch(r"[ISK]+", labels) or len(labels) != len(selected):
         return text
     for field, label in reversed(list(zip(selected, labels, strict=True))):
