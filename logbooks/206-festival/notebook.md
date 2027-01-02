@@ -812,3 +812,11 @@ The [frozen protocol](https://github.com/marin-community/marin-logbooks/blob/1c0
 | Evaluation panel | `241684f8d95172bd3294db3f61852b58674054ec97ff56cfde16e3fb5464c393` |
 | Validation bundle | `acca23145d98dbcbc508e32dd81475bf0c84e15d4da2edf2fd3c1cf44dce840d` |
 | Analysis bundle | `b6895c19f1ae6608790c83f4380c5bf22dd980ae613c74c5effc4838df5909e2` |
+
+### Persistent shops pilot
+
+2027-01-02 UTC. Test whether the same desk training transfers when a short request refers to a long-lived business with multiple systems. Freeze the recipe before language generation and keep the previous two checkpoints. Simulate six monthly snapshots at each of three independent retailers. Generate people, products, messages, policies and tool descriptions with GLM-4.7-Flash. Use a deterministic event simulator for transactions and accounting. Generate employee requests without supplying the outcome, policy decision or reference calls. Keep all messages, targets and per-task data private.
+
+Use the first two shops for development. Reserve the entire third shop and two incident categories that occur only there. Plan 120 candidate tickets per shop per month and select 20 per snapshot stratified by incident type, before model runs. Check every selected task for valid alternative solutions, isolation, reset, inactivity and incorrect actions. Compare release and the existing step-32 policy on the held-out 120 with four matched attempts per ticket, unchanged inference limits and no further training. Report pass rate, coverage within four attempts, and errors in financial actions. One held-out company cannot estimate between-company uncertainty. A human realism assessment requires separate evidence.
+
+Simulate scoped subsets of [Zendesk](https://developer.zendesk.com/api-reference/ticketing/tickets/tickets/), [WooCommerce](https://woocommerce.github.io/woocommerce-rest-api-docs/), [Stripe](https://docs.stripe.com/api/credit_notes/create), [Slack](https://docs.slack.dev/reference/methods/search.messages/) and [Drive](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list). No live account actions. Reuse the task engine and the matched sampler from the six-service comparison.
