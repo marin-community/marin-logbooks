@@ -3460,3 +3460,21 @@ uv run --no-sync python -m experiments.post_training.capabilities172.transfer_si
 | Expected prompt IDs | 02e46611398d68d122140420a2bad1796d3a48f9e6fbca5e94766f69e3a9d4bd |
 
 Keep the [bounded design](#bounded-practice-design). Before collection, complete the two stateful families and test the grading and cost attribution rules. No change to the matched release criteria.
+
+### 2027-01-02 Offline checks of the 32 stateful cases
+
+The [simulator](../../experiments/post_training/capabilities172/transfer_state.py) completes the 96-case practice panel. No model has run on it. A scripted solver used only the user instructions and tool replies to complete all 32 episodes. Rendering every prefix before the next assistant turn produced 152 distinct prompts, at most 650 tokens each. Re-encoding the rendered text without extra special tokens reproduced the template token IDs. The check used the pinned tokenizer, default thinking, empty assistant content on tool calls and JSON argument strings. It checks local rendering only. Verify actual served prompts separately.
+
+- **Workspace (16).** List the virtual files, read both inputs and create one report. Check the entire report, including the threshold boundary and sort order, and the final line count. The three commands operate only on in-memory state.
+- **Service (16).** List offers, propose the cheapest feasible room, obtain explicit consent and book the approved code. Eight customers revise the party size before approval, requiring a different proposal. Check both the final reservation and the code returned to the customer. A deterministic tool relays the customer response.
+
+Allow at most eight assistant turns including the final reply and 32,768 generated tokens in total per episode. Require one tool call per nonfinal turn. End an attempt on an invalid action, malformed call, exhausted budget or premature final reply and count all generated tokens through failure. Repeated reads spend turns. No retries or execution outside the simulator. These simple workflows test state retention and correct completion. They omit real terminal environments and open-ended customer behavior, so a pass cannot predict the full agent scores.
+
+Reproduce the initial fixtures with `panel()` and the solving checks with [test_transfer_state.py](../../experiments/post_training/capabilities172/test_transfer_state.py). Hash the UTF-8 encoding of `json.dumps(rows, sort_keys=True, default=sorted)` in panel order.
+
+| Private rows | SHA-256 |
+| --- | --- |
+| Initial states via `dataclasses.asdict(episode.state)` | 9cd783fa5468ea90855ab73ea59aaf85b0f3db6db3b29be0791a02ec1138fb6d |
+| Initial messages and tools via `episode.initial()` | a3ea6a77d48373a9baf89b9857a2f8f8c6ead342a0bbada7f9b7c0d349c434ec |
+
+Before collecting the release baseline, validate the single-turn graders and the multi-turn collector, including failed-turn accounting. Keep the [bounded practice design](#bounded-practice-design) and the original release gates.
