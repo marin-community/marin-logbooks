@@ -10,6 +10,7 @@ from random import Random
 import pytest
 from export import with_oracle_answer
 from p1_closed_form import packet_answer_reward
+from p1_livecodebench_native import chat_task, controlled_task
 from p1_longbench_blind import task_control
 from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
 from p1_round_seven import blind_admitted
@@ -20,6 +21,7 @@ from taskcompendium.models import (
     AnswerType,
     ConversationInput,
     EnvironmentRequirements,
+    GraderMachine,
     PlainText,
     ResourceGroups,
     Source,
@@ -29,14 +31,15 @@ from taskcompendium.models import (
     verifyit_spec,
 )
 from taskcompendium.runtime.resources import inline_resource, resource_bytes
+from taskforge.lowering import requirements
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.model.quality import QualityProfile
 from taskforge.model.review import ControlResult, ValidationResult
 from taskforge.model.workpiece import Repaired, Submission, Workpiece
-from taskforge.policy import Prompt
+from taskforge.policy import GRADER_BASE_IMAGE, Prompt
 from taskforge.stages.quality import read_choices
 from taskforge.stages.quality_contract import RESEARCH_PROMPT_ONLY_FILE, prepare_binary_judge_draft
-from taskforge.stages.stdio_samples import samples_in_prompt, samples_match_cases
+from taskforge.stages.stdio_samples import samples_in_prompt, samples_match_cases, stdio_case_bytes
 from taskforge.stages.workspace_contract import workspace_contract_findings
 from verifyit.candidate import grade_candidate
 from verifyit.modes.grade_workspace_state import read_assertions
@@ -257,6 +260,37 @@ def test_longbench_authoring_recipe_copies_the_screened_document_verbatim(tmp_pa
         {"role": "user", "content": document},
         {"role": "user", "content": question},
     ]
+
+
+def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample():
+    prompt = "Read an integer and print twice its value.\nWrite your program to /app/solution.py."
+    spec = StdioSpec(command="python3 solution.py", cases="cases", workspace="/app")
+    source_grader = verifyit_package(
+        spec, placement=GraderMachine(environment=requirements(image=GRADER_BASE_IMAGE, workdir="/app"))
+    ).grader
+    original = task_with(prompt, ExactSpec(expected=("fixture",))).model_copy(update={"grader": source_grader})
+    cases = tuple(
+        file
+        for index in range(1, 6)
+        for file in (
+            inline_resource(f"cases/input_{index}.txt", f"{index}\n".encode()),
+            inline_resource(f"cases/output_{index}.txt", f"{2 * index}\n".encode()),
+        )
+    )
+    original = original.model_copy(update={"resources": ResourceGroups(verifier=cases)})
+    result = chat_task(original, "fixture")
+    assert result is not None
+    task, public = result
+    native = verifyit_spec(task.grader)
+    assert isinstance(native, StdioSpec)
+    assert stdio_case_bytes(task, native) == stdio_case_bytes(original, spec)
+    assert samples_in_prompt(task) == ((b"1\n", b"2\n"),)
+    assert "/app/solution.py" not in task.context.events[0].content
+    task, controls = controlled_task(task, "print(2 * int(input()))", public)
+    assert resource_bytes(task.resources.oracle[0]) == controls[0].candidate.reply.encode()
+    assert controls[1].candidate.reply == "print('2\\n', end='')"
+    too_few = original.model_copy(update={"resources": ResourceGroups(verifier=cases[:2])})
+    assert chat_task(too_few, "fixture") is None
 
 
 def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():
