@@ -978,3 +978,17 @@ In the correction panel, step 32 opened the retracted ticket in eight attempts a
 Retain the busy channel as a diagnostic for choosing the right records. For the next training experiment prioritize gathering evidence and deciding when no money should move. A future test of changing instructions during execution would need to deliver updates between actions. Here the complete history was visible at the start, the final request named the customer, and all names and conversations were synthetic. No inference about actual workplace frequency follows.
 
 Two GLM jobs ran on two interactive H100s each, followed by two parallel four-H100 evaluations. Peak use was eight interactive H100s. All four jobs succeeded without preemption. Private analysis archive SHA-256 `159f737241e3a45d893f26f2a3add1a412bac8152f2ce2f0e0bc49ca755695af`.
+
+### Mid-task correction pilot
+
+2027-01-02 UTC. Test whether release Snowball and the frozen step-32 policy abandon a mistaken ticket when a correction arrives after real assistant turns. Reuse GLM-authored posts from the channel panel with SHA-256 `6845e2982ce5c050e120c5e3951b3148034eeeba393ad4d8e6ed6d8ca59e392c`. Remove unrelated chatter and retain the opening, incorrect identification, delegation, then correction. Keep the original orientation, snapshot, tools and desired outcome. No simulated user policy or training.
+
+Run two draws on each of the same 120 held-out tickets. The three conditions in [resume.py](resume.py) are as follows.
+
+* Early receives all four posts before acting.
+* Resume sees the first three, takes two model turns, and then gets the correction. Generate the prefix with the policy being evaluated. Restart the environment, replay the original assistant turns and tool calls, check identical observations, and inject the GLM correction once after the replies to those calls. Keep the native assistant reasoning fields in memory.
+* Omit uses the identical captured prefix but removes just those earlier reasoning fields. All newly sampled turns continue with the normal interleaved setting.
+
+Count the two prefix turns against the 16-turn cap. Keep premature stops and prior writes in the denominator. Use the same per-ticket, draw and absolute-turn seeds. Check the first resumed prompt's reported token count to verify that the history manipulation reached the server. Retain tool calls, observations, usage, and scores privately. Store no reasoning text. Report an exact outcome, reads and writes on the superseded ticket, unnecessary payments, and paired differences with a bootstrap across eight incident categories. The early comparison includes the cost of spending two turns before correction.
+
+On CPU, all 360 cases passed scripted early and resumed references, resets, alternate solutions and replay checks. No-op, solving the superseded ticket and six other incorrect outcomes failed. Solving the right case after first marking the wrong ticket solved also failed on all 360. Run `python -m logbooks.206-festival.resume evaluate LABEL ROOT ARCHIVE DIGEST WEIGHTS` for each checkpoint, then `python -m logbooks.206-festival.resume verify DIRECTORY DIGEST` on CPU.
