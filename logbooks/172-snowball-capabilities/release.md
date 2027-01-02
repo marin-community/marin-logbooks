@@ -3057,3 +3057,93 @@ uv run --no-sync python -m "$module" literal --run
 ```
 
 Submit each command on its own interactive coordinator with interactive training workers in Reno. Require four successful trainer tasks, 24 finite training losses in one execution and a verified terminal step-23 export per arm. Evaluate only those exports on the frozen requests with the baseline decoding settings. Report the paired changes in choice compliance, strict accuracy and token counts separately for each subject. The choice comparison has only two noncompliant BoolQ replies to recover, so report regressions there as well. Keep the existing practice criteria before any full Figure 2 evaluation.
+
+### 2027-01-02 Hardmix paired results
+
+**Keep literal choice supervision as a lead for formatting. Retire both checkpoints.** Compared with sentence training, literal training improved compliance on 39 choice questions and hurt it on four. Strict choice accuracy gained 31 answers and lost five. Hard math gained eight and lost 16. The literal fit still lost 25 math answers on net against the original release. Counting and probability accounted for 14 of those 25.
+
+Both [fits](#2027-01-02-hardmix-baseline-and-training-plan) finished all four trainer tasks, with 24 finite losses in a single execution and 79 verified weight shards at step 23. Both used the release tokenizer and generation settings. The [comparison](../../experiments/post_training/capabilities172/hardmix_monitor.py) matched prompt token IDs across all three models on 448 first replies each. All 21 subject windows reconciled with server counters.
+
+| Measure | Release | Sentence | Literal |
+| --- | ---: | ---: | ---: |
+| Correct /448 | 342 | 301 | 323 |
+| Hard math /192 | 185 | 168 | 160 |
+| Direct GSM8K /64 | 56 | 43 | 47 |
+| Strict choices /192 | 101 | 90 | 116 |
+| Compliant choices /192 | 135 | 114 | 149 |
+| Generated tokens | 764,144 | 519,774 | 501,748 |
+| Cutoffs | 4 | 1 | 2 |
+| Unclosed reasoning | 3 | 5 | 11 |
+| Malformed boundaries | 6 | 22 | 25 |
+
+Literal reduced generation by a factor of 1.52 against release. On their 286 shared successes the factor was 1.40. Malformed boundaries prevent exact reasoning ratios overall and on each pair’s shared successes.
+
+**Format transfer.** The columns count adherent replies out of 64, including wrong answers in the requested format. Gains and losses compare literal with sentence on the same questions.
+
+| Subject | Release | Sentence | Literal | Gained | Lost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ARC-Challenge | 41 | 25 | 46 | 22 | 1 |
+| BoolQ | 62 | 56 | 58 | 4 | 2 |
+| WinoGrande | 32 | 33 | 45 | 13 | 1 |
+
+The improvement carried over to WinoGrande, which supplied no training examples. On BoolQ, literal gained one compliant answer and lost five against release. This comparison changed both the instruction and the supervised answer style. Each fit used one training seed and each prompt had one draw.
+
+**Paired accuracy and cost.** Each subject has 64 questions. Gains and losses refer to the second model relative to the first. Token cells give generated / reasoning tokens. A dash marks an undefined total. The last two columns use only questions both models answered correctly.
+
+#### Release and Sentence
+
+| Subject | Correct release / sentence | Gained / lost | Release tokens | Sentence tokens | Both correct | Shared release | Shared sentence |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intermediate algebra | 62 / 55 | 0 / 7 | 326,561 / 321,988 | 242,906 / — | 55 | 204,653 / 201,207 | 164,504 / — |
+| Counting and probability | 60 / 53 | 2 / 9 | 260,367 / — | 154,013 / 151,850 | 51 | 147,714 / 145,818 | 109,157 / 107,101 |
+| Number theory | 63 / 60 | 0 / 3 | 162,799 / 160,473 | 112,417 / — | 60 | 123,783 / 121,482 | 101,855 / — |
+| GSM8K | 56 / 43 | 1 / 14 | 12,015 / 0 | 5,992 / — | 42 | 7,004 / 0 | 3,713 / — |
+| ARC-Challenge | 32 / 21 | 3 / 14 | 1,068 / — | 2,459 / — | 18 | 38 / 0 | 38 / 0 |
+| BoolQ | 46 / 44 | 7 / 9 | 393 / — | 590 / — | 37 | 84 / 0 | 83 / 0 |
+| WinoGrande | 23 / 25 | 6 / 4 | 941 / — | 1,397 / — | 19 | 42 / 0 | 41 / 0 |
+| All | 342 / 301 | 19 / 60 | 764,144 / — | 519,774 / — | 282 | 483,318 / 468,507 | 379,391 / — |
+
+#### Release and Literal
+
+| Subject | Correct release / literal | Gained / lost | Release tokens | Literal tokens | Both correct | Shared release | Shared literal |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intermediate algebra | 62 / 54 | 2 / 10 | 326,561 / 321,988 | 196,947 / — | 52 | 196,145 / 192,972 | 130,096 / 127,634 |
+| Counting and probability | 60 / 46 | 1 / 15 | 260,367 / — | 162,857 / — | 45 | 139,456 / 138,210 | 95,088 / — |
+| Number theory | 63 / 60 | 1 / 4 | 162,799 / 160,473 | 131,373 / — | 59 | 101,252 / 98,959 | 86,582 / — |
+| GSM8K | 56 / 47 | 3 / 12 | 12,015 / 0 | 7,513 / — | 44 | 7,123 / 0 | 5,118 / — |
+| ARC-Challenge | 32 / 36 | 9 / 5 | 1,068 / — | 1,463 / — | 27 | 56 / 0 | 54 / 0 |
+| BoolQ | 46 / 49 | 8 / 5 | 393 / — | 429 / — | 41 | 94 / 0 | 88 / 0 |
+| WinoGrande | 23 / 31 | 13 / 5 | 941 / — | 1,166 / — | 18 | 40 / 0 | 38 / 0 |
+| All | 342 / 323 | 37 / 56 | 764,144 / — | 501,748 / — | 286 | 444,166 / 430,141 | 317,064 / — |
+
+#### Sentence and Literal
+
+| Subject | Correct sentence / literal | Gained / lost | Sentence tokens | Literal tokens | Both correct | Shared sentence | Shared literal |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intermediate algebra | 55 / 54 | 3 / 4 | 242,906 / — | 196,947 / — | 51 | 151,308 / 148,423 | 126,196 / 123,757 |
+| Counting and probability | 53 / 46 | 2 / 9 | 154,013 / 151,850 | 162,857 / — | 44 | 93,679 / 92,611 | 81,994 / — |
+| Number theory | 60 / 60 | 3 / 3 | 112,417 / — | 131,373 / — | 57 | 82,408 / — | 83,317 / — |
+| GSM8K | 43 / 47 | 6 / 2 | 5,992 / — | 7,513 / — | 41 | 3,557 / — | 3,734 / — |
+| ARC-Challenge | 21 / 36 | 17 / 2 | 2,459 / — | 1,463 / — | 19 | 40 / 0 | 39 / 0 |
+| BoolQ | 44 / 49 | 6 / 1 | 590 / — | 429 / — | 43 | 95 / 0 | 92 / 0 |
+| WinoGrande | 25 / 31 | 8 / 2 | 1,397 / — | 1,166 / — | 23 | 49 / 0 | 48 / 0 |
+| All | 301 / 323 | 45 / 23 | 519,774 / — | 501,748 / — | 278 | 331,136 / — | 295,420 / — |
+
+#### How much shorter would new solutions need to be?
+
+A retrospective lower bound allows free selection among all three saved replies to each prompt. Taking the shortest regardless of correctness costs 352,631 tokens, already above the 254,714 allowed by a threefold reduction on this monitor. On hard math alone the minimum is 346,275, against a corresponding budget of 249,909. To retain 185 correct math answers, start from the shortest replies and buy the cheapest upgrades to a correct reply until 185 are correct. That costs at least 364,349 tokens. The bound applies only to these saved draws.
+
+Even discarding the entire cost of the 32 wrong literal math answers would leave 341,826 tokens for its 160 correct math answers alone. Fixing termination or choice formatting cannot by itself close the gap.
+
+**Could stopping at the first box be enough?** On the 192 hard math prompts, 188 release replies contained a literal `\boxed` command. Counting only generated tokens strictly before the token containing its first backslash costs 471,323 tokens. Give every reply without a box a cost of zero, credit every first box as correct and discard the seven most expensive replies for free. The cheapest 185 still cost 329,632 tokens, above the 249,909 math budget. The same optimistic calculation gives 282,530 for sentence and 244,782 for literal. This bound says nothing about whether an answer could have been inferred earlier. It only prices waiting for the marker in the recorded replies.
+
+**Next decision.** Before another fit, test whether the release can finish correctly from a shorter reasoning prefix on separate training questions. Compare with the original completion on the same question, charge both prefix and newly generated ending, and account for the direct answer baseline. Treat forced endings as a diagnostic only. Keep monitor replies out of training and retain the strict grader, original practice gates and full 23-task release comparison. These monitor results do not estimate Figure 2 mean rank.
+
+Reproduce the comparisons from the three verified private captures.
+
+```bash
+module=experiments.post_training.capabilities172.hardmix_monitor
+uv run --no-sync python -m "$module" compare "$OUTPUT" "$OUTPUT/release" "$OUTPUT/sentence"
+uv run --no-sync python -m "$module" compare "$OUTPUT" "$OUTPUT/release" "$OUTPUT/literal"
+uv run --no-sync python -m "$module" compare "$OUTPUT" "$OUTPUT/sentence" "$OUTPUT/literal"
+```
