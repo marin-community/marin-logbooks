@@ -880,3 +880,14 @@ Four attempts solved 32/120 tickets at least once after RL, up from 7/120. Of th
 ### Duplicate notifications
 
 Re-reading just the three screened pairs in transient memory confirmed the same literal issue key across both documents in each pair. Two later emails referenced the same issue following the same Slack mention, with a 13-day gap and 98.4% character-sequence similarity. The third followed a different mention by six days. This leaves **two distinct candidate issues**. The script now counts these keys separately from notification pairs. Neither candidate has a verified ground-truth outcome. A reference in a conversation does not by itself establish an assignment or what the employee could access at that time.
+
+### Workplace context experiment
+
+2027-01-02 UTC. Isolate onboarding from how a coworker asks for help. The previous generator and selector both required a policy mention. Reuse the original 120 held-out tickets, outcomes, IDs, frozen policies, tool menu, 16 turns, decoding limits and four matched seeds per ticket. Recheck the original scores by CPU replay. Do not tune either policy. Compare four conditions.
+
+1. Original request without onboarding, the previous comparison.
+2. Identical request plus a fixed employee orientation in the system role.
+3. Orientation and a new coworker handoff without a required policy reference. Use this as the primary context for future experiments.
+4. Orientation and a Slack-style exchange. Vary the number of messages and where the ticket is identified. In some conversations the final request relies on earlier messages. Generate these from the same available facts as the handoff.
+
+Only GLM supplies new permanent language. The writer sees the queue entry and incoming issue, never the expected resolution, investigator decision or reference calls. Keep numerical limits, tag mappings and individual case outcomes out of onboarding. Measure exact business outcomes, paired changes, payment errors and evidence retrieval before the first write. Count literal policy mentions, number of messages, and how often the ticket can be identified from the last message. The simulated mix is an experimental choice, not an estimate of internal Slack traffic.
