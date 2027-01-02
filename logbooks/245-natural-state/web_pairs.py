@@ -47,7 +47,7 @@ TAGS = {
     "blockquote",
 }
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,55}")
-PAGES = (".html", ".htm", ".xhtml")
+PAGES = (".html", ".htm", ".xhtml", ".vue", ".svelte", ".astro")
 MAX_SIZE = 400000
 
 
@@ -76,7 +76,11 @@ class Page(HTMLParser):
                 if not key.startswith("../") and "disabled" not in fields and not fields.get("media"):
                     self.styles.append((key, None))
         if tag == "style":
-            self.embedded = not fields.get("media") and (fields.get("type") or "text/css").lower() == "text/css"
+            self.embedded = (
+                fields.get("lang", "css") == "css"
+                and not fields.get("media")
+                and (fields.get("type") or "text/css").lower() == "text/css"
+            )
         if tag not in TAGS:
             return
         if fields.get("style"):
@@ -112,7 +116,7 @@ def scan(files, counts):
     ambiguous = set()
     for f in files:
         path = f["file_path"]
-        if not path or not path.lower().endswith((*PAGES, ".css", ".scss", ".vue", ".jsx", ".tsx")):
+        if not path or not path.lower().endswith((*PAGES, ".css", ".scss", ".jsx", ".tsx")):
             continue
         if path in unique and unique[path]["content_id"] != f["content_id"]:
             ambiguous.add(path)
@@ -134,8 +138,10 @@ def scan(files, counts):
     counts["both"] += bool(styles and pages)
     for path in pages:
         f = unique[path]
-        if not f["content"] or len(f["content"]) > MAX_SIZE:
+        ext = posixpath.splitext(path)[1].lower()
+        if not eligible(f):
             continue
+        counts["permitted" + ext] += 1
         page = Page(path)
         try:
             page.feed(f["content"])
@@ -149,8 +155,6 @@ def scan(files, counts):
         counts["resolved"] += bool(linked)
         counts["embedded"] += any(s is not None for _, s in page.styles)
         counts["inline"] += bool(page.inline)
-        if not eligible(f):
-            continue
         counts["eligible_pages"] += 1
         if not page.nodes:
             continue
@@ -173,13 +177,45 @@ def scan(files, counts):
         counts["usable_linked"] += any(s["linked"] for s in sheets)
         counts["usable_embedded"] += any(not s["linked"] for s in sheets)
         counts["complete_links"] += sum(s["linked"] for s in sheets) == page.links
+        counts["joined" + ext] += 1
         yield dict(
+            kind=(
+                ext[1:]
+                if ext in {".vue", ".svelte", ".astro"}
+                else ("linked" if any(s["linked"] for s in sheets) else "embedded")
+            ),
             page=digest(path),
             html_id=f["content_id"],
             licenses=f["detected_licenses"],
             nodes=sorted(page.nodes)[:400],
             sheets=sheets,
             links=page.links,
+        )
+
+    for path in sorted(styles):
+        f = unique[path]
+        if not eligible(f):
+            continue
+        # A CSS-only control. Bare selectors anchor generated probes, never observed page nodes.
+        names = sorted(set(re.findall(r"\.([a-zA-Z_][a-zA-Z0-9_-]{0,55})[ \t]*\{", f["content"])))[:80]
+        if not names:
+            continue
+        yield dict(
+            kind="sheet",
+            page=digest(path),
+            html_id=None,
+            licenses=f["detected_licenses"],
+            nodes=[("div", name, "") for name in names],
+            links=0,
+            sheets=[
+                dict(
+                    path=digest(path),
+                    content_id=f["content_id"],
+                    licenses=f["detected_licenses"],
+                    linked=False,
+                    css=f["content"],
+                )
+            ],
         )
 
 
