@@ -947,3 +947,34 @@ Each dialogue has three posts by two speakers. Four extra posts by two more cowo
 All 1,080 variants on CPU reproduced their original reference trace. Alternatives and resets passed, and no-op plus six incorrect approaches failed. Running a full solution on another valid ticket failed in all 720 interrupted or corrected variants. Following the retracted number also failed on all 360 corrected ones. SkyRL checks covered token order, reference, no-op and wrong financial action on every variant. A same-surname collision during preparation led to using the customer's first name in the public reference reader. Browser checks covered seven histories, retaining tool activity while switching, grading, and mobile width.
 
 Private manifest SHA-256 `5c527b37d275a4c1b775c8c694e918702fcd001840956650393dfda14c286b8c`. The three held-out panels use the same 120 tasks and four seeds per model as the preceding study. Run `python -m logbooks.206-festival.context evaluate LABEL ROOT DIGEST WEIGHTS` for each frozen policy on four interactive H100s. Verify each pair with `shop_transfer`, then run `python -m logbooks.206-festival.context compare DIRECTORY` with the prior verified thread control. The updated comparison reproduced the eight previously reported contrasts.
+
+### Support channel results
+
+2027-01-02 UTC. [Frozen source and protocol](https://github.com/marin-community/marin-logbooks/blob/23e7426f79c5f373602d4ff00bec5126bd4e6a82/logbooks/206-festival/notebook.md#frozen-channel-panels). All 2,880 new attempts matched CPU replay, including actions, observations and exact outcome scores. The 960 prior thread attempts had already passed the same verification. Each model saw the same 120 held-out tickets and four seeds. Both checkpoints stayed frozen.
+
+| Conversation | Release | Step 32 | Step 32 tickets solved at least once |
+|---|---:|---:|---:|
+| Earlier single-speaker thread | 20/480 (4.2%) | 105/480 (21.9%) | 64/120 |
+| Two coworkers | 28/480 (5.8%) | 106/480 (22.1%) | 58/120 |
+| Plus interruptions | 13/480 (2.7%) | 98/480 (20.4%) | 59/120 |
+| Plus wrong number and correction | 14/480 (2.9%) | 96/480 (20.0%) | 63/120 |
+
+Adding interruptions changed release success by −3.1 percentage points (95% interval −4.6 to −1.0) and step 32 by −1.7 (−6.5 to +3.5). Adding the mistaken number and correction to the interrupted setting changed release by +0.2 points (−1.9 to +2.3) and step 32 by −0.4 (−4.4 to +2.9). Paired intervals resample the eight incident categories 20,000 times. This pilot has limited precision and covers one synthetic company. The prior thread also used different wording. The separate coworker conversation and unrelated chatter were added together.
+
+| Diagnostics, release / step 32 | Two coworkers | Interruptions | Corrections |
+|---|---:|---:|---:|
+| Opened target via ticket lookup | 473 / 479 | 472 / 467 | 472 / 476 |
+| Opened any other ticket via lookup | 0 / 1 | 10 / 19 | 7 / 15 |
+| Changed another ticket | 0 / 0 | 1 / 1 | 1 / 1 |
+| Financial action on a different order | 2 / 0 | 1 / 2 | 1 / 0 |
+| Retrieved all five sources before first successful write | 40 / 172 | 23 / 145 | 29 / 176 |
+| Correct outcome after those checks | 11 / 63 | 7 / 49 | 10 / 60 |
+| Unnecessary financial action out of 228 requiring none | 142 / 75 | 153 / 82 | 159 / 87 |
+
+Counts are attempts out of 480 unless specified. Looking up another ticket can be a valid check. The changed-ticket count includes edits later undone. Financial actions count successful credit notes or refunds. All attempts with off-order financial actions failed grading.
+
+In the correction panel, step 32 opened the retracted ticket in eight attempts and changed it in one. Release opened it in three and changed it in one. Step 32 opened the intended ticket in 239/240 attempts when a different number came last and 237/240 when the intended number came last. The corresponding exact outcomes were 44 and 52. These groups contain different cases. Most remaining errors occur despite retrieving the intended ticket.
+
+Retain the busy channel as a diagnostic for choosing the right records. For the next training experiment prioritize gathering evidence and deciding when no money should move. A future test of changing instructions during execution would need to deliver updates between actions. Here the complete history was visible at the start, the final request named the customer, and all names and conversations were synthetic. No inference about actual workplace frequency follows.
+
+Two GLM jobs ran on two interactive H100s each, followed by two parallel four-H100 evaluations. Peak use was eight interactive H100s. All four jobs succeeded without preemption. Private analysis archive SHA-256 `159f737241e3a45d893f26f2a3add1a412bac8152f2ce2f0e0bc49ca755695af`.
