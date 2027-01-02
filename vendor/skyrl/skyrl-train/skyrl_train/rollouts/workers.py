@@ -15,6 +15,7 @@ from loguru import logger
 from omegaconf import DictConfig, OmegaConf
 from ray.actor import ActorHandle
 from ray.util.scheduling_strategies import NodeAffinitySchedulingStrategy
+from rigging.filesystem.conditional_object import conditional_object
 from rigging.filesystem.storage_path import StoragePath
 from transformers import PreTrainedTokenizerBase
 
@@ -118,7 +119,14 @@ class RolloutWorker:
         """Write a startup probe and return the node that wrote it."""
         node = ray.get_runtime_context().get_node_id()
         try:
-            await asyncio.to_thread(path.write_text, token)
+            if path.scheme == "s3":
+                pointer = conditional_object(str(path))
+                await asyncio.to_thread(pointer.write, token.encode(), expected_version=None)
+                observed = await asyncio.to_thread(pointer.read)
+                if observed is None or observed.data != token.encode():
+                    raise ValueError("Conditional archive probe returned different bytes")
+            else:
+                await asyncio.to_thread(path.write_text, token)
         except Exception as error:
             raise RuntimeError(f"Rollout worker on Ray node {node} could not write export probe {path}") from error
         return node
@@ -202,8 +210,8 @@ class RolloutWorkerPool:
             logger.info("Rollout worker {}/{} started", index + 1, count)
 
     async def _start_worker(self, actor: ActorHandle) -> None:
-        if self._resources.placement is RolloutWorkerPlacement.SPREAD:
-            export_path = str(self._spec.config.trainer.export_path)
+        export_path = str(self._spec.config.trainer.export_path)
+        if self._resources.placement is RolloutWorkerPlacement.SPREAD or StoragePath(export_path).scheme == "s3":
             token = uuid4().hex
             probe = StoragePath(run_records_root(export_path)) / f".rollout-worker-probe-{token}"
             node = await actor.write_export_probe.remote(probe, token)
