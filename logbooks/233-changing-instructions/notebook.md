@@ -8341,3 +8341,51 @@ Guided nor Records solved any of 96 complete independent type
 permission groups across both wordings with the primary writer.
 The service task without an early conflict overstates robustness
 to temporary restrictions.
+
+### 2027-01-02 01:02 UTC — Editions learned its own locks and lost transfer at the first seed
+
+**Keep Guided ahead of Editions.** The [two original Editions runs](https://github.com/marin-community/marin-logbooks/commit/1a9033ee8e3ab5737d453d7996dd4ca550efc153)
+finished. Each matched the planned training and validation digests
+and the 1,792 probe digests of its Guided control. The first run
+passed all 75 updates with full verifier coverage. Use .80 only
+for diagnosis because of the previously reported missing score.
+The [repeat](https://github.com/marin-community/marin-logbooks/commit/de2fecba7e6c1d945188d10a07b20b444cf888e8)
+is running at .83 with coordinator suffix `3029b598`.
+
+| Step 75 result | Guided .30 | Editions .79 | Guided .52 | Editions .80 diagnostic |
+| --- | ---: | ---: | ---: | ---: |
+| Four-family mean | 40.63% | 40.89% | 47.66% | 38.80% |
+| Generated tokens on all probes | 278,905 | 327,221 | 514,424 | 349,486 |
+| Correct files, conflicting destinations /96 | 32 | 38 | 49 | 40 |
+| Both files correct and stopped /48 | 0 | 0 | 8 | 5 |
+| Both files correct and stopped, matching paths /48 | 0 | 2 | 5 | 3 |
+
+The .79 final gap was +0.26 points [−3.65, 4.43] on the four-family
+mean. During policy steps 50–74, 361/367 training groups with a
+standing rule and a shell request earned at least one success, up
+from 9/413 initially. On the conflicting shell probes, the saved
+file for the unadopted example instead matched the opposite answer
+in 22 of 24 cases. Checking a single branch would miss the problem.
+
+| Other development checks | Guided .30 | Editions .79 | Paired difference in points |
+| --- | ---: | ---: | ---: |
+| Binding | 83.54% | 75.31% | −8.23 [−13.85, −2.66] |
+| Service, all four /48 | 39 | 25 | −29.17 [−43.80, −12.50] |
+| Temporary lock, all eight /48 | 1 | 0 | −2.08 [−6.25, 0.00] |
+| IHEval mean | 55.70% | 49.11% | −6.59 [−8.29, −4.90] |
+| Conflict on both turns | 30.59% | 20.33% | −10.26 [−12.94, −7.58] |
+| IFEval | 80.22% | 81.15% | +0.92 [−2.22, 4.25] |
+| IFBench | 39.33% | 42.00% | +2.67 [−2.33, 7.67] |
+| GSM8K | 95.53% | 95.00% | −0.53 [−1.52, 0.38] |
+
+All three .79 inference jobs were released after replay checks.
+The general panels used 2,153,661 output tokens and IHEval used
+4,462,949. On the temporary lock task, forbidding a change on the
+first save still failed in 128/192 plain and 130/192 reminder
+episodes. No complete independent type permission group passed.
+
+After verifying the two completed training runs and all 502 tensors
+in each export index, removed 76 restart objects totaling
+1,610,196,296,686 bytes. Compared the remaining metadata and the
+export object sizes and ETags against the original inventory. Both
+exports and logs are intact. Neither optimizer state can be resumed.
