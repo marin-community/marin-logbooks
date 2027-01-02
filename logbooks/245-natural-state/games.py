@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Keep only legal moves from CC0 standard games, without player metadata."""
 import hashlib
+import itertools
 import random
 import re
 from contextlib import closing
@@ -29,9 +30,9 @@ def lines(path):
                     yield line.decode()
 
 
-def episodes(root, counts, limit):
+def episodes(root, counts, limit, archive="jan.zst", start=0):
     seen = set()
-    for line in lines(root / "jan.zst"):
+    for line in itertools.islice(lines(root / archive), start, start + limit):
         if counts["documents"] >= limit:
             break
         counts["documents"] += 1
