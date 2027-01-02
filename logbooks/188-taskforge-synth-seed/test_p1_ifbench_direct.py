@@ -8,7 +8,7 @@ import pytest
 from allowlist import Source
 from marin.datakit.decon_keys import text_stream
 from p1_ifbench_direct import native_reply, verified_instruction_task
-from p1_refill_ifbench_archive import select_inputs
+from p1_refill_ifbench_archive import available_slots, select_inputs
 from p1_refill_ifbench_intake import draw_rows
 from taskcompendium.models import verifyit_spec
 from taskforge.model.quality import QualityProfile
@@ -100,3 +100,22 @@ def test_new_archive_draw_excludes_used_prompts_and_keeps_source_terms(monkeypat
     assert selected["atlas_dataset_revision"] == source.dataset_revision
     assert selected["atlas_snapshot_sha256"] == source.final_tasks_sha256
     assert selected["license_receipt"] == metadata["license_receipt"]
+
+
+def test_ifbench_scale_retries_failed_canary_slots_without_replacing_accepts(monkeypatch, tmp_path):
+    pilot = tmp_path / "pilot"
+    original = ("held", "accepted-in-canary", "accepted-in-index")
+    slots = [{"original_status": key, "replacement_status": f"{key}/screened"} for key in original]
+    tracked = {slot["original_status"]: dict(slot) for slot in slots}
+    tracked["accepted-in-index"]["replacement_status"] = "accepted-in-index/published"
+    monkeypatch.setattr("p1_refill_ifbench_archive.effective_slots", lambda _: tracked)
+    monkeypatch.setattr(
+        "p1_refill_ifbench_archive.available_instructions",
+        lambda _: [(slot, {"capability_category": "count"}) for slot in slots],
+    )
+    prior = {"items": [
+        {"original_status": "held", "digest": None},
+        {"original_status": "accepted-in-canary", "digest": "verified"},
+    ]}
+
+    assert list(available_slots(pilot, prior)["count"]) == [slots[0]]

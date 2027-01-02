@@ -23,12 +23,12 @@ FAMILY = "ifbench"
 
 def available_slots(pilot: StoragePath, prior: dict) -> dict:
     effective = effective_slots(pilot / "chat")
-    attempted = {row["original_status"] for row in prior["items"]}
+    retained = {row["original_status"] for row in prior["items"] if row.get("digest")}
     by_namespace = defaultdict(deque)
     for slot, seed in available_instructions(pilot):
         original = slot["original_status"]
         if (
-            original not in attempted
+            original not in retained
             and effective[original]["replacement_status"] == slot["replacement_status"]
         ):
             by_namespace[seed["capability_category"]].append(slot)
