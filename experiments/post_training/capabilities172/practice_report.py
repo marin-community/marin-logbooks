@@ -43,6 +43,7 @@ def read_arm(
     tokenizer: Tokenizer,
     *,
     request_options: Callable[[dict, int], dict] = release_practice.request_options,
+    score: Callable[[dict, int, str], bool] = grade,
 ) -> list[Result]:
     """Verify request identities, counters and completion records before comparison."""
     meta = json.loads((root / "started.json").read_bytes())
@@ -58,10 +59,10 @@ def read_arm(
             raise ValueError(f"Wrong request or model at position {index}")
         count = release_practice.usage(response)
         tokens = response["choices"][0]["token_ids"]
-        if row["family"] == "algebra" and END_THINK in tokens:
+        if options["chat_template_kwargs"]["enable_thinking"] and END_THINK in tokens:
             tokens = tokens[len(tokens) - tokens[::-1].index(END_THINK) :]
         answer = "" if count.unclosed else tokenizer.decode(tokens, skip_special_tokens=True).strip()
-        correct = not count.cutoffs and grade(row, index, answer)
+        correct = not count.cutoffs and score(row, index, answer)
         results.append(Result(correct, not answer, response["usage"]["prompt_tokens"], count))
         if (index + 1) % size == 0:
             metrics = json.loads((root / (row["family"] + ".json")).read_bytes())

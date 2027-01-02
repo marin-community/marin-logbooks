@@ -2876,3 +2876,31 @@ All 16 training panels matched [Prefsolve](#2027-01-02-prefsolve-monitor-results
 Replay matched all 11,728 grades and reproduced the length penalties across 2,048 training groups. All responses respected the 2,048 training and 1,024 monitor token limits. Training cutoffs increased from 36 to 99 compared with Prefsolve. Among 5,376 algebra draws, 200 exceeded 1,024 tokens, compared with 197 for Prefsolve.
 
 From the first four updates to the last four, sampled algebra boundary faults went from 31/1,364 to 31/1,352 and replies over 512 tokens from 109 to 126. Direct marker faults fell from 4/684 to 2/696 and direct replies over 512 tokens from two to zero.
+
+## 2027-01-02 Does Prefmem transfer beyond the development panel?
+
+Freeze training and compare the unmodified release with the existing Prefmem export. The two short online runs lost accuracy on the monitor, and the initial grades varied even with identical weights. Before another update, measure whether the length saving generalizes and whether losses concentrate on harder math or direct answers.
+
+Use 128 new questions from each of eight training splits, each with two draws. Use the same question, mode and seed for both models. Enable thinking on MATH algebra, intermediate algebra, counting and probability, and number theory. Disable it on GSM8K, ARC-Challenge, BoolQ and WinoGrande XL. Keep the practice settings of temperature 1, top-p 1, 32,768 output tokens and 16 concurrent requests. Use seed 9172000 plus zero-based request index. Ship only request options and group sizes. Collect the first response once per request with the existing metered worker.
+
+Use the existing verified practice inputs and the following Hugging Face parquet files. For each directory take train-00000-of-00001.parquet. For ARC, BoolQ and WinoGrande also take validation-00000-of-00001.parquet for exclusions.
+
+| Repository | Revision | Directory → local stem |
+| --- | --- | --- |
+| EleutherAI/hendrycks_math | 21a5633873b6a120296cce3e2df9d5550074f4a3 | intermediate_algebra → intermediate, counting_and_probability → counting, number_theory → number_theory |
+| allenai/ai2_arc | 210d026faf9955653af8916fad021475a3f00453 | ARC-Challenge → science |
+| google/boolq | 35b264d03638db9f4ce671b711558bf7ff0f80d5 | data → boolq |
+| allenai/winogrande | 01e74176c63542e6b0bcb004dcdea22d94fb67b5 | winogrande_xl → wino |
+
+Append _val for validation and .parquet for all files. Exclude repeated normalized question stems and matches to the worked training and practice prompts, MATH500, GSM8K test and the three validation splits. This does not rule out pretraining exposure or semantic overlap. Use a private directory and umask 077.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.breadth "$BREADTH" "$PRACTICE" "$MATH_TEST" "$GSM_TEST"
+# Run release_practice.collect_groups(batch, options, destination, groups) once per arm.
+# Save verified records under release and prefmem inside the private directory.
+uv run --no-sync python -m experiments.post_training.capabilities172.breadth_report "$BREADTH"
+```
+
+The panel SHA-256 is 2ceb19aa2c09b84a7fe2587d020a013dcd675a3b477c2881152cd833b5a543ce. The ordered requests SHA-256 is c3d9ceb55634d5ac9b1b83fb71a0ed824e33f31ce121d3d6b165619407e21bad. Use the practice graders on math and GSM8K. Require just the option letter or yes/no on choices, ignoring case, surrounding whitespace and one terminal period or exclamation mark. Count cutoffs as failures. Retain every generated token, and withhold reasoning ratios where boundaries are malformed.
+
+The primary comparison is the paired difference in accuracy across equally weighted subjects. Report the 95% interval from 10,000 bootstrap samples within subjects with both draws kept together. Break down the two modes, repeated losses and savings on jointly correct answers. Subject comparisons are exploratory. If losses persist across draws, first distinguish incomplete answers and format errors from wrong answers before changing training. If accuracy holds but length savings disappear outside algebra, prioritize coverage of compact correct demonstrations. If the interval spans zero, avoid claiming equivalence. This diagnostic cannot qualify a checkpoint for the release suite or estimate Figure 2 rank. The original practice and release requirements stand.
