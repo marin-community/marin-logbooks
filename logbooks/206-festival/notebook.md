@@ -842,3 +842,37 @@ In parallel, numeric fixture names exposed a pagination issue in the shop simula
 The first 5,000 Jira-title email records yielded 771 issue keys, 293 spanning multiple dates. Of those, 61 appeared near Slack timestamps, 39 had later email and 20 had notifications on both sides. The 461 candidate pairs had a median gap of 20 days. Twelve emails across eight keys contained resolution markers. Only three emails covering two Slack documents had a single key and no obvious quoting. The script wrote the restricted review file with owner-only access. Its fields and positive day intervals passed a local schema check.
 
 A larger run received an HTTP 403 from the public index during email pagination. The revised script uses the server's own page size, waits 12 seconds between queries and reports the offset if denied. It stops on access errors.
+
+### Persistent company results
+
+The [registered comparison](https://github.com/marin-community/marin-logbooks/blob/74fa1dd21b051da3ca300b4f379e4259e9d18076/logbooks/206-festival/notebook.md#persistent-shops-pilot) finished on the third company. The frozen step-32 policy reached the required business outcome on 37/480 attempts (7.71%) versus 9/480 (1.88%) for release. The paired gain was 5.83 points. The 95% interval from resampling the eight incident categories was +3.33 to +8.33 points. This is conditional on one simulated shop and a shared rule structure. It cannot measure variation between real companies.
+
+Four attempts solved 32/120 tickets at least once after RL, up from 7/120. Of these, 29 were newly solved, four regressed and three were solved by both. Seven categories improved, while neither policy solved any merchandise return. The two categories absent from development accounted for 6/120 successful attempts after RL and 0/120 before.
+
+| On the same held-out tickets | Release | Step 32 |
+|---|---:|---:|
+| Retrieved the current document | 25/480 | 156/480 |
+| Retrieved the relevant operations report | 44/480 | 207/480 |
+| Retrieved all five sources at any point | 4/480 | 61/480 |
+| Correct outcome after retrieving all five before the first write | 2/480 | 14/480 |
+| Unnecessary payment when none was due | 174/228 | 118/228 |
+| No payment when one was due | 39/252 | 61/252 |
+| Paid an incorrect amount or destination, including unnecessary payments | 345/480 | 225/480 |
+| Correct economic effect with different receipt structure among payments | 23/480 | 21/480 |
+| Correct required payment and receipt | 19/252 | 63/252 |
+| Mean completion tokens per attempt | 2,571 | 3,931 |
+| Stopped at the turn limit | 96/480 | 209/480 |
+
+**Grading limitation.** The primary outcome checks business state, collateral edits and transaction structure. It can reward a correct guess. After freezing the results, we checked whether a successful call returned the order, customer comments, invoice credit history, latest operations report and current policy. The stricter diagnostic counts all five before the first successful write. It measures observable retrieval and cannot establish comprehension. Only 16 of the 309 step-32 attempts that moved money had fetched all five before moving money. The economic comparison separately sums card refunds by charge and account credits by customer. It allows equivalent amounts across multiple receipts. All effects were local simulations.
+
+**Construction.** GLM-4.7-Flash generated 2,160 candidate handoffs across three shops. Scripted transactions and later resolutions produced 51,207 logged events across six months per shop, including 7,200 orders. An initial wording pass sometimes requested document edits. A separate GLM pass saw the incoming customer message without the reference decision. We selected complete responses and retained compatible GLM policy rules after finding inconsistent descriptions of compensation. We favored contextual messages with unambiguous ticket references and chose 20 per month per company, stratified by category before scoring. The language remains repetitive, with 295/360 requests containing the same verb. Policy parameters and responsible leads change over time, but the shops share a policy structure. The snapshots lack human calibration and native workplace permission graphs. This pilot tests cross-system reasoning, not the realism of an entire enterprise.
+
+**Verification and cost.** All 360 tasks passed 3,600 engine checks and 1,080 SkyRL checks. The simulator reconciled payments, stock and prior credits at monthly boundaries. The browser passed read, reset, positive and negative grading, and mobile checks. CPU replay reproduced all 960 held-out episodes. A separate audit of mutations reproduced each score. Both GLM jobs and both [matched evaluations](shop_transfer.py) succeeded without preemption on interactive H100s, about 2.03 H100-hours combined, excluding queue time and earlier RL training. [Source revision](https://github.com/marin-community/marin-logbooks/tree/9219f72675a9b33983949313d5157a1ed96e272b/logbooks/206-festival). Keep per-task material private.
+
+| Private artifact | SHA-256 |
+|---|---|
+| Held-out shop | `28fc917815fcc888d0edf1f474cf74abe5cd6aa16e7f33a875a17cb2a74b9f93` |
+| Validation bundle | `81000d2a17124cd85425988d528b1a3be07ae7c774a886c902b0b1d4e10fda79` |
+| Analysis bundle | `3b065c8377d528f7d64db55c200fcffec6150caad66cf5a27dda4ecf444b7463` |
+
+**Archive follow-up.** The separately paced public metadata query received HTTP 403 at offset 11,000. We retained the completed [5,000-email study](#archive-sample-expansion) as the reported sample. No original documents, review rows or archive-derived text entered the shop experiment. The [script](archive_links.py) emits aggregate counts by default. The next useful archive step is manual validation of the single-key candidates against timestamps, quoted history and alternative explanations before defining any success criteria.
