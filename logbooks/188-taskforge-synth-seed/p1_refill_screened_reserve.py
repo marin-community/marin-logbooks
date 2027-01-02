@@ -14,8 +14,10 @@ from rigging.filesystem.storage_path import StoragePath
 
 MANIFESTS = {
     "frontierscience-olympiad": "seeds.json",
+    "frontierscience-research": "seeds.json",
     "ifbench": "seeds.json",
     "physics-verified": "seeds-v2.json",
+    "supergpqa-2500": "seeds.json",
 }
 
 
