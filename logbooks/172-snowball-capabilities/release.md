@@ -3439,3 +3439,24 @@ print(len(cases), "template checks passed")
 Before further training, prepare 96 independent practice cases. Use 32 generated numerical questions balanced across the four representations and 32 knowledge questions from a disjoint training or development split with a fixed option order. Add 16 deterministic local command tasks and 16 simulated service dialogues with verifiable state. Use bounded local state machines without shell execution, external side effects or live benchmark problems. These exercises test transfer and cannot stand in for the official agents or graders.
 
 Freeze the questions, exclusions, limits, grading tests and request settings before any collection. Begin with the release. Verify successful completion, boundaries, exact served prompts and reconciliation of generation counters before comparing one frozen checkpoint. Charge every turn including failures and report paired gains, losses and both token totals by family and on shared successes. Keep the four families separate because the sample counts do not reflect the release workload. Diagnose whether extra calls, long reasoning or long final answers account for generation. Preserve the existing 256-question practice gate and require a matched 23-task confirmation. No job was submitted for this design.
+
+### 2027-01-02 First 64 transfer cases prepared offline
+
+The [single-turn builder](../../experiments/post_training/capabilities172/transfer_single.py) produced 64 unique rendered requests. No model has answered these questions. The longest prompt used 215 tokens. Use the common 32,768 output cap and practice sampling settings with seed 172010400 plus the zero-based request index. The numerical requests leave thinking at the model default. The science requests explicitly enable thinking. The cap and deterministic seeds are for practice only.
+
+- **Numerical.** Cross integer, decimal, fraction and scientific notation with addition and multiplication and four operand widths (4, 6, 8 and 10 digits). Check the 32 rendered expressions with rational arithmetic, reduced-fraction cross products and representation checks. This samples a subset of numerical operations and uses freshly generated operands.
+- **Knowledge.** Select 32 ARC-Challenge training questions, eight per correct letter, preserving the displayed option order. Reuse the pinned Breadth exclusions and reconstruct the Hardmix split before rewriting instructions. A separate check matched the displayed options and labels to the original rows and compared normalized stems against 1,728 prior inputs from Breadth, the Hardmix monitor and both Hardmix training files. No selected stem matched. These four-option questions exercise extraction under thinking mode. They cannot establish MMLU-Pro accuracy or absence of pretraining overlap.
+
+Rebuild in a new private output directory using the pinned Breadth sources and the previous private panels. Keep the targets local. Only the request packet is intended for the collector.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.transfer_single "$STUDY" "$MATH_TEST" "$GSM_TEST" "$OUTPUT"
+```
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Panel and labels | ec7fee4227679e15ddca7215db56a6552cc0acabc217833b48d689f56bfa89dc |
+| Requests | 627aae7a3983a74679aefd485ad0c5e4a6649ee94b22342aad33a8847c44f012 |
+| Expected prompt IDs | 02e46611398d68d122140420a2bad1796d3a48f9e6fbca5e94766f69e3a9d4bd |
+
+Keep the [bounded design](#bounded-practice-design). Before collection, complete the two stateful families and test the grading and cost attribution rules. No change to the matched release criteria.
