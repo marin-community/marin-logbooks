@@ -113,12 +113,15 @@ async def _grade_rollout(
     cleanup: _Cleanup,
     resources: AsyncExitStack,
     *,
+    release_task_machine: Callable[[], Awaitable[float]],
     verify: Callable[[Verifier], Awaitable[GradeResult]] | None = None,
     trial_deadline: float | None = None,
 ) -> GradeResult:
     """Grade locally, through the judge service, in the task machine, or in a verifier machine.
 
     The caller can supply a verifier machine or let the attempt provision one.
+    ``release_task_machine`` closes the actor machine once before a separate verifier machine is
+    requested and returns the seconds spent closing it (or ``0.0`` if already released).
     """
     task = spec.task
     grader = task.grader
@@ -143,12 +146,19 @@ async def _grade_rollout(
 
     request = machine_spec(placement.environment, selection)
 
-    async def verify_in_attempt(verifier: Verifier) -> GradeResult:
-        async with asyncio.timeout_at(verifier.startup_deadline):
-            sandbox = await resources.enter_async_context(
-                _attempt_machine(machines, verifier.request, selection, cleanup)
-            )
-        return await verifier.grade(sandbox)
+    async def run_verifier(verifier: Verifier) -> GradeResult:
+        released_seconds = await release_task_machine()
+        if verify is not None:
+            result = await verify(verifier)
+        else:
+            async with asyncio.timeout_at(verifier.startup_deadline):
+                sandbox = await resources.enter_async_context(
+                    _attempt_machine(machines, verifier.request, selection, cleanup)
+                )
+            result = await verifier.grade(sandbox)
+        if released_seconds and result.verifier_setup_seconds:
+            return replace(result, verifier_setup_seconds=max(0.0, result.verifier_setup_seconds - released_seconds))
+        return result
 
     return await grade_in_sandbox(
         task,
@@ -158,5 +168,5 @@ async def _grade_rollout(
         task_machine=machine,
         timeout=spec.limits.verifier_timeout,
         judge_connection=judge,
-        verify=verify_in_attempt if verify is None else verify,
+        verify=run_verifier,
     )

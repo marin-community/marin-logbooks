@@ -4765,3 +4765,63 @@ async def test_supplied_verifier_remains_caller_owned(fails):
             source = Path(directory) / "proof"
             source.write_text("caller owns cleanup")
             await borrowed[0].upload(source, "/tmp/proof")
+
+
+@pytest.mark.parametrize("mode", ["captured_outputs", "collected_artifacts"])
+async def test_grader_machine_releases_actor_slot_before_requesting_verifier(mode):
+    class SlotMachine(ShellboxMachine):
+        def __init__(self, machine: Machine, factory: "SingleSlotFactory"):
+            self.machine = machine
+            self.factory = factory
+            self.closed = False
+
+        async def upload(self, source, target):
+            await self.machine.upload(source, target)
+
+        async def download(self, source, target):
+            await self.machine.download(source, target)
+
+        async def run(self, command):
+            return await self.machine.run(command)
+
+        async def close(self):
+            try:
+                await self.machine.close()
+            finally:
+                if not self.closed:
+                    self.closed = True
+                    self.factory.active -= 1
+
+    class SingleSlotFactory(RecordingShellSimFactory):
+        def __init__(self):
+            super().__init__()
+            self.active = 0
+            self.max_concurrent = 0
+
+        async def create(self, spec):
+            if self.active >= 1:
+                raise RuntimeError("sandbox pool full: actor slot still held when verifier requested")
+            machine = await super().create(spec)
+            self.active += 1
+            self.max_concurrent = max(self.max_concurrent, self.active)
+            return SlotMachine(machine, self)
+
+    script = b'if [ "$(cat /workspace/answer)" = 12 ]; then echo 1; else echo 0; fi'
+    if mode == "captured_outputs":
+        task = file_task(
+            script,
+            output_paths=("/workspace/answer",),
+            grader=workspace_grader(argv=("sh", "/tests/grade.sh")),
+        )
+    else:
+        task = file_task(script)
+
+    factory = SingleSlotFactory()
+    model = ReplayModel([shell_call("echo 12 > /workspace/answer"), {"role": "assistant", "content": "Done"}])
+    record = await engine(model, {"local": factory}).run_task(
+        rollout_spec(task, machine=machine_runtime(), verifier_machine=machine_runtime())
+    )
+    assert (record.grade.status, record.grade.reward) == (Outcome.GRADED, 1.0)
+    assert len(factory.machines) == 2
+    assert factory.max_concurrent == 1
+    assert factory.active == 0
