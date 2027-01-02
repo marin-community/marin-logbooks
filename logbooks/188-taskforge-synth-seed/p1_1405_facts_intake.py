@@ -77,12 +77,15 @@ def main():
     parser.add_argument("--max-seeds", type=int, default=24)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--completed-shards", nargs="+", type=int)
+    parser.add_argument("--seal-output", type=StoragePath, help="Use a separate prefix for a partial source seal")
     parser.add_argument("--l2-verification-model")
     args = parser.parse_args()
     if args.max_seeds < 1 or (args.writer and args.completed_shards):
         parser.error("Use a positive draw size and one way to select a completed lexical screen")
     if args.l2_verification_model is not None and not (args.writer or args.completed_shards):
         parser.error("--l2-verification-model applies to a completed lexical screen")
+    if args.seal_output is not None and (not args.completed_shards or args.seal_output == args.output):
+        parser.error("--seal-output requires completed partitions and a separate output prefix")
     root = args.root
     source = root / "p1/tf188-seeds/manifests"
     output = args.output or root / "p1/refill-1405" / FAMILY
@@ -93,7 +96,7 @@ def main():
             if len(set(completed)) != len(completed):
                 raise ValueError("L1 partitions must be distinct")
             full = output
-            output = output.parent / f"{FAMILY}-ready-shards"
+            output = args.seal_output or output.parent / f"{FAMILY}-ready-shards"
             stage_completed_sources(full, output, references, completed)
         else:
             wait_for_writer(args.writer)
