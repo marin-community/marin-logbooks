@@ -3664,3 +3664,19 @@ uv run --no-sync python -m experiments.post_training.capabilities172.transfer_re
 ```
 
 The [mixed pilot gates](#2027-01-02-mixed-pilot-design-and-fresh-arithmetic-cases) remain in force. Keep the original diagnostic closed.
+
+### 2027-01-02 Mixed pilot control stops at the boundary gate
+
+The [frozen pilot](https://github.com/marin-community/marin-logbooks/commit/3a906119fb171c7cb8f1d677dbc00a952c271ee3) ran once on Snowball v0.1. Both coordinator and inference worker used interactive priority. The coordinator succeeded. Iris recorded one worker preemption and a killed final worker state. [Replay](../../experiments/post_training/capabilities172/transfer_replay.py) reconciled all 194 files, 79 requests and three contiguous generation windows, including unsuccessful cases. The 71 requests without cutoffs or boundary errors all had nonempty visible output.
+
+| Fresh practice cases | Correct | Requests | Generated | Generated on successes | Reasoning | Cutoffs | Malformed | Unclosed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fractions | 20/32 | 32 | 465,951 | 190,380 | 465,478 | 3 | 0 | 3 |
+| Asset audit | 3/16 | 23 | 35,445 | 2,089 | unknown | 0 | 1 | 1 |
+| Parcel redirect | 3/16 | 24 | 29,469 | 942 | unknown | 0 | 1 | 2 |
+
+The three fraction cutoffs also left reasoning open. The numerical source scorer extracted 24 results and credited 20. Nine matched the requested literal target. The separate signed rational check could parse 12 bare answers, of which nine were correct. The remaining 20 could not be assessed by that check. The workflows had five invalid reasoning outcomes and two wrong or premature answers in addition to the invalid actions below.
+
+**First-turn tool failures.** All 19 invalid actions (10 audit, nine parcel) occurred before any tool feedback. They used 48,579 of 64,914 workflow tokens. For each such episode, split the first response token IDs immediately after the last closing reasoning marker and count tool-call opening tags on either side. All 19 contained an opening tag in reasoning. Nine had none after reasoning, eight had one and two had multiple. The server returned no parsed calls for four cases and multiple calls for 15. The worker logged JSON decoding errors in the Hermes parser. This association warrants checking the release parser on synthetic inputs. It cannot establish how many actions would succeed with a different parser.
+
+**Decision.** Keep the original grades and all 530,865 generated tokens. Malformed boundaries prevent a combined reasoning total. Hold training and paired inference under the existing clean-boundary gate. No repeat, no threefold claim and no full-suite launch. Any future parser test must preserve the release scoring path for the matched comparison.
