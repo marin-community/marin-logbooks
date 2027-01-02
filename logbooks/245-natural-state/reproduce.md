@@ -114,3 +114,97 @@ with these files. Git logs use public paths and numerical line changes only.
 Verify each revision and any bundled or historical license exceptions before
 broader redistribution. No raw sources, datasets or private locations are
 committed in this archive.
+
+## Rebuild the non-game extension
+
+Keep the bare clones and pilot diagnostics from above. Clone
+[dotnet/runtime](https://github.com/dotnet/runtime) separately for the
+reserved Git histories. Its revision and MIT notice are pinned in `scale.py`.
+Use a fresh directory for new outputs. The code never checks out repository
+files or imports their modules. The locale parser reads regular archive
+members into memory and ignores source plural expressions and headers.
+
+```bash
+git clone --bare --no-tags --single-branch https://github.com/dotnet/runtime.git "$d/input/runtime.git"
+uv run "$b/withdraw.py" "$d/input" "$d/withdraw" flask runtime django cargo ts go pandas numpy spark rails
+cp "$d/scale/spark-NOTICE" "$d/withdraw/"
+uv run "$b/catalogs.py" "$d" "$d/catalogs.jsonl.gz"
+uv run "$b/regional.py" "$d"
+for sha in dd5776f650183c9172abe2a57313ed41619d41fb e1d37acce5dae468c414172be53b666d58d45be8 2ef784e3a4168bc2a43cd1b5b9839b6636f5899c; do
+  curl -fsSL "https://codeload.github.com/unicode-org/cldr/tar.gz/$sha" -o "$d/input/$sha.tgz"
+done
+uv run "$b/locales.py" "$d"
+uv run --no-sync python "$b/non_game.py" "$d"
+```
+
+Use the `text` column of `candidate.jsonl.gz` only. The Git ID joins to
+`stop` in the matching `withdraw/` sidecar. These sidecars include
+rejected rows and entire reserved projects. The message and CLDR IDs join
+to `catalog-train.jsonl.gz` and `locales.jsonl.gz`. Keep all notices.
+The [Unicode license](https://github.com/unicode-org/cldr/blob/2ef784e3a4168bc2a43cd1b5b9839b6636f5899c/LICENSE)
+covers CLDR. Review bundled exceptions and translated text before wider use.
+Recheck rights, near matches and overlaps with other mixtures separately.
+
+For the exploratory Stack pass, use the original Stack v3 raw directory
+from [#161](https://github.com/marin-community/marin-logbooks/issues/161)
+and a fresh output object in the same east region. Run only where the source
+terms and credentials permit. Set `raw` and `out` to those locations.
+Apply the actual workspace revision in the notebook to recover the dependency
+versions and submitted source. This pass writes restricted research records
+separately. Only the aggregate counts entered the report.
+
+```bash
+uv run --no-sync iris --cluster=marin job run --target-cluster cw-us-east-02a --priority batch \
+  --job-name state245-py8a --no-wait --tracking-category data-processing \
+  --description "Measure method override and partial withdrawal yield from permissive Stack v3 snapshots" \
+  --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/245 \
+  --enable-extra-resources --cpu 4 --memory 24GB --disk 20GB --timeout 1800 \
+  --secret-behavior isolate --include 'logbooks/245-natural-state/inherit.py' --no-sync -- \
+  uv run --no-project --python 3.12 --with ./lib/rigging --with pyarrow==22.0.0 \
+  python "$b/inherit.py" "$raw" 8 "$out"
+```
+
+## Recompute evaluation
+
+Use the Marin environment with `uv sync`, Iris access and the Hub tokenizer
+files for the two exact commits in `compare.MODELS`. The original CPU pilot
+ends before this section. Only the following evaluation uses GPUs.
+Keep the directory name `regional` for the normalized secondary suite.
+Use empty output directories when changing the source, tokenizer or model.
+The client resumes a partial run by row ID. The commands below reuse two
+time-limited endpoints. Launch only for an authorized evaluation with the
+names free, or skip serving and use `stats.py` and `choice.py --report`
+with the archived per-row records. GPU batching can change close decisions.
+
+```bash
+PYTHONPATH="$b" uv run --no-sync python - <<'PY'
+from transformers import AutoTokenizer
+import compare
+for spec in compare.MODELS.values():
+    name, revision = spec.split("@")
+    AutoTokenizer.from_pretrained(name, revision=revision)
+PY
+for m in snow qwen; do
+  uv run --no-sync python "$b/compare.py" "$d" "$m" --check
+done
+for m in snow qwen; do
+  (
+    bash "$b/serve.sh" "$m"
+    uv run --no-sync python "$b/compare.py" "$d" "$m"
+    uv run --no-sync python "$b/compare.py" "$d/regional" "$m"
+    uv run --no-sync python "$b/compare.py" "$d" "$m" --prefill
+    uv run --no-sync python "$b/choice.py" "$d" "$m"
+  ) &
+done
+wait
+uv run --no-sync python "$b/stats.py" "$d"
+uv run --no-sync python "$b/stats.py" "$d/regional"
+```
+
+The first two losses from `stats.py` are artifact bits per UTF-8 byte
+and changed-token nats per tokenizer token. The final column estimates
+changed-span bits per byte. The regional suite has no prefill run.
+In that case the prefill fields repeat the direct run and should be ignored.
+The six numeric columns of `choice.py` count prompts, A preferences across
+both orders, correct after averaging margins, correct in both orders,
+pairs correct after averaging, and pairs correct in all four presentations.

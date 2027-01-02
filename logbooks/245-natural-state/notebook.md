@@ -11,7 +11,7 @@ status: complete
 
 # Natural data for selective updates
 
-The scale run reached 123.85M tokens. Games supplied 82%. Use longer Git histories for rollback and CSS for priority. Keep games as a separate scale control.
+The follow-up found lower answer loss for Snowball and similar paired matching to Qwen. The non-game candidate pool reached 24.05M tokens.
 
 ## Decision
 
@@ -379,3 +379,226 @@ would weaken the state-tracking interpretation. These are proposed decision
 rules. Their effects remain unmeasured. Keep the scripts in the logbook until transfer
 and rights checks justify maintaining a production pipeline. No Marin
 contribution PR or training run was made.
+
+## 2027-01-02 08:51–09:08 UTC · Mine the repositories
+
+The follow-up asked whether the stitched code supply could replace synthetic
+updates. It also authorized a separate loss and behavioral comparison. We
+kept the previous 284 diagnostic pairs frozen, trained nothing and used none
+of the private confirmation data from [#233](https://github.com/marin-community/marin-logbooks/issues/233).
+
+### Snapshots and histories answer different questions
+
+The [Marin Stack v3 reader](https://github.com/marin-community/marin/blob/47ac52b2d6b57bc1963136a14646fce28cbd3514/lib/marin/src/marin/datakit/download/stack_v3.py)
+stitches sorted repository files into one document. Raw rows preserve
+per-file licenses, paths and content IDs at one commit. Temporal claims need
+other evidence. [The earlier census](https://github.com/marin-community/marin-logbooks/blob/977894154e322c9453d5dd23e560818ae0e79db4/logbooks/161-crossrepo-longctx/notebook.md)
+measured 3.07% of files as permissive.
+
+[Extraction revision](https://github.com/marin-community/marin-logbooks/commit/99164843c8ad72af9de11c9ab6d2f5982f25921d)
+ran `inherit.py` in region on four Iris CPUs (task `state245-py8a`, 107 s,
+eight equally spaced raw shards, Stack v3 train `bb2fa95033c00931906761bed7bc37b525155db6`).
+Of 169,120 rows, 141,016 candidate Python paths yielded 3,908 permissive
+files and 3,777 passing the SPDX allowlist. The extractor skipped large files,
+minified lines, 65 parse failures, decorators and complex inheritance.
+Twenty-five apparent override edges yielded **22 distinct pairs from 11
+productive repositories**. Three cross files and 16 override two methods.
+We used inert labels on fresh Python classes. CPython validates lookup on
+that projection. A static name match can miss a rebinding, so the original
+program behavior remains unverified. No repository code ran. No rows from
+this sample entered either release. A linear extrapolation to 8,196 shards
+is only about 23k pairs before global deduplication, with high uncertainty.
+Stop this particular scan. These numbers say little about other languages.
+
+[Git extraction](https://github.com/marin-community/marin-logbooks/commit/faf8fd9c7fe07a0a9231309dc061aee4054340dd)
+read first-parent object changes on ten pinned bare GitHub repositories.
+Require a path to return exactly to its prior blob or absence while a sibling
+from the same edit keeps its changed blob untouched. Keep one pair per
+closing commit and restrict the original change to 100 retained paths.
+Among 320,691 commits we found 5,130 candidates. An initial
+[tree check](https://github.com/marin-community/marin-logbooks/commit/7cd99553d1579e089a78af1503ed4b19561bdfd1)
+caught Go replacing a file with a directory at `.github/ISSUE_TEMPLATE`.
+[Rechecking all 41,040 lookups](https://github.com/marin-community/marin-logbooks/commit/274552545f4d5e8582705b5ad7ec7726408f534a)
+removed one Go and one Rails candidate. The 1,286 Flask and .NET runtime
+pairs stayed reserved. All eight lookups for every selected history passed.
+The record supports content equality. It cannot establish author intent,
+renames or a deliberate revert. The gap is stated as a count, so it tests
+no long-context retrieval. Of 3,842 usable training candidates, only 1,439
+have four present file versions. Prefer those to frequent add/delete cases.
+The second path is restored in 71% of selected traces, so balance path order
+before training. A rule following the named path can solve this projection.
+
+### Catalog results
+
+[Successive Django catalogs](https://github.com/marin-community/marin-logbooks/commit/e56702f2f71ec42dc41203bcce93f87ae41fe497)
+gave 15,690 changed strings in 15,062 binary catalog edits, with 191 non-UTF-8
+edits skipped. Pair changes in the same revision, remove repeated transitions
+and require four distinct values. This produced 7,054 pairs on 1,331 source
+keys across 331 commits in 44.9 seconds. The old and new translations are
+observed. Loading them as competing layers and retracting one entry is a
+generated intervention. Python gettext on rebuilt catalogs agrees with the
+explicit key-wise fallback in every exported branch.
+[Holdouts](https://github.com/marin-community/marin-logbooks/commit/44d109ef7f3eb88f724e4aecec0bc1629abff4a3)
+removed 943 examples for locale families and another 2,409 for shared keys.
+Only this filtered subset counts toward supply.
+
+[CLDR extraction](https://github.com/marin-community/marin-logbooks/commit/066d787af5e46b22fe12cb6bbfbc7d6b5fcc87f2)
+compared [Unicode CLDR](https://github.com/unicode-org/cldr) releases
+45, 46 and 47. Keep explicit direct child/parent values at identical XML
+paths, observe overrides, and use the explicit `↑↑↑` marker for inheritance.
+See [UTS 35](https://www.unicode.org/reports/tr35/#Locale_Inheritance).
+Exclude the same five language families. Rebuild a two-map gettext projection
+and verify both fields independently. Skip aliases and draft or alternate
+values. These traces cover direct keys and omit broader LDML behavior.
+
+Among the selected pairs, **16** show the actual move to inheritance while
+a sibling override survives. In Canadian French, the Marathi label moved
+from `marathe` to inherited `marathi`. The teaspoon pattern stayed
+`{0} c. à t.` despite the French parent's `{0} c. à c.`. Seven other
+pairs show an observed parent change shadowed by a retained override.
+For those seven and 2,686 stable conflicts the withdrawal is simulated.
+Thirty-five locales contributed, four supplying 69% of the data. For
+large-scale use, cap concentration and seek more actual transitions.
+
+### How much survives
+
+One text per selected pair, cl100k_base. The target includes JSON structure.
+These candidate records reuse repositories, commits and catalog keys.
+The pair count is neither independent histories nor a token-equivalent
+measure of instruction learning.
+
+| Candidate | Selected | Trace tokens | Answer tokens |
+|---|---:|---:|---:|
+| Git | 3,842 | 412,338 | 47,196 |
+| Django messages | 3,702 | 746,693 | 132,462 |
+| CLDR | 2,709 | 543,265 | 56,250 |
+| Total | 10,253 | 1,702,296 | 235,908 |
+
+The original non-game inventory was 22,351,126 tokens. The combined nominal
+inventory reaches **24,053,422** (+7.6%) before cross-pipeline source
+deduplication. The new 3,614,720-byte archive SHA-256 is
+`88761ec08ddf0353bc2d30483e4cf114a5381bb8622c701cbb847f3f28d03349`.
+The remote MD5 matched. Use [the reconstruction commands](reproduce.md#rebuild-the-non-game-extension).
+Keep raw sidecars out of tokenization. Training on both branches, inflating
+context or duplicating templates would overstate the available supply.
+
+## 2027-01-02 09:11 UTC · Can two active-2B models use the updates?
+
+**Lower answer loss did not establish better state tracking.** On the
+frozen suite Snowball used 0.340 bits per answer byte and Qwen used 0.504.
+Both were near 58% at matching the two answers to the two prompts.
+Unassisted paired generation hit the floor.
+
+### Protocol and results
+
+Compare [Snowball v0.25](https://huggingface.co/open-athena/Marin-Snowball-67B-A2B-v0.25/tree/e7237d90a6f4c572c3f7d2defaa618f1ff8e94f2)
+with [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc).
+Both have roughly two billion active parameters. One is a 67B mixture
+of experts and one is dense. Tokenizers, total parameters, architectures,
+training exposures, alignment and prompt templates differ. These are
+post-trained checkpoints. Pretraining contamination is unknown.
+
+[Initial scoring revision](https://github.com/marin-community/marin-logbooks/commit/a8c311a12fbe7ece37c662371dc54fabd0609f0f)
+ran on Iris `state245-snow` (two H100s) and `state245-qwen` (one H100)
+with the Marin vLLM fork, compilation and graphs enabled, native chat
+templates, thinking disabled, Transformers 5.12.1 client. The
+[commands](reproduce.md#recompute-evaluation) use 30-minute endpoints.
+Each model saw 952 different prompts in 476 pairs. The frozen set contains
+284 pairs. Before scoring, we added 64 runtime pairs, ranked by hashed
+closing commit after requiring four distinct nonempty versions. The later
+regional diagnostic covers 128 pairs, chosen without repeated message
+keys from 1,059 eligible pairs. These follow-ups are exploratory.
+
+For each prompt, teacher-force its answer and the other branch's answer
+as compact JSON without exposing alternatives. BPB divides summed answer
+negative log likelihood by ln(2) and total serialized UTF-8 bytes, omitting
+the stop token. Changed BPB counts losses on tokens intersecting differing
+JSON leaves divided by the bytes of those leaves. Unequal array lengths
+count the entire array. Quotes, neighboring punctuation and byte splits
+make this approximate. A scalar FEN difference counts the whole string.
+
+For matching, compare the sum of the two correct sequence log probabilities
+with the swapped sum, including each turn terminator. Each answer appears
+once in both assignments. This cancels a fixed preference for an answer.
+Chance under random assignment is 50%. A stricter test requires the model
+to prefer the correct full artifact independently on each branch. Ties
+fail. Direct exact match parses the entire greedy output as JSON and
+compares canonical values. Allow the longer candidate length plus 96 tokens
+under that model's tokenizer. No retries or extraction from markdown.
+
+Each cell gives **Snowball / Qwen**. Match, both preferred and both generated
+count pairs. No rows in the two follow-up sections came from #233.
+
+| Family | Pairs | BPB | Changed BPB | Match | Both preferred | Both generated |
+|---|---:|---:|---:|---:|---:|---:|
+| Games | 64 | 2.062 / 2.624 | 2.062 / 2.624 | 37 / 37 | 2 / 1 | 0 / 0 |
+| CSS | 64 | 0.754 / 1.070 | 0.917 / 1.032 | 24 / 38 | 0 / 4 | 0 / 0 |
+| Single commit SQL | 64 | 0.112 / 0.245 | 0.694 / 1.293 | 40 / 33 | 4 / 0 | 0 / 0 |
+| Longer SQL | 64 | 0.207 / 0.340 | 0.205 / 0.341 | 40 / 38 | 7 / 2 | 0 / 0 |
+| Git ignore | 28 | 0.394 / 0.185 | 0.394 / 0.185 | 22 / 19 | 6 / 4 | 0 / 0 |
+| **Frozen** | **284** | **0.340 / 0.504** | **0.559 / 0.768** | **163 / 165** | **19 / 11** | **0 / 0** |
+| Runtime restoration | 64 | 0.802 / 0.329 | 0.912 / 0.374 | 50 / 49 | 18 / 5 | 0 / 0 |
+| Locale priority | 64 | 0.089 / 0.164 | 0.098 / 0.224 | 46 / 39 | 12 / 2 | 5 / 0 |
+| Locale withdrawal | 64 | 0.122 / 0.181 | 0.128 / 0.189 | 28 / 27 | 2 / 4 | 0 / 0 |
+
+The frozen matching difference is −0.7 percentage points with a 95%
+paired bootstrap interval of −8.8 to +7.4 points (10,000 draws, seed 245,
+[analysis](https://github.com/marin-community/marin-logbooks/commit/7cd99553d1579e089a78af1503ed4b19561bdfd1)).
+The independent double preference difference is +2.8 points (−0.7 to
++6.3). These intervals describe this panel only. Pairs cluster within
+documents, repositories and templates. No corrections for family searches.
+CSS even reverses the apparent ranking between BPB and matching.
+
+### Controls and failure inspection
+
+* Frozen direct exact scores were 13/568 and 20/568 individual answers.
+  Valid JSON counts were 447 and 372. Truncations were 56 and 76. Both
+  models sometimes copied an intermediate chess position into an object
+  instead of returning the final FEN string. For runtime, Snowball gave
+  zero parseable arrays, sometimes just `nothink`, while Qwen gave 128.
+  [Supplying the opening JSON character](https://github.com/marin-community/marin-logbooks/commit/bf13f9e9b5250564e6e141841b5a478c3def5acf)
+  yielded just 1/284 versus 0/284 frozen pairs, the sole success in ignore.
+  It changed runtime hits from zero to 13 for Snowball and 14 to zero for Qwen, out of 128
+  per model. Treat direct generation as highly format-sensitive.
+* One Serbian string decomposed an accent. The initial regional Qwen
+  round-trip check stopped before scoring. Discard the first Snowball
+  pass and repeat both under NFC normalization. Regional JSON parsed in
+  245/256 and 254/256 cases. In a Mexican Spanish case both models
+  returned both regional strings after withdrawing only the password-reset
+  entry. Its translation should have changed to the Spanish fallback.
+  Priority and scope sets use different keys, so their difference remains
+  a hypothesis for a matched follow-up.
+* [Order control](https://github.com/marin-community/marin-logbooks/commit/3ad52ac22a7b01715014e68932bb4ce03925b0f4)
+  presented both outputs to each model twice, swapping A and B. Among
+  1,136 frozen presentations, Snowball gave the first letter greater
+  likelihood 1,077 times and Qwen seven times. There were 17 and 21 ties.
+  After averaging correct-letter margins over orders, only 274 and 273
+  of 568 prompts cleared zero. Requiring both branches right under both
+  orders yielded zero pairs across all 476. Avoid single-order letter
+  choices as a primary measure. No additional training examples came
+  from these results.
+
+The 1,787,807-byte evaluation archive includes diagnostic inputs, per-row
+losses, greedy replies and order controls. SHA-256 is
+`2a8be4c063eb8e647065bce319f5210f9312357c516f6e41c042279ba6a4f2a1`.
+The remote MD5 matched. Never train on this archive.
+
+### Decision after evaluation
+
+Keep the paired assignment score alongside changed-field loss and require
+an improvement on both before claiming transfer. Add a representation with
+machine-scored fields and balanced ordering before using greedy exact match
+as a gate. Prioritize real priority changes and conditional retractions.
+Sample both orderings and vary the withdrawn key while holding the content
+fixed. Preserve the earlier proposed raw, observed, perturbed, prose and
+shuffled comparisons. Stratify by source and keep games separate.
+
+At current nominal non-game supply, 1B requires about 42 times more
+and 3B about 125 times more. The eight-shard Python result and the small
+number of observed CLDR drops make brute-force duplication unattractive.
+For the next CPU pilot, preselect repositories by explicit override sites,
+localized resource trees and recurring release activity, then sample
+their histories. Measure unique interventions and effective keys per project
+on previously unseen projects before revising supply estimates. Defer a
+billion-token production commitment. This evaluation establishes no
+training effect.
