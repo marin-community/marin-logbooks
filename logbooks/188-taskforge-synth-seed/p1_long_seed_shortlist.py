@@ -14,7 +14,13 @@ from rigging.filesystem.storage_path import StoragePath
 PER_SOURCE_AND_TIER = 12
 
 
-def shortlist(census: StoragePath) -> list[dict]:
+def shortlist(
+    census: StoragePath,
+    *,
+    per_source: int = PER_SOURCE_AND_TIER,
+    target_lengths: tuple[int, ...] = LENGTHS,
+    excluded_ids: frozenset[str] = frozenset(),
+) -> list[dict]:
     receipt = json.loads((census / "receipt.json").read_text())
     parts = sorted((census / "parts/*.json").glob(), key=str)
     distinct = {}
@@ -31,14 +37,14 @@ def shortlist(census: StoragePath) -> list[dict]:
     for row in distinct.values():
         by_source[row["source"]].append(row)
     selected = []
-    chosen = set()
+    chosen = set(excluded_ids)
     for source, rows in sorted(by_source.items()):
         ordered = sorted(rows, key=lambda row: sha256(("188-long:" + row["seed_id"]).encode()).digest())
-        for target in reversed(LENGTHS):
+        for target in reversed(target_lengths):
             quota = [
                 row for row in ordered if row["tokens"] >= target and row["seed_id"] not in chosen
-            ][:PER_SOURCE_AND_TIER]
-            if len(quota) != PER_SOURCE_AND_TIER:
+            ][:per_source]
+            if len(quota) != per_source:
                 raise ValueError(f"Source {source} lacks distinct records at {target} tokens")
             chosen.update(row["seed_id"] for row in quota)
             selected.extend({**row, "target_tokens": target} for row in quota)

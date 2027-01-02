@@ -46,6 +46,8 @@ def main():
     parser.add_argument("roster_sha256")
     parser.add_argument("--output", type=StoragePath)
     parser.add_argument("--reserved-facts", type=StoragePath, action="append", default=[])
+    parser.add_argument("--reserved-longbench", type=StoragePath, action="append", default=[])
+    parser.add_argument("--screen", nargs=2, type=StoragePath, action="append", default=[], metavar=("L1", "L2"))
     args = parser.parse_args()
     base = args.root / "p1/tf188-seeds/manifests"
     source = base / FAMILY / "seeds.json"
@@ -57,10 +59,12 @@ def main():
     lexical = StoragePath(qualification["l1_decontamination_receipt"]).parent
     comparison = StoragePath(qualification["doc_strata_l2_receipt"]).parent
     references = args.root / "t6/writer-references-v1"
-    rows = longbench_reserve_rows(original, [(lexical, comparison)], references)
+    screens = args.screen or [(lexical, comparison)]
+    rows = longbench_reserve_rows(original, screens, references)
     reserved = [
         *original,
         *existing_facts,
+        *(row for manifest in args.reserved_longbench for row in qualified_seed_rows(manifest, FAMILY)),
         *reserved_documents(args.root / "p1/fresh-v11", args.roster_sha256),
     ]
     selected = document_assignments({FAMILY: rows}, reserved).get(FAMILY, [])
@@ -75,10 +79,10 @@ def main():
             "refill_document_registry": {
                 "roster_sha256": args.roster_sha256,
                 "source_manifest_sha256": sha256(source.read_bytes()).hexdigest(),
-                "screen_l1": str(lexical),
-                "screen_l2": str(comparison),
+                "screens": [{"l1": str(l1), "l2": str(l2)} for l1, l2 in screens],
                 "reference_catalog_sha256": sha256((references / "_manifest.json").read_bytes()).hexdigest(),
                 "reserved_facts_manifests": [str(manifest) for manifest in args.reserved_facts],
+                "reserved_longbench_manifests": [str(manifest) for manifest in args.reserved_longbench],
             },
         },
         "rows": selected,

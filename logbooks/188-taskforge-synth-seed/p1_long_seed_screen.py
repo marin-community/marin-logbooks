@@ -6,9 +6,31 @@
 import argparse
 import json
 
+from p1_document_registry import CONTACT_EMAIL
 from p1_numina_seed_screen import screen_sample
 from rigging.filesystem.storage_path import StoragePath
 from transformers import AutoTokenizer
+
+
+def excerpt_rows(rows, tokenizer, *, redact_contacts=False):
+    """Materialize an excerpt and verify its length with the census tokenizer."""
+    for row in rows:
+        target = row["target_tokens"]
+        tokens = tokenizer.encode(row["text"], add_special_tokens=False, verbose=False)
+        text = tokenizer.decode(tokens[:target + 512], clean_up_tokenization_spaces=False)
+        if redact_contacts:
+            text = CONTACT_EMAIL.sub("[contact removed]", text)
+        count = len(tokenizer.encode(text, add_special_tokens=False, verbose=False))
+        if count < target:
+            raise ValueError(f"Source {row['seed_id']} no longer meets its recorded token length")
+        yield {
+            **row,
+            "text": text,
+            "token_count": count,
+            "id": f"long-document/{row['seed_id']}",
+            "family": "long-document",
+            "repair": False,
+        }
 
 
 def main():
@@ -24,22 +46,7 @@ def main():
     expected = sum(stratum["documents"] for stratum in selection["strata"])
     if len({row["seed_id"] for row in rows}) != len(rows) or len(rows) != expected:
         raise ValueError("The long-document shortlist changed after publication")
-    excerpts = []
-    for row in rows:
-        target = row["target_tokens"]
-        tokens = tokenizer.encode(row["text"], add_special_tokens=False, verbose=False)
-        text = tokenizer.decode(tokens[:target + 512], clean_up_tokenization_spaces=False)
-        count = len(tokenizer.encode(text, add_special_tokens=False, verbose=False))
-        if count < target:
-            raise ValueError(f"Source {row['seed_id']} no longer meets its recorded token length")
-        excerpts.append({
-            **row,
-            "text": text,
-            "token_count": count,
-            "id": f"long-document/{row['seed_id']}",
-            "family": "long-document",
-            "repair": False,
-        })
+    excerpts = list(excerpt_rows(rows, tokenizer))
     receipt = screen_sample(excerpts, args.references, args.output)
     print("P1_LONG_SEED_LEXICAL", json.dumps(receipt, sort_keys=True), flush=True)
 

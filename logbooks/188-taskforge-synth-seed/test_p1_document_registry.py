@@ -18,6 +18,7 @@ from p1_document_registry import (
     licensed_govinfo_document,
     licensed_official_facts_document,
 )
+from p1_long_seed_shortlist import LENGTHS, shortlist
 from p1_modern_documents import combine, longbench_reserve_rows
 from p1_seeds import qualified_seed_rows
 from rigging.filesystem.storage_path import StoragePath
@@ -48,6 +49,28 @@ def test_refill_preserves_a_document_assigned_to_a_completed_family() -> None:
     assigned = document_assignments({"longbench-v2": [reprint, new_document]}, [reserved])
 
     assert [row["source_url"] for row in assigned["longbench-v2"]] == [new_document["source_url"]]
+
+
+def test_long_document_shortlist_draws_new_census_rows_at_the_requested_length(tmp_path, monkeypatch) -> None:
+    census = StoragePath(str(tmp_path))
+    minimum = LENGTHS[0]
+    rows = [
+        {"seed_id": "previous", "tokens": minimum, "source": "one"},
+        {"seed_id": "new-one", "tokens": minimum, "source": "one"},
+        {"seed_id": "new-two", "tokens": minimum + 200, "source": "two"},
+    ]
+    write(census / "receipt.json", {"distinct_at_length": {str(minimum): len(rows)}})
+    write(census / "parts/00.json", {"eligible": rows})
+    monkeypatch.setattr("p1_long_seed_shortlist.sample_text", list)
+
+    selected = shortlist(
+        census, per_source=1, target_lengths=(minimum,), excluded_ids=frozenset({"previous"})
+    )
+
+    assert [(row["seed_id"], row["target_tokens"]) for row in selected] == [
+        ("new-one", minimum),
+        ("new-two", minimum),
+    ]
 
 
 def test_longbench_refill_preserves_the_published_facts_manifest(tmp_path) -> None:
