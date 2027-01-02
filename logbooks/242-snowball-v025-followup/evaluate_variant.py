@@ -17,12 +17,12 @@ from evalrecords.records import read_record
 from fray.types import JobTags
 from iris.rpc import job_pb2
 from marin.evaluation.model_config import load_model_config
-from rigging.config_discovery import find_project_root
 from rigging.filesystem.s3_compat import configure_coreweave_s3
 from rigging.filesystem.storage_path import StoragePath
+from rigging.provenance import Provenance
 
 from experiments.evaluation.policy.commands import _submit_batches, cli
-from experiments.evaluation.policy.identity import current_checkout
+from experiments.evaluation.policy.identity import CheckoutState
 from experiments.evaluation.policy.plan import plan_launch, prepare_model
 from experiments.evaluation.policy.versions import POLICIES
 
@@ -65,16 +65,22 @@ def resume_east02(
     run_ids = {row["benchmark"]: row["run_id"] for row in rows if row["arm"] == arm and "run_id" in row}
     if set(run_ids) != set(json.loads(RUN_MANIFEST.read_text())) - {"ds-1000"}:
         raise ValueError("The recovery census must pin the 22 East 02A run IDs")
-    checkout = current_checkout(find_project_root())
-    if checkout.dirty:
-        raise ValueError("Run the East 02A recovery from a committed checkout")
+    provenance = Provenance.capture()
+    commit = os.environ.get("MARIN_GIT_SHA", "")
+    if (
+        provenance.dirty
+        or not provenance.base_commit
+        or len(commit) != 40
+        or not commit.startswith(provenance.base_commit)
+    ):
+        raise ValueError("MARIN_GIT_SHA must match the clean Iris bundle commit")
     # An isolated discovery prefix allows the stock planner to compile all pins
     # while the previous coordinators still hold the original run leases.
     plan = plan_launch(
         POLICIES[DECEMBER_POLICY],
         prepare_model(load_model_config(model_file)),
         baseline=False,
-        checkout=checkout,
+        checkout=CheckoutState(commit),
         evaluations=run_ids,
         records_prefix=str(planning_prefix),
         federated_cluster="cw-us-east-02a",
