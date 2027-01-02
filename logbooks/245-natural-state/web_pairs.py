@@ -112,7 +112,12 @@ def eligible(f):
     )
 
 
-def scan(files, counts):
+def usable(f):
+    return not f["is_vendor"] and f["content"] and len(f["content"]) <= MAX_SIZE
+
+
+def scan(files, counts, mode):
+    include = usable if mode == "markup" else eligible
     unique = {}
     ambiguous = set()
     for f in files:
@@ -131,7 +136,7 @@ def scan(files, counts):
         counts[ext] += 1
         if ext == ".css":
             styles.add(path)
-            counts["eligible_css"] += int(bool(eligible(f)))
+            counts["eligible_css"] += int(bool(include(f)))
         if ext in PAGES:
             pages.append(path)
     counts["with_css"] += bool(styles)
@@ -140,9 +145,11 @@ def scan(files, counts):
     for path in pages:
         f = unique[path]
         ext = posixpath.splitext(path)[1].lower()
-        if not eligible(f):
+        if not include(f):
             continue
         counts["permitted" + ext] += 1
+        if "<style" not in f["content"].lower() and "<link" not in f["content"].lower():
+            continue
         page = Page(path)
         try:
             page.feed(f["content"])
@@ -161,7 +168,7 @@ def scan(files, counts):
             continue
         sheets = []
         for key, text in page.styles:
-            if text is None and (page.base or key not in styles or not eligible(unique[key])):
+            if text is None and (page.base or key not in styles or not include(unique[key])):
                 continue
             src = unique[key]
             sheets.append(
@@ -169,6 +176,7 @@ def scan(files, counts):
                     path=digest(key),
                     content_id=src["content_id"],
                     licenses=src["detected_licenses"],
+                    license_type=src["license_type"],
                     linked=text is None,
                     css=src["content"] if text is None else text,
                 )
@@ -187,12 +195,15 @@ def scan(files, counts):
             ),
             page=digest(path),
             html_id=f["content_id"],
+            license_type=f["license_type"],
             licenses=f["detected_licenses"],
             nodes=sorted(page.nodes)[:400],
             sheets=sheets,
             links=page.links,
         )
 
+    if mode == "markup":
+        return
     for path in sorted(styles):
         f = unique[path]
         if not eligible(f):
@@ -220,7 +231,7 @@ def scan(files, counts):
         )
 
 
-def run(raw, output, n):
+def run(raw, output, n, mode):
     replicas = int(os.environ.get("IRIS_NUM_TASKS", 1))
     index_in_job = 0
     if replicas > 1:
@@ -246,7 +257,7 @@ def run(raw, output, n):
                     for row in batch.to_pylist():
                         counts["repos"] += 1
                         productive = False
-                        for page in scan(row["files"], counts):
+                        for page in scan(row["files"], counts, mode):
                             counts["joined"] += 1
                             identity = digest(str((page["nodes"], [digest(s["css"]) for s in page["sheets"]])))
                             if identity in seen:
@@ -269,5 +280,6 @@ if __name__ == "__main__":
     parser.add_argument("raw")
     parser.add_argument("count", type=int)
     parser.add_argument("output")
+    parser.add_argument("--mode", choices=["markup", "pilot"], required=True)
     args = parser.parse_args()
-    run(args.raw, args.output, args.count)
+    run(args.raw, args.output, args.count, args.mode)
