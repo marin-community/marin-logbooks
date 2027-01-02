@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import subprocess
+import unicodedata
 from pathlib import Path
 
 import aiohttp
@@ -54,6 +55,8 @@ def sample(root):
         assert 0 < len(docs) <= 64 if root.name == "regional" else len(docs) == (28 if family == "ignore" else 64)
         for index, doc in enumerate(docs):
             assert doc["split"] == "diagnostic"
+            if root.name == "regional":
+                doc = json.loads(unicodedata.normalize("NFC", json.dumps(doc, ensure_ascii=False)))
             left, right = doc["branches"]
             assert left["answer"] != right["answer"]
             for j, branch in enumerate(doc["branches"]):
@@ -111,10 +114,15 @@ def inputs(tokenizer, root):
         yield key, ids, targets
 
 
-async def evaluate(args, examples, stop):
+def output_path(root, model):
+    prefix = "nfc-" if root.name == "regional" else ""
+    return root / f"{prefix}{model}.jsonl"
+
+
+async def evaluate(args, examples, stop, tokenizer):
     model = MODELS[args.model]
     auth = CfAccessTokenProvider(HUB)
-    path = args.root / f"{args.model}.jsonl"
+    path = args.root / f"prefill-{args.model}.jsonl" if args.prefill else output_path(args.root, args.model)
     done = {json.loads(line)["key"] for line in path.open()} if path.exists() else set()
     gate = asyncio.Semaphore(12)
     endpoint = args.endpoint or "state245-" + args.model
@@ -155,19 +163,23 @@ async def evaluate(args, examples, stop):
                 assert all(math.isfinite(n) and n >= 0 for n in nll)
                 return nll
 
-            async def generate():
+            async def generate(prefix=""):
                 response = await send(
                     dict(
                         model=model,
                         temperature=0,
                         max_tokens=max(map(len, targets)) + 96,
-                        prompt=ids,
+                        prompt=ids + tokenizer.encode(prefix, add_special_tokens=False),
                         stop_token_ids=[stop],
                     )
                 )
                 choice = response["choices"][0]
                 return choice["text"], choice["finish_reason"]
 
+            if args.prefill:
+                opening = '"' if key.startswith("games") else "["
+                text, finish = await generate(opening)
+                return dict(key=key, model=model, text=opening + text, finish=finish)
             gold, other, (text, finish) = await asyncio.gather(loss(targets[0]), loss(targets[1]), generate())
             return dict(key=key, model=model, gold=gold, other=other, text=text, finish=finish)
 
@@ -177,7 +189,7 @@ async def evaluate(args, examples, stop):
                 for record in await asyncio.gather(*(collect(*e) for e in todo[i : i + 12])):
                     out.write(json.dumps(record) + "\n")
                 out.flush()
-                print("saved", todo[i][0], i + 12, flush=True)
+                print("saved", todo[i][0], min(i + 12, len(todo)), flush=True)
 
 
 if __name__ == "__main__":
@@ -185,6 +197,7 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("model", choices=MODELS)
     parser.add_argument("--endpoint")
+    parser.add_argument("--prefill", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     name, revision = MODELS[args.model].split("@")
@@ -202,4 +215,4 @@ if __name__ == "__main__":
             verify(args.root)
     else:
         end = tok.convert_tokens_to_ids("<|eot_id|>" if args.model == "snow" else "<|im_end|>")
-        asyncio.run(evaluate(args, examples, end))
+        asyncio.run(evaluate(args, examples, end, tok))

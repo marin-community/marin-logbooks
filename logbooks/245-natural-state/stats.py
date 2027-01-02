@@ -28,10 +28,17 @@ def spans(value, other, root, start=0):
 def score(model, root):
     name, revision = compare.MODELS[model].split("@")
     tok = AutoTokenizer.from_pretrained(name, revision=revision, local_files_only=True)
-    with (root / f"{model}.jsonl").open() as stream:
+    with compare.output_path(root, model).open() as stream:
         records = [json.loads(line) for line in stream]
     by_id = {row["key"]: row for row in records}
     assert len(by_id) == len(records) == sum(1 for _ in compare.sample(root))
+    extra = root / f"prefill-{model}.jsonl"
+    if extra.exists():
+        with extra.open() as stream:
+            responses = {r["key"]: r for r in map(json.loads, stream)}
+        assert responses.keys() == by_id.keys()
+    else:
+        responses = by_id
     groups = defaultdict(list)
     for key, _, gold, other in compare.sample(root):
         row = by_id[key]
@@ -48,6 +55,10 @@ def score(model, root):
         except json.JSONDecodeError:
             pred = None
             valid = False
+        try:
+            assisted = json.loads(responses[key]["text"])
+        except json.JSONDecodeError:
+            assisted = None
         values = [
             sum(loss),
             len(text.encode()),
@@ -57,6 +68,8 @@ def score(model, root):
             compare.target_text(root, pred) == text,
             valid,
             row["finish"] == "length",
+            compare.target_text(root, assisted) == text,
+            sum(row["other"]) - sum(row["gold"]),
         ]
         groups[key.split("-")[0]].append(values)
         groups["all"].append(values)
@@ -64,11 +77,11 @@ def score(model, root):
             groups["original"].append(values)
         if not key.startswith("games"):
             groups["nongame"].append(values)
-    return {k: np.array(v).reshape(-1, 2, 8) for k, v in groups.items()}
+    return {k: np.array(v).reshape(-1, 2, 10) for k, v in groups.items()}
 
 
 def summarize(data):
-    nll, size, change, tokens, win, exact, valid, truncated = data.sum(axis=(0, 1))
+    nll, size, change, tokens, win, exact, valid, truncated, prefill, _ = data.sum(axis=(0, 1))
     return [
         round(nll / size / math.log(2), 4),
         round(change / tokens, 4),
@@ -78,13 +91,16 @@ def summarize(data):
         int(data[:, :, 5].prod(1).sum()),
         int(valid),
         int(truncated),
+        int(prefill),
+        int(data[:, :, 8].prod(1).sum()),
+        int((data[:, :, 9].sum(1) > 0).sum()),
     ]
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     snow, qwen = [score(m, root) for m in ["snow", "qwen"]]
-    print("bpb, changed nats/token, win, both win, exact, both exact, valid, truncated")
+    print("bpb, changed nats/token, win, both win, exact, both exact, valid, truncated, prefill, both, assignment")
     rng = np.random.default_rng(245)
     for k, a in snow.items():
         b = qwen[k]
