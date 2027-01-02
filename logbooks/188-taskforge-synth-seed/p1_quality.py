@@ -220,7 +220,9 @@ def verifier_instructions(family: str, *, modes: tuple[str, ...] | None = None) 
             "claim endorsement before measuring checklist credit. In task.json resources.oracle, also embed "
             f"{RESEARCH_PROMPT_ONLY_FILE} as an inline UTF-8 file. Its text is a concise, complete alternative "
             "answer to exactly the visible requests, with no extra deliverables. The checklist must award it "
-            "full credit. Keep it separate from the canonical worked reply in solution/answer.txt."
+            "full credit. Keep it separate from the canonical worked reply in solution/answer.txt. "
+            "Use judge.failed_criteria as one-based indices into your checklist when a reply earns partial credit. "
+            "Once the two correct replies and the negative controls earn their expected rewards, submit that draft."
         )
     if family in {"multichallenge", "facts-grounding-v2"}:
         instructions += (

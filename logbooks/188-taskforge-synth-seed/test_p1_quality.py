@@ -95,6 +95,7 @@ def test_research_author_brief_renders_the_required_private_control_path():
 
     assert "resources.oracle" in rendered
     assert RESEARCH_PROMPT_ONLY_FILE in rendered
+    assert "judge.failed_criteria" in rendered
 
 
 def test_numeric_olympiad_brief_does_not_offer_a_judge_fallback():
