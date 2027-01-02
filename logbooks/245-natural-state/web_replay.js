@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Only data enter this function. Recreate a single node, never the raw page.
-pages => pages.map(({sheets, nodes}) => {
+pages => pages.map(({sheets, nodes, traces}) => {
     const properties = [
         "color", "background-color", "display", "position", "text-align", "font-weight", "font-size",
         "text-transform", "opacity", "visibility", "flex-direction", "justify-content", "align-items",
@@ -31,6 +31,69 @@ pages => pages.map(({sheets, nodes}) => {
     }));
     const projected = add("");
     const results = [];
+    if (traces) {
+        full.forEach(el => {el.disabled = true});
+        const pool = new Map();
+        for (const r of rules) {
+            for (const [p,v] of r.declarations) {
+                if (!pool.has(p)) pool.set(p,new Set());
+                pool.get(p).add(v);
+            }
+        }
+        for (const c of traces) {
+            const node = document.createElement(c.tag);
+            node.className = c.classes;
+            if (c.id) node.id = c.id;
+            document.body.replaceChildren(node);
+            const read = () => c.props.map(p => getComputedStyle(node).getPropertyValue(p));
+            projected.textContent = c.css;
+            const initial = read();
+            const options = c.props.map((prop,i) => {
+                const distinct = new Map();
+                for (const value of pool.get(prop) || []) {
+                    node.style.setProperty(prop,value,"important");
+                    const resolved = read()[i];
+                    node.style.removeProperty(prop);
+                    if (resolved !== initial[i]) distinct.set(resolved,value);
+                    if (distinct.size >= 2) break;
+                }
+                return Array.from(distinct.values());
+            });
+            const i = options[0].length >= 2 ? 0 : 1;
+            const j = 1-i;
+            if (options[i].length < 2 || !options[j].length) {results.push(null);continue;}
+            const [temporary,next] = options[i];
+            const other = options[j][0];
+            const p = c.props[i];
+            const q = c.props[j];
+            const source = projected.sheet.cssRules[c.edits[i].rule];
+            source.style.setProperty(p,source.style.getPropertyValue(p),"important");
+            const selector = source.selectorText;
+            const css = Array.from(projected.sheet.cssRules, r => r.cssText).join("\n");
+            const preview = p+":"+temporary+"!important;"+q+":"+other+"!important";
+            const branches = [];
+            for (const priority of ["","!important"]) {
+                projected.textContent = css;
+                node.style.cssText = preview;
+                const during = read();
+                const update = selector+"{"+p+":"+next+priority+"}";
+                const patch = add(update);
+                const masked = read();
+                node.style.removeProperty(p);
+                const final = read();
+                patch.remove();
+                node.style.removeProperty(q);
+                const restored = read();
+                if (initial.some((v,k)=>v!==restored[k] || v===during[k] || during[k]!==masked[k])) continue;
+                if (final[j]!==during[j] || final[i]===during[i] || (final[i]===initial[i])!==!priority) continue;
+                branches.push({update,answer:final,during});
+            }
+            results.push(branches.length===2 ? {css,preview,p,branches} : null);
+        }
+        for (const el of [...full, guard, projected]) el.remove();
+        document.body.replaceChildren();
+        return results;
+    }
     for (const [tag, classes, id] of nodes) {
         const node = document.createElement(tag);
         if (id) node.id = id;
