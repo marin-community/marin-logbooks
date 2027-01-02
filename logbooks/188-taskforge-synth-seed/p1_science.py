@@ -18,7 +18,9 @@ PHYSICS_TUPLE = PHYSICS_SETUP + (
     "Ask for the exact values of two linked numerical quantities. State their units and order separately, "
     "and ask the solver to return both values as one unit-free ordered pair. Use numbers for which an exact "
     "rational answer is reasonable. Keep the worked derivation in the private reference. "
-    "Grade both values under the ordered tuple contract. Reversing the two values must earn zero."
+    "Grade both values under the ordered tuple contract. Reversing the two values must earn zero. "
+    "Save the ordered pair separately as the canonical reply. When the canonical reply earns full credit and "
+    "the reversed pair earns zero, submit that specification with the worked derivation and both controls."
 )
 
 SPECS = {
