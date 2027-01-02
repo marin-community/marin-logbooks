@@ -17,7 +17,10 @@ from taskforge.driver import WORKPIECE, input_key
 
 FAMILY = "supergpqa-2500"
 WAVE = "v11-refill-1405"
-REPLAY_FAMILIES = (FAMILY, "facts-grounding-v2", "gpqa-diamond", "frontierscience-olympiad", "frontierscience-research")
+REPLAY_FAMILIES = (
+    FAMILY, "facts-grounding-v2", "gpqa-diamond", "frontierscience-olympiad", "frontierscience-research",
+    "livecodebench",
+)
 
 
 def choose_held(run, groups, *, one_per_cohort, excluded, reason_text="grade kept repeating after feedback"):

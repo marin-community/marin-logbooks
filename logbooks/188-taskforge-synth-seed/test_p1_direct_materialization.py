@@ -6,6 +6,7 @@ from hashlib import sha256
 
 import pytest
 import p1_direct_materialization as direct
+from p1_1405_author_publish import replayed_authored_rows
 from p1_ifbench_direct import verified_instruction_task
 from p1_resume_final_ifbench import FINAL_PACKET_SHA
 from p1_rno_native_remaining import archived_receipts
@@ -38,6 +39,26 @@ def test_direct_replacement_does_not_hide_other_cohort_status(tmp_path):
     manifest.write_text(json.dumps({"slots": [{**row, "previous_effective_status": str(second)}]}))
     with pytest.raises(ValueError, match="unaccepted pilot checkpoint"):
         effective_slots(runs)
+
+
+def test_authored_replay_publication_keeps_only_the_exact_accepted_replayed_checkpoint():
+    rows = [
+        {"workpiece": "same-checkpoint", "final_digest": "replayed"},
+        {"workpiece": "other-checkpoint", "final_digest": "different-runtime"},
+    ]
+    receipt = {
+        "runtime": "pinned", "packet_sha256": FINAL_PACKET_SHA,
+        "items": [{
+            "workpiece": "same-checkpoint", "terminal": "accepted",
+            "original_digest": "replayed", "final_digest": "replayed",
+        }],
+    }
+    assert replayed_authored_rows(rows, receipt, "pinned") == rows[:1]
+    with pytest.raises(ValueError, match="different runtime"):
+        replayed_authored_rows(rows, receipt, "other")
+    receipt["items"][0]["original_digest"] = "changed"
+    with pytest.raises(ValueError, match="changed the original submission"):
+        replayed_authored_rows(rows, receipt, "pinned")
 
 
 def test_validity_retry_publishes_only_its_original_abandoned_slot(tmp_path):

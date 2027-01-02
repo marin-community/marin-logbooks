@@ -84,6 +84,17 @@ def accepted_snapshot(
     ]
 
 
+def replayed_authored_rows(rows: list[dict], receipt: dict, runtime: str) -> list[dict]:
+    """Select only accepted, unchanged submissions from the specified replay."""
+    if receipt["runtime"] != runtime or receipt["packet_sha256"] != FINAL_PACKET_SHA:
+        raise ValueError("Cannot publish an authored replay on different runtime or packet pins")
+    accepted = [item for item in receipt["items"] if item["terminal"] == Terminal.ACCEPTED]
+    if any(not item["final_digest"] or item["original_digest"] != item["final_digest"] for item in accepted):
+        raise ValueError("Accepted replay changed the original submission")
+    digests = {(item["workpiece"], item["final_digest"]) for item in accepted}
+    return [row for row in rows if (row["workpiece"], row["final_digest"]) in digests]
+
+
 def screened_digests(output, family):
     """Skip frozen digests and completed LongBench withdrawals in a follow-up screen."""
     index = output / "accepted-index.json"
@@ -275,6 +286,7 @@ def main():
     )
     parser.add_argument("--l1-shards", type=int)
     parser.add_argument("--l2-verification-model")
+    parser.add_argument("--replay-receipt", type=StoragePath, help="Limit publication to exact revalidated checkpoints")
     args = parser.parse_args()
     if args.l1_shards is not None and (args.stage != "publish" or args.l1_shards < 2):
         parser.error("--l1-shards requires publish and at least two completed L1 partitions")
@@ -282,6 +294,8 @@ def main():
         parser.error("--l2-verification-model requires a new L2 comparison")
     if args.snapshot is not None and not args.snapshot.replace("-", "").isalnum():
         parser.error("Snapshot names use letters, digits and hyphens")
+    if args.replay_receipt and not args.snapshot:
+        parser.error("Replayed checkpoints require a separately named screen")
     if args.additional_run and (
         not args.snapshot or len(set((args.run, *args.additional_run))) != 1 + len(args.additional_run)
     ):
@@ -316,6 +330,8 @@ def main():
         run, family, index if args.snapshot else None, published_digests=published, screening_digests=screening,
         additional_runs=tuple(args.additional_run),
     )
+    if args.replay_receipt:
+        rows = replayed_authored_rows(rows, read(args.replay_receipt), runtime)
     if not rows:
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
         return
