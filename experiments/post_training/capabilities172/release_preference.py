@@ -22,8 +22,9 @@ from experiments.post_training.capabilities172 import compact_sft, preference_pa
 from experiments.post_training.snowball_sft import snowball_mesh, snowball_resources
 from experiments.sft.launcher import HFModel
 
-ARM = "preference"
-VERSION = "2027.01.02.1"
+ARM = "prefmem"
+VERSION = "2027.01.02.2"
+DATA_VERSION = "2027.01.02.1"
 BATCH = 16
 NODES = 8
 # Keep 128 positions per context shard. The accepted pairs themselves fit in 512.
@@ -74,7 +75,7 @@ def preference_config(base: TrainLmOnPodConfig) -> TrainDpoOnPodConfig:
         train_config=config,
         resources=base.resources,
         output_path=base.output_path,
-        env_vars=base.env_vars,
+        env_vars={**(base.env_vars or {}), "XLA_CLIENT_MEM_FRACTION": "0.70", "NCCL_MAX_NCHANNELS": "4"},
         auto_build_caches=base.auto_build_caches,
     )
 
@@ -84,11 +85,19 @@ def experiment(initializer: str) -> ArtifactStep[LevanterCheckpoint]:
     if hashlib.sha256(initializer.encode()).hexdigest() != release_risk.INITIALIZER_SHA:
         raise ValueError("Expected the verified Repair step-3 checkpoint")
     digest = preference_pairs.DATA_SHA
-    name = f"ih172/release28-{ARM}/{digest}"
-    source = ArtifactStep.adopt(f"inputs/{name}", VERSION, source=f"{ARM}/{digest}", read_only=True)
-    data = apply(f"documents/{name}", release_worked.stage, version=VERSION, source=source, digest=digest, output=OUT)
+    name = f"ih172/release28-preference/{digest}"
+    source = ArtifactStep.adopt(f"inputs/{name}", DATA_VERSION, source=f"preference/{digest}", read_only=True)
+    data = apply(
+        f"documents/{name}", release_worked.stage, version=DATA_VERSION, source=source, digest=digest, output=OUT
+    )
     base = compact_sft.training_preset(
-        ARM, name, data, version=VERSION, seq_len=TRAIN_LENGTH, updates=UPDATES, learning_rate=5e-7
+        ARM,
+        f"ih172/release28-{ARM}/{digest}",
+        data,
+        version=VERSION,
+        seq_len=TRAIN_LENGTH,
+        updates=UPDATES,
+        learning_rate=5e-7,
     )
     model = base.recipe.model
     if not isinstance(model, HFModel):

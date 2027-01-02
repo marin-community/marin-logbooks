@@ -664,14 +664,15 @@ def main(config: TrainDpoConfig):
             axis_mapping=parameter_axis_mapping,
         )
         if isinstance(config.reference, SeparateReferenceConfig):
-            initial_reference_model = config.model.build(Vocab, key=model_key)
-            initial_model = DpoModel(policy=initial_policy_model, reference=initial_reference_model)
+            initial_model = DpoModel(policy=initial_policy_model, reference=config.model.build(Vocab, key=model_key))
             trainable_filter = DpoModel(policy=config.adapter.trainable_filter(initial_policy_model), reference=False)
         else:
             initial_model = initial_policy_model
             trainable_filter = config.adapter.trainable_filter(initial_policy_model)
 
         state = trainer.initial_state(training_key, model=initial_model, is_trainable=trainable_filter)
+        # Let the random weights be freed when the loaded models replace them in state.
+        del initial_model, initial_policy_model
 
         if int(state.step) == 0:
             if config.initialize_from_hf:

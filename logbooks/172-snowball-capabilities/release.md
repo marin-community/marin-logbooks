@@ -2709,3 +2709,11 @@ uv run --no-sync python -m experiments.post_training.capabilities172.release_pre
 ```
 
 Require interactive priority throughout, eight successful workers, 12 finite losses in a single execution and a verified final policy export before practice. Check the initial DPO loss against log(2) and investigate deviations before interpreting training. Compare to Repair and release on the frozen 256 first replies. Keep all practice and release criteria unchanged.
+
+### 2027-01-02. Memory failure during preference training
+
+The first preference run failed in a training step. NCCL reported CUDA out of memory during an all-to-all collective. The coordinator and all eight training tasks had interactive priority. There is no verified policy to score from that run.
+
+The revised run keeps the same 192 pairs, Repair initializer, reference, mesh, optimizer, batch size and 12 updates. The trainer drops its Python references to the random initial weights after constructing the training state so those weights can be freed when the loaded models replace them. The worker sets `XLA_CLIENT_MEM_FRACTION=0.70` and `NCCL_MAX_NCHANNELS=4` to leave more GPU memory for collectives and limit communication buffers. These changes address the failure together. They cannot identify the contribution of each change.
+
+Use the training command above with the same input and the revised checkpoint version `2027.01.02.2`. The materialized configuration confirmed both worker settings and the unchanged batch schedule. Apply the same verification and practice criteria before considering a release evaluation.
