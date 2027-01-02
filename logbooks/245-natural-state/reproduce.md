@@ -217,7 +217,9 @@ relative references and retaining license metadata. As in the earlier CPU scan,
 supply an authorized `raw` prefix from #161, a fresh `out` prefix in the same
 region, and the dependency directory `$d/pw` prepared above. The broad HTML
 census ran at `30b0f8ba32`, the first component pass at `db75ea10be` and
-the 64-shard pass at `5464ddcb6a`. Each enumerates sorted Parquet shard
+the first 64-shard pass at `5464ddcb6a`. The second 64-shard pass at
+`1951fd5bde` accepts every license label and requires source markup.
+Each enumerates sorted Parquet shard
 midpoints. The first two read the same eight shards. Declare the matching
 source and job arguments before submitting. Commands for a new run follow.
 
@@ -231,12 +233,14 @@ scan_styles() {
     --secret-behavior isolate --include 'logbooks/245-natural-state/inherit.py' \
     --include 'logbooks/245-natural-state/web_pairs.py' --no-sync -- \
     uv run --no-project --python 3.12 --with ./lib/rigging --with pyarrow==22.0.0 \
-    python "$b/web_pairs.py" "$raw" "$2" "$out/$1.jsonl.gz"
+    python "$b/web_pairs.py" "$raw" "$2" "$out/$1.jsonl.gz" "${@:4}"
 }
 # Use the corresponding revision for each submission.
 scan_styles web8a 8 1
 scan_styles components8 8 1
 scan_styles web64 64 8
+scan_styles html64 64 8 --mode markup
+# For a new web64 run on the latest extractor, use scan_styles web64 64 8 --mode pilot.
 ```
 
 After each job succeeds, use the [documented local storage profile](../../docs/ops/coreweave-user-migration.md)
@@ -253,9 +257,23 @@ uv run "$b/web_check.py" "$d/pw" "$d/components8-replay.jsonl.gz" "$d/components
 uv run --no-sync python "$b/web_quality.py" "$d/components8-replay.jsonl.gz"
 uv run "$b/web_priority.py" "$d/pw" "$d/components8.jsonl.gz" "$d/components8-replay.jsonl.gz" "$d/priority8.jsonl.gz"
 uv run fsutil cp "$out"/web64-{0..7}.jsonl.gz "$d/web64out/"
-uv run "$b/web_scale.py" "$d/web64out" "$d/pw"
+uv run "$b/web_scale.py" "$d/web64out" "$d/pw" --prefix web64
 uv run "$b/web_pack.py" "$d/web64out" "$d/components8.jsonl.gz"
+mkdir -p "$d/html64out"
+uv run fsutil cp "$out"/html64-{0..7}.jsonl.gz "$d/html64out/"
+uv run "$b/web_scale.py" "$d/html64out" "$d/pw" --prefix html64
+uv run "$b/web_pack.py" "$d/html64out" "$d/components8.jsonl.gz"
+uv run "$b/web_supply.py" "$d/html64out" "$d/components8.jsonl.gz" "$d/web64out/web-text.jsonl.gz"
 ```
+
+Use clean, separate directories for the two passes. The markup-only
+pass retains license metadata and excludes generated selector probes.
+The supply audit checks each selected text against its paired branches
+and its source split. It partitions the 64 sorted source shards into
+interleaved pools, then reapplies signature deduplication and the
+repository cap per pool. Context deduplication and reserve exclusions stay
+global. Compare summed counts across pool sizes to measure duplication
+within this sample. These are dependent subsamples.
 
 Use only `web-text.jsonl.gz` for candidate text. `web-pairs.jsonl.gz` includes
 reserved items, rejected examples, competing treatments and source metadata.
