@@ -125,6 +125,23 @@ def test_s3_conditional_object_sends_the_etag_precondition(monkeypatch):
     client.put_object.assert_called_once_with(Bucket="bucket", Key="HEAD", Body=b"two", IfMatch='"v1"')
 
 
+def test_s3_conditional_read_recovers_when_credentials_become_available(monkeypatch):
+    unsigned = MagicMock()
+    unsigned.get_credentials.return_value = None
+    authenticated = MagicMock()
+    client = authenticated.create_client.return_value
+    client.get_object.return_value = {"Body": BytesIO(b"pointer"), "ETag": '"v1"'}
+    monkeypatch.setattr("rigging.filesystem.conditional_object.s3_credential_options", lambda: {})
+    S3ConditionalObject._client.cache_clear()
+    try:
+        with patch("botocore.session.get_session", side_effect=[unsigned, authenticated]):
+            obj = S3ConditionalObject("s3://bucket/HEAD")
+            assert obj.read().data == b"pointer"
+        unsigned.create_client.assert_not_called()
+    finally:
+        S3ConditionalObject._client.cache_clear()
+
+
 def test_configured_credentials_reach_both_s3_clients_without_env_export(monkeypatch, tmp_path):
     for name in ("AWS_ENDPOINT_URL", "AWS_REGION", "AWS_DEFAULT_REGION", "FSSPEC_S3"):
         monkeypatch.delenv(name, raising=False)

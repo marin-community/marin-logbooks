@@ -248,6 +248,7 @@ def regional_path(value: str, *, private: bool) -> str:
 @click.option("--private-output-root", required=True)
 @click.option("--machine-slots", required=True, type=click.IntRange(min=1, max=500))
 @click.option("--smoke", is_flag=True)
+@click.option("--resume", help="Immutable production run reference NAME@VERSION:STEP.")
 @rl_build_options
 def main(
     selection: str,
@@ -260,6 +261,7 @@ def main(
     private_output_root: str,
     machine_slots: int,
     smoke: bool,
+    resume: str | None,
 ) -> ArtifactStep:
     if get_job_info() is None:
         raise click.UsageError("Run this launcher from the East 08A Iris coordinator")
@@ -303,7 +305,18 @@ def main(
     name = f"checkpoints/snowball-v025-followup/{stage}"
     if parity:
         preset = parity_preset(preset, regional_path(private_output_root, private=True))
-    spec = rl_compose.run_spec(preset, name=name, tasks=tasks, model_family="snowball")
+    starting_checkpoint = None
+    if resume is not None:
+        if smoke or parity or resume.rpartition("@")[0] != name:
+            raise click.BadParameter(
+                "Resume from a saved checkpoint of a production Snowball run", param_hint="--resume"
+            )
+        starting_checkpoint = rl_compose.recovery_checkpoint(resume, preset=preset)
+        if starting_checkpoint.model is None or starting_checkpoint.model.uri.rstrip("/") != initializer:
+            raise click.BadParameter(
+                "The resume checkpoint must use the parity-qualified initializer", param_hint="--resume"
+            )
+    spec = rl_compose.run_spec(preset, name=name, tasks=tasks, resume=starting_checkpoint, model_family="snowball")
     spec = replace(spec, version=resolve_version(name, None))
     if parity:
         spec = replace(spec, train_data=spec.validation_data)

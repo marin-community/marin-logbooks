@@ -22,7 +22,7 @@ from typing import Protocol
 import botocore.config
 import botocore.session
 from botocore.awsrequest import AWSPreparedRequest, AWSResponse
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, NoCredentialsError
 from botocore.httpsession import URLLib3Session
 from botocore.response import StreamingBody
 from google.api_core.exceptions import NotFound, PreconditionFailed
@@ -71,7 +71,7 @@ def _read_s3_error_body(response_dict: dict, **_kwargs) -> None:
 
 
 def _is_retryable_s3_conditional_read(error: Exception) -> bool:
-    if is_transient_s3_error(error):
+    if isinstance(error, NoCredentialsError) or is_transient_s3_error(error):
         return True
     if not isinstance(error, ClientError):
         return False
@@ -261,6 +261,9 @@ class S3ConditionalObject:
             }
             if session_token := options.get("token"):
                 credentials["aws_session_token"] = session_token
+        elif session.get_credentials() is None:
+            # Do not cache an unsigned client if the runtime credential profile is temporarily unavailable.
+            raise NoCredentialsError()
         client = session.create_client("s3", endpoint_url=endpoint_url, config=config, **credentials)
         client.meta.events.register(
             "before-send.s3.GetObject", functools.partial(_send_s3_get, http_session=client._endpoint.http_session)
@@ -274,11 +277,10 @@ class S3ConditionalObject:
 
     def version(self) -> str | None:
         bucket, key = self._parts()
-        client = self._client(self.endpoint_url)
 
         def head() -> dict | None:
             try:
-                return client.head_object(Bucket=bucket, Key=key)
+                return self._client(self.endpoint_url).head_object(Bucket=bucket, Key=key)
             except ClientError as exc:
                 if exc.response["Error"]["Code"] in _S3_MISSING_CODES:
                     return None
@@ -297,11 +299,10 @@ class S3ConditionalObject:
 
     def read(self) -> VersionedBytes | None:
         bucket, key = self._parts()
-        client = self._client(self.endpoint_url)
 
         def get() -> VersionedBytes | None:
             try:
-                response = client.get_object(Bucket=bucket, Key=key)
+                response = self._client(self.endpoint_url).get_object(Bucket=bucket, Key=key)
             except ClientError as exc:
                 if exc.response["Error"]["Code"] in _S3_MISSING_CODES:
                     return None
@@ -317,7 +318,6 @@ class S3ConditionalObject:
         )
 
     def write(self, data: bytes, *, expected_version: str | None) -> str:
-        client = self._client(self.endpoint_url)
         bucket, key = self._parts()
         condition = {"IfNoneMatch": "*"} if expected_version is None else {"IfMatch": expected_version}
         reconcile = False
@@ -333,7 +333,7 @@ class S3ConditionalObject:
                     raise ConditionalWriteError(f"conditional write failed for {self.path}")
                 reconcile = False
             try:
-                return client.put_object(Bucket=bucket, Key=key, Body=data, **condition)
+                return self._client(self.endpoint_url).put_object(Bucket=bucket, Key=key, Body=data, **condition)
             except ClientError as exc:
                 if exc.response["Error"]["Code"] in (
                     "PreconditionFailed",
@@ -352,7 +352,7 @@ class S3ConditionalObject:
 
         response = retry_with_backoff(
             put,
-            retryable=is_transient_s3_error,
+            retryable=lambda error: isinstance(error, NoCredentialsError) or is_transient_s3_error(error),
             max_attempts=_MAX_S3_WRITE_ATTEMPTS,
             backoff=ExponentialBackoff(
                 initial=_S3_WRITE_BACKOFF_INITIAL,
