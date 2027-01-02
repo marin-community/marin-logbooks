@@ -1,6 +1,8 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
+import json
+
 from p1_arc_direct import verified_grid_task
 from taskcompendium.grading import grade_answer
 from taskcompendium.grading_result import Outcome
@@ -23,6 +25,13 @@ def test_direct_arc_uses_exact_grid_and_rejects_the_controls():
     result = verified_grid_task("fresh", source)
     assert result is not None
     task, controls = result
+    prompt = task.context.events[0].content
+    expected_grids = [grid for pair in source["train"] for grid in (pair["input"], pair["output"])]
+    labels = ("Input: ", "Output: ", "Last input: ")
+    assert [json.loads(line.partition(": ")[2]) for line in prompt.splitlines() if line.startswith(labels)] == [
+        *expected_grids, source["test"],
+    ]
+    assert "competition" not in prompt and "test input" not in prompt.lower()
     results = []
     for row in controls:
         trace = ConversationTrace(events=(*task.context.events, TextMessage(role="assistant", content=row.candidate.reply)))

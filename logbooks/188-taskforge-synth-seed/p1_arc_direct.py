@@ -10,7 +10,6 @@ from itertools import product
 from p1_arc import grid_key
 from taskcompendium.grader import verifyit_package
 from taskcompendium.grading_result import Outcome
-from taskcompendium.importers.evalchemy.arc_agi import arc_agi_prompt
 from taskcompendium.models import (
     AnswerType,
     ConversationInput,
@@ -85,7 +84,15 @@ def verified_grid_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Con
     fitted = list(predictions(examples, test))
     if {value for value, _ in fitted} != {answer}:
         return None
-    prompt = arc_agi_prompt(source["train"], source["test"]) + "\nGive only the output JSON grid."
+    pairs = "\n\n".join(
+        f"Input: {json.dumps(pair['input'])}\nOutput: {json.dumps(pair['output'])}"
+        for pair in source["train"]
+    )
+    prompt = (
+        "Infer the transformation from the completed input and output pairs. "
+        "Apply it to the last input. Give only the output JSON grid.\n\n"
+        f"{pairs}\n\nLast input: {json.dumps(source['test'])}"
+    )
     expected = json.dumps(source["answer"])
     wrong = [list(row) for row in answer]
     wrong[0][0] = (wrong[0][0] + 1) % 10
@@ -96,7 +103,7 @@ def verified_grid_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Con
             dataset="taskforge-188/arc-qualified",
             revision=source["source_revision"],
             row=source["seed_id"],
-            importer_revision="exact-grid-witness-v1",
+            importer_revision="exact-grid-witness-v2",
         ),
         context=ConversationInput(events=(TextMessage(role="user", content=prompt),)),
         environment_requirements=EnvironmentRequirements(),
