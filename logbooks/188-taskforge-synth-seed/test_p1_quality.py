@@ -241,6 +241,24 @@ async def test_longbench_final_control_solves_only_the_last_question(monkeypatch
     )
 
 
+def test_longbench_authoring_recipe_copies_the_screened_document_verbatim(tmp_path, monkeypatch):
+    seed_path = tmp_path / "evidence.json"
+    document = "\nSource table\nA. 3.2 ± 0.4 µm\r\n\nB. 6.1 µm\n"
+    seed_path.write_text(json.dumps({"document": document}), encoding="utf-8")
+    question = "Which observation changes under both conditions?\nA. First\nB. Last\nC. Both\nD. Neither"
+    prompt = Prompt(verifier_prompt_template("longbench-v2", ("mcq",))).render()
+    recipe = prompt.split("```python\n", 1)[1].split("\n```", 1)[0]
+    monkeypatch.chdir(tmp_path)
+    exec(recipe.replace(repr("/seed/evidence.json"), repr(str(seed_path))), {
+        "task": {},
+        "question_with_choices": question,
+    })
+    assert json.loads((tmp_path / "task.json").read_text(encoding="utf-8"))["context"]["events"] == [
+        {"role": "user", "content": document},
+        {"role": "user", "content": question},
+    ]
+
+
 def test_recall_author_brief_keeps_the_screened_transcript_and_exact_grader():
     rendered = Prompt(verifier_prompt_template("mrcr", ("exact",))).render()
 
