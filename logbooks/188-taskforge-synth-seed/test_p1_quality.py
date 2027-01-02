@@ -10,7 +10,7 @@ from random import Random
 import pytest
 from export import with_oracle_answer
 from p1_closed_form import packet_answer_reward
-from p1_livecodebench_native import chat_task, controlled_task
+from p1_livecodebench_native import chat_task, controlled_task, parse_oracle_program
 from p1_longbench_blind import task_control
 from p1_quality import balanced_choices, pilot_verifyit_modes, prompt_findings, verifier_prompt_template
 from p1_round_seven import blind_admitted
@@ -260,6 +260,15 @@ def test_longbench_authoring_recipe_copies_the_screened_document_verbatim(tmp_pa
         {"role": "user", "content": document},
         {"role": "user", "content": question},
     ]
+
+
+def test_native_coding_oracle_requires_one_parseable_python_program():
+    program = "print(int(input()) + 1)"
+    assert parse_oracle_program(program) == program
+    assert parse_oracle_program(f"```python\n{program}\n```") == program
+    assert parse_oracle_program(f"```python\n{program}\n```\n\n```python\nprint(0)\n```") is None
+    assert parse_oracle_program("def unfinished(") is None
+    assert parse_oracle_program(None) is None
 
 
 def test_native_coding_chat_keeps_every_source_case_and_exposes_one_sample():

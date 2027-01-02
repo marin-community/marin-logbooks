@@ -156,20 +156,34 @@ def chat_task(source, identity):
     return task, stdout.decode()
 
 
-async def oracle_program(client, task):
-    reply = await client.chat.completions.create(
-        model=PACKET_JUDGE_MODEL,
-        messages=[{"role": "user", "content": final_user_text(task.context.events)}],
-        max_tokens=8192,
-        temperature=0.0,
-        extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
-    )
-    program = unwrap_enclosing_fence(reply.choices[0].message.content or "").strip()
+def parse_oracle_program(content):
+    program = unwrap_enclosing_fence(content or "").strip()
     try:
         module = ast.parse(program)
     except SyntaxError:
         return None
     return program if module.body and not CONTACT_EMAIL.search(program) else None
+
+
+async def oracle_program(client, task):
+    for token_budget in (8192, 16384):
+        reply = await client.chat.completions.create(
+            model=PACKET_JUDGE_MODEL,
+            messages=[
+                {"role": "system", "content": INSTRUCTIONS},
+                {"role": "user", "content": final_user_text(task.context.events)},
+            ],
+            max_tokens=token_budget,
+            temperature=0.0,
+            extra_body={"reasoning_effort": PACKET_JUDGE_EFFORT},
+        )
+        choice = reply.choices[0]
+        program = parse_oracle_program(choice.message.content) if choice.finish_reason == "stop" else None
+        result = "parsed" if program else "truncated" if choice.finish_reason == "length" else "no_program"
+        print("P1_NATIVE_STDIO_ORACLE", result, token_budget, flush=True)
+        if result != "truncated":
+            return program
+    return None
 
 
 async def oracle_programs(selected):
@@ -232,6 +246,11 @@ def main():
         for (row, task, sample), program in zip(selected, programs, strict=True) if program
     ]
     if not built:
+        write(args.output / "oracle-source.json", {
+            "provider": "Together", "model": PACKET_JUDGE_MODEL,
+            "inputs_selected": len(selected), "inputs_with_reference": 0,
+        })
+        print("P1_NATIVE_STDIO_NO_REFERENCE", len(selected), flush=True)
         return
     writer = args.output / "writer"
     rendered, seeds = render_proposals(FAMILY, [authoring_record(row) for row, _, _ in built], INSTRUCTIONS, output=writer)
@@ -245,7 +264,8 @@ def main():
             row["category"], task, controls,
         ))
     write(args.output / "oracle-source.json", {
-        "provider": "Together", "model": PACKET_JUDGE_MODEL, "inputs_with_reference": len(inputs),
+        "provider": "Together", "model": PACKET_JUDGE_MODEL,
+        "inputs_selected": len(selected), "inputs_with_reference": len(inputs),
     })
     run_materialization(args.root, args.output, args.runtime, FAMILY, spare_slots=len(inputs), refill_inputs=tuple(inputs))
 
