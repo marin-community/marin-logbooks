@@ -6,17 +6,22 @@ import sys
 from types import SimpleNamespace
 
 import p1_1405_writer_reserves as writer
+import pytest
 
 
-def test_preempted_writer_resumes_the_frozen_proposals(tmp_path, monkeypatch):
+@pytest.mark.parametrize("resume_staged", (False, True))
+def test_interrupted_writer_resumes_the_frozen_proposals(tmp_path, monkeypatch, resume_staged):
     family = "livecodebench"
     wave = tmp_path / f"p1/fresh-v11/reauthor/refill-1405/{family}-scale-r5"
     sample = wave / f"writer/{family}/sample.json"
     sample.parent.mkdir(parents=True)
     rows = [{"proposal": "screened-proposal-one"}, {"proposal": "screened-proposal-two"}]
     sample.write_text(json.dumps({"sample": rows}))
-    monkeypatch.setattr(sys, "argv", ["writer", str(tmp_path), family, "5", "--scale", "--canary=4"])
-    monkeypatch.setattr(writer, "get_job_info", lambda: SimpleNamespace(attempt_id=1))
+    arguments = ["writer", str(tmp_path), family, "5", "--scale", "--canary=4"]
+    if resume_staged:
+        arguments.append("--resume-staged")
+    monkeypatch.setattr(sys, "argv", arguments)
+    monkeypatch.setattr(writer, "get_job_info", lambda: SimpleNamespace(attempt_id=int(not resume_staged)))
     received = []
 
     def validate(root, actual_family, run, rendered, *, resume, retry, modes):

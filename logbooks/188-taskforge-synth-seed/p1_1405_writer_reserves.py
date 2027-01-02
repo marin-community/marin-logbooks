@@ -63,6 +63,9 @@ def main():
     root, family = StoragePath(sys.argv[1]), sys.argv[2]
     options = sys.argv[3:]
     resume = "--resume-held" in options
+    resume_staged = "--resume-staged" in options
+    if resume and resume_staged:
+        raise ValueError("Choose either held workpieces or the staged proposal wave to resume")
     scale = "--scale" in options
     modes = ("math", "numeric") if "--numeric-verifiers" in options else None
     if "--math-only" in options:
@@ -94,7 +97,7 @@ def main():
     writer = run / "writer" / family
     sample = writer / "sample.json"
     job = get_job_info()
-    retry = job is not None and job.attempt_id > 0 and sample.exists()
+    retry = resume_staged or (job is not None and job.attempt_id > 0 and sample.exists())
     if resume or retry:
         rendered = read(sample)["sample"]
         validate(root, family, run, rendered, resume=resume, retry=retry, modes=modes)
