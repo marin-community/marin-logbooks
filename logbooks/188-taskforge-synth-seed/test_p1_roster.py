@@ -112,8 +112,10 @@ def test_partial_publication_keeps_its_snapshot_when_another_task_finishes(tmp_p
     index.write_text(json.dumps(accepted_snapshot(run, "longbench-v2", index)))
     completed.append(later)
 
-    assert accepted_snapshot(run, "longbench-v2", index) == [first]
+    assert accepted_snapshot(run, "longbench-v2", index, published_digests={"first-digest"}) == [first]
     assert accepted_snapshot(run, "longbench-v2", None) == [first, later]
+    fresh_index = run / "final-digest-screen-next/accepted-index.json"
+    assert accepted_snapshot(run, "longbench-v2", fresh_index, published_digests={"first-digest"}) == [later]
 
 
 def test_early_snapshot_skips_unstarted_slots_but_full_scan_requires_them(tmp_path):

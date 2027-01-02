@@ -69,11 +69,12 @@ def authored_rows(run, family, *, allow_partial=False):
     return rows
 
 
-def accepted_snapshot(run, family, index):
+def accepted_snapshot(run, family, index, *, published_digests=frozenset()):
     """Use an already frozen partial cohort while its writer continues producing work."""
     if index is not None and index.exists():
         return read(index)
-    return authored_rows(run, family, allow_partial=index is not None)
+    rows = authored_rows(run, family, allow_partial=index is not None)
+    return [row for row in rows if row["final_digest"] not in published_digests]
 
 
 async def judge_reference(task):
@@ -163,7 +164,14 @@ def main():
         raise ValueError("Cannot publish against a different pilot packet")
     output = run / (f"final-digest-screen-{args.snapshot}" if args.snapshot else "final-digest-screen")
     index = output / "accepted-index.json"
-    rows = accepted_snapshot(run, family, index if args.snapshot else None)
+    published = frozenset()
+    if args.snapshot and not index.exists():
+        published = frozenset(
+            row["final_digest"]
+            for row in effective_slots(pilot / "chat").values()
+            if row.get("family") == family and row.get("final_digest")
+        )
+    rows = accepted_snapshot(run, family, index if args.snapshot else None, published_digests=published)
     if not rows:
         print("P1_1405_AUTHOR_PUBLISH_EMPTY", family, flush=True)
         return
