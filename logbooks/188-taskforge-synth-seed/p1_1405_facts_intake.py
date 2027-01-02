@@ -84,11 +84,11 @@ def main():
         parser.error("Use a positive draw size and one way to select a completed lexical screen")
     if args.l2_verification_model is not None and not (args.writer or args.completed_shards):
         parser.error("--l2-verification-model applies to a completed lexical screen")
-    if args.seal_output is not None and (not args.completed_shards or args.seal_output == args.output):
-        parser.error("--seal-output requires completed partitions and a separate output prefix")
     root = args.root
     source = root / "p1/tf188-seeds/manifests"
     output = args.output or root / "p1/refill-1405" / FAMILY
+    if args.seal_output is not None and (not args.completed_shards or args.seal_output == output):
+        parser.error("--seal-output requires completed partitions and a separate output prefix")
     references = root / "t6/writer-references-v1"
     if args.writer or args.completed_shards:
         if args.completed_shards:
