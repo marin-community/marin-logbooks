@@ -2775,3 +2775,26 @@ All eight workers completed the four updates at interactive priority. One execut
 The logs show a single cross-entropy implementation, batched XLA. Its ordinary and differentiated forward paths call the same loss function. That leaves the source of the discrepancy unresolved. The final loss of 0.693037 comes from a different batch. We cannot infer a training benefit from this loss comparison.
 
 The [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) compares the exported policy with the starting step-11 checkpoint and the matched release. The preview verified 256 distinct requests, pinned generation settings and interactive priority for the coordinator and inference worker. Measure first-reply accuracy, marker integrity, token totals and savings on shared successes. Report cost and correctness separately for replies longer than 512 tokens.
+
+### 2027-01-02 Longpair practice results
+
+**Longpair missed the practice gate.** It gained one correct answer over the starting checkpoint, used 677 more tokens and introduced a stray closing marker on an otherwise correct direct answer. Keep the 23-task evaluation on hold.
+
+| Checkpoint | Algebra /128 | Direct GSM8K /128 | Correct /256 | Reasoning tokens | Generated tokens | Malformed |
+|---|---:|---:|---:|---:|---:|---:|
+| Matched release | 128 | 116 | 244 | 92,114 | 122,102 | 0 |
+| Preference | 124 | 116 | 240 | 28,877 | 41,962 | 0 |
+| Longpair | 124 | 117 | 241 | Undefined | 42,639 | 1 |
+
+All 256 first replies matched their requests. The independent audit reproduced the generated totals. No reply was empty, truncated or left a reasoning block open. All 128 algebra replies had one valid leading block, totaling 29,828 reasoning tokens. The malformed direct reply prevents a combined reasoning comparison.
+
+Longpair gained four answers and lost seven against release. Generation was 2.86× shorter overall and 2.73× shorter on the 237 questions both solved (99,819 vs 36,562 tokens). On the 124 shared algebra successes, reasoning fell from 74,472 to 26,459 tokens, a 2.81× reduction.
+
+Against Preference, Longpair gained four answers and lost three. On their 237 shared successes, algebra cost 490 extra tokens and direct answers saved 368. The longer replies grew more frequent despite a lower maximum.
+
+| Replies over 512 tokens | Count | Correct | Generated tokens | Maximum |
+|---|---:|---:|---:|---:|
+| Preference | 8 | 7 | 11,869 | 3,784 |
+| Longpair | 11 | 8 | 13,670 | 2,684 |
+
+Eight of ten long algebra replies were correct. The one long direct reply was incorrect. The [initial loss discrepancy](#longpair-export-and-initial-loss-audit) limits attribution. This checkpoint gave no evidence of a reduction in the total cost of long replies.
