@@ -124,11 +124,12 @@ def test_ifbench_scale_retries_failed_canary_slots_without_replacing_accepts(mon
     assert list(available_slots(pilot, prior)["count"]) == [slots[0]]
 
 
-def test_ifbench_materialization_dispatches_only_the_fresh_retry(monkeypatch, tmp_path):
+@pytest.mark.parametrize("family", ["ifbench", "arc-agi-2"])
+def test_materialization_dispatches_only_the_fresh_retry(monkeypatch, tmp_path, family):
     pilot = StoragePath(str(tmp_path))
     canary = pilot / "canary.json"
     canary.write_text(json.dumps({
-        "family": "ifbench",
+        "family": family,
         "runtime": "same-runtime",
         "packet_sha256": FINAL_PACKET_SHA,
         "accepted": 1,
@@ -153,5 +154,5 @@ def test_ifbench_materialization_dispatches_only_the_fresh_retry(monkeypatch, tm
     monkeypatch.setattr("p1_direct_materialization.validate_prebuilt_inputs", validate)
     with pytest.raises(RuntimeError, match="reached validator with one fresh input"):
         run_materialization(
-            pilot, pilot / "scale", "same-runtime", "ifbench", canary_receipt=canary, refill_inputs=refills,
+            pilot, pilot / "scale", "same-runtime", family, canary_receipt=canary, refill_inputs=refills,
         )

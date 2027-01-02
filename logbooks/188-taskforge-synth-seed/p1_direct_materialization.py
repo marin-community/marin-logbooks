@@ -425,7 +425,7 @@ def run_materialization(
         if measured["runtime"] == runtime:
             retained = [row for row in attempted if row["digest"]]
     # A qualified refill can pair a different proposal with a slot the canary failed.
-    retry_failed = structure_refill_receipt is not None or (family == IFBENCH and bool(refill_inputs))
+    retry_failed = structure_refill_receipt is not None or (family in {IFBENCH, "arc-agi-2"} and bool(refill_inputs))
     exclude = set(excluded_slots) | {
         row["original_status"] for row in attempted if row["digest"] or not retry_failed
     }
