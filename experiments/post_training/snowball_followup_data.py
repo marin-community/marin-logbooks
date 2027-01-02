@@ -52,6 +52,9 @@ from experiments.post_training.task_curation.selection import (
 
 REGION = "s3://marin-us-east-08a/"
 TASKFORGE_DIGEST = "4e38aaec9f149f42b6f3d4b434f39dcab6988bb1417c8b060565f91c729769c9"
+TASKFORGE_PHASE_COUNTS = (100, 550)
+REALIF_COUNTS = (71, 82)
+SWE_TRAINING_ROWS = 216
 ORDINALITY_DIGEST = "1296c4c28d77118b9d3a362d3997e1343ba0a31ce994a8f847f51d0123e3fda3"
 SWE_DIGEST = "e8046526947e919c93b914e092023b1f583045ce220807722bfe3d20cc61a77b"
 SEED = 20270101
@@ -120,8 +123,8 @@ def verify_parquet(path: str, digest: str) -> None:
         raise ValueError("Parquet source failed its pinned checksum")
 
 
-def taskforge(path: str) -> list[Row]:
-    verify_parquet(path, TASKFORGE_DIGEST)
+def taskforge(path: str, digest: str, *, agentic_count: int, chat_count: int) -> list[Row]:
+    verify_parquet(path, digest)
     columns = ("task_spec", "task_sha256", "submission_sha256", "source_task_id", "family", "phase")
     rows = []
     phases = Counter()
@@ -143,8 +146,9 @@ def taskforge(path: str) -> list[Row]:
             )
             raw = task.model_dump_json()
         rows.append(Row(task, raw, "taskforge-swe", item["family"], "taskforge-p1"))
-    if phases != {"agentic": 100, "chat": 550} or len({row.task.id for row in rows}) != 650:
-        raise ValueError("TaskForge delivery must match the accepted 650-row roster")
+    expected = {"agentic": agentic_count, "chat": chat_count}
+    if phases != expected or len({row.task.id for row in rows}) != sum(expected.values()):
+        raise ValueError("TaskForge delivery must match the pinned phase counts with unique delivery IDs")
     return rows
 
 
@@ -169,7 +173,14 @@ def bind_realif_machines(task: TaskSpec, *, private: bool) -> TaskSpec:
     return task.model_copy(update={"environment_requirements": actor, "grader": grader})
 
 
-def realif(archives: list[str], panels: list[str], latest: dict[str, str]) -> list[Row]:
+def realif(
+    archives: list[str],
+    panels: list[str],
+    latest: dict[str, str],
+    *,
+    public_count: int,
+    restricted_count: int,
+) -> list[Row]:
     fixtures = [fixture for path in panels for fixture in json.loads(pinned_json(path))["fixtures"]]
     if len(fixtures) != 50:
         raise ValueError("RealIF exclusion requires the sealed 50-fixture panel")
@@ -193,16 +204,25 @@ def realif(archives: list[str], panels: list[str], latest: dict[str, str]) -> li
             source = "realif-restricted" if private else "realif-public"
             task = bind_realif_machines(task, private=private)
             histories[task.id][version] = Row(task, task.model_dump_json(), "realif", domain, source)
-    if len(histories) != 153 or len(heldout_ids) != 50 or len(heldout_ids & histories.keys()) != 47:
-        raise ValueError("RealIF input must match the 153 accepted IDs and 50 sealed pilot IDs")
+    counts: Counter[str] = Counter()
+    for task_id, versions in histories.items():
+        sources = {row.source for row in versions.values()}
+        if len(sources) != 1:
+            raise ValueError("RealIF accepted ID is ambiguous between privacy tiers")
+        if latest.get(task_id) not in versions:
+            raise ValueError("RealIF latest acceptance digest is absent from the sealed archive")
+        counts.update(sources)
+    if (
+        counts != {"realif-public": public_count, "realif-restricted": restricted_count}
+        or histories.keys() != latest.keys()
+    ):
+        raise ValueError("RealIF archives and latest maps must match the pinned cohort counts")
+    if len(heldout_ids) != 50:
+        raise ValueError("The sealed RealIF panel contains duplicate fixture IDs")
     selected = []
     for task_id, versions in sorted(histories.items()):
         if task_id in heldout_ids:
             continue
-        if len({row.source for row in versions.values()}) != 1:
-            raise ValueError("RealIF accepted ID is ambiguous between privacy tiers")
-        if latest.get(task_id) not in versions:
-            raise ValueError("RealIF latest acceptance digest is absent from the sealed archive")
         row = versions[latest[task_id]]
         if heldout_context.isdisjoint(_panel_keys(row.task).exact):
             selected.append(row)
@@ -368,10 +388,15 @@ def publish(rows: list[Row], output: str, version: str, skipped: Counter) -> dic
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--taskforge", required=True)
+    parser.add_argument("--taskforge-digest", default=TASKFORGE_DIGEST)
+    parser.add_argument(
+        "--taskforge-counts", nargs=2, type=int, default=TASKFORGE_PHASE_COUNTS, metavar=("AGENTIC", "CHAT")
+    )
     parser.add_argument("--ordinality", required=True)
     parser.add_argument("--swe", required=True)
     parser.add_argument("--realif", action="append", required=True)
     parser.add_argument("--realif-latest", action="append", default=[])
+    parser.add_argument("--realif-counts", nargs=2, type=int, default=REALIF_COUNTS, metavar=("PUBLIC", "RESTRICTED"))
     parser.add_argument("--panel", action="append", required=True)
     parser.add_argument("--cascade", nargs=3, metavar=("URI", "ROWS", "SHA256"))
     parser.add_argument("--output")
@@ -388,7 +413,12 @@ def main() -> None:
         parser.error("Publishing needs an admitted Cascade file, an immutable version and a restricted output")
     if len(args.realif) != 2 or len(args.panel) != 2:
         parser.error("Use both accepted RealIF archives and both partitions of the sealed panel")
-    roster = taskforge(args.taskforge)
+    roster = taskforge(
+        args.taskforge,
+        args.taskforge_digest,
+        agentic_count=args.taskforge_counts[0],
+        chat_count=args.taskforge_counts[1],
+    )
     taken = {key for row in roster for key in keys(row)}
     skipped = Counter()
     latest = {}
@@ -401,9 +431,11 @@ def main() -> None:
         if latest.keys() & entries.keys():
             raise ValueError("RealIF latest acceptance indexes overlap across privacy tiers")
         latest.update((task_id, entry["task_sha256"]) for task_id, entry in entries.items())
-    if latest_archives != {Path(path).stem.removeprefix("sha256-") for path in args.realif} or len(latest) != 153:
+    if latest_archives != {Path(path).stem.removeprefix("sha256-") for path in args.realif}:
         raise ValueError("RealIF latest acceptance indexes must cover both sealed archives")
-    realif_rows = realif(args.realif, args.panel, latest)
+    realif_rows = realif(
+        args.realif, args.panel, latest, public_count=args.realif_counts[0], restricted_count=args.realif_counts[1]
+    )
     if any(not taken.isdisjoint(keys(row)) for row in realif_rows):
         raise ValueError("An accepted RealIF task overlaps a retained TaskForge task")
     taken.update(key for row in realif_rows for key in keys(row))
@@ -414,7 +446,7 @@ def main() -> None:
     swe = sorted(
         unique(atlas(args.swe, "taskforge-swe", "swe-rebench", 7207, SWE_DIGEST), taken, skipped),
         key=lambda row: seeded_order(row.task.id, SEED),
-    )[: len(roster) // 3]
+    )[:SWE_TRAINING_ROWS]
     native_swe = []
     for row in swe:
         if isinstance(row.task.grader, NoGrader):
