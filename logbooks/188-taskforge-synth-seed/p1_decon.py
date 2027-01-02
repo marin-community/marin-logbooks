@@ -424,9 +424,12 @@ def project_screened(
     references: StoragePath,
     count: int,
     selected_index: StoragePath | None = None,
+    *,
+    flat: bool = False,
 ) -> None:
     """Materialize an immutable cohort covered by completed L1 shards and the final L2 audit."""
-    decon = source / "decon"
+    decon = source if flat else source / "decon"
+    prefix = "" if flat else "decon/"
     accepted = read(source / "accepted-index.json")
     seeds = read(decon / "seed-screen-input.json")
     seed_families = {row["id"]: row["family"] for row in seeds}
@@ -490,26 +493,28 @@ def project_screened(
     }
     files = {
         "accepted-index.json": [row for row in accepted if row["workpiece"] in retained],
-        "decon/seed-screen-input.json": [row for row in seeds if row["id"] in retained],
-        f"decon/{L1_RECEIPT}": l1,
-        "decon/l2-verdicts.json": verdicts,
-        "decon/l2-receipt.json": l2,
-        "decon/projection.json": {
+        f"{prefix}seed-screen-input.json": [row for row in seeds if row["id"] in retained],
+        f"{prefix}{L1_RECEIPT}": l1,
+        f"{prefix}l2-verdicts.json": verdicts,
+        f"{prefix}l2-receipt.json": l2,
+        f"{prefix}projection.json": {
             "source": str(source),
             "source_sha256": {
                 name: sha256((source / name).read_bytes()).hexdigest()
                 for name in (
                     "accepted-index.json",
-                    "decon/seed-screen-input.json",
-                    "decon/pairs.json",
-                    "decon/l2-receipt.json",
-                    "decon/l2-verdicts.json",
+                    f"{prefix}seed-screen-input.json",
+                    f"{prefix}pairs.json",
+                    f"{prefix}l2-receipt.json",
+                    f"{prefix}l2-verdicts.json",
                 )
             },
             "l1_shard_sha256": shard_hashes,
             **selection_lineage,
         },
     }
+    if flat:
+        files["l2-models.json"] = read(decon / "l2-models.json")
     within_family = source / "within-family-receipt.json"
     if within_family.exists():
         files[within_family.name] = read(within_family)
@@ -556,6 +561,7 @@ def main():
         "--reuse-pair-receipts", type=StoragePath, help="Reuse L2 results for matching comparison identities"
     )
     parser.add_argument("--project-index", type=StoragePath, help="Exact accepted subset for a screened projection")
+    parser.add_argument("--flat", action="store_true", help="Project directly from a P1 authoring snapshot")
     parser.add_argument("--hosted-teachers", action="store_true", help="Use the hosted DeepSeek and Mistral pair for L2")
     args = parser.parse_args()
     if args.ready_batch < 1 or (args.ready_batch != 1 and not args.ready):
@@ -569,9 +575,12 @@ def main():
     if args.stage == "project":
         if not args.references or args.destination is None or args.shards is None or args.shards < 1 or args.ready:
             parser.error("A screened projection needs the references, shard count and destination")
-        project_screened(pre_release, args.destination, StoragePath(args.references), args.shards, args.project_index)
+        project_screened(
+            runs if args.flat else pre_release, args.destination, StoragePath(args.references), args.shards,
+            args.project_index, flat=args.flat,
+        )
         return
-    if args.destination is not None or args.project_index is not None:
+    if args.destination is not None or args.project_index is not None or args.flat:
         parser.error("Destination and selection are only for a screened projection")
     output = pre_release / ("decon-ready" if args.ready else "decon")
     if args.ready_batch > 1:

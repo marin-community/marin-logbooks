@@ -372,7 +372,8 @@ def test_binary_review_files_with_credentials_are_redacted() -> None:
 
 
 @pytest.mark.parametrize("flag", ["c", "b"])
-def test_projected_holdout_requires_the_exact_completed_l1_partition(tmp_path, flag: str) -> None:
+@pytest.mark.parametrize("flat", [False, True])
+def test_projected_holdout_requires_the_exact_completed_l1_partition(tmp_path, flag: str, flat: bool) -> None:
     source = StoragePath(str(tmp_path / "source"))
     target = StoragePath(str(tmp_path / "target"))
     references = StoragePath(str(tmp_path / "references"))
@@ -380,7 +381,7 @@ def test_projected_holdout_requires_the_exact_completed_l1_partition(tmp_path, f
     ids = ("a", "b", "c", "d")
     write(references / "_manifest.json", {"benchmarks": [{"name": "reference", "expected_records": 4}]})
     write(source / "accepted-index.json", [{"workpiece": key, "family": family} for key in ids])
-    decon = source / "decon"
+    decon = source if flat else source / "decon"
     write(decon / "seed-screen-input.json", [{"id": key, "family": family, "text": key} for key in ids])
     write(
         decon / "pairs.json",
@@ -390,6 +391,8 @@ def test_projected_holdout_requires_the_exact_completed_l1_partition(tmp_path, f
     write(decon / "l2-receipt.json", {**calibration, "pairs": CONTROL_COUNT + 4})
     verdicts = {key: {"verdict": "VARIANT" if key == "c" else "INDEPENDENT"} for key in ids}
     write(decon / "l2-verdicts.json", verdicts)
+    models = {"screen": "reference-model", "verify": "comparison-model"}
+    write(decon / "l2-models.json", models)
     write(
         decon / l1_shard_name(0, 2),
         {
@@ -402,11 +405,18 @@ def test_projected_holdout_requires_the_exact_completed_l1_partition(tmp_path, f
 
     if flag == "b":
         with pytest.raises(ValueError, match="L1 receipt does not match"):
-            project_screened(source, target, references, 2)
+            project_screened(source, target, references, 2, flat=flat)
         assert not (target / "accepted-index.json").exists()
         return
 
-    project_screened(source, target, references, 2)
+    project_screened(source, target, references, 2, flat=flat)
+    if flat:
+        assert [row["workpiece"] for row in read(target / "accepted-index.json")] == ["a", "c"]
+        assert read(target / L1_RECEIPT)["flagged_seed_ids"] == ["c"]
+        assert read(target / "l2-verdicts.json") == {key: verdicts[key] for key in ("a", "c")}
+        assert read(target / "l2-models.json") == models
+        assert not (decon / L1_RECEIPT).exists()
+        return
     seeds, flags, selected_verdicts, l2, hashes = checked_cohort(target)
     assert [row["workpiece"] for row in read(target / "accepted-index.json")] == ["a", "c"]
     assert set(seeds) == {"a", "c"} and flags == {"c"}
