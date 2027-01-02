@@ -3031,3 +3031,29 @@ uv run --no-sync python -m "$module.hardmix_monitor" compare "$OUTPUT" "$CONTROL
 **Measure the unmodified release first.** Use the pinned metered collector on one interactive worker with seven consecutive windows of 64 first replies. Keep the breadth generation settings and seed 172010200 plus the zero-based position, identical across arms. Reconcile each window against the native server and compare prompt token IDs before scoring. Keep the strict choice grader. Count compliance even when a valid option is wrong. Report correct counts, paired gains and losses and both token totals on all replies and shared successes. Withhold affected reasoning ratios on malformed boundaries.
 
 The main comparison between trained arms is the number of correctly formatted replies among 192 choice questions. Report accuracy on those same questions and performance on the 192 hard math and 64 direct GSM8K questions separately. A gain in formatting cannot compensate for lost math accuracy. This small monitor cannot establish release eligibility. Keep the original practice gates and 23-task comparison. No cluster experiment has run on these inputs yet.
+
+### 2027-01-02 Hardmix baseline and training plan
+
+**The original v0.1 release got 185 of 192 hard math questions right and spent 98.1% of its generated tokens there.** Only seven additional math answers could improve its score. In contrast, 57 of the 192 choice replies failed the requested format. We should measure whether teaching the literal format transfers to new subjects without sacrificing math accuracy.
+
+All seven windows reconciled with the server. The monitor recorded one first reply per question and verified all 448 prompt token sequences. The release scored 342/448, including 101/192 on strict choice grading. It generated 764,144 tokens. Four replies hit the length limit and three replies had unclosed reasoning. Six malformed boundaries prevent an exact overall reasoning count. Each row below covers 64 questions. A dash means an undefined reasoning count or an inapplicable format check.
+
+| Subject | Correct | Format compliant | Generated tokens | Reasoning tokens | Cutoffs | Malformed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intermediate algebra | 62 | — | 326,561 | 321,988 | 1 | 0 |
+| Counting and probability | 60 | — | 260,367 | — | 2 | 1 |
+| Number theory | 63 | — | 162,799 | 160,473 | 1 | 0 |
+| GSM8K | 56 | — | 12,015 | 0 | 0 | 0 |
+| ARC-Challenge | 32 | 41 | 1,068 | — | 0 | 1 |
+| BoolQ | 46 | 62 | 393 | — | 0 | 1 |
+| WinoGrande | 23 | 32 | 941 | — | 0 | 3 |
+
+[Train both arms](../../experiments/post_training/capabilities172/hardmix_train.py) independently from the same pinned v0.1 release. Stage each private file under `hardmix-$style/$sha/verified.jsonl` relative to the study prefix. Verify the remote bytes before submission and the digest again on the coordinator. Use the shared assistant-only recipe, batch 32, sequence length 2,048, one unpacked pass and a peak learning rate of 1e-6. The earlier worked-solution run lost accuracy, so we chose a smaller peak rate and fewer updates for both arms. This experiment isolates the instruction and target style together. It cannot separate their effects or attribute a change from the earlier run to learning rate alone.
+
+```bash
+module=experiments.post_training.capabilities172.hardmix_train
+uv run --no-sync python -m "$module" sentence --run
+uv run --no-sync python -m "$module" literal --run
+```
+
+Submit each command on its own interactive coordinator with interactive training workers in Reno. Require four successful trainer tasks, 24 finite training losses in one execution and a verified terminal step-23 export per arm. Evaluate only those exports on the frozen requests with the baseline decoding settings. Report the paired changes in choice compliance, strict accuracy and token counts separately for each subject. The choice comparison has only two noncompliant BoolQ replies to recover, so report regressions there as well. Keep the existing practice criteria before any full Figure 2 evaluation.
