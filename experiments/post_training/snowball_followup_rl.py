@@ -40,6 +40,7 @@ from vendor.skyrl.marinskyrl.model_files import MODEL_MANIFEST_FILENAME
 
 CLUSTER = "cw-us-east-08a"
 EVALUATE_EVERY = 5
+AGENTIC_TURN_LIMIT = 128
 TRIAL_MACHINE = {
     "network": "deny",
     "cpus": 2,
@@ -88,7 +89,7 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
             context_budget=context.replace(
                 request_window_tokens=131_072,
                 max_new_tokens_per_turn=16_384,
-                max_turns=128,
+                max_turns=AGENTIC_TURN_LIMIT,
             ),
             trainer=sections.Trainer(
                 logger=("console", "records"),
@@ -132,6 +133,7 @@ def build_preset(model: ArtifactHfModel, *, smoke: bool, machine_slots: int, out
                         "models": [PUBLIC_JUDGE_MODEL],
                     },
                     "task_spec": {
+                        "session": {"max_turns": AGENTIC_TURN_LIMIT},
                         "task_machine": {"startup_timeout": None},
                         "task_machine_by_backend": {"iris": TRIAL_MACHINE},
                         "verifier_machine": TRIAL_MACHINE,
@@ -209,6 +211,7 @@ def parity_preset(preset: Preset, output_root: str) -> Preset:
                 max_new_tokens_per_turn=512,
                 max_turns=1,
             ),
+            environment=sections.Environment(task_sessions={"task_spec": {"session": {"max_turns": 1}}}),
             trainer=sections.Trainer(
                 eval_before_train=False,
                 rollout_buffer=sections.RolloutBuffer(
