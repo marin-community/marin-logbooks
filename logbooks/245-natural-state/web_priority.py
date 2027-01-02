@@ -50,8 +50,8 @@ def run(args):
     counts = defaultdict(Counter)
     owners = defaultdict(Counter)
     with gzip.open(args.output, "wt") as out:
-        for start in range(0, len(pages), 150):
-            batch = pages[start : start + 150]
+        for start in range(0, len(pages), 500):
+            batch = pages[start : start + 500]
             inputs = [
                 dict(sheets=[s["css"] for s in p["sheets"]], traces=[r["case"] for r in by_page[p["id"]]]) for p in batch
             ]

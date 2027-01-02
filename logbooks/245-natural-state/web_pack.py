@@ -106,6 +106,13 @@ def run(root, pilot):
                         row,
                         kind=doc["kind"],
                         shard=doc["shard"],
+                        page_path_hash=doc["page"],
+                        labels=(
+                            [doc["license_type"], *[s["license_type"] for s in doc["sheets"]]]
+                            if "license_type" in doc
+                            else []
+                        ),
+                        sheet_path_hashes=[s["path"] for s in doc["sheets"]],
                         all_links=complete,
                         nondefault_conflict=any(compete),
                         priority=priority,

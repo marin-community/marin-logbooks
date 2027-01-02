@@ -80,8 +80,8 @@ def run(inputs, deps, out):
             docs.extend(map(json.loads, stream))
     docs.sort(key=lambda d: d["split"] != "reserve")
     with gzip.open(out, "wt") as stream:
-        for start in range(0, len(docs), 200):
-            for doc, left, right in probe(docs[start : start + 200], deps):
+        for start in range(0, len(docs), 500):
+            for doc, left, right in probe(docs[start : start + 500], deps):
                 kind = doc.get("kind", "linked" if any(s["linked"] for s in doc["sheets"]) else "embedded")
                 stats = by_kind[kind]
                 stats["pages"] += 1
