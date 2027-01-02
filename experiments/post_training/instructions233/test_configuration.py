@@ -49,3 +49,23 @@ def test_router_supplies_only_the_patch_verb_and_keeps_strict_grading():
     assert config.commit({"tray": 1}, config.route(raw)) == {"tray": "3"}
     for other in ("PATCH " + raw, "OPEN A", "Set " + raw, '{"tray": 1, "tray": "3"}', ""):
         assert config.route(other) == other
+
+
+def test_type_review_uses_the_receipt_even_when_only_one_value_changes_type():
+    raw = '{"tray": 2, "resolution": "300"}'
+    fields = config.representation.fields(raw)
+    action = "PATCH " + raw
+    assert config.changes_type({"tray": 1, "resolution": 300}, action, fields)
+    assert not config.changes_type({"tray": 1, "resolution": "100"}, action, fields)
+    assert not config.changes_type({"tray": 1}, action, fields)
+
+
+def test_withdrawal_cancels_only_one_allowed_conversion():
+    old = config.example(config.Domain.PRINTER, 2, 3, False)
+    canceled = config.example(config.Domain.PRINTER, 2, 3, False, config.Cue.CORRECTION)
+    confirmed = config.example(config.Domain.PRINTER, 2, 3, True, config.Cue.CORRECTION)
+    assert canceled.first == old.first == confirmed.first
+    assert canceled.final["queue"] == confirmed.final["queue"] != old.final["queue"]
+    assert str(canceled.final["tray"]) == str(confirmed.final["tray"]) != str(old.first["tray"])
+    assert type(canceled.final["tray"]) is type(old.first["tray"])
+    assert [k for k in canceled.final if canceled.final[k] != confirmed.final[k]] == ["tray"]

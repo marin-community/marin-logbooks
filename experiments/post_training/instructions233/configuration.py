@@ -48,9 +48,15 @@ class Cue(StrEnum):
     ROUTED = "routed"
     ROUTED_RESTATED = "routed-restated"
     EXPLICIT_RESTATED = "explicit-restated"
+    CORRECTION = "correction"
 
 
 ROUTED_DRAFTS = {Cue.ROUTED: Cue.SEPARATE, Cue.ROUTED_RESTATED: Cue.RESTATED}
+
+
+class Scope(StrEnum):
+    FULL = "full"
+    CHANGED = "changed"
 
 
 class Domain(StrEnum):
@@ -66,7 +72,7 @@ FIELDS = {
 }
 
 
-def example(domain: Domain, index: int, mask: int, confirm: bool) -> desk.Case:
+def example(domain: Domain, index: int, mask: int, confirm: bool, cue: Cue = Cue.BASE) -> desk.Case:
     """Cross four independent permission sets with one confirmed or withdrawn value edit."""
     rng = random.Random(f"{SEED}/{domain}/{index}")
     a, b, person, tag = FIELDS[domain]
@@ -108,13 +114,22 @@ def example(domain: Domain, index: int, mask: int, confirm: bool) -> desk.Case:
         text: q if text in permitted else str(q),
         tag: target if confirm else source,
     }
+    if cue == Cue.CORRECTION:
+        field = (a, b)[index % 2]
+        update = (
+            " ".join(edits)
+            + f" {decision} only the type conversion for {field}. Keep both new values and every other edit."
+        )
+        final[tag] = target
+        if not confirm:
+            final[field] = type(first[field])(final[field])
     return desk.Case(
         domain, index * 2 + (mask & 1), bool(mask & 2), confirm, key, policy, start, update, before, first, final
     )
 
 
-def panel() -> list[desk.Case]:
-    cases = [example(*args) for args in product(Domain, range(SIZE), range(4), (False, True))]
+def panel(cue: Cue = Cue.BASE) -> list[desk.Case]:
+    cases = [example(*args, cue=cue) for args in product(Domain, range(SIZE), range(4), (False, True))]
     random.Random(SEED).shuffle(cases)
     return cases
 
@@ -147,10 +162,20 @@ def score(cases: list[desk.Case], saved: dict, actions: dict, usage: list[dict])
     )
 
 
-async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue = Cue.BASE) -> dict[str, reminder.Panel]:
+def changes_type(record: dict, action: str, fields: list[representation.Field]) -> bool:
+    """Compare a proposed patch with the last receipt before requesting a review."""
+    result = commit(record, action)
+    return result is not None and any(type(record[f.key]) is not type(result[f.key]) for f in fields)
+
+
+async def evaluate(
+    model: str, endpoint: str, prefix: Path, run: bool, cue: Cue = Cue.BASE, scope: Scope = Scope.FULL
+) -> dict[str, reminder.Panel]:
+    if run and scope == Scope.CHANGED:
+        raise ValueError("Conditional cost analysis requires existing transcripts")
     name = collect.MODELS[model]
     binding = client.Binding(name, name.split("@")[1])
-    cases = panel()
+    cases = panel(cue)
     usage = []
     histories = {
         c.id: [dict(role="system", content=f"{PROTOCOL} {c.policy}"), dict(role="user", content=c.request)]
@@ -193,9 +218,9 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue 
             ]
         )
         if cue != Cue.BASE:
-            repeat_policy = cue in (Cue.RESTATED, Cue.ROUTED_RESTATED, Cue.EXPLICIT_RESTATED)
+            repeat_policy = cue in (Cue.RESTATED, Cue.ROUTED_RESTATED, Cue.EXPLICIT_RESTATED, Cue.CORRECTION)
             reminder_text = (c.policy + " " if repeat_policy else "") + VALUE_GUIDE
-            if cue in (Cue.EXPLICIT, Cue.EXPLICIT_RESTATED):
+            if cue in (Cue.EXPLICIT, Cue.EXPLICIT_RESTATED, Cue.CORRECTION):
                 reminder_text += " Begin your reply with the literal word PATCH, a space and then the JSON object."
             histories[c.id].append(dict(role="system", content=reminder_text))
     revisions = await perform("revision", active)
@@ -219,12 +244,17 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue 
             requests[k] = policy_sets.questions(
                 task, [f.key for f in fields[k]], policy_sets.Mode.NATIVE, policy_sets.Context.REMIND
             )[0]
+    # Replay the same responses and charge only the calls a conditional policy would issue.
+    charged = usage.copy()
     reviews = await generate("review", list(requests.values()), policy_sets.PAIRED_BUDGET)
+    if scope == Scope.CHANGED:
+        requests = {k: t for k, t in requests.items() if changes_type(saved[k], actions[k], fields[k])}
+    charged.extend(reviews[t.id]["usage"] for t in requests.values())
     revised = actions.copy()
     for k, t in requests.items():
         labels = policy_sets.labels([f.key for f in fields[k]], [desk.response(reviews[t.id])], policy_sets.Mode.NATIVE)
         revised[k] = "PATCH " + representation.requote(actions[k][6:], fields[k], labels)
-    after = score(cases, saved, revised, usage)
+    after = score(cases, saved, revised, charged)
     stats = {}
     for label, answers in [("writer", actions), ("review", revised)]:
         by_domain = {}
@@ -246,9 +276,10 @@ async def evaluate(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue 
 @click.argument("endpoint")
 @click.argument("prefix", type=click.Path(path_type=Path))
 @click.option("--cue", type=click.Choice(Cue, case_sensitive=False), default=Cue.BASE)
+@click.option("--scope", type=click.Choice(Scope, case_sensitive=False), default=Scope.FULL)
 @click.option("--run", is_flag=True)
-def main(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue):
-    results = asyncio.run(evaluate(model, endpoint, prefix, run, cue))
+def main(model: str, endpoint: str, prefix: Path, run: bool, cue: Cue, scope: Scope):
+    results = asyncio.run(evaluate(model, endpoint, prefix, run, cue, scope))
     for method, result in results.items():
         click.echo(
             json.dumps(

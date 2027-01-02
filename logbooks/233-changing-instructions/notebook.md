@@ -9009,12 +9009,33 @@ field into an invalid patch on that seed.
 
 Cross two changes independently with the presence of the repeated
 policy. First, explicitly request the literal PATCH prefix using
-`--cue explicit` or `--cue explicit-restated`. Retain strict grading.
+`--cue explicit` or `--cue explicit_restated`. Retain strict grading.
 Second, simulate a tool slot where only PATCH is possible. Supply
 the verb for a bare, nonempty JSON object with unique keys using
-`--cue routed` or `--cue routed-restated`. Reuse the separate and
+`--cue routed` or `--cue routed_restated`. Reuse the separate and
 restated transcripts respectively, accounting for their full costs.
 This second treatment changes the interface. Report its results
 separately. Keep actual saved records, failed attempts and both
 writes in all scores. Compare release and training under the same
 options. No new checkpoints or independent cases are involved.
+
+### 2027-01-02 06:58 UTC — Withdraw one conversion and retain its new value
+
+Use the same four model endpoints, first turns and eight histories
+per record. Always keep the tag change. On one numeric field,
+confirm or withdraw only the conversion while keeping the new
+value. Alternate which field receives this instruction by source
+index. For a locked field the two branches must converge. An
+editable field must change type on just the confirmation branch.
+The second field must still obey its own permission.
+
+Use `configuration MODEL ENDPOINT PREFIX --cue correction --run`
+with the explicit command and repeated policy. Require a literal
+PATCH and compare the unreviewed and reviewed results. Retain
+all 48 records. This is a development perturbation of existing
+cases. It provides no independent confirmation. Replay without
+`--run`. Separately estimate conditional review cost on existing
+transcripts with `--scope changed`. This requests a check only
+when the proposed patch would change at least one eligible field
+type from the last receipt. Charge all tokens on the retained
+calls and compare scores to always reviewing eligible drafts.
