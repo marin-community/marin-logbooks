@@ -6,9 +6,11 @@ from hashlib import sha256
 from p1_pdbthink_verified import verified_task
 from p1_review_refresh import checked_structure_evidence
 from pdbthink_briefs import largest_component, queries
+from taskcompendium.grader import verifyit_package
 from taskcompendium.models import verifyit_spec
 from taskforge.policy import GRADER_BASE_IMAGE
 from verifyit.candidate import grade_candidate
+from verifyit.spec import NumericSpec
 
 
 def test_conformation_queries_distinguish_gained_and_lost_contacts() -> None:
@@ -22,7 +24,7 @@ def test_conformation_queries_distinguish_gained_and_lost_contacts() -> None:
     }
 
 
-def test_structural_writer_embeds_the_pinned_file_and_strict_numeric_answer() -> None:
+def test_structural_writer_embeds_the_pinned_file_and_checks_the_whole_reply() -> None:
     cif = "data_fixture\n_entry.id fixture\n"
     source = {
         "capability_category": "contact-graph",
@@ -41,8 +43,13 @@ def test_structural_writer_embeds_the_pinned_file_and_strict_numeric_answer() ->
     task, controls = verified_task("1", source)
     assert checked_structure_evidence(task, source)["structure_sha256"] == source["structure_sha256"]
     spec = verifyit_spec(task.grader)
-    assert [grade_candidate(spec, control.candidate.reply, {}).reward for control in controls] == [1.0, 0.0]
-    assert grade_candidate(spec, "4\n3", {}).reward == 0.0
+    assert [grade_candidate(spec, control.candidate.reply, {}).reward for control in controls] == [1.0, 0.0, 0.0, 0.0]
+    for reply in ("4\n3", "3\n3", "3 or 4", "3 Å", "3.0", "Three contact pairs.\n3"):
+        assert grade_candidate(spec, reply, {}).reward == 0.0
+    assert grade_candidate(spec, " 3\n", {}).reward == 1.0
+
+    historical = task.model_copy(update={"grader": verifyit_package(NumericSpec("3", 0.0, 0.0)).grader})
+    assert checked_structure_evidence(historical, source)["structure_sha256"] == source["structure_sha256"]
 
 
 def test_contact_query_spread_includes_nonlocal_connected_components() -> None:

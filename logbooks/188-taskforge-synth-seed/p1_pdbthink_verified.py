@@ -31,7 +31,7 @@ from taskforge.driver import CONTROLS_SUFFIX, TASK_SUFFIX
 from taskforge.lowering import requirements
 from taskforge.model.controls import CONTROLS, Candidate, Control, ControlKind, RewardBand
 from taskforge.stages.quality import CANONICAL_REPLY
-from verifyit.spec import NumericSpec
+from verifyit.spec import ExactSpec
 
 FAMILY = "pdbthink"
 STRUCTURE_RESOURCE = f"workspace/{STRUCTURE_FILENAME}"
@@ -90,7 +90,7 @@ def verified_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Control,
         f"distance is at most {cutoff:g} Å. "
         f"{CONTACT_RULES[category]}"
     )
-    prompt = f"{contact_definition}\n\n{source['query']} Give only the integer on the last line."
+    prompt = f"{contact_definition}\n\n{source['query']} Reply with only the integer in digits, without units or prose."
     counts = ", ".join(str(count) for count in source["oracle_contact_counts"])
     derivation = (
         f"Parse the staged mmCIF with {source['structure_tool']}. {contact_definition} "
@@ -110,7 +110,7 @@ def verified_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Control,
         environment_requirements=requirements(image=source["solver_image"], workdir="/workspace"),
         answer_type=AnswerType.TEXT,
         answer_format=PlainText(),
-        grader=verifyit_package(NumericSpec(expected, 0.0, 0.0, require_single_answer=True)).grader,
+        grader=verifyit_package(ExactSpec((expected,), ignore_whitespace=False)).grader,
         resources=ResourceGroups(
             worker=(inline_resource(STRUCTURE_RESOURCE, cif),),
             oracle=(
@@ -123,6 +123,8 @@ def verified_task(identity: str, source: dict) -> tuple[TaskSpec, tuple[Control,
     controls = (
         Control(Candidate(expected), RewardBand(Outcome.GRADED, reward_min=1), ControlKind.POSITIVE),
         Control(Candidate(str(int(expected) + 1)), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+        Control(Candidate(f"The answer is {expected}."), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
+        Control(Candidate(f"{expected}.0"), RewardBand(Outcome.GRADED, reward_max=0), ControlKind.NEGATIVE),
     )
     checked_structure_evidence(task, source)
     return task, controls

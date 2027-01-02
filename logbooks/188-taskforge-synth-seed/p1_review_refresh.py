@@ -69,6 +69,7 @@ from verifyit.grade import numeric_tolerance
 from verifyit.numeric import numeric_literal
 from verifyit.spec import (
     MODE_DESCRIPTORS,
+    ExactSpec,
     IfevalSpec,
     JudgeSpec,
     Mode,
@@ -271,12 +272,21 @@ def checked_structure_evidence(
     if not any(path in text for _, text in visible_text(task)):
         raise ValueError("PDBThink solver request does not name the staged structure")
     spec = verifyit_spec(task.grader) if isinstance(task.grader, VerifyitGrader) else None
-    if (
-        not isinstance(spec, NumericSpec)
-        or numeric_literal(spec.expected) != numeric_literal(source["reference_value"])
-        or numeric_tolerance(spec) >= 1
-        or spec.sech_scale is not None
-    ):
+    expected = source["reference_value"]
+    exact = (
+        isinstance(spec, ExactSpec)
+        and spec.expected == (expected,)
+        and not spec.ignore_whitespace
+        and not spec.substring
+        and not spec.required_prefix
+    )
+    archived_numeric = (
+        isinstance(spec, NumericSpec)
+        and numeric_literal(spec.expected) == numeric_literal(expected)
+        and numeric_tolerance(spec) < 1
+        and spec.sech_scale is None
+    )
+    if not (exact or archived_numeric):
         raise ValueError("PDBThink verifier does not match the staged query's exact integer answer")
     edition = {}
     if require_whole_chains:

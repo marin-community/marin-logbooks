@@ -61,7 +61,7 @@ VERIFYIT_MODES = {
     "imo-proofbench": ("judge",),
     "genomeqa": ("mcq",),
     "physics-verified": ("judge", "math", "numeric"),
-    "pdbthink": ("numeric",),
+    "pdbthink": ("numeric", "exact"),
     "frontierscience-olympiad": ("math", "numeric", "judge"),
     "frontierscience-research": ("judge",),
     "ifbench": ("ifeval",),
