@@ -65,12 +65,15 @@ def main() -> None:
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("runtime")
     parser.add_argument("--scale", action="store_true")
+    parser.add_argument("--canary-runtime")
     parser.add_argument("--draw", type=int, default=1)
     parser.add_argument("--manifest", type=StoragePath)
     parser.add_argument("--wave")
     args = parser.parse_args()
     if args.draw < 1 or (args.draw != 1 and not args.scale):
         parser.error("Additional draws apply to the measured scale wave")
+    if args.canary_runtime and not args.scale:
+        parser.error("An earlier canary runtime applies to the measured scale wave")
     if bool(args.manifest) != bool(args.wave) or (args.wave and not args.wave.replace("-", "").isalnum()):
         parser.error("A fresh manifest requires a separate wave name using letters, digits and hyphens")
     pilot = args.root / "p1/fresh-v11"
@@ -107,7 +110,7 @@ def main() -> None:
         output = base / f"scale-r{args.draw}"
     run_materialization(
         args.root, output, args.runtime, FAMILY, spare_slots=min(4, len(selection)),
-        canary_receipt=canary if args.scale else None, refill_inputs=selection,
+        canary_receipt=canary if args.scale else None, canary_runtime=args.canary_runtime, refill_inputs=selection,
     )
     count = publish_acceptances(pilot, output / "receipt.json", args.runtime)
     print("P1_IFBENCH_ARCHIVE_PUBLISH", count, flush=True)
