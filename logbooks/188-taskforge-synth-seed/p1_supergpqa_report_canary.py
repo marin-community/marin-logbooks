@@ -1,7 +1,7 @@
 # Copyright The Marin Authors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Replay exact SuperGPQA checkpoints held for an unfinished adversary report."""
+"""Replay exact authoring checkpoints held for an unfinished adversary report."""
 
 import argparse
 import asyncio
@@ -55,19 +55,25 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=StoragePath)
     parser.add_argument("runtime")
+    parser.add_argument("--family", choices=(FAMILY, "facts-grounding-v2"), default=FAMILY)
+    parser.add_argument("--scale-iteration", type=int, default=6)
     parser.add_argument("--remaining", action="store_true")
     args = parser.parse_args()
     root, runtime = args.root, args.runtime
+    measured_pair = args.family == FAMILY and args.scale_iteration == 6
+    if args.remaining and not measured_pair:
+        parser.error("Only the original role-paired canary has a remaining replay")
     pilot = root / "p1/fresh-v11"
     if read(pilot / "launch.json")["packet_sha256"] != FINAL_PACKET_SHA:
         raise ValueError("Adversary replay requires the approved P1 launch packet")
-    run = pilot / "reauthor/refill-1405/supergpqa-2500-scale-r6"
-    writer = read(run / "writer" / FAMILY / "sample.json")["sample"]
+    run = pilot / "reauthor/refill-1405" / f"{args.family}-scale-r{args.scale_iteration}"
+    writer = read(run / "writer" / args.family / "sample.json")["sample"]
     groups = {
-        (FAMILY, role, None): [row["proposal"] for row in writer[index::2]]
+        (args.family, role, None): [row["proposal"] for row in writer[index::2]]
         for index, role in enumerate(("deepseek", "mistral"))
     }
-    evidence = pilot / "protocol/adversary-report-canary" / f"supergpqa-r6-{runtime[:12]}"
+    prefix = "supergpqa-r6" if measured_pair else f"{args.family}-r{args.scale_iteration}"
+    evidence = pilot / "protocol/adversary-report-canary" / f"{prefix}-{runtime[:12]}"
     excluded = set()
     if args.remaining:
         pair = read(evidence / "outcomes.json")
@@ -83,7 +89,7 @@ async def main():
             raise ValueError("Cannot change the pinned adversary replay")
         selected = frozen["items"]
     else:
-        selected = choose_held(run, groups, one_per_cohort=not args.remaining, excluded=excluded)
+        selected = choose_held(run, groups, one_per_cohort=measured_pair and not args.remaining, excluded=excluded)
         write(plan, {**pins, "items": selected})
 
     async def replay(cohort, entries, workdir):
@@ -98,7 +104,7 @@ async def main():
     cohorts = defaultdict(list)
     for entry in selected:
         cohorts[entry["cohort"]].append(entry)
-    with TemporaryDirectory(prefix="supergpqa-adversary-report-") as directory:
+    with TemporaryDirectory(prefix="adversary-report-") as directory:
         for cohort in cohorts:
             (Path(directory) / cohort).mkdir()
         await asyncio.gather(
