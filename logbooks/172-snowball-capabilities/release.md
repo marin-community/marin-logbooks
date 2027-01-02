@@ -2725,3 +2725,19 @@ All eight workers completed the revised run at interactive priority. One executi
 **The initial loss diagnostic failed.** The first batch had loss 0.689450, which differs from log(2) by −0.003697. The diagnostic tolerance was 0.001. All eight workers initialized from Repair without resuming and each read all 79 verified Repair shards twice. Both models used the same source, yet their mean chosen-minus-rejected log probability margins differed by 0.075039 before the first update. Multiplying by beta gives 0.007504, consistent with the recorded reward difference. The cause of that forward-pass difference remains unresolved. The last batch had loss 0.631431 on different questions. These losses do not establish a training benefit.
 
 The [practice protocol](#2026-12-29-practice-protocol-before-seeing-candidate-grades) measures the exported checkpoint directly. The preview verified 256 distinct request hashes, the pinned generation settings and interactive priority for both coordinator and inference worker. Compare first replies with Repair and the matched release. Report correctness, marker integrity, token totals and savings on shared successes. Keep the initial discrepancy visible when interpreting any difference from Repair.
+
+### 2027-01-02 Preference practice results
+
+The [step-11 checkpoint](#preference-checkpoint-and-initial-loss-audit) passed the reasoning and formatting checks on the [mixed practice panel](#2026-12-29-practice-protocol-before-seeing-candidate-grades). It missed the accuracy target by four answers and exceeded the generated-token budget by 1,262. Keep the full comparison on hold.
+
+| Model | Algebra /128 | Direct GSM8K /128 | Total /256 | Reasoning tokens | Generated tokens | Malformed |
+|---|---:|---:|---:|---:|---:|---:|
+| Release | 128 | 116 | 244 | 92,114 | 122,102 | 0 |
+| Repair | 124 | 117 | 241 | Undefined | 40,393 | 3 |
+| Preference | 124 | 116 | 240 | 28,877 | 41,962 | 0 |
+
+All 256 first replies matched their requests. Both usage totals reconciled and an independent audit reproduced the generated-token counts. The preference checkpoint produced one nonempty leading reasoning block on each algebra question and no markers on direct questions. There were no cutoffs, empty replies or unclosed blocks.
+
+Relative to release, reasoning was 3.19× shorter and generation was 2.91× shorter. On 235 shared successes, reasoning fell from 80,612 to 25,859 tokens and generation from 105,273 to 36,417. Direct GSM8K gained five answers and lost five. All four net losses were on algebra.
+
+Relative to Repair, the checkpoint gained six answers and lost seven. It saved 951 tokens across the 234 questions both solved. Two algebra questions together cost 2,759 extra tokens, one newly correct and one still wrong. Seven of the eight replies longer than 512 tokens were correct. This makes a uniform length cap risky. The [initial loss discrepancy](#preference-checkpoint-and-initial-loss-audit) remains unresolved, so the comparison describes checkpoint behavior without isolating the effect of preference training.
