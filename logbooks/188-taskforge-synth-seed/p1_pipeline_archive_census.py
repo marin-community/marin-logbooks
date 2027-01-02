@@ -15,7 +15,14 @@ from botocore.exceptions import ClientError
 
 
 def s3_client():
-    return boto3.client("s3", config=Config(s3={"addressing_style": "virtual"}, max_pool_connections=32))
+    return boto3.client(
+        "s3",
+        config=Config(
+            s3={"addressing_style": "virtual"},
+            max_pool_connections=20,
+            retries={"mode": "adaptive", "total_max_attempts": 12},
+        ),
+    )
 
 
 def census(s3, root, output):

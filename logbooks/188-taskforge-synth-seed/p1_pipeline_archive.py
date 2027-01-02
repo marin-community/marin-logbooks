@@ -27,7 +27,7 @@ from p1_seal_hf_archive import BUFFER, checksum, cleaned_text
 MEBIBYTE = 1024**2
 SHARD_BYTES = 512 * MEBIBYTE
 SHARD_OBJECTS = 5000
-FETCH_WORKERS = 12
+FETCH_WORKERS = 6
 STAGES = {
     "sources": "Source rows, prompts, generator inputs and generation policy",
     "candidates": "Drafts, candidates, revisions, submissions and dedup decisions",
