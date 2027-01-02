@@ -52,3 +52,39 @@ Inspected the pinned source above. The first deliverable is exact metadata and a
 ## Final decision
 
 Open. No Marin contribution yet.
+
+### 2027-01-02 19:37 UTC — Compact schedules and initial H100 probe
+
+[Source at 5ab3e01](https://github.com/marin-community/marin-logbooks/tree/5ab3e0167fd558bec7f0a3a6370cd3a88687bc08/logbooks/249-prefix-attention) uses the endpoints of contiguous document and segment runs to classify equal-sized tiles. It reuses the FA4 sparse list packer. The production-sized intermediates have shapes proportional to token count or tile-pair count. Only the check builds a token-pair mask.
+
+Run from the research checkout with a CPU JAX environment.
+
+```bash
+uv sync --locked --no-dev --package marin-core
+uv run --no-sync python logbooks/249-prefix-attention/probe.py
+```
+
+JAX 0.11.1 on CPU passed 48 cases (eight seeds, three widths, ordinary causal and isolated controls). Each case had two packed sequences of 512 tokens. Full and partial counts and indices agreed with the independent dense rule for both traversal orders.
+
+| Tile width | Empty | Partial | Full | Total |
+|---|---:|---:|---:|---:|
+| 64 | 7,361 | 633 | 198 | 8,192 |
+| 128 | 1,777 | 256 | 15 | 2,048 |
+
+These counts use two synthetic 4,096-token sequences at seed 42. The 64-token tiles leave more fully visible work and process fewer token pairs. The document lengths and control counts deliberately stress tile boundaries. These fractions do not predict H100 time or the actual training mix.
+
+The [TPU ragged paged attention implementation](https://github.com/marin-community/marin/blob/f921489e58320d789c1f56aff4e05336f76ef9e5/lib/levanter/src/levanter/kernels/pallas/ragged_paged_attention_v3.py#L800-L814) provides a second precedent. It bounds the KV loop by the effective sequence length. Here each query block can need a disjoint set of key blocks.
+
+Submitted one H100 job named `prefix-tiles-249-5ab3e01` using only synthetic inputs. No credentials or datasets are needed by the kernel.
+
+```bash
+uv run --no-sync iris --cluster=marin job run --no-wait --secret-behavior isolate --enable-extra-resources --gpu H100x1 --cpu 4 --memory 32GB --extra gpu --timeout 600 --max-retries 0 --tracking-category development --tracking-gh-issue https://github.com/marin-community/marin-logbooks/issues/249 --description "Compare prefix attention forward and gradients with dense JAX on synthetic packed sequences" --job-name prefix-tiles-249-5ab3e01 -- python logbooks/249-prefix-attention/probe.py --gpu
+```
+
+The prototype assumes one local device, equal Q and KV head counts, contiguous runs with unique document IDs, and lengths divisible by 64. Its 64×64 Triton programs own a query tile for output and dQ, and a key tile for dK/dV. Mixed tiles apply the exact predicate, full tiles skip it and absent tiles require no K/V dot product. The schedule test alone cannot validate these programs.
+
+### 2027-01-02 19:39 UTC — First H100 discrepancy
+
+Job `prefix-tiles-249-5ab3e01` ended unsuccessfully after 54.62 seconds on its only attempt. The lists matched at each width. With two 512-token sequences, seed 42, two heads of dimension 64 and float32 inputs, the output differed by 9.70e-4 maximum and 4.76e-5 mean absolute error. 9,541 of 131,072 values failed the 1e-4 absolute and relative check. The assertion stopped before gradient checks.
+
+Triton specifies IEEE precision for its dot products. The first dense JAX implementation left the precision at its GPU default. Compare the default and highest JAX settings on identical inputs before attributing the error to the mask. Keep both tolerances fixed. Time only validated input modes.
