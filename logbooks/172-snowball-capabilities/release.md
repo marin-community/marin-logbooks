@@ -2684,3 +2684,28 @@ Require four successful workers, four finite losses from a single execution and 
 All four workers completed training. The four losses were finite and came from one execution. Training loss was 0.3658 on the first batch and 0.4512 on the last. The batches contained different questions. The step-3 export contained all 79 weight shards and the expected parameter names. The practice preview verified 256 distinct request hashes and confirmed interactive priority for the coordinator and inference worker.
 
 Use the same 256 prompts, generation settings, seeds and scoring as the original release. Compare Risk with its Repair starting point to measure the effect of four updates. Count unmatched reasoning markers on direct prompts separately from correctness. Compare token totals with the release and check savings on the questions both models answered correctly.
+
+### Risk practice results
+
+[Risk](https://github.com/marin-community/marin-logbooks/issues/172#issuecomment-8294945131) scored 242/256 with 44,223 generated tokens. It recovered one algebra answer over Repair but spent 3,148 extra tokens on 124 shared algebra successes. Four direct answers contained stray closing markers. All four graded correct. The aggregate reasoning total remains undefined. Keep the release suite closed.
+
+### 2027-01-02 Matched preferences
+
+Use direct preference optimization (DPO) from Repair to test whether contrasting answers to the same training question can preserve accuracy and discourage unnecessary work. The labels come from grading, marker integrity and length. No human ratings enter the comparison.
+
+[Pair preparation](../../experiments/post_training/capabilities172/preference_pairs.py) uses the same six mixed training archives as Repair. Take 48 separate prompts per group, regrade both alternatives and require exact prompt tokens and assistant masks. Normalize questions and exclude monitor and practice overlap. Never reuse a question across groups.
+
+- On direct GSM and algebra separately, prefer a correct response over a wrong one within 0.8–1.25 times its length.
+- For direct marker faults, prefer a space in place of the stray closing marker with all other text unchanged. Both replies must grade correct.
+- On algebra, prefer a short correct solution over a correct alternative 1.5–2.5 times as long with identical final answer text.
+
+The 192 pairs have 16,336 preferred and 19,100 rejected assistant tokens. The longest input on either side has 456 tokens. Both tokenizer checks agreed. The prepared file has SHA-256 `5752727fa9df2d44864faa93745087d2b4897ef3d673d8adc1e086dd689ae1b2`.
+
+[Train](../../experiments/post_training/capabilities172/release_preference.py) with Repair step 3 as both initial policy and frozen reference, beta 0.1, peak learning rate 5e-7 and 12 batches of 16 pairs. Use eight nodes with eight H100s each to allow memory for the reference and initialization. Pad to 1,024 positions for 128 positions per context shard. Keep the 512-token pair preparation limit. The private study root includes the exported Repair tokenizer under the Risk preparation directory. Use an empty output directory and stage its verified file under the digest before training.
+
+```bash
+uv run --no-sync python -m experiments.post_training.capabilities172.preference_pairs "$root" "$output"
+uv run --no-sync python -m experiments.post_training.capabilities172.release_preference --initializer "$initializer" --run
+```
+
+Require interactive priority throughout, eight successful workers, 12 finite losses in a single execution and a verified final policy export before practice. Check the initial DPO loss against log(2) and investigate deviations before interpreting training. Compare to Repair and release on the frozen 256 first replies. Keep all practice and release criteria unchanged.
