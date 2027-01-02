@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import zstandard
+from botocore.exceptions import ClientError
 from p1_pipeline_archive import locator, put_json, read_json
 from p1_pipeline_archive_census import s3_client
 from p1_pipeline_archive_scrub import OmitPayload, archive_member, sanitize_payload
@@ -98,7 +99,12 @@ def main():
     s3 = s3_client()
     with TemporaryDirectory(prefix="tf188-archive-supplementary-") as directory:
         local = Path(directory)
-        result = read_json(s3, f"{args.output}/supplementary.json") if args.projected_metrics else {}
+        try:
+            result = read_json(s3, f"{args.output}/supplementary.json")
+        except ClientError as error:
+            if error.response["Error"]["Code"] not in {"NoSuchKey", "404"}:
+                raise
+            result = {}
         result.update(archive_documents(s3, args.output, args.documents, local))
         if args.projected_metrics:
             result.update(stage_projected_metrics(s3, args.output, args.projected_metrics, local))
